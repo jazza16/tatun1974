@@ -3,7 +3,6 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,26 +18,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Warning
@@ -51,9 +53,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -76,6 +81,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -88,6 +94,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.PoskoRefugeeUnit
+import com.example.data.repository.WarehouseAnalyticsSummary
+import com.example.data.repository.WarehouseStandards
 import com.example.util.PoskoStockOpnameExporter
 
 private val CommandNavy = Color(0xFF0F172A)
@@ -100,12 +108,8 @@ private val WarningAmber = Color(0xFFD97706)
 private val BpbdOrange = Color(0xFFEA580C)
 
 /**
- * Layar Utama Modul Manajemen Posko, Pengungsi, & Logistik Darurat (Master PRD SIPAGAR KITA).
- * Mengimplementasikan:
- * 1. Pemantauan Stok Logistik Posko & Gudang dengan Indikator Kritis (< 10) & Kedaluwarsa FEFO.
- * 2. Form Input Pengungsi Terpilah dengan Validasi Matematika Ketat:
- *    (Lansia + Ibu Hamil + Balita + Disabilitas) <= Total Jiwa.
- * 3. Distribusi Bantuan Berbasis NIK 16 Digit (Primary Key Anti-Data Ganda) & Snapshot ke DaLA.
+ * Layar Utama Modul Manajemen Posko, Monitoring Lapangan (Seluruh 15+ Posko Kecamatan & DALA),
+ * serta Sistem Manajemen Gudang (WMS) & Rantai Pasok Logistik Darurat BPBD Kabupaten Mukomuko.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -132,6 +136,7 @@ fun PoskoLogisticsManagementScreen(
     val poskoUnits by repository.poskoUnits.collectAsStateWithLifecycle()
     val logisticStocks by repository.logisticStocks.collectAsStateWithLifecycle()
     val distributionLedger by repository.distributionLedger.collectAsStateWithLifecycle()
+    val movementLedger by repository.movementLedger.collectAsStateWithLifecycle()
     val dalaLockedSnapshot by repository.dalaLockedSnapshot.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -139,12 +144,23 @@ fun PoskoLogisticsManagementScreen(
     var showAddCommodityDialog by remember { mutableStateOf(false) }
     var showStockOpnameExportDialog by remember { mutableStateOf(false) }
 
+    // State Dialog Operasional WMS (Inbound, Outbound Dispatch ke Posko, Stock Opname Fisik)
+    var showInboundDialog by remember { mutableStateOf(false) }
+    var inboundInitialItem by remember { mutableStateOf<PoskoLogisticCommodity?>(null) }
+    var showOutboundDialog by remember { mutableStateOf(false) }
+    var outboundInitialItem by remember { mutableStateOf<PoskoLogisticCommodity?>(null) }
+    var showOpnameDialog by remember { mutableStateOf(false) }
+    var opnameInitialItem by remember { mutableStateOf<PoskoLogisticCommodity?>(null) }
+
     val totalAllRefugees = remember(poskoUnits) { poskoUnits.sumOf { it.totalJiwa } }
     val totalAllVulnerable = remember(poskoUnits) { poskoUnits.sumOf { it.totalKelompokRentan } }
-    val criticalStocksCount = remember(logisticStocks) { logisticStocks.count { it.isCritical } }
-    val fefoWarningCount = remember(logisticStocks) {
-        logisticStocks.count { it.isExpired || it.isExpiringSoonFefo }
-    }
+    val activeRefugeePoskoCount = remember(poskoUnits) { poskoUnits.count { it.totalJiwa > 0 } }
+    val warehouseAnalytics = remember(logisticStocks) { repository.getWarehouseAnalytics(logisticStocks) }
+    val fefoQueue = remember(logisticStocks) { repository.getFefoPickingQueue(logisticStocks) }
+    val reorderRecommendations = remember(logisticStocks) { repository.getReorderRecommendations(logisticStocks) }
+
+    val criticalStocksCount = warehouseAnalytics.criticalCount
+    val fefoWarningCount = warehouseAnalytics.fefoExpiringCount + warehouseAnalytics.expiredOrQuarantineCount
 
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
 
@@ -152,7 +168,6 @@ fun PoskoLogisticsManagementScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = CommandNavy,
         bottomBar = {
-            // Menjamin ruang aman di bagian bawah layar baik untuk Navigasi 3 Tombol maupun Navigasi Penuh/Usap (Gesture)
             Surface(color = CommandNavy) {
                 Spacer(
                     modifier = Modifier
@@ -193,7 +208,7 @@ fun PoskoLogisticsManagementScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "RBAC: $officerRole • ${officerName.ifBlank { "Petugas Posko" }}",
+                            text = "WMS Gudang & ${poskoUnits.size} Posko • ${officerName.ifBlank { "Petugas Posko" }}",
                             fontSize = 11.sp,
                             color = Color(0xFF38BDF8),
                             maxLines = 1,
@@ -205,7 +220,7 @@ fun PoskoLogisticsManagementScreen(
                     IconButton(
                         onClick = { showStockOpnameExportDialog = true },
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("btn_top_export_stock_opname")
                     ) {
                         Icon(
@@ -256,15 +271,15 @@ fun PoskoLogisticsManagementScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // SUMMARY CARDS (TOTAL PENGUNGSI, LOGISTIK KRITIS < 10, & FEFO KEDALUWARSA)
+            // SUMMARY CARDS (MONITOR SEMUA POSKO & KESEHATAN GUDANG WMS)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Card 1: Total Pengungsi & Kelompok Rentan
                 Card(
+                    onClick = { selectedTab = 1 },
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = CommandCardBg),
                     border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
@@ -282,11 +297,11 @@ fun PoskoLogisticsManagementScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "TOTAL PENGUNGSI",
+                                text = "MONITOR ${poskoUnits.size} POSKO",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color(0xFF94A3B8),
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -300,8 +315,8 @@ fun PoskoLogisticsManagementScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Rentan: $totalAllVulnerable Jiwa (${poskoUnits.size} Posko)",
-                            fontSize = 10.5.sp,
+                            text = "$activeRefugeePoskoCount/${poskoUnits.size} Posko Terisi • Rentan: $totalAllVulnerable",
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFBBF24),
                             maxLines = 2,
@@ -310,8 +325,8 @@ fun PoskoLogisticsManagementScreen(
                     }
                 }
 
-                // Card 2: Stok Logistik Kritis (< 10) & FEFO
                 Card(
+                    onClick = { selectedTab = 0 },
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (criticalStocksCount > 0) CriticalRedBg else SafeGreenBg
@@ -334,18 +349,18 @@ fun PoskoLogisticsManagementScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "LOGISTIK KRITIS (<10)",
+                                text = "GUDANG & FEFO",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White.copy(alpha = 0.85f),
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "$criticalStocksCount Komoditas",
-                            fontSize = 18.sp,
+                            text = "$criticalStocksCount Kritis • ${warehouseAnalytics.belowRopCount} ROP",
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Black,
                             color = if (criticalStocksCount > 0) Color(0xFFFEE2E2) else Color.White,
                             maxLines = 1,
@@ -353,11 +368,11 @@ fun PoskoLogisticsManagementScreen(
                         )
                         Text(
                             text = if (fefoWarningCount > 0) {
-                                "FEFO Waspada Exp: $fefoWarningCount Item"
+                                "Util ${warehouseAnalytics.overallUtilizationPercent}% • FEFO: $fefoWarningCount Item"
                             } else {
-                                "Semua Masa Exp Aman"
+                                "Util ${warehouseAnalytics.overallUtilizationPercent}% • Masa Exp Aman"
                             },
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFDE047),
                             maxLines = 2,
@@ -367,7 +382,7 @@ fun PoskoLogisticsManagementScreen(
                 }
             }
 
-            // SUB-TAB NAVIGATION
+            // SUB-TAB NAVIGATION (4 MODUL TERPADU: GUDANG WMS, MONITOR SEMUA POSKO, DISTRIBUSI NIK, & RANTAI PASOK)
             PrimaryScrollableTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color(0xFF090E17),
@@ -380,7 +395,7 @@ fun PoskoLogisticsManagementScreen(
                     modifier = Modifier.testTag("tab_posko_logistics_stock"),
                     text = {
                         Text(
-                            text = "1. Stok Logistik & FEFO ($criticalStocksCount Kritis)",
+                            text = "1. Gudang & Stok FEFO ($criticalStocksCount Kritis)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -392,7 +407,7 @@ fun PoskoLogisticsManagementScreen(
                     modifier = Modifier.testTag("tab_posko_refugee_validation"),
                     text = {
                         Text(
-                            text = "2. Pengungsi Posko (Validasi)",
+                            text = "2. Semua Posko (${poskoUnits.size})",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -404,7 +419,19 @@ fun PoskoLogisticsManagementScreen(
                     modifier = Modifier.testTag("tab_posko_nik_distribution"),
                     text = {
                         Text(
-                            text = "3. Distribusi Bantuan (NIK 16 Digit)",
+                            text = "3. Distribusi NIK 16 Digit",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    modifier = Modifier.testTag("tab_posko_warehouse_movements"),
+                    text = {
+                        Text(
+                            text = "4. Mutasi & Rantai Pasok (${reorderRecommendations.size} ROP)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -415,9 +442,22 @@ fun PoskoLogisticsManagementScreen(
             when (selectedTab) {
                 0 -> PoskoLogisticsStockTab(
                     logisticStocks = logisticStocks,
+                    analytics = warehouseAnalytics,
                     onEditStock = { editingCommodity = it },
                     onAddCommodityClick = { showAddCommodityDialog = true },
-                    onDownloadStockOpnameClick = { showStockOpnameExportDialog = true }
+                    onDownloadStockOpnameClick = { showStockOpnameExportDialog = true },
+                    onOpenInbound = { item ->
+                        inboundInitialItem = item
+                        showInboundDialog = true
+                    },
+                    onOpenOutbound = { item ->
+                        outboundInitialItem = item
+                        showOutboundDialog = true
+                    },
+                    onOpenOpname = { item ->
+                        opnameInitialItem = item
+                        showOpnameDialog = true
+                    }
                 )
                 1 -> PoskoRefugeeValidationTab(
                     poskoUnits = poskoUnits,
@@ -456,8 +496,82 @@ fun PoskoLogisticsManagementScreen(
                         )
                     }
                 )
+                3 -> WarehouseMovementAndSupplyChainTab(
+                    fefoQueue = fefoQueue,
+                    reorderRecommendations = reorderRecommendations,
+                    movementLedger = movementLedger,
+                    onQuickInbound = { item ->
+                        inboundInitialItem = item
+                        showInboundDialog = true
+                    },
+                    onQuickDispatch = { item ->
+                        outboundInitialItem = item
+                        showOutboundDialog = true
+                    }
+                )
             }
         }
+    }
+
+    // DIALOG OPERASIONAL WMS 1: INBOUND RECEIVING (BARANG MASUK GUDANG)
+    if (showInboundDialog && logisticStocks.isNotEmpty()) {
+        WarehouseInboundReceivingDialog(
+            commodities = logisticStocks,
+            initialCommodity = inboundInitialItem,
+            onDismiss = { showInboundDialog = false },
+            onConfirm = { code, qty, batch, exp, zone, rack, source, refDoc, notes ->
+                repository.receiveInboundStock(
+                    commodityCode = code,
+                    quantity = qty,
+                    batchNumber = batch,
+                    expiryDateIso = exp,
+                    warehouseZone = zone,
+                    rackBinLocation = rack,
+                    sourceFund = source,
+                    referenceDocNo = refDoc,
+                    notes = notes,
+                    officerName = officerName
+                )
+            }
+        )
+    }
+
+    // DIALOG OPERASIONAL WMS 2: OUTBOUND DISPATCH / DROPING KE SALAH SATU DARI 15+ POSKO
+    if (showOutboundDialog && logisticStocks.isNotEmpty() && poskoUnits.isNotEmpty()) {
+        WarehouseOutboundDispatchDialog(
+            commodities = fefoQueue,
+            poskoUnits = poskoUnits,
+            initialCommodity = outboundInitialItem,
+            onDismiss = { showOutboundDialog = false },
+            onConfirm = { code, qty, destCode, destName, notes ->
+                repository.dispatchStockToPosko(
+                    commodityCode = code,
+                    quantity = qty,
+                    destinationPoskoCode = destCode,
+                    destinationPoskoName = destName,
+                    notes = notes,
+                    officerName = officerName
+                )
+            }
+        )
+    }
+
+    // DIALOG OPERASIONAL WMS 3: STOCK OPNAME FISIK & REKONSILIASI SELISIH
+    if (showOpnameDialog && logisticStocks.isNotEmpty()) {
+        WarehouseStockOpnameDialog(
+            commodities = logisticStocks,
+            initialCommodity = opnameInitialItem,
+            onDismiss = { showOpnameDialog = false },
+            onConfirm = { code, physicalCount, condition, reason ->
+                repository.recordStockOpnameAdjustment(
+                    commodityCode = code,
+                    physicalCount = physicalCount,
+                    itemCondition = condition,
+                    reasonNotes = reason,
+                    officerName = officerName
+                )
+            }
+        )
     }
 
     // DIALOG RESMI UNDUH BERITA ACARA STOCK OPNAME LOGISTIK & PERTANGGUNGJAWABAN BMN/BMD (PDF & CSV/EXCEL)
@@ -488,7 +602,7 @@ fun PoskoLogisticsManagementScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Pilih tujuan pelaporan administrasi pemerintah untuk dicantumkan pada Berita Acara Stock Opname (${logisticStocks.size} Komoditas Logistik, ${poskoUnits.size} Posko Aktif, & ${distributionLedger.size} Mutasi Distribusi NIK 16 Digit):",
+                        text = "Pilih tujuan pelaporan administrasi pemerintah untuk dicantumkan pada Berita Acara Stock Opname (${logisticStocks.size} Komoditas Logistik, ${poskoUnits.size} Posko Terpantau, & ${distributionLedger.size} Mutasi Distribusi NIK 16 Digit):",
                         fontSize = 11.5.sp,
                         color = Color(0xFFCBD5E1)
                     )
@@ -604,10 +718,14 @@ fun PoskoLogisticsManagementScreen(
         )
     }
 
-    // DIALOG UPDATE STOK & TANGGAL KEDALUWARSA FEFO
+    // DIALOG UPDATE STOK, LOKASI RAK/ZONA WMS, ROP & TANGGAL KEDALUWARSA FEFO
     editingCommodity?.let { commodity ->
         var stockInput by remember(commodity) { mutableStateOf(commodity.currentStock.toString()) }
         var expiryInput by remember(commodity) { mutableStateOf(commodity.expiryDateIso.orEmpty()) }
+        var rackInput by remember(commodity) { mutableStateOf(commodity.rackBinLocation) }
+        var batchInput by remember(commodity) { mutableStateOf(commodity.batchNumber) }
+        var ropInput by remember(commodity) { mutableStateOf(commodity.reorderPoint.toString()) }
+        var maxCapInput by remember(commodity) { mutableStateOf(commodity.maxStockCapacity.toString()) }
 
         AlertDialog(
             onDismissRequest = { editingCommodity = null },
@@ -616,15 +734,18 @@ fun PoskoLogisticsManagementScreen(
             textContentColor = Color.White,
             title = {
                 Text(
-                    text = "Update Stok & FEFO: ${commodity.name}",
+                    text = "Update Stok & Slotting Gudang: ${commodity.name}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        text = "Kode: ${commodity.code} • Posko: ${commodity.poskoCode}\nCatatan PRD: Jika stok < 10, sistem otomatis menandai STATUS KRITIS (Merah).",
+                        text = "Kode: ${commodity.code} • ${commodity.warehouseZone}\nAturan: Stok < 10 = KRITIS, Stok <= ROP = Reorder.",
                         fontSize = 11.5.sp,
                         color = Color(0xFF94A3B8)
                     )
@@ -644,6 +765,64 @@ fun PoskoLogisticsManagementScreen(
                             .fillMaxWidth()
                             .testTag("input_update_logistic_stock")
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = rackInput,
+                            onValueChange = { rackInput = it },
+                            label = { Text("Lokasi Rak/Bin") },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = Color(0xFF38BDF8),
+                                unfocusedLabelColor = Color(0xFF94A3B8)
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = batchInput,
+                            onValueChange = { batchInput = it },
+                            label = { Text("No. Batch") },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = Color(0xFF38BDF8),
+                                unfocusedLabelColor = Color(0xFF94A3B8)
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = ropInput,
+                            onValueChange = { ropInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("Ambang ROP") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = Color(0xFFFBBF24),
+                                unfocusedLabelColor = Color(0xFF94A3B8)
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxCapInput,
+                            onValueChange = { maxCapInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("Kapasitas Maks") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = Color(0xFF38BDF8),
+                                unfocusedLabelColor = Color(0xFF94A3B8)
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     OutlinedTextField(
                         value = expiryInput,
                         onValueChange = { expiryInput = it },
@@ -669,12 +848,16 @@ fun PoskoLogisticsManagementScreen(
                         repository.updateCommodityStock(
                             code = commodity.code,
                             newStock = parsedStock,
-                            newExpiryDateIso = expiryInput.trim().ifEmpty { null }
+                            newExpiryDateIso = expiryInput.trim().ifEmpty { null },
+                            newRackBinLocation = rackInput.trim(),
+                            newBatchNumber = batchInput.trim(),
+                            newReorderPoint = ropInput.toIntOrNull(),
+                            newMaxCapacity = maxCapInput.toIntOrNull()
                         )
                         editingCommodity = null
                         Toast.makeText(
                             context,
-                            "Stok ${commodity.name} diperbarui menjadi $parsedStock ${commodity.unit}.",
+                            "Stok & Slotting ${commodity.name} diperbarui ($parsedStock ${commodity.unit} di $rackInput).",
                             Toast.LENGTH_SHORT
                         ).show()
                     },
@@ -692,12 +875,19 @@ fun PoskoLogisticsManagementScreen(
         )
     }
 
-    // DIALOG TAMBAH KOMODITAS LOGISTIK BARU
+    // DIALOG TAMBAH KOMODITAS (SKU) LOGISTIK BARU DENGAN SLOTTING GUDANG WMS
     if (showAddCommodityDialog) {
         var nameInput by remember { mutableStateOf("") }
         var unitInput by remember { mutableStateOf("Paket") }
         var stockInput by remember { mutableStateOf("25") }
+        var ropInput by remember { mutableStateOf("20") }
+        var maxCapInput by remember { mutableStateOf("100") }
         var expiryInput by remember { mutableStateOf("2027-06-30") }
+        var selectedZone by remember { mutableStateOf(WarehouseStandards.ZONE_A_PANGAN) }
+        var rackInput by remember { mutableStateOf("RAK-A2-01") }
+        var batchInput by remember { mutableStateOf("BCH-2026-NEW") }
+        var sourceInput by remember { mutableStateOf(WarehouseStandards.SOURCE_FUND_OPTIONS.first()) }
+        var zoneExpanded by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showAddCommodityDialog = false },
@@ -705,18 +895,21 @@ fun PoskoLogisticsManagementScreen(
             titleContentColor = Color.White,
             title = {
                 Text(
-                    text = "+ Tambah Komoditas Logistik Posko",
+                    text = "+ Registrasi SKU Komoditas Gudang Baru",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
                         label = { Text("Nama Barang Logistik") },
-                        placeholder = { Text("Misal: Hygiene Kit Keluarga / Susu Balita") },
+                        placeholder = { Text("Misal: Susu Balita / Genset Portable") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
@@ -724,6 +917,33 @@ fun PoskoLogisticsManagementScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    ExposedDropdownMenuBox(expanded = zoneExpanded, onExpandedChange = { zoneExpanded = !zoneExpanded }) {
+                        OutlinedTextField(
+                            value = selectedZone,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Zona Gudang") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = zoneExpanded) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(expanded = zoneExpanded, onDismissRequest = { zoneExpanded = false }) {
+                            WarehouseStandards.ALL_ZONES.forEach { z ->
+                                DropdownMenuItem(
+                                    text = { Text(z) },
+                                    onClick = {
+                                        selectedZone = z
+                                        zoneExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = stockInput,
@@ -749,10 +969,71 @@ fun PoskoLogisticsManagementScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = rackInput,
+                            onValueChange = { rackInput = it },
+                            label = { Text("Rak / Bin") },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = batchInput,
+                            onValueChange = { batchInput = it },
+                            label = { Text("No. Batch") },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = ropInput,
+                            onValueChange = { ropInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("Ambang ROP") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxCapInput,
+                            onValueChange = { maxCapInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("Kapasitas Maks") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     OutlinedTextField(
                         value = expiryInput,
                         onValueChange = { expiryInput = it },
                         label = { Text("Tgl Kedaluwarsa FEFO (YYYY-MM-DD)") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = sourceInput,
+                        onValueChange = { sourceInput = it },
+                        label = { Text("Sumber Dana / Pemasok") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
@@ -766,15 +1047,33 @@ fun PoskoLogisticsManagementScreen(
                 Button(
                     onClick = {
                         if (nameInput.isNotBlank()) {
+                            val inferredCat = when {
+                                selectedZone.contains("Medis", ignoreCase = true) -> "MEDIS"
+                                selectedZone.contains("Hunian", ignoreCase = true) -> "HUNIAN"
+                                selectedZone.contains("Air", ignoreCase = true) -> "AIR_SANITASI"
+                                else -> "PANGAN"
+                            }
                             repository.addCustomCommodity(
                                 name = nameInput,
-                                category = "LOGISTIK_POSKO",
+                                category = inferredCat,
                                 unit = unitInput,
                                 initialStock = stockInput.toIntOrNull() ?: 0,
                                 expiryDateIso = expiryInput,
-                                poskoCode = "POSKO-MM-001"
+                                poskoCode = "POSKO-MM-001",
+                                warehouseZone = selectedZone,
+                                rackBinLocation = rackInput,
+                                batchNumber = batchInput,
+                                reorderPoint = ropInput.toIntOrNull() ?: 20,
+                                maxStockCapacity = maxCapInput.toIntOrNull() ?: 100,
+                                sourceFund = sourceInput,
+                                officerName = officerName
                             )
                             showAddCommodityDialog = false
+                            Toast.makeText(
+                                context,
+                                "SKU ${nameInput.trim()} ditambahkan ke $rackInput!",
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = BpbdOrange)
@@ -792,16 +1091,31 @@ fun PoskoLogisticsManagementScreen(
 }
 
 // =================================================================================================
-// SUB-TAB 1: STOK LOGISTIK POSKO & GUDANG (INDIKATOR STATUS KRITIS < 10 & FEFO EXPIRY)
+// SUB-TAB 1: GUDANG & STOK LOGISTIK WMS (SLOTTING ZONA/RAK, BATCH, ROP, KRITIS < 10 & FEFO)
 // =================================================================================================
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PoskoLogisticsStockTab(
     logisticStocks: List<PoskoLogisticCommodity>,
+    analytics: WarehouseAnalyticsSummary,
     onEditStock: (PoskoLogisticCommodity) -> Unit,
     onAddCommodityClick: () -> Unit,
-    onDownloadStockOpnameClick: () -> Unit
+    onDownloadStockOpnameClick: () -> Unit,
+    onOpenInbound: (PoskoLogisticCommodity?) -> Unit,
+    onOpenOutbound: (PoskoLogisticCommodity?) -> Unit,
+    onOpenOpname: (PoskoLogisticCommodity?) -> Unit
 ) {
+    var activeFilter by rememberSaveable { mutableStateOf("SEMUA") }
+
+    val filteredStocks = remember(logisticStocks, activeFilter) {
+        when (activeFilter) {
+            "SEMUA" -> logisticStocks
+            "KRITIS_ROP" -> logisticStocks.filter { it.isCritical || it.isBelowReorderPoint }
+            "FEFO" -> logisticStocks.filter { it.isExpired || it.isExpiringSoonFefo || it.itemCondition == "KARANTINA_FEFO" }
+            else -> logisticStocks.filter { it.warehouseZone == activeFilter }
+        }
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -809,7 +1123,26 @@ private fun PoskoLogisticsStockTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // KARTU TERTIB ADMINISTRASI PEMERINTAH: UNDUH BERITA ACARA STOCK OPNAME & TATA KELOLA BMN/BMD
+        // 1. Panel KPI Gudang & Peta Zona Penyimpanan (WMS)
+        item {
+            WarehouseSupplyChainKpiBanner(
+                analytics = analytics,
+                onSelectZoneFilter = { zone ->
+                    activeFilter = if (activeFilter == zone) "SEMUA" else zone
+                }
+            )
+        }
+
+        // 2. Tombol Cepat Operasional Gudang: Terima Masuk (Inbound), Kirim ke Posko (Outbound), Opname Fisik
+        item {
+            WarehouseQuickOperationsBar(
+                onOpenInbound = { onOpenInbound(null) },
+                onOpenOutbound = { onOpenOutbound(null) },
+                onOpenOpname = { onOpenOpname(null) }
+            )
+        }
+
+        // 3. KARTU TERTIB ADMINISTRASI PEMERINTAH: UNDUH BERITA ACARA STOCK OPNAME & BMN/BMD
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -846,15 +1179,13 @@ private fun PoskoLogisticsStockTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
 
                     Text(
-                        text = "Unduh Berita Acara Pemeriksaan Fisik (Stock Opname) persediaan logistik, status kelayakan FEFO, serta buku besar mutasi bantuan warga (NIK 16 Digit) sebagai bukti pertanggungjawaban Petugas dalam Tata Kelola Barang Milik Negara/Daerah (PDF & Excel/CSV).",
+                        text = "Unduh Berita Acara Pemeriksaan Fisik (Stock Opname) persediaan gudang, status kelayakan FEFO, serta buku besar mutasi bantuan warga (NIK 16 Digit) sebagai bukti pertanggungjawaban BMN/BMD (PDF & Excel/CSV).",
                         fontSize = 11.sp,
                         color = Color(0xFFCBD5E1),
                         lineHeight = 15.sp
@@ -889,66 +1220,110 @@ private fun PoskoLogisticsStockTab(
             }
         }
 
+        // 4. Filter Zona & Status + Tombol Tambah SKU Baru
         item {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(modifier = Modifier.padding(end = 8.dp)) {
-                    Text(
-                        text = "MONITOR STOK LOGISTIK DARURAT (PRD BAB 1)",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFFBBF24)
-                    )
-                    Text(
-                        text = "Otomatis memberi label merah STATUS KRITIS jika stok < 10 unit & peringatan FEFO <= 30 hari.",
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
-                    )
-                }
-                Button(
-                    onClick = onAddCommodityClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = BpbdOrange),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_add_custom_logistic")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Tambah",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(modifier = Modifier.padding(end = 8.dp)) {
+                        Text(
+                            text = "INVENTORI GUDANG & SLOTTING RAK (${filteredStocks.size}/${logisticStocks.size} SKU)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFFBBF24)
+                        )
+                        Text(
+                            text = "Kritis < 10 unit (Merah) • Reorder <= ROP (Kuning) • FEFO <= 30 hari.",
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                    Button(
+                        onClick = onAddCommodityClick,
+                        colors = ButtonDefaults.buttonColors(containerColor = BpbdOrange),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_add_custom_logistic")
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Tambah SKU",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                val filterChips = listOf(
+                    "SEMUA" to "Semua (${logisticStocks.size})",
+                    "KRITIS_ROP" to "Kritis/ROP (${analytics.criticalCount + analytics.belowRopCount})",
+                    "FEFO" to "FEFO/Exp (${analytics.fefoExpiringCount + analytics.expiredOrQuarantineCount})",
+                    WarehouseStandards.ZONE_A_PANGAN to "Zona A",
+                    WarehouseStandards.ZONE_B_MEDIS to "Zona B",
+                    WarehouseStandards.ZONE_C_HUNIAN to "Zona C",
+                    WarehouseStandards.ZONE_D_AIR to "Zona D"
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filterChips) { (key, label) ->
+                        FilterChip(
+                            selected = activeFilter == key,
+                            onClick = { activeFilter = key },
+                            label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = Color(0xFF0F172A),
+                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = BpbdOrange,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        )
+                    }
                 }
             }
         }
 
-        items(logisticStocks, key = { it.code }) { item ->
+        // 5. Daftar Kartu Komoditas Logistik Lengkap (Slotting Rak, Batch, ROP, Utilisasi & Aksi Cepat)
+        items(filteredStocks, key = { it.code }) { item ->
             val isCrit = item.isCritical
-            val isExp = item.isExpired
+            val isRop = item.isBelowReorderPoint
+            val isExp = item.isExpired || item.itemCondition == "KARANTINA_FEFO"
             val isFefoSoon = item.isExpiringSoonFefo
+
+            val statusBadgeColor = when {
+                isExp -> CriticalRed
+                isCrit -> CriticalRed
+                isRop -> WarningAmber
+                isFefoSoon -> WarningAmber
+                else -> SafeGreen
+            }
 
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isCrit) CriticalRedBg else CommandCardBg
+                    containerColor = if (isCrit || isExp) CriticalRedBg else CommandCardBg
                 ),
                 border = BorderStroke(
-                    width = if (isCrit) 2.dp else 1.dp,
-                    color = if (isCrit) CriticalRed else Color(0xFF334155)
+                    width = if (isCrit || isExp) 2.dp else 1.dp,
+                    color = when {
+                        isCrit || isExp -> CriticalRed
+                        isRop -> WarningAmber
+                        else -> Color(0xFF334155)
+                    }
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("logistic_card_${item.code}")
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -960,12 +1335,12 @@ private fun PoskoLogisticsStockTab(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (isCrit) CriticalRed else SafeGreen,
+                                color = statusBadgeColor,
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isCrit) Icons.Default.Warning else Icons.Default.CheckCircle,
+                                        imageVector = if (isCrit || isExp || isRop) Icons.Default.Warning else Icons.Default.CheckCircle,
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
@@ -982,23 +1357,23 @@ private fun PoskoLogisticsStockTab(
                                     lineHeight = 18.sp
                                 )
                                 Text(
-                                    text = "${item.code} • ${item.poskoCode}",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8)
+                                    text = "${item.code} • ${item.warehouseZone}",
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF38BDF8),
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // BADGE STATUS KRITIS (< 10) ATAU STOK AMAN (TIDAK TERPOTONG/MENUMPUK)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isCrit) CriticalRed else SafeGreen
+                            color = statusBadgeColor
                         ) {
                             Text(
-                                text = if (isCrit) "STATUS KRITIS (< 10)" else "STOK AMAN",
-                                fontSize = 10.sp,
+                                text = item.stockHealthLabel,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
                                 maxLines = 2,
@@ -1008,65 +1383,141 @@ private fun PoskoLogisticsStockTab(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Metadata Slotting Rak/Bin, Batch & Sumber Pengadaan
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFF0F172A).copy(alpha = 0.75f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Sisa Stok: ${item.currentStock} ${item.unit}",
-                                fontSize = 16.sp,
+                                text = "Rak/Bin: ${item.rackBinLocation}  •  Batch: ${item.batchNumber}  •  Kondisi: ${item.itemCondition}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFE2E8F0)
+                            )
+                            Text(
+                                text = "Sumber: ${item.sourceFund}  •  ROP: ${item.reorderPoint} ${item.unit}  •  Kapasitas: ${item.maxStockCapacity} ${item.unit}",
+                                fontSize = 10.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                    }
+
+                    // Bar Stok vs Kapasitas Maksimal
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Sisa Stok: ${item.currentStock} / ${item.maxStockCapacity} ${item.unit}",
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Black,
                                 color = if (isCrit) Color(0xFFFDE047) else Color(0xFF38BDF8)
                             )
-                            if (!item.expiryDateIso.isNullOrBlank()) {
-                                val fefoText = when {
-                                    isExp -> "KEDALUWARSA (${item.expiryDateIso}) - TARIK DARI POSKO!"
-                                    isFefoSoon -> "FEFO PRIORITAS KELUAR: Exp ${item.expiryDateIso} (<= 30 Hari)"
-                                    else -> "Masa Kedaluwarsa FEFO: ${item.expiryDateIso}"
-                                }
-                                Text(
-                                    text = fefoText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    lineHeight = 15.sp,
-                                    color = when {
-                                        isExp -> Color(0xFFF87171)
-                                        isFefoSoon -> Color(0xFFFBBF24)
-                                        else -> Color(0xFF94A3B8)
-                                    }
-                                )
+                            Text(
+                                text = "Terisi ${item.utilizationPercent}%",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFCBD5E1)
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { (item.utilizationPercent / 100f).coerceIn(0f, 1f) },
+                            color = statusBadgeColor,
+                            trackColor = Color(0xFF0F172A),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                    }
+
+                    if (!item.expiryDateIso.isNullOrBlank()) {
+                        val fefoText = when {
+                            isExp -> "KEDALUWARSA / KARANTINA (${item.expiryDateIso}) - TARIK DARI RAK!"
+                            isFefoSoon -> "FEFO PRIORITAS KELUAR: Exp ${item.expiryDateIso} (<= 30 Hari)"
+                            else -> "Masa Kedaluwarsa FEFO: ${item.expiryDateIso}"
+                        }
+                        Text(
+                            text = fefoText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 15.sp,
+                            color = when {
+                                isExp -> Color(0xFFF87171)
+                                isFefoSoon -> Color(0xFFFBBF24)
+                                else -> Color(0xFF94A3B8)
                             }
+                        )
+                    }
+
+                    // Baris Aksi Cepat per SKU (Terima, Kirim ke Posko, Update Slotting)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onOpenInbound(item) },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, SafeGreen),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                        ) {
+                            Text(
+                                text = "+ Terima",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF86EFAC)
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { onOpenOutbound(item) },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, BpbdOrange),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                        ) {
+                            Text(
+                                text = "Kirim Posko",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFBBF24)
+                            )
                         }
 
                         OutlinedButton(
                             onClick = { onEditStock(item) },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, Color(0xFF38BDF8)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
                                 .testTag("btn_edit_stock_${item.code}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = "Ubah Stok",
                                 tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(13.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = "Update Stok",
-                                fontSize = 11.5.sp,
+                                text = "Edit",
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF38BDF8),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF38BDF8)
                             )
                         }
                     }
@@ -1081,8 +1532,9 @@ private fun PoskoLogisticsStockTab(
 }
 
 // =================================================================================================
-// SUB-TAB 2: FORM PENGUNGSI POSKO (VALIDASI KETAT KELOMPOK RENTAN <= TOTAL JIWA)
+// SUB-TAB 2: MONITOR SEMUA POSKO (15 KECAMATAN + POSKO DALA) & VALIDASI PENGUNGSI TERPILAH
 // =================================================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PoskoRefugeeValidationTab(
     poskoUnits: List<PoskoRefugeeUnit>,
@@ -1092,12 +1544,38 @@ private fun PoskoRefugeeValidationTab(
     onCaptureSnapshotForDala: () -> com.example.data.repository.PoskoDalaLockedSnapshot
 ) {
     val context = LocalContext.current
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var poskoStatusFilter by rememberSaveable { mutableStateOf("SEMUA") }
+
     var selectedPoskoId by rememberSaveable {
         mutableStateOf(poskoUnits.firstOrNull()?.poskoId ?: "posko_mm_01")
     }
     val selectedPosko = poskoUnits.firstOrNull { it.poskoId == selectedPoskoId }
         ?: poskoUnits.firstOrNull()
         ?: return
+
+    val filteredPoskoUnits = remember(poskoUnits, searchQuery, poskoStatusFilter) {
+        val q = searchQuery.trim().lowercase()
+        poskoUnits.filter { posko ->
+            val matchesFilter = when (poskoStatusFilter) {
+                "AKTIF" -> posko.totalJiwa > 0
+                "DALA" -> posko.isFromDala
+                "SIAGA" -> posko.totalJiwa == 0
+                else -> true
+            }
+            val matchesQuery = q.isEmpty() ||
+                posko.poskoName.lowercase().contains(q) ||
+                posko.district.lowercase().contains(q) ||
+                posko.poskoCode.lowercase().contains(q)
+            matchesFilter && matchesQuery
+        }
+    }
+
+    val totalCapacityAll = remember(poskoUnits) { poskoUnits.sumOf { it.maxCapacity }.coerceAtLeast(1) }
+    val totalJiwaAll = remember(poskoUnits) { poskoUnits.sumOf { it.totalJiwa } }
+    val activePoskoCount = remember(poskoUnits) { poskoUnits.count { it.totalJiwa > 0 } }
+    val dalaPoskoCount = remember(poskoUnits) { poskoUnits.count { it.isFromDala } }
+    val siagaPoskoCount = remember(poskoUnits) { poskoUnits.count { it.totalJiwa == 0 } }
 
     var totalJiwaText by remember(selectedPosko) { mutableStateOf(selectedPosko.totalJiwa.toString()) }
     var lansiaText by remember(selectedPosko) { mutableStateOf(selectedPosko.lansia.toString()) }
@@ -1113,7 +1591,7 @@ private fun PoskoRefugeeValidationTab(
             (ibuHamilText.toIntOrNull() ?: 0) +
             (balitaText.toIntOrNull() ?: 0) +
             (disabilitasText.toIntOrNull() ?: 0)
-        validationErrorMsg = if (total > 0 && sumRentan > total) {
+        validationErrorMsg = if (sumRentan > total) {
             "VALIDASI DITOLAK: Total Kelompok Rentan ($sumRentan jiwa) TIDAK BOLEH melebihi Total Jiwa ($total jiwa)!"
         } else {
             null
@@ -1127,61 +1605,209 @@ private fun PoskoRefugeeValidationTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Daftar Posko Aktif di bawah incident_id
+        // 1. Papan Monitoring Kondisi Lapangan Seluruh Posko (15 Kecamatan + Posko Baru DALA)
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = CommandCardBg),
-                border = BorderStroke(1.dp, Color(0xFF334155)),
-                modifier = Modifier.fillMaxWidth()
+                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_all_posko_field_monitor")
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "DAFTAR POSKO AKTIF (INCIDENT: ${selectedPosko.incidentId})",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFFBBF24)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    poskoUnits.forEach { posko ->
-                        val isSelected = posko.poskoId == selectedPosko.poskoId
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = Color(0xFF38BDF8),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "MONITOR KONDISI LAPANGAN (${poskoUnits.size} POSKO)",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFFBBF24)
+                            )
+                        }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) Color(0xFF064E3B) else Color(0xFF0F172A),
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) Color(0xFF34D399) else Color(0xFF334155)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .clickable { selectedPoskoId = posko.poskoId }
+                            shape = RoundedCornerShape(6.dp),
+                            color = SafeGreen
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text(
-                                    text = "${posko.poskoCode} • ${posko.poskoName}",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Total: ${posko.totalJiwa}/${posko.maxCapacity} Jiwa • Lansia: ${posko.lansia} • Bumil: ${posko.ibuHamil} • Balita: ${posko.balita} • Disabilitas: ${posko.disabilitas}",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFCBD5E1)
-                                )
-                            }
+                            Text(
+                                text = "15 KEC + $dalaPoskoCount DALA",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Seluruh Posko Induk 15 Kecamatan Kabupaten Mukomuko dan Posko Baru hasil input Form DALA ditampilkan langsung untuk monitoring & pelaporan cepat. Ketuk salah satu Posko untuk memperbarui data pengungsi.",
+                        fontSize = 11.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 15.sp
+                    )
+
+                    val overallOcc = ((totalJiwaAll * 100) / totalCapacityAll).coerceIn(0, 100)
+                    LinearProgressIndicator(
+                        progress = { (overallOcc / 100f).coerceIn(0f, 1f) },
+                        color = if (overallOcc >= 80) CriticalRed else Color(0xFF38BDF8),
+                        trackColor = Color(0xFF0F172A),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                    )
+                    Text(
+                        text = "Terisi: $activePoskoCount Posko • Siaga (0 Jiwa): $siagaPoskoCount Posko • Okupansi Total: $totalJiwaAll / $totalCapacityAll Jiwa ($overallOcc%)",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF94A3B8)
+                    )
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Cari Posko, Kecamatan, atau Kode...", fontSize = 12.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF94A3B8))
+                        },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF38BDF8),
+                            unfocusedBorderColor = Color(0xFF334155)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_search_all_posko")
+                    )
+
+                    val filters = listOf(
+                        "SEMUA" to "Semua (${poskoUnits.size})",
+                        "AKTIF" to "Berpengungsi ($activePoskoCount)",
+                        "DALA" to "Posko DALA ($dalaPoskoCount)",
+                        "SIAGA" to "Siaga ($siagaPoskoCount)"
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(filters) { (key, label) ->
+                            FilterChip(
+                                selected = poskoStatusFilter == key,
+                                onClick = { poskoStatusFilter = key },
+                                label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFF0F172A),
+                                    labelColor = Color(0xFFCBD5E1),
+                                    selectedContainerColor = BpbdOrange,
+                                    selectedLabelColor = Color.White
+                                ),
+                                modifier = Modifier.heightIn(min = 40.dp)
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Form Input Pengungsi dengan Validasi Ketat
+        // 2. Daftar Kartu SELURUH Posko (Langsung Terlihat & Responsif dalam LazyColumn)
+        items(filteredPoskoUnits, key = { it.poskoId }) { posko ->
+            val isSelected = posko.poskoId == selectedPosko.poskoId
+            val statusColor = when (posko.operationalStatus) {
+                "PENUH" -> CriticalRed
+                "DARURAT DALA" -> BpbdOrange
+                "AKTIF" -> SafeGreen
+                else -> Color(0xFF475569)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (isSelected) Color(0xFF064E3B) else CommandCardBg,
+                border = BorderStroke(
+                    width = if (isSelected) 2.dp else 1.dp,
+                    color = if (isSelected) Color(0xFF34D399) else statusColor.copy(alpha = 0.65f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedPoskoId = posko.poskoId }
+                    .testTag("posko_monitor_card_${posko.poskoId}")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${posko.poskoCode} • ${posko.poskoName}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                lineHeight = 17.sp
+                            )
+                            Text(
+                                text = "Kec. ${posko.district} • Update: ${posko.updatedAtIso} (${posko.updatedByOfficer})",
+                                fontSize = 10.5.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = statusColor
+                        ) {
+                            Text(
+                                text = posko.operationalStatus,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (posko.occupancyPercent / 100f).coerceIn(0f, 1f) },
+                        color = statusColor,
+                        trackColor = Color(0xFF0F172A),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                    )
+
+                    Text(
+                        text = "Pengungsi: ${posko.totalJiwa}/${posko.maxCapacity} Jiwa (${posko.occupancyPercent}%) • Lansia: ${posko.lansia} • Bumil: ${posko.ibuHamil} • Balita: ${posko.balita} • Disabilitas: ${posko.disabilitas}",
+                        fontSize = 11.sp,
+                        color = if (posko.totalJiwa > 0) Color(0xFFE2E8F0) else Color(0xFF94A3B8),
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+
+        // 3. Form Input Pengungsi dengan Validasi Ketat untuk Posko Terpilih
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = CommandCardBg),
-                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                border = BorderStroke(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1189,19 +1815,19 @@ private fun PoskoRefugeeValidationTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "FORM PENGUNGSI TERPILAH: ${selectedPosko.poskoName}",
+                        text = "UPDATE DATA PENGUNGSI: ${selectedPosko.poskoCode} (${selectedPosko.district})",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF38BDF8)
                     )
                     Text(
-                        text = "Aturan Validasi Ketat: (Lansia + Ibu Hamil + Balita + Disabilitas) <= Total Jiwa",
+                        text = "${selectedPosko.poskoName}\nAturan Validasi Ketat: (Lansia + Ibu Hamil + Balita + Disabilitas) <= Total Jiwa",
                         fontSize = 11.sp,
                         color = Color(0xFF94A3B8)
                     )
 
                     PoskoDigitInputField(
-                        label = "TOTAL JIWA PENGUNGSI (SELURUHNYA)",
+                        label = "TOTAL JIWA PENGUNGSI (0 = SIAGA)",
                         value = totalJiwaText,
                         onValueChange = { totalJiwaText = it },
                         testTag = "input_posko_total_jiwa"
@@ -1308,7 +1934,7 @@ private fun PoskoRefugeeValidationTab(
             }
         }
 
-        // Card Integrasi Snapshot Data Posko ke Modul DaLA (agar form bagian bawah tampil utuh & jelas)
+        // 4. Card Integrasi Snapshot Data Posko ke Modul DaLA
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -1342,8 +1968,6 @@ private fun PoskoRefugeeValidationTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -1353,7 +1977,7 @@ private fun PoskoRefugeeValidationTab(
                         text = if (dalaLockedSnapshot != null) {
                             "Terkunci: ${dalaLockedSnapshot.totalJiwa} Jiwa (Rentan: ${dalaLockedSnapshot.totalKelompokRentan} Jiwa) • ${dalaLockedSnapshot.lockedAtIso}"
                         } else {
-                            "Data pengungsi dari seluruh Posko Aktif otomatis terhubung ke panel Read-Only pada Modul Pasca-Bencana (DaLA)."
+                            "Data pengungsi dari seluruh ${poskoUnits.size} Posko otomatis terhubung ke panel Read-Only pada Modul Pasca-Bencana (DaLA)."
                         },
                         fontSize = 11.sp,
                         color = Color(0xFFCBD5E1)
@@ -1372,7 +1996,7 @@ private fun PoskoRefugeeValidationTab(
                         border = BorderStroke(1.dp, BpbdOrange),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("btn_lock_posko_snapshot_tab")
                     ) {
                         Icon(
@@ -1400,7 +2024,7 @@ private fun PoskoRefugeeValidationTab(
 }
 
 // =================================================================================================
-// SUB-TAB 3: DISTRIBUSI BANTUAN WARGA (ANTI-DATA GANDA NIK 16 DIGIT)
+// SUB-TAB 3: DISTRIBUSI BANTUAN WARGA (ANTI-DATA GANDA NIK 16 DIGIT + PEMILIH SEMUA 15+ POSKO)
 // =================================================================================================
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1425,9 +2049,12 @@ private fun PoskoNikAidDistributionTab(
     }
     var errorBannerText by remember { mutableStateOf<String?>(null) }
     var commodityDropdownExpanded by remember { mutableStateOf(false) }
+    var poskoDropdownExpanded by remember { mutableStateOf(false) }
 
     val selectedCommodity = logisticStocks.firstOrNull { it.code == selectedCommodityCode }
         ?: logisticStocks.firstOrNull()
+    val selectedPosko = poskoUnits.firstOrNull { it.poskoCode == selectedPoskoCode }
+        ?: poskoUnits.firstOrNull()
 
     LazyColumn(
         modifier = Modifier
@@ -1463,10 +2090,53 @@ private fun PoskoNikAidDistributionTab(
                         )
                     }
                     Text(
-                        text = "Sistem menolak otomatis apabila NIK 16 Digit yang sama sudah pernah menerima komoditas bantuan yang sama.",
+                        text = "Sistem menolak otomatis apabila NIK 16 Digit yang sama sudah pernah menerima komoditas bantuan yang sama dan otomatis mencatat mutasi stok gudang.",
                         fontSize = 11.sp,
                         color = Color(0xFF94A3B8)
                     )
+
+                    // Pemilih Posko Penyalur (Seluruh 15+ Posko Kecamatan & DALA)
+                    ExposedDropdownMenuBox(
+                        expanded = poskoDropdownExpanded,
+                        onExpandedChange = { poskoDropdownExpanded = !poskoDropdownExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedPosko?.let {
+                                "${it.poskoCode} • ${it.district} (${it.totalJiwa} Jiwa)"
+                            } ?: selectedPoskoCode,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Posko Penyalur (${poskoUnits.size} Posko)") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = poskoDropdownExpanded)
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = Color(0xFF38BDF8),
+                                unfocusedLabelColor = Color(0xFF94A3B8)
+                            ),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = poskoDropdownExpanded,
+                            onDismissRequest = { poskoDropdownExpanded = false }
+                        ) {
+                            poskoUnits.forEach { posko ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text("${posko.poskoCode} • ${posko.poskoName}")
+                                    },
+                                    onClick = {
+                                        selectedPoskoCode = posko.poskoCode
+                                        poskoDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
 
                     PoskoDigitInputField(
                         label = "NIK Penerima Bantuan (Wajib 16 Digit Angka)",
@@ -1498,7 +2168,7 @@ private fun PoskoNikAidDistributionTab(
                     ) {
                         OutlinedTextField(
                             value = selectedCommodity?.let {
-                                "${it.name} (Sisa: ${it.currentStock} ${it.unit})"
+                                "${it.name} (Sisa: ${it.currentStock} ${it.unit} • ${it.rackBinLocation})"
                             } ?: "",
                             onValueChange = {},
                             readOnly = true,
@@ -1523,7 +2193,7 @@ private fun PoskoNikAidDistributionTab(
                             logisticStocks.forEach { item ->
                                 DropdownMenuItem(
                                     text = {
-                                        Text("${item.name} • Stok: ${item.currentStock} ${item.unit}")
+                                        Text("${item.name} • Stok: ${item.currentStock} ${item.unit} (${item.rackBinLocation})")
                                     },
                                     onClick = {
                                         selectedCommodityCode = item.code

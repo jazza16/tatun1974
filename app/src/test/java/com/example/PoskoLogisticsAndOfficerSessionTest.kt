@@ -184,4 +184,94 @@ class PoskoLogisticsAndOfficerSessionTest {
         assertEquals(523f, com.example.util.ReportExporter.STANDARD_CONTENT_WIDTH, 0.01f)
         assertEquals(297.5f, com.example.util.ReportExporter.A4_CENTER_X, 0.01f)
     }
+
+    @Test
+    fun all15DistrictPoskoAndWmsSupplyChainOperations_workEndToEnd() {
+        val repository = PoskoLogisticsRepository.createForInMemoryTest()
+
+        // 1. Seluruh 15 Posko Kecamatan Kabupaten Mukomuko wajib tampil otomatis pada Manajemen Posko
+        val allPosko = repository.poskoUnits.value
+        assertTrue("Minimal 15 Posko Kecamatan wajib tampil", allPosko.size >= 15)
+        val distinctDistricts = allPosko.map { it.district.lowercase() }.toSet()
+        assertEquals("Seluruh 15 kecamatan wajib terwakili di Manajemen Posko", 15, distinctDistricts.size)
+        assertTrue(allPosko.any { it.district.equals("Penarik", ignoreCase = true) })
+        assertTrue(allPosko.any { it.district.equals("Air Manjunto", ignoreCase = true) })
+
+        // 2. Verifikasi KPI Analitik Gudang, Slotting Zona A-D, FEFO Picking Queue & Rekomendasi ROP
+        val analytics = repository.getWarehouseAnalytics()
+        assertTrue(analytics.totalSku >= 4)
+        assertTrue(analytics.zoneSummaries.size >= 4)
+        assertTrue(analytics.criticalCount >= 2)
+        assertTrue(analytics.belowRopCount >= 1)
+
+        val fefoQueue = repository.getFefoPickingQueue()
+        assertTrue(fefoQueue.isNotEmpty())
+        assertEquals("LOG-OBAT", fefoQueue.first().code) // Exp 2026-12-10 prioritas FEFO pertama
+
+        val reorderRecs = repository.getReorderRecommendations()
+        assertTrue(reorderRecs.any { it.commodity.code == "LOG-TENDA" })
+        assertTrue(reorderRecs.any { it.commodity.code == "LOG-SELIMUT" })
+
+        // 3. Verifikasi Inbound Receiving (Put-away ke Zona, Rak/Bin, Batch & FEFO)
+        val beforeTenda = repository.logisticStocks.value.first { it.code == "LOG-TENDA" }.currentStock
+        val inboundRes = repository.receiveInboundStock(
+            commodityCode = "LOG-TENDA",
+            quantity = 15,
+            batchNumber = "BCH-2026-BNPB99",
+            expiryDateIso = null,
+            warehouseZone = com.example.data.repository.WarehouseStandards.ZONE_C_HUNIAN,
+            rackBinLocation = "PALET-C1-05",
+            sourceFund = "BNPB Pusat",
+            referenceDocNo = "BAST-2026-099",
+            notes = "Tambahan tenda keluarga BNPB",
+            officerName = "Pengurus Barang BPBD"
+        )
+        assertTrue(inboundRes.isSuccess)
+        val updatedTenda = repository.logisticStocks.value.first { it.code == "LOG-TENDA" }
+        assertEquals(beforeTenda + 15, updatedTenda.currentStock)
+        assertEquals("PALET-C1-05", updatedTenda.rackBinLocation)
+        assertEquals("BCH-2026-BNPB99", updatedTenda.batchNumber)
+
+        // 4. Verifikasi Outbound Dispatch / Droping ke Posko Kecamatan Penarik (dan tolak jika melebihi stok)
+        val penarikPosko = allPosko.first { it.district.equals("Penarik", ignoreCase = true) }
+        val overDispatch = repository.dispatchStockToPosko(
+            commodityCode = "LOG-TENDA",
+            quantity = 999,
+            destinationPoskoCode = penarikPosko.poskoCode,
+            destinationPoskoName = penarikPosko.poskoName,
+            notes = "Uji melebihi stok",
+            officerName = "Operator Gudang"
+        )
+        assertTrue("Pengiriman melebihi stok wajib ditolak", overDispatch.isFailure)
+
+        val validDispatch = repository.dispatchStockToPosko(
+            commodityCode = "LOG-TENDA",
+            quantity = 5,
+            destinationPoskoCode = penarikPosko.poskoCode,
+            destinationPoskoName = penarikPosko.poskoName,
+            notes = "Droping tanggap darurat Penarik",
+            officerName = "Operator Gudang"
+        )
+        assertTrue(validDispatch.isSuccess)
+        assertEquals(beforeTenda + 10, repository.logisticStocks.value.first { it.code == "LOG-TENDA" }.currentStock)
+        assertTrue(validDispatch.getOrThrow().referenceDocNo.startsWith("SJ-MMK-"))
+
+        // 5. Verifikasi Stock Opname Fisik & Rekonsiliasi Selisih
+        val opnameRes = repository.recordStockOpnameAdjustment(
+            commodityCode = "LOG-AIR",
+            physicalCount = 60,
+            itemCondition = "BAIK",
+            reasonNotes = "Hitung fisik berkala (5 galon bocor/disusutkan)",
+            officerName = "Tim Stock Opname"
+        )
+        assertTrue(opnameRes.isSuccess)
+        assertEquals(60, repository.logisticStocks.value.first { it.code == "LOG-AIR" }.currentStock)
+        assertEquals(-5, opnameRes.getOrThrow().quantityDelta)
+
+        // 6. Verifikasi Buku Besar Mutasi mencatat seluruh transaksi INBOUND, OUTBOUND_POSKO & ADJUSTMENT_OPNAME
+        val movements = repository.movementLedger.value
+        assertTrue(movements.any { it.movementType == "INBOUND" && it.referenceDocNo == "BAST-2026-099" })
+        assertTrue(movements.any { it.movementType == "OUTBOUND_POSKO" && it.sourceOrDestination.contains(penarikPosko.poskoCode) })
+        assertTrue(movements.any { it.movementType == "ADJUSTMENT_OPNAME" && it.commodityCode == "LOG-AIR" })
+    }
 }

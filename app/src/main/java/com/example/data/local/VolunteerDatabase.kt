@@ -11,12 +11,16 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.model.DalaAssessmentState
 import kotlinx.coroutines.flow.Flow
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Siklus Status Relawan Kebencanaan (Pending -> Verified -> Assigned -> Done) + Rejected.
@@ -81,7 +85,8 @@ object VolunteerSkills {
 }
 
 /**
- * Daftar Posko & Titik Koordinat Sebaran Relawan di 15 Kecamatan Kabupaten Mukomuko.
+ * Daftar Posko & Titik Koordinat Sebaran Relawan di 15 Kecamatan Kabupaten Mukomuko,
+ * mendukung sinkronisasi otomatis Posko Pengungsian baru yang diinput melalui Form DALA.
  */
 data class VolunteerPoskoPoint(
     val districtName: String,
@@ -89,8 +94,45 @@ data class VolunteerPoskoPoint(
     val latitude: Double,
     val longitude: Double,
     val mapNormalizedX: Float,
-    val mapNormalizedY: Float
-)
+    val mapNormalizedY: Float,
+    val isFromDala: Boolean = false,
+    val dalaSiteId: String = "",
+    val evacueeCount: Int = 0,
+    val notes: String = ""
+) {
+    val selectionKey: String
+        get() = if (isFromDala && dalaSiteId.isNotBlank()) "dala:$dalaSiteId" else "district:$districtName"
+
+    fun toJsonObject(): JSONObject = JSONObject().apply {
+        put("districtName", districtName)
+        put("poskoName", poskoName)
+        put("latitude", latitude)
+        put("longitude", longitude)
+        put("mapNormalizedX", mapNormalizedX.toDouble())
+        put("mapNormalizedY", mapNormalizedY.toDouble())
+        put("isFromDala", isFromDala)
+        put("dalaSiteId", dalaSiteId)
+        put("evacueeCount", evacueeCount)
+        put("notes", notes)
+    }
+
+    companion object {
+        fun fromJsonObject(obj: JSONObject): VolunteerPoskoPoint {
+            return VolunteerPoskoPoint(
+                districtName = obj.optString("districtName", "Kota Mukomuko").ifBlank { "Kota Mukomuko" },
+                poskoName = obj.optString("poskoName", "Posko Darurat DALA").ifBlank { "Posko Darurat DALA" },
+                latitude = obj.optDouble("latitude", -2.5830),
+                longitude = obj.optDouble("longitude", 101.1240),
+                mapNormalizedX = obj.optDouble("mapNormalizedX", 0.32).toFloat().coerceIn(0.06f, 0.94f),
+                mapNormalizedY = obj.optDouble("mapNormalizedY", 0.35).toFloat().coerceIn(0.06f, 0.94f),
+                isFromDala = obj.optBoolean("isFromDala", false),
+                dalaSiteId = obj.optString("dalaSiteId", ""),
+                evacueeCount = obj.optInt("evacueeCount", 0).coerceAtLeast(0),
+                notes = obj.optString("notes", "")
+            )
+        }
+    }
+}
 
 object MukomukoVolunteerPoskoCatalog {
     val POSKO_LIST = listOf(
@@ -110,6 +152,83 @@ object MukomukoVolunteerPoskoCatalog {
         VolunteerPoskoPoint("Air Rami", "Posko Bukit Harapan Air Rami", -2.8410, 101.5310, 0.76f, 0.63f),
         VolunteerPoskoPoint("Air Manjunto", "Posko Agropolitan Tirta Makmur", -2.5590, 101.2240, 0.44f, 0.27f)
     )
+
+    /**
+     * Menormalkan nama kecamatan dari Form DALA (mis. "Kec. Kota Mukomuko" / "Kecamatan Ipuh")
+     * agar cocok presisi dengan daftar 15 Kecamatan resmi Kabupaten Mukomuko.
+     */
+    fun normalizeDistrictName(rawDistrict: String): String {
+        val cleaned = rawDistrict
+            .trim()
+            .replace(Regex("^(Kecamatan|Kec\\.?)[\\s]+", RegexOption.IGNORE_CASE), "")
+            .trim()
+        if (cleaned.isBlank()) return POSKO_LIST.first().districtName
+        return POSKO_LIST.firstOrNull { it.districtName.equals(cleaned, ignoreCase = true) }?.districtName
+            ?: POSKO_LIST.firstOrNull {
+                cleaned.contains(it.districtName, ignoreCase = true) ||
+                    it.districtName.contains(cleaned, ignoreCase = true)
+            }?.districtName
+            ?: POSKO_LIST.first().districtName
+    }
+
+    /**
+     * Mengonversi seluruh Titik Pengungsian / Posko baru yang diinput di Form DALA
+     * menjadi titik [VolunteerPoskoPoint] aktif di Peta Sebaran Posko & Relawan.
+     */
+    fun createDalaPoskoPoints(assessment: DalaAssessmentState): List<VolunteerPoskoPoint> {
+        val normalizedDistrict = normalizeDistrictName(assessment.district)
+        val anchor = POSKO_LIST.firstOrNull {
+            it.districtName.equals(normalizedDistrict, ignoreCase = true)
+        } ?: POSKO_LIST.first()
+
+        val seenKeys = mutableSetOf<String>()
+        return assessment.casualties.evacuationSites.mapIndexedNotNull { idx, site ->
+            val cleanName = site.locationName.trim()
+            if (cleanName.isBlank()) return@mapIndexedNotNull null
+
+            val dedupeKey = "${normalizedDistrict.lowercase()}|${cleanName.lowercase()}"
+            if (!seenKeys.add(dedupeKey)) return@mapIndexedNotNull null
+
+            // Tempatkan pin Posko baru DALA sedikit bergeser melingkar dari Posko induk kecamatan agar mudah diketuk
+            val angleRad = Math.toRadians((idx * 65.0) + 32.0)
+            val offsetX = (0.045 * cos(angleRad)).toFloat()
+            val offsetY = (0.055 * sin(angleRad)).toFloat()
+            val latOffset = 0.0045 * sin(angleRad)
+            val lonOffset = 0.0045 * cos(angleRad)
+
+            val resolvedPoskoName = if (cleanName.startsWith("Posko", ignoreCase = true)) {
+                cleanName
+            } else {
+                "Posko DALA — $cleanName"
+            }
+
+            VolunteerPoskoPoint(
+                districtName = normalizedDistrict,
+                poskoName = resolvedPoskoName,
+                latitude = ((anchor.latitude + latOffset) * 10000.0).toInt() / 10000.0,
+                longitude = ((anchor.longitude + lonOffset) * 10000.0).toInt() / 10000.0,
+                mapNormalizedX = (anchor.mapNormalizedX + offsetX).coerceIn(0.08f, 0.92f),
+                mapNormalizedY = (anchor.mapNormalizedY + offsetY).coerceIn(0.10f, 0.88f),
+                isFromDala = true,
+                dalaSiteId = site.id.ifBlank { "site_$idx" },
+                evacueeCount = site.evacueeCount.coerceAtLeast(0),
+                notes = site.notes.trim()
+            )
+        }
+    }
+
+    /**
+     * Menggabungkan 15 Posko induk kecamatan dengan seluruh Posko baru hasil sinkronisasi Form DALA.
+     */
+    fun mergeWithDalaPosko(dalaPosko: List<VolunteerPoskoPoint>): List<VolunteerPoskoPoint> {
+        if (dalaPosko.isEmpty()) return POSKO_LIST
+        val baseKeys = POSKO_LIST.map { "${it.districtName.lowercase()}|${it.poskoName.lowercase()}" }.toSet()
+        val uniqueDala = dalaPosko.filter { pt ->
+            val key = "${pt.districtName.lowercase()}|${pt.poskoName.lowercase()}"
+            key !in baseKeys
+        }
+        return POSKO_LIST + uniqueDala
+    }
 
     val SHIFT_OPTIONS = listOf(
         "Shift Pagi (08:00 - 16:00 WIB)",

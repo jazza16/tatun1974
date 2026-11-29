@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.data.repository.PoskoLogisticsRepository
 import com.example.model.CasualtiesAndEvacueesData
 import com.example.model.DalaAssessmentState
 import com.example.model.DalaDummyDataFactory
@@ -48,6 +49,7 @@ class DalaAssessmentStateManager(
     initialOfficerNip: String = "",
     initialDistrict: String = "Kec. Kota Mukomuko"
 ) {
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var autoSaveJob: Job? = null
@@ -75,12 +77,22 @@ class DalaAssessmentStateManager(
         _state = MutableStateFlow(initial)
         state = _state.asStateFlow()
 
+        if (restored != null) {
+            syncEvacuationSitesToPoskoRegistry(initial)
+        }
+
         if (initial.lastAutoSavedAt > 0L) {
             _autosaveStatus.value = if (initial.submissionStatus == DalaAssessmentState.STATUS_SUBMITTED) {
                 DalaAutosaveStatus.Submitted(initial.lastAutoSavedAt)
             } else {
                 DalaAutosaveStatus.Saved(initial.lastAutoSavedAt)
             }
+        }
+    }
+
+    private fun syncEvacuationSitesToPoskoRegistry(assessment: DalaAssessmentState) {
+        runCatching {
+            PoskoLogisticsRepository.getInstance(appContext).syncDalaEvacuationSites(assessment)
         }
     }
 
@@ -113,6 +125,7 @@ class DalaAssessmentStateManager(
         )
         _state.value = updated
         prefs.edit().putString(KEY_DRAFT_JSON, updated.toJson()).apply()
+        syncEvacuationSitesToPoskoRegistry(updated)
         _autosaveStatus.value = if (markSubmitted) {
             DalaAutosaveStatus.Submitted(now)
         } else {
@@ -126,6 +139,9 @@ class DalaAssessmentStateManager(
                 disasterTitle = disasterTitle ?: s.disasterTitle,
                 district = district ?: s.district
             )
+        }
+        if (district != null) {
+            syncEvacuationSitesToPoskoRegistry(_state.value)
         }
     }
 
@@ -148,12 +164,14 @@ class DalaAssessmentStateManager(
             )
             c.copy(evacuationSites = c.evacuationSites + newSite)
         }
+        syncEvacuationSitesToPoskoRegistry(_state.value)
     }
 
     fun removeEvacuationSite(siteId: String) {
         updateCasualties { c ->
             c.copy(evacuationSites = c.evacuationSites.filterNot { it.id == siteId })
         }
+        syncEvacuationSitesToPoskoRegistry(_state.value)
     }
 
     fun addOrUpdateVulnerableGroup(category: VulnerableGroupCategory, count: Int, notes: String = "") {

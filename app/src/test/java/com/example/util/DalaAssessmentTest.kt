@@ -179,4 +179,51 @@ class DalaAssessmentTest {
         assertTrue("Dokumen DALA dengan 14 kebutuhan panjang harus otomatis menjadi multi-halaman", pages >= 2)
         assertEquals((1..pages).toList(), renderedPages)
     }
+
+    @Test
+    fun dalaEvacuationSiteInput_autoSyncsNewPoskoToPoskoRepositoryAndVolunteerMapCatalog() {
+        com.example.data.repository.PoskoLogisticsRepository.resetForTesting()
+        context.getSharedPreferences("sipagar_posko_logistics_offline_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+
+        val manager = DalaAssessmentStateManager(
+            context = context,
+            initialOfficerName = "HITATUN ARAZAK",
+            initialOfficerNip = "197401282006041006",
+            initialDistrict = "Kec. Ipuh"
+        )
+        manager.clearFormToEmpty()
+
+        val poskoRepo = com.example.data.repository.PoskoLogisticsRepository.getInstance(context)
+        assertTrue(poskoRepo.dalaSyncedPoskoPoints.value.isEmpty())
+        assertEquals(15, com.example.data.local.MukomukoVolunteerPoskoCatalog.mergeWithDalaPosko(poskoRepo.dalaSyncedPoskoPoints.value).size)
+
+        // 1. Tambah Posko baru di Form DALA -> otomatis muncul di Peta Sebaran Posko & Relawan + PoskoLogisticsRepository
+        manager.addEvacuationSite(
+            locationName = "Balai Desa Medan Jaya",
+            evacueeCount = 86,
+            notes = "Dapur umum & pos kesehatan aktif"
+        )
+        val syncedAfterAdd = poskoRepo.dalaSyncedPoskoPoints.value
+        assertEquals(1, syncedAfterAdd.size)
+        val newPosko = syncedAfterAdd.first()
+        assertTrue(newPosko.isFromDala)
+        assertEquals("Ipuh", newPosko.districtName)
+        assertEquals("Posko DALA — Balai Desa Medan Jaya", newPosko.poskoName)
+        assertEquals(86, newPosko.evacueeCount)
+
+        val mergedMapPosko = com.example.data.local.MukomukoVolunteerPoskoCatalog.mergeWithDalaPosko(syncedAfterAdd)
+        assertEquals(16, mergedMapPosko.size)
+        assertTrue(poskoRepo.poskoUnits.value.any { it.poskoName == "Posko DALA — Balai Desa Medan Jaya" && it.totalJiwa == 86 })
+
+        // 2. Ubah kecamatan di Form DALA -> titik Posko DALA ikut berpindah kecamatan otomatis
+        manager.updateHeaderInfo(district = "Kec. Penarik")
+        assertEquals("Penarik", poskoRepo.dalaSyncedPoskoPoints.value.first().districtName)
+
+        // 3. Hapus titik pengungsian di Form DALA -> otomatis terhapus dari daftar Posko sinkron DALA
+        val addedSiteId = manager.state.value.casualties.evacuationSites.first().id
+        manager.removeEvacuationSite(addedSiteId)
+        assertTrue(poskoRepo.dalaSyncedPoskoPoints.value.isEmpty())
+        assertEquals(15, com.example.data.local.MukomukoVolunteerPoskoCatalog.mergeWithDalaPosko(poskoRepo.dalaSyncedPoskoPoints.value).size)
+    }
 }

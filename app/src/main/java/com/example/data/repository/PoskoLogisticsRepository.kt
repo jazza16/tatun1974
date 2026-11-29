@@ -1,6 +1,9 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.data.local.MukomukoVolunteerPoskoCatalog
+import com.example.data.local.VolunteerPoskoPoint
+import com.example.model.DalaAssessmentState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,6 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 
 data class PoskoRefugeeUnit(
     val poskoId: String,
@@ -28,6 +32,20 @@ data class PoskoRefugeeUnit(
 ) {
     val totalKelompokRentan: Int
         get() = lansia + ibuHamil + balita + disabilitas
+
+    val isFromDala: Boolean
+        get() = poskoId.startsWith(PoskoLogisticsRepository.DALA_POSKO_ID_PREFIX)
+
+    val occupancyPercent: Int
+        get() = if (maxCapacity <= 0) 0 else ((totalJiwa * 100) / maxCapacity).coerceIn(0, 100)
+
+    val operationalStatus: String
+        get() = when {
+            totalJiwa <= 0 -> "SIAGA"
+            occupancyPercent >= 85 -> "PENUH"
+            isFromDala -> "DARURAT DALA"
+            else -> "AKTIF"
+        }
 
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("poskoId", poskoId)
@@ -64,6 +82,57 @@ data class PoskoRefugeeUnit(
     }
 }
 
+object WarehouseStandards {
+    const val ZONE_A_PANGAN = "Zona A - Pangan Kering"
+    const val ZONE_B_MEDIS = "Zona B - Medis & P3K"
+    const val ZONE_C_HUNIAN = "Zona C - Hunian & Peralatan"
+    const val ZONE_D_AIR = "Zona D - Air & Sanitasi"
+
+    val ALL_ZONES = listOf(
+        ZONE_A_PANGAN,
+        ZONE_B_MEDIS,
+        ZONE_C_HUNIAN,
+        ZONE_D_AIR
+    )
+
+    val SOURCE_FUND_OPTIONS = listOf(
+        "APBD BPBD Mukomuko",
+        "BNPB Pusat",
+        "Kemensos / Dinsos",
+        "Hibah / CSR / Donatur"
+    )
+
+    val ITEM_CONDITIONS = listOf(
+        "BAIK",
+        "RUSAK_RINGAN",
+        "KARANTINA_FEFO"
+    )
+
+    fun defaultZoneForCategory(category: String): String = when (category.uppercase(Locale.US)) {
+        "PANGAN" -> ZONE_A_PANGAN
+        "MEDIS" -> ZONE_B_MEDIS
+        "HUNIAN" -> ZONE_C_HUNIAN
+        "AIR_SANITASI" -> ZONE_D_AIR
+        else -> ZONE_A_PANGAN
+    }
+
+    fun defaultRackForCategory(category: String): String = when (category.uppercase(Locale.US)) {
+        "PANGAN" -> "RAK-A1-01"
+        "MEDIS" -> "RAK-B1-02"
+        "HUNIAN" -> "PALET-C1-01"
+        "AIR_SANITASI" -> "PALET-D1-01"
+        else -> "RAK-A2-01"
+    }
+
+    fun defaultStorageConditionForCategory(category: String): String = when (category.uppercase(Locale.US)) {
+        "PANGAN" -> "Suhu Ruang Kering (18–25°C), Alas Pallet >=15cm"
+        "MEDIS" -> "Ruang Sejuk Terlindung Cahaya (15–25°C)"
+        "HUNIAN" -> "Area Pallet Kering Bebas Lembap"
+        "AIR_SANITASI" -> "Area Tertutup Teduh Bebas Sinar Matahari Langsung"
+        else -> "Suhu Ruang Kering Terkendali"
+    }
+}
+
 data class PoskoLogisticCommodity(
     val code: String,
     val name: String,
@@ -73,13 +142,37 @@ data class PoskoLogisticCommodity(
     val minThreshold: Int = 10,
     val expiryDateIso: String? = null, // YYYY-MM-DD (FEFO tracking)
     val poskoCode: String = "POSKO-MM-001",
-    val updatedAtIso: String = ""
+    val updatedAtIso: String = "",
+    // Metadata WMS (Warehouse Management System) & Rantai Pasok Kebencanaan
+    val warehouseZone: String = WarehouseStandards.defaultZoneForCategory(category),
+    val rackBinLocation: String = WarehouseStandards.defaultRackForCategory(category),
+    val batchNumber: String = "BCH-2026-MM01",
+    val reorderPoint: Int = max(minThreshold * 2, 20),
+    val maxStockCapacity: Int = 100,
+    val storageCondition: String = WarehouseStandards.defaultStorageConditionForCategory(category),
+    val sourceFund: String = "APBD BPBD Mukomuko",
+    val itemCondition: String = "BAIK" // "BAIK", "RUSAK_RINGAN", "KARANTINA_FEFO"
 ) {
     /**
      * Aturan PRD SIPAGAR KITA: Jika stok < 10, status otomatis KRITIS (Merah Menyala).
      */
     val isCritical: Boolean
         get() = currentStock < minThreshold
+
+    /**
+     * Reorder Point (ROP) Rantai Pasok: Stok di atas kritis namun sudah menyentuh ambang buffer pemesanan ulang.
+     */
+    val isBelowReorderPoint: Boolean
+        get() = !isCritical && currentStock <= reorderPoint
+
+    val needsReplenishment: Boolean
+        get() = currentStock <= reorderPoint || isExpired || itemCondition == "KARANTINA_FEFO"
+
+    val recommendedRestockQty: Int
+        get() = (maxStockCapacity - currentStock).coerceAtLeast(0)
+
+    val utilizationPercent: Int
+        get() = if (maxStockCapacity <= 0) 0 else ((currentStock * 100) / maxStockCapacity).coerceIn(0, 100)
 
     val daysUntilExpiry: Long?
         get() {
@@ -104,6 +197,15 @@ data class PoskoLogisticCommodity(
             return days in 0L..30L
         }
 
+    val stockHealthLabel: String
+        get() = when {
+            isExpired || itemCondition == "KARANTINA_FEFO" -> "KARANTINA / EXP"
+            isCritical -> "STATUS KRITIS (< 10)"
+            isBelowReorderPoint -> "PERLU REORDER (ROP)"
+            isExpiringSoonFefo -> "PRIORITAS FEFO"
+            else -> "STOK AMAN"
+        }
+
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("code", code)
         put("name", name)
@@ -114,25 +216,143 @@ data class PoskoLogisticCommodity(
         put("expiryDateIso", expiryDateIso ?: "")
         put("poskoCode", poskoCode)
         put("updatedAtIso", updatedAtIso)
+        put("warehouseZone", warehouseZone)
+        put("rackBinLocation", rackBinLocation)
+        put("batchNumber", batchNumber)
+        put("reorderPoint", reorderPoint)
+        put("maxStockCapacity", maxStockCapacity)
+        put("storageCondition", storageCondition)
+        put("sourceFund", sourceFund)
+        put("itemCondition", itemCondition)
     }
 
     companion object {
         fun fromJsonObject(obj: JSONObject): PoskoLogisticCommodity {
             val rawExp = obj.optString("expiryDateIso", "").trim()
+            val category = obj.optString("category", "PANGAN")
+            val minThreshold = obj.optInt("minThreshold", 10)
             return PoskoLogisticCommodity(
                 code = obj.optString("code", ""),
                 name = obj.optString("name", ""),
-                category = obj.optString("category", "PANGAN"),
+                category = category,
                 unit = obj.optString("unit", "Paket"),
                 currentStock = obj.optInt("currentStock", 0),
-                minThreshold = obj.optInt("minThreshold", 10),
+                minThreshold = minThreshold,
                 expiryDateIso = rawExp.ifEmpty { null },
                 poskoCode = obj.optString("poskoCode", "POSKO-MM-001"),
-                updatedAtIso = obj.optString("updatedAtIso", "")
+                updatedAtIso = obj.optString("updatedAtIso", ""),
+                warehouseZone = obj.optString("warehouseZone", "").ifBlank {
+                    WarehouseStandards.defaultZoneForCategory(category)
+                },
+                rackBinLocation = obj.optString("rackBinLocation", "").ifBlank {
+                    WarehouseStandards.defaultRackForCategory(category)
+                },
+                batchNumber = obj.optString("batchNumber", "").ifBlank { "BCH-2026-MM01" },
+                reorderPoint = obj.optInt("reorderPoint", max(minThreshold * 2, 20)),
+                maxStockCapacity = obj.optInt("maxStockCapacity", 100).coerceAtLeast(10),
+                storageCondition = obj.optString("storageCondition", "").ifBlank {
+                    WarehouseStandards.defaultStorageConditionForCategory(category)
+                },
+                sourceFund = obj.optString("sourceFund", "").ifBlank { "APBD BPBD Mukomuko" },
+                itemCondition = obj.optString("itemCondition", "").ifBlank { "BAIK" }
             )
         }
     }
 }
+
+/**
+ * Buku Besar Mutasi Gudang & Rantai Pasok (Inbound Receiving, Outbound Dispatch ke Posko,
+ * Stock Opname Fisik, serta Distribusi Bantuan NIK 16 Digit).
+ */
+data class WarehouseMovementRecord(
+    val movementId: String,
+    val movementType: String, // "INBOUND", "OUTBOUND_POSKO", "ADJUSTMENT_OPNAME", "DISTRIBUSI_NIK"
+    val commodityCode: String,
+    val commodityName: String,
+    val quantityDelta: Int,
+    val stockBefore: Int,
+    val stockAfter: Int,
+    val unit: String,
+    val batchNumber: String,
+    val warehouseZone: String,
+    val rackBinLocation: String,
+    val sourceOrDestination: String,
+    val referenceDocNo: String,
+    val notes: String,
+    val officerName: String,
+    val timestampIso: String
+) {
+    fun toJsonObject(): JSONObject = JSONObject().apply {
+        put("movementId", movementId)
+        put("movementType", movementType)
+        put("commodityCode", commodityCode)
+        put("commodityName", commodityName)
+        put("quantityDelta", quantityDelta)
+        put("stockBefore", stockBefore)
+        put("stockAfter", stockAfter)
+        put("unit", unit)
+        put("batchNumber", batchNumber)
+        put("warehouseZone", warehouseZone)
+        put("rackBinLocation", rackBinLocation)
+        put("sourceOrDestination", sourceOrDestination)
+        put("referenceDocNo", referenceDocNo)
+        put("notes", notes)
+        put("officerName", officerName)
+        put("timestampIso", timestampIso)
+    }
+
+    companion object {
+        fun fromJsonObject(obj: JSONObject): WarehouseMovementRecord = WarehouseMovementRecord(
+            movementId = obj.optString("movementId", ""),
+            movementType = obj.optString("movementType", "INBOUND"),
+            commodityCode = obj.optString("commodityCode", ""),
+            commodityName = obj.optString("commodityName", ""),
+            quantityDelta = obj.optInt("quantityDelta", 0),
+            stockBefore = obj.optInt("stockBefore", 0),
+            stockAfter = obj.optInt("stockAfter", 0),
+            unit = obj.optString("unit", "Paket"),
+            batchNumber = obj.optString("batchNumber", "BCH-2026-MM01"),
+            warehouseZone = obj.optString("warehouseZone", WarehouseStandards.ZONE_A_PANGAN),
+            rackBinLocation = obj.optString("rackBinLocation", "RAK-A1-01"),
+            sourceOrDestination = obj.optString("sourceOrDestination", "Gudang Utama BPBD"),
+            referenceDocNo = obj.optString("referenceDocNo", "-"),
+            notes = obj.optString("notes", ""),
+            officerName = obj.optString("officerName", "Petugas Logistik"),
+            timestampIso = obj.optString("timestampIso", "")
+        )
+    }
+}
+
+data class WarehouseZoneSummary(
+    val zoneName: String,
+    val skuCount: Int,
+    val totalUnits: Int,
+    val totalCapacity: Int,
+    val criticalCount: Int,
+    val belowRopCount: Int
+) {
+    val utilizationPercent: Int
+        get() = if (totalCapacity <= 0) 0 else ((totalUnits * 100) / totalCapacity).coerceIn(0, 100)
+}
+
+data class WarehouseAnalyticsSummary(
+    val totalSku: Int,
+    val totalUnitsStored: Int,
+    val totalMaxCapacity: Int,
+    val overallUtilizationPercent: Int,
+    val criticalCount: Int,
+    val belowRopCount: Int,
+    val fefoExpiringCount: Int,
+    val expiredOrQuarantineCount: Int,
+    val zoneSummaries: List<WarehouseZoneSummary>
+)
+
+data class ReorderRecommendation(
+    val commodity: PoskoLogisticCommodity,
+    val urgencyLevel: String, // "SEGERA (KRITIS)", "PRIORITAS (<= ROP)", "GANTI STOK (EXP)"
+    val suggestedOrderQty: Int,
+    val rationale: String
+)
 
 data class NikAidDistributionRecord(
     val distributionId: String,
@@ -215,7 +435,7 @@ data class PoskoDalaLockedSnapshot(
     companion object {
         fun fromJsonObject(obj: JSONObject): PoskoDalaLockedSnapshot = PoskoDalaLockedSnapshot(
             incidentId = obj.optString("incidentId", "INC-202611-MM-0001"),
-            activePoskoCount = obj.optInt("activePoskoCount", 3),
+            activePoskoCount = obj.optInt("activePoskoCount", 15),
             totalJiwa = obj.optInt("totalJiwa", 0),
             lansia = obj.optInt("lansia", 0),
             ibuHamil = obj.optInt("ibuHamil", 0),
@@ -229,9 +449,8 @@ data class PoskoDalaLockedSnapshot(
 }
 
 /**
- * Repository Offline-First untuk Pengelolaan Pengungsi & Logistik Posko (Master PRD SIPAGAR KITA).
- * Menggunakan org.json.JSONObject/JSONArray bawaan Android agar 100% bebas dari SerializationException
- * pada saat sesi login Petugas aktif.
+ * Repository Offline-First untuk Pengelolaan Pengungsi, Seluruh 15+ Posko Kecamatan/DALA,
+ * serta Sistem Manajemen Gudang (WMS) & Rantai Pasok Logistik BPBD Kabupaten Mukomuko.
  */
 class PoskoLogisticsRepository internal constructor(
     private val prefs: android.content.SharedPreferences?,
@@ -247,8 +466,14 @@ class PoskoLogisticsRepository internal constructor(
     private val _distributionLedger = MutableStateFlow<List<NikAidDistributionRecord>>(emptyList())
     val distributionLedger: StateFlow<List<NikAidDistributionRecord>> = _distributionLedger.asStateFlow()
 
+    private val _movementLedger = MutableStateFlow<List<WarehouseMovementRecord>>(emptyList())
+    val movementLedger: StateFlow<List<WarehouseMovementRecord>> = _movementLedger.asStateFlow()
+
     private val _dalaLockedSnapshot = MutableStateFlow<PoskoDalaLockedSnapshot?>(null)
     val dalaLockedSnapshot: StateFlow<PoskoDalaLockedSnapshot?> = _dalaLockedSnapshot.asStateFlow()
+
+    private val _dalaSyncedPoskoPoints = MutableStateFlow<List<VolunteerPoskoPoint>>(emptyList())
+    val dalaSyncedPoskoPoints: StateFlow<List<VolunteerPoskoPoint>> = _dalaSyncedPoskoPoints.asStateFlow()
 
     init {
         loadFromLocalStorage()
@@ -259,12 +484,39 @@ class PoskoLogisticsRepository internal constructor(
             val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             sdf.format(Date())
         } catch (_: Exception) {
-            "2026-11-25 08:00"
+            "2026-11-28 08:00"
         }
     }
 
+    private fun generateRefCode(prefix: String): String {
+        val suffix = (System.currentTimeMillis() % 1_000_000L).toString().padStart(6, '0')
+        return "$prefix-$suffix"
+    }
+
+    /**
+     * Memastikan seluruh 15 Posko Induk Kecamatan Kabupaten Mukomuko selalu tampil di Manajemen Posko
+     * tanpa menghapus atau menimpa data pengungsi yang sudah diperbarui petugas maupun Posko baru DALA.
+     */
+    private fun ensureAll15DistrictPoskoPresent(loaded: List<PoskoRefugeeUnit>): List<PoskoRefugeeUnit> {
+        val canonicalSeed = defaultPoskoSeed()
+        val existingByDistrict = loaded
+            .filterNot { it.poskoId.startsWith(DALA_POSKO_ID_PREFIX) }
+            .associateBy { it.district.trim().lowercase(Locale.US) }
+        val existingById = loaded.associateBy { it.poskoId }
+
+        val mergedBase = canonicalSeed.map { seedUnit ->
+            existingById[seedUnit.poskoId]
+                ?: existingByDistrict[seedUnit.district.trim().lowercase(Locale.US)]
+                ?: seedUnit
+        }
+
+        val mergedIds = mergedBase.map { it.poskoId }.toSet()
+        val extraUnits = loaded.filter { it.poskoId !in mergedIds }
+        return mergedBase + extraUnits
+    }
+
     private fun loadFromLocalStorage() {
-        // 1. Load Posko Units
+        // 1. Load Posko Units (otomatis lengkapi 15 Kecamatan + seluruh Posko DALA)
         val poskoRaw = prefs?.getString(KEY_POSKO_UNITS, null)
         val loadedPosko = if (!poskoRaw.isNullOrBlank()) {
             runCatching {
@@ -282,10 +534,14 @@ class PoskoLogisticsRepository internal constructor(
             _poskoUnits.value = defaultPoskoSeed()
             savePoskoUnits()
         } else {
-            _poskoUnits.value = loadedPosko
+            val completePoskoList = ensureAll15DistrictPoskoPresent(loadedPosko)
+            _poskoUnits.value = completePoskoList
+            if (completePoskoList.size != loadedPosko.size) {
+                savePoskoUnits()
+            }
         }
 
-        // 2. Load Logistic Stocks
+        // 2. Load Logistic Stocks (dengan auto-migrasi field WMS bawaan)
         val stockRaw = prefs?.getString(KEY_LOGISTIC_STOCKS, null)
         val loadedStocks = if (!stockRaw.isNullOrBlank()) {
             runCatching {
@@ -327,13 +583,108 @@ class PoskoLogisticsRepository internal constructor(
             _distributionLedger.value = loadedLedger
         }
 
-        // 4. Load Locked DaLA Snapshot
+        // 4. Load Warehouse Movement Ledger (Buku Besar Mutasi Gudang)
+        val movementsRaw = prefs?.getString(KEY_WAREHOUSE_MOVEMENTS, null)
+        val loadedMovements = if (!movementsRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(movementsRaw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val itemObj = arr.optJSONObject(i)
+                        if (itemObj != null) add(WarehouseMovementRecord.fromJsonObject(itemObj))
+                    }
+                }
+            }.getOrNull()
+        } else null
+
+        if (loadedMovements.isNullOrEmpty()) {
+            _movementLedger.value = defaultWarehouseMovementSeed()
+            saveMovementLedger()
+        } else {
+            _movementLedger.value = loadedMovements
+        }
+
+        // 5. Load Locked DaLA Snapshot
         val snapshotRaw = prefs?.getString(KEY_DALA_SNAPSHOT, null)
         if (!snapshotRaw.isNullOrBlank()) {
             _dalaLockedSnapshot.value = runCatching {
                 PoskoDalaLockedSnapshot.fromJsonObject(JSONObject(snapshotRaw))
             }.getOrNull()
         }
+
+        // 6. Load DALA-Synced Posko Points (fallback baca langsung dari draft Form DALA jika belum tersimpan)
+        val dalaPoskoRaw = prefs?.getString(KEY_DALA_SYNCED_POSKO_POINTS, null)
+        val loadedDalaPosko = if (!dalaPoskoRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(dalaPoskoRaw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val itemObj = arr.optJSONObject(i)
+                        if (itemObj != null) add(VolunteerPoskoPoint.fromJsonObject(itemObj))
+                    }
+                }
+            }.getOrNull()
+        } else {
+            val draftJson = appContext
+                ?.getSharedPreferences("bpbd_dala_autosave_prefs", Context.MODE_PRIVATE)
+                ?.getString("dala_assessment_draft_json", null)
+            draftJson?.let { raw ->
+                DalaAssessmentState.fromJson(raw)?.let { savedAssessment ->
+                    MukomukoVolunteerPoskoCatalog.createDalaPoskoPoints(savedAssessment)
+                }
+            }
+        }
+        _dalaSyncedPoskoPoints.value = loadedDalaPosko.orEmpty()
+    }
+
+    private fun saveDalaSyncedPoskoPoints() {
+        runCatching {
+            val arr = JSONArray()
+            _dalaSyncedPoskoPoints.value.forEach { arr.put(it.toJsonObject()) }
+            prefs?.edit()?.putString(KEY_DALA_SYNCED_POSKO_POINTS, arr.toString())?.apply()
+        }
+    }
+
+    /**
+     * Mensinkronkan seluruh Titik Pengungsian / Posko baru yang diinput di Form DALA
+     * secara otomatis ke Peta Sebaran Posko & Relawan serta daftar Unit Posko Pengungsian.
+     */
+    fun syncDalaEvacuationSites(assessment: DalaAssessmentState): List<VolunteerPoskoPoint> {
+        val syncedPoints = MukomukoVolunteerPoskoCatalog.createDalaPoskoPoints(assessment)
+        _dalaSyncedPoskoPoints.value = syncedPoints
+        saveDalaSyncedPoskoPoints()
+
+        val existingNonDalaUnits = ensureAll15DistrictPoskoPresent(
+            _poskoUnits.value.filterNot { it.poskoId.startsWith(DALA_POSKO_ID_PREFIX) }
+        )
+        val existingDalaById = _poskoUnits.value
+            .filter { it.poskoId.startsWith(DALA_POSKO_ID_PREFIX) }
+            .associateBy { it.poskoId }
+
+        val officerLabel = assessment.officerName.ifBlank { "Petugas DaLA" }
+        val incidentLabel = assessment.assessmentId.ifBlank { "DALA-AKTIF" }
+        val syncedUnits = syncedPoints.mapIndexed { idx, point ->
+            val unitId = "$DALA_POSKO_ID_PREFIX${point.dalaSiteId}"
+            val previous = existingDalaById[unitId]
+            PoskoRefugeeUnit(
+                poskoId = unitId,
+                poskoCode = "DALA-${(idx + 1).toString().padStart(2, '0')}",
+                poskoName = point.poskoName,
+                district = point.districtName,
+                incidentId = incidentLabel,
+                maxCapacity = max(previous?.maxCapacity ?: 150, point.evacueeCount + 50),
+                totalJiwa = point.evacueeCount,
+                lansia = previous?.lansia ?: 0,
+                ibuHamil = previous?.ibuHamil ?: 0,
+                balita = previous?.balita ?: 0,
+                disabilitas = previous?.disabilitas ?: 0,
+                updatedAtIso = nowIsoString(),
+                updatedByOfficer = officerLabel
+            )
+        }
+        _poskoUnits.value = existingNonDalaUnits + syncedUnits
+        savePoskoUnits()
+        return syncedPoints
     }
 
     private fun savePoskoUnits() {
@@ -360,9 +711,318 @@ class PoskoLogisticsRepository internal constructor(
         }
     }
 
+    private fun saveMovementLedger() {
+        runCatching {
+            val arr = JSONArray()
+            _movementLedger.value.take(250).forEach { arr.put(it.toJsonObject()) }
+            prefs?.edit()?.putString(KEY_WAREHOUSE_MOVEMENTS, arr.toString())?.apply()
+        }
+    }
+
+    private fun appendMovement(record: WarehouseMovementRecord) {
+        _movementLedger.value = (listOf(record) + _movementLedger.value).take(250)
+        saveMovementLedger()
+    }
+
+    // =============================================================================================
+    // ANALITIK GUDANG & RANTAI PASOK (WMS KPI, FEFO PICKING QUEUE, REORDER POINT RECOMMENDATIONS)
+    // =============================================================================================
+
+    fun getWarehouseAnalytics(stocks: List<PoskoLogisticCommodity> = _logisticStocks.value): WarehouseAnalyticsSummary {
+        val totalUnits = stocks.sumOf { it.currentStock }
+        val totalCap = stocks.sumOf { it.maxStockCapacity }.coerceAtLeast(1)
+        val overallUtil = ((totalUnits * 100) / totalCap).coerceIn(0, 100)
+
+        val zoneNames = (WarehouseStandards.ALL_ZONES + stocks.map { it.warehouseZone }).distinct()
+        val zoneSummaries = zoneNames.map { zone ->
+            val itemsInZone = stocks.filter { it.warehouseZone == zone }
+            WarehouseZoneSummary(
+                zoneName = zone,
+                skuCount = itemsInZone.size,
+                totalUnits = itemsInZone.sumOf { it.currentStock },
+                totalCapacity = itemsInZone.sumOf { it.maxStockCapacity },
+                criticalCount = itemsInZone.count { it.isCritical },
+                belowRopCount = itemsInZone.count { it.isBelowReorderPoint }
+            )
+        }.filter { it.skuCount > 0 }
+
+        return WarehouseAnalyticsSummary(
+            totalSku = stocks.size,
+            totalUnitsStored = totalUnits,
+            totalMaxCapacity = totalCap,
+            overallUtilizationPercent = overallUtil,
+            criticalCount = stocks.count { it.isCritical },
+            belowRopCount = stocks.count { it.isBelowReorderPoint },
+            fefoExpiringCount = stocks.count { it.isExpiringSoonFefo },
+            expiredOrQuarantineCount = stocks.count { it.isExpired || it.itemCondition == "KARANTINA_FEFO" },
+            zoneSummaries = zoneSummaries
+        )
+    }
+
+    /**
+     * Antrean Picking FEFO (First Expired, First Out): Mengurutkan barang gudang dari masa kedaluwarsa
+     * paling dekat agar petugas gudang mengeluarkan batch prioritas terlebih dahulu.
+     */
+    fun getFefoPickingQueue(stocks: List<PoskoLogisticCommodity> = _logisticStocks.value): List<PoskoLogisticCommodity> {
+        return stocks.sortedWith(
+            compareBy<PoskoLogisticCommodity> { item ->
+                when {
+                    item.isExpired || item.itemCondition == "KARANTINA_FEFO" -> 0
+                    item.isExpiringSoonFefo -> 1
+                    item.daysUntilExpiry != null -> 2
+                    else -> 3
+                }
+            }.thenBy { it.daysUntilExpiry ?: Long.MAX_VALUE }
+                .thenBy { it.currentStock }
+        )
+    }
+
+    /**
+     * Rekomendasi Pengadaan Ulang / Restock Otomatis berbasis Reorder Point (ROP) & Buffer Stock.
+     */
+    fun getReorderRecommendations(stocks: List<PoskoLogisticCommodity> = _logisticStocks.value): List<ReorderRecommendation> {
+        return stocks
+            .filter { it.needsReplenishment }
+            .sortedWith(
+                compareBy<PoskoLogisticCommodity> {
+                    when {
+                        it.isCritical -> 0
+                        it.isExpired || it.itemCondition == "KARANTINA_FEFO" -> 1
+                        else -> 2
+                    }
+                }.thenBy { it.currentStock }
+            )
+            .map { item ->
+                val urgency = when {
+                    item.isCritical -> "SEGERA (KRITIS < ${item.minThreshold})"
+                    item.isExpired || item.itemCondition == "KARANTINA_FEFO" -> "GANTI BATCH (KARANTINA)"
+                    else -> "PRIORITAS REORDER (<= ROP ${item.reorderPoint})"
+                }
+                val suggested = item.recommendedRestockQty.coerceAtLeast(item.reorderPoint)
+                val rationale = when {
+                    item.isCritical -> "Stok tersisa ${item.currentStock} ${item.unit} di bawah batas kritis (${item.minThreshold}). Segera ajukan droping/pengadaan ke ${item.sourceFund}."
+                    item.isExpired || item.itemCondition == "KARANTINA_FEFO" -> "Batch ${item.batchNumber} (${item.rackBinLocation}) perlu ditarik/karantina FEFO dan diganti stok baru."
+                    else -> "Stok (${item.currentStock} ${item.unit}) menyentuh Reorder Point (${item.reorderPoint} ${item.unit}). Rekomendasi isi ulang +$suggested ${item.unit} ke kapasitas optimal (${item.maxStockCapacity})."
+                }
+                ReorderRecommendation(
+                    commodity = item,
+                    urgencyLevel = urgency,
+                    suggestedOrderQty = suggested,
+                    rationale = rationale
+                )
+            }
+    }
+
+    // =============================================================================================
+    // TRANSAKSI OPERASIONAL GUDANG (INBOUND RECEIVING, OUTBOUND DISPATCH POSKO, STOCK OPNAME FISIK)
+    // =============================================================================================
+
+    /**
+     * 1. Penerimaan Barang Masuk Gudang (Goods Receipt / Inbound) dengan penempatan Zona, Rak/Bin, Batch & FEFO.
+     */
+    fun receiveInboundStock(
+        commodityCode: String,
+        quantity: Int,
+        batchNumber: String,
+        expiryDateIso: String?,
+        warehouseZone: String,
+        rackBinLocation: String,
+        sourceFund: String,
+        referenceDocNo: String,
+        notes: String,
+        officerName: String
+    ): Result<WarehouseMovementRecord> {
+        if (quantity <= 0) {
+            return Result.failure(IllegalArgumentException("Jumlah penerimaan barang masuk harus minimal 1 unit."))
+        }
+        val existing = _logisticStocks.value.firstOrNull { it.code == commodityCode }
+            ?: return Result.failure(IllegalArgumentException("Komoditas logistik tidak ditemukan di gudang."))
+
+        val stockBefore = existing.currentStock
+        val stockAfter = stockBefore + quantity
+        val cleanBatch = batchNumber.trim().ifBlank { existing.batchNumber }
+        val cleanZone = warehouseZone.trim().ifBlank { existing.warehouseZone }
+        val cleanRack = rackBinLocation.trim().ifBlank { existing.rackBinLocation }
+        val cleanSource = sourceFund.trim().ifBlank { existing.sourceFund }
+        val cleanExp = expiryDateIso?.trim()?.ifBlank { null } ?: existing.expiryDateIso
+        val now = nowIsoString()
+
+        _logisticStocks.value = _logisticStocks.value.map { item ->
+            if (item.code == commodityCode) {
+                item.copy(
+                    currentStock = stockAfter,
+                    maxStockCapacity = max(item.maxStockCapacity, stockAfter),
+                    batchNumber = cleanBatch,
+                    expiryDateIso = cleanExp,
+                    warehouseZone = cleanZone,
+                    rackBinLocation = cleanRack,
+                    sourceFund = cleanSource,
+                    itemCondition = "BAIK",
+                    updatedAtIso = now
+                )
+            } else {
+                item
+            }
+        }
+        saveLogisticStocks()
+
+        val movement = WarehouseMovementRecord(
+            movementId = generateRefCode("MOV-IN"),
+            movementType = "INBOUND",
+            commodityCode = existing.code,
+            commodityName = existing.name,
+            quantityDelta = quantity,
+            stockBefore = stockBefore,
+            stockAfter = stockAfter,
+            unit = existing.unit,
+            batchNumber = cleanBatch,
+            warehouseZone = cleanZone,
+            rackBinLocation = cleanRack,
+            sourceOrDestination = cleanSource,
+            referenceDocNo = referenceDocNo.trim().ifBlank { generateRefCode("BAST-IN") },
+            notes = notes.trim().ifBlank { "Penerimaan barang masuk gudang (Put-away $cleanRack)" },
+            officerName = officerName.ifBlank { "Petugas Gudang BPBD" },
+            timestampIso = now
+        )
+        appendMovement(movement)
+        evaluateLogisticsTriageIfOfficerActive()
+        return Result.success(movement)
+    }
+
+    /**
+     * 2. Pengiriman / Droping Logistik dari Gudang Utama ke salah satu dari 15+ Posko Kecamatan / DALA.
+     */
+    fun dispatchStockToPosko(
+        commodityCode: String,
+        quantity: Int,
+        destinationPoskoCode: String,
+        destinationPoskoName: String,
+        notes: String,
+        officerName: String
+    ): Result<WarehouseMovementRecord> {
+        if (quantity <= 0) {
+            return Result.failure(IllegalArgumentException("Jumlah pengiriman ke Posko harus minimal 1 unit."))
+        }
+        val existing = _logisticStocks.value.firstOrNull { it.code == commodityCode }
+            ?: return Result.failure(IllegalArgumentException("Komoditas logistik tidak ditemukan."))
+
+        if (existing.isExpired || existing.itemCondition == "KARANTINA_FEFO") {
+            return Result.failure(
+                IllegalStateException("BLOKIR FEFO: ${existing.name} (Batch ${existing.batchNumber}) berstatus KEDALUWARSA/KARANTINA dan tidak boleh dikirim ke Posko!")
+            )
+        }
+        if (existing.currentStock < quantity) {
+            return Result.failure(
+                IllegalStateException("Stok Gudang Tidak Mencukupi: Sisa ${existing.name} hanya ${existing.currentStock} ${existing.unit}.")
+            )
+        }
+
+        val stockBefore = existing.currentStock
+        val stockAfter = stockBefore - quantity
+        val now = nowIsoString()
+
+        _logisticStocks.value = _logisticStocks.value.map { item ->
+            if (item.code == commodityCode) {
+                item.copy(
+                    currentStock = stockAfter,
+                    updatedAtIso = now
+                )
+            } else {
+                item
+            }
+        }
+        saveLogisticStocks()
+
+        val destLabel = "$destinationPoskoCode • ${destinationPoskoName.ifBlank { destinationPoskoCode }}"
+        val movement = WarehouseMovementRecord(
+            movementId = generateRefCode("MOV-OUT"),
+            movementType = "OUTBOUND_POSKO",
+            commodityCode = existing.code,
+            commodityName = existing.name,
+            quantityDelta = -quantity,
+            stockBefore = stockBefore,
+            stockAfter = stockAfter,
+            unit = existing.unit,
+            batchNumber = existing.batchNumber,
+            warehouseZone = existing.warehouseZone,
+            rackBinLocation = existing.rackBinLocation,
+            sourceOrDestination = destLabel,
+            referenceDocNo = generateRefCode("SJ-MMK"),
+            notes = notes.trim().ifBlank { "Pengiriman droping logistik ke $destLabel (FEFO)" },
+            officerName = officerName.ifBlank { "Petugas Gudang BPBD" },
+            timestampIso = now
+        )
+        appendMovement(movement)
+        evaluateLogisticsTriageIfOfficerActive()
+        return Result.success(movement)
+    }
+
+    /**
+     * 3. Stock Opname Fisik & Rekonsiliasi Selisih Gudang (Cycle Count / Adjustment).
+     */
+    fun recordStockOpnameAdjustment(
+        commodityCode: String,
+        physicalCount: Int,
+        itemCondition: String,
+        reasonNotes: String,
+        officerName: String
+    ): Result<WarehouseMovementRecord> {
+        if (physicalCount < 0) {
+            return Result.failure(IllegalArgumentException("Hasil hitung fisik tidak boleh bernilai negatif."))
+        }
+        val existing = _logisticStocks.value.firstOrNull { it.code == commodityCode }
+            ?: return Result.failure(IllegalArgumentException("Komoditas logistik tidak ditemukan."))
+
+        val stockBefore = existing.currentStock
+        val delta = physicalCount - stockBefore
+        val cleanCondition = itemCondition.trim().ifBlank { existing.itemCondition }
+        val now = nowIsoString()
+
+        _logisticStocks.value = _logisticStocks.value.map { item ->
+            if (item.code == commodityCode) {
+                item.copy(
+                    currentStock = physicalCount,
+                    itemCondition = cleanCondition,
+                    updatedAtIso = now
+                )
+            } else {
+                item
+            }
+        }
+        saveLogisticStocks()
+
+        val varianceLabel = when {
+            delta > 0 -> "Selisih Lebih (+$delta ${existing.unit})"
+            delta < 0 -> "Selisih Kurang ($delta ${existing.unit})"
+            else -> "Cocok 100% (Nol Selisih)"
+        }
+        val movement = WarehouseMovementRecord(
+            movementId = generateRefCode("MOV-SO"),
+            movementType = "ADJUSTMENT_OPNAME",
+            commodityCode = existing.code,
+            commodityName = existing.name,
+            quantityDelta = delta,
+            stockBefore = stockBefore,
+            stockAfter = physicalCount,
+            unit = existing.unit,
+            batchNumber = existing.batchNumber,
+            warehouseZone = existing.warehouseZone,
+            rackBinLocation = existing.rackBinLocation,
+            sourceOrDestination = "Opname Rak ${existing.rackBinLocation} ($cleanCondition)",
+            referenceDocNo = generateRefCode("BA-SO"),
+            notes = reasonNotes.trim().ifBlank { "Stock Opname Fisik: $varianceLabel • Kondisi: $cleanCondition" },
+            officerName = officerName.ifBlank { "Petugas Stock Opname" },
+            timestampIso = now
+        )
+        appendMovement(movement)
+        evaluateLogisticsTriageIfOfficerActive()
+        return Result.success(movement)
+    }
+
     /**
      * Validasi & Simpan Data Pengungsi Posko.
      * Menolak input jika (Lansia + Ibu Hamil + Balita + Disabilitas) > Total Jiwa.
+     * Mengizinkan 0 jiwa jika seluruh kelompok rentan juga 0 (mengembalikan Posko ke status SIAGA).
      */
     fun validateAndUpdatePoskoRefugees(
         poskoId: String,
@@ -373,8 +1033,8 @@ class PoskoLogisticsRepository internal constructor(
         disabilitas: Int,
         officerName: String
     ): Result<PoskoRefugeeUnit> {
-        if (totalJiwa <= 0) {
-            return Result.failure(IllegalArgumentException("Validasi Ditolak: Total Jiwa harus lebih dari 0."))
+        if (totalJiwa < 0 || lansia < 0 || ibuHamil < 0 || balita < 0 || disabilitas < 0) {
+            return Result.failure(IllegalArgumentException("Validasi Ditolak: Jumlah pengungsi tidak boleh negatif."))
         }
         val sumVulnerable = lansia + ibuHamil + balita + disabilitas
         if (sumVulnerable > totalJiwa) {
@@ -407,19 +1067,32 @@ class PoskoLogisticsRepository internal constructor(
     }
 
     /**
-     * Update stok komoditas logistik & tanggal kedaluwarsa FEFO.
+     * Update stok komoditas logistik, lokasi rak/zona gudang, ROP & tanggal kedaluwarsa FEFO.
      */
     fun updateCommodityStock(
         code: String,
         newStock: Int,
-        newExpiryDateIso: String? = null
+        newExpiryDateIso: String? = null,
+        newWarehouseZone: String? = null,
+        newRackBinLocation: String? = null,
+        newBatchNumber: String? = null,
+        newReorderPoint: Int? = null,
+        newMaxCapacity: Int? = null,
+        newItemCondition: String? = null
     ) {
         val sanitizedStock = newStock.coerceAtLeast(0)
         _logisticStocks.value = _logisticStocks.value.map { item ->
             if (item.code == code) {
+                val updatedMax = (newMaxCapacity ?: item.maxStockCapacity).coerceAtLeast(max(sanitizedStock, 10))
                 item.copy(
                     currentStock = sanitizedStock,
                     expiryDateIso = newExpiryDateIso ?: item.expiryDateIso,
+                    warehouseZone = newWarehouseZone?.takeIf { it.isNotBlank() } ?: item.warehouseZone,
+                    rackBinLocation = newRackBinLocation?.takeIf { it.isNotBlank() } ?: item.rackBinLocation,
+                    batchNumber = newBatchNumber?.takeIf { it.isNotBlank() } ?: item.batchNumber,
+                    reorderPoint = (newReorderPoint ?: item.reorderPoint).coerceAtLeast(item.minThreshold),
+                    maxStockCapacity = updatedMax,
+                    itemCondition = newItemCondition?.takeIf { it.isNotBlank() } ?: item.itemCondition,
                     updatedAtIso = nowIsoString()
                 )
             } else {
@@ -436,24 +1109,64 @@ class PoskoLogisticsRepository internal constructor(
         unit: String,
         initialStock: Int,
         expiryDateIso: String?,
-        poskoCode: String
+        poskoCode: String,
+        warehouseZone: String = WarehouseStandards.defaultZoneForCategory(category),
+        rackBinLocation: String = WarehouseStandards.defaultRackForCategory(category),
+        batchNumber: String = "BCH-2026-NEW",
+        reorderPoint: Int = 20,
+        maxStockCapacity: Int = max(initialStock, 100),
+        sourceFund: String = "APBD BPBD Mukomuko",
+        officerName: String = "Petugas Gudang BPBD"
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return
         val newCode = "LOG-${System.currentTimeMillis().toString().takeLast(5)}"
+        val safeStock = initialStock.coerceAtLeast(0)
+        val now = nowIsoString()
         val newItem = PoskoLogisticCommodity(
             code = newCode,
             name = cleanName,
             category = category,
             unit = unit.ifBlank { "Paket" },
-            currentStock = initialStock.coerceAtLeast(0),
+            currentStock = safeStock,
             minThreshold = 10,
             expiryDateIso = expiryDateIso?.takeIf { it.isNotBlank() },
             poskoCode = poskoCode,
-            updatedAtIso = nowIsoString()
+            updatedAtIso = now,
+            warehouseZone = warehouseZone.ifBlank { WarehouseStandards.defaultZoneForCategory(category) },
+            rackBinLocation = rackBinLocation.ifBlank { WarehouseStandards.defaultRackForCategory(category) },
+            batchNumber = batchNumber.ifBlank { "BCH-2026-NEW" },
+            reorderPoint = reorderPoint.coerceAtLeast(10),
+            maxStockCapacity = max(maxStockCapacity, max(safeStock, 20)),
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory(category),
+            sourceFund = sourceFund.ifBlank { "APBD BPBD Mukomuko" },
+            itemCondition = "BAIK"
         )
         _logisticStocks.value = _logisticStocks.value + newItem
         saveLogisticStocks()
+
+        if (safeStock > 0) {
+            appendMovement(
+                WarehouseMovementRecord(
+                    movementId = generateRefCode("MOV-IN"),
+                    movementType = "INBOUND",
+                    commodityCode = newItem.code,
+                    commodityName = newItem.name,
+                    quantityDelta = safeStock,
+                    stockBefore = 0,
+                    stockAfter = safeStock,
+                    unit = newItem.unit,
+                    batchNumber = newItem.batchNumber,
+                    warehouseZone = newItem.warehouseZone,
+                    rackBinLocation = newItem.rackBinLocation,
+                    sourceOrDestination = newItem.sourceFund,
+                    referenceDocNo = generateRefCode("SKU-INIT"),
+                    notes = "Registrasi SKU baru & penempatan rak ${newItem.rackBinLocation}",
+                    officerName = officerName.ifBlank { "Petugas Gudang BPBD" },
+                    timestampIso = now
+                )
+            )
+        }
         evaluateLogisticsTriageIfOfficerActive()
     }
 
@@ -523,10 +1236,14 @@ class PoskoLogisticsRepository internal constructor(
             )
         }
 
+        val stockBefore = commodity.currentStock
+        val stockAfter = stockBefore - quantity
+        val now = nowIsoString()
+
         // Kurangi stok posko secara otomatis
         updateCommodityStock(
             code = commodityCode,
-            newStock = commodity.currentStock - quantity
+            newStock = stockAfter
         )
 
         val record = NikAidDistributionRecord(
@@ -541,12 +1258,34 @@ class PoskoLogisticsRepository internal constructor(
             unit = commodity.unit,
             poskoCode = poskoCode,
             distributedByOfficer = officerName.ifBlank { "Petugas Posko" },
-            timestampIso = nowIsoString(),
+            timestampIso = now,
             isSyncedOfflineFirst = false
         )
 
         _distributionLedger.value = listOf(record) + _distributionLedger.value
         saveDistributionLedger()
+
+        appendMovement(
+            WarehouseMovementRecord(
+                movementId = generateRefCode("MOV-NIK"),
+                movementType = "DISTRIBUSI_NIK",
+                commodityCode = commodity.code,
+                commodityName = commodity.name,
+                quantityDelta = -quantity,
+                stockBefore = stockBefore,
+                stockAfter = stockAfter,
+                unit = commodity.unit,
+                batchNumber = commodity.batchNumber,
+                warehouseZone = commodity.warehouseZone,
+                rackBinLocation = commodity.rackBinLocation,
+                sourceOrDestination = "NIK ${cleanNik.take(6)}****** • ${record.recipientName} ($poskoCode)",
+                referenceDocNo = record.distributionId,
+                notes = "Distribusi langsung ke warga (${record.vulnerabilityGroup}) di $poskoCode",
+                officerName = record.distributedByOfficer,
+                timestampIso = now
+            )
+        )
+
         return Result.success(record)
     }
 
@@ -555,9 +1294,10 @@ class PoskoLogisticsRepository internal constructor(
      */
     fun getLiveAggregatedSnapshot(): PoskoDalaLockedSnapshot {
         val list = _poskoUnits.value
+        val activeWithRefugees = list.count { it.totalJiwa > 0 }
         return PoskoDalaLockedSnapshot(
             incidentId = list.firstOrNull()?.incidentId ?: "INC-202611-MM-0001",
-            activePoskoCount = list.size,
+            activePoskoCount = if (activeWithRefugees > 0) activeWithRefugees else list.size,
             totalJiwa = list.sumOf { it.totalJiwa },
             lansia = list.sumOf { it.lansia },
             ibuHamil = list.sumOf { it.ibuHamil },
@@ -586,53 +1326,90 @@ class PoskoLogisticsRepository internal constructor(
         return locked
     }
 
-    private fun defaultPoskoSeed(): List<PoskoRefugeeUnit> = listOf(
-        PoskoRefugeeUnit(
-            poskoId = "posko_mm_01",
-            poskoCode = "POSKO-MM-001",
-            poskoName = "Posko Utama Koto Jaya (Kota Mukomuko)",
-            district = "Kota Mukomuko",
-            incidentId = "INC-202611-MM-0001",
-            maxCapacity = 500,
-            totalJiwa = 185,
-            lansia = 28,
-            ibuHamil = 9,
-            balita = 34,
-            disabilitas = 6,
-            updatedAtIso = nowIsoString(),
-            updatedByOfficer = "Operator Pusdalops"
-        ),
-        PoskoRefugeeUnit(
-            poskoId = "posko_mm_02",
-            poskoCode = "POSKO-MM-002",
-            poskoName = "Posko Lapangan Pasar Bantal (Teramang Jaya)",
-            district = "Teramang Jaya",
-            incidentId = "INC-202611-MM-0001",
-            maxCapacity = 350,
-            totalJiwa = 112,
-            lansia = 19,
-            ibuHamil = 5,
-            balita = 21,
-            disabilitas = 4,
-            updatedAtIso = nowIsoString(),
-            updatedByOfficer = "Petugas Posko Teramang"
-        ),
-        PoskoRefugeeUnit(
-            poskoId = "posko_mm_03",
-            poskoCode = "POSKO-MM-003",
-            poskoName = "Posko Shelter Tsunami Medan Jaya (Ipuh)",
-            district = "Ipuh",
-            incidentId = "INC-202611-MM-0001",
-            maxCapacity = 400,
-            totalJiwa = 94,
-            lansia = 14,
-            ibuHamil = 4,
-            balita = 18,
-            disabilitas = 3,
-            updatedAtIso = nowIsoString(),
-            updatedByOfficer = "Petugas Posko Ipuh"
+    /**
+     * Seluruh 15 Posko Induk Kecamatan Kabupaten Mukomuko sinkron dengan [MukomukoVolunteerPoskoCatalog.POSKO_LIST].
+     * 3 Posko utama tanggap darurat langsung memiliki data baseline pengungsi, sedangkan 12 Posko kecamatan lainnya
+     * siap dimonitor (SIAGA) dan diperbarui langsung oleh petugas lapangan.
+     */
+    private fun defaultPoskoSeed(): List<PoskoRefugeeUnit> {
+        val now = nowIsoString()
+        val activeThree = listOf(
+            PoskoRefugeeUnit(
+                poskoId = "posko_mm_01",
+                poskoCode = "POSKO-MM-001",
+                poskoName = "Posko Utama Pusdalops Pasar Mukomuko (Kota Mukomuko)",
+                district = "Kota Mukomuko",
+                incidentId = "INC-202611-MM-0001",
+                maxCapacity = 500,
+                totalJiwa = 185,
+                lansia = 28,
+                ibuHamil = 9,
+                balita = 34,
+                disabilitas = 6,
+                updatedAtIso = now,
+                updatedByOfficer = "Operator Pusdalops"
+            ),
+            PoskoRefugeeUnit(
+                poskoId = "posko_mm_02",
+                poskoCode = "POSKO-MM-002",
+                poskoName = "Posko Siaga Banjir Pasar Bantal (Teramang Jaya)",
+                district = "Teramang Jaya",
+                incidentId = "INC-202611-MM-0001",
+                maxCapacity = 350,
+                totalJiwa = 112,
+                lansia = 19,
+                ibuHamil = 5,
+                balita = 21,
+                disabilitas = 4,
+                updatedAtIso = now,
+                updatedByOfficer = "Petugas Posko Teramang"
+            ),
+            PoskoRefugeeUnit(
+                poskoId = "posko_mm_03",
+                poskoCode = "POSKO-MM-003",
+                poskoName = "Posko Taktis Pantai Pasar Ipuh (Ipuh)",
+                district = "Ipuh",
+                incidentId = "INC-202611-MM-0001",
+                maxCapacity = 400,
+                totalJiwa = 94,
+                lansia = 14,
+                ibuHamil = 4,
+                balita = 18,
+                disabilitas = 3,
+                updatedAtIso = now,
+                updatedByOfficer = "Petugas Posko Ipuh"
+            )
         )
-    )
+
+        val seededDistricts = activeThree.map { it.district.lowercase(Locale.US) }.toSet()
+        val remainingTwelve = MukomukoVolunteerPoskoCatalog.POSKO_LIST
+            .filter { it.districtName.lowercase(Locale.US) !in seededDistricts }
+            .mapIndexed { idx, point ->
+                val number = idx + 4
+                val padded2 = number.toString().padStart(2, '0')
+                val padded3 = number.toString().padStart(3, '0')
+                PoskoRefugeeUnit(
+                    poskoId = "posko_mm_$padded2",
+                    poskoCode = "POSKO-MM-$padded3",
+                    poskoName = "${point.poskoName} (${point.districtName})",
+                    district = point.districtName,
+                    incidentId = "INC-202611-MM-0001",
+                    maxCapacity = when (point.districtName) {
+                        "Penarik", "Lubuk Pinang", "Pondok Suguh" -> 350
+                        else -> 250
+                    },
+                    totalJiwa = 0,
+                    lansia = 0,
+                    ibuHamil = 0,
+                    balita = 0,
+                    disabilitas = 0,
+                    updatedAtIso = now,
+                    updatedByOfficer = "Siaga Pusdalops"
+                )
+            }
+
+        return activeThree + remainingTwelve
+    }
 
     private fun defaultLogisticsSeed(): List<PoskoLogisticCommodity> = listOf(
         PoskoLogisticCommodity(
@@ -644,7 +1421,15 @@ class PoskoLogisticsRepository internal constructor(
             minThreshold = 10,
             expiryDateIso = "2027-04-15",
             poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString()
+            updatedAtIso = nowIsoString(),
+            warehouseZone = WarehouseStandards.ZONE_A_PANGAN,
+            rackBinLocation = "RAK-A1-01",
+            batchNumber = "BCH-2026-PG04",
+            reorderPoint = 30,
+            maxStockCapacity = 120,
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("PANGAN"),
+            sourceFund = "APBD BPBD Mukomuko",
+            itemCondition = "BAIK"
         ),
         PoskoLogisticCommodity(
             code = "LOG-TENDA",
@@ -655,7 +1440,15 @@ class PoskoLogisticsRepository internal constructor(
             minThreshold = 10,
             expiryDateIso = null,
             poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString()
+            updatedAtIso = nowIsoString(),
+            warehouseZone = WarehouseStandards.ZONE_C_HUNIAN,
+            rackBinLocation = "PALET-C1-02",
+            batchNumber = "BCH-2025-HN02",
+            reorderPoint = 15,
+            maxStockCapacity = 40,
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("HUNIAN"),
+            sourceFund = "BNPB Pusat",
+            itemCondition = "BAIK"
         ),
         PoskoLogisticCommodity(
             code = "LOG-OBAT",
@@ -666,7 +1459,15 @@ class PoskoLogisticsRepository internal constructor(
             minThreshold = 10,
             expiryDateIso = "2026-12-10", // <= 30 hari -> FEFO Warning
             poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString()
+            updatedAtIso = nowIsoString(),
+            warehouseZone = WarehouseStandards.ZONE_B_MEDIS,
+            rackBinLocation = "RAK-B1-01",
+            batchNumber = "BCH-2025-MD12",
+            reorderPoint = 20,
+            maxStockCapacity = 60,
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("MEDIS"),
+            sourceFund = "APBD BPBD Mukomuko",
+            itemCondition = "BAIK"
         ),
         PoskoLogisticCommodity(
             code = "LOG-AIR",
@@ -677,9 +1478,97 @@ class PoskoLogisticsRepository internal constructor(
             minThreshold = 10,
             expiryDateIso = "2027-08-20",
             poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString()
+            updatedAtIso = nowIsoString(),
+            warehouseZone = WarehouseStandards.ZONE_D_AIR,
+            rackBinLocation = "PALET-D1-01",
+            batchNumber = "BCH-2026-AR08",
+            reorderPoint = 35,
+            maxStockCapacity = 150,
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("AIR_SANITASI"),
+            sourceFund = "APBD BPBD Mukomuko",
+            itemCondition = "BAIK"
+        ),
+        PoskoLogisticCommodity(
+            code = "LOG-SELIMUT",
+            name = "Selimut Wol & Matras Pengungsi",
+            category = "HUNIAN",
+            unit = "Set",
+            currentStock = 18, // <= ROP 25 -> PERLU REORDER (Buffer Warning)
+            minThreshold = 10,
+            expiryDateIso = null,
+            poskoCode = "POSKO-MM-001",
+            updatedAtIso = nowIsoString(),
+            warehouseZone = WarehouseStandards.ZONE_C_HUNIAN,
+            rackBinLocation = "RAK-C2-04",
+            batchNumber = "BCH-2026-SL03",
+            reorderPoint = 25,
+            maxStockCapacity = 100,
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("HUNIAN"),
+            sourceFund = "Kemensos / Dinsos",
+            itemCondition = "BAIK"
+        ),
+        PoskoLogisticCommodity(
+            code = "LOG-HYGIENE",
+            name = "Family Kit & Perlengkapan Bayi/Sanitasi",
+            category = "AIR_SANITASI",
+            unit = "Paket",
+            currentStock = 28,
+            minThreshold = 10,
+            expiryDateIso = "2027-02-28",
+            poskoCode = "POSKO-MM-001",
+            updatedAtIso = nowIsoString(),
+            warehouseZone = WarehouseStandards.ZONE_D_AIR,
+            rackBinLocation = "RAK-D2-02",
+            batchNumber = "BCH-2026-HY02",
+            reorderPoint = 20,
+            maxStockCapacity = 80,
+            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("AIR_SANITASI"),
+            sourceFund = "BNPB Pusat",
+            itemCondition = "BAIK"
         )
     )
+
+    private fun defaultWarehouseMovementSeed(): List<WarehouseMovementRecord> {
+        val now = nowIsoString()
+        return listOf(
+            WarehouseMovementRecord(
+                movementId = "MOV-IN-261101",
+                movementType = "INBOUND",
+                commodityCode = "LOG-SEMBAKO",
+                commodityName = "Paket Sembako & Pangan Keluarga",
+                quantityDelta = 50,
+                stockBefore = 0,
+                stockAfter = 50,
+                unit = "Paket",
+                batchNumber = "BCH-2026-PG04",
+                warehouseZone = WarehouseStandards.ZONE_A_PANGAN,
+                rackBinLocation = "RAK-A1-01",
+                sourceOrDestination = "APBD BPBD Mukomuko",
+                referenceDocNo = "BAST-IN-2026-011",
+                notes = "Penerimaan stok buffer pangan triwulan IV Gudang Utama BPBD",
+                officerName = "Pengurus Barang BPBD",
+                timestampIso = now
+            ),
+            WarehouseMovementRecord(
+                movementId = "MOV-OUT-261102",
+                movementType = "OUTBOUND_POSKO",
+                commodityCode = "LOG-SEMBAKO",
+                commodityName = "Paket Sembako & Pangan Keluarga",
+                quantityDelta = -8,
+                stockBefore = 50,
+                stockAfter = 42,
+                unit = "Paket",
+                batchNumber = "BCH-2026-PG04",
+                warehouseZone = WarehouseStandards.ZONE_A_PANGAN,
+                rackBinLocation = "RAK-A1-01",
+                sourceOrDestination = "POSKO-MM-002 • Posko Siaga Banjir Pasar Bantal (Teramang Jaya)",
+                referenceDocNo = "SJ-MMK-2026-009",
+                notes = "Droping tanggap darurat gelombang 1 ke Posko Teramang Jaya",
+                officerName = "Operator Pusdalops",
+                timestampIso = now
+            )
+        )
+    }
 
     private fun defaultDistributionSeed(): List<NikAidDistributionRecord> = listOf(
         NikAidDistributionRecord(
@@ -704,7 +1593,10 @@ class PoskoLogisticsRepository internal constructor(
         private const val KEY_POSKO_UNITS = "posko_refugee_units_json"
         private const val KEY_LOGISTIC_STOCKS = "posko_logistic_stocks_json"
         private const val KEY_DISTRIBUTION_LEDGER = "posko_nik_distribution_ledger_json"
+        private const val KEY_WAREHOUSE_MOVEMENTS = "posko_warehouse_movement_ledger_json"
         private const val KEY_DALA_SNAPSHOT = "posko_dala_locked_snapshot_json"
+        private const val KEY_DALA_SYNCED_POSKO_POINTS = "posko_dala_synced_map_points_json"
+        const val DALA_POSKO_ID_PREFIX = "posko_dala_"
 
         @Volatile
         private var INSTANCE: PoskoLogisticsRepository? = null
@@ -720,6 +1612,12 @@ class PoskoLogisticsRepository internal constructor(
 
         fun createForInMemoryTest(): PoskoLogisticsRepository {
             return PoskoLogisticsRepository(prefs = null)
+        }
+
+        fun resetForTesting() {
+            synchronized(this) {
+                INSTANCE = null
+            }
         }
     }
 }

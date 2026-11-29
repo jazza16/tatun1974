@@ -132,9 +132,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.local.VolunteerEntity
+import com.example.data.local.VolunteerPoskoPoint
 import com.example.data.local.VolunteerPrivacyHelper
 import com.example.data.local.VolunteerSkills
 import com.example.data.local.VolunteerStatus
+import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.VolunteerRegistrationResult
 import com.example.data.repository.VolunteerRepository
 import com.example.util.VolunteerAssignmentPdfGenerator
@@ -866,9 +868,16 @@ private fun VolunteerDashboardTabContent(
     onDownloadSuratTugas: (VolunteerEntity) -> Unit,
     bottomContentPadding: Dp = 64.dp
 ) {
+    val context = LocalContext.current
+    val poskoRepo = remember(context) { PoskoLogisticsRepository.getInstance(context) }
+    val dalaSyncedPosko by poskoRepo.dalaSyncedPoskoPoints.collectAsStateWithLifecycle()
+    val mergedPoskoList = remember(dalaSyncedPosko) {
+        MukomukoVolunteerPoskoCatalog.mergeWithDalaPosko(dalaSyncedPosko)
+    }
+
     var selectedSkillFilter by rememberSaveable { mutableStateOf("Semua") }
     var selectedStatusFilter by rememberSaveable { mutableStateOf("Semua") }
-    var selectedDistrictOnMap by rememberSaveable { mutableStateOf("Kota Mukomuko") }
+    var selectedPoskoKey by rememberSaveable { mutableStateOf("district:Kota Mukomuko") }
 
     var skillDropdownExpanded by remember { mutableStateOf(false) }
     var statusDropdownExpanded by remember { mutableStateOf(false) }
@@ -973,6 +982,8 @@ private fun VolunteerDashboardTabContent(
         item {
             VolunteerRoadmapAlignmentCard(
                 volunteers = volunteers,
+                totalPoskoCount = mergedPoskoList.size,
+                dalaSyncedPoskoCount = dalaSyncedPosko.size,
                 onSelectSkillFilter = { skill ->
                     selectedSkillFilter = skill
                 },
@@ -980,12 +991,13 @@ private fun VolunteerDashboardTabContent(
             )
         }
 
-        // 3. Peta Sebaran Relawan & Titik Posko 15 Kecamatan (Mirip Peta Karhutla + TES/TEA Roadmap)
+        // 3. Peta Sebaran Relawan & Titik Posko 15 Kecamatan + Sinkron Otomatis Posko Baru Form DALA
         item {
             VolunteerPoskoDistributionMapCard(
                 volunteers = volunteers,
-                selectedDistrict = selectedDistrictOnMap,
-                onSelectDistrict = { selectedDistrictOnMap = it }
+                poskoList = mergedPoskoList,
+                selectedPoskoKey = selectedPoskoKey,
+                onSelectPosko = { posko -> selectedPoskoKey = posko.selectionKey }
             )
         }
 
@@ -1334,44 +1346,79 @@ private fun VolunteerStatKpiCard(
 }
 
 /**
- * Peta Sebaran Relawan & Posko Taktis 15 Kecamatan Kabupaten Mukomuko (Mirip Peta Karhutla).
+ * Peta Sebaran Relawan & Posko Taktis 15 Kecamatan Kabupaten Mukomuko
+ * tersinkron otomatis dengan Posko Pengungsian baru yang diinput di Form DALA.
  */
 @Composable
 private fun VolunteerPoskoDistributionMapCard(
     volunteers: List<VolunteerEntity>,
-    selectedDistrict: String,
-    onSelectDistrict: (String) -> Unit
+    poskoList: List<VolunteerPoskoPoint>,
+    selectedPoskoKey: String,
+    onSelectPosko: (VolunteerPoskoPoint) -> Unit
 ) {
-    val districtCounts = remember(volunteers) {
-        MukomukoVolunteerPoskoCatalog.POSKO_LIST.associate { posko ->
-            val count = volunteers.count {
-                it.effectivePoskoDistrict().equals(posko.districtName, ignoreCase = true) &&
-                    it.statusEnum() != VolunteerStatus.REJECTED
+    val activePoskoList = remember(poskoList) {
+        poskoList.ifEmpty { MukomukoVolunteerPoskoCatalog.POSKO_LIST }
+    }
+    val dalaPoskoList = remember(activePoskoList) {
+        activePoskoList.filter { it.isFromDala }
+    }
+    val basePoskoList = remember(activePoskoList) {
+        activePoskoList.filterNot { it.isFromDala }
+    }
+
+    val poskoVolunteerCounts = remember(volunteers, activePoskoList) {
+        activePoskoList.associate { posko ->
+            val count = volunteers.count { v ->
+                if (v.statusEnum() == VolunteerStatus.REJECTED) return@count false
+                if (posko.isFromDala) {
+                    v.assignedPoskoName.equals(posko.poskoName, ignoreCase = true) ||
+                        v.assignedPoskoName.contains(
+                            posko.poskoName.removePrefix("Posko DALA — ").trim(),
+                            ignoreCase = true
+                        )
+                } else {
+                    v.effectivePoskoDistrict().equals(posko.districtName, ignoreCase = true)
+                }
             }
-            posko.districtName to count
+            posko.selectionKey to count
         }
     }
 
-    val districtEmergencyMap = remember(volunteers) {
-        MukomukoVolunteerPoskoCatalog.POSKO_LIST.associate { posko ->
-            val hasEmergency = volunteers.any {
-                it.effectivePoskoDistrict().equals(posko.districtName, ignoreCase = true) &&
-                    it.needsAssistance
+    val poskoEmergencyMap = remember(volunteers, activePoskoList) {
+        activePoskoList.associate { posko ->
+            val hasEmergency = volunteers.any { v ->
+                if (!v.needsAssistance) return@any false
+                if (posko.isFromDala) {
+                    v.assignedPoskoName.equals(posko.poskoName, ignoreCase = true) ||
+                        v.effectivePoskoDistrict().equals(posko.districtName, ignoreCase = true)
+                } else {
+                    v.effectivePoskoDistrict().equals(posko.districtName, ignoreCase = true)
+                }
             }
-            posko.districtName to hasEmergency
+            posko.selectionKey to hasEmergency
         }
     }
 
-    val selectedPoskoPoint = remember(selectedDistrict) {
-        MukomukoVolunteerPoskoCatalog.POSKO_LIST.firstOrNull {
-            it.districtName.equals(selectedDistrict, ignoreCase = true)
-        } ?: MukomukoVolunteerPoskoCatalog.POSKO_LIST.first()
+    val selectedPoskoPoint = remember(selectedPoskoKey, activePoskoList) {
+        activePoskoList.firstOrNull {
+            it.selectionKey.equals(selectedPoskoKey, ignoreCase = true)
+        } ?: activePoskoList.firstOrNull {
+            it.districtName.equals(selectedPoskoKey, ignoreCase = true)
+        } ?: activePoskoList.first()
     }
 
     val selectedPoskoVolunteers = remember(volunteers, selectedPoskoPoint) {
-        volunteers.filter {
-            it.effectivePoskoDistrict().equals(selectedPoskoPoint.districtName, ignoreCase = true) &&
-                it.statusEnum() != VolunteerStatus.REJECTED
+        volunteers.filter { v ->
+            if (v.statusEnum() == VolunteerStatus.REJECTED) return@filter false
+            if (selectedPoskoPoint.isFromDala) {
+                v.assignedPoskoName.equals(selectedPoskoPoint.poskoName, ignoreCase = true) ||
+                    v.assignedPoskoName.contains(
+                        selectedPoskoPoint.poskoName.removePrefix("Posko DALA — ").trim(),
+                        ignoreCase = true
+                    )
+            } else {
+                v.effectivePoskoDistrict().equals(selectedPoskoPoint.districtName, ignoreCase = true)
+            }
         }
     }
 
@@ -1398,7 +1445,11 @@ private fun VolunteerPoskoDistributionMapCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "PETA SEBARAN POSKO & RELAWAN (15 KECAMATAN)",
+                        text = if (dalaPoskoList.isNotEmpty()) {
+                            "PETA SEBARAN POSKO & RELAWAN (${activePoskoList.size} POSKO • +${dalaPoskoList.size} DALA)"
+                        } else {
+                            "PETA SEBARAN POSKO & RELAWAN (15 KECAMATAN)"
+                        },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -1406,9 +1457,13 @@ private fun VolunteerPoskoDistributionMapCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Ketuk titik Posko untuk melihat jumlah personel & keahlian di tiap kecamatan",
+                        text = if (dalaPoskoList.isNotEmpty()) {
+                            "Tersinkron otomatis dengan Form DALA • Ketuk titik Posko untuk melihat personel & pengungsi"
+                        } else {
+                            "Ketuk titik Posko untuk melihat jumlah personel & keahlian di tiap kecamatan"
+                        },
                         fontSize = 9.5.sp,
-                        color = Color(0xFF94A3B8),
+                        color = if (dalaPoskoList.isNotEmpty()) Color(0xFF67E8F9) else Color(0xFF94A3B8),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1420,7 +1475,7 @@ private fun VolunteerPoskoDistributionMapCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(148.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF091326))
                     .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(10.dp))
@@ -1428,15 +1483,15 @@ private fun VolunteerPoskoDistributionMapCard(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
+                        .pointerInput(activePoskoList) {
                             detectTapGestures { tapOffset ->
-                                val nearest = MukomukoVolunteerPoskoCatalog.POSKO_LIST.minByOrNull { pt ->
+                                val nearest = activePoskoList.minByOrNull { pt ->
                                     val px = pt.mapNormalizedX * size.width
                                     val py = pt.mapNormalizedY * size.height
                                     hypot((tapOffset.x - px).toDouble(), (tapOffset.y - py).toDouble())
                                 }
                                 if (nearest != null) {
-                                    onSelectDistrict(nearest.districtName)
+                                    onSelectPosko(nearest)
                                 }
                             }
                         }
@@ -1468,23 +1523,24 @@ private fun VolunteerPoskoDistributionMapCard(
                         )
                     )
 
-                    MukomukoVolunteerPoskoCatalog.POSKO_LIST.forEach { posko ->
+                    activePoskoList.forEach { posko ->
                         val cx = posko.mapNormalizedX * w
                         val cy = posko.mapNormalizedY * h
-                        val count = districtCounts[posko.districtName] ?: 0
-                        val hasEmergency = districtEmergencyMap[posko.districtName] == true
-                        val isSelected = posko.districtName.equals(selectedPoskoPoint.districtName, ignoreCase = true)
+                        val count = poskoVolunteerCounts[posko.selectionKey] ?: 0
+                        val hasEmergency = poskoEmergencyMap[posko.selectionKey] == true
+                        val isSelected = posko.selectionKey.equals(selectedPoskoPoint.selectionKey, ignoreCase = true)
 
                         val markerColor = when {
+                            posko.isFromDala -> Color(0xFF06B6D4) // Cyan terang untuk Posko Baru DALA
                             hasEmergency -> Color(0xFFEF4444)
                             count > 0 -> Color(0xFF22C55E)
                             else -> Color(0xFF64748B)
                         }
 
-                        if (isSelected || hasEmergency || count > 0) {
+                        if (isSelected || posko.isFromDala || hasEmergency || count > 0) {
                             drawCircle(
-                                color = markerColor.copy(alpha = if (isSelected) 0.35f else 0.20f),
-                                radius = if (isSelected) 24f else 17f,
+                                color = markerColor.copy(alpha = if (isSelected) 0.38f else 0.24f),
+                                radius = if (isSelected) 24f else if (posko.isFromDala) 19f else 17f,
                                 center = Offset(cx, cy)
                             )
                         }
@@ -1496,11 +1552,18 @@ private fun VolunteerPoskoDistributionMapCard(
                                 center = Offset(cx, cy),
                                 style = Stroke(width = 2.5f)
                             )
+                        } else if (posko.isFromDala) {
+                            drawCircle(
+                                color = Color(0xFF67E8F9),
+                                radius = 12f,
+                                center = Offset(cx, cy),
+                                style = Stroke(width = 1.8f)
+                            )
                         }
 
                         drawCircle(
                             color = markerColor,
-                            radius = if (count > 0) 9.5f else 6f,
+                            radius = if (count > 0 || posko.isFromDala) 9.5f else 6f,
                             center = Offset(cx, cy)
                         )
                     }
@@ -1520,6 +1583,9 @@ private fun VolunteerPoskoDistributionMapCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         LegendDot(color = Color(0xFF22C55E), label = "Posko Aktif")
+                        if (dalaPoskoList.isNotEmpty()) {
+                            LegendDot(color = Color(0xFF06B6D4), label = "Posko DALA")
+                        }
                         LegendDot(color = Color(0xFFEF4444), label = "Darurat")
                         LegendDot(color = Color(0xFF64748B), label = "Siaga (0)")
                     }
@@ -1527,16 +1593,20 @@ private fun VolunteerPoskoDistributionMapCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFF1E293B).copy(alpha = 0.9f),
+                    color = Color(0xFF1E293B).copy(alpha = 0.92f),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
                 ) {
                     Text(
-                        text = "${selectedPoskoPoint.districtName} (${selectedPoskoVolunteers.size} Relawan)",
+                        text = if (selectedPoskoPoint.isFromDala) {
+                            "${selectedPoskoPoint.poskoName.removePrefix("Posko DALA — ")} (${selectedPoskoPoint.evacueeCount} Jiwa)"
+                        } else {
+                            "${selectedPoskoPoint.districtName} (${selectedPoskoVolunteers.size} Relawan)"
+                        },
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFFBBF24),
+                        color = if (selectedPoskoPoint.isFromDala) Color(0xFF67E8F9) else Color(0xFFFBBF24),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -1546,21 +1616,26 @@ private fun VolunteerPoskoDistributionMapCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // Baris Chip Posko: Posko Baru dari Form DALA otomatis muncul paling depan dengan lencana DALA
+            val orderedChips = remember(dalaPoskoList, basePoskoList) {
+                dalaPoskoList + basePoskoList
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MukomukoVolunteerPoskoCatalog.POSKO_LIST.forEach { posko ->
-                    val count = districtCounts[posko.districtName] ?: 0
-                    val hasEmergency = districtEmergencyMap[posko.districtName] == true
-                    val isSelected = posko.districtName.equals(selectedPoskoPoint.districtName, ignoreCase = true)
+                orderedChips.forEach { posko ->
+                    val count = poskoVolunteerCounts[posko.selectionKey] ?: 0
+                    val hasEmergency = poskoEmergencyMap[posko.selectionKey] == true
+                    val isSelected = posko.selectionKey.equals(selectedPoskoPoint.selectionKey, ignoreCase = true)
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = when {
-                            isSelected -> Color(0xFFEA580C)
+                            isSelected -> if (posko.isFromDala) Color(0xFF0E7490) else Color(0xFFEA580C)
+                            posko.isFromDala -> Color(0xFF164E63)
                             hasEmergency -> Color(0xFF7F1D1D)
                             count > 0 -> Color(0xFF1E293B)
                             else -> Color(0xFF0F172A)
@@ -1569,19 +1644,43 @@ private fun VolunteerPoskoDistributionMapCard(
                             1.dp,
                             when {
                                 isSelected -> Color(0xFFFBBF24)
+                                posko.isFromDala -> Color(0xFF22D3EE)
                                 hasEmergency -> Color(0xFFEF4444)
                                 count > 0 -> Color(0xFF22C55E).copy(alpha = 0.5f)
                                 else -> Color(0xFF334155)
                             }
                         ),
-                        modifier = Modifier.clickable { onSelectDistrict(posko.districtName) }
+                        modifier = Modifier
+                            .clickable { onSelectPosko(posko) }
+                            .testTag(if (posko.isFromDala) "chip_dala_posko_${posko.dalaSiteId}" else "chip_posko_${posko.districtName}")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (posko.isFromDala) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = Color(0xFF22D3EE)
+                                ) {
+                                    Text(
+                                        text = "DALA",
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF083344),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
                             Text(
-                                text = posko.districtName,
+                                text = if (posko.isFromDala) {
+                                    posko.poskoName.removePrefix("Posko DALA — ")
+                                } else {
+                                    posko.districtName
+                                },
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -1591,10 +1690,14 @@ private fun VolunteerPoskoDistributionMapCard(
                             Spacer(modifier = Modifier.width(5.dp))
                             Surface(
                                 shape = CircleShape,
-                                color = if (count > 0) Color(0xFF22C55E) else Color(0xFF475569)
+                                color = when {
+                                    posko.isFromDala -> Color(0xFF06B6D4)
+                                    count > 0 -> Color(0xFF22C55E)
+                                    else -> Color(0xFF475569)
+                                }
                             ) {
                                 Text(
-                                    text = "$count",
+                                    text = if (posko.isFromDala && count == 0) "${posko.evacueeCount}j" else "$count",
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
@@ -1645,13 +1748,13 @@ private fun VolunteerPoskoDistributionMapCard(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Kec. ${selectedPoskoPoint.districtName} • TES/TEA (${selectedPoskoPoint.latitude}, ${selectedPoskoPoint.longitude})",
+                                text = "Kec. ${selectedPoskoPoint.districtName} • ${if (selectedPoskoPoint.isFromDala) "Posko Pengungsian DALA" else "TES/TEA"} (${selectedPoskoPoint.latitude}, ${selectedPoskoPoint.longitude})",
                                 fontSize = 9.5.sp,
-                                color = Color(0xFF94A3B8),
+                                color = if (selectedPoskoPoint.isFromDala) Color(0xFF67E8F9) else Color(0xFF94A3B8),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1670,6 +1773,34 @@ private fun VolunteerPoskoDistributionMapCard(
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                             )
+                        }
+                    }
+
+                    if (selectedPoskoPoint.isFromDala) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFF083344),
+                            border = BorderStroke(1.dp, Color(0xFF22D3EE).copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Sinkron Otomatis Form DALA • ${selectedPoskoPoint.evacueeCount} Jiwa Pengungsi",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF67E8F9)
+                                )
+                                if (selectedPoskoPoint.notes.isNotBlank()) {
+                                    Text(
+                                        text = "Catatan Lapangan: ${selectedPoskoPoint.notes}",
+                                        fontSize = 9.5.sp,
+                                        color = Color(0xFFE2E8F0)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1730,6 +1861,8 @@ private fun VolunteerPoskoDistributionMapCard(
 @Composable
 private fun VolunteerRoadmapAlignmentCard(
     volunteers: List<VolunteerEntity>,
+    totalPoskoCount: Int = MukomukoVolunteerPoskoCatalog.POSKO_LIST.size,
+    dalaSyncedPoskoCount: Int = 0,
     onSelectSkillFilter: (String) -> Unit,
     onNavigateToVerification: () -> Unit
 ) {
@@ -1927,12 +2060,26 @@ private fun VolunteerRoadmapAlignmentCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "$coveredDistrictsCount / $totalDistricts Kecamatan Terisi",
+                            text = if (dalaSyncedPoskoCount > 0) {
+                                "$coveredDistrictsCount / $totalDistricts Kec. • $totalPoskoCount Posko"
+                            } else {
+                                "$coveredDistrictsCount / $totalDistricts Kecamatan Terisi"
+                            },
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF15803D),
                             maxLines = 1,
                             softWrap = false
+                        )
+                    }
+
+                    if (dalaSyncedPoskoCount > 0) {
+                        Text(
+                            text = "Sinkron Form DALA Aktif: +$dalaSyncedPoskoCount Posko Pengungsian baru otomatis tampil di Peta Sebaran ($totalPoskoCount Total Posko).",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0E7490),
+                            lineHeight = 13.sp
                         )
                     }
 
