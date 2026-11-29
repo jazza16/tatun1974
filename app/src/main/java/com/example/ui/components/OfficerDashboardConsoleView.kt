@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.example.ui.theme.geminiGradientBorder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -851,15 +852,16 @@ fun OfficerDashboardConsoleView(
                 )
             }
 
+            val commandCardShape = RoundedCornerShape(18.dp)
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = commandCardShape,
                 colors = CardDefaults.cardColors(
                     containerColor = Color(0xFF12161D)
                 ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .geminiGradientBorder(borderWidth = 2.dp, shape = commandCardShape)
                     .testTag("officer_command_bar")
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
