@@ -89,7 +89,16 @@ fun DalaSummaryTab(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Banner Header Read-Only
+        // 0. Pedoman Resmi BNPB: Kaji Mendalam / DaLA (Jitupasna) vs Kaji Cepat (TRC)
+        item {
+            TrcVsDalaBnpbPolicyGuideCard(
+                activeMode = "DALA",
+                initiallyExpanded = false,
+                testTag = "card_dala_summary_policy_guide"
+            )
+        }
+
+        // Banner Header Read-Only (Kaji Mendalam / DaLA — Data Terverifikasi By Name By Address)
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -118,11 +127,11 @@ fun DalaSummaryTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "REKAP KAJI CEPAT (READ-ONLY)",
+                            text = "REKAP KAJI MENDALAM / DaLA (TERVERIFIKASI)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = SummaryOrange,
-                            letterSpacing = 0.6.sp
+                            letterSpacing = 0.5.sp
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -165,6 +174,13 @@ fun DalaSummaryTab(
                         text = "${state.district} • ID ${state.assessmentId} • ${state.assessmentDate}",
                         fontSize = 12.sp,
                         color = SummarySlate
+                    )
+                    Text(
+                        text = "Acuan BNPB (Jitupasna / DaLA): Fase Transisi Darurat ke Pemulihan • Data Final & Terverifikasi (By Name By Address) • Pengukuran Teknis, Valuasi Aset & Analisis Lintas OPD/Ahli untuk Rencana Rehabilitasi & Rekonstruksi.",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SummaryGreen,
+                        lineHeight = 14.sp
                     )
                     if (state.officerName.isNotBlank()) {
                         Text(

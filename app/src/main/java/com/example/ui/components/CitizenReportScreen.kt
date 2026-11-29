@@ -92,12 +92,15 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
@@ -826,15 +829,18 @@ fun CitizenReportScreen(
         }
     }
 
+    val isWarRoomTab = selectedTab == TAB_RUANG_KERJA
+    val headerSurfaceColor = if (isWarRoomTab) Color(0xFF14181F) else Color(0xFF15803D)
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF15803D)) // Signature Mukomuko green
+            .background(headerSurfaceColor)
             .testTag("citizen_report_screen")
     ) {
-        // 1. Top Bar Header (Signature Mukomuko Green, clean)
+        // 1. Top Bar Header (Tactical Dark on Ruang Kerja, Signature Mukomuko Green on Citizen tabs)
         Surface(
-            color = Color(0xFF15803D),
+            color = headerSurfaceColor,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("citizen_report_header")
@@ -859,24 +865,179 @@ fun CitizenReportScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = "Laporan Warga",
+                    text = if (selectedTab == TAB_RUANG_KERJA) "Ruang Kerja • Konsol Pusdalops" else "Laporan Warga",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     modifier = Modifier.weight(1f)
                 )
+
+                // Menu Titik Tiga (Opsi Tambahan: Ekspor PDF, Ekspor CSV, Mode Latihan) di pojok kanan atas AppBar
+                if (selectedTab == TAB_RUANG_KERJA && isOfficerLoggedIn) {
+                    var showAppBarOverflow by remember { mutableStateOf(false) }
+                    val isSandboxActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
+                    val canExportFromAppBar = isSandboxActive || com.example.security.UserRole.canExportReports(officerRole)
+                    Box {
+                        IconButton(
+                            onClick = { showAppBarOverflow = true },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("btn_appbar_ruang_kerja_overflow")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Opsi Tambahan Ruang Kerja",
+                                tint = Color.White
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showAppBarOverflow,
+                            onDismissRequest = { showAppBarOverflow = false },
+                            modifier = Modifier.background(Color(0xFF1E293B))
+                        ) {
+                            if (canExportFromAppBar) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isSandboxActive) "Ekspor PDF (Latihan)" else "Ekspor PDF",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = "Ekspor PDF",
+                                            tint = Color(0xFFF87171),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAppBarOverflow = false
+                                        val exportList = reports.filter {
+                                            it.status.equals("Divalidasi", ignoreCase = true) ||
+                                                it.status.equals("Selesai", ignoreCase = true)
+                                        }
+                                        val finalExport = if (exportList.isNotEmpty()) exportList else reports
+                                        com.example.util.ReportExporter.exportToPdf(
+                                            context,
+                                            finalExport,
+                                            officerName.ifBlank { authManager.getDisplayName() },
+                                            officerBadgeId.ifBlank { authManager.getBadgeOrUid() }
+                                        )
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isSandboxActive) "Ekspor CSV (Latihan)" else "Ekspor CSV",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.TableChart,
+                                            contentDescription = "Ekspor CSV",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAppBarOverflow = false
+                                        com.example.util.ReportExporter.exportToCsv(
+                                            context,
+                                            reports,
+                                            officerName.ifBlank { authManager.getDisplayName() },
+                                            officerBadgeId.ifBlank { authManager.getBadgeOrUid() }
+                                        )
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (isSandboxActive) "Mode Latihan (AKTIF)" else "Mode Latihan",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSandboxActive) Color(0xFFFBBF24) else Color.White
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Shield,
+                                        contentDescription = "Mode Latihan",
+                                        tint = if (isSandboxActive) Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showAppBarOverflow = false
+                                    com.example.training.SandboxTrainingManager.setSandboxModeEnabled(context, !isSandboxActive)
+                                }
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Ubah PIN",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFBBF24)
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = "Ubah PIN",
+                                        tint = Color(0xFFFBBF24),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showAppBarOverflow = false
+                                    showOfficerLoginDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Keluar",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFCA5A5)
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.LockOpen,
+                                        contentDescription = "Keluar Sesi",
+                                        tint = Color(0xFFFCA5A5),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showAppBarOverflow = false
+                                    performFullOfficerLogout(true, "Sesi Petugas Ruang Kerja diakhiri")
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
 
         // Sub Navigation Tabs: 0: Formulir, 1: Riwayat & Lacak, 2: Kontak Penting, 3: Ruang Kerja, 4: Peta Sebaran, 5: Tren Bulanan
         Surface(
-            color = Color(0xFF15803D),
+            color = headerSurfaceColor,
             modifier = Modifier.fillMaxWidth()
         ) {
             val effectiveTabIndex = if (canShowStatisticsTab) selectedTab else selectedTab.coerceAtMost(TAB_PETA_SEBARAN)
             ScrollableTabRow(
                 selectedTabIndex = effectiveTabIndex,
-                containerColor = Color(0xFF15803D),
+                containerColor = headerSurfaceColor,
                 contentColor = Color.White,
                 edgePadding = 8.dp,
                 indicator = { tabPositions ->
@@ -884,7 +1045,7 @@ fun CitizenReportScreen(
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[effectiveTabIndex]),
                             height = 3.dp,
-                            color = Color(0xFFFBBF24)
+                            color = if (isWarRoomTab) Color(0xFF00E676) else Color(0xFFFBBF24)
                         )
                     }
                 },
@@ -1076,10 +1237,10 @@ fun CitizenReportScreen(
             )
         }
 
-        // Main White Rounded Card Body
+        // Main Rounded Card Body (Dark Tactical HUD on Ruang Kerja, White on Citizen Tabs)
         Surface(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            color = Color.White,
+            color = if (isWarRoomTab) Color(0xFF0B0E14) else Color.White,
             modifier = Modifier
                 .fillMaxSize()
                 .weight(1f)

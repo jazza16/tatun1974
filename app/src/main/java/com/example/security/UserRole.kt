@@ -216,6 +216,20 @@ enum class UserRole(
             val prdRole = PrdOperationalRole.fromRoleString(role)
             return prdRole == PrdOperationalRole.KEPALA_PUSDALOPS || prdRole == PrdOperationalRole.KALAK
         }
+
+        /**
+         * Hak mengedit data Penunjukan Incident Commander (IC) — Nama IC, Jabatan/Instansi IC,
+         * Nomor SK Penunjukan, dan Tanggal SK pada koleksi `incident_commands`:
+         * HANYA user dengan role Manajer (Tier 1) ATAU pemegang akun Pusdalops
+         * (misal "Manajer Pusdalops-PB", "Kepala Pusdalops", "Operator Pusdalops", "Pusdalops")
+         * yang dapat mengubah data IC dan Nomor SK ini.
+         */
+        fun canEditIncidentCommanderAndSk(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+            if (isManajer(clean)) return true
+            return clean.contains("pusdalops", ignoreCase = true)
+        }
     }
 }
 

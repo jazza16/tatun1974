@@ -26,11 +26,70 @@ import java.util.TimeZone
 import java.util.UUID
 
 /**
+ * Matriks perbandingan pedoman resmi BNPB antara Kaji Cepat (TRC) dan Kaji Mendalam / DaLA (Jitupasna)
+ * agar pengambil kebijakan di BPBD tidak salah dalam mengartikan penugasan maupun sifat akurasi data.
+ */
+data class TrcDalaComparisonAspect(
+    val aspectNumber: Int,
+    val aspectTitle: String,
+    val trcRapidAssessment: String,
+    val dalaInDepthAssessment: String
+)
+
+/**
  * Acuan regulasi dan katalog standar operasional Tim Reaksi Cepat (TRC) BPBD
- * sesuai Peraturan Kepala BNPB Nomor 9 Tahun 2008 tentang Prosedur Tetap Tim Reaksi Cepat.
+ * sesuai Peraturan Kepala BNPB Nomor 9 Tahun 2008 tentang Prosedur Tetap Tim Reaksi Cepat
+ * serta Peraturan Kepala BNPB Nomor 15 Tahun 2011 tentang Pedoman Pengkajian Kebutuhan Pasca Bencana (Jitupasna / DaLA).
  */
 object TrcStandards {
     const val LEGAL_BASIS = "Peraturan Kepala BNPB Nomor 9 Tahun 2008 tentang Prosedur Tetap Tim Reaksi Cepat (TRC)"
+    const val DALA_LEGAL_BASIS = "Peraturan Kepala BNPB Nomor 15 Tahun 2011 tentang Pedoman Pengkajian Kebutuhan Pasca Bencana (Jitupasna / DaLA)"
+
+    const val EXECUTIVE_POLICY_SUMMARY =
+        "Hasil Kaji Cepat TRC (Tim Reaksi Cepat) merupakan data perkiraan awal pada masa tanggap darurat, sedangkan hasil Kaji Mendalam / DaLA (Damage and Loss Assessment / Jitupasna) adalah data terverifikasi secara rinci yang dilakukan setelah kondisi darurat mulai terkendali untuk tahap pemulihan."
+
+    const val SPT_TYPE_TRC = "SPT_TRC"
+    const val SPT_TYPE_DALA = "SPT_DALA"
+    const val SPT_TYPE_TRC_AND_DALA = "SPT_TRC_DALA"
+
+    val SPT_TYPE_OPTIONS = listOf(
+        SPT_TYPE_TRC to "SPT Kaji Cepat TRC (Perka BNPB 9/2008 — Estimasi Awal Tanggap Darurat)",
+        SPT_TYPE_DALA to "SPT Pelaksanaan Kaji Mendalam / DaLA (Perka BNPB 15/2011 — Verifikasi Final Pemulihan)",
+        SPT_TYPE_TRC_AND_DALA to "SPT Gabungan Kaji Cepat TRC & Pelaksanaan DaLA (Transisi Darurat)"
+    )
+
+    val TRC_VS_DALA_COMPARISON_MATRIX = listOf(
+        TrcDalaComparisonAspect(
+            aspectNumber = 1,
+            aspectTitle = "Waktu Pelaksanaan",
+            trcRapidAssessment = "Segera setelah bencana terjadi (saat masa tanggap darurat, biasanya dalam hitungan jam hingga 1x24 jam pertama).",
+            dalaInDepthAssessment = "Setelah fase darurat mulai mereda atau memasuki masa pascabencana (transisi darurat ke pemulihan)."
+        ),
+        TrcDalaComparisonAspect(
+            aspectNumber = 2,
+            aspectTitle = "Tujuan Utama",
+            trcRapidAssessment = "Menentukan penetapan status darurat, penyelamatan nyawa, evakuasi, dan distribusi logistik mendesak.",
+            dalaInDepthAssessment = "Menghitung nilai kerugian ekonomi dan kerusakan fisik secara presisi untuk rencana rehabilitasi dan rekonstruksi."
+        ),
+        TrcDalaComparisonAspect(
+            aspectNumber = 3,
+            aspectTitle = "Sifat & Akurasi Data",
+            trcRapidAssessment = "Sementara (estimasi awal) dan dinamis; angka korban atau kerusakan masih bisa berubah seiring penyisiran lapangan.",
+            dalaInDepthAssessment = "Final dan terverifikasi melalui pendataan rumah ke rumah (by name by address) serta validasi lintas sektor."
+        ),
+        TrcDalaComparisonAspect(
+            aspectNumber = 4,
+            aspectTitle = "Metode & Pelaksana",
+            trcRapidAssessment = "Pengamatan visual cepat, wawancara singkat, atau pantauan drone oleh personel TRC BPBD.",
+            dalaInDepthAssessment = "Pengukuran teknis, valuasi aset, serta analisis dampak sosial-ekonomi oleh tim lintas OPD/kementerian dan ahli."
+        )
+    )
+
+    fun sptTypeShortBadge(assignmentType: String): String = when (assignmentType) {
+        SPT_TYPE_DALA -> "SPT PELAKSANAAN DALA"
+        SPT_TYPE_TRC_AND_DALA -> "SPT TRC & DALA"
+        else -> "SPT KAJI CEPAT TRC"
+    }
 
     val HYDROMETEORO_HAZARDS = listOf(
         "Banjir / Banjir Bandang",
@@ -170,7 +229,7 @@ data class TrcPeriodicUpdateLog(
 }
 
 /**
- * Dokumen Surat Perintah Tugas TRC yang diotorisasi oleh Kalaksa BPBD Kabupaten Mukomuko.
+ * Dokumen Surat Perintah Tugas (TRC / Pelaksanaan DALA / Gabungan) yang diotorisasi oleh Kalaksa BPBD Kabupaten Mukomuko.
  */
 data class TrcAssignmentOrder(
     val orderId: String,
@@ -187,8 +246,12 @@ data class TrcAssignmentOrder(
     val kalaksaName: String,
     val kalaksaNip: String,
     val issuedAtWib: String,
-    val pdfFilePath: String = ""
+    val pdfFilePath: String = "",
+    val assignmentType: String = TrcStandards.SPT_TYPE_TRC
 ) {
+    val assignmentTypeBadge: String
+        get() = TrcStandards.sptTypeShortBadge(assignmentType)
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("orderId", orderId)
         put("letterNumber", letterNumber)
@@ -205,6 +268,7 @@ data class TrcAssignmentOrder(
         put("kalaksaNip", kalaksaNip)
         put("issuedAtWib", issuedAtWib)
         put("pdfFilePath", pdfFilePath)
+        put("assignmentType", assignmentType)
     }
 
     companion object {
@@ -232,7 +296,9 @@ data class TrcAssignmentOrder(
                 kalaksaName = obj.optString("kalaksaName", "RURI IRWANDI, ST, MT"),
                 kalaksaNip = obj.optString("kalaksaNip", "197906072006041011"),
                 issuedAtWib = obj.optString("issuedAtWib", ""),
-                pdfFilePath = obj.optString("pdfFilePath", "")
+                pdfFilePath = obj.optString("pdfFilePath", ""),
+                assignmentType = obj.optString("assignmentType", TrcStandards.SPT_TYPE_TRC)
+                    .ifBlank { TrcStandards.SPT_TYPE_TRC }
             )
         }
     }

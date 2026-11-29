@@ -45,14 +45,23 @@ object TrcAssignmentPdfGenerator {
     private const val A4_HEIGHT = ReportExporter.A4_PAGE_HEIGHT
     private const val MARGIN = ReportExporter.STANDARD_MARGIN
 
-    fun buildOfficialLetterNumber(sequenceTail: String = "", timestampMs: Long = System.currentTimeMillis()): String {
+    fun buildOfficialLetterNumber(
+        sequenceTail: String = "",
+        timestampMs: Long = System.currentTimeMillis(),
+        assignmentType: String = TrcStandards.SPT_TYPE_TRC
+    ): String {
         val monthYear = SimpleDateFormat("MM/yyyy", Locale.forLanguageTag("id-ID")).apply {
             timeZone = TimeZone.getTimeZone("Asia/Jakarta")
         }.format(Date(timestampMs))
         val seq = sequenceTail.filter { it.isDigit() }.takeLast(3).ifBlank {
             (timestampMs % 1000L).toString().padStart(3, '0')
         }
-        return "800/SPT-TRC/BPBD-MMK/$monthYear/$seq"
+        val codePrefix = when (assignmentType) {
+            TrcStandards.SPT_TYPE_DALA -> "SPT-DALA"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA -> "SPT-TRC-DALA"
+            else -> "SPT-TRC"
+        }
+        return "800/$codePrefix/BPBD-MMK/$monthYear/$seq"
     }
 
     /**
@@ -69,7 +78,7 @@ object TrcAssignmentPdfGenerator {
     }
 
     /**
-     * Membuat berkas PDF Surat Perintah Tugas TRC di storage internal aplikasi dan menyalinnya ke Downloads.
+     * Membuat berkas PDF Surat Perintah Tugas (TRC / Pelaksanaan DALA / Gabungan) di storage internal aplikasi dan menyalinnya ke Downloads.
      */
     fun generateAndDownloadAssignmentPdf(
         context: Context,
@@ -80,7 +89,12 @@ object TrcAssignmentPdfGenerator {
             if (!exists()) mkdirs()
         }
         val safeId = order.orderId.replace(Regex("[^0-9A-Za-z_-]"), "").ifBlank { "TRC" }
-        val fileName = "Surat_Penugasan_TRC_${safeId}.pdf"
+        val fileTag = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA -> "DALA"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA -> "TRC_DALA"
+            else -> "TRC"
+        }
+        val fileName = "Surat_Penugasan_${fileTag}_${safeId}.pdf"
         val outFile = File(dir, fileName)
 
         val pdfBytes = buildAssignmentPdfBytes(context = context, order = order)
@@ -89,7 +103,7 @@ object TrcAssignmentPdfGenerator {
             fos.flush()
         }
 
-        val downloadName = "SPT_TRC_BPBD_Mukomuko_${safeId}.pdf"
+        val downloadName = "SPT_${fileTag}_BPBD_Mukomuko_${safeId}.pdf"
         var savedToDownloads = false
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -114,14 +128,20 @@ object TrcAssignmentPdfGenerator {
         } catch (_: Exception) {
         }
 
+        val docTitleLabel = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA -> "Surat Perintah Tugas Pelaksanaan DALA"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA -> "Surat Perintah Tugas TRC & Pelaksanaan DALA"
+            else -> "Surat Perintah Tugas TRC"
+        }
+
         if (launchShareIntent) {
             runCatching {
                 Toast.makeText(
                     context,
                     if (savedToDownloads) {
-                        "Surat Penugasan TRC tersimpan di Downloads/SIPAGAR_KITA/$downloadName"
+                        "$docTitleLabel tersimpan di Downloads/SIPAGAR_KITA/$downloadName"
                     } else {
-                        "Surat Penugasan TRC PDF siap: $fileName"
+                        "$docTitleLabel PDF siap: $fileName"
                     },
                     Toast.LENGTH_LONG
                 ).show()
@@ -132,14 +152,14 @@ object TrcAssignmentPdfGenerator {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "application/pdf"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "Surat Perintah Tugas TRC — ${order.letterNumber}")
+                    putExtra(Intent.EXTRA_SUBJECT, "$docTitleLabel — ${order.letterNumber}")
                     putExtra(
                         Intent.EXTRA_TEXT,
-                        "Terlampir Surat Perintah Tugas Tim Reaksi Cepat (TRC) BPBD Kab. Mukomuko Nomor ${order.letterNumber} (${order.assignedPersonnel.size} Personil ASN) di Kec. ${order.locationDistrict}."
+                        "Terlampir $docTitleLabel BPBD Kab. Mukomuko Nomor ${order.letterNumber} (${order.assignedPersonnel.size} Personil ASN) di Kec. ${order.locationDistrict}."
                     )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                val chooser = Intent.createChooser(shareIntent, "Unduh / Bagikan Surat Penugasan TRC PDF").apply {
+                val chooser = Intent.createChooser(shareIntent, "Unduh / Cetak $docTitleLabel PDF").apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(chooser)
@@ -150,7 +170,7 @@ object TrcAssignmentPdfGenerator {
     }
 
     /**
-     * Menghasilkan byte array PDF A4 multi-halaman untuk Surat Perintah Tugas TRC berotorisasi Kalaksa BPBD.
+     * Menghasilkan byte array PDF A4 multi-halaman untuk Surat Perintah Tugas (TRC / Pelaksanaan DALA / Gabungan) berotorisasi Kalaksa BPBD.
      */
     fun buildAssignmentPdfBytes(
         context: Context?,
@@ -167,6 +187,76 @@ object TrcAssignmentPdfGenerator {
             timeZone = TimeZone.getTimeZone("Asia/Jakarta")
         }
         val todayStr = dateFormatter.format(Date())
+
+        val isDalaOnly = order.assignmentType == TrcStandards.SPT_TYPE_DALA
+        val isCombined = order.assignmentType == TrcStandards.SPT_TYPE_TRC_AND_DALA
+
+        val sptSubHeader = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA -> "PELAKSANAAN KAJIAN KERUSAKAN DAN KERUGIAN PASCA BENCANA (DALA / JITUPASNA)"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA -> "KAJI CEPAT TIM REAKSI CEPAT (TRC) & PELAKSANAAN DALA (JITUPASNA)"
+            else -> "TIM REAKSI CEPAT (TRC) KAJI CEPAT & PENANGANAN DARURAT BENCANA"
+        }
+
+        val dasarText = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA ->
+                "1. ${TrcStandards.DALA_LEGAL_BASIS}.\n" +
+                    "2. ${TrcStandards.LEGAL_BASIS}.\n" +
+                    "3. Pelaksanaan Penilaian Kerusakan, Kerugian, dan Kebutuhan Pemulihan (DaLA) pada Insiden ${order.incidentCode} (${order.disasterTitle}) di Kecamatan ${order.locationDistrict}, Kabupaten Mukomuko (Status: ${order.alertLevel})."
+            TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                "1. ${TrcStandards.LEGAL_BASIS}.\n" +
+                    "2. ${TrcStandards.DALA_LEGAL_BASIS}.\n" +
+                    "3. Laporan Kaji Cepat & Pelaksanaan DALA Insiden ${order.incidentCode} (${order.disasterTitle}) di Kecamatan ${order.locationDistrict}, Kabupaten Mukomuko (Status: ${order.alertLevel})."
+            else ->
+                "1. ${TrcStandards.LEGAL_BASIS}.\n" +
+                    "2. Laporan Kaji Cepat Insiden ${order.incidentCode} (${order.disasterTitle}) di Kecamatan ${order.locationDistrict}, Kabupaten Mukomuko dengan Status: ${order.alertLevel}."
+        }
+
+        val kepadaDescription = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA ->
+                "Daftar Personil ASN Tim Pelaksana Pengkajian Kerusakan & Kerugian (DALA / Jitupasna) BPBD Kabupaten Mukomuko di bawah ini (${order.assignedPersonnel.size} Personil):"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                "Daftar Personil ASN Tim Reaksi Cepat (TRC) & Pelaksana DALA BPBD Kabupaten Mukomuko di bawah ini (${order.assignedPersonnel.size} Personil):"
+            else ->
+                "Daftar Personil ASN Tim Reaksi Cepat (TRC) BPBD Kabupaten Mukomuko di bawah ini (${order.assignedPersonnel.size} Personil):"
+        }
+
+        val authorityColumnHeader = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA -> "Kewenangan Tim DALA (Perka 15/2011)"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA -> "Kewenangan TRC & DALA"
+            else -> "Kewenangan TRC (Perka 9/2008)"
+        }
+
+        val tugasText = buildString {
+            when {
+                isDalaOnly -> {
+                    append("Melaksanakan Pengkajian Mendalam Kerusakan, Kerugian, dan Kebutuhan Pasca Bencana (Damage and Loss Assessment / DaLA - Jitupasna) pada kejadian ${order.disasterTitle} di Lokasi: ${order.locationDetail.ifBlank { "Kec. ${order.locationDistrict}" }}, Kec. ${order.locationDistrict}, Kab. Mukomuko ")
+                    append("(Periode: ${order.startDate} s.d. ${order.endDate}), sesuai Pedoman BNPB dengan parameter penugasan:\n")
+                    append("1. Waktu Pelaksanaan: Setelah fase darurat mulai mereda atau memasuki masa pascabencana (transisi darurat ke pemulihan).\n")
+                    append("2. Tujuan Utama: Menghitung nilai kerugian ekonomi dan kerusakan fisik secara presisi untuk rencana rehabilitasi dan rekonstruksi.\n")
+                    append("3. Sifat & Akurasi Data: Final dan terverifikasi melalui pendataan rumah ke rumah (by name by address) serta validasi lintas sektor.\n")
+                    append("4. Metode & Pelaksana: Pengukuran teknis, valuasi aset, serta analisis dampak sosial-ekonomi oleh tim lintas OPD/kementerian dan ahli.")
+                }
+                isCombined -> {
+                    append("Melaksanakan Tugas Terpadu Kaji Cepat Tim Reaksi Cepat (TRC) dan Persiapan Pengkajian Mendalam (DaLA / Jitupasna) pada kejadian ${order.disasterTitle} di Lokasi: ${order.locationDetail.ifBlank { "Kec. ${order.locationDistrict}" }}, Kec. ${order.locationDistrict}, Kab. Mukomuko ")
+                    append("(Periode: ${order.startDate} s.d. ${order.endDate}), dengan pemisahan tahapan sesuai Pedoman BNPB:\n")
+                    append("1. Tahap Kaji Cepat TRC (Masa Tanggap Darurat 1x24 Jam): Data estimasi awal & dinamis melalui pengamatan visual cepat, wawancara singkat, atau pantauan drone untuk penetapan status darurat, penyelamatan nyawa, evakuasi & distribusi logistik mendesak.\n")
+                    append("2. Tahap Kaji Mendalam / DaLA (Transisi Darurat ke Pemulihan): Data final & terverifikasi (by name by address) melalui pengukuran teknis, valuasi aset, dan analisis sosial-ekonomi lintas OPD/ahli untuk rencana rehabilitasi & rekonstruksi.\n")
+                    append("3. Aktivasi Posko Lapangan, Koordinasi Lintas Sektor & Sinkronisasi ke Form DALA serta Manajemen Posko/Logistik.\n")
+                    append("4. Pelaporan Berkala Hasil Kaji Cepat TRC dan Dokumen Terverifikasi DaLA kepada Kepala Pelaksana BPBD Kabupaten Mukomuko.")
+                }
+                else -> {
+                    append("Melaksanakan Tugas Kaji Cepat Tim Reaksi Cepat (TRC) pada kejadian ${order.disasterTitle} di Lokasi: ${order.locationDetail.ifBlank { "Kec. ${order.locationDistrict}" }}, Kec. ${order.locationDistrict}, Kab. Mukomuko ")
+                    append("(Periode: ${order.startDate} s.d. ${order.endDate}), sesuai Pedoman BNPB dengan parameter penugasan:\n")
+                    append("1. Waktu Pelaksanaan: Segera setelah bencana terjadi (saat masa tanggap darurat, dalam hitungan jam hingga 1x24 jam pertama).\n")
+                    append("2. Tujuan Utama: Menentukan penetapan status darurat, penyelamatan nyawa, evakuasi, dan distribusi logistik mendesak.\n")
+                    append("3. Sifat & Akurasi Data: Sementara (estimasi awal) dan dinamis; angka korban atau kerusakan masih bisa berubah seiring penyisiran lapangan.\n")
+                    append("4. Metode & Pelaksana: Pengamatan visual cepat, wawancara singkat, atau pantauan drone oleh personel TRC BPBD.")
+                }
+            }
+            if (order.missionSummary.isNotBlank()) {
+                append("\nCatatan Komando: ${order.missionSummary}")
+            }
+        }
 
         val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
         if (!isRobolectric && context != null) {
@@ -196,6 +286,12 @@ object TrcAssignmentPdfGenerator {
                         typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                         textAlign = Paint.Align.CENTER
                         textSize = 14.5f
+                    }
+                    val subTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(30, 41, 59)
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                        textAlign = Paint.Align.CENTER
+                        textSize = 8.8f
                     }
                     val bodyTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(30, 41, 59)
@@ -245,7 +341,9 @@ object TrcAssignmentPdfGenerator {
                         strokeWidth = 1f
                     }
                     canvas.drawLine(centerX - underlineHalf, y + 3f, centerX + underlineHalf, y + 3f, linePaint)
-                    y += 15f
+                    y += 13f
+                    canvas.drawText(sptSubHeader, centerX, y, subTitlePaint)
+                    y += 13f
                     val numPaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER }
                     canvas.drawText("Nomor: ${order.letterNumber}", centerX, y, numPaint)
                     y += 18f
@@ -269,7 +367,7 @@ object TrcAssignmentPdfGenerator {
                         y += layout.height + extraGap
                     }
 
-                    // 3. DASAR HUKUM (PERKA BNPB NO. 9 TAHUN 2008)
+                    // 3. DASAR HUKUM (PERKA BNPB NO. 9/2008 & PERKA BNPB NO. 15/2011 DALA)
                     val labelW = 86f
                     val valueX = MARGIN + labelW + 10f
                     val valueW = contentWidth - labelW - 10f
@@ -277,15 +375,14 @@ object TrcAssignmentPdfGenerator {
                     canvas.drawText("Dasar", MARGIN, y + 10f, boldTextPaint)
                     canvas.drawText(":", MARGIN + labelW, y + 10f, boldTextPaint)
                     drawWrappedParagraph(
-                        text = "1. ${TrcStandards.LEGAL_BASIS}.\n" +
-                            "2. Laporan Kaji Cepat Insiden ${order.incidentCode} (${order.disasterTitle}) di Kecamatan ${order.locationDistrict}, Kabupaten Mukomuko dengan Status: ${order.alertLevel}.",
+                        text = dasarText,
                         x = valueX,
                         width = valueW,
                         paint = bodyTextPaint,
                         extraGap = 10f
                     )
 
-                    // 4. MEMERINTAHKAN / MENUGASKAN (TABEL DAFTAR PERSONIL ASN TRC)
+                    // 4. MEMERINTAHKAN / MENUGASKAN (TABEL DAFTAR PERSONIL ASN TRC / DALA)
                     val perintahPaint = Paint(boldTextPaint).apply {
                         textAlign = Paint.Align.CENTER
                         textSize = 10.5f
@@ -296,14 +393,14 @@ object TrcAssignmentPdfGenerator {
                     canvas.drawText("Kepada", MARGIN, y + 10f, boldTextPaint)
                     canvas.drawText(":", MARGIN + labelW, y + 10f, boldTextPaint)
                     drawWrappedParagraph(
-                        text = "Daftar Personil ASN Tim Reaksi Cepat (TRC) BPBD Kabupaten Mukomuko di bawah ini (${order.assignedPersonnel.size} Personil):",
+                        text = kepadaDescription,
                         x = valueX,
                         width = valueW,
                         paint = bodyTextPaint,
                         extraGap = 6f
                     )
 
-                    // Kolom Tabel Personil ASN TRC
+                    // Kolom Tabel Personil ASN
                     val colNoW = 26f
                     val colNameW = contentWidth * 0.34f
                     val colAuthW = contentWidth * 0.36f
@@ -314,7 +411,7 @@ object TrcAssignmentPdfGenerator {
                         canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, tableHeaderPaint)
                         canvas.drawText("No", MARGIN + 6f, y + 13f, tableHeaderTextPaint)
                         canvas.drawText("Nama Lengkap & NIP", MARGIN + colNoW + 6f, y + 13f, tableHeaderTextPaint)
-                        canvas.drawText("Kewenangan TRC (Perka 9/2008)", MARGIN + colNoW + colNameW + 6f, y + 13f, tableHeaderTextPaint)
+                        canvas.drawText(authorityColumnHeader, MARGIN + colNoW + colNameW + 6f, y + 13f, tableHeaderTextPaint)
                         canvas.drawText("Jabatan / Kontak", MARGIN + colNoW + colNameW + colAuthW + 6f, y + 13f, tableHeaderTextPaint)
                         y += headerH
                     }
@@ -387,7 +484,7 @@ object TrcAssignmentPdfGenerator {
 
                     y += 12f
 
-                    // 5. UNTUK (4 FUNGSI UTAMA TRC + LOKASI & PERIODE)
+                    // 5. UNTUK (URAIAN TUGAS TRC / PELAKSANAAN DALA + LOKASI & PERIODE)
                     if (y + 110f > safeBottomY) {
                         ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
                         page = startNewPage()
@@ -397,17 +494,6 @@ object TrcAssignmentPdfGenerator {
                     canvas.drawText("Untuk", MARGIN, y + 10f, boldTextPaint)
                     canvas.drawText(":", MARGIN + labelW, y + 10f, boldTextPaint)
 
-                    val tugasText = buildString {
-                        append("Melaksanakan Tugas Tim Reaksi Cepat (TRC) pada kejadian ${order.disasterTitle} di Lokasi: ${order.locationDetail.ifBlank { "Kec. ${order.locationDistrict}" }}, Kec. ${order.locationDistrict}, Kab. Mukomuko ")
-                        append("(Periode: ${order.startDate} s.d. ${order.endDate}), dengan uraian fungsi:\n")
-                        append("1. Kaji Cepat (Rapid Assessment): Mengidentifikasi cakupan lokasi, korban, kerusakan fisik, gangguan layanan umum/pemerintahan, serta sumber daya tersedia.\n")
-                        append("2. Penilaian Dampak & Kebutuhan (Needs Assessment & DaLA) tersinkron dengan Form DALA & Manajemen Posko/Logistik.\n")
-                        append("3. Aktivasi Posko Lapangan & Koordinasi Lintas Sektor (TNI, Polri, Basarnas, Perangkat Daerah & Relawan).\n")
-                        append("4. Penanganan Darurat Awal, Evakuasi & Pelaporan Berkala kepada Kepala Pelaksana BPBD Kabupaten Mukomuko.")
-                        if (order.missionSummary.isNotBlank()) {
-                            append("\nCatatan Komando: ${order.missionSummary}")
-                        }
-                    }
                     drawWrappedParagraph(text = tugasText, x = valueX, width = valueW, paint = bodyTextPaint, extraGap = 14f)
 
                     // 6. BLOK OTORISASI KEPALA PELAKSANA (KALAKSA) BPBD KABUPATEN MUKOMUKO
@@ -492,7 +578,8 @@ object TrcAssignmentPdfGenerator {
             docSettings = docSettings,
             kalaksaName = resolvedKalaksaName,
             kalaksaNip = resolvedKalaksaNip,
-            dateStr = todayStr
+            dateStr = todayStr,
+            sptSubHeader = sptSubHeader
         )
     }
 
@@ -501,11 +588,30 @@ object TrcAssignmentPdfGenerator {
         docSettings: DocumentSettings,
         kalaksaName: String,
         kalaksaNip: String,
-        dateStr: String
+        dateStr: String,
+        sptSubHeader: String
     ): ByteArray {
         val personnelLines = order.assignedPersonnel.mapIndexed { idx, p: TrcAsnMember ->
             "0 -14 Td (${idx + 1}. ${p.fullName} | NIP: ${p.nip} | ${p.trcAuthorityTitle}) Tj"
         }.joinToString("\n")
+
+        val legalLine = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA ->
+                "0 -16 Td (Dasar: ${TrcStandards.DALA_LEGAL_BASIS} & ${TrcStandards.LEGAL_BASIS}) Tj"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                "0 -16 Td (Dasar: ${TrcStandards.LEGAL_BASIS} & ${TrcStandards.DALA_LEGAL_BASIS}) Tj"
+            else ->
+                "0 -16 Td (Dasar: ${TrcStandards.LEGAL_BASIS}) Tj"
+        }
+
+        val mandateLine = when (order.assignmentType) {
+            TrcStandards.SPT_TYPE_DALA ->
+                "0 -14 Td (Pedoman BNPB DaLA: Transisi Pemulihan | Data Final Terverifikasi By Name By Address | Pengukuran Teknis & Valuasi Aset Lintas OPD/Ahli) Tj"
+            TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                "0 -14 Td (Pedoman BNPB Terpadu: Kaji Cepat TRC 1x24 Jam Estimasi Awal & Kaji Mendalam DaLA Verifikasi Final By Name By Address) Tj"
+            else ->
+                "0 -14 Td (Pedoman BNPB TRC: Masa Tanggap Darurat 1x24 Jam | Data Estimasi Awal & Dinamis | Pengamatan Visual Cepat, Wawancara & Drone TRC BPBD) Tj"
+        }
 
         val streamContent = """
             BT
@@ -513,9 +619,10 @@ object TrcAssignmentPdfGenerator {
             0 -14 Td (${docSettings.kopHeaderLine2}) Tj
             0 -14 Td (${docSettings.kopHeaderLine3}) Tj
             0 -12 Td (${docSettings.kopAddressLine}) Tj
-            0 -20 Td (SURAT PERINTAH TUGAS TIM REAKSI CEPAT - Nomor: ${order.letterNumber}) Tj
-            0 -16 Td (Dasar: ${TrcStandards.LEGAL_BASIS}) Tj
-            0 -16 Td (Insiden: ${order.incidentCode} | ${order.disasterTitle} | Kec. ${order.locationDistrict}) Tj
+            0 -20 Td (SURAT PERINTAH TUGAS - $sptSubHeader - Nomor: ${order.letterNumber}) Tj
+            $legalLine
+            $mandateLine
+            0 -16 Td (Jenis Penugasan: ${order.assignmentTypeBadge} | Insiden: ${order.incidentCode} | ${order.disasterTitle} | Kec. ${order.locationDistrict}) Tj
             0 -16 Td (Periode: ${order.startDate} s.d. ${order.endDate} | Status: ${order.alertLevel}) Tj
             $personnelLines
             0 -20 Td (KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO) Tj

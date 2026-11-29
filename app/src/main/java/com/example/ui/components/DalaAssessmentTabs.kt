@@ -330,7 +330,16 @@ fun DalaCasualtiesTab(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 0. PANEL READ-ONLY AUTO-POPULATE PENGUNGSI DARI MODUL POSKO & LOGISTIK (TAHAP 4 PRD)
+        // 0A. PEDOMAN EKSEKUTIF BNPB: PERBEDAAN KAJI MENDALAM / DaLA (JITUPASNA) VS KAJI CEPAT (TRC)
+        item {
+            TrcVsDalaBnpbPolicyGuideCard(
+                activeMode = "DALA",
+                initiallyExpanded = false,
+                testTag = "card_dala_bnpb_policy_guide"
+            )
+        }
+
+        // 0B. PANEL READ-ONLY AUTO-POPULATE PENGUNGSI DARI MODUL POSKO & LOGISTIK (TAHAP 4 PRD)
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),

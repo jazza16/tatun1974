@@ -264,5 +264,161 @@ class TrcRapidAssessmentAndAssignmentTest {
         )
         assertTrue("Tier 2 (Pengawas/Kalaksa) wajib diizinkan menerbitkan SPT TRC", approvedTier2.isSuccess)
         assertTrue(trcRepo.assignmentOrders.value.any { it.orderId == "SPT-TEST-010" })
+
+        // Verifikasi Opsi Pilihan Surat Perintah Tugas Pelaksanaan DALA (Perka BNPB No. 15/2011) & Gabungan TRC+DALA
+        val dalaLetterNo = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+            sequenceTail = "011",
+            assignmentType = TrcStandards.SPT_TYPE_DALA
+        )
+        assertTrue("Nomor SPT Pelaksanaan DALA wajib berformat 800/SPT-DALA/BPBD-MMK/...", dalaLetterNo.startsWith("800/SPT-DALA/BPBD-MMK/"))
+
+        val combinedLetterNo = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+            sequenceTail = "012",
+            assignmentType = TrcStandards.SPT_TYPE_TRC_AND_DALA
+        )
+        assertTrue("Nomor SPT Gabungan TRC & DALA wajib berformat 800/SPT-TRC-DALA/BPBD-MMK/...", combinedLetterNo.startsWith("800/SPT-TRC-DALA/BPBD-MMK/"))
+
+        val dalaOrder = order.copy(
+            orderId = "SPT-DALA-011",
+            letterNumber = dalaLetterNo,
+            assignmentType = TrcStandards.SPT_TYPE_DALA
+        )
+        val approvedDalaOrder = trcRepo.issueAssignmentOrderAuthorized(
+            officerRole = "Manajer Pusdalops-PB",
+            order = dalaOrder
+        )
+        assertTrue("Penerbitan SPT Pelaksanaan DALA oleh Tier 1/2 wajib berhasil", approvedDalaOrder.isSuccess)
+        assertEquals("SPT PELAKSANAAN DALA", dalaOrder.assignmentTypeBadge)
+
+        val restoredDalaOrder = TrcAssignmentOrder.fromJson(dalaOrder.toJson())
+        assertEquals(TrcStandards.SPT_TYPE_DALA, restoredDalaOrder.assignmentType)
+
+        val dalaPdfBytes = TrcAssignmentPdfGenerator.buildAssignmentPdfBytes(context = context, order = dalaOrder)
+        val dalaPdfText = String(dalaPdfBytes, Charsets.UTF_8)
+        assertTrue("PDF SPT Pelaksanaan DALA wajib memuat Perka BNPB No. 15 Tahun 2011", dalaPdfText.contains(TrcStandards.DALA_LEGAL_BASIS))
+        assertTrue("PDF SPT Pelaksanaan DALA wajib memuat Nomor SPT-DALA", dalaPdfText.contains(dalaLetterNo))
+        assertTrue("PDF SPT Pelaksanaan DALA wajib memuat badge SPT PELAKSANAAN DALA", dalaPdfText.contains("SPT PELAKSANAAN DALA"))
+        assertTrue("PDF SPT Pelaksanaan DALA wajib memuat mandat verifikasi By Name By Address", dalaPdfText.contains("By Name By Address"))
+
+        // Verifikasi 4 Aspek Perbedaan Mendasar Pedoman BNPB: Kaji Cepat (TRC) vs Kaji Mendalam / DaLA (Jitupasna)
+        val matrix = TrcStandards.TRC_VS_DALA_COMPARISON_MATRIX
+        assertEquals("Matriks pedoman BNPB wajib memuat 4 aspek perbedaan utama", 4, matrix.size)
+        assertEquals("Waktu Pelaksanaan", matrix[0].aspectTitle)
+        assertTrue(matrix[0].trcRapidAssessment.contains("1x24 jam", ignoreCase = true))
+        assertTrue(matrix[0].dalaInDepthAssessment.contains("transisi darurat ke pemulihan", ignoreCase = true))
+
+        assertEquals("Tujuan Utama", matrix[1].aspectTitle)
+        assertTrue(matrix[1].trcRapidAssessment.contains("penetapan status darurat", ignoreCase = true))
+        assertTrue(matrix[1].dalaInDepthAssessment.contains("rehabilitasi dan rekonstruksi", ignoreCase = true))
+
+        assertEquals("Sifat & Akurasi Data", matrix[2].aspectTitle)
+        assertTrue(matrix[2].trcRapidAssessment.contains("estimasi awal", ignoreCase = true))
+        assertTrue(matrix[2].dalaInDepthAssessment.contains("by name by address", ignoreCase = true))
+
+        assertEquals("Metode & Pelaksana", matrix[3].aspectTitle)
+        assertTrue(matrix[3].trcRapidAssessment.contains("drone", ignoreCase = true))
+        assertTrue(matrix[3].dalaInDepthAssessment.contains("lintas OPD", ignoreCase = true))
+    }
+
+    @Test
+    fun `incidentCommandSystem enforces Manajer and Pusdalops RBAC on IC and SK while syncing sections and timeline`() {
+        context.getSharedPreferences("bpbd_incident_command_ics_v1", Context.MODE_PRIVATE).edit().clear().commit()
+        val icsRepo = com.example.data.repository.IncidentCommandRepository.getInstance(context)
+
+        // 1. Verifikasi Hak Akses (RBAC): Hanya Manajer atau pemegang akun Pusdalops yang bisa mengedit IC dan Nomor SK
+        assertTrue(com.example.security.UserRole.canEditIncidentCommanderAndSk("Manajer"))
+        assertTrue(com.example.security.UserRole.canEditIncidentCommanderAndSk("Manajer Pusdalops-PB"))
+        assertTrue(com.example.security.UserRole.canEditIncidentCommanderAndSk("Operator Pusdalops-PB"))
+        assertTrue(com.example.security.UserRole.canEditIncidentCommanderAndSk("Kepala Pusdalops"))
+        assertFalse(com.example.security.UserRole.canEditIncidentCommanderAndSk("Staf Logistik & TRC"))
+        assertFalse(com.example.security.UserRole.canEditIncidentCommanderAndSk("Tim Reaksi Cepat (TRC)"))
+        assertFalse(com.example.security.UserRole.canEditIncidentCommanderAndSk("Petugas Posko"))
+        assertFalse(com.example.security.UserRole.canEditIncidentCommanderAndSk("Relawan"))
+        assertFalse(com.example.security.UserRole.canEditIncidentCommanderAndSk(""))
+
+        // 2. Role non-Manajer / non-Pusdalops ditolak saat mencoba mengubah Nama IC & Nomor SK
+        val deniedIcUpdate = icsRepo.updateIncidentCommanderAndSk(
+            icName = "Petugas Tanpa Wewenang",
+            icTitleAgency = "Anggota Lapangan",
+            skNumber = "SK-ILEGAL-001",
+            skDate = "2026-11-29",
+            officerName = "Petugas TRC",
+            officerNip = "199001012020121001",
+            officerRole = "Staf Logistik & TRC"
+        )
+        assertTrue("Non-Manajer/Non-Pusdalops wajib ditolak mengedit IC & Nomor SK", deniedIcUpdate.isFailure)
+
+        // 3. Manajer / Pusdalops dapat menunjuk IC secara dinamis dari luar instansi BPBD (misal Bupati / Kapolres / Dandim)
+        val approvedByManajer = icsRepo.updateIncidentCommanderAndSk(
+            icName = "AKBP Yana Supriatna, S.I.K., M.Si.",
+            icTitleAgency = "Kapolres Mukomuko",
+            skNumber = "188.45/319/KPTS/BUPATI-MMK/2026",
+            skDate = "2026-11-30",
+            officerName = "HITATUN ARAZAK",
+            officerNip = "197401282006041006",
+            officerRole = "Manajer Pusdalops-PB"
+        )
+        assertTrue("Manajer Pusdalops wajib diizinkan mengubah IC & Nomor SK", approvedByManajer.isSuccess)
+        assertEquals("AKBP Yana Supriatna, S.I.K., M.Si.", icsRepo.incidentCommand.value.icName)
+        assertEquals("Kapolres Mukomuko", icsRepo.incidentCommand.value.icTitleAgency)
+        assertEquals("188.45/319/KPTS/BUPATI-MMK/2026", icsRepo.incidentCommand.value.skNumber)
+        assertEquals("2026-11-30", icsRepo.incidentCommand.value.skDate)
+
+        // 4. Pemegang akun Pusdalops (Operator Pusdalops) juga diizinkan mengedit data IC & Nomor SK
+        val approvedByPusdalops = icsRepo.updateIncidentCommanderAndSk(
+            icName = "H. Choirul Huda, S.H.",
+            icTitleAgency = "Bupati Mukomuko",
+            skNumber = "188.45/325/KPTS/BUPATI-MMK/2026",
+            skDate = "2026-12-01",
+            officerName = "YUDHA SOFRIANTO, S.A.P.",
+            officerNip = "199807202025061002",
+            officerRole = "Operator Pusdalops-PB"
+        )
+        assertTrue("Pemegang akun Pusdalops wajib diizinkan mengedit IC & Nomor SK", approvedByPusdalops.isSuccess)
+        assertEquals("188.45/325/KPTS/BUPATI-MMK/2026", icsRepo.incidentCommand.value.skNumber)
+
+        // 5. Verifikasi daftar petugas dari database officers untuk 4 Struktur Seksi
+        val officersList = icsRepo.refreshOfficersDirectory()
+        assertTrue("Database officers wajib memuat daftar petugas resmi", officersList.isNotEmpty())
+
+        val sectionRes = icsRepo.updateSectionOfficers(
+            sectionOperationsOfficer = officersList.first().dropdownDisplayLabel,
+            sectionPlanningOfficer = officersList.getOrElse(1) { officersList.first() }.dropdownDisplayLabel,
+            sectionLogisticsOfficer = officersList.getOrElse(2) { officersList.first() }.dropdownDisplayLabel,
+            sectionAdminOfficer = officersList.getOrElse(3) { officersList.first() }.dropdownDisplayLabel,
+            officerName = "HITATUN ARAZAK",
+            officerNip = "197401282006041006",
+            officerRole = "Manajer Pusdalops-PB"
+        )
+        assertTrue(sectionRes.isSuccess)
+
+        // 6. Verifikasi Header & Status Bencana (Siaga / Tanggap Darurat / Pemulihan) + Timeline Instruksi IC
+        icsRepo.updateIncidentHeaderAndStatus(
+            incidentName = "Banjir Bandang & Longsor Air Dikit",
+            location = "Kec. Air Dikit & Kota Mukomuko",
+            status = com.example.data.repository.IncidentCommandRecord.STATUS_PEMULIHAN,
+            officerName = "HITATUN ARAZAK",
+            officerNip = "197401282006041006",
+            officerRole = "Manajer Pusdalops-PB"
+        )
+        assertEquals("Pemulihan", icsRepo.incidentCommand.value.status)
+
+        val insRes = icsRepo.addIcInstruction(
+            instructionText = "Laksanakan verifikasi DaLA rumah ke rumah pasca tanggap darurat bersama tim lintas OPD.",
+            priority = "PEMULIHAN DALA",
+            officerName = "HITATUN ARAZAK",
+            officerNip = "197401282006041006",
+            officerRole = "Manajer Pusdalops-PB"
+        )
+        assertTrue(insRes.isSuccess)
+        assertTrue(icsRepo.incidentCommand.value.icInstructions.first().instructionText.contains("verifikasi DaLA"))
+
+        // 7. Verifikasi struktur dokumen untuk koleksi `incident_commands` di Firestore
+        val firestoreMap = icsRepo.incidentCommand.value.toFirestoreMap()
+        assertEquals("Banjir Bandang & Longsor Air Dikit", firestoreMap["incidentName"])
+        assertEquals("Pemulihan", firestoreMap["status"])
+        assertEquals("H. Choirul Huda, S.H.", firestoreMap["icName"])
+        assertEquals("188.45/325/KPTS/BUPATI-MMK/2026", firestoreMap["skNumber"])
     }
 }
+

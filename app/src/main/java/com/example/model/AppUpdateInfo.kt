@@ -27,25 +27,39 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.3.1",
-    releaseDate = "28 November 2026",
+    version = "1.3.2",
+    releaseDate = "29 November 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Akurasi Rute Evakuasi, Pemisahan PDF & Geofence Anti-Spam",
+    releaseName = "Insiden Komando (ICS) Dinamis, Otoritas TRC-DALA & Tactical HUD Ruang Perang",
     highlights = listOf(
-        "Optimalisasi Rute Google Maps & Seluruh Lokasi Rekomendasi Peta Evakuasi: Perbaikan presisi koordinat jalan resmi pada seluruh titik rawan, shelter evakuasi, dan 15 kecamatan Kabupaten Mukomuko, format tautan navigasi anti-gagal lintas perangkat, serta tombol cepat \"Rute Evakuasi Aman\" ke titik kumpul (TES/TEA) terdekat.",
-        "Proteksi Geofence Anti-Spam Wilayah Administrasi Kabupaten Mukomuko: Pengiriman Laporan Warga ke Pusdalops BPBD kini memverifikasi posisi GPS perangkat dan lokasi kejadian berada di dalam cakupan wilayah administratif Kabupaten Mukomuko, dilengkapi pesan penolakan (Toast) otomatis untuk mencegah spam dari luar wilayah.",
-        "Pemisahan Kolom Cakupan Dampak (Form Laporan Harian & Output PDF): Isian Cakupan Dampak pada Tab 2 Form Laporan Harian kini dipisah menjadi dua kolom terpisah (1. Lokasi Kejadian & 2. Deskripsi Kejadian/Bencana) dan tercetak terpisah secara rapi pada dokumen Print Out PDF Laporan Harian.",
-        "Penyempurnaan Laporan PDF DALA Standar BNPB (Tanpa Teks Terpotong): Kolom Keterangan Kebutuhan Mendesak diperlebar (51%) dengan pembungkusan baris dinamis, seluruh kalimat catatan kerusakan, titik pengungsian, kelompok rentan, dan kebutuhan mendesak tercetak utuh tanpa elipsis (...), serta otomatis melanjutkan ke halaman berikutnya untuk acuan kebijakan Pemerintah Daerah.",
-        "Sinkronisasi Otomatis Posko Baru Form DALA ke Peta Sebaran Posko & Relawan: Setiap input Titik Lokasi Pengungsian/Posko baru pada Form DALA kini otomatis memperbarui jumlah Posko, memunculkan titik & lencana Posko DALA di Peta Sebaran Relawan, serta tersedia langsung pada dropdown Penugasan Relawan & Manajemen Posko.",
-        "Optimalisasi Sistem Manajemen Gudang (WMS) & Monitoring Seluruh 15+ Posko: Menu Manajemen Posko & Logistik kini menampilkan seluruh 15 Posko Kecamatan beserta Posko DALA lengkap dengan pencarian, filter status, dan bar okupansi lapangan; serta dilengkapi tata kelola gudang rantai pasok (Zona A–D, Rak/Bin, No. Batch, Reorder Point/ROP, Antrean Picking FEFO, Penerimaan Inbound, Pengiriman/Droping Posko ber-Surat Jalan, Stock Opname Fisik, dan Buku Besar Mutasi).",
-        "Modul Komando Insiden, Kaji Cepat TRC (Perka BNPB No. 9/2008) & Surat Tugas Kalaksa: Formulir Kaji Cepat (Rapid Assessment) siaga darurat hidrometeorologi yang tersinkron 2-arah dengan Form DALA & Manajemen Posko/Logistik (termasuk droping langsung stok gudang), daftar koordinasi lintas sektor (TNI, Polri, Basarnas, OPD, Relawan), log laporan berkala ke Pimpinan, serta generator PDF Surat Perintah Tugas (SPT) ber-Kop Resmi & otorisasi Kalaksa BPBD dengan pembacaan otomatis seluruh daftar kontak ASN beserta kewenangannya.",
-        "Panduan Penggunaan Aplikasi Live Cloud (Warga & Petugas): Penyediaan panduan langkah demi langkah yang mudah dipahami untuk Warga dan Petugas dengan pembaruan konten langsung dari Pusdalops BPBD."
+        "Modul Insiden Komando (Incident Command System / ICS) Dinamis: Penunjukan Incident Commander (IC) fleksibel lintas instansi berdasarkan kebijakan Kepala Daerah (Bupati Mukomuko H. Choirul Huda, S.H., Dandim, Kapolres, atau Kalaksa BPBD) lengkap dengan pencatatan Nomor & Tanggal SK, struktur Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, Seksi Administrasi, serta Timeline Instruksi Komando real-time di koleksi Cloud Firestore incident_commands.",
+        "Tactical / Military Command Center HUD pada Ruang Kerja (Ruang Perang): Perombakan tata letak Ruang Kerja dengan hierarki prioritas komando (Info Petugas Jaga, Banner Status Insiden Komando Kondusif/Tanggap Darurat, Metrik Triage Monospace Neon #1E1E1E, Tombol Aksi Operasional Outlined Taktis, Bar Logistik Kritis Full-Width, serta Konfirmasi Berlapis Sirene Peringatan Dini) dan pemindahan menu administratif ke menu opsi titik tiga.",
+        "Pedoman Resmi BNPB Perbedaan Kaji Cepat (TRC) vs Kaji Mendalam (DaLA / Jitupasna): Edukasi dan matriks pembanding 4 aspek (Waktu Pelaksanaan, Tujuan Utama, Sifat & Akurasi Data, Metode & Pelaksana) terintegrasi langsung di modul TRC dan DALA agar pengambil kebijakan tidak salah mengartikan penugasan.",
+        "Penerbitan Surat Perintah Tugas (SPT) Terpadu TRC & DALA Berbasis RBAC Tier 1 & 2: Opsi pilihan penerbitan dan cetak PDF Surat Perintah Tugas Kaji Cepat (TRC) maupun Pelaksanaan DALA (Jitupasna) dari satu tombol terpadu yang dikunci khusus untuk pejabat berwenang Tier 1 & Tier 2.",
+        "Pemisahan Mutlak Otoritas Gudang Logistik & Perapian Tata Letak Kaji Cepat: Pelepasan dan droping stok gudang logistik dikunci mutlak untuk Petugas Logistik/Gudang serta Manajer, sedangkan personel TRC difokuskan pada pengajuan rekomendasi kebutuhan mendesak dan pemantauan status pengiriman secara real-time."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.3.1",
+        releaseDate = "28 November 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Akurasi Rute Evakuasi, Pemisahan PDF & Geofence Anti-Spam",
+        highlights = listOf(
+            "Optimalisasi Rute Google Maps & Seluruh Lokasi Rekomendasi Peta Evakuasi: Perbaikan presisi koordinat jalan resmi pada seluruh titik rawan, shelter evakuasi, dan 15 kecamatan Kabupaten Mukomuko, format tautan navigasi anti-gagal lintas perangkat, serta tombol cepat \"Rute Evakuasi Aman\" ke titik kumpul (TES/TEA) terdekat.",
+            "Proteksi Geofence Anti-Spam Wilayah Administrasi Kabupaten Mukomuko: Pengiriman Laporan Warga ke Pusdalops BPBD kini memverifikasi posisi GPS perangkat dan lokasi kejadian berada di dalam cakupan wilayah administratif Kabupaten Mukomuko, dilengkapi pesan penolakan (Toast) otomatis untuk mencegah spam dari luar wilayah.",
+            "Pemisahan Kolom Cakupan Dampak (Form Laporan Harian & Output PDF): Isian Cakupan Dampak pada Tab 2 Form Laporan Harian kini dipisah menjadi dua kolom terpisah (1. Lokasi Kejadian & 2. Deskripsi Kejadian/Bencana) dan tercetak terpisah secara rapi pada dokumen Print Out PDF Laporan Harian.",
+            "Penyempurnaan Laporan PDF DALA Standar BNPB (Tanpa Teks Terpotong): Kolom Keterangan Kebutuhan Mendesak diperlebar (51%) dengan pembungkusan baris dinamis, seluruh kalimat catatan kerusakan, titik pengungsian, kelompok rentan, dan kebutuhan mendesak tercetak utuh tanpa elipsis (...), serta otomatis melanjutkan ke halaman berikutnya untuk acuan kebijakan Pemerintah Daerah.",
+            "Sinkronisasi Otomatis Posko Baru Form DALA ke Peta Sebaran Posko & Relawan: Setiap input Titik Lokasi Pengungsian/Posko baru pada Form DALA kini otomatis memperbarui jumlah Posko, memunculkan titik & lencana Posko DALA di Peta Sebaran Relawan, serta tersedia langsung pada dropdown Penugasan Relawan & Manajemen Posko.",
+            "Optimalisasi Sistem Manajemen Gudang (WMS) & Monitoring Seluruh 15+ Posko: Menu Manajemen Posko & Logistik kini menampilkan seluruh 15 Posko Kecamatan beserta Posko DALA lengkap dengan pencarian, filter status, dan bar okupansi lapangan; serta dilengkapi tata kelola gudang rantai pasok (Zona A–D, Rak/Bin, No. Batch, Reorder Point/ROP, Antrean Picking FEFO, Penerimaan Inbound, Pengiriman/Droping Posko ber-Surat Jalan, Stock Opname Fisik, dan Buku Besar Mutasi).",
+            "Modul Komando Insiden, Kaji Cepat TRC (Perka BNPB No. 9/2008) & Surat Tugas Kalaksa: Formulir Kaji Cepat (Rapid Assessment) siaga darurat hidrometeorologi yang tersinkron 2-arah dengan Form DALA & Manajemen Posko/Logistik (termasuk droping langsung stok gudang), daftar koordinasi lintas sektor (TNI, Polri, Basarnas, OPD, Relawan), log laporan berkala ke Pimpinan, serta generator PDF Surat Perintah Tugas (SPT) ber-Kop Resmi & otorisasi Kalaksa BPBD dengan pembacaan otomatis seluruh daftar kontak ASN beserta kewenangannya.",
+            "Panduan Penggunaan Aplikasi Live Cloud (Warga & Petugas): Penyediaan panduan langkah demi langkah yang mudah dipahami untuk Warga dan Petugas dengan pembaruan konten langsung dari Pusdalops BPBD."
+        )
+    ),
     VersionChangelog(
         version = "1.3.0",
         releaseDate = "27 November 2026",
@@ -197,8 +211,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.3.1",
-    val latestVersion: String = "1.3.1",
+    val currentVersion: String = "1.3.2",
+    val latestVersion: String = "1.3.2",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -210,9 +224,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.3.1",
+    val lastCheckedVersion: String = "1.3.2",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.1 \"Akurasi Rute Evakuasi, Pemisahan PDF & Geofence Anti-Spam\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.2 \"Insiden Komando (ICS) Dinamis, Otoritas TRC-DALA & Tactical HUD Ruang Perang\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.4f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

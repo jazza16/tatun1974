@@ -936,3 +936,91 @@ test("Hardened rules block unauthenticated config tampering, anonymous deletes, 
   );
 });
 
+// 8. Incident Command System (incident_commands): Dynamic IC appointment & RBAC protection of IC and SK fields
+test("Incident commands enforce schema and restrict IC & Nomor SK editing to Manajer or Pusdalops account holders", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  const validCommandByManajer = {
+    id: "ics_active_mukomuko",
+    incidentName: "Banjir Bandang & Longsor Mukomuko",
+    location: "Kec. Kota Mukomuko & Air Dikit",
+    status: "Tanggap Darurat",
+    icName: "H. Choirul Huda, S.H.",
+    icTitleAgency: "Bupati Mukomuko / Komandan Tanggap Darurat",
+    skNumber: "188.45/312/KPTS/BPBD/2026",
+    skDate: "2026-11-29",
+    sectionOperationsOfficer: "Hitatun Arazak, S.Sos (NIP. 197401282006041006)",
+    sectionPlanningOfficer: "Drs. H. Ruri Irwandi, M.T. (NIP. 196905121995031002)",
+    sectionLogisticsOfficer: "Ahmad Hidayat, S.IP (NIP. 198204152009011004)",
+    sectionAdminOfficer: "Yudha Sofrianto, S.A.P. (NIP. 199807202025061002)",
+    casualtiesSummary: "110 Pengungsi • 0 MD • 2 LB • 5 LR",
+    volunteersSummary: "18 Relawan Aktif di 5 Posko",
+    logisticsSummary: "61 Rumah Terdampak • 4 Kebutuhan Mendesak",
+    icInstructions: [
+      {
+        id: "INS-01",
+        timestampWib: "29 Nov 2026, 08:30 WIB",
+        icName: "H. Choirul Huda, S.H.",
+        icTitleAgency: "Bupati Mukomuko",
+        instructionText: "Kerahkan seluruh tim TRC dan alat berat lintas sektor ke titik longsor Air Dikit.",
+        priority: "KOMANDO UTAMA",
+      },
+    ],
+    updatedByName: "HITATUN ARAZAK",
+    updatedByNip: "197401282006041006",
+    updatedByRole: "Manajer Pusdalops-PB",
+    updatedAt: Date.now(),
+  };
+
+  // Non-Manajer / Non-Pusdalops role (e.g. Staf TRC / Relawan) cannot create initial IC & SK appointment
+  await assertFails(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      updatedByRole: "Staf Logistik & TRC",
+    })
+  );
+
+  // Manajer Pusdalops-PB can create the incident_commands document
+  await assertSucceeds(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set(validCommandByManajer)
+  );
+
+  // Pusdalops account holder (e.g. Operator Pusdalops-PB) can update IC & Nomor SK
+  await assertSucceeds(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      icName: "AKBP Yana Supriatna, S.I.K., M.Si.",
+      icTitleAgency: "Kapolres Mukomuko",
+      skNumber: "188.45/319/KPTS/BUPATI-MMK/2026",
+      skDate: "2026-11-30",
+      updatedByName: "YUDHA SOFRIANTO, S.A.P.",
+      updatedByNip: "199807202025061002",
+      updatedByRole: "Operator Pusdalops-PB",
+      updatedAt: Date.now(),
+    })
+  );
+
+  // Non-Manajer / Non-Pusdalops role (e.g. TRC) CANNOT modify icName, icTitleAgency, skNumber, or skDate
+  await assertFails(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      icName: "Petugas TRC Tanpa SK",
+      icTitleAgency: "Anggota TRC",
+      skNumber: "SK-PALSU-001",
+      skDate: "2026-11-30",
+      updatedByRole: "Tim Reaksi Cepat (TRC)",
+      updatedAt: Date.now(),
+    })
+  );
+
+  // Invalid status outside ['Siaga', 'Tanggap Darurat', 'Pemulihan'] is rejected
+  await assertFails(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      status: "Status Tidak Valid",
+    })
+  );
+});
+
+

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.repository.TrcAsnMember
 import com.example.data.repository.TrcAssignmentOrder
 import com.example.data.repository.TrcRapidAssessmentState
+import com.example.data.repository.TrcStandards
 import com.example.security.UserRole
 import com.example.util.TrcAssignmentPdfGenerator
 import java.text.SimpleDateFormat
@@ -78,8 +79,11 @@ private val TrcRed = Color(0xFFDC2626)
 
 /**
  * Tab 4: Penugasan Personil TRC & Generate Surat Perintah Tugas (SPT) PDF Otorisasi Kalaksa BPBD.
- * Otomatis membaca daftar kontak seluruh ASN BPBD Kabupaten Mukomuko lengkap dengan pemetaan
- * Kewenangan TRC sesuai Perka BNPB No. 9 Tahun 2008.
+ * Mendukung Opsi Pilihan:
+ * - Surat Perintah Tugas Kaji Cepat TRC (Perka BNPB No. 9 Tahun 2008)
+ * - Surat Perintah Tugas Pelaksanaan DALA / Jitupasna (Perka BNPB No. 15 Tahun 2011)
+ * - Surat Perintah Tugas Gabungan TRC & Pelaksanaan DALA
+ * Dapat diakses dan dicetak langsung dari satu tombol terpadu (`btn_generate_trc_spt_pdf`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,15 +119,29 @@ fun TrcPersonnelAssignmentTab(
         )
     }
 
+    var selectedSptType by rememberSaveable { mutableStateOf(TrcStandards.SPT_TYPE_TRC) }
+
+    fun defaultMissionForType(sptType: String): String = when (sptType) {
+        TrcStandards.SPT_TYPE_DALA ->
+            "Melaksanakan Pengkajian Kerusakan, Kerugian, dan Kebutuhan Pasca Bencana (Pelaksanaan DALA / Jitupasna) meliputi pendataan kerusakan fisik, perhitungan kerugian ekonomi, dampak korban/pengungsi, dan kebutuhan pemulihan pada ${assessment.disasterType} di Kec. ${assessment.district}."
+        TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+            "Melaksanakan Kaji Cepat TRC (Rapid Assessment) sekaligus Pengkajian Kerusakan & Kerugian Pasca Bencana (Pelaksanaan DALA), aktivasi Posko Lapangan, serta penanganan awal pada ${assessment.disasterType} di Kec. ${assessment.district}."
+        else ->
+            "Melaksanakan Kaji Cepat (Rapid Assessment), Penilaian Dampak/DALA, Aktivasi Posko Lapangan, serta Penanganan Awal pada ${assessment.disasterType} di Kec. ${assessment.district}."
+    }
+
     var letterNumberInput by rememberSaveable {
-        mutableStateOf(TrcAssignmentPdfGenerator.buildOfficialLetterNumber(assessment.incidentCode))
+        mutableStateOf(
+            TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                sequenceTail = assessment.incidentCode,
+                assignmentType = TrcStandards.SPT_TYPE_TRC
+            )
+        )
     }
     var startDateInput by rememberSaveable { mutableStateOf(todayFormatted) }
     var endDateInput by rememberSaveable { mutableStateOf("$todayFormatted (s.d. selesai)") }
     var missionNoteInput by rememberSaveable {
-        mutableStateOf(
-            "Melaksanakan Kaji Cepat (Rapid Assessment), Penilaian Dampak/DALA, Aktivasi Posko Lapangan, serta Penanganan Awal pada ${assessment.disasterType} di Kec. ${assessment.district}."
-        )
+        mutableStateOf(defaultMissionForType(TrcStandards.SPT_TYPE_TRC))
     }
 
     val filteredAsn = remember(allAsnRoster, searchQuery, authorityFilter) {
@@ -150,7 +168,16 @@ fun TrcPersonnelAssignmentTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Kartu Otorisasi Kalaksa & Parameter Surat Perintah Tugas (SPT) TRC (KHUSUS TIER 1 & TIER 2)
+        // 0. Pedoman Resmi BNPB: Perbedaan Mendasar Kaji Cepat (TRC) vs Kaji Mendalam / DaLA (Jitupasna) Bagi Pengambil Kebijakan
+        item {
+            TrcVsDalaBnpbPolicyGuideCard(
+                activeMode = if (selectedSptType == TrcStandards.SPT_TYPE_DALA) "DALA" else "TRC",
+                initiallyExpanded = true,
+                testTag = "card_trc_spt_policy_comparison"
+            )
+        }
+
+        // 1. Kartu Otorisasi Kalaksa & Parameter Surat Perintah Tugas (SPT) TRC & DALA (KHUSUS TIER 1 & TIER 2)
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -184,7 +211,7 @@ fun TrcPersonnelAssignmentTab(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "SURAT PERINTAH TUGAS (SPT) TRC — OTORISASI KALAKSA",
+                                text = "SURAT PERINTAH TUGAS (SPT) TRC & DALA — OTORISASI KALAKSA",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (canGenerateSpt) TrcAmber else Color(0xFFFCA5A5),
@@ -234,7 +261,7 @@ fun TrcPersonnelAssignmentTab(
                                 color = Color.White
                             )
                             Text(
-                                text = "Menggunakan KOP Surat Standar Resmi BPBD & Acuan Perka BNPB No. 9 Tahun 2008.",
+                                text = "Menggunakan KOP Surat Standar Resmi BPBD • Perka BNPB No. 9/2008 (TRC) & Perka BNPB No. 15/2011 (DALA).",
                                 fontSize = 10.5.sp,
                                 color = Color(0xFF94A3B8)
                             )
@@ -242,7 +269,7 @@ fun TrcPersonnelAssignmentTab(
                     }
 
                     if (!canGenerateSpt) {
-                        // Proteksi Ketat Tier 3: Hanya Tier 1 & Tier 2 yang dapat men-generate Surat Tugas TRC
+                        // Proteksi Ketat Tier 3: Hanya Tier 1 & Tier 2 yang dapat men-generate Surat Tugas TRC / DALA
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = Color(0xFF450A0A),
@@ -271,7 +298,7 @@ fun TrcPersonnelAssignmentTab(
                                     )
                                 }
                                 Text(
-                                    text = "Akun Anda saat ini (${officerName.ifBlank { "Petugas" }} • ${officerRole.ifBlank { "Tier 3 Operasional" }}) berstatus ${userTier.tierCode}. Fungsi Generate & Penerbitan Surat Perintah Tugas (SPT) TRC hanya dapat diakses oleh Pejabat Tier 1 (Manajer Pusdalops-PB) dan Tier 2 (Kalaksa/Pengawas, Sekretaris, Kabid, Supervisor, Koord. Administrasi) agar tidak disalahgunakan dalam tugas dan kewenangan.",
+                                    text = "Akun Anda saat ini (${officerName.ifBlank { "Petugas" }} • ${officerRole.ifBlank { "Tier 3 Operasional" }}) berstatus ${userTier.tierCode}. Fungsi Generate & Penerbitan Surat Perintah Tugas (SPT) TRC maupun Pelaksanaan DALA hanya dapat diakses oleh Pejabat Tier 1 (Manajer Pusdalops-PB) dan Tier 2 (Kalaksa/Pengawas, Sekretaris, Kabid, Supervisor, Koord. Administrasi) agar tidak disalahgunakan dalam tugas dan kewenangan.",
                                     fontSize = 10.5.sp,
                                     color = Color(0xFFFEE2E2),
                                     lineHeight = 14.5.sp
@@ -279,6 +306,132 @@ fun TrcPersonnelAssignmentTab(
                             }
                         }
                     } else {
+                        // Opsi Pilihan Jenis Surat Perintah Tugas (TRC / Pelaksanaan DALA / Gabungan TRC & DALA)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = TrcSurfaceDark,
+                            border = BorderStroke(1.dp, TrcCyan.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("selector_trc_dala_spt_type")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "PILIH JENIS SURAT PERINTAH TUGAS (SPT) — CETAK DARI 1 TOMBOL:",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TrcCyan
+                                )
+                                TrcStandards.SPT_TYPE_OPTIONS.forEach { (typeKey, typeLabel) ->
+                                    val isTypeSelected = selectedSptType == typeKey
+                                    val optionAccent = when (typeKey) {
+                                        TrcStandards.SPT_TYPE_DALA -> TrcCyan
+                                        TrcStandards.SPT_TYPE_TRC_AND_DALA -> TrcGreen
+                                        else -> TrcOrange
+                                    }
+                                    val optionSubText = when (typeKey) {
+                                        TrcStandards.SPT_TYPE_DALA ->
+                                            "Waktu: Transisi Darurat ke Pemulihan • Data Final & Terverifikasi (By Name By Address) • Tim Lintas OPD/Ahli"
+                                        TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                                            "Penugasan Terpadu Kaji Cepat TRC Lapangan (1x24 Jam) sekaligus Persiapan Verifikasi DaLA"
+                                        else ->
+                                            "Waktu: Segera 1x24 Jam Tanggap Darurat • Data Estimasi Awal & Dinamis • Pengamatan Visual/Drone TRC BPBD"
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isTypeSelected) optionAccent.copy(alpha = 0.22f) else TrcCardBg,
+                                        border = BorderStroke(
+                                            width = if (isTypeSelected) 1.5.dp else 1.dp,
+                                            color = if (isTypeSelected) optionAccent else TrcBorder
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedSptType = typeKey
+                                                letterNumberInput = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                                                    sequenceTail = assessment.incidentCode,
+                                                    assignmentType = typeKey
+                                                )
+                                                missionNoteInput = defaultMissionForType(typeKey)
+                                            }
+                                            .testTag("option_spt_type_$typeKey")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isTypeSelected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                                contentDescription = typeLabel,
+                                                tint = if (isTypeSelected) optionAccent else Color(0xFF94A3B8),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = typeLabel,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isTypeSelected) Color.White else Color(0xFFE2E8F0)
+                                                )
+                                                Text(
+                                                    text = optionSubText,
+                                                    fontSize = 10.sp,
+                                                    color = Color(0xFF94A3B8)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Ringkasan Mandat 4 Aspek Pedoman BNPB Sesuai Pilihan SPT Aktif
+                                val activeMandateTitle = when (selectedSptType) {
+                                    TrcStandards.SPT_TYPE_DALA -> "ACUAN KEBIJAKAN PENUGASAN: KAJI MENDALAM / DaLA (JITUPASNA)"
+                                    TrcStandards.SPT_TYPE_TRC_AND_DALA -> "ACUAN KEBIJAKAN PENUGASAN: TERPADU TRC & PELAKSANAAN DaLA"
+                                    else -> "ACUAN KEBIJAKAN PENUGASAN: KAJI CEPAT TIM REAKSI CEPAT (TRC)"
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF090E17),
+                                    border = BorderStroke(1.dp, TrcAmber.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("box_active_spt_bnpb_mandate")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = activeMandateTitle,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = TrcAmber
+                                        )
+                                        TrcStandards.TRC_VS_DALA_COMPARISON_MATRIX.forEach { aspect ->
+                                            val activeDetail = when (selectedSptType) {
+                                                TrcStandards.SPT_TYPE_DALA -> aspect.dalaInDepthAssessment
+                                                TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                                                    "TRC: ${aspect.trcRapidAssessment} | DaLA: ${aspect.dalaInDepthAssessment}"
+                                                else -> aspect.trcRapidAssessment
+                                            }
+                                            Text(
+                                                text = "• ${aspect.aspectTitle}: $activeDetail",
+                                                fontSize = 10.sp,
+                                                color = Color(0xFFE2E8F0),
+                                                lineHeight = 14.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = letterNumberInput,
                             onValueChange = { letterNumberInput = it },
@@ -312,19 +465,36 @@ fun TrcPersonnelAssignmentTab(
                         OutlinedTextField(
                             value = missionNoteInput,
                             onValueChange = { missionNoteInput = it },
-                            label = { Text("Instruksi / Fokus Tugas Komando TRC") },
+                            label = {
+                                Text(
+                                    when (selectedSptType) {
+                                        TrcStandards.SPT_TYPE_DALA -> "Instruksi / Fokus Tugas Pelaksanaan DALA"
+                                        TrcStandards.SPT_TYPE_TRC_AND_DALA -> "Instruksi / Fokus Tugas Gabungan TRC & DALA"
+                                        else -> "Instruksi / Fokus Tugas Komando TRC"
+                                    }
+                                )
+                            },
                             minLines = 2,
                             maxLines = 4,
                             colors = trcInputColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        val unifiedButtonLabel = when (selectedSptType) {
+                            TrcStandards.SPT_TYPE_DALA ->
+                                "GENERATE & CETAK SPT PELAKSANAAN DALA (${selectedMembers.size} ASN)"
+                            TrcStandards.SPT_TYPE_TRC_AND_DALA ->
+                                "GENERATE & CETAK SPT TRC & DALA (${selectedMembers.size} ASN)"
+                            else ->
+                                "GENERATE & CETAK SPT KAJI CEPAT TRC (${selectedMembers.size} ASN)"
+                        }
+
                         Button(
                             onClick = {
                                 if (!UserRole.canGenerateTrcAssignmentOrder(officerRole)) {
                                     Toast.makeText(
                                         context,
-                                        "Akses Ditolak: Hanya Pejabat Tier 1 & Tier 2 yang berwenang menerbitkan Surat Tugas TRC.",
+                                        "Akses Ditolak: Hanya Pejabat Tier 1 & Tier 2 yang berwenang menerbitkan Surat Tugas.",
                                         Toast.LENGTH_LONG
                                     ).show()
                                     return@Button
@@ -332,7 +502,7 @@ fun TrcPersonnelAssignmentTab(
                                 if (selectedMembers.isEmpty()) {
                                     Toast.makeText(
                                         context,
-                                        "Pilih minimal 1 Personil ASN TRC dari daftar di bawah terlebih dahulu.",
+                                        "Pilih minimal 1 Personil ASN dari daftar di bawah terlebih dahulu.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     return@Button
@@ -344,7 +514,10 @@ fun TrcPersonnelAssignmentTab(
                                 val order = TrcAssignmentOrder(
                                     orderId = "SPT-${System.currentTimeMillis().toString().takeLast(6)}",
                                     letterNumber = letterNumberInput.trim().ifBlank {
-                                        TrcAssignmentPdfGenerator.buildOfficialLetterNumber(assessment.incidentCode)
+                                        TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                                            sequenceTail = assessment.incidentCode,
+                                            assignmentType = selectedSptType
+                                        )
                                     },
                                     incidentCode = assessment.incidentCode,
                                     disasterTitle = assessment.disasterType,
@@ -357,7 +530,8 @@ fun TrcPersonnelAssignmentTab(
                                     assignedPersonnel = selectedMembers,
                                     kalaksaName = kalaksaName,
                                     kalaksaNip = kalaksaNip,
-                                    issuedAtWib = nowWib
+                                    issuedAtWib = nowWib,
+                                    assignmentType = selectedSptType
                                 )
                                 val authResult = onOrderIssued(order)
                                 authResult.onSuccess {
@@ -390,7 +564,7 @@ fun TrcPersonnelAssignmentTab(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "GENERATE & UNDUH SURAT PENUGASAN TRC (${selectedMembers.size} ASN)",
+                                text = unifiedButtonLabel,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
@@ -607,17 +781,22 @@ fun TrcPersonnelAssignmentTab(
             }
         }
 
-        // 4. Riwayat Surat Penugasan TRC yang Diterbitkan
+        // 4. Riwayat Surat Penugasan TRC / Pelaksanaan DALA yang Diterbitkan
         if (issuedOrders.isNotEmpty()) {
             item {
                 Text(
-                    text = "RIWAYAT SURAT PENUGASAN TRC TERBIT (${issuedOrders.size})",
+                    text = "RIWAYAT SURAT PENUGASAN TRC & DALA TERBIT (${issuedOrders.size})",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = TrcCyan
                 )
             }
             items(issuedOrders, key = { it.orderId }) { order ->
+                val historyBadgeColor = when (order.assignmentType) {
+                    TrcStandards.SPT_TYPE_DALA -> Color(0xFF0284C7)
+                    TrcStandards.SPT_TYPE_TRC_AND_DALA -> TrcGreen
+                    else -> TrcOrange
+                }
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = TrcSurfaceDark),
@@ -631,7 +810,19 @@ fun TrcPersonnelAssignmentTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(5.dp),
+                                color = historyBadgeColor
+                            ) {
+                                Text(
+                                    text = order.assignmentTypeBadge,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                             Text(
                                 text = order.letterNumber,
                                 fontSize = 12.sp,
@@ -686,3 +877,232 @@ internal fun trcInputColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = TrcCyan,
     unfocusedBorderColor = TrcBorder
 )
+
+/**
+ * Kartu Pedoman Resmi BNPB Bagi Pengambil Kebijakan BPBD:
+ * Membandingkan secara detail Kaji Cepat (TRC — Perka BNPB No. 9/2008) vs
+ * Kaji Mendalam / DaLA (Jitupasna — Perka BNPB No. 15/2011) pada 4 aspek:
+ * 1. Waktu Pelaksanaan
+ * 2. Tujuan Utama
+ * 3. Sifat & Akurasi Data
+ * 4. Metode & Pelaksana
+ */
+@Composable
+fun TrcVsDalaBnpbPolicyGuideCard(
+    activeMode: String = "TRC", // "TRC" atau "DALA"
+    initiallyExpanded: Boolean = true,
+    testTag: String = "card_trc_vs_dala_policy_guide"
+) {
+    var expanded by rememberSaveable(testTag) { mutableStateOf(initiallyExpanded) }
+    val isDalaActive = activeMode.equals("DALA", ignoreCase = true)
+
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0C1A2E)),
+        border = BorderStroke(
+            width = 1.2.dp,
+            color = if (isDalaActive) TrcCyan.copy(alpha = 0.75f) else TrcAmber.copy(alpha = 0.75f)
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "PEDOMAN BNPB: PERBEDAAN KAJI CEPAT (TRC) VS KAJI MENDALAM / DaLA",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isDalaActive) TrcCyan else TrcAmber
+                    )
+                    Text(
+                        text = "Acuan Pengambil Kebijakan BPBD Agar Tidak Salah Mengartikan Penugasan & Sifat Data",
+                        fontSize = 10.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (isDalaActive) Color(0xFF0284C7) else TrcOrange
+                ) {
+                    Text(
+                        text = if (expanded) "TUTUP" else "DETAIL 4 ASPEK",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Ringkasan Eksekutif Pembeda Utama
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = TrcSurfaceDark,
+                border = BorderStroke(1.dp, TrcBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = TrcStandards.EXECUTIVE_POLICY_SUMMARY,
+                        fontSize = 10.5.sp,
+                        color = Color(0xFFE2E8F0),
+                        lineHeight = 14.5.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (!isDalaActive) TrcOrange.copy(alpha = 0.25f) else TrcCardBg,
+                            border = BorderStroke(1.dp, TrcOrange),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                Text(
+                                    text = "KAJI CEPAT (TRC)",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TrcAmber
+                                )
+                                Text(
+                                    text = "Estimasi Awal & Dinamis (1x24 Jam Tanggap Darurat)",
+                                    fontSize = 9.5.sp,
+                                    color = Color.White,
+                                    lineHeight = 13.sp
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (isDalaActive) TrcCyan.copy(alpha = 0.22f) else TrcCardBg,
+                            border = BorderStroke(1.dp, TrcCyan),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                Text(
+                                    text = "KAJI MENDALAM / DaLA",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TrcCyan
+                                )
+                                Text(
+                                    text = "Data Final & Terverifikasi (By Name By Address • Pemulihan)",
+                                    fontSize = 9.5.sp,
+                                    color = Color.White,
+                                    lineHeight = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (expanded) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    TrcStandards.TRC_VS_DALA_COMPARISON_MATRIX.forEach { item ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = TrcCardBg,
+                            border = BorderStroke(1.dp, TrcBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${item.aspectNumber}. ASPEK ${item.aspectTitle.uppercase()}",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TrcAmber
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    // Kolom Kiri: Kaji Cepat (TRC)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = TrcSurfaceDark,
+                                        border = BorderStroke(
+                                            width = if (!isDalaActive) 1.3.dp else 0.8.dp,
+                                            color = if (!isDalaActive) TrcOrange else TrcBorder
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "TRC (Kaji Cepat)",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = TrcOrange
+                                            )
+                                            Text(
+                                                text = item.trcRapidAssessment,
+                                                fontSize = 10.sp,
+                                                color = Color(0xFFE2E8F0),
+                                                lineHeight = 13.5.sp
+                                            )
+                                        }
+                                    }
+                                    // Kolom Kanan: Kaji Mendalam / DaLA (Jitupasna)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = TrcSurfaceDark,
+                                        border = BorderStroke(
+                                            width = if (isDalaActive) 1.3.dp else 0.8.dp,
+                                            color = if (isDalaActive) TrcCyan else TrcBorder
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "DaLA (Kaji Mendalam)",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = TrcCyan
+                                            )
+                                            Text(
+                                                text = item.dalaInDepthAssessment,
+                                                fontSize = 10.sp,
+                                                color = Color(0xFFE2E8F0),
+                                                lineHeight = 13.5.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

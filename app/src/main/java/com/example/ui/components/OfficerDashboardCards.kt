@@ -281,6 +281,10 @@ internal fun KpiMetricCard(
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
+    val isDarkHud = (bgColor.red * 0.299f + bgColor.green * 0.587f + bgColor.blue * 0.114f) < 0.35f
+    val titleTextColor = if (isDarkHud) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    val subtitleTextColor = if (isDarkHud) Color(0xFF94A3B8) else Color(0xFF64748B)
+
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = bgColor),
@@ -296,21 +300,23 @@ internal fun KpiMetricCard(
         ) {
             Text(
                 text = "$count",
-                fontSize = 22.sp,
+                fontSize = 23.sp,
                 fontWeight = FontWeight.ExtraBold,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 color = badgeColor
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = title,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B),
+                color = titleTextColor,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
-                color = Color(0xFF64748B),
+                fontSize = 10.5.sp,
+                color = subtitleTextColor,
                 textAlign = TextAlign.Center
             )
         }
@@ -318,7 +324,7 @@ internal fun KpiMetricCard(
 }
 
 /**
- * Kartu Insiden Petugas Responsif dengan Aksi Validasi & Auto-Pin
+ * Kartu Insiden Petugas Responsif dengan Aksi Validasi & Auto-Pin (Tactical Dark HUD)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -341,22 +347,22 @@ internal fun OfficerIncidentReportCard(
 
     val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(report.status)
     val statusColor = when (normalizedStatus) {
-        com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Color(0xFF16A34A)
-        com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Color(0xFF2563EB)
-        else -> Color(0xFFD97706)
+        com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Color(0xFF00E676)
+        com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Color(0xFF38BDF8)
+        else -> Color(0xFFFFB300)
     }
 
     val statusBg = when (normalizedStatus) {
-        com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Color(0xFFF0FDF4)
-        com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Color(0xFFEFF6FF)
-        else -> Color(0xFFFFFBEB)
+        com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Color(0xFF00E676).copy(alpha = 0.14f)
+        com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Color(0xFF38BDF8).copy(alpha = 0.14f)
+        else -> Color(0xFFFFB300).copy(alpha = 0.14f)
     }
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF181C24)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        border = BorderStroke(1.dp, Color(0xFF2D3748)),
         modifier = modifier
             .fillMaxWidth()
             .testTag("officer_incident_card_${report.id}")
@@ -370,6 +376,7 @@ internal fun OfficerIncidentReportCard(
                     Surface(
                         shape = RoundedCornerShape(4.dp),
                         color = Color(0xFF0F172A),
+                        border = BorderStroke(0.5.dp, Color(0xFF334155)),
                         modifier = Modifier
                             .heightIn(min = 24.dp)
                             .wrapContentWidth()
@@ -379,7 +386,8 @@ internal fun OfficerIncidentReportCard(
                                 text = "#${report.id.takeLast(7)}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                color = Color(0xFF4ADE80),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 softWrap = false
@@ -391,7 +399,7 @@ internal fun OfficerIncidentReportCard(
                         text = report.disasterType,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E293B),
+                        color = Color(0xFFF1F5F9),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -408,7 +416,7 @@ internal fun OfficerIncidentReportCard(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = statusBg,
-                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.4f)),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .heightIn(min = 24.dp)
                             .wrapContentWidth()
@@ -427,13 +435,13 @@ internal fun OfficerIncidentReportCard(
 
                     val isSyncedServer = isReportSyncedWithServer(report)
                     val syncIcon = if (isSyncedServer) Icons.Default.CheckCircle else Icons.Default.Schedule
-                    val syncColor = if (isSyncedServer) Color(0xFF16A34A) else Color(0xFFD97706)
+                    val syncColor = if (isSyncedServer) Color(0xFF00E676) else Color(0xFFFFB300)
                     val syncText = if (isSyncedServer) "Synced" else "Menunggu Sync"
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = syncColor.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, syncColor.copy(alpha = 0.35f)),
+                        border = BorderStroke(0.5.dp, syncColor.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .heightIn(min = 24.dp)
                             .wrapContentWidth()
@@ -463,7 +471,8 @@ internal fun OfficerIncidentReportCard(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF1F5F9),
+                        color = Color(0xFF262C36),
+                        border = BorderStroke(0.5.dp, Color(0xFF334155)),
                         modifier = Modifier
                             .heightIn(min = 24.dp)
                             .wrapContentWidth()
@@ -473,7 +482,7 @@ internal fun OfficerIncidentReportCard(
                                 text = report.district,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF475569),
+                                color = Color(0xFFCBD5E1),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -488,7 +497,7 @@ internal fun OfficerIncidentReportCard(
                 Icon(
                     imageVector = Icons.Default.LocationOn,
                     contentDescription = null,
-                    tint = Color(0xFFDC2626),
+                    tint = Color(0xFFFF5252),
                     modifier = Modifier
                         .size(15.dp)
                         .padding(top = 1.dp)
@@ -499,19 +508,19 @@ internal fun OfficerIncidentReportCard(
                         text = "${report.village}, Kecamatan ${report.district}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F172A)
+                        color = Color(0xFFE2E8F0)
                     )
                     if (report.incidentLocation.isNotBlank()) {
                         Text(
                             text = "Patokan: ${report.incidentLocation}",
                             fontSize = 11.sp,
-                            color = Color(0xFF475569)
+                            color = Color(0xFFCBD5E1)
                         )
                     }
                     Text(
                         text = "Waktu Kejadian: ${report.incidentTime}",
                         fontSize = 11.sp,
-                        color = Color(0xFF64748B)
+                        color = Color(0xFF94A3B8)
                     )
                 }
             }
@@ -520,8 +529,8 @@ internal fun OfficerIncidentReportCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFFFEF2F2),
-                    border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                    color = Color(0xFF3B1219),
+                    border = BorderStroke(1.dp, Color(0xFFFF5252)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -531,7 +540,7 @@ internal fun OfficerIncidentReportCard(
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = null,
-                            tint = Color(0xFFDC2626),
+                            tint = Color(0xFFFF5252),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -539,7 +548,7 @@ internal fun OfficerIncidentReportCard(
                             text = "Korban: ${report.casualtiesDead} Meninggal • ${report.casualtiesInjured} Luka • ${report.casualtiesMissing} Hilang",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF991B1B)
+                            color = Color(0xFFFCA5A5)
                         )
                     }
                 }
@@ -664,8 +673,8 @@ internal fun OfficerIncidentReportCard(
             } else {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFF8FAFC),
-                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                    color = Color(0xFF14181F),
+                    border = BorderStroke(1.dp, Color(0xFF2D3748)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("officer_placeholder_no_photo")
@@ -688,7 +697,7 @@ internal fun OfficerIncidentReportCard(
                             text = "Warga tidak melampirkan foto",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF475569)
+                            color = Color(0xFF94A3B8)
                         )
                     }
                 }
@@ -704,24 +713,25 @@ internal fun OfficerIncidentReportCard(
                     text = if (!report.photoUri.isNullOrBlank()) "📷 Lampiran foto bukti tersedia" else "Tanpa lampiran foto",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (!report.photoUri.isNullOrBlank()) Color(0xFF15803D) else Color(0xFF64748B),
+                    color = if (!report.photoUri.isNullOrBlank()) Color(0xFF4ADE80) else Color(0xFF94A3B8),
                     modifier = Modifier.align(Alignment.CenterVertically)
                 )
 
                 OutlinedButton(
                     onClick = onInspectMapPin,
                     shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier.heightIn(min = 36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MyLocation,
                         contentDescription = null,
-                        tint = Color(0xFF0284C7),
+                        tint = Color(0xFF38BDF8),
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
-                    Text("Tinjau Peta", fontSize = 11.sp, color = Color(0xFF0284C7))
+                    Text("Tinjau Peta", fontSize = 11.sp, color = Color(0xFF38BDF8))
                 }
             }
 
@@ -729,8 +739,8 @@ internal fun OfficerIncidentReportCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFF0FDF4),
-                    border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                    color = Color(0xFF14241B),
+                    border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
@@ -738,7 +748,7 @@ internal fun OfficerIncidentReportCard(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Assignment,
                                 contentDescription = null,
-                                tint = Color(0xFF16A34A),
+                                tint = Color(0xFF4ADE80),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -746,13 +756,13 @@ internal fun OfficerIncidentReportCard(
                                 text = "Catatan Tindak Lanjut TRC:",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF166534)
+                                color = Color(0xFF86EFAC)
                             )
                         }
                         Text(
                             text = report.additionalNotes,
                             fontSize = 11.sp,
-                            color = Color(0xFF14532D)
+                            color = Color(0xFFE2E8F0)
                         )
                     }
                 }
@@ -762,8 +772,8 @@ internal fun OfficerIncidentReportCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFEFF6FF),
-                    border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                    color = Color(0xFF141E2E),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -773,7 +783,7 @@ internal fun OfficerIncidentReportCard(
                         Icon(
                             imageVector = Icons.Default.Badge,
                             contentDescription = "Petugas Penangan",
-                            tint = Color(0xFF1D4ED8),
+                            tint = Color(0xFF38BDF8),
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -791,7 +801,7 @@ internal fun OfficerIncidentReportCard(
                             text = handlerText,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF1E40AF),
+                            color = Color(0xFFBAE6FD),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -800,7 +810,7 @@ internal fun OfficerIncidentReportCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = Color(0xFFF1F5F9))
+            HorizontalDivider(color = Color(0xFF2D3748))
             Spacer(modifier = Modifier.height(8.dp))
 
             FlowRow(

@@ -65,6 +65,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -104,6 +105,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -772,615 +774,851 @@ fun OfficerDashboardConsoleView(
             }
         }
 
-        // 1. OFFICER COMMAND BAR WITH EXPORT PDF & CSV BUTTONS
+        // 1. OFFICER COMMAND BAR ("RUANG PERANG" WAR ROOM LAYOUT)
         item {
+            var showOverflowMenu by remember { mutableStateOf(false) }
+            var showSirenConfirmDialog by remember { mutableStateOf(false) }
+            val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
+            val icsRepo = remember(context) {
+                com.example.data.repository.IncidentCommandRepository.getInstance(context)
+            }
+            val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
+            val trcRepo = remember(context) {
+                com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
+            }
+            val trcAssessment by trcRepo.assessment.collectAsStateWithLifecycle()
+
+            // 6. KONFIRMASI SIRENE (AlertDialog pada tombol "Sirene Peringatan Dini")
+            if (showSirenConfirmDialog) {
+                AlertDialog(
+                    onDismissRequest = { showSirenConfirmDialog = false },
+                    modifier = Modifier.testTag("dialog_confirm_siren_early_warning"),
+                    containerColor = Color(0xFF0F172A),
+                    titleContentColor = Color.White,
+                    textContentColor = Color(0xFFE2E8F0),
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Campaign,
+                            contentDescription = "Konfirmasi Sirene Peringatan Dini",
+                            tint = Color(0xFFEF4444),
+                            modifier = Modifier.size(30.dp)
+                        )
+                    },
+                    title = {
+                        Text(
+                            text = "Konfirmasi Sirene Peringatan Dini",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFFCA5A5)
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Anda akan mengakses Modul Sirene Peringatan Dini (Otoritas Berlapis Four-Eyes). Aktivasi sirene hanya boleh dilakukan pada kondisi darurat bencana yang terverifikasi. Lanjutkan?",
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = Color(0xFFCBD5E1)
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showSirenConfirmDialog = false
+                                showFourEyesSirenModule = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                            modifier = Modifier.testTag("btn_confirm_siren_dialog")
+                        ) {
+                            Text(
+                                text = "Ya, Buka Sirene",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { showSirenConfirmDialog = false },
+                            modifier = Modifier.testTag("btn_cancel_siren_dialog")
+                        ) {
+                            Text(
+                                text = "Batal",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                    }
+                )
+            }
+
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isOfficerLoggedIn) Color(0xFF0F172A) else Color(0xFF1E293B)
+                    containerColor = Color(0xFF12161D)
                 ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("officer_command_bar")
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    // Profile Header: Title RUANG KERJA sejajar dan presisi dengan Badge Sesi Resmi
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // HEADER COMMAND CENTER: Pastikan teks "RUANG KERJA • RUANG PERANG" tidak terpotong (tanpa titik-titik)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp),
+                            .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            horizontalAlignment = Alignment.Start
+                            horizontalAlignment = Alignment.Start,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
                         ) {
                             Text(
-                                text = "RUANG KERJA",
-                                fontSize = 13.sp,
+                                text = "RUANG KERJA • RUANG PERANG",
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFFBBF24),
-                                letterSpacing = 0.5.sp
+                                color = Color(0xFF4ADE80),
+                                letterSpacing = 0.4.sp
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "KONSOL PUSDALOPS",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFF64748B),
+                                text = "COMMAND CENTER PUSDALOPS-PB",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF94A3B8),
                                 letterSpacing = 0.3.sp
                             )
                         }
 
-                        if (isOfficerLoggedIn) {
-                            // Badge Sesi Resmi sejajar dan presisi dengan tulisan Ruang Kerja
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF166534).copy(alpha = 0.85f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
-                                modifier = Modifier.heightIn(min = 32.dp)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 10.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isOfficerLoggedIn) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF14241B),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
+                                    modifier = Modifier.heightIn(min = 30.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .background(Color(0xFF4ADE80), CircleShape)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .background(Color(0xFF00E676), CircleShape)
+                                            )
+                                            Text(
+                                                text = "Sesi Resmi",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF86EFAC),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // MENU POP-UP TITIK TIGA DI POJOK KANAN ATAS (Ekspor PDF, Ekspor CSV, Mode Latihan, Ubah PIN, Keluar)
+                                Box {
+                                    IconButton(
+                                        onClick = { showOverflowMenu = true },
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .testTag("btn_ruang_kerja_overflow_menu")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = "Menu Opsi Ruang Kerja",
+                                            tint = Color(0xFFE2E8F0)
                                         )
-                                        Text(
-                                            text = "Sesi Resmi",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            softWrap = false
+                                    }
+                                    DropdownMenu(
+                                        expanded = showOverflowMenu,
+                                        onDismissRequest = { showOverflowMenu = false },
+                                        modifier = Modifier
+                                            .background(Color(0xFF1E293B))
+                                            .testTag("menu_ruang_kerja_overflow")
+                                    ) {
+                                        if (isExportAuthorized) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = if (isSandboxModeActive) "Ekspor PDF (Latihan)" else "Ekspor PDF",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.PictureAsPdf,
+                                                        contentDescription = "Ekspor PDF",
+                                                        tint = Color(0xFFF87171),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    val exportList = liveReports.filter {
+                                                        it.status.equals("Divalidasi", ignoreCase = true) ||
+                                                            it.status.equals("Selesai", ignoreCase = true)
+                                                    }
+                                                    val finalExport = if (exportList.isNotEmpty()) exportList else liveReports
+                                                    ReportExporter.exportToPdf(context, finalExport, officerName, officerBadgeId)
+                                                },
+                                                modifier = Modifier.testTag("menu_item_export_pdf")
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = if (isSandboxModeActive) "Ekspor CSV (Latihan)" else "Ekspor CSV",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.TableChart,
+                                                        contentDescription = "Ekspor CSV",
+                                                        tint = Color(0xFF4ADE80),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    ReportExporter.exportToCsv(context, liveReports, officerName, officerBadgeId)
+                                                },
+                                                modifier = Modifier.testTag("menu_item_export_csv")
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = if (isSandboxModeActive) "Mode Latihan (AKTIF)" else "Mode Latihan",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSandboxModeActive) Color(0xFFFBBF24) else Color.White
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.Shield,
+                                                    contentDescription = "Mode Latihan Sandbox",
+                                                    tint = if (isSandboxModeActive) Color(0xFFFBBF24) else Color(0xFF38BDF8),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                showSandboxPanel = !showSandboxPanel
+                                            },
+                                            modifier = Modifier.testTag("btn_toggle_sandbox_panel")
+                                        )
+                                        HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "Ubah PIN",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFFFBBF24)
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.Lock,
+                                                    contentDescription = "Ubah PIN",
+                                                    tint = Color(0xFFFBBF24),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                showChangePinDialog = true
+                                            },
+                                            modifier = Modifier.testTag("menu_item_ubah_pin")
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "Keluar",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFFFCA5A5)
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.LockOpen,
+                                                    contentDescription = "Keluar Sesi",
+                                                    tint = Color(0xFFFCA5A5),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                onLogoutClick()
+                                            },
+                                            modifier = Modifier.testTag("menu_item_keluar")
                                         )
                                     }
                                 }
-                            }
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF7C2D12).copy(alpha = 0.85f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDC2626)),
-                                modifier = Modifier.heightIn(min = 32.dp)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 10.dp)
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF7C2D12).copy(alpha = 0.85f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDC2626)),
+                                    modifier = Modifier.heightIn(min = 32.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .background(Color(0xFFEF4444), CircleShape)
-                                        )
-                                        Text(
-                                            text = "Terkunci",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .background(Color(0xFFEF4444), CircleShape)
+                                            )
+                                            Text(
+                                                text = "Terkunci",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Baris Badge Aksi: Mengisi kekosongan secara presisi dan terbagi sejajar 2 kolom dalam Ruang Kerja
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        maxItemsInEachRow = 2
-                    ) {
-                        if (isOfficerLoggedIn) {
-                            // TIER 1 KHUSUS MANAJER: Menu Rahasia "Kelola Personil" HANYA tampil jika role == Manajer
-                            if (isManajerRole) {
-                                OutlinedButton(
-                                    onClick = {
-                                        requestAdminProtectedAction("Kelola Direktori Personil BPBD") {
-                                            rosterList = officerAuthManager.getOfficerRoster()
-                                            showRosterDialog = true
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF60A5FA)),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2563EB)),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 36.dp)
-                                        .testTag("btn_rbac_kelola_personil")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Badge,
-                                        contentDescription = "Kelola Personil BPBD",
-                                        tint = Color(0xFF60A5FA),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = "Kelola Personil",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            // TIER 1 KHUSUS MANAJER: Menu "Pengaturan Sistem" & Sinkronisasi Sistem
-                            if (canAccessSystemSettings) {
-                                OutlinedButton(
-                                    onClick = {
-                                        requestAdminProtectedAction("Pengaturan Sistem & Keamanan Perangkat") {
-                                            dashboardSubTab = 3
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF0284C7)),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 36.dp)
-                                        .testTag("btn_rbac_pengaturan_sistem")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Settings,
-                                        contentDescription = "Pengaturan Sistem",
-                                        tint = Color(0xFF38BDF8),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = "Pengaturan Sistem",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            // Ubah PIN
-                            OutlinedButton(
-                                onClick = { showChangePinDialog = true },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFBBF24)),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD97706)),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = "Ganti PIN",
-                                    tint = Color(0xFFFBBF24),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "Ubah PIN",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            // Keluar
-                            OutlinedButton(
-                                onClick = onLogoutClick,
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCA5A5)),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF991B1B)),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LockOpen,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "Keluar",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        } else {
-                            Button(
-                                onClick = onLoginClick,
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Badge,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(text = "Verifikasi PIN", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                        }
-                    }
-
-                    // Posisi Nama Petugas sejajar di bawah badge dalam card ruang kerja
                     if (isOfficerLoggedIn) {
+                        // =========================================================================
+                        // URUTAN PRIORITAS (1): INFO PETUGAS JAGA (Tanpa teks terpotong / tanpa ellipsis)
+                        // =========================================================================
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF0F172A).copy(alpha = 0.55f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334155)),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF181C24),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color(0xFF0284C7).copy(alpha = 0.2f),
-                                    modifier = Modifier.size(24.dp)
+                                    color = Color(0xFF14241B),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.5f)),
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.Person,
                                             contentDescription = null,
-                                            tint = Color(0xFF38BDF8),
-                                            modifier = Modifier.size(14.dp)
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Petugas Jaga:",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF94A3B8)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color(0xFF1E1E1E),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                Color(0xFF4ADE80).copy(alpha = 0.7f)
+                                            ),
+                                            modifier = Modifier.testTag("badge_rbac_tier")
+                                        ) {
+                                            Text(
+                                                text = currentUserRole.tierCode,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                color = Color(0xFF4ADE80),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = officerName,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFFF8FAFC)
+                                    )
+                                    val nipPrefix = if (officerBadgeId.startsWith("TRC", ignoreCase = true)) "Reg TRC" else "NIP"
+                                    Text(
+                                        text = "$nipPrefix: $officerBadgeId • $officerRole ($officerShift)",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                }
+                            }
+                        }
+
+                        // =========================================================================
+                        // URUTAN PRIORITAS (2): BANNER INSIDEN KOMANDO (ICS)
+                        // Tepat di bawah info petugas jaga, sebelum metrik triage
+                        // =========================================================================
+                        val isKondusif = commandRecord.status.equals(
+                            com.example.data.repository.IncidentCommandRecord.STATUS_KONDUSIF,
+                            ignoreCase = true
+                        )
+                        val bannerBgColor = if (isKondusif) Color(0xFF11261B) else Color(0xFF2D1215)
+                        val bannerBorderColor = if (isKondusif) Color(0xFF00E676) else Color(0xFFFF5252)
+                        val bannerHeadlineText = if (isKondusif) {
+                            "Status: Kondusif"
+                        } else {
+                            "TANGGAP DARURAT: ${commandRecord.incidentName} - IC: ${commandRecord.icName}"
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = bannerBgColor,
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, bannerBorderColor),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("banner_insiden_komando_war_room")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text(
-                                            text = "Petugas Jaga Aktif:",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color(0xFF64748B)
+                                        Icon(
+                                            imageVector = if (isKondusif) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                            contentDescription = null,
+                                            tint = bannerBorderColor,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Text(
-                                            text = officerName,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            text = "INSIDEN KOMANDO (ICS)",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = bannerBorderColor,
+                                            letterSpacing = 0.5.sp
                                         )
                                     }
-                                    val nipPrefix = if (officerBadgeId.startsWith("TRC", ignoreCase = true)) "Reg TRC" else "NIP"
-                                    Text(
-                                        text = "$nipPrefix: $officerBadgeId • $officerRole • $officerShift • BPBD Kab. Mukomuko",
-                                        fontSize = 11.sp,
-                                        color = Color(0xFF94A3B8),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color(currentUserRole.badgeColorHex).copy(alpha = 0.22f),
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            Color(currentUserRole.badgeColorHex)
-                                        ),
-                                        modifier = Modifier.testTag("badge_rbac_tier")
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = Color(0xFF1E1E1E),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, bannerBorderColor.copy(alpha = 0.6f)),
+                                        modifier = Modifier
+                                            .clickable {
+                                                val nextStatus = if (isKondusif) {
+                                                    com.example.data.repository.IncidentCommandRecord.STATUS_TANGGAP_DARURAT
+                                                } else {
+                                                    com.example.data.repository.IncidentCommandRecord.STATUS_KONDUSIF
+                                                }
+                                                icsRepo.updateIncidentHeaderAndStatus(
+                                                    incidentName = commandRecord.incidentName,
+                                                    location = commandRecord.location,
+                                                    status = nextStatus,
+                                                    officerName = officerName,
+                                                    officerNip = officerBadgeId,
+                                                    officerRole = officerRole
+                                                )
+                                            }
+                                            .testTag("btn_toggle_ics_banner_status")
                                     ) {
                                         Text(
-                                            text = "${currentUserRole.tierCode} — ${currentUserRole.tierDisplayName}",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            text = if (isKondusif) "Ubah ke Darurat ⇄" else "Ubah ke Kondusif ⇄",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFE2E8F0),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
+
+                                Text(
+                                    text = bannerHeadlineText,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.testTag("txt_banner_ics_status")
+                                )
+
+                                Text(
+                                    text = if (isKondusif) {
+                                        "Wilayah Kab. Mukomuko terpantau aman & kondusif • Posko Pusdalops-PB Siaga 24 Jam"
+                                    } else {
+                                        "Lokasi: ${commandRecord.location} • SK: ${commandRecord.skNumber}"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFCBD5E1),
+                                    lineHeight = 15.sp
+                                )
+
+                                OutlinedButton(
+                                    onClick = { showTrcCommandModule = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF14181A),
+                                        contentColor = Color(0xFFE2E8F0)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, bannerBorderColor),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 40.dp)
+                                        .testTag("btn_open_trc_command_module")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Shield,
+                                        contentDescription = "Kelola Insiden Komando",
+                                        tint = bannerBorderColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Kelola Insiden",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFFF8FAFC)
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Autentikasi Petugas Diperlukan • Akses Konsol Khusus Petugas BPBD",
-                            fontSize = 11.sp,
-                            color = Color(0xFF64748B)
-                        )
-                    }
 
-                    if (isOfficerLoggedIn) {
-                        // Security banner if officer is still using initial NIP key without custom personal PIN
-                        if (!hasCustomPin) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF78350F).copy(alpha = 0.6f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight()
-                                    .clickable { showChangePinDialog = true }
-                            ) {
+                        // =========================================================================
+                        // URUTAN PRIORITAS (3): METRIK TRIAGE (KORBAN & LAPORAN)
+                        // Kotak angka latar #1E1E1E, border tipis Neon Amber/Green/Red, teks angka Monospace Neon
+                        // =========================================================================
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF14181F),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("war_room_top_triage_metrics")
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Warning,
-                                            contentDescription = null,
-                                            tint = Color(0xFFFBBF24),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "PIN Anda masih menggunakan kunci awal 6-digit NIP. Buat PIN pribadi sekarang agar tersimpan aman di database & Cloud Firestore untuk login multi-perangkat.",
-                                            fontSize = 11.sp,
-                                            color = Color(0xFFFEF3C7),
-                                            lineHeight = 15.sp
-                                        )
-                                    }
+                                    Text(
+                                        text = "Metrik Triage & Validasi Laporan",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFFE2E8F0),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Ubah ➜",
-                                        fontSize = 11.sp,
+                                        text = "$totalCount Aduan • ${trcAssessment.totalEvacuees} Pengungsi",
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFBBF24)
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        color = Color(0xFF4ADE80),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .wrapContentHeight(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    KpiMetricCard(
+                                        title = "Diproses",
+                                        count = pendingCount,
+                                        badgeColor = Color(0xFFFF5252),
+                                        bgColor = Color(0xFF1E1E1E),
+                                        borderColor = Color(0xFFFF5252),
+                                        subtitle = "Butuh Validasi",
+                                        modifier = Modifier.weight(1f).wrapContentHeight()
+                                    )
+                                    KpiMetricCard(
+                                        title = "Divalidasi",
+                                        count = validatedCount,
+                                        badgeColor = Color(0xFFFFC107),
+                                        bgColor = Color(0xFF1E1E1E),
+                                        borderColor = Color(0xFFFFB300),
+                                        subtitle = "TRC Meluncur",
+                                        modifier = Modifier.weight(1f).wrapContentHeight()
+                                    )
+                                    KpiMetricCard(
+                                        title = "Selesai",
+                                        count = resolvedCount,
+                                        badgeColor = Color(0xFF00E676),
+                                        bgColor = Color(0xFF1E1E1E),
+                                        borderColor = Color(0xFF00E676),
+                                        subtitle = "Tuntas / Arsip",
+                                        modifier = Modifier.weight(1f).wrapContentHeight()
                                     )
                                 }
                             }
                         }
 
-                        // MENU OPERASIONAL (DALA & FORM HARIAN) + EKSPOR (TIER 1 & TIER 2, ATAU MODE LATIHAN SANDBOX)
-                        val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
+                        // =========================================================================
+                        // URUTAN PRIORITAS (4): TOMBOL AKSI OPERASIONAL (GAYA TACTICAL OUTLINED BUTTON)
+                        // Latar transparan/hitam (#161A1D), garis tepi tipis, teks & ikon aksen abu-abu terang / hijau militer
+                        // =========================================================================
                         Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                        Spacer(modifier = Modifier.height(12.dp))
-
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // BARIS 1: Modul Operasional Bencana (2 Kolom Simetris 50% : 50%)
+                            // BARIS 1 GRID 2x2: Pasca Bencana / DALA & Form Harian
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                // Modul Pasca Bencana / DALA (Tersedia untuk Tier 1, Tier 2, Tier 3)
-                                Button(
+                                OutlinedButton(
                                     onClick = { showDalaModule = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF181C20),
+                                        contentColor = Color(0xFFE2E8F0)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(42.dp)
+                                        .heightIn(min = 64.dp)
                                         .testTag("btn_open_dala_module")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Assignment,
-                                        contentDescription = "Buka Modul Pasca Bencana DALA",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Pasca Bencana / DALA",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Assignment,
+                                            contentDescription = "Buka Modul Pasca Bencana DALA",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Pasca Bencana / DALA",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE2E8F0),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
 
-                                // Input Form Laporan Harian (Operasional untuk Tier 1, Tier 2, Tier 3)
-                                Button(
+                                OutlinedButton(
                                     onClick = { showFormLaporanHarian = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF181C20),
+                                        contentColor = Color(0xFFE2E8F0)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(42.dp)
+                                        .heightIn(min = 64.dp)
                                         .testTag("btn_open_form_harian")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = "Buka Form Laporan Harian",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Form Harian",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Buka Form Laporan Harian",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Form Harian",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE2E8F0),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
 
-                            // BARIS 2: Modul Koordinasi & Unduh Data Relawan (2 Kolom Simetris 50% : 50%)
+                            // BARIS 2 GRID 2x2: Koordinasi Relawan & Unduh Data Relawan
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                // Modul Pendataan & Koordinasi Relawan (Dashboard, Registrasi Offline-First, Verifikasi & Penugasan)
-                                Button(
+                                OutlinedButton(
                                     onClick = { showVolunteerModule = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF181C20),
+                                        contentColor = Color(0xFFE2E8F0)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(42.dp)
+                                        .heightIn(min = 64.dp)
                                         .testTag("btn_open_volunteer_module")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = "Buka Modul Pendataan & Koordinasi Relawan",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Koordinasi Relawan",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = "Buka Modul Pendataan & Koordinasi Relawan",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Koordinasi Relawan",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE2E8F0),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
 
-                                // Tombol Unduh Daftar Data Seluruh Relawan (Khusus Sesi Aktif: Arsip, Pelaporan Berjenjang, & Pengakhiran Penanggulangan Bencana)
-                                Button(
+                                OutlinedButton(
                                     onClick = { showDownloadVolunteerArchiveDialog = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF181C20),
+                                        contentColor = Color(0xFFE2E8F0)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(42.dp)
+                                        .heightIn(min = 64.dp)
                                         .testTag("btn_command_bar_download_all_volunteers")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = "Unduh Daftar Data Seluruh Relawan",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Unduh Data Relawan",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Download,
+                                            contentDescription = "Unduh Daftar Data Seluruh Relawan",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Unduh Data Relawan",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE2E8F0),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
 
-                            // BARIS 2A-TRC: Modul Komando Insiden, Kaji Cepat TRC (Perka BNPB No. 9/2008) & Surat Tugas Kalaksa
-                            val trcRepo = remember(context) {
-                                com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
-                            }
-                            val trcAssessment by trcRepo.assessment.collectAsStateWithLifecycle()
-                            val trcOrders by trcRepo.assignmentOrders.collectAsStateWithLifecycle()
-                            Button(
-                                onClick = { showTrcCommandModule = true },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF3730A3)
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("btn_open_trc_command_module")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Shield,
-                                    contentDescription = "Buka Modul Komando TRC, Kaji Cepat dan Surat Tugas Kalaksa",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (trcOrders.isNotEmpty()) {
-                                        "Komando TRC & Kaji Cepat (${trcOrders.size} SPT • ${trcAssessment.alertLevel})"
-                                    } else {
-                                        "Komando TRC & Kaji Cepat (Perka BNPB 9/2008)"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            // BARIS 2B: Modul Manajemen Pengungsi & Logistik Posko (Indikator Kritis < 10, FEFO, & Anti-Duplikasi NIK)
+                            // BAR LOGISTIK KRITIS: Satu Baris Penuh (Full-Width). Jika ada teks "Stok Kritis", warna latar Merah Menyala.
                             val poskoRepo = remember { com.example.data.repository.PoskoLogisticsRepository.getInstance(context) }
                             val poskoLogisticStocks by poskoRepo.logisticStocks.collectAsStateWithLifecycle()
                             val criticalLogisticCount = remember(poskoLogisticStocks) {
                                 poskoLogisticStocks.count { it.isCritical }
                             }
+                            val logisticsBarLabel = if (criticalLogisticCount > 0) {
+                                "Manajemen Posko & Logistik ($criticalLogisticCount Stok Kritis <10)"
+                            } else {
+                                "Manajemen Posko & Logistik"
+                            }
+                            val isCriticalStockGlowing = logisticsBarLabel.contains("Stok Kritis", ignoreCase = true)
                             Button(
                                 onClick = { showPoskoLogisticsModule = true },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (criticalLogisticCount > 0) Color(0xFFB91C1C) else Color(0xFF1D4ED8)
+                                    containerColor = if (isCriticalStockGlowing) Color(0xFFDC2626) else Color(0xFF181C20)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.2.dp,
+                                    if (isCriticalStockGlowing) Color(0xFFFF5252) else Color(0xFF4ADE80).copy(alpha = 0.6f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(42.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_open_posko_logistics_module")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Archive,
                                     contentDescription = "Buka Modul Manajemen Posko & Logistik",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
+                                    tint = if (isCriticalStockGlowing) Color.White else Color(0xFF4ADE80),
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (criticalLogisticCount > 0) {
-                                        "Manajemen Posko & Logistik ($criticalLogisticCount Stok Kritis <10)"
-                                    } else {
-                                        "Manajemen Posko & Logistik (FEFO & NIK)"
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    text = logisticsBarLabel,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            // BARIS 2C: Modul Sirene Otoritas Berlapis (Four-Eyes Principle — Master PRD BAB 4)
+                            // TOMBOL SIRENE PERINGATAN DINI (Dengan Dialog Konfirmasi AlertDialog)
                             val fourEyesSirenManager = remember(context) {
                                 com.example.siren.FourEyesSirenManager.getInstance(context)
                             }
@@ -1391,147 +1629,153 @@ fun OfficerDashboardConsoleView(
                             val activeSirenCount = remember(sirenDrafts) {
                                 sirenDrafts.count { it.status == com.example.siren.FourEyesSirenState.DIAKTIFKAN }
                             }
-                            Button(
-                                onClick = { showFourEyesSirenModule = true },
+                            OutlinedButton(
+                                onClick = { showSirenConfirmDialog = true },
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
+                                colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = when {
-                                        activeSirenCount > 0 -> Color(0xFF991B1B)
-                                        pendingSirenCount > 0 -> Color(0xFFD97706)
-                                        else -> Color(0xFF7C2D12)
+                                        activeSirenCount > 0 -> Color(0xFF3B1219)
+                                        pendingSirenCount > 0 -> Color(0xFF2D2112)
+                                        else -> Color(0xFF1C1618)
+                                    },
+                                    contentColor = Color(0xFFFCA5A5)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    when {
+                                        activeSirenCount > 0 -> Color(0xFFFF5252)
+                                        pendingSirenCount > 0 -> Color(0xFFFFB300)
+                                        else -> Color(0xFFFF5252).copy(alpha = 0.65f)
                                     }
                                 ),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(42.dp)
+                                    .heightIn(min = 46.dp)
                                     .testTag("btn_open_four_eyes_siren_module")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Campaign,
-                                    contentDescription = "Buka Modul Sirene Otoritas Berlapis Four-Eyes",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
+                                    contentDescription = "Buka Modul Sirene Peringatan Dini Four-Eyes",
+                                    tint = Color(0xFFFF5252),
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = when {
-                                        activeSirenCount > 0 -> "Sirene Four-Eyes ($activeSirenCount AKTIF • $pendingSirenCount Menunggu)"
-                                        pendingSirenCount > 0 -> "Sirene Four-Eyes ($pendingSirenCount Menunggu Persetujuan)"
+                                        activeSirenCount > 0 -> "Sirene Peringatan Dini ($activeSirenCount AKTIF • $pendingSirenCount Menunggu)"
+                                        pendingSirenCount > 0 -> "Sirene Peringatan Dini ($pendingSirenCount Menunggu Persetujuan)"
                                         else -> "Sirene Peringatan Dini (Otoritas Berlapis Four-Eyes)"
                                     },
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFEE2E2),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            // BARIS 3: Ekspor Dokumen Resmi PDF & CSV (2 Kolom Simetris 50% : 50% untuk Tier 1 & Tier 2 atau Mode Latihan)
-                            if (isExportAuthorized) {
+                            // =========================================================================
+                            // URUTAN BAWAH: TOMBOL ADMINISTRATIF ("Kelola Personil" & "Pengaturan Sistem")
+                            // Dipindahkan ke bagian bawah di bawah tombol-tombol operasional
+                            // =========================================================================
+                            if (isManajerRole || canAccessSystemSettings) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    // PDF Export Button (Tier 1 & Tier 2, atau Mode Latihan)
-                                    Button(
-                                        onClick = {
-                                            val exportList = liveReports.filter {
-                                                it.status.equals("Divalidasi", ignoreCase = true) ||
-                                                    it.status.equals("Selesai", ignoreCase = true)
-                                            }
-                                            val finalExport = if (exportList.isNotEmpty()) exportList else liveReports
-                                            ReportExporter.exportToPdf(context, finalExport, officerName, officerBadgeId)
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(42.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PictureAsPdf,
-                                            contentDescription = "Ekspor PDF",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = if (isSandboxModeActive) "Ekspor PDF (Latihan)" else "Ekspor PDF",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    if (isManajerRole) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                requestAdminProtectedAction("Kelola Direktori Personil BPBD") {
+                                                    rosterList = officerAuthManager.getOfficerRoster()
+                                                    showRosterDialog = true
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF93C5FD)),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E3A8A)),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 38.dp)
+                                                .testTag("btn_rbac_kelola_personil")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Badge,
+                                                contentDescription = "Kelola Personil BPBD",
+                                                tint = Color(0xFF60A5FA),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Kelola Personil",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
 
-                                    // CSV Export Button (Tier 1 & Tier 2, atau Mode Latihan)
-                                    Button(
-                                        onClick = {
-                                            ReportExporter.exportToCsv(context, liveReports, officerName, officerBadgeId)
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(42.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.TableChart,
-                                            contentDescription = "Ekspor CSV",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = if (isSandboxModeActive) "Ekspor CSV (Latihan)" else "Ekspor CSV (Excel)",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    if (canAccessSystemSettings) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                requestAdminProtectedAction("Pengaturan Sistem & Keamanan Perangkat") {
+                                                    dashboardSubTab = 3
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF7DD3FC)),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF0C4A6E)),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 38.dp)
+                                                .testTag("btn_rbac_pengaturan_sistem")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Settings,
+                                                contentDescription = "Pengaturan Sistem",
+                                                tint = Color(0xFF38BDF8),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Pengaturan Sistem",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
-
-                            // BARIS 4: Mode Latihan Petugas (Sandbox Simulasi Terisolasi) — Full Width Presisi Sejajar Kiri-Kanan
-                            Button(
-                                onClick = { showSandboxPanel = !showSandboxPanel },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSandboxModeActive) Color(0xFFD97706) else Color(0xFF334155)
-                                ),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isSandboxModeActive) Color(0xFFFBBF24) else Color(0xFF475569)
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(42.dp)
-                                    .testTag("btn_toggle_sandbox_panel")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Shield,
-                                    contentDescription = "Mode Latihan Sandbox",
-                                    tint = if (isSandboxModeActive) Color.White else Color(0xFF94A3B8),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isSandboxModeActive) "Mode Latihan (Sandbox): AKTIF" else "Mode Latihan (Sandbox Simulasi)",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onLoginClick,
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Badge,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "Verifikasi PIN Petugas", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -1609,7 +1853,8 @@ fun OfficerDashboardConsoleView(
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFE2E8F0), RoundedCornerShape(12.dp))
+                    .background(Color(0xFF14181F), RoundedCornerShape(12.dp))
+                    .border(1.dp, Color(0xFF2D3748), RoundedCornerShape(12.dp))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1619,7 +1864,12 @@ fun OfficerDashboardConsoleView(
                     val isSel = dashboardSubTab == idx
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) Color.White else Color.Transparent,
+                        color = if (isSel) Color(0xFF1E293B) else Color.Transparent,
+                        border = if (isSel) {
+                            androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.65f))
+                        } else {
+                            null
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .clickable {
@@ -1639,7 +1889,7 @@ fun OfficerDashboardConsoleView(
                             text = label,
                             fontSize = 11.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) Color(0xFF0F172A) else Color(0xFF64748B),
+                            color = if (isSel) Color(0xFF4ADE80) else Color(0xFF94A3B8),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1662,8 +1912,8 @@ fun OfficerDashboardConsoleView(
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF14181F)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(680.dp)
@@ -1808,72 +2058,6 @@ fun OfficerDashboardConsoleView(
             }
         }
 
-        // 4. REAL-TIME KPI CARDS
-        item {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Metrik Triage & Validasi Laporan",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E293B),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "$totalCount Total Aduan",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF64748B),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    KpiMetricCard(
-                        title = "Diproses",
-                        count = pendingCount,
-                        badgeColor = Color(0xFFD97706),
-                        bgColor = Color(0xFFFFFBEB),
-                        borderColor = Color(0xFFFDE68A),
-                        subtitle = "Butuh Validasi",
-                        modifier = Modifier.weight(1f).wrapContentHeight()
-                    )
-                    KpiMetricCard(
-                        title = "Divalidasi",
-                        count = validatedCount,
-                        badgeColor = Color(0xFF16A34A),
-                        bgColor = Color(0xFFF0FDF4),
-                        borderColor = Color(0xFFBBF7D0),
-                        subtitle = "Tim TRC Meluncur",
-                        modifier = Modifier.weight(1f).wrapContentHeight()
-                    )
-                    KpiMetricCard(
-                        title = "Selesai",
-                        count = resolvedCount,
-                        badgeColor = Color(0xFF2563EB),
-                        bgColor = Color(0xFFEFF6FF),
-                        borderColor = Color(0xFFBFDBFE),
-                        subtitle = "Tuntas / Arsip",
-                        modifier = Modifier.weight(1f).wrapContentHeight()
-                    )
-                }
-            }
-        }
-
         // 5. AUTO-PIN MINI-MAP CARD FOR INSPECTING INCIDENTS
         if (pinnedReportForMap != null) {
             val rep = pinnedReportForMap!!
@@ -2013,12 +2197,12 @@ fun OfficerDashboardConsoleView(
             }
         }
 
-        // 6. SEARCH & MULTI-CATEGORY FILTERS
+        // 6. SEARCH & MULTI-CATEGORY FILTERS (Tactical Dark HUD)
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF14181F)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -2032,12 +2216,12 @@ fun OfficerDashboardConsoleView(
                             .heightIn(min = 48.dp)
                             .formScrollPadding()
                             .testTag("officer_search_input"),
-                        placeholder = { Text("Cari ID, jenis bencana, desa, atau pelapor...", fontSize = 11.sp) },
+                        placeholder = { Text("Cari ID, jenis bencana, desa, atau pelapor...", fontSize = 11.sp, color = Color(0xFF64748B)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color(0xFF64748B),
+                                tint = Color(0xFF4ADE80),
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -2047,7 +2231,7 @@ fun OfficerDashboardConsoleView(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Hapus pencarian",
-                                        tint = Color(0xFF64748B),
+                                        tint = Color(0xFF94A3B8),
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -2058,13 +2242,13 @@ fun OfficerDashboardConsoleView(
                         keyboardActions = searchKeyboardActions,
                         shape = RoundedCornerShape(10.dp),
                         colors = TextFieldDefaults.colors(
-                            focusedTextColor = Color(0xFF0F172A),
-                            unfocusedTextColor = Color(0xFF0F172A),
-                            cursorColor = Color(0xFF15803D),
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedIndicatorColor = Color(0xFF15803D),
-                            unfocusedIndicatorColor = Color(0xFFCBD5E1)
+                            focusedTextColor = Color(0xFFF1F5F9),
+                            unfocusedTextColor = Color(0xFFF1F5F9),
+                            cursorColor = Color(0xFF4ADE80),
+                            focusedContainerColor = Color(0xFF1E1E1E),
+                            unfocusedContainerColor = Color(0xFF1E1E1E),
+                            focusedIndicatorColor = Color(0xFF4ADE80),
+                            unfocusedIndicatorColor = Color(0xFF334155)
                         )
                     )
 
@@ -2075,7 +2259,7 @@ fun OfficerDashboardConsoleView(
                         text = "Kategori Bencana:",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF475569)
+                        color = Color(0xFF94A3B8)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     LazyRow(
@@ -2086,10 +2270,10 @@ fun OfficerDashboardConsoleView(
                             val isSel = selectedCategoryFilter == cat
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = if (isSel) Color(0xFF0F172A) else Color.White,
+                                color = if (isSel) Color(0xFF14241B) else Color(0xFF1E1E1E),
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
-                                    if (isSel) Color(0xFF0F172A) else Color(0xFFCBD5E1)
+                                    if (isSel) Color(0xFF4ADE80) else Color(0xFF334155)
                                 ),
                                 modifier = Modifier.clickable { selectedCategoryFilter = cat }
                             ) {
@@ -2097,7 +2281,7 @@ fun OfficerDashboardConsoleView(
                                     text = cat,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSel) Color.White else Color(0xFF334155),
+                                    color = if (isSel) Color(0xFF4ADE80) else Color(0xFFCBD5E1),
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
@@ -2115,8 +2299,8 @@ fun OfficerDashboardConsoleView(
                         Box {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color.White,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                                color = Color(0xFF1E1E1E),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334155)),
                                 modifier = Modifier.clickable { isDistrictDropdownExpanded = !isDistrictDropdownExpanded }
                             ) {
                                 Row(
@@ -2126,7 +2310,7 @@ fun OfficerDashboardConsoleView(
                                     Icon(
                                         imageVector = Icons.Default.LocationOn,
                                         contentDescription = null,
-                                        tint = Color(0xFF15803D),
+                                        tint = Color(0xFF4ADE80),
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -2134,7 +2318,7 @@ fun OfficerDashboardConsoleView(
                                         text = selectedDistrictFilter,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF1E293B)
+                                        color = Color(0xFFE2E8F0)
                                     )
                                 }
                             }
@@ -2142,10 +2326,10 @@ fun OfficerDashboardConsoleView(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (onlyWithCasualties) Color(0xFFFEF2F2) else Color.White,
+                            color = if (onlyWithCasualties) Color(0xFF3B1219) else Color(0xFF1E1E1E),
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (onlyWithCasualties) Color(0xFFDC2626) else Color(0xFFCBD5E1)
+                                if (onlyWithCasualties) Color(0xFFFF5252) else Color(0xFF334155)
                             ),
                             modifier = Modifier.clickable { onlyWithCasualties = !onlyWithCasualties }
                         ) {
@@ -2156,7 +2340,7 @@ fun OfficerDashboardConsoleView(
                                 Icon(
                                     imageVector = Icons.Default.Warning,
                                     contentDescription = null,
-                                    tint = if (onlyWithCasualties) Color(0xFFDC2626) else Color(0xFF64748B),
+                                    tint = if (onlyWithCasualties) Color(0xFFFF5252) else Color(0xFF94A3B8),
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -2164,7 +2348,7 @@ fun OfficerDashboardConsoleView(
                                     text = "Ada Korban",
                                     fontSize = 11.sp,
                                     fontWeight = if (onlyWithCasualties) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (onlyWithCasualties) Color(0xFF991B1B) else Color(0xFF475569)
+                                    color = if (onlyWithCasualties) Color(0xFFFCA5A5) else Color(0xFFCBD5E1)
                                 )
                             }
                         }
@@ -2173,9 +2357,9 @@ fun OfficerDashboardConsoleView(
                     AnimatedVisibility(visible = isDistrictDropdownExpanded) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surface,
+                            color = Color(0xFF1E293B),
                             shadowElevation = 3.dp,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334155)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 6.dp)
@@ -2188,7 +2372,7 @@ fun OfficerDashboardConsoleView(
                             ) {
                                 districtOptions.forEach { dist ->
                                     DropdownMenuItem(
-                                        text = { Text(dist, fontSize = 11.sp) },
+                                        text = { Text(dist, fontSize = 11.sp, color = Color(0xFFE2E8F0)) },
                                         onClick = {
                                             selectedDistrictFilter = dist
                                             isDistrictDropdownExpanded = false
@@ -2213,7 +2397,7 @@ fun OfficerDashboardConsoleView(
                     text = if (dashboardSubTab == 1) "Daftar Arsip Laporan Selesai" else "Antrean Penanganan Bencana Aktif",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = Color(0xFFE2E8F0),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -2222,7 +2406,8 @@ fun OfficerDashboardConsoleView(
                 Text(
                     text = "${filteredReports.size} laporan",
                     fontSize = 11.sp,
-                    color = Color(0xFF64748B),
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    color = Color(0xFF4ADE80),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -2233,8 +2418,8 @@ fun OfficerDashboardConsoleView(
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF8FAFC),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    color = Color(0xFF14181F),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -2244,21 +2429,21 @@ fun OfficerDashboardConsoleView(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF16A34A),
+                            tint = Color(0xFF00E676),
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (dashboardSubTab == 1) "Belum Ada Laporan yang Diarsipkan" else "Tidak Ada Laporan Aktif",
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = Color(0xFF1E293B)
+                            color = Color(0xFFE2E8F0)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Semua laporan dalam kriteria ini telah ditangani atau periksa kata kunci pencarian.",
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B),
+                            color = Color(0xFF94A3B8),
                             textAlign = TextAlign.Center
                         )
                     }

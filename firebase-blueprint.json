@@ -353,6 +353,71 @@
         "guideVersion", "releaseTitle", "updatedAtLabel", "updatedBy", "updatedAt",
         "citizenSummary", "officerSummary", "citizenSteps", "officerSteps"
       ]
+    },
+    "IncidentCommand": {
+      "title": "IncidentCommand",
+      "description": "Incident Command System (ICS) command post, dynamic Incident Commander (IC) appointment by Regional Head policy, section officers from officers database, status board, and IC instruction timeline",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "incidentName": { "type": "string" },
+        "location": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["Siaga", "Tanggap Darurat", "Pemulihan"]
+        },
+        "icName": {
+          "type": "string",
+          "description": "Manual text field for Incident Commander name (can be external to BPBD: Bupati, TNI, Polri, Kalaksa)"
+        },
+        "icTitleAgency": {
+          "type": "string",
+          "description": "Position and agency of the Incident Commander (e.g., Kepala BPBD, Bupati, Kapolres, Dandim)"
+        },
+        "skNumber": {
+          "type": "string",
+          "description": "Nomor SK Penunjukan Incident Commander"
+        },
+        "skDate": {
+          "type": "string",
+          "description": "Tanggal SK Penunjukan Incident Commander (YYYY-MM-DD or DD/MM/YYYY)"
+        },
+        "sectionOperationsOfficer": {
+          "type": "string",
+          "description": "Seksi Operasi (TRC) officer selected from officers database"
+        },
+        "sectionPlanningOfficer": {
+          "type": "string",
+          "description": "Seksi Perencanaan (DALA) officer selected from officers database"
+        },
+        "sectionLogisticsOfficer": {
+          "type": "string",
+          "description": "Seksi Logistik officer selected from officers database"
+        },
+        "sectionAdminOfficer": {
+          "type": "string",
+          "description": "Seksi Administrasi officer selected from officers database"
+        },
+        "casualtiesSummary": { "type": "string" },
+        "volunteersSummary": { "type": "string" },
+        "logisticsSummary": { "type": "string" },
+        "icInstructions": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Timeline of instructions from the Incident Commander"
+        },
+        "updatedByName": { "type": "string" },
+        "updatedByNip": { "type": "string" },
+        "updatedByRole": { "type": "string" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": [
+        "id", "incidentName", "location", "status",
+        "icName", "icTitleAgency", "skNumber", "skDate",
+        "sectionOperationsOfficer", "sectionPlanningOfficer",
+        "sectionLogisticsOfficer", "sectionAdminOfficer",
+        "updatedByName", "updatedByRole", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -415,6 +480,10 @@
     "/app_settings/usage_guide": {
       "schema": "AppUsageGuide",
       "description": "Cloud-synced dynamic usage guide for Citizens and Officers"
+    },
+    "/incident_commands/{commandId}": {
+      "schema": "IncidentCommand",
+      "description": "Incident Command System (ICS) command structure, dynamic IC & SK appointment, section officers, status board, and IC instruction timeline"
     }
   }
 }

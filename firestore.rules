@@ -838,5 +838,98 @@ service cloud.firestore {
                     && isValidBpbdVolunteer(incoming());
       allow delete: if isSignedIn() && isValidId(volunteerId);
     }
+
+    // 15. Incident Command System (ICS / Insiden Komando)
+    // Dynamic Incident Commander (IC) appointment based on Kepala Daerah policy,
+    // 4 Section Officers (TRC, DALA, Logistik, Administrasi), Status Board & IC Instruction Timeline.
+    // RBAC: Only users with role Manajer or Pusdalops account holders can edit IC data (icName, icTitleAgency) and Nomor/Tanggal SK (skNumber, skDate).
+    function isAuthorizedIcEditorRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && (
+               role.matches('(?i).*manajer.*')
+               || role.matches('(?i).*pusdalops.*')
+             );
+    }
+
+    function isValidIncidentCommand(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+          && data.incidentName is string && data.incidentName.size() >= 1 && data.incidentName.size() <= 200
+          && data.location is string && data.location.size() >= 1 && data.location.size() <= 200
+          && data.status is string && data.status in ['Kondusif', 'Siaga', 'Tanggap Darurat', 'Pemulihan']
+          && data.icName is string && data.icName.size() >= 1 && data.icName.size() <= 150
+          && data.icTitleAgency is string && data.icTitleAgency.size() >= 1 && data.icTitleAgency.size() <= 150
+          && data.skNumber is string && data.skNumber.size() >= 1 && data.skNumber.size() <= 120
+          && data.skDate is string && data.skDate.size() >= 1 && data.skDate.size() <= 40
+          && data.sectionOperationsOfficer is string && data.sectionOperationsOfficer.size() <= 150
+          && data.sectionPlanningOfficer is string && data.sectionPlanningOfficer.size() <= 150
+          && data.sectionLogisticsOfficer is string && data.sectionLogisticsOfficer.size() <= 150
+          && data.sectionAdminOfficer is string && data.sectionAdminOfficer.size() <= 150
+          && (!('casualtiesSummary' in data) || (data.casualtiesSummary is string && data.casualtiesSummary.size() <= 400))
+          && (!('volunteersSummary' in data) || (data.volunteersSummary is string && data.volunteersSummary.size() <= 400))
+          && (!('logisticsSummary' in data) || (data.logisticsSummary is string && data.logisticsSummary.size() <= 400))
+          && (!('icInstructions' in data) || (data.icInstructions is list && data.icInstructions.size() <= 100))
+          && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 150
+          && (!('updatedByNip' in data) || (data.updatedByNip is string && data.updatedByNip.size() <= 64))
+          && data.updatedByRole is string && data.updatedByRole.size() >= 1 && data.updatedByRole.size() <= 80
+          && data.updatedAt is int;
+    }
+
+    match /incident_commands/{commandId} {
+      allow read: if true;
+      allow create: if isValidId(commandId)
+                    && incoming().id == commandId
+                    && incoming().keys().hasAll([
+                         'id', 'incidentName', 'location', 'status',
+                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
+                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
+                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
+                         'updatedByName', 'updatedByRole', 'updatedAt'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'id', 'incidentName', 'location', 'status',
+                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
+                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
+                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
+                         'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
+                         'icInstructions',
+                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
+                       ])
+                    && isValidIncidentCommand(incoming())
+                    && isAuthorizedIcEditorRole(incoming().updatedByRole);
+      allow update: if isValidId(commandId)
+                    && incoming().id == commandId
+                    && incoming().id == existing().id
+                    && incoming().keys().hasAll([
+                         'id', 'incidentName', 'location', 'status',
+                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
+                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
+                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
+                         'updatedByName', 'updatedByRole', 'updatedAt'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'id', 'incidentName', 'location', 'status',
+                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
+                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
+                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
+                         'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
+                         'icInstructions',
+                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
+                       ])
+                    && isValidIncidentCommand(incoming())
+                    && (
+                         // Full edit (including IC & Nomor SK) allowed ONLY for Manajer or Pusdalops account holders
+                         isAuthorizedIcEditorRole(incoming().updatedByRole)
+                         // Non-Manajer / Non-Pusdalops roles can only update operational sections/status/logs if IC & SK fields remain unchanged
+                         || (
+                              incoming().icName == existing().icName
+                              && incoming().icTitleAgency == existing().icTitleAgency
+                              && incoming().skNumber == existing().skNumber
+                              && incoming().skDate == existing().skDate
+                            )
+                       );
+      allow delete: if isSignedIn() && isValidId(commandId) && isAuthorizedIcEditorRole(existing().updatedByRole);
+    }
   }
 }

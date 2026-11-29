@@ -302,7 +302,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                 }
             }
 
-            // 4 TAB UTAMA SESUAI 4 FUNGSI TRC + SURAT PENUGASAN KALAKSA
+            // 5 TAB UTAMA: INSIDEN KOMANDO (ICS) + 4 FUNGSI TRC & SURAT PENUGASAN KALAKSA
             PrimaryScrollableTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color(0xFF090E17),
@@ -312,35 +312,50 @@ fun TrcCommandAndRapidAssessmentScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    modifier = Modifier.testTag("tab_trc_rapid_assessment"),
-                    text = { Text("1. Kaji Cepat (Rapid)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.testTag("tab_incident_command_system"),
+                    text = { Text("1. Insiden Komando (IC)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    modifier = Modifier.testTag("tab_trc_needs_logistics"),
-                    text = { Text("2. Dampak, DALA & Logistik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.testTag("tab_trc_rapid_assessment"),
+                    text = { Text("2. Kaji Cepat (Rapid)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    modifier = Modifier.testTag("tab_trc_posko_coordination"),
-                    text = { Text("3. Posko & Lintas Sektor", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.testTag("tab_trc_needs_logistics"),
+                    text = { Text("3. Dampak, DALA & Logistik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 )
                 Tab(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
+                    modifier = Modifier.testTag("tab_trc_posko_coordination"),
+                    text = { Text("4. Posko & Lintas Sektor", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                )
+                Tab(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
                     modifier = Modifier.testTag("tab_trc_personnel_spt"),
-                    text = { Text("4. Personil TRC & SPT (${allAsnRoster.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    text = { Text("5. Personil TRC & SPT (${allAsnRoster.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 )
             }
 
             when (selectedTab) {
-                0 -> TrcRapidAssessmentInputTab(
+                0 -> IncidentCommandSystemTab(
+                    assessment = assessment,
+                    activePoskoCount = poskoUnits.size,
+                    criticalStockCount = warehouseStocks.count { it.currentStock <= it.minThreshold },
+                    totalAsnCount = allAsnRoster.size,
+                    officerName = officerName,
+                    officerNip = officerNip,
+                    officerRole = officerRole
+                )
+                1 -> TrcRapidAssessmentInputTab(
                     assessment = assessment,
                     onUpdate = { trcRepo.updateAssessment(it) }
                 )
-                1 -> TrcNeedsDalaAndLogisticsTab(
+                2 -> TrcNeedsDalaAndLogisticsTab(
                     assessment = assessment,
                     matchingWarehouse = matchingWarehouse,
                     trcFollowUpRequests = trcFollowUpRequests,
@@ -355,7 +370,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                     onPullFromDala = { trcRepo.importFromExistingDalaDraft() },
                     onOpenDalaModule = onOpenDalaModule
                 )
-                2 -> TrcPoskoAndCoordinationTab(
+                3 -> TrcPoskoAndCoordinationTab(
                     assessment = assessment,
                     periodicLogs = periodicLogs,
                     onUpdate = { trcRepo.updateAssessment(it) },
@@ -366,7 +381,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                         trcRepo.syncToDalaAndPoskoLogistics(officerName, officerNip)
                     }
                 )
-                3 -> TrcPersonnelAssignmentTab(
+                4 -> TrcPersonnelAssignmentTab(
                     assessment = assessment,
                     allAsnRoster = allAsnRoster,
                     issuedOrders = assignmentOrders,
@@ -403,7 +418,16 @@ private fun TrcRapidAssessmentInputTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Banner Acuan Regulasi & Siaga Hidrometeorologi
+        // 0. Pedoman Resmi BNPB: Perbedaan Kaji Cepat (TRC) vs Kaji Mendalam / DaLA (Jitupasna)
+        item {
+            TrcVsDalaBnpbPolicyGuideCard(
+                activeMode = "TRC",
+                initiallyExpanded = false,
+                testTag = "card_trc_rapid_policy_guide"
+            )
+        }
+
+        // Banner Acuan Regulasi, Sifat Data Estimasi Awal & Metode Kaji Cepat TRC
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -416,17 +440,19 @@ private fun TrcRapidAssessmentInputTab(
                         Icon(Icons.Default.Security, contentDescription = null, tint = CmdCyan, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "PROTAP TRC — PERKA BNPB NOMOR 9 TAHUN 2008",
-                            fontSize = 11.sp,
+                            text = "PROTAP TRC — PERKA BNPB NOMOR 9 TAHUN 2008 (FASE 1x24 JAM TANGGAP DARURAT)",
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = CmdCyan
                         )
                     }
                     Text(
-                        text = "Siaga Darurat Hidrometeorologi (Banjir, Tanah Longsor, Pohon Tumbang): Catat kaji cepat cakupan lokasi, korban, kerusakan fisik, gangguan layanan umum/pemerintahan & sumber daya tersedia.",
-                        fontSize = 11.sp,
+                        text = "• Sifat & Akurasi Data: SEMENTARA (ESTIMASI AWAL) & DINAMIS — angka korban atau kerusakan masih dapat berubah seiring penyisiran lapangan sebelum diverifikasi final melalui Kaji Mendalam / DaLA.\n" +
+                            "• Tujuan Utama: Menentukan penetapan status darurat, penyelamatan nyawa, evakuasi & distribusi logistik mendesak.\n" +
+                            "• Metode & Pelaksana: Pengamatan visual cepat, wawancara singkat, atau pantauan drone oleh personel TRC BPBD.",
+                        fontSize = 10.5.sp,
                         color = Color(0xFFCBD5E1),
-                        lineHeight = 15.sp
+                        lineHeight = 14.5.sp
                     )
                 }
             }
