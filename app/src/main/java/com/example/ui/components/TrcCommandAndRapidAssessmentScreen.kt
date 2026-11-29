@@ -1,0 +1,1445 @@
+package com.example.ui.components
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.local.MukomukoVolunteerPoskoCatalog
+import com.example.data.local.OfficerAuthManager
+import com.example.data.repository.PoskoLogisticCommodity
+import com.example.data.repository.PoskoLogisticsRepository
+import com.example.data.repository.TrcLogisticsFollowUpRequest
+import com.example.data.repository.TrcPeriodicUpdateLog
+import com.example.data.repository.TrcRapidAssessmentRepository
+import com.example.data.repository.TrcRapidAssessmentState
+import com.example.data.repository.TrcStandards
+import com.example.model.UrgentNeedCategory
+import com.example.model.UrgentNeedStatus
+
+private val CmdNavy = Color(0xFF0F172A)
+private val CmdCard = Color(0xFF1E293B)
+private val CmdBorder = Color(0xFF334155)
+private val CmdCyan = Color(0xFF38BDF8)
+private val CmdAmber = Color(0xFFFBBF24)
+private val CmdOrange = Color(0xFFEA580C)
+private val CmdGreen = Color(0xFF16A34A)
+private val CmdRed = Color(0xFFDC2626)
+
+/**
+ * Modul Sistem Informasi Insiden Komando, Kaji Cepat (Rapid Assessment) & Penugasan Personil TRC BPBD
+ * Kabupaten Mukomuko — mengacu pada Peraturan Kepala BNPB Nomor 9 Tahun 2008 tentang Prosedur Tetap TRC.
+ *
+ * Tersinkron langsung 2-arah dengan:
+ * 1. Form Pasca Bencana / DALA (`bpbd_dala_autosave_prefs`)
+ * 2. Modul Manajemen Posko & Gudang Logistik (`PoskoLogisticsRepository`)
+ * 3. Direktori Kontak Seluruh ASN BPBD & Otorisasi Kalaksa (`DocumentSettingsRepository`)
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TrcCommandAndRapidAssessmentScreen(
+    officerName: String,
+    officerNip: String,
+    officerRole: String,
+    onOpenDalaModule: () -> Unit = {},
+    onOpenPoskoLogisticsModule: () -> Unit = {},
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val isOfficerSessionActive = OfficerAuthManager(context).isOfficerLoggedIn()
+    if (!isOfficerSessionActive) {
+        InternalModuleLockedScreen(
+            moduleTitle = "Komando TRC & Kaji Cepat",
+            testTag = "trc_screen_locked",
+            onClose = onClose
+        )
+        return
+    }
+    BackHandler { onClose() }
+
+    val trcRepo = remember(context) { TrcRapidAssessmentRepository.getInstance(context) }
+    val poskoRepo = remember(context) { PoskoLogisticsRepository.getInstance(context) }
+
+    val assessment by trcRepo.assessment.collectAsStateWithLifecycle()
+    val periodicLogs by trcRepo.periodicLogs.collectAsStateWithLifecycle()
+    val assignmentOrders by trcRepo.assignmentOrders.collectAsStateWithLifecycle()
+    val warehouseStocks by poskoRepo.logisticStocks.collectAsStateWithLifecycle()
+    val poskoUnits by poskoRepo.poskoUnits.collectAsStateWithLifecycle()
+    val trcFollowUpRequests by poskoRepo.trcFollowUpRequests.collectAsStateWithLifecycle()
+
+    val allAsnRoster = remember(context) { trcRepo.loadAllAsnTrcRoster() }
+    val matchingWarehouse = remember(assessment.urgentNeeds, warehouseStocks) {
+        trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
+    }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val adaptiveInsets = rememberAdaptiveSystemBarInsets()
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = CmdNavy,
+        bottomBar = {
+            Surface(color = CmdNavy) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(adaptiveInsets.effectiveBottomInset)
+                )
+            }
+        },
+        topBar = {
+            TopAppBar(
+                windowInsets = WindowInsets(top = adaptiveInsets.topBarInset),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFF090E17),
+                    titleContentColor = Color.White
+                ),
+                navigationIcon = {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("btn_close_trc_command")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali ke Konsol Pusdalops",
+                            tint = Color.White
+                        )
+                    }
+                },
+                title = {
+                    Column {
+                        Text(
+                            text = "KOMANDO TRC & KAJI CEPAT",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Perka BNPB No. 9/2008 • ${assessment.alertLevel}",
+                            fontSize = 11.sp,
+                            color = CmdAmber,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                actions = {
+                    Button(
+                        onClick = {
+                            val res = trcRepo.syncToDalaAndPoskoLogistics(
+                                officerName = officerName,
+                                officerNip = officerNip
+                            )
+                            res.onSuccess { sync ->
+                                Toast.makeText(
+                                    context,
+                                    "Tersinkron ke Form DALA & ${sync.syncedPoskoCount} Posko/Logistik!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Sinkronisasi gagal", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CmdOrange),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .heightIn(min = 38.dp)
+                            .testTag("btn_trc_sync_all_top")
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Sinkron DALA",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // RINGKASAN KOMANDO INSIDEN & STATUS SIAGA HIDROMETEOROLOGI
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CmdCard,
+                    border = BorderStroke(1.dp, CmdOrange.copy(alpha = 0.65f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text("KAJI CEPAT INSIDEN", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+                        Text(
+                            text = "${assessment.totalEvacuees} Pengungsi • ${assessment.totalHousesDamaged} Rmh",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Kec. ${assessment.district} • Rentan: ${assessment.totalVulnerable}",
+                            fontSize = 10.sp,
+                            color = Color(0xFF94A3B8),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CmdCard,
+                    border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.65f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text("PERSONIL & POSKO", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = CmdCyan)
+                        Text(
+                            text = "${allAsnRoster.size} ASN • ${poskoUnits.size} Posko",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (assessment.lastSyncedDalaAt.isNotBlank()) "DALA: Tersinkron" else "Belum disinkronkan",
+                            fontSize = 10.sp,
+                            color = if (assessment.lastSyncedDalaAt.isNotBlank()) Color(0xFF86EFAC) else CmdAmber,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // 4 TAB UTAMA SESUAI 4 FUNGSI TRC + SURAT PENUGASAN KALAKSA
+            PrimaryScrollableTabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = Color(0xFF090E17),
+                contentColor = CmdAmber,
+                edgePadding = 12.dp
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    modifier = Modifier.testTag("tab_trc_rapid_assessment"),
+                    text = { Text("1. Kaji Cepat (Rapid)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    modifier = Modifier.testTag("tab_trc_needs_logistics"),
+                    text = { Text("2. Dampak, DALA & Logistik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    modifier = Modifier.testTag("tab_trc_posko_coordination"),
+                    text = { Text("3. Posko & Lintas Sektor", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    modifier = Modifier.testTag("tab_trc_personnel_spt"),
+                    text = { Text("4. Personil TRC & SPT (${allAsnRoster.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                )
+            }
+
+            when (selectedTab) {
+                0 -> TrcRapidAssessmentInputTab(
+                    assessment = assessment,
+                    onUpdate = { trcRepo.updateAssessment(it) }
+                )
+                1 -> TrcNeedsDalaAndLogisticsTab(
+                    assessment = assessment,
+                    matchingWarehouse = matchingWarehouse,
+                    trcFollowUpRequests = trcFollowUpRequests,
+                    onAddNeed = { cat, qty, unit, status, notes ->
+                        trcRepo.addUrgentNeed(cat, qty, unit, status, notes)
+                    },
+                    onToggleNeed = { trcRepo.toggleUrgentNeedStatus(it) },
+                    onRemoveNeed = { trcRepo.removeUrgentNeed(it) },
+                    onSyncToDalaAndPosko = {
+                        trcRepo.syncToDalaAndPoskoLogistics(officerName, officerNip)
+                    },
+                    onPullFromDala = { trcRepo.importFromExistingDalaDraft() },
+                    onOpenDalaModule = onOpenDalaModule
+                )
+                2 -> TrcPoskoAndCoordinationTab(
+                    assessment = assessment,
+                    periodicLogs = periodicLogs,
+                    onUpdate = { trcRepo.updateAssessment(it) },
+                    onAddPeriodicLog = { summary ->
+                        trcRepo.addPeriodicReportLog(summary, officerName)
+                    },
+                    onSyncPoskoNow = {
+                        trcRepo.syncToDalaAndPoskoLogistics(officerName, officerNip)
+                    }
+                )
+                3 -> TrcPersonnelAssignmentTab(
+                    assessment = assessment,
+                    allAsnRoster = allAsnRoster,
+                    issuedOrders = assignmentOrders,
+                    officerName = officerName,
+                    officerRole = officerRole,
+                    onOrderIssued = { order ->
+                        trcRepo.issueAssignmentOrderAuthorized(officerRole, order)
+                    }
+                )
+            }
+        }
+    }
+}
+
+// =================================================================================================
+// TAB 1: KAJI CEPAT (RAPID ASSESSMENT — LOKASI, KORBAN, KERUSAKAN, GANGGUAN LAYANAN, SUMBER DAYA)
+// =================================================================================================
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TrcRapidAssessmentInputTab(
+    assessment: TrcRapidAssessmentState,
+    onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit
+) {
+    var hazardExpanded by remember { mutableStateOf(false) }
+    var districtExpanded by remember { mutableStateOf(false) }
+    var accessExpanded by remember { mutableStateOf(false) }
+
+    val districts = remember { MukomukoVolunteerPoskoCatalog.POSKO_LIST.map { it.districtName } }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("list_trc_rapid_assessment"),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Banner Acuan Regulasi & Siaga Hidrometeorologi
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0C1A2E)),
+                border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Security, contentDescription = null, tint = CmdCyan, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "PROTAP TRC — PERKA BNPB NOMOR 9 TAHUN 2008",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CmdCyan
+                        )
+                    }
+                    Text(
+                        text = "Siaga Darurat Hidrometeorologi (Banjir, Tanah Longsor, Pohon Tumbang): Catat kaji cepat cakupan lokasi, korban, kerusakan fisik, gangguan layanan umum/pemerintahan & sumber daya tersedia.",
+                        fontSize = 11.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+
+        // 1. Identitas Kejadian, Status Siaga & Cakupan Lokasi
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("1. IDENTITAS INSIDEN & CAKUPAN LOKASI", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+
+                    // Status Siaga Darurat Chips
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TrcStandards.ALERT_STATUSES.forEach { st ->
+                            val selected = assessment.alertLevel == st
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onUpdate { it.copy(alertLevel = st) } },
+                                label = { Text(st, fontSize = 10.5.sp, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = CmdNavy,
+                                    labelColor = Color(0xFFCBD5E1),
+                                    selectedContainerColor = if (st.contains("TANGGAP")) CmdRed else CmdOrange,
+                                    selectedLabelColor = Color.White
+                                ),
+                                modifier = Modifier.heightIn(min = 40.dp)
+                            )
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(expanded = hazardExpanded, onExpandedChange = { hazardExpanded = !hazardExpanded }) {
+                        OutlinedTextField(
+                            value = assessment.disasterType,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Jenis Bencana / Ancaman Hidrometeorologi") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = hazardExpanded) },
+                            colors = trcInputColors(),
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(expanded = hazardExpanded, onDismissRequest = { hazardExpanded = false }) {
+                            TrcStandards.HYDROMETEORO_HAZARDS.forEach { hz ->
+                                DropdownMenuItem(
+                                    text = { Text(hz) },
+                                    onClick = {
+                                        onUpdate { it.copy(disasterType = hz) }
+                                        hazardExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(expanded = districtExpanded, onExpandedChange = { districtExpanded = !districtExpanded }) {
+                        OutlinedTextField(
+                            value = assessment.district,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Wilayah Kecamatan (15 Kec. Mukomuko)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = districtExpanded) },
+                            colors = trcInputColors(),
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(expanded = districtExpanded, onDismissRequest = { districtExpanded = false }) {
+                            districts.forEach { dist ->
+                                DropdownMenuItem(
+                                    text = { Text("Kec. $dist") },
+                                    onClick = {
+                                        onUpdate { it.copy(district = dist) }
+                                        districtExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = assessment.villageLocation,
+                        onValueChange = { v -> onUpdate { it.copy(villageLocation = v) } },
+                        label = { Text("Desa / Kelurahan / Titik Dampak") },
+                        singleLine = true,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_village")
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = assessment.coordinates,
+                            onValueChange = { v -> onUpdate { it.copy(coordinates = v) } },
+                            label = { Text("Koordinat GPS") },
+                            singleLine = true,
+                            colors = trcInputColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = assessment.weatherCondition,
+                            onValueChange = { v -> onUpdate { it.copy(weatherCondition = v) } },
+                            label = { Text("Cuaca Lapangan") },
+                            singleLine = true,
+                            colors = trcInputColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ExposedDropdownMenuBox(expanded = accessExpanded, onExpandedChange = { accessExpanded = !accessExpanded }) {
+                        OutlinedTextField(
+                            value = assessment.accessStatus,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Kondisi Akses Menuju Lokasi") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = accessExpanded) },
+                            colors = trcInputColors(),
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(expanded = accessExpanded, onDismissRequest = { accessExpanded = false }) {
+                            TrcStandards.ACCESS_CONDITIONS.forEach { acc ->
+                                DropdownMenuItem(
+                                    text = { Text(acc) },
+                                    onClick = {
+                                        onUpdate { it.copy(accessStatus = acc) }
+                                        accessExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Korban Jiwa, Pengungsi & Kelompok Rentan (Sinkron 1:1 ke DALA & Posko)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("2. KORBAN, PENGUNGSI & KELOMPOK RENTAN", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrcNumberField("Meninggal", assessment.dead, Modifier.weight(1f)) { n -> onUpdate { it.copy(dead = n) } }
+                        TrcNumberField("Hilang", assessment.missing, Modifier.weight(1f)) { n -> onUpdate { it.copy(missing = n) } }
+                        TrcNumberField("Luka Berat", assessment.heavyInjured, Modifier.weight(1f)) { n -> onUpdate { it.copy(heavyInjured = n) } }
+                        TrcNumberField("Luka Ringan", assessment.lightInjured, Modifier.weight(1f)) { n -> onUpdate { it.copy(lightInjured = n) } }
+                    }
+                    TrcNumberField("Total Pengungsi (Jiwa)", assessment.totalEvacuees, Modifier.fillMaxWidth().testTag("input_trc_evacuees")) { n ->
+                        onUpdate { it.copy(totalEvacuees = n) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrcNumberField("Lansia", assessment.lansia, Modifier.weight(1f)) { n -> onUpdate { it.copy(lansia = n) } }
+                        TrcNumberField("Bumil", assessment.ibuHamil, Modifier.weight(1f)) { n -> onUpdate { it.copy(ibuHamil = n) } }
+                        TrcNumberField("Balita", assessment.balita, Modifier.weight(1f)) { n -> onUpdate { it.copy(balita = n) } }
+                        TrcNumberField("Disabilitas", assessment.disabilitas, Modifier.weight(1f)) { n -> onUpdate { it.copy(disabilitas = n) } }
+                    }
+                    if (assessment.totalEvacuees > 0 && assessment.totalVulnerable > assessment.totalEvacuees) {
+                        Text(
+                            text = "PERINGATAN: Total Kelompok Rentan (${assessment.totalVulnerable}) melebihi Total Pengungsi (${assessment.totalEvacuees}).",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFCA5A5)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Kerusakan Fisik, Gangguan Layanan Umum & Sumber Daya Tersedia
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("3. KERUSAKAN FISIK & GANGGUAN LAYANAN UMUM", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrcNumberField("Rmh RB", assessment.houseHeavy, Modifier.weight(1f)) { n -> onUpdate { it.copy(houseHeavy = n) } }
+                        TrcNumberField("Rmh RS", assessment.houseModerate, Modifier.weight(1f)) { n -> onUpdate { it.copy(houseModerate = n) } }
+                        TrcNumberField("Rmh RR", assessment.houseLight, Modifier.weight(1f)) { n -> onUpdate { it.copy(houseLight = n) } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrcNumberField("Sekolah", assessment.schoolUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(schoolUnits = n) } }
+                        TrcNumberField("Faskes", assessment.puskesmasUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(puskesmasUnits = n) } }
+                        TrcNumberField("Kantor", assessment.officeUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(officeUnits = n) } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrcNumberField("Jalan (m)", assessment.roadMeters, Modifier.weight(1f)) { n -> onUpdate { it.copy(roadMeters = n) } }
+                        TrcNumberField("Jembatan", assessment.bridgeUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(bridgeUnits = n) } }
+                        TrcNumberField("Irigasi (m)", assessment.irrigationMeters, Modifier.weight(1f)) { n -> onUpdate { it.copy(irrigationMeters = n) } }
+                    }
+
+                    Text(
+                        text = "Gangguan Layanan Umum & Pemerintahan (Ketuk yang terdampak):",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CmdCyan
+                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TrcStandards.PUBLIC_SERVICES_LIST.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { srv ->
+                                    val active = srv in assessment.disruptedServices
+                                    Surface(
+                                        onClick = {
+                                            val next = if (active) {
+                                                assessment.disruptedServices - srv
+                                            } else {
+                                                assessment.disruptedServices + srv
+                                            }
+                                            onUpdate { it.copy(disruptedServices = next) }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) Color(0xFF7F1D1D) else CmdNavy,
+                                        border = BorderStroke(
+                                            width = if (active) 1.5.dp else 1.dp,
+                                            color = if (active) Color(0xFFF87171) else CmdBorder
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (active) Icons.Default.Warning else Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = if (active) Color(0xFFFCA5A5) else Color(0xFF64748B),
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = srv,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                color = if (active) Color.White else Color(0xFFCBD5E1),
+                                                lineHeight = 13.5.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rowItems.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = assessment.availableResources,
+                        onValueChange = { v -> onUpdate { it.copy(availableResources = v) } },
+                        label = { Text("Sumber Daya & Peralatan Tersedia di Lokasi") },
+                        minLines = 2,
+                        maxLines = 4,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = assessment.fieldFindingsNarrative,
+                        onValueChange = { v -> onUpdate { it.copy(fieldFindingsNarrative = v) } },
+                        label = { Text("Ringkasan Temuan Kaji Cepat Lapangan (Terbawa ke DALA)") },
+                        minLines = 2,
+                        maxLines = 5,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(36.dp)) }
+    }
+}
+
+// =================================================================================================
+// TAB 2: PENILAIAN DAMPAK & KEBUTUHAN + SINKRONISASI FORM DALA & GUDANG LOGISTIK POSKO
+// =================================================================================================
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TrcNeedsDalaAndLogisticsTab(
+    assessment: TrcRapidAssessmentState,
+    matchingWarehouse: List<PoskoLogisticCommodity>,
+    trcFollowUpRequests: List<TrcLogisticsFollowUpRequest>,
+    onAddNeed: (UrgentNeedCategory, Int, String, UrgentNeedStatus, String) -> Unit,
+    onToggleNeed: (String) -> Unit,
+    onRemoveNeed: (String) -> Unit,
+    onSyncToDalaAndPosko: () -> Result<com.example.data.repository.TrcFullSyncResult>,
+    onPullFromDala: () -> Boolean,
+    onOpenDalaModule: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedCat by remember { mutableStateOf(UrgentNeedCategory.LOGISTIK) }
+    var catExpanded by remember { mutableStateOf(false) }
+    var qtyText by remember { mutableStateOf("20") }
+    var unitText by remember { mutableStateOf("Paket") }
+    var notesText by remember { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("list_trc_needs_logistics"),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Kartu Sinkronisasi Penuh TRC <-> Form DALA & Manajemen Posko/Logistik
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0C1A2E)),
+                border = BorderStroke(1.2.dp, CmdGreen.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Assessment, contentDescription = null, tint = Color(0xFF86EFAC), modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "SINKRONISASI TERPADU: TRC ↔ FORM DALA & POSKO LOGISTIK",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF86EFAC)
+                        )
+                    }
+                    Text(
+                        text = if (assessment.lastSyncedDalaAt.isNotBlank()) {
+                            "Sinkronisasi terakhir: ${assessment.lastSyncedDalaAt}. Seluruh korban, kerusakan, posko & kebutuhan TRC otomatis mengisi Form DALA serta Manajemen Posko."
+                        } else {
+                            "Kirim temuan Kaji Cepat TRC langsung ke Form DALA (Standar BNPB) dan aktifkan Posko/Logistik secara serentak tanpa input ganda."
+                        },
+                        fontSize = 11.sp,
+                        color = Color(0xFFCBD5E1)
+                    )
+
+                    Button(
+                        onClick = {
+                            val res = onSyncToDalaAndPosko()
+                            res.onSuccess { sync ->
+                                Toast.makeText(
+                                    context,
+                                    "Berhasil! Form DALA & ${sync.syncedPoskoCount} Posko/Logistik tersinkron (${sync.syncedAtWib}).",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Sinkronisasi gagal", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CmdGreen),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_trc_sync_dala_posko")
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("KIRIM & SINKRON KE FORM DALA + POSKO LOGISTIK", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val ok = onPullFromDala()
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "Data draft Form DALA berhasil ditarik ke TRC!" else "Belum ada draft DALA tersimpan.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            border = BorderStroke(1.dp, CmdCyan),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                        ) {
+                            Text("Tarik dari DALA", fontSize = 11.sp, color = CmdCyan, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenDalaModule,
+                            border = BorderStroke(1.dp, CmdOrange),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                        ) {
+                            Text("Buka Form DALA", fontSize = 11.sp, color = CmdAmber, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Input Penilaian Kebutuhan Mendesak (Needs Assessment)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("PENILAIAN KEBUTUHAN MENDESAK (NEEDS ASSESSMENT)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+
+                    ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = !catExpanded }) {
+                        OutlinedTextField(
+                            value = selectedCat.label,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Kategori Kebutuhan") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                            colors = trcInputColors(),
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                            UrgentNeedCategory.entries.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text(cat.label) },
+                                    onClick = {
+                                        selectedCat = cat
+                                        unitText = cat.defaultUnit
+                                        catExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = qtyText,
+                            onValueChange = { qtyText = it.filter { c -> c.isDigit() } },
+                            label = { Text("Jumlah") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            colors = trcInputColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = unitText,
+                            onValueChange = { unitText = it },
+                            label = { Text("Satuan") },
+                            singleLine = true,
+                            colors = trcInputColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        label = { Text("Rincian Kebutuhan Lapangan") },
+                        placeholder = { Text("Misal: Selimut & tenda keluarga untuk 40 KK") },
+                        singleLine = true,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Button(
+                        onClick = {
+                            onAddNeed(
+                                selectedCat,
+                                qtyText.toIntOrNull() ?: 1,
+                                unitText,
+                                UrgentNeedStatus.MENDESAK,
+                                notesText
+                            )
+                            notesText = ""
+                            Toast.makeText(context, "Kebutuhan mendesak TRC ditambahkan!", Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CmdOrange),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("TAMBAH KEBUTUHAN MENDESAK TRC", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+
+        // Daftar Kebutuhan Mendesak Aktif
+        items(assessment.urgentNeeds, key = { it.id }) { need ->
+            val isUrgent = need.status == UrgentNeedStatus.MENDESAK
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, if (isUrgent) CmdRed.copy(alpha = 0.7f) else CmdGreen.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${need.category.label} • ${need.quantity} ${need.unit}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        if (need.notes.isNotBlank()) {
+                            Text(need.notes, fontSize = 11.sp, color = Color(0xFFCBD5E1))
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = { onToggleNeed(need.id) },
+                            border = BorderStroke(1.dp, if (isUrgent) CmdRed else CmdGreen),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 38.dp)
+                        ) {
+                            Text(
+                                text = need.status.label,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isUrgent) Color(0xFFFCA5A5) else Color(0xFF86EFAC)
+                            )
+                        }
+                        IconButton(onClick = { onRemoveNeed(need.id) }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Rekomendasi TRC & Monitoring Status Tindak Lanjut Logistik (Mutlak Otoritas Petugas Logistik/Gudang)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.2.dp, CmdCyan.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth().testTag("card_trc_warehouse_sync")
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Inventory2,
+                                contentDescription = null,
+                                tint = CmdCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "REKOMENDASI & MONITORING STATUS LOGISTIK",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CmdCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFF422006),
+                            border = BorderStroke(1.dp, CmdAmber.copy(alpha = 0.8f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = CmdAmber,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "OTORITAS GUDANG",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = CmdAmber,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF0C1A2E),
+                        border = BorderStroke(1.dp, CmdAmber.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Pemisahan Kewenangan: Pengeluaran stok, droping barang & penerbitan Surat Jalan mutlak otoritas Petugas Logistik/Gudang. TRC tidak dapat mengakses/mengeluarkan stok gudang dan hanya mengirimkan rekomendasi kebutuhan serta memantau status tindak lanjut.",
+                            fontSize = 10.5.sp,
+                            color = Color(0xFFFDE68A),
+                            lineHeight = 14.5.sp,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+
+                    // Status Antrean Rekomendasi TRC di Gudang Logistik
+                    if (trcFollowUpRequests.isNotEmpty()) {
+                        Text(
+                            text = "Status Tindak Lanjut Rekomendasi TRC (${trcFollowUpRequests.size} Permintaan):",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        trcFollowUpRequests.forEach { req ->
+                            val isFulfilled = !req.isPending
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = CmdNavy,
+                                border = BorderStroke(1.dp, if (isFulfilled) CmdGreen else CmdAmber.copy(alpha = 0.7f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${req.itemName} • ${req.requestedQuantity} ${req.unit}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = "Tujuan: ${req.poskoName} (Kec. ${req.district})",
+                                            fontSize = 10.5.sp,
+                                            color = Color(0xFFCBD5E1)
+                                        )
+                                        if (req.fulfilledRefDocNo.isNotBlank()) {
+                                            Text(
+                                                text = "Surat Jalan Gudang: ${req.fulfilledRefDocNo} (${req.fulfilledAtIso})",
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF86EFAC),
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (isFulfilled) Color(0xFF052E16) else Color(0xFF451A03),
+                                        border = BorderStroke(1.dp, if (isFulfilled) CmdGreen else CmdAmber)
+                                    ) {
+                                        Text(
+                                            text = if (isFulfilled) "SUDAH DIDROPING" else "MENUNGGU GUDANG",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (isFulfilled) Color(0xFF86EFAC) else CmdAmber,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Monitoring Ketersediaan Stok Gudang (Mode Pantau TRC — Read-Only):",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CmdCyan
+                    )
+
+                    matchingWarehouse.forEach { item ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = CmdNavy,
+                            border = BorderStroke(1.dp, if (item.isCritical) CmdRed else CmdBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.name,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Stok Gudang: ${item.currentStock} ${item.unit} • ${item.rackBinLocation} • ${item.stockHealthLabel}",
+                                        fontSize = 10.5.sp,
+                                        color = if (item.isCritical) Color(0xFFFCA5A5) else CmdCyan
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (item.isCritical) Color(0xFF450A0A) else Color(0xFF0F172A),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (item.isCritical) CmdRed else CmdCyan.copy(alpha = 0.6f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (item.isCritical) "STOK KRITIS" else "TERPANTAU",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (item.isCritical) Color(0xFFFCA5A5) else CmdCyan,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(36.dp)) }
+    }
+}
+
+// =================================================================================================
+// TAB 3: AKTIVASI POSKO, KOORDINASI LINTAS SEKTOR, PENANGANAN AWAL & LAPORAN BERKALA PIMPINAN
+// =================================================================================================
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TrcPoskoAndCoordinationTab(
+    assessment: TrcRapidAssessmentState,
+    periodicLogs: List<TrcPeriodicUpdateLog>,
+    onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit,
+    onAddPeriodicLog: (String) -> Result<TrcPeriodicUpdateLog>,
+    onSyncPoskoNow: () -> Result<com.example.data.repository.TrcFullSyncResult>
+) {
+    val context = LocalContext.current
+    var periodicInput by rememberSaveable { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("list_trc_posko_coordination"),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Aktivasi Posko Lapangan & Sinkronisasi
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdOrange.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("1. AKTIVASI POSKO LAPANGAN TRC", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+                        Switch(
+                            checked = assessment.poskoActivated,
+                            onCheckedChange = { checked -> onUpdate { it.copy(poskoActivated = checked) } },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = CmdGreen)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = assessment.activatedPoskoName,
+                        onValueChange = { v -> onUpdate { it.copy(activatedPoskoName = v) } },
+                        label = { Text("Nama Posko Lapangan yang Diaktifkan") },
+                        singleLine = true,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Button(
+                        onClick = {
+                            val res = onSyncPoskoNow()
+                            res.onSuccess { sync ->
+                                Toast.makeText(
+                                    context,
+                                    "Posko Lapangan aktif & tersinkron ke Manajemen Posko (${sync.syncedPoskoCount} Posko) & Peta Relawan!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Gagal sinkron Posko", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CmdGreen),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text("AKTIFKAN & SINKRONKAN POSKO KE MANAJEMEN POSKO", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+
+        // 2. Koordinasi Lintas Sektor (TNI, Polri, Basarnas, Perangkat Daerah, Relawan)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Groups, contentDescription = null, tint = CmdCyan, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("2. KOORDINASI LINTAS SEKTOR (${assessment.crossSectorPartners.size} UNSUR)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdCyan)
+                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TrcStandards.CROSS_SECTOR_AGENCIES.chunked(2).forEach { rowAgencies ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowAgencies.forEach { agency ->
+                                    val active = agency in assessment.crossSectorPartners
+                                    Surface(
+                                        onClick = {
+                                            val next = if (active) {
+                                                assessment.crossSectorPartners - agency
+                                            } else {
+                                                assessment.crossSectorPartners + agency
+                                            }
+                                            onUpdate { it.copy(crossSectorPartners = next) }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) Color(0xFF064E3B) else CmdNavy,
+                                        border = BorderStroke(
+                                            width = if (active) 1.5.dp else 1.dp,
+                                            color = if (active) Color(0xFF34D399) else CmdBorder
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = if (active) Color(0xFF6EE7B7) else Color(0xFF64748B),
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = agency,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                color = if (active) Color.White else Color(0xFFCBD5E1),
+                                                lineHeight = 13.5.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rowAgencies.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Penanganan Awal, Evakuasi & Rekomendasi ke Kalaksa BPBD
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("3. PENANGANAN AWAL & REKOMENDASI PIMPINAN", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+                    OutlinedTextField(
+                        value = assessment.initialActionsTaken,
+                        onValueChange = { v -> onUpdate { it.copy(initialActionsTaken = v) } },
+                        label = { Text("Tindakan Evakuasi & Penanganan Darurat Awal") },
+                        minLines = 2,
+                        maxLines = 4,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = assessment.recommendationToKalaksa,
+                        onValueChange = { v -> onUpdate { it.copy(recommendationToKalaksa = v) } },
+                        label = { Text("Saran / Rekomendasi Langkah Strategis ke Kalaksa BPBD") },
+                        minLines = 2,
+                        maxLines = 4,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // 4. Pelaporan Berkala ke Pimpinan BPBD
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("4. PELAPORAN BERKALA TRC KE PIMPINAN BPBD", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdCyan)
+                    OutlinedTextField(
+                        value = periodicInput,
+                        onValueChange = { periodicInput = it },
+                        label = { Text("Catat Perkembangan Situasi / Laporan Berkala") },
+                        placeholder = { Text("Misal: T+2 jam debit sungai mulai surut 20cm, evakuasi selesai...") },
+                        minLines = 2,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_periodic_report")
+                    )
+                    Button(
+                        onClick = {
+                            val res = onAddPeriodicLog(periodicInput)
+                            res.onSuccess {
+                                periodicInput = ""
+                                Toast.makeText(context, "Laporan berkala TRC tercatat ke log Pimpinan!", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Isi laporan berkala", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CmdOrange),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_submit_trc_periodic_report")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("CATAT LAPORAN BERKALA KE PIMPINAN", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+
+        items(periodicLogs, key = { it.id }) { log ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = CmdCard,
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(log.timestampWib, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = CmdCyan)
+                        Text(log.alertLevel, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
+                    }
+                    Text(log.summary, fontSize = 12.sp, color = Color.White, lineHeight = 16.sp)
+                    Text("Pelapor: ${log.reporterName}", fontSize = 10.sp, color = Color(0xFF94A3B8))
+                }
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(36.dp)) }
+    }
+}
+
+@Composable
+private fun TrcNumberField(
+    label: String,
+    value: Int,
+    modifier: Modifier = Modifier,
+    onValueChange: (Int) -> Unit
+) {
+    OutlinedTextField(
+        value = value.toString(),
+        onValueChange = { raw ->
+            val digits = raw.filter { it.isDigit() }.take(7)
+            onValueChange(digits.toIntOrNull() ?: 0)
+        },
+        label = { Text(label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        singleLine = true,
+        colors = trcInputColors(),
+        modifier = modifier
+    )
+}

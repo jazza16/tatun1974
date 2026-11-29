@@ -203,6 +203,19 @@ enum class UserRole(
             if (tier == MANAJER || tier == PENGAWAS_KOORDINATOR) return true
             return PrdOperationalRole.fromRoleString(role).canApproveSirenActivation
         }
+
+        /**
+         * Hak menerbitkan / men-generate Surat Perintah Tugas (SPT) TRC ber-otorisasi Kalaksa BPBD:
+         * HANYA dapat diakses oleh Pejabat Tier 1 (Manajer Pusdalops-PB) dan Tier 2
+         * (Pengawas/Kalaksa, Sekretaris, Kabid, Supervisor, Koord. Administrasi)
+         * guna mencegah penyalahgunaan tugas dan kewenangan oleh akun Tier 3 (Operator/TRC/Logistik).
+         */
+        fun canGenerateTrcAssignmentOrder(role: String?): Boolean {
+            val tier = fromRoleString(role)
+            if (tier == MANAJER || tier == PENGAWAS_KOORDINATOR) return true
+            val prdRole = PrdOperationalRole.fromRoleString(role)
+            return prdRole == PrdOperationalRole.KEPALA_PUSDALOPS || prdRole == PrdOperationalRole.KALAK
+        }
     }
 }
 

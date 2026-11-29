@@ -4,6 +4,8 @@ import android.content.Context
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.local.VolunteerPoskoPoint
 import com.example.model.DalaAssessmentState
+import com.example.model.UrgentNeedCategory
+import com.example.model.UrgentNeedStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,13 +38,17 @@ data class PoskoRefugeeUnit(
     val isFromDala: Boolean
         get() = poskoId.startsWith(PoskoLogisticsRepository.DALA_POSKO_ID_PREFIX)
 
+    val isFromTrc: Boolean
+        get() = poskoId.startsWith(PoskoLogisticsRepository.TRC_POSKO_ID_PREFIX)
+
     val occupancyPercent: Int
         get() = if (maxCapacity <= 0) 0 else ((totalJiwa * 100) / maxCapacity).coerceIn(0, 100)
 
     val operationalStatus: String
         get() = when {
-            totalJiwa <= 0 -> "SIAGA"
+            totalJiwa <= 0 && !isFromTrc -> "SIAGA"
             occupancyPercent >= 85 -> "PENUH"
+            isFromTrc -> "DARURAT TRC"
             isFromDala -> "DARURAT DALA"
             else -> "AKTIF"
         }
@@ -449,7 +455,79 @@ data class PoskoDalaLockedSnapshot(
 }
 
 /**
- * Repository Offline-First untuk Pengelolaan Pengungsi, Seluruh 15+ Posko Kecamatan/DALA,
+ * Antrean Tindak Lanjut Logistik & Droping Posko dari Temuan Kaji Cepat TRC
+ * yang telah mendapat Persetujuan Kepala Pelaksana (Kalaksa) BPBD.
+ */
+data class TrcLogisticsFollowUpRequest(
+    val requestId: String,
+    val trcReportId: String,
+    val assignmentLetterNumber: String,
+    val poskoId: String,
+    val poskoCode: String,
+    val poskoName: String,
+    val district: String,
+    val commodityCode: String,
+    val itemName: String,
+    val requestedQuantity: Int,
+    val unit: String,
+    val priority: String,
+    val notes: String,
+    val kalaksaName: String,
+    val approvedAtIso: String,
+    val status: String = "MENUNGGU_DROPING", // "MENUNGGU_DROPING" | "TERPENUHI"
+    val fulfilledRefDocNo: String = "",
+    val fulfilledAtIso: String = ""
+) {
+    val isPending: Boolean
+        get() = status == "MENUNGGU_DROPING"
+
+    fun toJsonObject(): JSONObject = JSONObject().apply {
+        put("requestId", requestId)
+        put("trcReportId", trcReportId)
+        put("assignmentLetterNumber", assignmentLetterNumber)
+        put("poskoId", poskoId)
+        put("poskoCode", poskoCode)
+        put("poskoName", poskoName)
+        put("district", district)
+        put("commodityCode", commodityCode)
+        put("itemName", itemName)
+        put("requestedQuantity", requestedQuantity)
+        put("unit", unit)
+        put("priority", priority)
+        put("notes", notes)
+        put("kalaksaName", kalaksaName)
+        put("approvedAtIso", approvedAtIso)
+        put("status", status)
+        put("fulfilledRefDocNo", fulfilledRefDocNo)
+        put("fulfilledAtIso", fulfilledAtIso)
+    }
+
+    companion object {
+        fun fromJsonObject(obj: JSONObject): TrcLogisticsFollowUpRequest = TrcLogisticsFollowUpRequest(
+            requestId = obj.optString("requestId", ""),
+            trcReportId = obj.optString("trcReportId", ""),
+            assignmentLetterNumber = obj.optString("assignmentLetterNumber", ""),
+            poskoId = obj.optString("poskoId", ""),
+            poskoCode = obj.optString("poskoCode", "POSKO-MM-001"),
+            poskoName = obj.optString("poskoName", ""),
+            district = obj.optString("district", "Kota Mukomuko"),
+            commodityCode = obj.optString("commodityCode", "LOG-SEMBAKO"),
+            itemName = obj.optString("itemName", ""),
+            requestedQuantity = obj.optInt("requestedQuantity", 1),
+            unit = obj.optString("unit", "Paket"),
+            priority = obj.optString("priority", "KRITIS (0–6 JAM)"),
+            notes = obj.optString("notes", ""),
+            kalaksaName = obj.optString("kalaksaName", "RURI IRWANDI, ST, MT"),
+            approvedAtIso = obj.optString("approvedAtIso", ""),
+            status = obj.optString("status", "MENUNGGU_DROPING"),
+            fulfilledRefDocNo = obj.optString("fulfilledRefDocNo", ""),
+            fulfilledAtIso = obj.optString("fulfilledAtIso", "")
+        )
+    }
+}
+
+/**
+ * Repository Offline-First untuk Pengelolaan Pengungsi, Seluruh 15+ Posko Kecamatan/DALA/TRC,
  * serta Sistem Manajemen Gudang (WMS) & Rantai Pasok Logistik BPBD Kabupaten Mukomuko.
  */
 class PoskoLogisticsRepository internal constructor(
@@ -474,6 +552,9 @@ class PoskoLogisticsRepository internal constructor(
 
     private val _dalaSyncedPoskoPoints = MutableStateFlow<List<VolunteerPoskoPoint>>(emptyList())
     val dalaSyncedPoskoPoints: StateFlow<List<VolunteerPoskoPoint>> = _dalaSyncedPoskoPoints.asStateFlow()
+
+    private val _trcFollowUpRequests = MutableStateFlow<List<TrcLogisticsFollowUpRequest>>(emptyList())
+    val trcFollowUpRequests: StateFlow<List<TrcLogisticsFollowUpRequest>> = _trcFollowUpRequests.asStateFlow()
 
     init {
         loadFromLocalStorage()
@@ -635,6 +716,193 @@ class PoskoLogisticsRepository internal constructor(
             }
         }
         _dalaSyncedPoskoPoints.value = loadedDalaPosko.orEmpty()
+
+        // 7. Load Antrean Tindak Lanjut Logistik TRC Disetujui Kalaksa BPBD
+        val trcReqRaw = prefs?.getString(KEY_TRC_FOLLOW_UP_REQUESTS, null)
+        val loadedTrcReqs = if (!trcReqRaw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(trcReqRaw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val itemObj = arr.optJSONObject(i)
+                        if (itemObj != null) add(TrcLogisticsFollowUpRequest.fromJsonObject(itemObj))
+                    }
+                }
+            }.getOrNull()
+        } else null
+        _trcFollowUpRequests.value = loadedTrcReqs.orEmpty()
+    }
+
+    private fun saveTrcFollowUpRequests() {
+        runCatching {
+            val arr = JSONArray()
+            _trcFollowUpRequests.value.forEach { arr.put(it.toJsonObject()) }
+            prefs?.edit()?.putString(KEY_TRC_FOLLOW_UP_REQUESTS, arr.toString())?.apply()
+        }
+    }
+
+    /**
+     * Sinkronisasi langsung hasil Kaji Cepat TRC ke Modul Manajemen Posko & Logistik:
+     * 1. Mengaktifkan / memperbarui Posko Lapangan TRC beserta data pengungsi & kelompok rentan.
+     * 2. Meneruskan seluruh kebutuhan mendesak TRC menjadi antrean tindak lanjut droping gudang WMS.
+     */
+    fun syncTrcApprovedFindings(
+        report: TrcRapidAssessmentState,
+        assignmentLetterNumber: String = "",
+        kalaksaName: String = "RURI IRWANDI, ST, MT"
+    ): Pair<PoskoRefugeeUnit, List<TrcLogisticsFollowUpRequest>> {
+        val now = nowIsoString()
+        val normalizedDistrict = MukomukoVolunteerPoskoCatalog.normalizeDistrictName(report.district)
+        val safeTotal = max(report.totalEvacuees, report.totalVulnerable)
+
+        val syncedPosko: PoskoRefugeeUnit
+        val currentUnits = ensureAll15DistrictPoskoPresent(_poskoUnits.value).toMutableList()
+        if (report.poskoActivated && report.activatedPoskoName.isNotBlank()) {
+            val cleanId = "$TRC_POSKO_ID_PREFIX${report.incidentCode.replace(Regex("[^A-Za-z0-9_]"), "_")}"
+            val existingIdx = currentUnits.indexOfFirst { it.poskoId == cleanId }
+            val trcCode = "TRC-${report.incidentCode.takeLast(3).ifBlank { "001" }}"
+            val unit = PoskoRefugeeUnit(
+                poskoId = cleanId,
+                poskoCode = trcCode,
+                poskoName = report.activatedPoskoName.trim(),
+                district = normalizedDistrict,
+                incidentId = report.incidentCode,
+                maxCapacity = max(200, safeTotal + 50),
+                totalJiwa = safeTotal,
+                lansia = report.lansia,
+                ibuHamil = report.ibuHamil,
+                balita = report.balita,
+                disabilitas = report.disabilitas,
+                updatedAtIso = now,
+                updatedByOfficer = "TRC (Acc Kalaksa: $kalaksaName)"
+            )
+            if (existingIdx >= 0) currentUnits[existingIdx] = unit else currentUnits.add(unit)
+            syncedPosko = unit
+        } else {
+            val districtIdx = currentUnits.indexOfFirst {
+                !it.isFromDala && !it.isFromTrc && it.district.equals(normalizedDistrict, ignoreCase = true)
+            }.takeIf { it >= 0 } ?: 0
+            val base = currentUnits[districtIdx]
+            val updated = base.copy(
+                incidentId = report.incidentCode,
+                totalJiwa = max(base.totalJiwa, safeTotal),
+                lansia = max(base.lansia, report.lansia),
+                ibuHamil = max(base.ibuHamil, report.ibuHamil),
+                balita = max(base.balita, report.balita),
+                disabilitas = max(base.disabilitas, report.disabilitas),
+                updatedAtIso = now,
+                updatedByOfficer = "TRC (Acc Kalaksa: $kalaksaName)"
+            )
+            currentUnits[districtIdx] = updated
+            syncedPosko = updated
+        }
+        _poskoUnits.value = currentUnits
+        savePoskoUnits()
+
+        val existingById = _trcFollowUpRequests.value.associateBy { it.requestId }
+        val newRequests = report.urgentNeeds.mapIndexed { idx, need ->
+            val reqId = "REQ-${report.incidentCode}-${need.id.ifBlank { idx.toString() }}"
+            val prev = existingById[reqId]
+            val mappedSkuCode = when (need.category) {
+                UrgentNeedCategory.LOGISTIK -> "LOG-SEMBAKO"
+                UrgentNeedCategory.AIR_BERSIH -> "LOG-AIR"
+                UrgentNeedCategory.TENDA -> "LOG-TENDA"
+                UrgentNeedCategory.MEDIS -> "LOG-OBAT"
+                UrgentNeedCategory.ALAT_BERAT -> "LOG-TENDA"
+            }
+            TrcLogisticsFollowUpRequest(
+                requestId = reqId,
+                trcReportId = report.incidentCode,
+                assignmentLetterNumber = assignmentLetterNumber,
+                poskoId = syncedPosko.poskoId,
+                poskoCode = syncedPosko.poskoCode,
+                poskoName = syncedPosko.poskoName,
+                district = syncedPosko.district,
+                commodityCode = mappedSkuCode,
+                itemName = need.category.label,
+                requestedQuantity = need.quantity.coerceAtLeast(1),
+                unit = need.unit.ifBlank { need.category.defaultUnit },
+                priority = if (need.status == UrgentNeedStatus.MENDESAK) "MENDESAK" else "TERSEDIA",
+                notes = need.notes,
+                kalaksaName = kalaksaName,
+                approvedAtIso = now,
+                status = prev?.status ?: "MENUNGGU_DROPING",
+                fulfilledRefDocNo = prev?.fulfilledRefDocNo ?: "",
+                fulfilledAtIso = prev?.fulfilledAtIso ?: ""
+            )
+        }
+
+        val otherRequests = _trcFollowUpRequests.value.filterNot { it.trcReportId == report.incidentCode }
+        _trcFollowUpRequests.value = newRequests + otherRequests
+        saveTrcFollowUpRequests()
+        return syncedPosko to newRequests
+    }
+
+    /**
+     * Memenuhi permintaan droping logistik TRC yang telah disetujui Kalaksa BPBD
+     * langsung dari Gudang WMS ke Posko TRC beserta penerbitan Surat Jalan otomatis.
+     */
+    fun fulfillTrcFollowUpRequest(
+        requestId: String,
+        officerName: String
+    ): Result<WarehouseMovementRecord> {
+        val req = _trcFollowUpRequests.value.firstOrNull { it.requestId == requestId }
+            ?: return Result.failure(IllegalArgumentException("Permintaan tindak lanjut TRC tidak ditemukan."))
+        if (!req.isPending) {
+            return Result.failure(IllegalStateException("Permintaan droping ini sudah dipenuhi (${req.fulfilledRefDocNo})."))
+        }
+
+        val matchingSku = _logisticStocks.value.firstOrNull { it.code == req.commodityCode }
+            ?: _logisticStocks.value.firstOrNull { it.name.contains(req.itemName, ignoreCase = true) }
+
+        val dispatchResult = if (matchingSku != null) {
+            dispatchStockToPosko(
+                commodityCode = matchingSku.code,
+                quantity = req.requestedQuantity,
+                destinationPoskoCode = req.poskoCode,
+                destinationPoskoName = req.poskoName,
+                notes = "Tindak Lanjut TRC (${req.trcReportId} / Acc Kalaksa ${req.kalaksaName}): ${req.notes}",
+                officerName = officerName
+            )
+        } else {
+            val now = nowIsoString()
+            val refDoc = generateRefCode("SJ-TRC")
+            val customMovement = WarehouseMovementRecord(
+                movementId = generateRefCode("MOV-OUT"),
+                movementType = "OUTBOUND_POSKO",
+                commodityCode = req.commodityCode.ifBlank { "TRC-CUSTOM" },
+                commodityName = req.itemName,
+                quantityDelta = -req.requestedQuantity,
+                stockBefore = req.requestedQuantity,
+                stockAfter = 0,
+                unit = req.unit,
+                batchNumber = "TRC-NON-SKU",
+                warehouseZone = WarehouseStandards.ZONE_C_HUNIAN,
+                rackBinLocation = "STAGING-TRC",
+                sourceOrDestination = "${req.poskoCode} • ${req.poskoName}",
+                referenceDocNo = refDoc,
+                notes = "Tindak Lanjut Non-SKU TRC (${req.trcReportId} / Acc Kalaksa ${req.kalaksaName}): ${req.notes}",
+                officerName = officerName.ifBlank { "Petugas Gudang BPBD" },
+                timestampIso = now
+            )
+            appendMovement(customMovement)
+            Result.success(customMovement)
+        }
+
+        return dispatchResult.onSuccess { mov ->
+            _trcFollowUpRequests.value = _trcFollowUpRequests.value.map { item ->
+                if (item.requestId == requestId) {
+                    item.copy(
+                        status = "TERPENUHI",
+                        fulfilledRefDocNo = mov.referenceDocNo,
+                        fulfilledAtIso = mov.timestampIso
+                    )
+                } else {
+                    item
+                }
+            }
+            saveTrcFollowUpRequests()
+        }
     }
 
     private fun saveDalaSyncedPoskoPoints() {
@@ -1596,7 +1864,9 @@ class PoskoLogisticsRepository internal constructor(
         private const val KEY_WAREHOUSE_MOVEMENTS = "posko_warehouse_movement_ledger_json"
         private const val KEY_DALA_SNAPSHOT = "posko_dala_locked_snapshot_json"
         private const val KEY_DALA_SYNCED_POSKO_POINTS = "posko_dala_synced_map_points_json"
+        private const val KEY_TRC_FOLLOW_UP_REQUESTS = "posko_trc_kalaksa_followup_requests_json"
         const val DALA_POSKO_ID_PREFIX = "posko_dala_"
+        const val TRC_POSKO_ID_PREFIX = "posko_trc_"
 
         @Volatile
         private var INSTANCE: PoskoLogisticsRepository? = null

@@ -428,6 +428,7 @@ fun OfficerDashboardConsoleView(
     var showFormLaporanHarian by remember { mutableStateOf(false) }
     var showDalaModule by remember { mutableStateOf(false) }
     var showVolunteerModule by remember { mutableStateOf(false) }
+    var showTrcCommandModule by remember { mutableStateOf(false) }
     var showPoskoLogisticsModule by remember { mutableStateOf(false) }
     var showFourEyesSirenModule by remember { mutableStateOf(false) }
     var showDownloadVolunteerArchiveDialog by remember { mutableStateOf(false) }
@@ -1299,6 +1300,45 @@ fun OfficerDashboardConsoleView(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+
+                            // BARIS 2A-TRC: Modul Komando Insiden, Kaji Cepat TRC (Perka BNPB No. 9/2008) & Surat Tugas Kalaksa
+                            val trcRepo = remember(context) {
+                                com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
+                            }
+                            val trcAssessment by trcRepo.assessment.collectAsStateWithLifecycle()
+                            val trcOrders by trcRepo.assignmentOrders.collectAsStateWithLifecycle()
+                            Button(
+                                onClick = { showTrcCommandModule = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF3730A3)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_trc_command_module")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = "Buka Modul Komando TRC, Kaji Cepat dan Surat Tugas Kalaksa",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (trcOrders.isNotEmpty()) {
+                                        "Komando TRC & Kaji Cepat (${trcOrders.size} SPT • ${trcAssessment.alertLevel})"
+                                    } else {
+                                        "Komando TRC & Kaji Cepat (Perka BNPB 9/2008)"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             // BARIS 2B: Modul Manajemen Pengungsi & Logistik Posko (Indikator Kritis < 10, FEFO, & Anti-Duplikasi NIK)
@@ -4370,6 +4410,32 @@ fun OfficerDashboardConsoleView(
                 officerNip = officerBadgeId,
                 officerRole = officerRole,
                 onClose = { showPoskoLogisticsModule = false }
+            )
+        }
+    }
+
+    // FULL SCREEN DIALOG MODUL KOMANDO INSIDEN, KAJI CEPAT TRC (PERKA BNPB 9/2008) & SURAT PENUGASAN KALAKSA
+    if (hasVerifiedOfficerSession && showTrcCommandModule) {
+        Dialog(
+            onDismissRequest = { showTrcCommandModule = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            TrcCommandAndRapidAssessmentScreen(
+                officerName = officerName,
+                officerNip = officerBadgeId,
+                officerRole = officerRole,
+                onOpenDalaModule = {
+                    showTrcCommandModule = false
+                    showDalaModule = true
+                },
+                onOpenPoskoLogisticsModule = {
+                    showTrcCommandModule = false
+                    showPoskoLogisticsModule = true
+                },
+                onClose = { showTrcCommandModule = false }
             )
         }
     }

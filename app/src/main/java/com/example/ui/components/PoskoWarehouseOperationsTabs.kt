@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.PoskoRefugeeUnit
 import com.example.data.repository.ReorderRecommendation
+import com.example.data.repository.TrcLogisticsFollowUpRequest
 import com.example.data.repository.WarehouseAnalyticsSummary
 import com.example.data.repository.WarehouseMovementRecord
 import com.example.data.repository.WarehouseStandards
@@ -326,9 +327,14 @@ fun WarehouseMovementAndSupplyChainTab(
     fefoQueue: List<PoskoLogisticCommodity>,
     reorderRecommendations: List<ReorderRecommendation>,
     movementLedger: List<WarehouseMovementRecord>,
+    trcFollowUpRequests: List<TrcLogisticsFollowUpRequest> = emptyList(),
+    onFulfillTrcRequest: (String) -> Result<WarehouseMovementRecord> = {
+        Result.failure(IllegalStateException("Otoritas gudang belum terhubung"))
+    },
     onQuickInbound: (PoskoLogisticCommodity) -> Unit,
     onQuickDispatch: (PoskoLogisticCommodity) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedFilter by rememberSaveable { mutableStateOf("SEMUA") }
     val filteredMovements = remember(movementLedger, selectedFilter) {
         if (selectedFilter == "SEMUA") movementLedger
@@ -342,6 +348,140 @@ fun WarehouseMovementAndSupplyChainTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 0. Antrean Tindak Lanjut Rekomendasi Kaji Cepat TRC (Eksekusi Mutlak Petugas Logistik/Gudang)
+        if (trcFollowUpRequests.isNotEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = WmsCardBg),
+                    border = BorderStroke(1.2.dp, WmsOrange.copy(alpha = 0.8f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("card_wms_trc_followup_queue")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocalShipping,
+                                contentDescription = null,
+                                tint = WmsAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "TINDAK LANJUT REKOMENDASI TRC (OTORITAS GUDANG)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = WmsAmber
+                            )
+                        }
+                        Text(
+                            text = "Daftar rekomendasi kebutuhan mendesak dari Kaji Cepat TRC. Hanya Petugas Logistik/Gudang yang memiliki otoritas mengeksekusi droping & menerbitkan Surat Jalan.",
+                            fontSize = 11.sp,
+                            color = Color(0xFFCBD5E1),
+                            lineHeight = 15.sp
+                        )
+
+                        trcFollowUpRequests.forEach { req ->
+                            val isPending = req.isPending
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = WmsSurfaceDark,
+                                border = BorderStroke(1.dp, if (isPending) WmsAmber else WmsGreen),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${req.itemName} • ${req.requestedQuantity} ${req.unit}",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = "Tujuan: ${req.poskoName} (Kec. ${req.district})",
+                                            fontSize = 11.sp,
+                                            color = WmsCyan
+                                        )
+                                        if (req.notes.isNotBlank()) {
+                                            Text(
+                                                text = req.notes,
+                                                fontSize = 10.5.sp,
+                                                color = Color(0xFF94A3B8)
+                                            )
+                                        }
+                                        if (!isPending && req.fulfilledRefDocNo.isNotBlank()) {
+                                            Text(
+                                                text = "Terkirim • Surat Jalan: ${req.fulfilledRefDocNo}",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF86EFAC)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    if (isPending) {
+                                        Button(
+                                            onClick = {
+                                                val res = onFulfillTrcRequest(req.requestId)
+                                                res.onSuccess { mov ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Droping Gudang ${mov.referenceDocNo} ke ${req.poskoName} berhasil dieksekusi!",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }.onFailure { err ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        err.message ?: "Gagal eksekusi droping",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = WmsOrange),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.heightIn(min = 42.dp)
+                                        ) {
+                                            Text(
+                                                text = "Proses Droping",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    } else {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color(0xFF052E16),
+                                            border = BorderStroke(1.dp, WmsGreen)
+                                        ) {
+                                            Text(
+                                                text = "SELESAI",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color(0xFF86EFAC),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Rekomendasi Pengadaan Ulang (Reorder Point / ROP)
         item {
             Card(

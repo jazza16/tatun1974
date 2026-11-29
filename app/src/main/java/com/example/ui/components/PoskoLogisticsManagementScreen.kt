@@ -138,6 +138,7 @@ fun PoskoLogisticsManagementScreen(
     val distributionLedger by repository.distributionLedger.collectAsStateWithLifecycle()
     val movementLedger by repository.movementLedger.collectAsStateWithLifecycle()
     val dalaLockedSnapshot by repository.dalaLockedSnapshot.collectAsStateWithLifecycle()
+    val trcFollowUpRequests by repository.trcFollowUpRequests.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var editingCommodity by remember { mutableStateOf<PoskoLogisticCommodity?>(null) }
@@ -500,6 +501,10 @@ fun PoskoLogisticsManagementScreen(
                     fefoQueue = fefoQueue,
                     reorderRecommendations = reorderRecommendations,
                     movementLedger = movementLedger,
+                    trcFollowUpRequests = trcFollowUpRequests,
+                    onFulfillTrcRequest = { reqId ->
+                        repository.fulfillTrcFollowUpRequest(reqId, officerName)
+                    },
                     onQuickInbound = { item ->
                         inboundInitialItem = item
                         showInboundDialog = true
@@ -1624,7 +1629,10 @@ private fun PoskoRefugeeValidationTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
@@ -1634,11 +1642,14 @@ private fun PoskoRefugeeValidationTab(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "MONITOR KONDISI LAPANGAN (${poskoUnits.size} POSKO)",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFFBBF24)
+                                color = Color(0xFFFBBF24),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = SafeGreen
@@ -1648,7 +1659,9 @@ private fun PoskoRefugeeValidationTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
