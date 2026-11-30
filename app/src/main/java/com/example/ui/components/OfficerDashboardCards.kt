@@ -295,12 +295,12 @@ internal fun KpiMetricCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
+                .padding(horizontal = 4.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "$count",
-                fontSize = 23.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 color = badgeColor
@@ -311,12 +311,16 @@ internal fun KpiMetricCard(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = titleTextColor,
+                maxLines = 1,
+                softWrap = false,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = subtitle,
-                fontSize = 10.5.sp,
+                fontSize = 9.5.sp,
                 color = subtitleTextColor,
+                maxLines = 1,
+                softWrap = false,
                 textAlign = TextAlign.Center
             )
         }

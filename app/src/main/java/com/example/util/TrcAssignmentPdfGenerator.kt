@@ -400,26 +400,33 @@ object TrcAssignmentPdfGenerator {
                         extraGap = 6f
                     )
 
-                    // Kolom Tabel Personil ASN
+                    // Kolom Tabel Personil ASN (Otomatis menyesuaikan kepadatan baris jika jumlah personil banyak)
+                    val totalPersonnel = order.assignedPersonnel.size
+                    val isDensePersonnelList = totalPersonnel >= 18
                     val colNoW = 26f
                     val colNameW = contentWidth * 0.34f
                     val colAuthW = contentWidth * 0.36f
                     val colContactW = contentWidth - colNoW - colNameW - colAuthW
 
                     fun drawPersonnelTableHeader() {
-                        val headerH = 20f
+                        val headerH = if (isDensePersonnelList) 18f else 20f
                         canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, tableHeaderPaint)
-                        canvas.drawText("No", MARGIN + 6f, y + 13f, tableHeaderTextPaint)
-                        canvas.drawText("Nama Lengkap & NIP", MARGIN + colNoW + 6f, y + 13f, tableHeaderTextPaint)
-                        canvas.drawText(authorityColumnHeader, MARGIN + colNoW + colNameW + 6f, y + 13f, tableHeaderTextPaint)
-                        canvas.drawText("Jabatan / Kontak", MARGIN + colNoW + colNameW + colAuthW + 6f, y + 13f, tableHeaderTextPaint)
+                        val textY = if (isDensePersonnelList) y + 12f else y + 13f
+                        canvas.drawText("No", MARGIN + 6f, textY, tableHeaderTextPaint)
+                        canvas.drawText("Nama Lengkap & NIP", MARGIN + colNoW + 6f, textY, tableHeaderTextPaint)
+                        canvas.drawText(authorityColumnHeader, MARGIN + colNoW + colNameW + 6f, textY, tableHeaderTextPaint)
+                        canvas.drawText("Jabatan / Kontak", MARGIN + colNoW + colNameW + colAuthW + 6f, textY, tableHeaderTextPaint)
                         y += headerH
                     }
 
                     drawPersonnelTableHeader()
 
-                    val cellPaint = TextPaint(bodyTextPaint).apply { textSize = 8.4f }
-                    val cellBoldPaint = TextPaint(boldTextPaint).apply { textSize = 8.4f }
+                    val cellFontSize = if (isDensePersonnelList) 8.0f else 8.4f
+                    val cellLineAdd = if (isDensePersonnelList) 0.8f else 1.5f
+                    val cellRowPad = if (isDensePersonnelList) 6.5f else 10f
+                    val cellTopInset = if (isDensePersonnelList) 3.2f else 5f
+                    val cellPaint = TextPaint(bodyTextPaint).apply { textSize = cellFontSize }
+                    val cellBoldPaint = TextPaint(boldTextPaint).apply { textSize = cellFontSize }
 
                     order.assignedPersonnel.forEachIndexed { idx, member ->
                         val nameBlock = "${member.fullName}\nNIP. ${member.nip}"
@@ -431,15 +438,15 @@ object TrcAssignmentPdfGenerator {
 
                         val nameLayout = StaticLayout.Builder
                             .obtain(nameBlock, 0, nameBlock.length, cellBoldPaint, (colNameW - 10f).toInt().coerceAtLeast(30))
-                            .setLineSpacing(1.5f, 1f).build()
+                            .setLineSpacing(cellLineAdd, 1f).build()
                         val authLayout = StaticLayout.Builder
                             .obtain(authBlock, 0, authBlock.length, cellPaint, (colAuthW - 10f).toInt().coerceAtLeast(30))
-                            .setLineSpacing(1.5f, 1f).build()
+                            .setLineSpacing(cellLineAdd, 1f).build()
                         val contactLayout = StaticLayout.Builder
                             .obtain(contactBlock, 0, contactBlock.length, cellPaint, (colContactW - 10f).toInt().coerceAtLeast(30))
-                            .setLineSpacing(1.5f, 1f).build()
+                            .setLineSpacing(cellLineAdd, 1f).build()
 
-                        val rowH = maxOf(nameLayout.height, authLayout.height, contactLayout.height) + 10f
+                        val rowH = maxOf(nameLayout.height, authLayout.height, contactLayout.height) + cellRowPad
 
                         if (y + rowH > safeBottomY) {
                             ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
@@ -462,65 +469,96 @@ object TrcAssignmentPdfGenerator {
                         canvas.drawLine(x2, y, x2, y + rowH, borderPaint)
                         canvas.drawLine(x3, y, x3, y + rowH, borderPaint)
 
-                        canvas.drawText("${idx + 1}", MARGIN + 8f, y + 14f, cellBoldPaint)
+                        canvas.drawText("${idx + 1}", MARGIN + 8f, y + (if (isDensePersonnelList) 12.5f else 14f), cellBoldPaint)
 
                         canvas.save()
-                        canvas.translate(x1 + 5f, y + 5f)
+                        canvas.translate(x1 + 5f, y + cellTopInset)
                         nameLayout.draw(canvas)
                         canvas.restore()
 
                         canvas.save()
-                        canvas.translate(x2 + 5f, y + 5f)
+                        canvas.translate(x2 + 5f, y + cellTopInset)
                         authLayout.draw(canvas)
                         canvas.restore()
 
                         canvas.save()
-                        canvas.translate(x3 + 5f, y + 5f)
+                        canvas.translate(x3 + 5f, y + cellTopInset)
                         contactLayout.draw(canvas)
                         canvas.restore()
 
                         y += rowH
                     }
 
-                    y += 12f
-
-                    // 5. UNTUK (URAIAN TUGAS TRC / PELAKSANAAN DALA + LOKASI & PERIODE)
-                    if (y + 110f > safeBottomY) {
-                        ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
-                        page = startNewPage()
-                        canvas = page.canvas
-                        y = MARGIN + 10f
-                    }
-                    canvas.drawText("Untuk", MARGIN, y + 10f, boldTextPaint)
-                    canvas.drawText(":", MARGIN + labelW, y + 10f, boldTextPaint)
-
-                    drawWrappedParagraph(text = tugasText, x = valueX, width = valueW, paint = bodyTextPaint, extraGap = 14f)
-
-                    // 6. BLOK OTORISASI KEPALA PELAKSANA (KALAKSA) BPBD KABUPATEN MUKOMUKO
-                    val sigBlockHeight = 140f
-                    if (y + sigBlockHeight > safeBottomY) {
-                        ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
-                        page = startNewPage()
-                        canvas = page.canvas
-                        y = MARGIN + 16f
-                    }
-
-                    val sigBoxW = contentWidth * 0.50f
-                    val sigCenterX = A4_WIDTH - MARGIN - (sigBoxW / 2f)
-                    val sigNormal = Paint(bodyTextPaint).apply { textAlign = Paint.Align.CENTER }
-                    val sigBold = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER }
-
-                    canvas.drawText("Ditetapkan di: Kota Mukomuko", sigCenterX, y, sigNormal)
-                    y += 13f
-                    canvas.drawText("Pada Tanggal: $todayStr", sigCenterX, y, sigNormal)
-                    y += 16f
-                    canvas.drawText("KEPALA PELAKSANA BPBD", sigCenterX, y, sigBold)
-                    y += 12f
-                    canvas.drawText("KABUPATEN MUKOMUKO", sigCenterX, y, sigBold)
                     y += 10f
 
+                    // 5 & 6. BLOK "UNTUK" DAN BLOK TANDA TANGAN KALAKSA (DIJAGA AGAR TIDAK PERNAH TERPISAH HALAMAN)
+                    val tugasWidthInt = valueW.toInt().coerceAtLeast(40)
+                    val normalTugasLayout = StaticLayout.Builder
+                        .obtain(tugasText, 0, tugasText.length, bodyTextPaint, tugasWidthInt)
+                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setLineSpacing(2f, 1f)
+                        .build()
+
+                    val compactTugasPaint = TextPaint(bodyTextPaint).apply { textSize = 8.5f }
+                    val compactTugasLayout = StaticLayout.Builder
+                        .obtain(tugasText, 0, tugasText.length, compactTugasPaint, tugasWidthInt)
+                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setLineSpacing(1.0f, 1f)
+                        .build()
+
+                    val normalSigHeight = 132f
+                    val compactSigHeight = 114f
+                    val normalCombinedHeight = normalTugasLayout.height + 12f + normalSigHeight
+                    val compactCombinedHeight = compactTugasLayout.height + 8f + compactSigHeight
+                    val remainingPageSpace = safeBottomY - y
+
+                    // Jika mode normal sedikit melampaui sisa halaman tapi mode kompak muat, gunakan mode kompak agar muat 1 halaman.
+                    // Jika bahkan mode kompak tidak muat, pindahkan KEDUANYA ("Untuk" + Tanda Tangan) bersama-sama ke halaman baru!
+                    val useCompactClosing = remainingPageSpace < normalCombinedHeight && remainingPageSpace >= compactCombinedHeight
+                    if (remainingPageSpace < compactCombinedHeight) {
+                        ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
+                        page = startNewPage()
+                        canvas = page.canvas
+                        y = MARGIN + 14f
+                    }
+
+                    val activeTugasLayout = if (useCompactClosing) compactTugasLayout else normalTugasLayout
+                    val gapAfterTugas = if (useCompactClosing) 8f else 12f
+
+                    // 5. UNTUK (URAIAN TUGAS TRC / PELAKSANAAN DALA + LOKASI & PERIODE)
+                    canvas.drawText("Untuk", MARGIN, y + 9f, boldTextPaint)
+                    canvas.drawText(":", MARGIN + labelW, y + 9f, boldTextPaint)
+
+                    canvas.save()
+                    canvas.translate(valueX, y)
+                    activeTugasLayout.draw(canvas)
+                    canvas.restore()
+                    y += activeTugasLayout.height + gapAfterTugas
+
+                    // 6. BLOK OTORISASI KEPALA PELAKSANA (KALAKSA) BPBD KABUPATEN MUKOMUKO (SELALU BERSAMA BLOK "UNTUK")
+                    val sigBoxW = contentWidth * 0.50f
+                    val sigCenterX = A4_WIDTH - MARGIN - (sigBoxW / 2f)
+                    val sigNormal = Paint(bodyTextPaint).apply {
+                        textAlign = Paint.Align.CENTER
+                        if (useCompactClosing) textSize = 8.8f
+                    }
+                    val sigBold = Paint(boldTextPaint).apply {
+                        textAlign = Paint.Align.CENTER
+                        if (useCompactClosing) textSize = 8.9f
+                    }
+
+                    canvas.drawText("Ditetapkan di: Kota Mukomuko", sigCenterX, y + 8f, sigNormal)
+                    y += if (useCompactClosing) 19f else 21f
+                    canvas.drawText("Pada Tanggal: $todayStr", sigCenterX, y, sigNormal)
+                    y += if (useCompactClosing) 13f else 15f
+                    canvas.drawText("KEPALA PELAKSANA BPBD", sigCenterX, y, sigBold)
+                    y += if (useCompactClosing) 10.5f else 12f
+                    canvas.drawText("KABUPATEN MUKOMUKO", sigCenterX, y, sigBold)
+                    y += if (useCompactClosing) 7f else 9f
+
                     // Kotak Stempel Otorisasi Elektronik Kalaksa
-                    val stampRect = RectF(sigCenterX - 96f, y, sigCenterX + 96f, y + 40f)
+                    val stampH = if (useCompactClosing) 35f else 39f
+                    val stampRect = RectF(sigCenterX - 96f, y, sigCenterX + 96f, y + stampH)
                     val stampFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(236, 253, 245)
                         style = Paint.Style.FILL
@@ -536,18 +574,18 @@ object TrcAssignmentPdfGenerator {
                     val stampText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(6, 95, 70)
                         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                        textSize = 7.6f
+                        textSize = if (useCompactClosing) 7.2f else 7.6f
                         textAlign = Paint.Align.CENTER
                     }
-                    canvas.drawText("DIOTORISASI SECARA ELEKTRONIK", sigCenterX, y + 14f, stampText)
-                    canvas.drawText("KALAKSA BPBD KAB. MUKOMUKO", sigCenterX, y + 25f, stampText)
-                    canvas.drawText("REF: ${order.incidentCode}", sigCenterX, y + 35f, stampText)
+                    canvas.drawText("DIOTORISASI SECARA ELEKTRONIK", sigCenterX, y + (if (useCompactClosing) 12f else 13.5f), stampText)
+                    canvas.drawText("KALAKSA BPBD KAB. MUKOMUKO", sigCenterX, y + (if (useCompactClosing) 21.5f else 24f), stampText)
+                    canvas.drawText("REF: ${order.incidentCode}", sigCenterX, y + (if (useCompactClosing) 30.5f else 34f), stampText)
 
-                    y += 54f
+                    y += stampH + (if (useCompactClosing) 11f else 14f)
                     canvas.drawText(resolvedKalaksaName.uppercase(Locale.getDefault()), sigCenterX, y, sigBold)
                     val nameHalfW = (sigBold.measureText(resolvedKalaksaName.uppercase(Locale.getDefault())) / 2f).coerceIn(60f, 110f)
                     canvas.drawLine(sigCenterX - nameHalfW, y + 3f, sigCenterX + nameHalfW, y + 3f, linePaint)
-                    y += 14f
+                    y += if (useCompactClosing) 12f else 14f
                     canvas.drawText("NIP. $resolvedKalaksaNip", sigCenterX, y, sigNormal)
 
                     ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)

@@ -872,11 +872,29 @@ fun CitizenReportScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Menu Titik Tiga (Opsi Tambahan: Ekspor PDF, Ekspor CSV, Mode Latihan) di pojok kanan atas AppBar
+                // Menu Titik Tiga (Opsi Tambahan: Dokumen Teknis PDF, Keynote Launching PDF, Ekspor PDF, Ekspor CSV, Mode Latihan) di pojok kanan atas AppBar
                 if (selectedTab == TAB_RUANG_KERJA && isOfficerLoggedIn) {
                     var showAppBarOverflow by remember { mutableStateOf(false) }
+                    var showAppBarTechnicalDocDialog by remember { mutableStateOf(false) }
+                    var showAppBarKeynoteDocDialog by remember { mutableStateOf(false) }
                     val isSandboxActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
                     val canExportFromAppBar = isSandboxActive || com.example.security.UserRole.canExportReports(officerRole)
+                    val canAccessTechnicalDoc = com.example.security.UserRole.canAccessTechnicalArchitectureDoc(officerRole)
+
+                    if (showAppBarTechnicalDocDialog && canAccessTechnicalDoc) {
+                        com.example.util.TechnicalArchitecturePdfExporter.TechnicalArchitecturePreviewDialog(
+                            officerName = officerName.ifBlank { authManager.getDisplayName() },
+                            officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
+                            onDismiss = { showAppBarTechnicalDocDialog = false }
+                        )
+                    }
+
+                    if (showAppBarKeynoteDocDialog && canAccessTechnicalDoc) {
+                        com.example.util.TechnicalArchitecturePdfExporter.KeynoteLaunchingPreviewDialog(
+                            onDismiss = { showAppBarKeynoteDocDialog = false }
+                        )
+                    }
+
                     Box {
                         IconButton(
                             onClick = { showAppBarOverflow = true },
@@ -895,6 +913,53 @@ fun CitizenReportScreen(
                             onDismissRequest = { showAppBarOverflow = false },
                             modifier = Modifier.background(Color(0xFF1E293B))
                         ) {
+                            if (canAccessTechnicalDoc) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "1. Dokumen Teknis & Alur (PDF)",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF00E676)
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = "1. Dokumen Teknis & Alur Ruang Kerja (PDF)",
+                                            tint = Color(0xFF00E676),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAppBarOverflow = false
+                                        showAppBarTechnicalDocDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "2. Keynote Launching CEO (PDF)",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF38BDF8)
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = "2. Keynote Launching & Keunggulan Aplikasi (PDF Polos)",
+                                            tint = Color(0xFF38BDF8),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAppBarOverflow = false
+                                        showAppBarKeynoteDocDialog = true
+                                    }
+                                )
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                            }
                             if (canExportFromAppBar) {
                                 DropdownMenuItem(
                                     text = {

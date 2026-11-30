@@ -104,8 +104,8 @@ enum class UserRole(
         }
 
         /**
-         * Pengecekan sederhana Tier 1: Khusus Manajer.
-         * Mengembalikan true jika role == "Manajer" (atau variasi resmi "Manajer Pusdalops-PB").
+         * Pengecekan sederhana Tier 1: Khusus Manajer / Administrator.
+         * Mengembalikan true jika role == "Manajer" (atau variasi resmi "Manajer Pusdalops-PB" / "Administrator").
          */
         fun isManajer(role: String?): Boolean {
             val clean = role?.trim().orEmpty()
@@ -113,7 +113,11 @@ enum class UserRole(
             return clean.equals("Manajer", ignoreCase = true) ||
                 clean.startsWith("Manajer ", ignoreCase = true) ||
                 clean.startsWith("Manajer-", ignoreCase = true) ||
-                clean.contains("Manajer", ignoreCase = true)
+                clean.contains("Manajer", ignoreCase = true) ||
+                clean.equals("Admin", ignoreCase = true) ||
+                clean.equals("Administrator", ignoreCase = true) ||
+                clean.startsWith("Admin ", ignoreCase = true) ||
+                clean.startsWith("Administrator", ignoreCase = true)
         }
 
         /**
@@ -145,14 +149,19 @@ enum class UserRole(
         }
 
         /**
-         * Tombol & Menu "Kelola Personil" HANYA boleh tampil untuk Tier 1 (Manajer).
+         * Tombol & Menu "Kelola Personil" HANYA boleh tampil untuk Tier 1 (Manajer / Administrator).
          */
         fun canManagePersonnel(role: String?): Boolean = fromRoleString(role).canManagePersonnel
 
         /**
-         * Menu "Pengaturan Sistem" (Sync/Keamanan Perangkat/Database Explorer) HANYA untuk Tier 1 (Manajer).
+         * Menu "Pengaturan Sistem" (Sync/Keamanan Perangkat/Database Explorer) HANYA untuk Tier 1 (Manajer / Administrator).
          */
         fun canAccessSystemSettings(role: String?): Boolean = fromRoleString(role).canAccessSystemSettings
+
+        /**
+         * Dokumen Teknis Arsitektur & Alur Pelaporan (PDF) HANYA tampil pada sesi login Administrator / Manajer (Tier 1).
+         */
+        fun canAccessTechnicalArchitectureDoc(role: String?): Boolean = isManajer(role) || fromRoleString(role).canAccessSystemSettings
 
         /**
          * Tombol "Hapus Laporan" HANYA untuk Tier 1 (Manajer).

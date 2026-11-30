@@ -1,0 +1,1266 @@
+package com.example.util
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
+import com.example.data.repository.DocumentSettingsRepository
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Generator PDF & Viewer Dokumen Teknis Resmi SIPAGAR KITA:
+ * 1. Alur Teknis Pelaporan Warga Hingga Diterima & Ditindaklanjuti Petugas Pusdalops-PB (End-to-End Pipeline).
+ * 2. Penjelasan Lengkap Seluruh Fitur Baru di Ruang Kerja / Ruang Perang (Tactical Command Center).
+ */
+object TechnicalArchitecturePdfExporter {
+
+    data class DocSectionItem(
+        val badgeCode: String,
+        val title: String,
+        val body: String,
+        val accentRgb: Int
+    )
+
+    val pipelineItems: List<DocSectionItem> = listOf(
+        DocSectionItem(
+            badgeCode = "TAHAP 1",
+            title = "Input Laporan Warga, Akuisisi GPS Presisi & Geofence Anti-Spam Kab. Mukomuko",
+            body = "Warga mengisi Formulir Laporan Bencana (jenis bencana, kecamatan, desa/kelurahan, patokan lokasi, jumlah korban meninggal/luka/hilang, serta foto bukti kamera/galeri). Sistem mengakuisisi titik koordinat GPS (Latitude, Longitude, dan akurasi meter) lalu menjalankan Geofence Anti-Spam untuk memverifikasi bahwa posisi perangkat maupun lokasi kejadian berada di dalam cakupan 15 Kecamatan administratif Kabupaten Mukomuko. Laporan dari luar wilayah otomatis ditolak dengan notifikasi Toast untuk menjaga kemurnian data Pusdalops.",
+            accentRgb = Color.rgb(22, 163, 74)
+        ),
+        DocSectionItem(
+            badgeCode = "TAHAP 2",
+            title = "Penyimpanan Offline-First (Room SQLite) & Sinkronisasi Real-Time Cloud Firestore",
+            body = "Setelah lolos validasi Geofence, foto bukti dikompresi secara efisien dan data laporan disimpan seketika ke database lokal Room SQLite (tabel citizen_disaster_reports) dengan status awal 'Diproses'. Arsitektur Offline-First menjamin laporan warga tidak hilang meskipun sinyal seluler di lokasi bencana sedang lemah. Secara paralel, SyncController mengirimkan dokumen laporan ke koleksi Cloud Firestore 'citizen_reports' dan menandai lencana status sinkronisasi ('Synced' / 'Menunggu Sync').",
+            accentRgb = Color.rgb(2, 132, 199)
+        ),
+        DocSectionItem(
+            badgeCode = "TAHAP 3",
+            title = "Deteksi Real-Time (RealtimeNewReportDetector), Alarm Merah & Notifikasi 24 Jam",
+            body = "Perangkat petugas Pusdalops memantau perubahan koleksi Cloud Firestore secara real-time (Snapshot Listener) serta melalui pekerja latar belakang 24 jam tanpa harus membuka aplikasi. Saat laporan baru masuk, sistem memicu: (1) Banner Peringatan Merah ('LAPORAN WARGA BARU! Segera Cek!') di puncak Ruang Kerja, (2) Dering Alarm/Sirene Pusdalops untuk menarik perhatian petugas piket, dan (3) Notifikasi sistem Android terpisah antara porsi informasi publik warga dan porsi taktis petugas.",
+            accentRgb = Color.rgb(220, 38, 38)
+        ),
+        DocSectionItem(
+            badgeCode = "TAHAP 4",
+            title = "Triase, Auto-Pin Mini-Map, Cross-Check Lapangan & Validasi Berjenjang (RBAC)",
+            body = "Laporan baru otomatis menambah angka pada kotak Metrik Triage 'Diproses' (Neon Red). Petugas Piket menekan 'Tinjau Peta' untuk memfokuskan titik GPS pada Auto-Pin Mini-Map ber-radar atau membuka rute Google Maps. Sesuai SOP Pembuktian Terbalik (Cross-Check), petugas mengonfirmasi kebenaran laporan kepada Kades, Lurah, atau Camat setempat. Setelah terkonfirmasi sah, pejabat berwenang (Tier 1 Manajer / Tier 2 Pengawas & Supervisor) menekan tombol 'Validasi Laporan' sehingga status berubah menjadi 'Divalidasi' (Neon Amber — TRC Meluncur).",
+            accentRgb = Color.rgb(217, 119, 6)
+        ),
+        DocSectionItem(
+            badgeCode = "TAHAP 5",
+            title = "Penugasan TRC/DALA, Pencatatan Tindak Lanjut & Penyelesaian Laporan ('Selesai')",
+            body = "Laporan berstatus 'Divalidasi' diteruskan ke Seksi Operasi (TRC) untuk Kaji Cepat 1x24 jam pertama dan tindakan penyelamatan/evakuasi. Petugas mencatat perkembangan penanganan pada kolom 'Catatan Tindak Lanjut TRC' yang dilengkapi identitas & NIP petugas penangan. Setelah penanganan darurat tuntas, pejabat Tier 1/Tier 2 menekan tombol 'Selesai' (Neon Green) sehingga laporan berpindah ke tab Arsip dan siap diekspor ke dalam Rekapitulasi Resmi PDF/CSV ber-Kop BPBD.",
+            accentRgb = Color.rgb(5, 150, 105)
+        )
+    )
+
+    val warRoomFeatures: List<DocSectionItem> = listOf(
+        DocSectionItem(
+            badgeCode = "FITUR 1",
+            title = "Tactical / Military Command Center HUD & Bingkai Gradasi Gemini Spin",
+            body = "Halaman Ruang Kerja dirombak menggunakan konsep 'Ruang Perang' (Military Command Center HUD) berlatar gelap taktis (#0B0E14 & #12161D) yang bebas silau saat pemantauan malam hari, dipertegas dengan bingkai tepi gradasi Gemini Spin (2.dp) seperti kartu Hero Weather. Urutan hierarki informasi disusun ketat dari atas ke bawah: (1) Info Petugas Jaga & Tier RBAC, (2) Banner Insiden Komando (ICS), (3) Metrik Triage Monospace Neon, (4) Grid 2x2 Tombol Aksi Operasional Outlined, (5) Bar Logistik Kritis & Sirene, serta (6) Kontrol Administratif di bagian bawah.",
+            accentRgb = Color.rgb(124, 58, 237)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 2",
+            title = "Modul & Banner Insiden Komando (Incident Command System / ICS) Dinamis",
+            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Melalui tombol 'Kelola Insiden', pengguna dengan hak akses Manajer/Pusdalops dapat menetapkan Incident Commander (IC) secara manual dan dinamis sesuai kebijakan Kepala Daerah (contoh: Bupati Mukomuko H. Choirul Huda, S.H., Dandim, Kapolres, atau Kalaksa BPBD), mencatat Nomor & Tanggal SK Penunjukan, menunjuk Kepala Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, dan Seksi Administrasi dari database ASN, serta menyiarkan instruksi pada Timeline Komando yang tersimpan di koleksi Firestore 'incident_commands'.",
+            accentRgb = Color.rgb(220, 38, 38)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 3",
+            title = "Kotak Metrik Triage Monospace Neon (#1E1E1E)",
+            body = "Kotak ringkasan laporan warga (Diproses, Divalidasi, Selesai) tepat di bawah Banner ICS menggunakan latar gelap #1E1E1E dengan garis tepi tipis dan angka bergaya digital komputer (FontFamily.Monospace) berwarna menyala: Neon Red (#FF5252) untuk 'Diproses / Butuh Validasi', Neon Amber (#FFC107) untuk 'Divalidasi / TRC Meluncur', dan Neon Green (#00E676) untuk 'Selesai / Tuntas / Arsip'.",
+            accentRgb = Color.rgb(245, 158, 11)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 4",
+            title = "Grup Aksi Operasional Grid 2x2 Bergaya Tactical OutlinedButton",
+            body = "Empat modul operasional utama disusun dalam Grid 2x2 bergaya OutlinedButton taktis (latar gelap #181C20, garis tepi hijau militer tipis, teks & ikon kontras tinggi): (1) 'Pasca Bencana / DALA' untuk perhitungan kerusakan & kerugian terverifikasi pascabencana, (2) 'Form Harian' untuk pencatatan & cetak PDF laporan harian Pusdalops, (3) 'Koordinasi Relawan' untuk penugasan relawan & peta posko, serta (4) 'Unduh Data Relawan' untuk ekspor arsip personil relawan.",
+            accentRgb = Color.rgb(16, 185, 129)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 5",
+            title = "Pedoman Resmi BNPB (TRC vs DALA) & Generator SPT Terpadu (Khusus Tier 1 & 2)",
+            body = "Menyediakan matriks pemahaman detail sesuai pedoman BNPB mengenai perbedaan Kaji Cepat TRC (1x24 jam tanggap darurat, penyelamatan nyawa, data estimasi dinamis) dan Kaji Mendalam DaLA/Jitupasna (transisi pemulihan, valuasi ekonomi by name by address, data terverifikasi lintas OPD). Selain itu, fungsi Generate & Cetak PDF Surat Perintah Tugas (SPT) dikunci khusus untuk pejabat Tier 1 & Tier 2 dan dilengkapi opsi pilihan 'SPT Kaji Cepat (TRC)' maupun 'SPT Pelaksanaan DALA (Jitupasna)' dalam satu tombol cetak terpadu.",
+            accentRgb = Color.rgb(2, 132, 199)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 6",
+            title = "Bar Logistik Kritis Full-Width & Pemisahan Mutlak Otoritas Gudang Logistik",
+            body = "Tombol 'Manajemen Posko & Logistik' ditampilkan satu baris penuh (full-width) dan otomatis berubah menjadi merah menyala ketika terdeteksi 'Stok Kritis (<10)'. Di dalam modul Kaji Cepat TRC & Gudang WMS, diterapkan pemisahan wewenang mutlak: eksekusi pelepasan stok gudang, tombol 'Kirim/Droping', dan pencetakan Surat Jalan adalah otoritas mutlak Petugas Logistik/Gudang & Manajer, sedangkan personel TRC hanya dapat mengajukan rekomendasi kebutuhan mendesak serta memonitor status pengiriman.",
+            accentRgb = Color.rgb(234, 88, 12)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 7",
+            title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & Penyederhanaan Menu Titik Tiga",
+            body = "Tombol 'Sirene Peringatan Dini' kini dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh tombol sekunder dan sesi ('Dokumen Teknis & Alur (PDF)', 'Ekspor PDF', 'Ekspor CSV', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') dipindahkan ke dalam menu pop-up titik tiga di pojok kanan atas agar layar utama Ruang Kerja tetap bersih, fokus, dan siap digunakan dalam situasi krisis.",
+            accentRgb = Color.rgb(185, 28, 28)
+        )
+    )
+
+    fun exportTechnicalGuideToPdf(
+        context: Context,
+        officerName: String = "HITATUN ARAZAK, S.Kom",
+        officerNip: String = "197401162006041004",
+        preferDirectView: Boolean = true
+    ) {
+        val pdfDoc = PdfDocument()
+        try {
+            val pageWidth = ReportExporter.A4_PAGE_WIDTH
+            val pageHeight = ReportExporter.A4_PAGE_HEIGHT
+            val margin = ReportExporter.STANDARD_MARGIN
+            val contentWidth = pageWidth - (margin * 2f)
+            val centerX = pageWidth / 2f
+            val maxBottomY = pageHeight - 58f
+
+            val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
+            val resolvedOfficer = DocumentSettingsRepository.resolveOfficerIdentity(
+                context = context,
+                rawName = officerName,
+                rawNip = officerNip,
+                settings = settings
+            )
+
+            val sdf = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
+            val printDate = sdf.format(Date())
+
+            var currentPageNumber = 1
+            var currentPage = pdfDoc.startPage(
+                PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
+            )
+            var canvas: Canvas = currentPage.canvas
+            var y = ReportExporter.drawKopSuratResmi(
+                context = context,
+                canvas = canvas,
+                pageWidth = pageWidth,
+                margin = margin,
+                pageNumber = currentPageNumber,
+                documentSettings = settings
+            )
+
+            val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val docSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(21, 128, 61)
+                textSize = 8.8f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val metaTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(51, 65, 85)
+                textSize = 8.0f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            }
+            val sectionHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 9.2f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val itemTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 8.8f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val itemBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                textSize = 8.0f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            }
+
+            fun startNewPageIfNeeded(requiredHeight: Float) {
+                if (y + requiredHeight > maxBottomY) {
+                    ReportExporter.drawFooterAtribusiResmi(
+                        canvas = canvas,
+                        pageWidth = pageWidth,
+                        pageHeight = pageHeight,
+                        margin = margin,
+                        documentSettings = settings
+                    )
+                    pdfDoc.finishPage(currentPage)
+                    currentPageNumber += 1
+                    currentPage = pdfDoc.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
+                    )
+                    canvas = currentPage.canvas
+                    y = margin + 8f
+                }
+            }
+
+            fun drawSectionBanner(title: String, bgColor: Int) {
+                startNewPageIfNeeded(30f)
+                val rect = RectF(margin, y, pageWidth - margin, y + 22f)
+                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor })
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = title,
+                    x = margin + 10f,
+                    y = y + 14.5f,
+                    maxWidth = contentWidth - 20f,
+                    basePaint = sectionHeaderPaint,
+                    initialFontSize = 9.0f,
+                    minFontSize = 7.2f
+                )
+                y += 28f
+            }
+
+            fun buildStaticLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
+                return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(100))
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(2.0f, 1.15f)
+                    .setIncludePad(false)
+                    .build()
+            }
+
+            fun drawDocItemCard(item: DocSectionItem) {
+                val innerWidth = (contentWidth - 24f).toInt()
+                val titleText = "[${item.badgeCode}] ${item.title}"
+                val titleLayout = buildStaticLayout(titleText, itemTitlePaint, innerWidth)
+                val bodyLayout = buildStaticLayout(item.body, itemBodyPaint, innerWidth)
+                val cardHeight = 10f + titleLayout.height + 5f + bodyLayout.height + 10f
+
+                startNewPageIfNeeded(cardHeight + 8f)
+
+                val cardRect = RectF(margin, y, pageWidth - margin, y + cardHeight)
+                canvas.drawRoundRect(
+                    cardRect,
+                    6f,
+                    6f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(248, 250, 252) }
+                )
+                canvas.drawRoundRect(
+                    cardRect,
+                    6f,
+                    6f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(203, 213, 225)
+                        style = Paint.Style.STROKE
+                        strokeWidth = 0.9f
+                    }
+                )
+                val accentRect = RectF(margin, y, margin + 4.5f, y + cardHeight)
+                canvas.drawRoundRect(
+                    accentRect,
+                    3f,
+                    3f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = item.accentRgb }
+                )
+
+                canvas.save()
+                canvas.translate(margin + 12f, y + 8f)
+                titleLayout.draw(canvas)
+                canvas.restore()
+
+                canvas.save()
+                canvas.translate(margin + 12f, y + 8f + titleLayout.height + 4f)
+                bodyLayout.draw(canvas)
+                canvas.restore()
+
+                y += cardHeight + 7f
+            }
+
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "DOKUMEN SPESIFIKASI TEKNIS & PEDOMAN OPERASIONAL RUANG KERJA",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = docTitlePaint,
+                initialFontSize = 11.5f,
+                minFontSize = 8.5f
+            )
+            y += 13f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "APLIKASI SIPAGAR KITA v1.3.3 (BUILD 16) • PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = docSubPaint,
+                initialFontSize = 8.8f,
+                minFontSize = 7.2f
+            )
+            y += 14f
+
+            val metaRect = RectF(margin, y, pageWidth - margin, y + 34f)
+            canvas.drawRoundRect(metaRect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(241, 245, 249) })
+            canvas.drawRoundRect(metaRect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            })
+            canvas.drawText("Waktu Cetak Dokumen : $printDate", margin + 10f, y + 13f, metaTextPaint)
+            canvas.drawText(
+                "Pejabat / Petugas Cetak : ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                margin + 10f,
+                y + 26f,
+                metaTextPaint
+            )
+            y += 42f
+
+            drawSectionBanner(
+                title = "BAGIAN I — ALUR TEKNIS PELAPORAN WARGA HINGGA DITERIMA PETUGAS PUSDALOPS-PB",
+                bgColor = Color.rgb(15, 23, 42)
+            )
+            pipelineItems.forEach { drawDocItemCard(it) }
+
+            y += 4f
+            drawSectionBanner(
+                title = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v1.3.3)",
+                bgColor = Color.rgb(21, 128, 61)
+            )
+            warRoomFeatures.forEach { drawDocItemCard(it) }
+
+            ReportExporter.drawFooterAtribusiResmi(
+                canvas = canvas,
+                pageWidth = pageWidth,
+                pageHeight = pageHeight,
+                margin = margin,
+                documentSettings = settings
+            )
+            pdfDoc.finishPage(currentPage)
+
+            val fileName = "Dokumen_Teknis_Alur_Pelaporan_dan_Ruang_Kerja_SIPAGAR_KITA.pdf"
+            val exportDir = File(context.cacheDir, "exported_reports").apply {
+                if (!exists()) mkdirs()
+            }
+            val pdfFile = File(exportDir, fileName)
+            FileOutputStream(pdfFile).use { out ->
+                pdfDoc.writeTo(out)
+            }
+
+            savePdfToPublicDownloads(context, pdfFile, fileName)
+
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+            if (preferDirectView) {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    context.startActivity(viewIntent)
+                    Toast.makeText(
+                        context,
+                        "Berhasil! PDF disimpan di folder Downloads/$fileName & dibuka.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return
+                } catch (_: Exception) {
+                    // Fallback ke Share Chooser jika tidak ada aplikasi pembaca PDF default
+                }
+            }
+
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(
+                    Intent.EXTRA_SUBJECT,
+                    "Dokumen Teknis Alur Pelaporan Warga & Fitur Ruang Kerja SIPAGAR KITA"
+                )
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "Terlampir dokumen PDF penjelasan teknis alur pelaporan warga hingga diterima petugas Pusdalops-PB serta panduan fitur baru Ruang Kerja / Ruang Perang SIPAGAR KITA."
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF Dokumen Teknis"))
+            Toast.makeText(
+                context,
+                "PDF Dokumen Teknis berhasil disimpan di folder Downloads/$fileName!",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                "Gagal membuat PDF Dokumen Teknis: ${e.localizedMessage}",
+                Toast.LENGTH_LONG
+            ).show()
+        } finally {
+            try {
+                pdfDoc.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun savePdfToPublicDownloads(context: Context, sourceFile: File, fileName: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (itemUri != null) {
+                    resolver.openOutputStream(itemUri)?.use { out ->
+                        sourceFile.inputStream().use { input ->
+                            input.copyTo(out)
+                        }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(itemUri, values, null, null)
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    @Composable
+    fun TechnicalArchitecturePreviewDialog(
+        officerName: String,
+        officerNip: String,
+        onDismiss: () -> Unit
+    ) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = androidx.compose.ui.graphics.Color(0xFF0F141A),
+                border = BorderStroke(1.5.dp, androidx.compose.ui.graphics.Color(0xFF4ADE80)),
+                modifier = Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.90f)
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Header Dialog
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Color(0xFF14181F))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "DOKUMEN TEKNIS & ALUR RUANG KERJA",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = androidx.compose.ui.graphics.Color(0xFF4ADE80)
+                            )
+                            Text(
+                                text = "Kop Resmi 2 Logo BPBD & Kab. Mukomuko • Siap Cetak PDF",
+                                fontSize = 10.5.sp,
+                                color = androidx.compose.ui.graphics.Color(0xFF94A3B8)
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
+
+                    // Action Bar Cetak / Unduh & Bagikan PDF
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Color(0xFF181C24))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                exportTechnicalGuideToPdf(
+                                    context = context,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    preferDirectView = true
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = androidx.compose.ui.graphics.Color(0xFF16A34A)
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = "Unduh & Buka PDF",
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Simpan & Buka PDF",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                exportTechnicalGuideToPdf(
+                                    context = context,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    preferDirectView = false
+                                )
+                            },
+                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF4ADE80)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Bagikan PDF",
+                                tint = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Bagikan PDF (WA/Email)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
+
+                    // Isi Dokumen Lengkap di Layar
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentPadding = PaddingValues(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = androidx.compose.ui.graphics.Color(0xFF14241B),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF22C55E)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "BAGIAN I — ALUR TEKNIS PELAPORAN WARGA HINGGA DITERIMA PETUGAS PUSDALOPS-PB",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = androidx.compose.ui.graphics.Color(0xFF86EFAC),
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+
+                        items(pipelineItems) { item ->
+                            Card(
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = androidx.compose.ui.graphics.Color(0xFF181C24)
+                                ),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF2D3748)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = androidx.compose.ui.graphics.Color(0xFF1E1E1E),
+                                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF4ADE80))
+                                        ) {
+                                            Text(
+                                                text = item.badgeCode,
+                                                fontSize = 9.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = item.body,
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp,
+                                        color = androidx.compose.ui.graphics.Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = androidx.compose.ui.graphics.Color(0xFF14241B),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF22C55E)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = androidx.compose.ui.graphics.Color(0xFF86EFAC),
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+
+                        items(warRoomFeatures) { item ->
+                            Card(
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = androidx.compose.ui.graphics.Color(0xFF181C24)
+                                ),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF2D3748)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = androidx.compose.ui.graphics.Color(0xFF1E1E1E),
+                                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFFFC107))
+                                        ) {
+                                            Text(
+                                                text = item.badgeCode,
+                                                fontSize = 9.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = androidx.compose.ui.graphics.Color(0xFFFFC107),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = item.body,
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp,
+                                        color = androidx.compose.ui.graphics.Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================================
+    // DOKUMEN 2: NASKAH KEYNOTE SPEAKER & CEO — GRAND LAUNCHING RILIS PERDANA SIPAGAR KITA
+    // (POLOS TANPA KOP SURAT — LANGSUNG JUDUL PRESENTASI, NON-TEKNIS, PADAT & MENGESANKAN AUDIENS)
+    // =========================================================================================
+    val keynoteLaunchingItems: List<DocSectionItem> = listOf(
+        DocSectionItem(
+            badgeCode = "PEMBUKAAN",
+            title = "Visi Utama: Mengubah Kecemasan Menjadi Kesiapsiagaan dalam Satu Genggaman",
+            body = "Yang terhormat Bupati Mukomuko Bapak H. Choirul Huda, S.H., jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
+            accentRgb = Color.rgb(30, 64, 175)
+        ),
+        DocSectionItem(
+            badgeCode = "KEUNGGULAN 1",
+            title = "Perlindungan Dini di Ujung Jari Warga: Peringatan Cuaca, Pesisir & Panduan Evakuasi",
+            body = "Selama ini masyarakat sering bertanya: ke mana harus mencari informasi resmi saat cuaca ekstrem atau gelombang pasang mengancam? Melalui SIPAGAR KITA, warga di pesisir maupun daratan tinggi dapat memantau kondisi cuaca lokal, potensi bahaya pesisir, titik panas kebakaran lahan, hingga peta risiko daerah secara langsung. Lebih dari itu, warga dibekali Panduan Evakuasi Mandiri yang praktis dan mudah dipahami agar setiap keluarga tahu langkah penyelamatan diri bahkan sebelum petugas tiba di lokasi.",
+            accentRgb = Color.rgb(2, 132, 199)
+        ),
+        DocSectionItem(
+            badgeCode = "KEUNGGULAN 2",
+            title = "Suara Warga yang Langsung Didengar 24 Jam — Tetap Bekerja Meski Sinyal Lemah",
+            body = "Ketika banjir, tanah longsor, atau pohon tumbang terjadi di desa, warga tidak perlu lagi bingung mencari nomor kontak darurat. Cukup buka SIPAGAR KITA, ambil foto kejadian, dan kirim laporan. Keunggulan utamanya: meskipun sinyal seluler di lokasi bencana sedang terputus, laporan warga tetap tersimpan aman dan otomatis terkirim begitu koneksi pulih, lalu seketika membunyikan alarm siaga di ruang piket Pusdalops-PB 24 jam. Tidak ada lagi keluhan warga yang terlambat diketahui pemerintah daerah.",
+            accentRgb = Color.rgb(22, 163, 74)
+        ),
+        DocSectionItem(
+            badgeCode = "KEUNGGULAN 3",
+            title = "Ruang Komando Terpadu ('Ruang Perang') & Kepemimpinan Krisis yang Tegas",
+            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar yang jernih. Saat status tanggap darurat ditetapkan, penunjukan Komandan Insiden (Incident Commander) berdasarkan kebijakan Kepala Daerah — baik dipimpin langsung oleh Bupati, unsur TNI/Polri, maupun Kepala BPBD — langsung terhubung dengan tim reaksi cepat di lapangan. Sistem Sirene Peringatan Dini juga dilengkapi pengaman berlapis sehingga setiap peringatan darurat yang diterima masyarakat dijamin sah, akurat, dan bebas dari kepanikan palsu.",
+            accentRgb = Color.rgb(220, 38, 38)
+        ),
+        DocSectionItem(
+            badgeCode = "KEUNGGULAN 4",
+            title = "Kepastian Bantuan Logistik, Perlindungan Kelompok Rentan & Sinergi Relawan",
+            body = "Dalam setiap bencana, kecepatan distribusi bantuan adalah kunci kemanusiaan. SIPAGAR KITA memantau ketersediaan logistik dan kapasitas posko pengungsian secara transparan, serta memberi peringatan otomatis sebelum stok bantuan menipis. Prioritas perlindungan diberikan secara khusus kepada kelompok rentan — lansia, ibu hamil, balita, dan penyandang disabilitas — sembari menggerakkan seluruh relawan kebencanaan dan mempercepat pendataan kerusakan rumah warga agar pemulihan pascabencana berjalan jauh lebih cepat dan tepat sasaran.",
+            accentRgb = Color.rgb(217, 119, 6)
+        ),
+        DocSectionItem(
+            badgeCode = "PENUTUP & RILIS",
+            title = "Pernyataan Rilis Perdana: Satu Komitmen agar Tak Ada Warga yang Sendirian",
+            body = "Hadirin yang kami muliakan, kehebatan terbesar SIPAGAR KITA bukanlah pada barisan teknologinya, melainkan pada satu janji kemanusiaan: memastikan tidak ada satu pun warga Kabupaten Mukomuko yang merasa sendirian saat bencana melanda. Dari desa terjauh hingga meja komando pimpinan daerah, hari ini kita berdiri dalam satu barisan yang sama — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama. Dengan penuh rasa syukur, aplikasi SIPAGAR KITA resmi kami nyatakan RILIS untuk seluruh masyarakat Kabupaten Mukomuko!",
+            accentRgb = Color.rgb(15, 118, 110)
+        )
+    )
+
+    /**
+     * Ekspor PDF Dokumen 2: Naskah Keynote Speaker & CEO pada Acara Launching Perdana SIPAGAR KITA.
+     * CATATAN WAJIB: Dokumen POLOS TANPA KOP SURAT, langsung diawali Judul Presentasi di bagian atas.
+     */
+    fun exportKeynoteLaunchingToPdf(
+        context: Context,
+        preferDirectView: Boolean = true
+    ) {
+        val pdfDoc = PdfDocument()
+        try {
+            val pageWidth = ReportExporter.A4_PAGE_WIDTH
+            val pageHeight = ReportExporter.A4_PAGE_HEIGHT
+            val margin = ReportExporter.STANDARD_MARGIN
+            val contentWidth = pageWidth - (margin * 2f)
+            val centerX = pageWidth / 2f
+            val maxBottomY = pageHeight - 46f
+
+            val sdf = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
+            val launchDate = sdf.format(Date())
+
+            var currentPageNumber = 1
+            var currentPage = pdfDoc.startPage(
+                PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
+            )
+            var canvas: Canvas = currentPage.canvas
+            var y = margin + 12f
+
+            val overlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 64, 175)
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                letterSpacing = 0.08f
+            }
+            val mainTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 15.0f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val subTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(51, 65, 85)
+                textSize = 9.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val roleMetaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(100, 116, 139)
+                textSize = 8.2f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+            val itemTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 9.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val itemBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            }
+            val plainFooterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(100, 116, 139)
+                textSize = 7.8f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+
+            fun drawPlainFooter(pageNo: Int) {
+                canvas.drawLine(
+                    margin,
+                    pageHeight - 34f,
+                    pageWidth - margin,
+                    pageHeight - 34f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(226, 232, 240)
+                        strokeWidth = 0.8f
+                    }
+                )
+                canvas.drawText(
+                    "Presentasi Keynote & Rilis Perdana SIPAGAR KITA • Halaman $pageNo",
+                    centerX,
+                    pageHeight - 22f,
+                    plainFooterPaint
+                )
+            }
+
+            fun startNewPageIfNeeded(requiredHeight: Float) {
+                if (y + requiredHeight > maxBottomY) {
+                    drawPlainFooter(currentPageNumber)
+                    pdfDoc.finishPage(currentPage)
+                    currentPageNumber += 1
+                    currentPage = pdfDoc.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
+                    )
+                    canvas = currentPage.canvas
+                    y = margin + 12f
+                }
+            }
+
+            fun buildStaticLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
+                return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(100))
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(2.5f, 1.18f)
+                    .setIncludePad(false)
+                    .build()
+            }
+
+            // HEADER PRESENTASI POLOS (TANPA KOP SURAT — LANGSUNG JUDUL PRESENTASI)
+            canvas.drawText(
+                "KEYNOTE PRESENTATION • GRAND LAUNCHING & RILIS PERDANA",
+                centerX,
+                y,
+                overlinePaint
+            )
+            y += 18f
+
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "SIPAGAR KITA: PERISAI KESELAMATAN & KETANGGUHAN BENCANA",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = mainTitlePaint,
+                initialFontSize = 14.5f,
+                minFontSize = 10.5f
+            )
+            y += 14f
+
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Paparan Utama CEO & Keynote Speaker — Kemampuan, Keunggulan & Dampak Nyata bagi Masyarakat",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = subTitlePaint,
+                initialFontSize = 9.5f,
+                minFontSize = 7.8f
+            )
+            y += 13f
+
+            canvas.drawText(
+                "Kabupaten Mukomuko • $launchDate",
+                centerX,
+                y,
+                roleMetaPaint
+            )
+            y += 12f
+
+            // Garis pembatas elegan di bawah Judul Presentasi
+            canvas.drawLine(
+                margin,
+                y,
+                pageWidth - margin,
+                y,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 64, 175)
+                    strokeWidth = 1.5f
+                }
+            )
+            y += 16f
+
+            keynoteLaunchingItems.forEach { item ->
+                val innerWidth = (contentWidth - 26f).toInt()
+                val titleText = "[${item.badgeCode}]  ${item.title}"
+                val titleLayout = buildStaticLayout(titleText, itemTitlePaint, innerWidth)
+                val bodyLayout = buildStaticLayout(item.body, itemBodyPaint, innerWidth)
+                val cardHeight = 12f + titleLayout.height + 6f + bodyLayout.height + 12f
+
+                startNewPageIfNeeded(cardHeight + 10f)
+
+                val cardRect = RectF(margin, y, pageWidth - margin, y + cardHeight)
+                canvas.drawRoundRect(
+                    cardRect,
+                    7f,
+                    7f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(248, 250, 252) }
+                )
+                canvas.drawRoundRect(
+                    cardRect,
+                    7f,
+                    7f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(203, 213, 225)
+                        style = Paint.Style.STROKE
+                        strokeWidth = 0.9f
+                    }
+                )
+                val accentRect = RectF(margin, y, margin + 5f, y + cardHeight)
+                canvas.drawRoundRect(
+                    accentRect,
+                    3.5f,
+                    3.5f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = item.accentRgb }
+                )
+
+                canvas.save()
+                canvas.translate(margin + 14f, y + 10f)
+                titleLayout.draw(canvas)
+                canvas.restore()
+
+                canvas.save()
+                canvas.translate(margin + 14f, y + 10f + titleLayout.height + 5f)
+                bodyLayout.draw(canvas)
+                canvas.restore()
+
+                y += cardHeight + 9f
+            }
+
+            drawPlainFooter(currentPageNumber)
+            pdfDoc.finishPage(currentPage)
+
+            val fileName = "Keynote_Launching_Perdana_CEO_SIPAGAR_KITA.pdf"
+            val exportDir = File(context.cacheDir, "exported_reports").apply {
+                if (!exists()) mkdirs()
+            }
+            val pdfFile = File(exportDir, fileName)
+            FileOutputStream(pdfFile).use { out ->
+                pdfDoc.writeTo(out)
+            }
+
+            savePdfToPublicDownloads(context, pdfFile, fileName)
+
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+            if (preferDirectView) {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    context.startActivity(viewIntent)
+                    Toast.makeText(
+                        context,
+                        "Berhasil! PDF Keynote Launching disimpan di Downloads/$fileName & dibuka.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return
+                } catch (_: Exception) {
+                }
+            }
+
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(
+                    Intent.EXTRA_SUBJECT,
+                    "Presentasi Keynote & Rilis Perdana SIPAGAR KITA"
+                )
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "Terlampir dokumen PDF Naskah Keynote Speaker & CEO pada Acara Perkenalan dan Rilis Perdana Aplikasi SIPAGAR KITA."
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF Keynote Launching"))
+            Toast.makeText(
+                context,
+                "PDF Keynote Launching disimpan di folder Downloads/$fileName!",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                "Gagal membuat PDF Keynote Launching: ${e.localizedMessage}",
+                Toast.LENGTH_LONG
+            ).show()
+        } finally {
+            try {
+                pdfDoc.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    @Composable
+    fun KeynoteLaunchingPreviewDialog(
+        onDismiss: () -> Unit
+    ) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = androidx.compose.ui.graphics.Color(0xFF0F141A),
+                border = BorderStroke(1.5.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
+                modifier = Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.90f)
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Header Dialog Polos Langsung Judul Presentasi
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Color(0xFF14181F))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "KEYNOTE SPEAKER & CEO • GRAND LAUNCHING",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = androidx.compose.ui.graphics.Color(0xFF38BDF8)
+                            )
+                            Text(
+                                text = "Format PDF Polos Tanpa Kop Surat • Langsung Judul Presentasi",
+                                fontSize = 10.5.sp,
+                                color = androidx.compose.ui.graphics.Color(0xFF94A3B8)
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
+
+                    // Action Bar Cetak / Unduh & Bagikan PDF Polos
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Color(0xFF181C24))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                exportKeynoteLaunchingToPdf(
+                                    context = context,
+                                    preferDirectView = true
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = androidx.compose.ui.graphics.Color(0xFF0284C7)
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = "Unduh & Buka PDF Keynote",
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Simpan & Buka PDF",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                exportKeynoteLaunchingToPdf(
+                                    context = context,
+                                    preferDirectView = false
+                                )
+                            },
+                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Bagikan PDF Keynote",
+                                tint = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Bagikan PDF (WA/Email)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
+
+                    // Isi Presentasi Keynote di Layar
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentPadding = PaddingValues(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = androidx.compose.ui.graphics.Color(0xFF132032),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "SIPAGAR KITA: PERISAI KESELAMATAN & KETANGGUHAN BENCANA",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = androidx.compose.ui.graphics.Color.White
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Paparan Utama CEO & Keynote Speaker pada Acara Perkenalan & Rilis Perdana Aplikasi",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
+                                    )
+                                }
+                            }
+                        }
+
+                        items(keynoteLaunchingItems) { item ->
+                            Card(
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = androidx.compose.ui.graphics.Color(0xFF181C24)
+                                ),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF2D3748)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = androidx.compose.ui.graphics.Color(0xFF1E1E1E),
+                                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8))
+                                        ) {
+                                            Text(
+                                                text = item.badgeCode,
+                                                fontSize = 9.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = item.body,
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.5.sp,
+                                        color = androidx.compose.ui.graphics.Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

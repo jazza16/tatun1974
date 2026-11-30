@@ -779,7 +779,10 @@ fun OfficerDashboardConsoleView(
         item {
             var showOverflowMenu by remember { mutableStateOf(false) }
             var showSirenConfirmDialog by remember { mutableStateOf(false) }
+            var showTechnicalDocDialog by remember { mutableStateOf(false) }
+            var showKeynoteDocDialog by remember { mutableStateOf(false) }
             val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
+            val canAccessTechnicalDoc = isOfficerLoggedIn && UserRole.canAccessTechnicalArchitectureDoc(officerRole)
             val icsRepo = remember(context) {
                 com.example.data.repository.IncidentCommandRepository.getInstance(context)
             }
@@ -788,6 +791,20 @@ fun OfficerDashboardConsoleView(
                 com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
             }
             val trcAssessment by trcRepo.assessment.collectAsStateWithLifecycle()
+
+            if (showTechnicalDocDialog && canAccessTechnicalDoc) {
+                com.example.util.TechnicalArchitecturePdfExporter.TechnicalArchitecturePreviewDialog(
+                    officerName = officerName,
+                    officerNip = officerBadgeId,
+                    onDismiss = { showTechnicalDocDialog = false }
+                )
+            }
+
+            if (showKeynoteDocDialog && canAccessTechnicalDoc) {
+                com.example.util.TechnicalArchitecturePdfExporter.KeynoteLaunchingPreviewDialog(
+                    onDismiss = { showKeynoteDocDialog = false }
+                )
+            }
 
             // 6. KONFIRMASI SIRENE (AlertDialog pada tombol "Sirene Peringatan Dini")
             if (showSirenConfirmDialog) {
@@ -953,6 +970,55 @@ fun OfficerDashboardConsoleView(
                                             .background(Color(0xFF1E293B))
                                             .testTag("menu_ruang_kerja_overflow")
                                     ) {
+                                        if (canAccessTechnicalDoc) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = "1. Dokumen Teknis & Alur (PDF)",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color(0xFF4ADE80)
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.PictureAsPdf,
+                                                        contentDescription = "1. Buka & Unduh PDF Dokumen Teknis & Alur Ruang Kerja",
+                                                        tint = Color(0xFF4ADE80),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    showTechnicalDocDialog = true
+                                                },
+                                                modifier = Modifier.testTag("menu_item_export_technical_pdf")
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = "2. Keynote Launching CEO (PDF)",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color(0xFF38BDF8)
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.PictureAsPdf,
+                                                        contentDescription = "2. Buka & Unduh PDF Keynote Launching & Keunggulan Aplikasi",
+                                                        tint = Color(0xFF38BDF8),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    showKeynoteDocDialog = true
+                                                },
+                                                modifier = Modifier.testTag("menu_item_export_keynote_pdf")
+                                            )
+                                            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                                        }
                                         if (isExportAuthorized) {
                                             DropdownMenuItem(
                                                 text = {
@@ -1342,29 +1408,22 @@ fun OfficerDashboardConsoleView(
                                 .testTag("war_room_top_triage_metrics")
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Row(
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
                                         text = "Metrik Triage & Validasi Laporan",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFFE2E8F0),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        color = Color(0xFFE2E8F0)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "$totalCount Aduan • ${trcAssessment.totalEvacuees} Pengungsi",
-                                        fontSize = 10.5.sp,
+                                        text = "$totalCount Aduan Masuk • ${trcAssessment.totalEvacuees} Pengungsi Terdata",
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        color = Color(0xFF4ADE80),
-                                        maxLines = 1,
-                                        softWrap = false
+                                        color = Color(0xFF4ADE80)
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -1679,12 +1738,74 @@ fun OfficerDashboardConsoleView(
                             }
 
                             // =========================================================================
-                            // URUTAN BAWAH: TOMBOL ADMINISTRATIF ("Kelola Personil" & "Pengaturan Sistem")
-                            // Dipindahkan ke bagian bawah di bawah tombol-tombol operasional
+                            // URUTAN BAWAH: 2 DOKUMEN PDF (TEKNIS & KEYNOTE LAUNCHING) & TOMBOL ADMINISTRATIF (KHUSUS SESI ADMINISTRATOR / MANAJER)
                             // =========================================================================
-                            if (isManajerRole || canAccessSystemSettings) {
+                            if (canAccessTechnicalDoc || isManajerRole || canAccessSystemSettings) {
                                 Spacer(modifier = Modifier.height(4.dp))
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                                Spacer(modifier = Modifier.height(2.dp))
+                                if (canAccessTechnicalDoc) {
+                                    OutlinedButton(
+                                        onClick = { showTechnicalDocDialog = true },
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color(0xFF14241B),
+                                            contentColor = Color(0xFF86EFAC)
+                                        ),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 40.dp)
+                                            .testTag("btn_open_technical_doc_pdf_dialog")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = "1. Dokumen Teknis & Alur (PDF)",
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "1. Dokumen Teknis & Alur (PDF)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE2E8F0)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    OutlinedButton(
+                                        onClick = { showKeynoteDocDialog = true },
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color(0xFF132032),
+                                            contentColor = Color(0xFF7DD3FC)
+                                        ),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 40.dp)
+                                            .testTag("btn_open_keynote_doc_pdf_dialog")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PictureAsPdf,
+                                            contentDescription = "2. Keynote Launching & Keunggulan CEO (PDF Polos)",
+                                            tint = Color(0xFF38BDF8),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "2. Keynote Launching & Keunggulan CEO (PDF)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE2E8F0)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (isManajerRole || canAccessSystemSettings) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
