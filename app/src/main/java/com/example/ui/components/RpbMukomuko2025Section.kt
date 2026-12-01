@@ -92,7 +92,9 @@ fun RpbMukomuko2025Section(
     }
 
     val accentPurple = if (isDark) Color(0xFFC084FC) else Color(0xFF6A1B9A)
-    val surfaceOpaque = MaterialTheme.colorScheme.surface
+    val surfaceOpaque = if (isDark) Color(0xFF131F33) else Color(0xFFFFFFFF)
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
 
     Column(
         modifier = modifier
@@ -103,7 +105,7 @@ fun RpbMukomuko2025Section(
         // Header Ringkas Dokumen RPB 2025–2029
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = surfaceOpaque),
+            colors = CardDefaults.cardColors(containerColor = surfaceOpaque, contentColor = primaryText),
             border = BorderStroke(1.5.dp, OrangePrimary),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             modifier = Modifier.fillMaxWidth()
@@ -140,19 +142,20 @@ fun RpbMukomuko2025Section(
                     text = MukomukoRpb2025Catalog.DOCUMENT_TITLE,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = primaryText,
                     lineHeight = 19.sp
                 )
 
                 Text(
                     text = "${MukomukoRpb2025Catalog.DOCUMENT_PUBLISHER} • ${MukomukoRpb2025Catalog.DOCUMENT_OFFICIAL}",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryText,
                     lineHeight = 15.sp
                 )
 
                 Surface(
                     color = subCardBg,
+                    contentColor = primaryText,
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, cardBorder),
                     modifier = Modifier.fillMaxWidth()
@@ -171,13 +174,13 @@ fun RpbMukomuko2025Section(
                             text = "\"${MukomukoRpb2025Catalog.GOAL_STATEMENT}\"",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = primaryText,
                             lineHeight = 16.sp
                         )
                         Text(
                             text = MukomukoRpb2025Catalog.LEGAL_STATUS,
                             fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryText,
                             lineHeight = 14.sp
                         )
                     }
@@ -186,6 +189,7 @@ fun RpbMukomuko2025Section(
                 // Highlight Shelter di Kecamatan Terpilih
                 Surface(
                     color = if (districtShelters.isNotEmpty()) accentTeal.copy(alpha = 0.12f) else subCardBg,
+                    contentColor = primaryText,
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(
                         1.dp,
@@ -216,7 +220,7 @@ fun RpbMukomuko2025Section(
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = primaryText,
                             lineHeight = 15.sp
                         )
                     }

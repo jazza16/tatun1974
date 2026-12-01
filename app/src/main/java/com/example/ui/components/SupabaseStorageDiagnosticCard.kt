@@ -127,7 +127,7 @@ fun SupabaseStorageDiagnosticCard(
                         Text(
                             text = "Verifikasi path bucket 'reports', integritas byte JPEG & policy akses",
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -248,7 +248,7 @@ fun SupabaseStorageDiagnosticCard(
                         Text(
                             text = diag.recommendation,
                             fontSize = 11.sp,
-                            color = Color(0xFF334155),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 15.sp
                         )
                     }

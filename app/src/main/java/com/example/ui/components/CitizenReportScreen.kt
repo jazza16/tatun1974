@@ -1340,6 +1340,7 @@ fun CitizenReportScreen(
         Surface(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             color = if (isWarRoomTab) Color(0xFF0B0E14) else Color.White,
+            contentColor = if (isWarRoomTab) Color(0xFFF8FAFC) else Color(0xFF0F172A),
             modifier = Modifier
                 .fillMaxSize()
                 .weight(1f)
@@ -1666,6 +1667,9 @@ fun CitizenReportScreen(
                                         .formScrollPadding(),
                                     singleLine = true,
                                     colors = TextFieldDefaults.colors(
+                                        focusedTextColor = Color(0xFF0F172A),
+                                        unfocusedTextColor = Color(0xFF0F172A),
+                                        cursorColor = Color(0xFF15803D),
                                         focusedContainerColor = Color.Transparent,
                                         unfocusedContainerColor = Color.Transparent,
                                         focusedIndicatorColor = Color(0xFF15803D),
@@ -2190,14 +2194,23 @@ fun CitizenReportScreen(
                                 OutlinedTextField(
                                     value = reporterName,
                                     onValueChange = { reporterName = it },
-                                    placeholder = { Text("Contoh: Budi (Warga RT 02)", fontSize = 13.sp) },
+                                    placeholder = { Text("Contoh: Budi (Warga RT 02)", fontSize = 13.sp, color = Color(0xFF6B7280)) },
                                     keyboardOptions = formDoneKeyboardOptions(),
                                     keyboardActions = citizenFormKeyboardActions,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(top = 4.dp)
                                         .formScrollPadding(),
-                                    singleLine = true
+                                    singleLine = true,
+                                    colors = TextFieldDefaults.colors(
+                                        focusedTextColor = Color(0xFF0F172A),
+                                        unfocusedTextColor = Color(0xFF0F172A),
+                                        cursorColor = Color(0xFF15803D),
+                                        focusedContainerColor = Color.White,
+                                        unfocusedContainerColor = Color.White,
+                                        focusedIndicatorColor = Color(0xFF15803D),
+                                        unfocusedIndicatorColor = Color(0xFFD1D5DB)
+                                    )
                                 )
                             }
                         }

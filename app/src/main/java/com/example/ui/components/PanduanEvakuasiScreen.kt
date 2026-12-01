@@ -523,9 +523,12 @@ fun PanduanEvakuasiScreen(
 
             // Daftar Accordion / ExpandableCard Bencana (Bersumber dari SQLite offline_evacuation_sop)
             item {
+                val isThemeDark = (MaterialTheme.colorScheme.surface.red * 0.299f +
+                    MaterialTheme.colorScheme.surface.green * 0.587f +
+                    MaterialTheme.colorScheme.surface.blue * 0.114f) < 0.5f
                 OperationalLegalBasisBadge(
                     moduleCode = "MODUL EVAKUASI",
-                    isDark = false
+                    isDark = isThemeDark
                 )
             }
 

@@ -231,6 +231,8 @@ fun FirmsHotspotOsmMapSection(
     val bmkgCount = remember(allHotspots) { allHotspots.count { it.sourceType == KarhutlaHotspotEntity.SOURCE_BMKG } }
 
     val containerBg = if (isDark) Color(0xFF0F172A) else Color.White
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
     val borderColor = if (matchedCount > 0 || highCount > 0) Color(0xFFDC2626).copy(alpha = 0.6f)
     else if (isDark) OrangePrimary.copy(alpha = 0.4f) else OrangePrimary.copy(alpha = 0.25f)
 
@@ -239,7 +241,7 @@ fun FirmsHotspotOsmMapSection(
             .fillMaxWidth()
             .testTag("firms_hotspot_osm_map_card"),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = containerBg),
+        colors = CardDefaults.cardColors(containerColor = containerBg, contentColor = primaryText),
         border = BorderStroke(1.2.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
@@ -280,7 +282,7 @@ fun FirmsHotspotOsmMapSection(
                             text = "Monitoring Karhutla",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = primaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -351,6 +353,7 @@ fun FirmsHotspotOsmMapSection(
             AnimatedVisibility(visible = showWorkManagerConfig) {
                 Surface(
                     color = if (isDark) Color(0xFF1E293B) else Color(0xFFFFF7ED),
+                    contentColor = primaryText,
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.45f)),
                     modifier = Modifier
@@ -363,7 +366,7 @@ fun FirmsHotspotOsmMapSection(
                             text = "Konfigurasi WorkManager Periodik & Retensi Database (UTC Epoch)",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = primaryText
                         )
                         Spacer(modifier = Modifier.height(6.dp))
 
@@ -373,7 +376,7 @@ fun FirmsHotspotOsmMapSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Interval VIIRS (FIRMS):", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Interval VIIRS (FIRMS):", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(1, 2, 3).forEach { hrs ->
                                     val selected = firmsIntervalHours == hrs
@@ -395,7 +398,7 @@ fun FirmsHotspotOsmMapSection(
                                             text = "$hrs Jam",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) Color.White else primaryText,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -411,7 +414,7 @@ fun FirmsHotspotOsmMapSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Interval BMKG (Sopan):", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Interval BMKG (Sopan):", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(3, 4, 6).forEach { hrs ->
                                     val selected = bmkgIntervalHours == hrs
@@ -433,7 +436,7 @@ fun FirmsHotspotOsmMapSection(
                                             text = "$hrs Jam",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) Color.White else primaryText,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -449,7 +452,7 @@ fun FirmsHotspotOsmMapSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Retensi Hapus Otomatis:", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Retensi Hapus Otomatis:", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(30, 60, 90).forEach { days ->
                                     val selected = retentionDays == days
@@ -467,7 +470,7 @@ fun FirmsHotspotOsmMapSection(
                                             text = "$days Hari",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) Color.White else primaryText,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -520,9 +523,10 @@ fun FirmsHotspotOsmMapSection(
                 OsmHotspotStatChip(
                     title = "Total Titik",
                     count = allHotspots.size,
-                    badgeColor = Color(0xFF0F172A),
+                    badgeColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0F172A),
                     isSelected = selectedFilterCategory == HotspotFilterCategory.ALL,
                     onClick = { selectedFilterCategory = HotspotFilterCategory.ALL },
+                    primaryText = primaryText,
                     modifier = Modifier.weight(1f)
                 )
                 OsmHotspotStatChip(
@@ -535,6 +539,7 @@ fun FirmsHotspotOsmMapSection(
                             if (selectedFilterCategory == HotspotFilterCategory.VERIFIED_MATCH) HotspotFilterCategory.ALL
                             else HotspotFilterCategory.VERIFIED_MATCH
                     },
+                    primaryText = primaryText,
                     modifier = Modifier.weight(1.1f)
                 )
                 OsmHotspotStatChip(
@@ -547,6 +552,7 @@ fun FirmsHotspotOsmMapSection(
                             if (selectedFilterCategory == HotspotFilterCategory.HIGH) HotspotFilterCategory.ALL
                             else HotspotFilterCategory.HIGH
                     },
+                    primaryText = primaryText,
                     modifier = Modifier.weight(1f)
                 )
                 OsmHotspotStatChip(
@@ -559,6 +565,7 @@ fun FirmsHotspotOsmMapSection(
                             if (selectedFilterCategory == HotspotFilterCategory.BMKG) HotspotFilterCategory.ALL
                             else HotspotFilterCategory.BMKG
                     },
+                    primaryText = primaryText,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -625,6 +632,7 @@ fun FirmsHotspotOsmMapSection(
             // 6. OPENSTREETMAP BASE LAYER & OVERLAY CONTROLS
             Surface(
                 color = if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC),
+                contentColor = primaryText,
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
                 modifier = Modifier.fillMaxWidth()
@@ -657,7 +665,7 @@ fun FirmsHotspotOsmMapSection(
                                         Icon(
                                             imageVector = Icons.Default.Layers,
                                             contentDescription = null,
-                                            tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            tint = if (isSelected) Color.White else primaryText,
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -665,7 +673,7 @@ fun FirmsHotspotOsmMapSection(
                                             text = layerType.label,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                            color = if (isSelected) Color.White else primaryText
                                         )
                                     }
                                 }
@@ -682,7 +690,7 @@ fun FirmsHotspotOsmMapSection(
                                 text = "15 Kec.",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (showDistrictMarkers) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (showDistrictMarkers) Color.White else primaryText,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -708,7 +716,7 @@ fun FirmsHotspotOsmMapSection(
                                 text = "Layer WMS FIRMS",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = primaryText
                             )
                         }
 
@@ -725,7 +733,7 @@ fun FirmsHotspotOsmMapSection(
                                 text = "Simulasi Posko",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = primaryText
                             )
                         }
                     }
@@ -1067,6 +1075,7 @@ fun FirmsHotspotOsmMapSection(
             // 8. WORKMANAGER & CROSS-MATCHING STATUS BAR
             Surface(
                 color = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9),
+                contentColor = primaryText,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1085,7 +1094,7 @@ fun FirmsHotspotOsmMapSection(
                         text = syncSummary?.statusMessage
                             ?: "WorkManager terjadwal: FIRMS tiap $firmsIntervalHours jam, BMKG tiap $bmkgIntervalHours jam • Retensi $retentionDays hari.",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        color = secondaryText,
                         lineHeight = 15.sp,
                         modifier = Modifier.weight(1f)
                     )
@@ -1105,6 +1114,7 @@ fun FirmsHotspotOsmMapSection(
 
                     Surface(
                         color = if (isDark) Color(0xFF1E293B) else Color(0xFFFFF7ED),
+                        contentColor = primaryText,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.2.dp, confColor),
                         modifier = Modifier
@@ -1142,7 +1152,7 @@ fun FirmsHotspotOsmMapSection(
                                                 if (spot.isSimulation) " [SIMULASI]" else "",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = primaryText
                                         )
                                         val statusLabel = if (spot.isMatchedWithCrossSource) {
                                             "TERKONFIRMASI GANDA (FIRMS + BMKG • Selisih ±${String.format(Locale.US, "%.2f", spot.matchedDistanceKm ?: 0.0)} km)"
@@ -1165,6 +1175,7 @@ fun FirmsHotspotOsmMapSection(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Tutup detail hotspot",
+                                        tint = primaryText,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -1174,7 +1185,7 @@ fun FirmsHotspotOsmMapSection(
 
                             // Deterministic sourceId & Partner ID
                             Surface(
-                                color = Color.Black.copy(alpha = 0.05f),
+                                color = if (isDark) Color(0xFF0F172A).copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.05f),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1182,14 +1193,14 @@ fun FirmsHotspotOsmMapSection(
                                     Text(
                                         text = "Deterministic sourceId (INSERT IGNORE):",
                                         fontSize = 9.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                        color = secondaryText
                                     )
                                     Text(
                                         text = spot.id,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = primaryText
                                     )
                                     if (!spot.matchedPartnerSourceId.isNullOrBlank()) {
                                         Text(
@@ -1212,11 +1223,17 @@ fun FirmsHotspotOsmMapSection(
                                 OsmHotspotTelemetryItem(
                                     label = "Waktu Akuisisi (UTC Epoch)",
                                     value = "${spot.acqDateTime} ms",
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    isDark = isDark,
                                     modifier = Modifier.weight(1f)
                                 )
                                 OsmHotspotTelemetryItem(
                                     label = "Waktu Lokal (WIB)",
                                     value = spot.acqTimeWib,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    isDark = isDark,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -1230,11 +1247,17 @@ fun FirmsHotspotOsmMapSection(
                                 OsmHotspotTelemetryItem(
                                     label = "Suhu & FRP",
                                     value = String.format(Locale.US, "%.1f°C • %.1f MW", spot.brightnessCelsius, spot.frp),
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    isDark = isDark,
                                     modifier = Modifier.weight(1f)
                                 )
                                 OsmHotspotTelemetryItem(
                                     label = "Koordinat GPS",
                                     value = String.format(Locale.US, "%.5f, %.5f", spot.latitude, spot.longitude),
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    isDark = isDark,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -1287,7 +1310,7 @@ fun FirmsHotspotOsmMapSection(
                     text = "Daftar Titik Panas Tersinkronisasi (${filteredHotspots.size} Titik):",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = primaryText
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -1334,7 +1357,7 @@ fun FirmsHotspotOsmMapSection(
                                         text = "Kec. ${spot.nearestSubDistrict} (${spot.sourceType})",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSelected) Color.White else primaryText
                                     )
                                     Text(
                                         text = if (spot.isMatchedWithCrossSource) {
@@ -1344,7 +1367,7 @@ fun FirmsHotspotOsmMapSection(
                                         },
                                         fontSize = 10.sp,
                                         color = if (isSelected) Color.White.copy(alpha = 0.9f)
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                                        else secondaryText
                                     )
                                 }
                             }
@@ -1530,8 +1553,12 @@ fun KarhutlaHotspotLegendComponent(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+
     Surface(
         color = if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC),
+        contentColor = primaryText,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
         modifier = modifier
@@ -1559,7 +1586,7 @@ fun KarhutlaHotspotLegendComponent(
                         text = "Legenda Ikon Titik Panas (Satelit FIRMS vs Darat BMKG)",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = primaryText,
                         lineHeight = 16.sp
                     )
                 }
@@ -1590,7 +1617,7 @@ fun KarhutlaHotspotLegendComponent(
             Text(
                 text = "Ketuk kartu legenda di bawah untuk memfilter tampilan ikon titik panas pada peta:",
                 fontSize = 10.5.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                color = secondaryText
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1644,6 +1671,7 @@ fun KarhutlaHotspotLegendComponent(
             Surface(
                 color = if (isVerifiedSelected) Color(0xFF7C3AED).copy(alpha = 0.16f)
                 else if (isDark) Color(0xFF0F172A) else Color.White,
+                contentColor = primaryText,
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(
                     width = if (isVerifiedSelected) 1.5.dp else 1.dp,
@@ -1678,14 +1706,14 @@ fun KarhutlaHotspotLegendComponent(
                                 text = "Terkonfirmasi Ganda (FIRMS Satelit + BMKG Darat)",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = primaryText
                             )
                         }
                         Text(
                             text = "Cincin Emas-Ungu: Titik panas satelit FIRMS yang cocok secara spasial-temporal (≤ 2.5 km & ≤ 6 jam) dengan pantauan darat BMKG.",
                             fontSize = 10.sp,
                             lineHeight = 13.5.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                            color = secondaryText
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1717,17 +1745,17 @@ fun KarhutlaHotspotLegendComponent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(10.dp).background(Color(0xFFDC2626), CircleShape))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("FIRMS Tinggi (High)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("FIRMS Tinggi (High)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(10.dp).background(Color(0xFFEA580C), CircleShape))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("FIRMS Nominal", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("FIRMS Nominal", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(10.dp).background(Color(0xFFD97706), CircleShape))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("FIRMS Rendah (Low)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("FIRMS Rendah (Low)", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -1737,7 +1765,7 @@ fun KarhutlaHotspotLegendComponent(
                             .border(1.5.dp, Color.White, CircleShape)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Pos Pantau 15 Kecamatan", fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Pos Pantau 15 Kecamatan", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                 }
             }
         }
@@ -1759,9 +1787,13 @@ private fun KarhutlaLegendSourceCard(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+
     Surface(
         color = if (isSelected) accentColor.copy(alpha = 0.15f)
         else if (isDark) Color(0xFF0F172A) else Color.White,
+        contentColor = primaryText,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(
             width = if (isSelected) 1.6.dp else 1.dp,
@@ -1815,7 +1847,7 @@ private fun KarhutlaLegendSourceCard(
                 text = title,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = primaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1832,7 +1864,7 @@ private fun KarhutlaLegendSourceCard(
                 text = description,
                 fontSize = 9.5.sp,
                 lineHeight = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                color = secondaryText
             )
         }
     }
@@ -1943,6 +1975,7 @@ private fun OsmHotspotStatChip(
     badgeColor: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
+    primaryText: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -1965,7 +1998,7 @@ private fun OsmHotspotStatChip(
                 text = title,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                color = if (isSelected) Color.White else primaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1977,10 +2010,13 @@ private fun OsmHotspotStatChip(
 private fun OsmHotspotTelemetryItem(
     label: String,
     value: String,
+    primaryText: Color,
+    secondaryText: Color,
+    isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = Color.Black.copy(alpha = 0.05f),
+        color = if (isDark) Color(0xFF0F172A).copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.05f),
         shape = RoundedCornerShape(8.dp),
         modifier = modifier
     ) {
@@ -1988,14 +2024,14 @@ private fun OsmHotspotTelemetryItem(
             Text(
                 text = label,
                 fontSize = 9.5.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                color = secondaryText
             )
             Text(
                 text = value,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = primaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

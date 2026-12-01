@@ -333,9 +333,12 @@ fun DalaAssessmentScreen(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
         ) {
+            val isThemeDark = (MaterialTheme.colorScheme.surface.red * 0.299f +
+                MaterialTheme.colorScheme.surface.green * 0.587f +
+                MaterialTheme.colorScheme.surface.blue * 0.114f) < 0.5f
             OperationalLegalBasisBadge(
                 moduleCode = "MODUL DALA",
-                isDark = false,
+                isDark = isThemeDark,
                 modifier = Modifier.padding(start = 14.dp, top = 10.dp, end = 14.dp, bottom = 2.dp)
             )
             Box(

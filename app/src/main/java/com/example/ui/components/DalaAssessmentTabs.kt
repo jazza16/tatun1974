@@ -625,7 +625,7 @@ fun DalaCasualtiesTab(
                                             text = site.locationName,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = Color(0xFF0F172A)
                                         )
                                         Text(
                                             text = "${site.evacueeCount} Jiwa" + if (site.notes.isNotBlank()) " • ${site.notes}" else "",
@@ -1126,7 +1126,7 @@ fun DalaUrgentNeedsTab(
                                 text = "Daftar Kebutuhan Mendesak",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = Color(0xFF0F172A)
                             )
                             Text(
                                 text = "Ketuk lencana status pada item untuk mengubah Mendesak ↔ Tersedia",
@@ -1143,7 +1143,7 @@ fun DalaUrgentNeedsTab(
                         NeedStatusPill(
                             label = "Total: ${state.urgentNeeds.size}",
                             bgColor = Color.White,
-                            textColor = MaterialTheme.colorScheme.onSurface,
+                            textColor = Color(0xFF0F172A),
                             modifier = Modifier.weight(1f)
                         )
                         NeedStatusPill(

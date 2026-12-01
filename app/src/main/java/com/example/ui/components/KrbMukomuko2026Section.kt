@@ -96,6 +96,8 @@ fun KrbMukomuko2026Section(
     }
 
     val cardBg = if (isDark) Color(0xFF131F33) else Color(0xFFFFFFFF)
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
     val cardBorder = if (isDark) Color(0xFF283B5B) else Color(0xFFDCE4F2)
     val subCardBg = if (isDark) Color(0xFF1A2942) else Color(0xFFF5F8FD)
     val accentOrange = Color(0xFFE65100)
@@ -110,7 +112,7 @@ fun KrbMukomuko2026Section(
             .fillMaxWidth()
             .testTag("krb_2026_2030_section_card"),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
+        colors = CardDefaults.cardColors(containerColor = cardBg, contentColor = primaryText),
         border = BorderStroke(1.5.dp, cardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -495,6 +497,7 @@ fun KrbMukomuko2026Section(
             var isCrossModuleBarExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             Surface(
                 color = subCardBg,
+                contentColor = primaryText,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -532,7 +535,7 @@ fun KrbMukomuko2026Section(
                                     "Pintasan ke 8 Tab Operasional selaras KRB, RPB & RTRW • Ketuk untuk buka"
                                 },
                                 fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = secondaryText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -2576,6 +2579,9 @@ fun KrbRtrwModuleContextBanner(
         com.example.model.DisasterRegulationCatalog.findMappingByModuleTag(moduleTag)
     }
 
+    val cardBg = if (isDark) Color(0xFF131F33) else Color(0xFFFFFFFF)
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
     val accentNavy = if (isDark) Color(0xFF60A5FA) else Color(0xFF0D47A1)
     val accentTeal = if (isDark) Color(0xFF4DB6AC) else Color(0xFF00695C)
     val accentRed = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
@@ -2584,7 +2590,7 @@ fun KrbRtrwModuleContextBanner(
     val borderCol = if (isExpanded) {
         accentOrange
     } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        if (isDark) Color(0xFF283B5B) else Color(0xFFDCE4F2)
     }
 
     Card(
@@ -2593,7 +2599,7 @@ fun KrbRtrwModuleContextBanner(
             .fillMaxWidth()
             .testTag("krb_rtrw_context_banner_$moduleTag"),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardBg, contentColor = primaryText),
         border = BorderStroke(if (isExpanded) 1.5.dp else 1.dp, borderCol),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -2661,7 +2667,7 @@ fun KrbRtrwModuleContextBanner(
                                 "$moduleTitle (${districtProfile.districtName}) • Ketuk untuk buka rincian"
                             },
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

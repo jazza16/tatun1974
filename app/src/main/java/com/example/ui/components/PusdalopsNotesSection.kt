@@ -262,7 +262,7 @@ fun PusdalopsNotesSection(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(Color(0xFFF8FAFC))
+                        .background(MaterialTheme.colorScheme.surface)
                 ) {
                     if (currentSelectedNote != null) {
                         NoteEditorView(
@@ -1202,13 +1202,13 @@ private fun EmptyNoteEditorPlaceholder(
                 text = "Pilih Catatan untuk Membaca atau Mengedit",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B)
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Pilih salah satu catatan di panel kiri, atau buat catatan operasional lapangan baru.",
                 fontSize = 12.sp,
-                color = Color(0xFF64748B),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))

@@ -97,7 +97,10 @@ fun InteractiveOnboardingDialog(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
-    val isDark = isSystemInDarkTheme()
+    val isDark = isSystemInDarkTheme() ||
+        (MaterialTheme.colorScheme.surface.red * 0.299f +
+            MaterialTheme.colorScheme.surface.green * 0.587f +
+            MaterialTheme.colorScheme.surface.blue * 0.114f) < 0.5f
 
     val officerAuth = remember { OfficerAuthManager(context) }
     val isOfficerActive = remember { officerAuth.isOfficerLoggedIn() }

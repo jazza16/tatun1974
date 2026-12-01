@@ -168,7 +168,7 @@ fun DalaSummaryTab(
                         text = state.disasterTitle.ifBlank { "Kejadian Pasca Bencana" },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = Color(0xFF0F172A)
                     )
                     Text(
                         text = "${state.district} • ID ${state.assessmentId} • ${state.assessmentDate}",
