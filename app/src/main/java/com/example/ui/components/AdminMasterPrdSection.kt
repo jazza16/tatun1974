@@ -150,7 +150,7 @@ object AdminPrdChecklistStore {
         ),
         PrdChecklistItem(
             id = "prd_sop_5bab_pdf",
-            title = "Sinkronisasi 3 Dokumen PDF Komando: Teknis & Alur, Keynote CEO & SOP Resmi 5 Bab",
+            title = "Sinkronisasi 3 Dokumen PDF Komando: Teknis & Alur, Keynote Launching & SOP Resmi 5 Bab",
             category = "v1.3.4 • Tata Kelola & SOP",
             note = "Dokumen SOP/001/PUSDALOPS-PB/BPBD-MMK/2026 (Operasional, Troubleshooting, Backup & Rilis) tersinkron dengan Teknis & Alur serta Keynote.",
             defaultCompleted = true

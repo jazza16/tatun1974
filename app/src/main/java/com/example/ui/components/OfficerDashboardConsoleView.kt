@@ -1010,7 +1010,7 @@ fun OfficerDashboardConsoleView(
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        text = "2. Keynote Launching CEO (PDF)",
+                                                        text = "2. Keynote Launching (PDF)",
                                                         fontSize = 12.5.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         color = Color(0xFF38BDF8)
@@ -1839,13 +1839,13 @@ fun OfficerDashboardConsoleView(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.PictureAsPdf,
-                                            contentDescription = "2. Keynote Launching & Keunggulan CEO (PDF Polos)",
+                                            contentDescription = "2. Keynote Launching & Keunggulan Aplikasi (PDF Polos)",
                                             tint = Color(0xFF38BDF8),
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "2. Keynote Launching & Keunggulan CEO (PDF)",
+                                            text = "2. Keynote Launching & Keunggulan (PDF)",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFFE2E8F0)

@@ -671,7 +671,7 @@ fun DeveloperInfoCard(
                                             "  - Modul Pasca Bencana (DALA / JITUPASNA Kode 1.05.03.2.04.0015) & Laporan Resmi 1-Klik (PDF Kop 2 Logo & Excel) yang meringankan beban administrasi manual ASN.\n\n" +
                                             "6. Mode Latihan (Sandbox Simulasi) & Tata Kelola Baku SOP 5 Bab\n" +
                                             "  - Simulasi penanganan bencana & uji sirene selaras Strategi 2.6 RPB (Gladi 300–700 peserta/thn & TRC PB 20→200 personel) tanpa mencemari data laporan nyata maupun memicu kepanikan warga.\n" +
-                                            "  - Dilengkapi 3 Dokumen Komando PDF Terpadu: (1) Dokumen Teknis & Alur Sistem, (2) Keynote Launching CEO, serta (3) Dokumen SOP Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.\n\n" +
+                                            "  - Dilengkapi 3 Dokumen Komando PDF Terpadu: (1) Dokumen Teknis & Alur Sistem, (2) Keynote Launching, serta (3) Dokumen SOP Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.\n\n" +
                                             "7. Dampak Strategis & Target Kinerja RPB 2025–2029\n" +
                                             "  - Mendongkrak Indeks Ketahanan Daerah (IKD) Mukomuko dari baseline 0,29 (Rendah) menuju target RPB 0,57 (2029) dan menekan IRB menuju 136,87 (2029) sesuai 5 Indikator Dampak Tabel 4.1 RPB & Indikasi Program BPBD Lampiran XII Perda RTRW.\n" +
                                             "  - Efisiensi anggaran daerah (dibangun dengan Zero APBD di tengah porsi anggaran bencana 0,59% APBD) melalui digitalisasi pelaporan, logistik FEFO, dan percepatan respons darurat ≤1×24 jam.\n\n" +
@@ -819,13 +819,13 @@ fun DeveloperInfoCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PictureAsPdf,
-                                    contentDescription = "2. Keynote Launching CEO (PDF)",
+                                    contentDescription = "2. Keynote Launching (PDF)",
                                     tint = Color(0xFF0284C7),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "2. Keynote CEO",
+                                    text = "2. Keynote Launching",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isDark) Color(0xFF7DD3FC) else Color(0xFF075985),

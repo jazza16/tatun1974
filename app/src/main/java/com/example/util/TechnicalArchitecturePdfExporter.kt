@@ -154,7 +154,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 7",
             title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & 3 Dokumen PDF Komando di Menu Titik Tiga",
-            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh tombol dokumentasi dan sesi ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching CEO (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', 'Ekspor PDF', 'Ekspor CSV', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
+            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh tombol dokumentasi dan sesi ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', 'Ekspor PDF', 'Ekspor CSV', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
             accentRgb = Color.rgb(185, 28, 28)
         ),
         DocSectionItem(
@@ -1341,7 +1341,7 @@ object TechnicalArchitecturePdfExporter {
 
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Paparan Utama CEO & Keynote Speaker — Kemampuan, Keunggulan & Dampak Nyata bagi Masyarakat",
+                text = "Paparan Utama Keynote Speaker — Kemampuan, Keunggulan & Dampak Nyata bagi Masyarakat",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
@@ -1465,7 +1465,7 @@ object TechnicalArchitecturePdfExporter {
             drawPlainFooter(currentPageNumber)
             pdfDoc.finishPage(currentPage)
 
-            val fileName = "Keynote_Launching_Perdana_CEO_SIPAGAR_KITA.pdf"
+            val fileName = "Keynote_Launching_Perdana_SIPAGAR_KITA.pdf"
             val exportDir = File(context.cacheDir, "exported_reports").apply {
                 if (!exists()) mkdirs()
             }
@@ -1504,7 +1504,7 @@ object TechnicalArchitecturePdfExporter {
                 )
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "Terlampir dokumen PDF Naskah Keynote Speaker & CEO pada Acara Perkenalan dan Rilis Perdana Aplikasi SIPAGAR KITA."
+                    "Terlampir dokumen PDF Naskah Keynote Speaker pada Acara Perkenalan dan Rilis Perdana Aplikasi SIPAGAR KITA."
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -1558,7 +1558,7 @@ object TechnicalArchitecturePdfExporter {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "KEYNOTE SPEAKER & CEO • GRAND LAUNCHING",
+                                text = "KEYNOTE SPEAKER • GRAND LAUNCHING",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = androidx.compose.ui.graphics.Color(0xFF38BDF8)
@@ -1675,7 +1675,7 @@ object TechnicalArchitecturePdfExporter {
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Paparan Utama CEO & Keynote Speaker pada Acara Perkenalan & Rilis Perdana Aplikasi",
+                                        text = "Paparan Utama Keynote Speaker pada Acara Perkenalan & Rilis Perdana Aplikasi",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = androidx.compose.ui.graphics.Color(0xFF7DD3FC)

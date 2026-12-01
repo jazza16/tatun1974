@@ -949,7 +949,7 @@ fun CitizenReportScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = "2. Keynote Launching CEO (PDF)",
+                                            text = "2. Keynote Launching (PDF)",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFF38BDF8)
