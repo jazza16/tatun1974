@@ -26,7 +26,7 @@ import androidx.room.RoomDatabase
         EmergencyGoBagItemEntity::class,
         OfflineEvacuationSopEntity::class
     ],
-    version = 9,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -48,12 +48,61 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        private val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sos_offline_queue` (
+                        `idempotencyKey` TEXT NOT NULL,
+                        `ticketId` TEXT NOT NULL,
+                        `reporterName` TEXT NOT NULL,
+                        `reporterNikOrPhone` TEXT NOT NULL,
+                        `emergencyType` TEXT NOT NULL,
+                        `emergencyNotes` TEXT NOT NULL,
+                        `districtName` TEXT NOT NULL,
+                        `latitude` REAL NOT NULL,
+                        `longitude` REAL NOT NULL,
+                        `gpsAccuracyMeters` REAL,
+                        `gpsSource` TEXT NOT NULL,
+                        `batteryLevel` INTEGER NOT NULL,
+                        `isCharging` INTEGER NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `assignedTrcTeam` TEXT NOT NULL,
+                        `handledByOfficerName` TEXT NOT NULL,
+                        `handledByOfficerNip` TEXT NOT NULL,
+                        `handledByOfficerRole` TEXT NOT NULL,
+                        `isSyncedToCloud` INTEGER NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        PRIMARY KEY(`idempotencyKey`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `sos_offline_queue` ADD COLUMN `deviceId` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
+        private val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `sos_offline_queue`")
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
+                .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .allowMainThreadQueries()

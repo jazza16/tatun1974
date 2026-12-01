@@ -110,7 +110,8 @@ fun AppUpdateBottomSheet(
     onOpenEvacuationGuide: () -> Unit = {},
     onOpenDisasterWallpaper: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
-    onOpenPrivacyPolicy: () -> Unit = {}
+    onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenLegalLiteracy: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val systemInDark = isSystemInDarkTheme()
@@ -430,6 +431,35 @@ fun AppUpdateBottomSheet(
                                 color = Color.White
                             )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenLegalLiteracy()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_open_legal_literacy_menu"),
+                        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF1E3A8A)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = "Literasi & Dasar Hukum Penanggulangan Bencana",
+                            tint = Color(0xFF1E3A8A),
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Dasar Hukum & Literasi PB (UU 24/2007 & Perka BNPB)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }

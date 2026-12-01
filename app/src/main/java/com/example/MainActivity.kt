@@ -289,6 +289,7 @@ class MainActivity : FragmentActivity() {
                 applicationContext,
                 AppDatabase.getInstance(applicationContext)
             )
+            com.example.data.sync.OfflineReportConnectivityMonitor.ensureRegistered(applicationContext)
         } catch (e: Throwable) {
             Log.w("MainActivity", "NotificationChannel / SyncController init skipped: ${e.message}")
         }
@@ -424,6 +425,7 @@ fun WeatherAppScreen(
         mutableStateOf(disclaimerConsentManager.hasAcceptedCurrentDisclaimer())
     }
     var legalDocumentsModalTab by remember { mutableStateOf<Int?>(null) }
+    var isLegalLiteracyDialogOpen by remember { mutableStateOf(false) }
 
     val currentDistrict = uiState.selectedDistrict
     val isFavorite = favorites.contains(currentDistrict.id)
@@ -859,11 +861,6 @@ fun WeatherAppScreen(
                                                     report = report,
                                                     isDark = isActuallyDark
                                                 )
-                                            }
-
-                                            // Data Visualization: Historical Marine Wave Height Chart
-                                            item {
-                                                MarineWaveHistoryChart(district = currentDistrict)
                                             }
 
                                             // Marine Pesisir Conditions Card
@@ -1524,14 +1521,15 @@ fun WeatherAppScreen(
                     context
                 )
             },
-            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.3.2", context) },
+            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.3.4", context) },
             onResetLatestRelease = { viewModel.resetToLatestReleaseState() },
             onOpenOnboarding = { viewModel.setOnboardingOpen(true) },
             onOpenCompass = { viewModel.setCompassSheetOpen(true) },
             onOpenEvacuationGuide = { isPanduanEvakuasiOpen = true },
             onOpenDisasterWallpaper = { viewModel.setDisasterWallpaperDialogOpen(true) },
             onOpenDisclaimer = { legalDocumentsModalTab = 0 },
-            onOpenPrivacyPolicy = { legalDocumentsModalTab = 1 }
+            onOpenPrivacyPolicy = { legalDocumentsModalTab = 1 },
+            onOpenLegalLiteracy = { isLegalLiteracyDialogOpen = true }
         )
     }
 
@@ -1764,6 +1762,15 @@ fun WeatherAppScreen(
             consentDateLabel = disclaimerConsentManager.getFormattedAcceptedDate(),
             onDismiss = { legalDocumentsModalTab = null },
             onCallEmergency = { number -> EmergencyDialer.dial(context, number) }
+        )
+    }
+
+    // Modal Perbendaharaan Aturan & Literasi PB (UU No. 24 Tahun 2007 & Peraturan Kepala BNPB)
+    if (isLegalLiteracyDialogOpen) {
+        com.example.ui.components.DisasterLegalRepositoryDialog(
+            isDark = isActuallyDark,
+            onNavigateToTab = { tabIdx -> viewModel.selectTab(tabIdx) },
+            onDismiss = { isLegalLiteracyDialogOpen = false }
         )
     }
 }

@@ -418,7 +418,14 @@ private fun TrcRapidAssessmentInputTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 0. Pedoman Resmi BNPB: Perbedaan Kaji Cepat (TRC) vs Kaji Mendalam / DaLA (Jitupasna)
+        // 0. Landasan Hukum Protap TRC (UU 24/2007 & Perka BNPB No. 9/2008) & Pedoman Resmi BNPB
+        item {
+            OperationalLegalBasisBadge(
+                moduleCode = "MODUL TRC",
+                isDark = true
+            )
+        }
+
         item {
             TrcVsDalaBnpbPolicyGuideCard(
                 activeMode = "TRC",

@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,12 +61,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -295,7 +299,7 @@ fun StartupSplashWallpaperScreen(
                                 start = 24.dp,
                                 end = 24.dp,
                                 top = 28.dp,
-                                bottom = 88.dp
+                                bottom = 104.dp
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -379,35 +383,42 @@ fun StartupSplashWallpaperScreen(
                             letterSpacing = 1.2.sp
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                        Text(
-                            text = "Sistem Informasi Penanggulangan Bencana\n& Kesiapsiagaan Mitigasi Daerah",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFCBD5E1),
-                            textAlign = TextAlign.Center,
-                            lineHeight = 15.sp
-                        )
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 380.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val subtitleFontSize = when {
+                                maxWidth < 300.dp -> 10.5.sp
+                                maxWidth < 340.dp -> 11.5.sp
+                                else -> 12.sp
+                            }
+                            Text(
+                                text = "Sistem Informasi & Komando Terpadu Kebencanaan",
+                                fontSize = subtitleFontSize,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                letterSpacing = 0.2.sp,
+                                lineHeight = 16.sp,
+                                maxLines = 2,
+                                style = TextStyle(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.65f),
+                                        offset = Offset(0f, 2f),
+                                        blurRadius = 6f
+                                    )
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Semboyan Penanganan Bencana Indonesia
-                    Text(
-                        text = "BENCANA URUSAN BERSAMA",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        letterSpacing = 1.2.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 380.dp)
-                            .testTag("text_motto_bencana_urusan_bersama")
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
+                    // Pertahankan jarak vertikal yang sebelumnya ditempati tulisan "BENCANA URUSAN BERSAMA"
+                    Spacer(modifier = Modifier.height(58.dp))
 
                     // Section: Telemetry Status & Clean Login Options
                     Column(
@@ -587,18 +598,55 @@ fun StartupSplashWallpaperScreen(
                     }
                     }
 
-                // Tagline di bagian paling bawah layar (seperti Copyright)
-                Text(
-                    text = "Satu Data, Satu Langkah, Siaga Mukomuko",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.7f),
-                    letterSpacing = 0.5.sp,
-                    textAlign = TextAlign.Center,
+                // Semboyan & Tagline presisi di bagian bawah layar
+                BoxWithConstraints(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp)
-                )
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val mottoFontSize = when {
+                        maxWidth < 300.dp -> 14.sp
+                        maxWidth < 340.dp -> 15.5.sp
+                        else -> 17.sp
+                    }
+                    val mottoLetterSpacing = when {
+                        maxWidth < 300.dp -> 0.8.sp
+                        maxWidth < 340.dp -> 1.0.sp
+                        else -> 1.3.sp
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 380.dp)
+                    ) {
+                        Text(
+                            text = "BENCANA URUSAN BERSAMA",
+                            fontSize = mottoFontSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            letterSpacing = mottoLetterSpacing,
+                            maxLines = 2,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("text_motto_bencana_urusan_bersama")
+                        )
+                        Text(
+                            text = "Satu Data, Satu Langkah, Siaga Mukomuko",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.78f),
+                            letterSpacing = 0.5.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
     }

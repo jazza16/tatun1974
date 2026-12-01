@@ -27,22 +27,34 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.3.2",
-    releaseDate = "29 November 2026",
+    version = "1.3.3",
+    releaseDate = "30 November 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Insiden Komando (ICS) Dinamis, Otoritas TRC-DALA & Tactical HUD Ruang Perang",
+    releaseName = "Literasi Hukum UU 24/2007 & Perka BNPB, Keselarasan Lintas Modul",
     highlights = listOf(
-        "Modul Insiden Komando (Incident Command System / ICS) Dinamis: Penunjukan Incident Commander (IC) fleksibel lintas instansi berdasarkan kebijakan Kepala Daerah (Bupati Mukomuko H. Choirul Huda, S.H., Dandim, Kapolres, atau Kalaksa BPBD) lengkap dengan pencatatan Nomor & Tanggal SK, struktur Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, Seksi Administrasi, serta Timeline Instruksi Komando real-time di koleksi Cloud Firestore incident_commands.",
-        "Tactical / Military Command Center HUD pada Ruang Kerja (Ruang Perang): Perombakan tata letak Ruang Kerja dengan hierarki prioritas komando (Info Petugas Jaga, Banner Status Insiden Komando Kondusif/Tanggap Darurat, Metrik Triage Monospace Neon #1E1E1E, Tombol Aksi Operasional Outlined Taktis, Bar Logistik Kritis Full-Width, serta Konfirmasi Berlapis Sirene Peringatan Dini) dan pemindahan menu administratif ke menu opsi titik tiga.",
-        "Pedoman Resmi BNPB Perbedaan Kaji Cepat (TRC) vs Kaji Mendalam (DaLA / Jitupasna): Edukasi dan matriks pembanding 4 aspek (Waktu Pelaksanaan, Tujuan Utama, Sifat & Akurasi Data, Metode & Pelaksana) terintegrasi langsung di modul TRC dan DALA agar pengambil kebijakan tidak salah mengartikan penugasan.",
-        "Penerbitan Surat Perintah Tugas (SPT) Terpadu TRC & DALA Berbasis RBAC Tier 1 & 2: Opsi pilihan penerbitan dan cetak PDF Surat Perintah Tugas Kaji Cepat (TRC) maupun Pelaksanaan DALA (Jitupasna) dari satu tombol terpadu yang dikunci khusus untuk pejabat berwenang Tier 1 & Tier 2.",
-        "Pemisahan Mutlak Otoritas Gudang Logistik & Perapian Tata Letak Kaji Cepat: Pelepasan dan droping stok gudang logistik dikunci mutlak untuk Petugas Logistik/Gudang serta Manajer, sedangkan personel TRC difokuskan pada pengajuan rekomendasi kebutuhan mendesak dan pemantauan status pengiriman secara real-time."
+        "Perbendaharaan Aturan & Literasi Penanggulangan Bencana (UU No. 24 Tahun 2007, PP No. 21 Tahun 2008 & 13 Peraturan Kepala BNPB): Pemetaan lengkap 12 gugus pasal UU 24/2007 dan 13 Perka BNPB ke seluruh 13 Tab Utama dan 8 Modul Operasional aplikasi, dilengkapi pencarian cepat, tombol lompat tab terkait, serta ekspor PDF resmi.",
+        "Integrasi Landasan Hukum pada Kartu Keselarasan Setiap Tab & Modul Ruang Kerja: Kartu keselarasan KRB, RPB & RTRW di seluruh 13 Tab serta header modul Ruang Kerja (Konsol, ICS, TRC, Logistik, DaLA, Relawan, Sirene) dan Panduan Evakuasi kini menyematkan rujukan UU 24/2007 & Perka BNPB secara ringkas dan interaktif.",
+        "Penyempurnaan Tata Letak Surat Perintah Tugas (SPT) Kalaksa & Bingkai Gemini Spin Ruang Perang: Penjagaan posisi blok tugas dan tanda tangan pimpinan agar tetap menyatu rapi dalam satu halaman cetak A4, serta bingkai gradasi Gemini Spin pada Command Center Ruang Perang."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.3.2",
+        releaseDate = "29 November 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Insiden Komando (ICS) Dinamis, Otoritas TRC-DALA & Tactical HUD Ruang Perang",
+        highlights = listOf(
+            "Modul Insiden Komando (Incident Command System / ICS) Dinamis: Penunjukan Incident Commander (IC) fleksibel lintas instansi berdasarkan kebijakan Kepala Daerah (Bupati Mukomuko H. Choirul Huda, S.H., Dandim, Kapolres, atau Kalaksa BPBD) lengkap dengan pencatatan Nomor & Tanggal SK, struktur Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, Seksi Administrasi, serta Timeline Instruksi Komando real-time di koleksi Cloud Firestore incident_commands.",
+            "Tactical / Military Command Center HUD pada Ruang Kerja (Ruang Perang): Perombakan tata letak Ruang Kerja dengan hierarki prioritas komando (Info Petugas Jaga, Banner Status Insiden Komando Kondusif/Tanggap Darurat, Metrik Triage Monospace Neon #1E1E1E, Tombol Aksi Operasional Outlined Taktis, Bar Logistik Kritis Full-Width, serta Konfirmasi Berlapis Sirene Peringatan Dini) dan pemindahan menu administratif ke menu opsi titik tiga.",
+            "Pedoman Resmi BNPB Perbedaan Kaji Cepat (TRC) vs Kaji Mendalam (DaLA / Jitupasna): Edukasi dan matriks pembanding 4 aspek (Waktu Pelaksanaan, Tujuan Utama, Sifat & Akurasi Data, Metode & Pelaksana) terintegrasi langsung di modul TRC dan DALA agar pengambil kebijakan tidak salah mengartikan penugasan.",
+            "Penerbitan Surat Perintah Tugas (SPT) Terpadu TRC & DALA Berbasis RBAC Tier 1 & 2: Opsi pilihan penerbitan dan cetak PDF Surat Perintah Tugas Kaji Cepat (TRC) maupun Pelaksanaan DALA (Jitupasna) dari satu tombol terpadu yang dikunci khusus untuk pejabat berwenang Tier 1 & Tier 2.",
+            "Pemisahan Mutlak Otoritas Gudang Logistik & Perapian Tata Letak Kaji Cepat: Pelepasan dan droping stok gudang logistik dikunci mutlak untuk Petugas Logistik/Gudang serta Manajer, sedangkan personel TRC difokuskan pada pengajuan rekomendasi kebutuhan mendesak dan pemantauan status pengiriman secara real-time."
+        )
+    ),
     VersionChangelog(
         version = "1.3.1",
         releaseDate = "28 November 2026",
@@ -211,8 +223,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.3.2",
-    val latestVersion: String = "1.3.2",
+    val currentVersion: String = "1.3.3",
+    val latestVersion: String = "1.3.3",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -224,10 +236,10 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.3.2",
+    val lastCheckedVersion: String = "1.3.3",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.2 \"Insiden Komando (ICS) Dinamis, Otoritas TRC-DALA & Tactical HUD Ruang Perang\" terbaru secara permanen.",
-    val packageSizeMb: Float = 20.4f,
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.3 \"Literasi Hukum UU 24/2007 & Perka BNPB, Keselarasan Lintas Modul\" terbaru secara permanen.",
+    val packageSizeMb: Float = 20.6f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
     val isSimulationActive: Boolean = false,

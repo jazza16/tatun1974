@@ -20,9 +20,6 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
 - [x] **Sirene Digital Otoritas Berlapis (*Four-Eyes Principle*) & Suara Peringatan (*Text-to-Speech / TTS*) — [SELESAI DITERAPKAN]**
   Membunyikan alarm sirene berfrekuensi khusus disertai pembacaan suara otomatis (TTS Bahasa Indonesia) dan kendali otoritas berlapis (`DRAFT -> MENUNGGU PERSETUJUAN -> DIAKTIFKAN` dengan penolakan otomatis *self-approval*). Fitur ini membantu warga dan petugas piket segera menyadari bahaya secara akurat dan aman dari kesalahan aktivasi tunggal.
 
-- [ ] **Tombol Darurat SOS (*One-Tap / 3-Second Hold Emergency SOS*) — [DITUNDA SEMENTARA SESUAI ARAHAN]**
-  Memungkinkan warga yang terjebak di lokasi bencana mengirim sinyal darurat beserta titik koordinat GPS presisi, level baterai ponsel, dan kondisi singkat ke konsol Pusdalops BPBD melalui antrean lokal *Offline-First* (`sos_offline_queue`) serta `Idempotency-Key` anti-duplikat.
-
 ---
 
 ## 2. Fase Pra-Bencana (*Mitigation & Preparedness*)
@@ -54,7 +51,7 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
   Mengintegrasikan peta titik evakuasi, zona bahaya, dan navigasi menuju Tempat Evakuasi Sementara (TES) atau Tempat Evakuasi Akhir (TEA) terdekat di Kabupaten Mukomuko.
 
 - [ ] **Mode Offline (*SMS Fallback*)**
-  Mengaktifkan mekanisme pengiriman laporan bencana dan sinyal SOS terkompresi melalui jalur SMS standar ke nomor gateway resmi Pusdalops BPBD ketika koneksi data seluler (3G/4G/5G) lumpuh di wilayah terdampak.
+  Mengaktifkan mekanisme pengiriman laporan bencana terkompresi melalui jalur SMS standar ke nomor gateway resmi Pusdalops BPBD ketika koneksi data seluler (3G/4G/5G) lumpuh di wilayah terdampak.
 
 - [x] **Sandbox Training Mode (*Mode Latihan Petugas*) — [SELESAI DITERAPKAN]**
   Menyediakan lingkungan simulasi terisolasi bagi operator Pusdalops dan personil TRC untuk berlatih menangani pelaporan darurat, validasi insiden, serta pencetakan laporan harian tanpa mencemari basis data produksi (*production database*) atau memicu notifikasi publik ke masyarakat.

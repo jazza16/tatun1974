@@ -295,6 +295,8 @@ fun OfficerDashboardConsoleView(
         }
     }
 
+    val coroutineScope = rememberCoroutineScope()
+
     // StreamBuilder equivalent: Real-Time Firestore SnapshotListener on citizen_disaster_reports
     // filtered by status Pending and ordered by timestamp descending, plus full collection stream
     DisposableEffect(hasVerifiedOfficerSession) {
@@ -379,7 +381,6 @@ fun OfficerDashboardConsoleView(
     }
 
     // Room Database & Personnel Repository
-    val coroutineScope = rememberCoroutineScope()
 
     val requestAdminProtectedAction: (String, () -> Unit) -> Unit = { title, action ->
         if (!hasVerifiedOfficerSession || !officerAuthManager.isOfficerLoggedIn()) {
@@ -1179,6 +1180,12 @@ fun OfficerDashboardConsoleView(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OperationalLegalBasisBadge(
+                        moduleCode = "MODUL KONSOL",
+                        isDark = true
+                    )
+
                     if (isOfficerLoggedIn) {
                         // =========================================================================
                         // URUTAN PRIORITAS (1): INFO PETUGAS JAGA (Tanpa teks terpotong / tanpa ellipsis)
@@ -1736,6 +1743,11 @@ fun OfficerDashboardConsoleView(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+
+                            OperationalLegalBasisBadge(
+                                moduleCode = "MODUL SIRENE",
+                                isDark = true
+                            )
 
                             // =========================================================================
                             // URUTAN BAWAH: 2 DOKUMEN PDF (TEKNIS & KEYNOTE LAUNCHING) & TOMBOL ADMINISTRATIF (KHUSUS SESI ADMINISTRATOR / MANAJER)

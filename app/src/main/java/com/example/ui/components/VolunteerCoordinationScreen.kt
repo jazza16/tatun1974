@@ -1988,6 +1988,11 @@ private fun VolunteerRoadmapAlignmentCard(
                 }
             }
 
+            OperationalLegalBasisBadge(
+                moduleCode = "MODUL RELAWAN",
+                isDark = false
+            )
+
             // 1. Matriks Sinergi Keahlian Relawan terhadap Fase Roadmap (Klik untuk Filter Cepat)
             Row(
                 modifier = Modifier.fillMaxWidth(),

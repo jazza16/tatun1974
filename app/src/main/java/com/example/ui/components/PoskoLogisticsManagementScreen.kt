@@ -272,6 +272,12 @@ fun PoskoLogisticsManagementScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            OperationalLegalBasisBadge(
+                moduleCode = "MODUL LOGISTIK",
+                isDark = true,
+                modifier = Modifier.padding(start = 14.dp, top = 10.dp, end = 14.dp)
+            )
+
             // SUMMARY CARDS (MONITOR SEMUA POSKO & KESEHATAN GUDANG WMS)
             Row(
                 modifier = Modifier

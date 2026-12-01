@@ -327,12 +327,22 @@ fun DalaAssessmentScreen(
             }
         }
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
         ) {
+            OperationalLegalBasisBadge(
+                moduleCode = "MODUL DALA",
+                isDark = false,
+                modifier = Modifier.padding(start = 14.dp, top = 10.dp, end = 14.dp, bottom = 2.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
             when (tabs[selectedTabIndex]) {
                 DalaTab.CASUALTIES -> DalaCasualtiesTab(
                     state = assessmentState,
@@ -371,6 +381,7 @@ fun DalaAssessmentScreen(
                         }
                     }
                 )
+            }
             }
         }
     }

@@ -289,6 +289,11 @@ fun IncidentCommandSystemTab(
                         }
                     }
 
+                    OperationalLegalBasisBadge(
+                        moduleCode = "MODUL ICS",
+                        isDark = true
+                    )
+
                     OutlinedTextField(
                         value = incidentName,
                         onValueChange = { incidentName = it },

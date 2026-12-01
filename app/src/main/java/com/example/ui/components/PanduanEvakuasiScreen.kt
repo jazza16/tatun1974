@@ -522,6 +522,13 @@ fun PanduanEvakuasiScreen(
             }
 
             // Daftar Accordion / ExpandableCard Bencana (Bersumber dari SQLite offline_evacuation_sop)
+            item {
+                OperationalLegalBasisBadge(
+                    moduleCode = "MODUL EVAKUASI",
+                    isDark = false
+                )
+            }
+
             items(daftarPanduan, key = { it.id }) { itemBencana ->
                 val isExpanded = expandedIds.contains(itemBencana.id)
                 ExpandablePanduanBencanaCard(

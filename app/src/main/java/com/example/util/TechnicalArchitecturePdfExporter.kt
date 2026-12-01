@@ -190,14 +190,7 @@ object TechnicalArchitecturePdfExporter {
                 PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
             )
             var canvas: Canvas = currentPage.canvas
-            var y = ReportExporter.drawKopSuratResmi(
-                context = context,
-                canvas = canvas,
-                pageWidth = pageWidth,
-                margin = margin,
-                pageNumber = currentPageNumber,
-                documentSettings = settings
-            )
+            var y = margin + 12f
 
             val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(15, 23, 42)
@@ -216,6 +209,12 @@ object TechnicalArchitecturePdfExporter {
                 textSize = 8.0f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             }
+            val techFooterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(100, 116, 139)
+                textSize = 7.6f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
             val sectionHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = 9.2f
@@ -232,22 +231,35 @@ object TechnicalArchitecturePdfExporter {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             }
 
+            fun drawPlainTechFooter(pageNo: Int) {
+                canvas.drawLine(
+                    margin,
+                    pageHeight - 36f,
+                    pageWidth - margin,
+                    pageHeight - 36f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(226, 232, 240)
+                        strokeWidth = 0.8f
+                    }
+                )
+                canvas.drawText(
+                    "Dokumen Teknis & Alur Sistem SIPAGAR KITA • Sesi Administrator • Halaman $pageNo",
+                    centerX,
+                    pageHeight - 23f,
+                    techFooterPaint
+                )
+            }
+
             fun startNewPageIfNeeded(requiredHeight: Float) {
                 if (y + requiredHeight > maxBottomY) {
-                    ReportExporter.drawFooterAtribusiResmi(
-                        canvas = canvas,
-                        pageWidth = pageWidth,
-                        pageHeight = pageHeight,
-                        margin = margin,
-                        documentSettings = settings
-                    )
+                    drawPlainTechFooter(currentPageNumber)
                     pdfDoc.finishPage(currentPage)
                     currentPageNumber += 1
                     currentPage = pdfDoc.startPage(
                         PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
                     )
                     canvas = currentPage.canvas
-                    y = margin + 8f
+                    y = margin + 10f
                 }
             }
 
@@ -375,13 +387,23 @@ object TechnicalArchitecturePdfExporter {
             )
             warRoomFeatures.forEach { drawDocItemCard(it) }
 
-            ReportExporter.drawFooterAtribusiResmi(
-                canvas = canvas,
-                pageWidth = pageWidth,
-                pageHeight = pageHeight,
-                margin = margin,
-                documentSettings = settings
+            y += 4f
+            drawSectionBanner(
+                title = "BAGIAN III — DASAR HUKUM UU NO. 24/2007 & PERKA BNPB ATAS TAB & FITUR APLIKASI",
+                bgColor = Color.rgb(30, 64, 175)
             )
+            com.example.model.DisasterRegulationCatalog.featureLegalMappings.forEach { mapping ->
+                drawDocItemCard(
+                    DocSectionItem(
+                        badgeCode = mapping.code,
+                        title = "${mapping.featureName} — ${mapping.uu24Articles}",
+                        body = "Fungsi: ${mapping.functionSummary}\nRegulasi BNPB: ${mapping.perkaBnpbRefs}\nLiterasi PB: ${mapping.literacyNote}",
+                        accentRgb = Color.rgb(30, 64, 175)
+                    )
+                )
+            }
+
+            drawPlainTechFooter(currentPageNumber)
             pdfDoc.finishPage(currentPage)
 
             val fileName = "Dokumen_Teknis_Alur_Pelaporan_dan_Ruang_Kerja_SIPAGAR_KITA.pdf"
@@ -512,7 +534,7 @@ object TechnicalArchitecturePdfExporter {
                                 color = androidx.compose.ui.graphics.Color(0xFF4ADE80)
                             )
                             Text(
-                                text = "Kop Resmi 2 Logo BPBD & Kab. Mukomuko • Siap Cetak PDF",
+                                text = "Khusus Administrator (Polos Tanpa Kop Resmi) • Siap Cetak PDF",
                                 fontSize = 10.5.sp,
                                 color = androidx.compose.ui.graphics.Color(0xFF94A3B8)
                             )
@@ -733,8 +755,380 @@ object TechnicalArchitecturePdfExporter {
                                 }
                             }
                         }
+
+                        item {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = androidx.compose.ui.graphics.Color(0xFF172554),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF60A5FA)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "BAGIAN III — LANDASAN HUKUM (UU NO. 24 TAHUN 2007 & PERKA BNPB)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = androidx.compose.ui.graphics.Color(0xFF93C5FD),
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+
+                        items(com.example.model.DisasterRegulationCatalog.featureLegalMappings) { mapping ->
+                            Card(
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = androidx.compose.ui.graphics.Color(0xFF181C24)
+                                ),
+                                border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF2D3748)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = androidx.compose.ui.graphics.Color(0xFF1E1E1E),
+                                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF60A5FA))
+                                        ) {
+                                            Text(
+                                                text = mapping.code,
+                                                fontSize = 9.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = androidx.compose.ui.graphics.Color(0xFF60A5FA),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = mapping.featureName,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = androidx.compose.ui.graphics.Color(0xFFF8FAFC)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Dasar Hukum: ${mapping.uu24Articles} • ${mapping.perkaBnpbRefs}\nFungsi: ${mapping.functionSummary}",
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp,
+                                        color = androidx.compose.ui.graphics.Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Ekspor PDF Resmi: Perbendaharaan Aturan & Dasar Hukum Penanggulangan Bencana
+     * (UU No. 24 Tahun 2007, PP No. 21 Tahun 2008 & Peraturan Kepala BNPB)
+     * terkait Penerapan Tab, Halaman Fitur, dan Fungsi Aplikasi SIPAGAR KITA.
+     */
+    fun exportLegalLiteracyToPdf(
+        context: Context,
+        officerName: String = "Pusdalops-PB BPBD Kab. Mukomuko",
+        officerNip: String = "-",
+        preferDirectView: Boolean = true
+    ) {
+        val pdfDoc = PdfDocument()
+        try {
+            val pageWidth = ReportExporter.A4_PAGE_WIDTH
+            val pageHeight = ReportExporter.A4_PAGE_HEIGHT
+            val margin = ReportExporter.STANDARD_MARGIN
+            val contentWidth = pageWidth - (margin * 2f)
+            val centerX = pageWidth / 2f
+            val maxBottomY = pageHeight - 58f
+
+            val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
+            val sdf = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
+            val printDate = sdf.format(Date())
+
+            var currentPageNumber = 1
+            var currentPage = pdfDoc.startPage(
+                PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
+            )
+            var canvas: Canvas = currentPage.canvas
+            var y = ReportExporter.drawKopSuratResmi(
+                context = context,
+                canvas = canvas,
+                pageWidth = pageWidth,
+                margin = margin,
+                pageNumber = currentPageNumber,
+                documentSettings = settings
+            )
+
+            val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val docSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 64, 175)
+                textSize = 8.8f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val metaTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(51, 65, 85)
+                textSize = 8.0f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            }
+            val sectionHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 9.0f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val itemTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 8.6f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val itemBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                textSize = 7.9f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            }
+
+            fun startNewPageIfNeeded(requiredHeight: Float) {
+                if (y + requiredHeight > maxBottomY) {
+                    ReportExporter.drawFooterAtribusiResmi(
+                        canvas = canvas,
+                        pageWidth = pageWidth,
+                        pageHeight = pageHeight,
+                        margin = margin,
+                        documentSettings = settings
+                    )
+                    pdfDoc.finishPage(currentPage)
+                    currentPageNumber += 1
+                    currentPage = pdfDoc.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
+                    )
+                    canvas = currentPage.canvas
+                    y = margin + 8f
+                }
+            }
+
+            fun drawSectionBanner(title: String, bgColor: Int) {
+                startNewPageIfNeeded(30f)
+                val rect = RectF(margin, y, pageWidth - margin, y + 22f)
+                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor })
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = title,
+                    x = margin + 10f,
+                    y = y + 14.5f,
+                    maxWidth = contentWidth - 20f,
+                    basePaint = sectionHeaderPaint,
+                    initialFontSize = 8.8f,
+                    minFontSize = 7.0f
+                )
+                y += 28f
+            }
+
+            fun buildStaticLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
+                return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(100))
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(2.0f, 1.15f)
+                    .setIncludePad(false)
+                    .build()
+            }
+
+            fun drawLegalCard(badge: String, title: String, body: String, accentRgb: Int) {
+                val innerWidth = (contentWidth - 24f).toInt()
+                val titleLayout = buildStaticLayout("[$badge] $title", itemTitlePaint, innerWidth)
+                val bodyLayout = buildStaticLayout(body, itemBodyPaint, innerWidth)
+                val cardHeight = 10f + titleLayout.height + 4f + bodyLayout.height + 10f
+
+                startNewPageIfNeeded(cardHeight + 8f)
+
+                val cardRect = RectF(margin, y, pageWidth - margin, y + cardHeight)
+                canvas.drawRoundRect(
+                    cardRect,
+                    6f,
+                    6f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(248, 250, 252) }
+                )
+                canvas.drawRoundRect(
+                    cardRect,
+                    6f,
+                    6f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(203, 213, 225)
+                        style = Paint.Style.STROKE
+                        strokeWidth = 0.8f
+                    }
+                )
+                val accentRect = RectF(margin, y, margin + 4.5f, y + cardHeight)
+                canvas.drawRoundRect(
+                    accentRect,
+                    3f,
+                    3f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentRgb }
+                )
+
+                canvas.save()
+                canvas.translate(margin + 12f, y + 8f)
+                titleLayout.draw(canvas)
+                canvas.restore()
+
+                canvas.save()
+                canvas.translate(margin + 12f, y + 8f + titleLayout.height + 4f)
+                bodyLayout.draw(canvas)
+                canvas.restore()
+
+                y += cardHeight + 6.5f
+            }
+
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "PERBENDAHARAAN ATURAN & DASAR HUKUM PENANGGULANGAN BENCANA",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = docTitlePaint,
+                initialFontSize = 11.5f,
+                minFontSize = 8.5f
+            )
+            y += 13f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "UU NO. 24 TAHUN 2007 & PERATURAN KEPALA BNPB PADA PENERAPAN TAB, FITUR & FUNGSI SIPAGAR KITA",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = docSubPaint,
+                initialFontSize = 8.6f,
+                minFontSize = 6.8f
+            )
+            y += 14f
+
+            val metaRect = RectF(margin, y, pageWidth - margin, y + 32f)
+            canvas.drawRoundRect(metaRect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(241, 245, 249) })
+            canvas.drawRoundRect(metaRect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            })
+            canvas.drawText("Waktu Cetak Literasi : $printDate", margin + 10f, y + 12.5f, metaTextPaint)
+            canvas.drawText(
+                "Sumber Referensi : UU No. 24/2007, PP No. 21/2008 & Peraturan Kepala BNPB | Pencetak: $officerName",
+                margin + 10f,
+                y + 24.5f,
+                metaTextPaint
+            )
+            y += 40f
+
+            drawSectionBanner(
+                title = "BAGIAN I — PEMETAAN TAB, HALAMAN FITUR & FUNGSI APLIKASI TERHADAP DASAR HUKUM",
+                bgColor = Color.rgb(30, 64, 175)
+            )
+            com.example.model.DisasterRegulationCatalog.featureLegalMappings.forEach { item ->
+                drawLegalCard(
+                    badge = item.code,
+                    title = item.featureName,
+                    body = "Fungsi: ${item.functionSummary}\nUU 24/2007: ${item.uu24Articles}\nPerka BNPB: ${item.perkaBnpbRefs}\nLiterasi PB: ${item.literacyNote}",
+                    accentRgb = if (item.targetTabIndex != null && item.code.startsWith("TAB")) {
+                        Color.rgb(2, 132, 199)
+                    } else {
+                        Color.rgb(21, 128, 61)
+                    }
+                )
+            }
+
+            y += 4f
+            drawSectionBanner(
+                title = "BAGIAN II — PASAL-PASAL KUNCI UU NO. 24 TAHUN 2007 TENTANG PENANGGULANGAN BENCANA",
+                bgColor = Color.rgb(15, 23, 42)
+            )
+            com.example.model.DisasterRegulationCatalog.uu24Articles.forEach { art ->
+                drawLegalCard(
+                    badge = art.articleRef,
+                    title = "${art.title} (${art.phaseTag})",
+                    body = "Substansi Aturan: ${art.summary}\nPenerapan di SIPAGAR KITA: ${art.sipagarImplementation}",
+                    accentRgb = Color.rgb(220, 38, 38)
+                )
+            }
+
+            y += 4f
+            drawSectionBanner(
+                title = "BAGIAN III — PERBENDAHARAAN PERATURAN KEPALA BNPB (PERKA / PERATURAN BNPB)",
+                bgColor = Color.rgb(21, 128, 61)
+            )
+            com.example.model.DisasterRegulationCatalog.bnpbRegulations.forEach { reg ->
+                drawLegalCard(
+                    badge = reg.categoryTag,
+                    title = "${reg.regulationNumber} — ${reg.title}",
+                    body = "Ruang Lingkup: ${reg.scopeSummary}\nPenerapan Fitur: ${reg.appliedModules}",
+                    accentRgb = Color.rgb(217, 119, 6)
+                )
+            }
+
+            ReportExporter.drawFooterAtribusiResmi(
+                canvas = canvas,
+                pageWidth = pageWidth,
+                pageHeight = pageHeight,
+                margin = margin,
+                documentSettings = settings
+            )
+            pdfDoc.finishPage(currentPage)
+
+            val fileName = "Literasi_Dasar_Hukum_UU24_2007_Perka_BNPB_SIPAGAR_KITA.pdf"
+            val exportDir = File(context.cacheDir, "exported_reports").apply {
+                if (!exists()) mkdirs()
+            }
+            val pdfFile = File(exportDir, fileName)
+            FileOutputStream(pdfFile).use { out ->
+                pdfDoc.writeTo(out)
+            }
+
+            savePdfToPublicDownloads(context, pdfFile, fileName)
+
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+            if (preferDirectView) {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    context.startActivity(viewIntent)
+                    Toast.makeText(
+                        context,
+                        "Berhasil! PDF Dasar Hukum & Literasi PB disimpan di Downloads/$fileName.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return
+                } catch (_: Exception) {
+                }
+            }
+
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Literasi Dasar Hukum UU 24/2007 & Perka BNPB — SIPAGAR KITA")
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "Terlampir dokumen PDF Perbendaharaan Aturan UU No. 24 Tahun 2007 & Peraturan Kepala BNPB terkait penerapan Tab, Halaman Fitur, dan Fungsi Aplikasi SIPAGAR KITA."
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF Literasi Dasar Hukum"))
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                "Gagal membuat PDF Dasar Hukum: ${e.localizedMessage}",
+                Toast.LENGTH_LONG
+            ).show()
+        } finally {
+            try {
+                pdfDoc.close()
+            } catch (_: Exception) {
             }
         }
     }
@@ -775,11 +1169,26 @@ object TechnicalArchitecturePdfExporter {
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
+            badgeCode = "KEUNGGULAN 5",
+            title = "Berpijak Kokoh pada Amanat UU No. 24 Tahun 2007 & Peraturan Kepala BNPB",
+            body = "Hadirin sekalian, SIPAGAR KITA bukan sekadar inovasi digital yang berdiri di ruang hampa, melainkan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, dan 13 Peraturan Kepala BNPB yang terpetakan langsung di seluruh 13 Tab dan 8 Modul Operasional aplikasi. Mulai dari hak masyarakat atas informasi dan kesiapsiagaan dini (Pasal 26, 44–47 & Perka BNPB No. 1/2018, No. 2/2012, No. 1/2025), komando darurat Pusdalops-PB, ICS & TRC (Pasal 48–50 & Perka BNPB No. 15/2012, No. 3/2016, No. 9/2008), perlindungan kelompok rentan dan akuntabilitas logistik-relawan (Pasal 51–55, 60–75 & Perka BNPB No. 13/2008, 14/2014, 17/2011), hingga pemulihan pascabencana DaLA/R3P (Pasal 57–59 & Perka BNPB No. 15/2011, No. 5/2017) — seluruhnya tersaji transparan sebagai literasi hukum bagi warga sekaligus pedoman sah bagi pimpinan.",
+            accentRgb = Color.rgb(124, 58, 237)
+        ),
+        DocSectionItem(
             badgeCode = "PENUTUP & RILIS",
             title = "Pernyataan Rilis Perdana: Satu Komitmen agar Tak Ada Warga yang Sendirian",
             body = "Hadirin yang kami muliakan, kehebatan terbesar SIPAGAR KITA bukanlah pada barisan teknologinya, melainkan pada satu janji kemanusiaan: memastikan tidak ada satu pun warga Kabupaten Mukomuko yang merasa sendirian saat bencana melanda. Dari desa terjauh hingga meja komando pimpinan daerah, hari ini kita berdiri dalam satu barisan yang sama — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama. Dengan penuh rasa syukur, aplikasi SIPAGAR KITA resmi kami nyatakan RILIS untuk seluruh masyarakat Kabupaten Mukomuko!",
             accentRgb = Color.rgb(15, 118, 110)
         )
+    )
+
+    val keynoteLegalPillars: List<Pair<String, String>> = listOf(
+        "Prabencana, EWS & Hak Informasi Warga (Tab 0, 2, 4–12)" to
+            "UU No. 24/2007 Pasal 26, 35–36, 44–47 • PP No. 21/2008 • Perka BNPB No. 2/2012 (KRB), No. 1/2025 & 3/2026 (Renas/RPBD), No. 1/2018 (EWS), No. 13/2010 & 7/2015 (Evakuasi)",
+        "Tanggap Darurat, Pusdalops-PB, ICS & TRC (Tab 1 & Ruang Perang)" to
+            "UU No. 24/2007 Pasal 18–21, 27, 48–50 • Perka BNPB No. 15/2012 (Pusdalops-PB), No. 3/2016 (SKPDB/ICS), No. 9/2008 (TRC), No. 8/2019 (Satu Data Bencana)",
+        "Logistik, Posko GEDSI, Relawan & Pascabencana DaLA" to
+            "UU No. 24/2007 Pasal 51–55, 57–65, 74–75 • Perka BNPB No. 13/2008 & 18/2009 (Logistik), No. 14/2014 (Disabilitas), No. 17/2011 & 1/2012 (Relawan/Destana), No. 15/2011 & 5/2017 (Jitupasna/R3P)"
     )
 
     /**
@@ -991,6 +1400,49 @@ object TechnicalArchitecturePdfExporter {
 
                 y += cardHeight + 9f
             }
+
+            // Ringkasan Payung Hukum Eksekutif (UU 24/2007, PP 21/2008 & 13 Perka BNPB)
+            val legalHeaderLayout = buildStaticLayout(
+                "PAYUNG HUKUM NASIONAL & REGULASI BNPB DALAM SIPAGAR KITA (13 TAB & 8 MODUL)",
+                itemTitlePaint,
+                (contentWidth - 26f).toInt()
+            )
+            val legalBodyText = keynoteLegalPillars.joinToString("\n") { (pillar, laws) ->
+                "• $pillar: $laws"
+            }
+            val legalBodyLayout = buildStaticLayout(
+                legalBodyText,
+                itemBodyPaint,
+                (contentWidth - 26f).toInt()
+            )
+            val legalCardHeight = 12f + legalHeaderLayout.height + 6f + legalBodyLayout.height + 12f
+            startNewPageIfNeeded(legalCardHeight + 10f)
+            val legalRect = RectF(margin, y, pageWidth - margin, y + legalCardHeight)
+            canvas.drawRoundRect(
+                legalRect,
+                7f,
+                7f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(239, 246, 255) }
+            )
+            canvas.drawRoundRect(
+                legalRect,
+                7f,
+                7f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 64, 175)
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.0f
+                }
+            )
+            canvas.save()
+            canvas.translate(margin + 13f, y + 10f)
+            legalHeaderLayout.draw(canvas)
+            canvas.restore()
+            canvas.save()
+            canvas.translate(margin + 13f, y + 10f + legalHeaderLayout.height + 6f)
+            legalBodyLayout.draw(canvas)
+            canvas.restore()
+            y += legalCardHeight + 8f
 
             drawPlainFooter(currentPageNumber)
             pdfDoc.finishPage(currentPage)
@@ -1254,6 +1706,37 @@ object TechnicalArchitecturePdfExporter {
                                         lineHeight = 16.5.sp,
                                         color = androidx.compose.ui.graphics.Color(0xFFCBD5E1)
                                     )
+                                }
+                            }
+                        }
+
+                        item {
+                            Card(
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = androidx.compose.ui.graphics.Color(0xFF122138)
+                                ),
+                                border = BorderStroke(1.2.dp, androidx.compose.ui.graphics.Color(0xFF60A5FA)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "PAYUNG HUKUM NASIONAL & REGULASI BNPB (13 TAB & 8 MODUL)",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = androidx.compose.ui.graphics.Color(0xFF93C5FD)
+                                    )
+                                    keynoteLegalPillars.forEach { (pillar, laws) ->
+                                        Text(
+                                            text = "• $pillar:\n  $laws",
+                                            fontSize = 10.5.sp,
+                                            lineHeight = 15.sp,
+                                            color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
+                                        )
+                                    }
                                 }
                             }
                         }

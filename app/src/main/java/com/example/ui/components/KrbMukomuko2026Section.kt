@@ -81,7 +81,8 @@ fun KrbMukomuko2026Section(
     // 0 = Profil KRB & RTRW Kecamatan, 5 = Dokumen RPB 2025–2029 (31 Strategi, Nomenklatur & 11 Shelter),
     // 1 = Matriks 12 Bencana KRB, 2 = 7 Fokus IKD & IRBI,
     // 3 = Perda RTRW No. 12/2025 Pasal 92 & 93 (KRB & Sempadan), 4 = Pola Ruang, KDB/KDH, Program BPBD & Sanksi KKPR
-    var selectedSubTab by remember { mutableIntStateOf(0) }
+    // 6 = Dasar Hukum (UU 24/2007 & Perka BNPB) [Urutan Pertama / Roh Penanggulangan Bencana]
+    var selectedSubTab by remember { mutableIntStateOf(6) }
     var selectedPriorityFilter by remember { mutableIntStateOf(0) } // 0 = Semua, 1 = Prioritas 1, 2 = Prioritas 2, 3 = Prioritas 3
     var expandedHazardNumber by remember { mutableIntStateOf(1) }
     var expandedRtrwRuleId by remember { mutableStateOf("krb_tsunami") }
@@ -136,6 +137,35 @@ fun KrbMukomuko2026Section(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Surface(
+                            color = Color(0xFF1E3A8A),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedSubTab = 6 }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Gavel,
+                                    contentDescription = "UU No. 24 Tahun 2007 & Peraturan Kepala BNPB",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "UU 24/2007 & PERKA BNPB",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
                         Surface(
                             color = Color(0xFFFF6D00),
                             shape = RoundedCornerShape(8.dp)
@@ -275,7 +305,7 @@ fun KrbMukomuko2026Section(
                 }
             }
 
-            // Sub-Tab Selector (5 Tab Terpadu KRB 2026-2030 & Perda RTRW No. 12/2025)
+            // Sub-Tab Selector (Urutan Hierarki: UU 24/2007 & Perka BNPB -> KRB 2026-2030 -> RPB 2025-2029 -> Perda RTRW No. 12/2025)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -283,6 +313,31 @@ fun KrbMukomuko2026Section(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                FilterChip(
+                    selected = selectedSubTab == 6,
+                    onClick = { selectedSubTab = 6 },
+                    label = {
+                        Text(
+                            text = "Dasar Hukum (UU 24/2007 & Perka BNPB)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Gavel,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF1E3A8A).copy(alpha = 0.16f),
+                        selectedLabelColor = if (isDark) Color(0xFF93C5FD) else Color(0xFF1E3A8A),
+                        selectedLeadingIconColor = if (isDark) Color(0xFF93C5FD) else Color(0xFF1E3A8A)
+                    ),
+                    modifier = Modifier.testTag("krb_subtab_legal_literacy_uu24_bnpb")
+                )
+
                 FilterChip(
                     selected = selectedSubTab == 0,
                     onClick = { selectedSubTab = 0 },
@@ -632,6 +687,11 @@ fun KrbMukomuko2026Section(
                         highRiskRed = highRiskRed,
                         medRiskAmber = medRiskAmber,
                         lowRiskGreen = lowRiskGreen
+                    )
+
+                    6 -> DisasterLegalRepositorySection(
+                        isDark = isDark,
+                        onNavigateToTab = onNavigateToTab
                     )
                 }
             }
@@ -2503,6 +2563,8 @@ fun KrbRtrwModuleContextBanner(
     var isExpanded by androidx.compose.runtime.saveable.rememberSaveable(moduleTag) {
         mutableStateOf(initiallyExpanded)
     }
+    var showLegalDetailDialog by remember { mutableStateOf(false) }
+    var showFullLegalRepoDialog by remember { mutableStateOf(false) }
 
     val districtProfile = remember(currentDistrict.id, currentDistrict.name) {
         MukomukoKrb2026Catalog.getDistrictProfile(currentDistrict)
@@ -2510,9 +2572,14 @@ fun KrbRtrwModuleContextBanner(
     val districtRtrw = remember(currentDistrict.id, currentDistrict.name) {
         MukomukoRtrw2025Catalog.getDistrictSpatialProfile(currentDistrict)
     }
+    val legalMapping = remember(moduleTag) {
+        com.example.model.DisasterRegulationCatalog.findMappingByModuleTag(moduleTag)
+    }
 
     val accentNavy = if (isDark) Color(0xFF60A5FA) else Color(0xFF0D47A1)
     val accentTeal = if (isDark) Color(0xFF4DB6AC) else Color(0xFF00695C)
+    val accentRed = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+    val accentGreen = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
     val accentOrange = Color(0xFFE65100)
     val borderCol = if (isExpanded) {
         accentOrange
@@ -2566,10 +2633,11 @@ fun KrbRtrwModuleContextBanner(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "Kebijakan KRB, RPB & RTRW",
-                                fontSize = 12.5.sp,
+                                text = "Keselarasan: UU 24/2007, BNPB & KRB/RPB/RTRW",
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = accentNavy
+                                color = accentNavy,
+                                lineHeight = 15.sp
                             )
                             Surface(
                                 color = accentTeal.copy(alpha = 0.15f),
@@ -2668,6 +2736,62 @@ fun KrbRtrwModuleContextBanner(
                         }
                     }
 
+                    if (legalMapping != null) {
+                        Surface(
+                            color = accentNavy.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, accentNavy.copy(alpha = 0.28f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(9.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = "LANDASAN HUKUM NASIONAL (UU 24/2007 & PERKA BNPB)",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = accentNavy
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Surface(
+                                        color = accentRed.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            text = legalMapping.uu24Articles.replace("UU No. 24 Tahun 2007", "UU 24/2007"),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentRed,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        color = accentGreen.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(5.dp)
+                                    ) {
+                                        Text(
+                                            text = legalMapping.perkaBnpbRefs,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = accentGreen,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = legalMapping.literacyNote,
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 14.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     Text(
                         text = "• Kajian Risiko (KRB 2026–2030): $krbAlignmentNote",
                         fontSize = 11.sp,
@@ -2689,10 +2813,33 @@ fun KrbRtrwModuleContextBanner(
                         lineHeight = 15.sp
                     )
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (legalMapping != null) {
+                            Surface(
+                                color = accentNavy.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, accentNavy.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showLegalDetailDialog = true }
+                                    .testTag("btn_read_legal_detail_from_$moduleTag")
+                            ) {
+                                Text(
+                                    text = "Baca Rincian Aturan ↗",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = accentNavy,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
                         Surface(
                             color = accentOrange,
                             shape = RoundedCornerShape(8.dp),
@@ -2702,7 +2849,7 @@ fun KrbRtrwModuleContextBanner(
                                 .testTag("btn_open_krb_rtrw_from_$moduleTag")
                         ) {
                             Text(
-                                text = "Buka Tab Khusus KRB, RPB & RTRW ↗",
+                                text = "Tab Khusus KRB, RPB & RTRW ↗",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
@@ -2716,5 +2863,26 @@ fun KrbRtrwModuleContextBanner(
             }
         }
     }
+
+    if (showLegalDetailDialog && legalMapping != null) {
+        FeatureLegalDetailDialog(
+            mapping = legalMapping,
+            isDark = isDark,
+            onOpenFullRepository = { showFullLegalRepoDialog = true },
+            onDismiss = { showLegalDetailDialog = false }
+        )
+    }
+
+    if (showFullLegalRepoDialog) {
+        DisasterLegalRepositoryDialog(
+            isDark = isDark,
+            onNavigateToTab = { _ ->
+                showFullLegalRepoDialog = false
+                onOpenKrbRtrwTab()
+            },
+            onDismiss = { showFullLegalRepoDialog = false }
+        )
+    }
 }
+
 

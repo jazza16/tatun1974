@@ -75,10 +75,10 @@ class V130OfficerLoginSessionVerificationTest {
 
     @Test
     fun `v130 build metadata and Trilogi Kebijakan Kebencanaan Daerah release catalog are synced`() {
-        assertEquals("1.3.2", BuildConfig.VERSION_NAME)
-        assertEquals(15, BuildConfig.VERSION_CODE)
-        assertEquals("1.3.2", LATEST_RELEASE_CHANGELOG.version)
-        assertEquals("Insiden Komando (ICS) Dinamis, Otoritas TRC-DALA & Tactical HUD Ruang Perang", LATEST_RELEASE_CHANGELOG.releaseName)
+        assertEquals("1.3.3", BuildConfig.VERSION_NAME)
+        assertEquals(16, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.3", LATEST_RELEASE_CHANGELOG.version)
+        assertEquals("Literasi Hukum UU 24/2007 & Perka BNPB, Keselarasan Lintas Modul", LATEST_RELEASE_CHANGELOG.releaseName)
         assertTrue(LATEST_RELEASE_CHANGELOG.isLatest)
         assertTrue(
             RELEASE_HISTORY_ACCORDION_CHANGELOGS.any {
@@ -126,17 +126,17 @@ class V130OfficerLoginSessionVerificationTest {
         authEditor.putString("officer_pin_salt", "legacy_salt_should_be_removed")
         authEditor.commit()
 
-        // 2. Simulate app cold-start after installing v1.3.2 (Build 15) APK
+        // 2. Simulate app cold-start after installing v1.3.3 (Build 16) APK
         val updatePreferences = AppUpdatePreferences(context)
         val authManager = OfficerAuthManager(context)
         val sessionManager = SessionManager(context)
 
-        // 3. Assert v1.3.2 upgrade succeeded cleanly
-        assertEquals("1.3.2", updatePreferences.getInstalledVersion())
+        // 3. Assert v1.3.3 upgrade succeeded cleanly
+        assertEquals("1.3.3", updatePreferences.getInstalledVersion())
         assertTrue(updatePreferences.isUpdatePermanentlyInstalled())
 
         // 4. Assert officer session survived upgrade 100% intact (ZERO forced logout / ZERO lost NIP)
-        assertTrue("Active officer session MUST survive v1.2.0 -> v1.3.2 APK upgrade", authManager.isOfficerLoggedIn())
+        assertTrue("Active officer session MUST survive v1.2.0 -> v1.3.3 APK upgrade", authManager.isOfficerLoggedIn())
         assertEquals(superAdminNip, authManager.getSavedNip())
         assertEquals(superAdminNip, authManager.getOfficerBadgeId())
         assertTrue(authManager.getOfficerName().contains("HITATUN", ignoreCase = true))

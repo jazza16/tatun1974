@@ -144,13 +144,6 @@ object AdminPrdChecklistStore {
 
         // --- BELUM SELESAI / DITUNDA / PRA-PLAY STORE ---
         PrdChecklistItem(
-            id = "pending_sos_hold_3s",
-            title = "Tombol Darurat SOS (Hold 3 Detik) & Peta Komando Tiket Baterai",
-            category = "Ditunda • Bab 2 & 4",
-            note = "Ditunda sementara sesuai arahan; menunggu aktivasi antrean sos_offline_queue & Idempotency-Key.",
-            defaultCompleted = false
-        ),
-        PrdChecklistItem(
             id = "pending_quiz_simulasi",
             title = "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat",
             category = "Backlog • Pra-Bencana",
@@ -395,20 +388,20 @@ fun AdminMasterPrdSection(
                         PrdSummaryBlock(
                             title = "Pilar 1 — Aplikasi Warga (Pra-Bencana & Darurat)",
                             body = "• Pemantauan Cuaca, Kualitas Udara, Maritim, Gempa WRS-BMKG & Hotspot Karhutla 24 jam tanpa login.\n" +
-                                "• Lapor Kejadian Bencana + Kamera + GPS Verified & tombol cepat Darurat 117/112.\n" +
+                                "• Aksi Cepat Tanggap Darurat: Lapor Kejadian Bencana (GPS & foto offline-first) & panggilan cepat Pusdalops 117/112.\n" +
                                 "• SOP Evakuasi Mandiri 100% Offline (Gempa, Tsunami 20-20-20, Banjir, Longsor + Audio TTS), Tas Siaga Bencana, Kompas & Peta 11 Shelter.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Pilar 2 — Aplikasi Petugas, Kebijakan & Tata Kelola",
-                            body = "• Manajemen Posko & Logistik FEFO (status kritis <10 unit, validasi kelompok rentan, distribusi anti-ganda NIK).\n" +
+                            body = "• Manajemen Posko Pengungsian & Logistik FEFO (<10 kritis, distribusi anti-ganda NIK 16 digit) serta Komando Insiden (ICS) & Penugasan TRC.\n" +
                                 "• Modul DaLA/JITUPASNA Auto-Snapshot Posko, Ekspor PDF Resmi Kop 2 Logo, Manajemen Relawan TRC, Four-Eyes Sirene, & Mode Latihan Sandbox.\n" +
                                 "• Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, Perda RTRW 12/2025) + Panduan Penggunaan Live Cloud tanpa update APK.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Fokus Antrean Berikutnya & Pra-Play Store",
-                            body = "• Fitur ditunda/backlog: Tombol SOS Hold 3s + Tiket Baterai, Kuis Kesiapsiagaan Warga, dan SMS Fallback.\n" +
+                            body = "• Backlog pengembangan lanjutan: Kuis Kesiapsiagaan Interaktif Warga dan Mode Offline SMS Fallback.\n" +
                                 "• Pra-rilis Google Play Store: Finalisasi applicationId instansi, migrasi Play In-App Updates API, kelengkapan Play Console (.go.id Privasi, Surat Tugas, Data Safety, Akun Uji App Access).",
                             isDark = isDark
                         )

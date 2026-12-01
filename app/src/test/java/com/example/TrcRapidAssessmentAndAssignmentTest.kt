@@ -136,9 +136,9 @@ class TrcRapidAssessmentAndAssignmentTest {
             it.poskoName.contains("Lubuk Mukti", ignoreCase = true)
         }
         assertNotNull("Posko aktivasi TRC wajib otomatis muncul di Manajemen Posko", syncedPosko)
-        assertEquals(145, syncedPosko!!.totalEvacuees)
-        assertEquals(18, syncedPosko.lansiaCount)
-        assertEquals(24, syncedPosko.balitaCount)
+        assertEquals(145, syncedPosko!!.totalJiwa)
+        assertEquals(18, syncedPosko.lansia)
+        assertEquals(24, syncedPosko.balita)
         assertTrue(syncData.matchingWarehouseItems.isNotEmpty())
 
         // 3. Verifikasi Rekomendasi Kebutuhan TRC masuk sebagai antrean MENUNGGU_DROPING dan hanya dieksekusi oleh Otoritas Gudang
