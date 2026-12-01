@@ -442,10 +442,11 @@ private fun PublicEmergencyContactCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = contact.agencyName,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
+                            lineHeight = 18.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F172A),
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
 
@@ -547,8 +548,9 @@ private fun PublicEmergencyContactCard(
                     Text(
                         text = contact.address,
                         fontSize = 11.sp,
+                        lineHeight = 14.5.sp,
                         color = Color(0xFF64748B),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

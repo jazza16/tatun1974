@@ -2786,7 +2786,7 @@ fun KrbRtrwModuleContextBanner(
                                     text = legalMapping.literacyNote,
                                     fontSize = 10.5.sp,
                                     lineHeight = 14.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
                                 )
                             }
                         }
@@ -2795,21 +2795,21 @@ fun KrbRtrwModuleContextBanner(
                     Text(
                         text = "• Kajian Risiko (KRB 2026–2030): $krbAlignmentNote",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
                         lineHeight = 15.sp
                     )
                     if (rpbAlignmentNote.isNotBlank()) {
                         Text(
                             text = "• Rencana Aksi (RPB 2025–2029): $rpbAlignmentNote",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
                             lineHeight = 15.sp
                         )
                     }
                     Text(
                         text = "• Regulasi Tata Ruang (Perda RTRW No. 12/2025): $rtrwRegulationNote (Hierarki Kec. ${districtProfile.districtName}: ${districtRtrw.settlementHierarchyTitle} • ${districtRtrw.article10Reference})",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
                         lineHeight = 15.sp
                     )
 

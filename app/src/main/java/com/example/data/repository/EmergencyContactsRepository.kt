@@ -137,11 +137,11 @@ object EmergencyContactsRepository {
         ),
         PublicEmergencyContact(
             id = "kominfo_darurat_112",
-            agencyName = "Nomor Tunggal Panggilan Darurat 112",
+            agencyName = "Nomor Tunggal Panggilan Darurat 112 (NTPD)",
             category = "Darurat Terpadu",
             phoneNumber = "112",
             displayPhone = "112",
-            subtitle = "Layanan Nomor Tunggal Panggilan Darurat 24 Jam • Dikelola Dinas Kominfo Kabupaten Mukomuko",
+            subtitle = "Layanan Nomor Tetap / Tunggal Panggilan Darurat (NTPD) 24 Jam • Dikelola Dinas Kominfo Kabupaten Mukomuko",
             address = "Dinas Komunikasi dan Informatika (Diskominfo) Kabupaten Mukomuko",
             iconKey = "support",
             accentHex = "#0284C7",

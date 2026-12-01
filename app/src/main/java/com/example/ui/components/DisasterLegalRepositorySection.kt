@@ -106,11 +106,18 @@ fun DisasterLegalRepositorySection(
     var searchQuery by remember { mutableStateOf("") }
     var expandedKey by remember { mutableStateOf("TAB 0") }
 
-    val cardBg = if (isDark) Color(0xFF1A2942) else Color(0xFFF8FAFC)
-    val cardBorder = if (isDark) Color(0xFF283B5B) else Color(0xFFCBD5E1)
+    val cardBg = if (isDark) Color(0xFF17253D) else Color(0xFFF8FAFC)
+    val cardBorder = if (isDark) Color(0xFF33496B) else Color(0xFFCBD5E1)
     val accentNavy = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A)
     val accentGreen = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
     val accentAmber = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+    val redAccent = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+    val primaryTextColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryTextColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    val mutedTextColor = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+    val pillBgColor = if (isDark) Color(0xFF283D5E) else Color(0xFFE2E8F0)
+    val pillTextColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF334155)
+    val noteBoxBg = if (isDark) Color(0xFF1E3252) else Color(0xFFEFF6FF)
 
     val q = searchQuery.trim().lowercase()
 
@@ -196,13 +203,13 @@ fun DisasterLegalRepositorySection(
                             text = "Perbendaharaan Aturan & Literasi Penanggulangan Bencana",
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = accentNavy,
+                            color = if (isDark) Color(0xFF93C5FD) else accentNavy,
                             lineHeight = 18.sp
                         )
                         Text(
                             text = "${DisasterRegulationCatalog.PRIMARY_STATUTE} • ${DisasterRegulationCatalog.IMPLEMENTING_REGULATION} • Peraturan Kepala BNPB",
                             fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = mutedTextColor,
                             lineHeight = 14.sp
                         )
                     }
@@ -219,7 +226,7 @@ fun DisasterLegalRepositorySection(
                     )
                     LegalStatBadge(
                         text = "${DisasterRegulationCatalog.uu24Articles.size} Gugus Pasal UU 24/2007",
-                        color = Color(0xFFDC2626)
+                        color = redAccent
                     )
                     LegalStatBadge(
                         text = "${DisasterRegulationCatalog.bnpbRegulations.size} Perka / Peraturan BNPB",
@@ -242,7 +249,7 @@ fun DisasterLegalRepositorySection(
                             )
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDark) Color(0xFF1D4ED8) else Color(0xFF1E3A8A)
+                            containerColor = if (isDark) Color(0xFF2563EB) else Color(0xFF1E3A8A)
                         ),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -308,7 +315,8 @@ fun DisasterLegalRepositorySection(
             placeholder = {
                 Text(
                     text = "Cari pasal UU 24/2007, nomor Perka BNPB, atau nama tab...",
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    color = mutedTextColor
                 )
             },
             leadingIcon = {
@@ -323,11 +331,21 @@ fun DisasterLegalRepositorySection(
                     IconButton(onClick = { searchQuery = "" }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = "Bersihkan Pencarian"
+                            contentDescription = "Bersihkan Pencarian",
+                            tint = mutedTextColor
                         )
                     }
                 }
             },
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedTextColor = primaryTextColor,
+                unfocusedTextColor = primaryTextColor,
+                focusedContainerColor = cardBg,
+                unfocusedContainerColor = cardBg,
+                focusedBorderColor = accentNavy,
+                unfocusedBorderColor = cardBorder,
+                cursorColor = accentNavy
+            ),
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
@@ -353,8 +371,16 @@ fun DisasterLegalRepositorySection(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = accentNavy.copy(alpha = 0.16f),
-                    selectedLabelColor = accentNavy
+                    containerColor = cardBg,
+                    labelColor = secondaryTextColor,
+                    selectedContainerColor = if (isDark) Color(0xFF1E3A8A) else accentNavy.copy(alpha = 0.16f),
+                    selectedLabelColor = if (isDark) Color(0xFF93C5FD) else accentNavy
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedView == 0,
+                    borderColor = cardBorder,
+                    selectedBorderColor = accentNavy
                 ),
                 modifier = Modifier.testTag("chip_legal_tab_mapping")
             )
@@ -369,8 +395,16 @@ fun DisasterLegalRepositorySection(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFFDC2626).copy(alpha = 0.16f),
-                    selectedLabelColor = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+                    containerColor = cardBg,
+                    labelColor = secondaryTextColor,
+                    selectedContainerColor = if (isDark) Color(0xFF7F1D1D) else Color(0xFFDC2626).copy(alpha = 0.16f),
+                    selectedLabelColor = redAccent
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedView == 1,
+                    borderColor = cardBorder,
+                    selectedBorderColor = redAccent
                 ),
                 modifier = Modifier.testTag("chip_legal_uu24")
             )
@@ -385,8 +419,16 @@ fun DisasterLegalRepositorySection(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = accentGreen.copy(alpha = 0.16f),
+                    containerColor = cardBg,
+                    labelColor = secondaryTextColor,
+                    selectedContainerColor = if (isDark) Color(0xFF14532D) else accentGreen.copy(alpha = 0.16f),
                     selectedLabelColor = accentGreen
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedView == 2,
+                    borderColor = cardBorder,
+                    selectedBorderColor = accentGreen
                 ),
                 modifier = Modifier.testTag("chip_legal_perka_bnpb")
             )
@@ -396,7 +438,11 @@ fun DisasterLegalRepositorySection(
         when (selectedView) {
             0 -> {
                 if (filteredMappings.isEmpty()) {
-                    EmptyLegalSearchCard(cardBg = cardBg, cardBorder = cardBorder)
+                    EmptyLegalSearchCard(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        textColor = secondaryTextColor
+                    )
                 } else {
                     filteredMappings.forEach { item ->
                         val itemKey = "MAP_${item.code}"
@@ -409,7 +455,13 @@ fun DisasterLegalRepositorySection(
                             cardBg = cardBg,
                             cardBorder = cardBorder,
                             accentNavy = accentNavy,
-                            accentGreen = accentGreen
+                            accentGreen = accentGreen,
+                            redAccent = redAccent,
+                            primaryTextColor = primaryTextColor,
+                            secondaryTextColor = secondaryTextColor,
+                            pillBgColor = pillBgColor,
+                            pillTextColor = pillTextColor,
+                            noteBoxBg = noteBoxBg
                         )
                     }
                 }
@@ -417,7 +469,11 @@ fun DisasterLegalRepositorySection(
 
             1 -> {
                 if (filteredUuArticles.isEmpty()) {
-                    EmptyLegalSearchCard(cardBg = cardBg, cardBorder = cardBorder)
+                    EmptyLegalSearchCard(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        textColor = secondaryTextColor
+                    )
                 } else {
                     filteredUuArticles.forEach { art ->
                         val itemKey = "UU_${art.articleRef}"
@@ -428,7 +484,11 @@ fun DisasterLegalRepositorySection(
                             onToggle = { expandedKey = if (expandedKey == itemKey) "" else itemKey },
                             cardBg = cardBg,
                             cardBorder = cardBorder,
-                            accentNavy = accentNavy
+                            accentNavy = accentNavy,
+                            redAccent = redAccent,
+                            primaryTextColor = primaryTextColor,
+                            secondaryTextColor = secondaryTextColor,
+                            noteBoxBg = noteBoxBg
                         )
                     }
                 }
@@ -436,7 +496,11 @@ fun DisasterLegalRepositorySection(
 
             else -> {
                 if (filteredBnpbRules.isEmpty()) {
-                    EmptyLegalSearchCard(cardBg = cardBg, cardBorder = cardBorder)
+                    EmptyLegalSearchCard(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        textColor = secondaryTextColor
+                    )
                 } else {
                     filteredBnpbRules.forEach { reg ->
                         val itemKey = "BNPB_${reg.regulationNumber}"
@@ -448,7 +512,10 @@ fun DisasterLegalRepositorySection(
                             cardBg = cardBg,
                             cardBorder = cardBorder,
                             accentGreen = accentGreen,
-                            accentAmber = accentAmber
+                            accentAmber = accentAmber,
+                            primaryTextColor = primaryTextColor,
+                            secondaryTextColor = secondaryTextColor,
+                            noteBoxBg = noteBoxBg
                         )
                     }
                 }
@@ -463,9 +530,9 @@ private fun LegalStatBadge(
     color: Color
 ) {
     Surface(
-        color = color.copy(alpha = 0.14f),
+        color = color.copy(alpha = 0.16f),
         shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, color.copy(alpha = 0.45f))
     ) {
         Text(
             text = text,
@@ -480,7 +547,8 @@ private fun LegalStatBadge(
 @Composable
 private fun EmptyLegalSearchCard(
     cardBg: Color,
-    cardBorder: Color
+    cardBorder: Color,
+    textColor: Color
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -491,7 +559,7 @@ private fun EmptyLegalSearchCard(
         Text(
             text = "Tidak ditemukan aturan atau fitur yang cocok dengan kata kunci pencarian Anda.",
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = textColor,
             modifier = Modifier.padding(14.dp)
         )
     }
@@ -507,7 +575,13 @@ private fun FeatureLegalMappingCard(
     cardBg: Color,
     cardBorder: Color,
     accentNavy: Color,
-    accentGreen: Color
+    accentGreen: Color,
+    redAccent: Color,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    pillBgColor: Color,
+    pillTextColor: Color,
+    noteBoxBg: Color
 ) {
     val isMainTab = item.code.startsWith("TAB")
     val badgeColor = if (isMainTab) accentNavy else accentGreen
@@ -541,9 +615,9 @@ private fun FeatureLegalMappingCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
-                            color = badgeColor.copy(alpha = 0.14f),
+                            color = badgeColor.copy(alpha = 0.18f),
                             shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.4f))
+                            border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.5f))
                         ) {
                             Text(
                                 text = item.code,
@@ -557,14 +631,14 @@ private fun FeatureLegalMappingCard(
                             )
                         }
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            color = pillBgColor,
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
                                 text = item.categoryGroup,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = pillTextColor,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -576,13 +650,13 @@ private fun FeatureLegalMappingCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = primaryTextColor
                     )
                     Text(
                         text = item.uu24Articles,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFDC2626)
+                        fontWeight = FontWeight.Bold,
+                        color = redAccent
                     )
                 }
                 Icon(
@@ -604,13 +678,13 @@ private fun FeatureLegalMappingCard(
                         text = "• Fungsi di Aplikasi: ${item.functionSummary}",
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = secondaryTextColor
                     )
                     Text(
                         text = "• Dasar UU 24/2007: ${item.uu24Articles}",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = primaryTextColor
                     )
                     Text(
                         text = "• Peraturan Kepala BNPB: ${item.perkaBnpbRefs}",
@@ -619,15 +693,16 @@ private fun FeatureLegalMappingCard(
                         color = accentGreen
                     )
                     Surface(
-                        color = badgeColor.copy(alpha = 0.08f),
+                        color = noteBoxBg,
                         shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "Literasi PB: ${item.literacyNote}",
                             fontSize = 11.sp,
                             lineHeight = 15.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryTextColor,
                             modifier = Modifier.padding(8.dp)
                         )
                     }
@@ -666,9 +741,12 @@ private fun Uu24ArticleCard(
     onToggle: () -> Unit,
     cardBg: Color,
     cardBorder: Color,
-    accentNavy: Color
+    accentNavy: Color,
+    redAccent: Color,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    noteBoxBg: Color
 ) {
-    val redAccent = Color(0xFFDC2626)
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -698,7 +776,7 @@ private fun Uu24ArticleCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
-                            color = redAccent.copy(alpha = 0.14f),
+                            color = redAccent.copy(alpha = 0.16f),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
@@ -712,7 +790,7 @@ private fun Uu24ArticleCard(
                             )
                         }
                         Surface(
-                            color = accentNavy.copy(alpha = 0.12f),
+                            color = accentNavy.copy(alpha = 0.16f),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
@@ -731,7 +809,7 @@ private fun Uu24ArticleCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = primaryTextColor
                     )
                 }
                 Icon(
@@ -753,11 +831,12 @@ private fun Uu24ArticleCard(
                         text = "Substansi UU 24/2007: ${article.summary}",
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = secondaryTextColor
                     )
                     Surface(
-                        color = accentNavy.copy(alpha = 0.09f),
+                        color = noteBoxBg,
                         shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, accentNavy.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -765,7 +844,7 @@ private fun Uu24ArticleCard(
                             fontSize = 11.sp,
                             lineHeight = 15.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = primaryTextColor,
                             modifier = Modifier.padding(8.dp)
                         )
                     }
@@ -784,7 +863,10 @@ private fun BnpbRegulationCard(
     cardBg: Color,
     cardBorder: Color,
     accentGreen: Color,
-    accentAmber: Color
+    accentAmber: Color,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    noteBoxBg: Color
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -816,7 +898,7 @@ private fun BnpbRegulationCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
-                            color = accentGreen.copy(alpha = 0.14f),
+                            color = accentGreen.copy(alpha = 0.16f),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
@@ -829,7 +911,7 @@ private fun BnpbRegulationCard(
                             )
                         }
                         Surface(
-                            color = accentAmber.copy(alpha = 0.14f),
+                            color = accentAmber.copy(alpha = 0.16f),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
@@ -848,7 +930,7 @@ private fun BnpbRegulationCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = primaryTextColor
                     )
                 }
                 Icon(
@@ -870,11 +952,12 @@ private fun BnpbRegulationCard(
                         text = "Pokok Pengaturan: ${rule.scopeSummary}",
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = secondaryTextColor
                     )
                     Surface(
-                        color = accentGreen.copy(alpha = 0.09f),
+                        color = noteBoxBg,
                         shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, accentGreen.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -882,7 +965,7 @@ private fun BnpbRegulationCard(
                             fontSize = 11.sp,
                             lineHeight = 15.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = primaryTextColor,
                             modifier = Modifier.padding(8.dp)
                         )
                     }
@@ -902,6 +985,9 @@ fun DisasterLegalRepositoryDialog(
     onNavigateToTab: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val dialogSurfaceColor = if (isDark) Color(0xFF0B1528) else Color(0xFFFFFFFF)
+    val dialogBorderColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF93C5FD)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -911,8 +997,8 @@ fun DisasterLegalRepositoryDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            color = dialogSurfaceColor,
+            border = BorderStroke(1.5.dp, dialogBorderColor),
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .fillMaxHeight(0.90f)
@@ -998,12 +1084,20 @@ fun FeatureLegalDetailDialog(
     onOpenFullRepository: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val dialogContainerColor = if (isDark) Color(0xFF111D33) else Color(0xFFFFFFFF)
+    val primaryTextColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryTextColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    val pillBgColor = if (isDark) Color(0xFF283D5E) else Color(0xFFE2E8F0)
+    val pillTextColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF334155)
     val accentNavy = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A)
     val accentGreen = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
-    val redAccent = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+    val redAccent = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = dialogContainerColor,
+        titleContentColor = primaryTextColor,
+        textContentColor = secondaryTextColor,
         icon = {
             Icon(
                 imageVector = Icons.Default.Gavel,
@@ -1018,7 +1112,7 @@ fun FeatureLegalDetailDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Surface(
-                        color = accentNavy.copy(alpha = 0.14f),
+                        color = accentNavy.copy(alpha = 0.16f),
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
@@ -1033,14 +1127,14 @@ fun FeatureLegalDetailDialog(
                         )
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = pillBgColor,
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
                             text = mapping.categoryGroup,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = pillTextColor,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1051,7 +1145,8 @@ fun FeatureLegalDetailDialog(
                     text = mapping.featureName,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 20.sp
+                    lineHeight = 20.sp,
+                    color = primaryTextColor
                 )
             }
         },
@@ -1063,9 +1158,9 @@ fun FeatureLegalDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    color = redAccent.copy(alpha = 0.10f),
+                    color = if (isDark) Color(0xFF3B1821) else redAccent.copy(alpha = 0.10f),
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, redAccent.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, redAccent.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1082,15 +1177,15 @@ fun FeatureLegalDetailDialog(
                             text = mapping.uu24Articles,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = primaryTextColor
                         )
                     }
                 }
 
                 Surface(
-                    color = accentGreen.copy(alpha = 0.10f),
+                    color = if (isDark) Color(0xFF132F23) else accentGreen.copy(alpha = 0.10f),
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, accentGreen.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, accentGreen.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1107,7 +1202,7 @@ fun FeatureLegalDetailDialog(
                             text = mapping.perkaBnpbRefs,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = primaryTextColor
                         )
                     }
                 }
@@ -1116,19 +1211,20 @@ fun FeatureLegalDetailDialog(
                     text = "Fungsi Operasional:\n${mapping.functionSummary}",
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = secondaryTextColor
                 )
 
                 Surface(
-                    color = accentNavy.copy(alpha = 0.08f),
+                    color = if (isDark) Color(0xFF1E3252) else accentNavy.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, accentNavy.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Literasi PB: ${mapping.literacyNote}",
                         fontSize = 11.sp,
                         lineHeight = 15.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryTextColor,
                         modifier = Modifier.padding(10.dp)
                     )
                 }
@@ -1142,7 +1238,7 @@ fun FeatureLegalDetailDialog(
                         onOpenFullRepository()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDark) Color(0xFF1D4ED8) else Color(0xFF1E3A8A)
+                        containerColor = if (isDark) Color(0xFF2563EB) else Color(0xFF1E3A8A)
                     )
                 ) {
                     Text(
@@ -1161,7 +1257,11 @@ fun FeatureLegalDetailDialog(
         dismissButton = {
             if (onOpenFullRepository != null) {
                 TextButton(onClick = onDismiss) {
-                    Text("Tutup")
+                    Text(
+                        text = "Tutup",
+                        color = accentNavy,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

@@ -178,7 +178,7 @@ object SopOperasionalSipagarPdfExporter {
                         "A. Prosedur Pelaporan Kejadian Biasa (Non-Darurat): (1) Buka SIPAGAR KITA -> pilih 'Masuk Sebagai Tamu / Warga'. (2) Pilih tab 'Laporan Warga' / tombol 'Lapor Bencana Cepat'. (3) Pilih Jenis Bencana, lampirkan Foto Kejadian (kamera langsung ber-watermark GPS), dan isi deskripsi singkat. (4) Pastikan GPS HP menyala agar titik koordinat terkunci otomatis. (5) Tekan 'Kirim Laporan' dan pantau progres 4 tahap (Pending -> Diproses -> Divalidasi -> Selesai) menggunakan ID Laporan.",
                         "B. Prosedur Penggunaan Tombol SOS (Darurat Nyawa): HANYA untuk kondisi mengancam nyawa (terjebak banjir, tertimbun, butuh evakuasi medis darurat). (1) Temukan Tombol Merah SOS di halaman utama. (2) Tekan dan Tahan selama 3 detik. (3) Aplikasi otomatis mengirim Titik Koordinat GPS, Sisa Baterai HP, dan Waktu Kejadian ke Pusdalops BPBD (jika tanpa sinyal, laporan diantrekan otomatis).",
                         "C. Prosedur Kompas Evakuasi & Panduan Mandiri 20-20-20: Buka tombol 'SOP Evakuasi' di bagian atas layar untuk membaca panduan evakuasi tsunami 20-20-20 serta menggunakan Kompas Geodesik (tetap aktif 100% tanpa internet) menuju 11 Shelter / Titik Kumpul Resmi RPB terdekat.",
-                        "D. Prosedur Panggilan Darurat 1-Sentuhan: Gunakan panel Call Center Darurat untuk menghubungi 117 (BNPB), 112, Posko Pusdalops BPBD Mukomuko, atau IGD RSUD Mukomuko secara instan."
+                        "D. Prosedur Panggilan Darurat 1-Sentuhan: Gunakan panel Call Center Darurat untuk menghubungi 117 (BNPB / BPBD), 112 Nomor Tetap / Tunggal Panggilan Darurat (NTPD - Diskominfo Kab. Mukomuko), Posko Pusdalops BPBD Mukomuko, atau IGD RSUD Mukomuko secara instan."
                     )
                 ),
                 SopSubSection(
@@ -641,7 +641,7 @@ object SopOperasionalSipagarPdfExporter {
         canvas.drawText("PEMERINTAH KABUPATEN MUKOMUKO", centerX, y + 12f, kopPaint1)
         canvas.drawText("BADAN PENANGGULANGAN BENCANA DAERAH (BPBD)", centerX, y + 26f, kopPaint2)
         canvas.drawText("PUSAT PENGENDALIAN OPERASI PENANGGULANGAN BENCANA (PUSDALOPS-PB)", centerX, y + 38f, kopPaint1)
-        canvas.drawText("Jl. Imam Bonjol Komplek Perkantoran Pemda Mukomuko • Call Center Darurat 117 / 112", centerX, y + 49f, kopPaint3)
+        canvas.drawText("Jl. Imam Bonjol Komplek Perkantoran Pemda Mukomuko • Call Center Darurat 117 / 112 (NTPD)", centerX, y + 49f, kopPaint3)
 
         y += 56f
         val thickLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {

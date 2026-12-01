@@ -318,7 +318,7 @@ class MainActivity : FragmentActivity() {
             }
             val aiViewModel: AiWeatherViewModel = viewModel()
             val uiState by weatherViewModel.uiState.collectAsStateWithLifecycle()
-            val isDark = uiState.isDarkMode ?: false
+            val isDark = uiState.isDarkMode ?: androidx.compose.foundation.isSystemInDarkTheme()
             com.example.util.ProvideStandardDisplayDensity {
                 MyApplicationTheme(darkTheme = isDark) {
                     WeatherAppScreen(
@@ -486,7 +486,7 @@ fun WeatherAppScreen(
         }
     }
 
-    val isActuallyDark = uiState.isDarkMode ?: false
+    val isActuallyDark = uiState.isDarkMode ?: androidx.compose.foundation.isSystemInDarkTheme()
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
