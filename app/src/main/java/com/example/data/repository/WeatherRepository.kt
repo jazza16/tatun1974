@@ -653,8 +653,10 @@ class WeatherRepository(
         notes: String,
         officerName: String = "",
         officerNip: String = "",
-        officerRole: String = ""
+        officerRole: String = "",
+        proofPhotoUri: String? = null
     ): Boolean = withContext(databaseWriteDispatcher) {
+        val cleanProofPhoto = proofPhotoUri?.trim().orEmpty()
         if (SandboxTrainingManager.isSandboxModeActive() || SandboxTrainingManager.isSandboxReportId(reportId)) {
             SandboxTrainingManager.updateSandboxReportStatus(
                 reportId = reportId,
@@ -662,22 +664,37 @@ class WeatherRepository(
                 notes = notes,
                 officerName = officerName,
                 officerNip = officerNip,
-                officerRole = officerRole
+                officerRole = officerRole,
+                proofPhotoUri = cleanProofPhoto.ifBlank { null }
             )
             return@withContext true
         }
         val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(newStatus)
         val now = System.currentTimeMillis()
-        weatherDao.updateCitizenReportStatusAndNotes(
-            reportId = reportId,
-            newStatus = normalizedStatus,
-            newNotes = notes,
-            updatedAt = now,
-            officerName = officerName.trim(),
-            officerNip = officerNip.trim(),
-            officerRole = officerRole.trim(),
-            isSynced = false
-        )
+        if (cleanProofPhoto.isNotBlank()) {
+            weatherDao.updateCitizenReportStatusNotesAndPhoto(
+                reportId = reportId,
+                newStatus = normalizedStatus,
+                newNotes = notes,
+                newPhotoUri = cleanProofPhoto,
+                updatedAt = now,
+                officerName = officerName.trim(),
+                officerNip = officerNip.trim(),
+                officerRole = officerRole.trim(),
+                isSynced = false
+            )
+        } else {
+            weatherDao.updateCitizenReportStatusAndNotes(
+                reportId = reportId,
+                newStatus = normalizedStatus,
+                newNotes = notes,
+                updatedAt = now,
+                officerName = officerName.trim(),
+                officerNip = officerNip.trim(),
+                officerRole = officerRole.trim(),
+                isSynced = false
+            )
+        }
 
         val localEntity = weatherDao.getCitizenReportById(reportId)
         val fallbackReport = localEntity?.let { mapCitizenEntityToModel(it) }
@@ -691,7 +708,8 @@ class WeatherRepository(
                 officerName = officerName.trim(),
                 officerNip = officerNip.trim(),
                 officerRole = officerRole.trim(),
-                fallbackReport = fallbackReport
+                fallbackReport = fallbackReport,
+                proofPhotoUri = cleanProofPhoto.ifBlank { null }
             )
         } catch (e: Exception) {
             Result.failure(e)

@@ -217,11 +217,32 @@ class PersonnelRepository(
         return com.example.data.local.FirestoreHelper.listenOfficersRealtime(
             onDeletedNips = { deletedMap ->
                 scope.launch(Dispatchers.IO) {
+                    val effectiveDeletedMap = mutableMapOf<String, Long>()
+                    val localRosterByNip = authManager?.getOfficerRoster()?.associateBy {
+                        it.nip.trim().replace(Regex("[\\s\\-]+"), "").lowercase()
+                    }.orEmpty()
                     for ((delNip, delTs) in deletedMap) {
-                        authManager?.markNipDeleted(delNip, delTs)
-                        personnelDao.deletePersonnelByNip(delNip)
+                        val cleanDelNip = delNip.trim().replace(Regex("[\\s\\-]+"), "")
+                        val restoreTs = authManager?.getEffectiveRestoreTimestamp(cleanDelNip) ?: 0L
+                        if (restoreTs > 0L && delTs <= restoreTs) {
+                            // Tombstone di Cloud lebih lama dari waktu pemulihan/edit lokal -> JANGAN hapus lokal!
+                            // Sebaliknya, perbaiki (heal) dokumen Cloud agar isDeleted kembali false.
+                            val restoredProfile = localRosterByNip[cleanDelNip.lowercase()]
+                                ?: com.example.data.local.OfficialAsnBpbdPersonnel.toOfficerProfiles().firstOrNull {
+                                    it.nip.trim().replace(Regex("[\\s\\-]+"), "").equals(cleanDelNip, ignoreCase = true)
+                                }
+                            if (restoredProfile != null) {
+                                com.example.data.local.FirestoreHelper.syncOfficerToCloud(restoredProfile, context)
+                            }
+                            continue
+                        }
+                        effectiveDeletedMap[cleanDelNip.lowercase()] = delTs
+                        authManager?.markNipDeleted(cleanDelNip, delTs, forceLocalAdminDelete = false)
+                        personnelDao.deletePersonnelByNip(cleanDelNip)
                     }
-                    authManager?.syncRosterFromCloud(emptyList(), deletedCloudNips = deletedMap)
+                    if (effectiveDeletedMap.isNotEmpty()) {
+                        authManager?.syncRosterFromCloud(emptyList(), deletedCloudNips = effectiveDeletedMap)
+                    }
                 }
             },
             onUpdatedAtByNip = { updatedMap ->
@@ -239,12 +260,12 @@ class PersonnelRepository(
                         val cleanName = officer.fullName.trim()
                         if (cleanNip.isBlank() || cleanName.isBlank()) continue
                         val key = cleanNip.lowercase()
+                        val cloudTs = latestCloudUpdatedAt[key] ?: 0L
 
                         val localDeletedAt = authManager?.getDeletedTimestamp(cleanNip)
                         if (localDeletedAt != null) {
-                            val cloudTs = latestCloudUpdatedAt[key] ?: 0L
                             if (cloudTs > localDeletedAt) {
-                                authManager.unmarkNipDeleted(cleanNip)
+                                authManager.unmarkNipDeleted(cleanNip, recordRestoredTimestamp = true)
                             } else {
                                 // Tetap hormati penghapusan oleh Admin; jangan hidupkan kembali di Room
                                 personnelDao.deletePersonnelByNip(cleanNip)
@@ -253,6 +274,12 @@ class PersonnelRepository(
                         }
 
                         val local = existingByCleanNip[key] ?: personnelDao.getPersonnelByNip(cleanNip)
+                        val localUpdatedAt = authManager?.getLocalUpdatedAt(cleanNip) ?: 0L
+                        if (local != null && localUpdatedAt > 0L && cloudTs in 1 until localUpdatedAt) {
+                            // Edit lokal lebih baru daripada snapshot Cloud -> pertahankan data edit lokal
+                            continue
+                        }
+
                         if (local == null) {
                             val inserted = Personnel(
                                 name = cleanName,

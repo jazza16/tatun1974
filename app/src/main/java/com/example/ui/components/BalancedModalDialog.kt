@@ -76,55 +76,57 @@ fun BalancedModalDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        val composeStatusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val composeNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val composeImeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        com.example.util.ProvideStandardDisplayDensity {
+            val composeStatusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val composeNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val composeImeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
 
-        val safeTopInset = maxOf(composeStatusTop, activityStatusTop, 28.dp)
-        val safeBottomInset = maxOf(composeNavBottom, activityNavBottom, 24.dp)
-        val isKeyboardVisible = composeImeBottom > safeBottomInset
+            val safeTopInset = maxOf(composeStatusTop, activityStatusTop, 28.dp)
+            val safeBottomInset = maxOf(composeNavBottom, activityNavBottom, 24.dp)
+            val isKeyboardVisible = composeImeBottom > safeBottomInset
 
-        // Jarak seimbang (simetris) antara tepi atas layar dan tepi bawah layar saat keyboard tidak tampil
-        val symmetricEdgePadding = maxOf(safeTopInset, safeBottomInset) + extraVerticalMargin
-        val topPadding = if (isKeyboardVisible) safeTopInset + 10.dp else symmetricEdgePadding
-        val bottomPadding = if (isKeyboardVisible) composeImeBottom + 10.dp else symmetricEdgePadding
+            // Jarak seimbang (simetris) antara tepi atas layar dan tepi bawah layar saat keyboard tidak tampil
+            val symmetricEdgePadding = maxOf(safeTopInset, safeBottomInset) + extraVerticalMargin
+            val topPadding = if (isKeyboardVisible) safeTopInset + 10.dp else symmetricEdgePadding
+            val bottomPadding = if (isKeyboardVisible) composeImeBottom + 10.dp else symmetricEdgePadding
 
-        val backdropInteraction = remember { MutableInteractionSource() }
-        val cardInteraction = remember { MutableInteractionSource() }
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (dismissOnClickOutside) {
-                        Modifier.clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = onDismissRequest
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .padding(
-                    start = horizontalMargin,
-                    end = horizontalMargin,
-                    top = topPadding,
-                    bottom = bottomPadding
-                ),
-            contentAlignment = Alignment.Center
-        ) {
             Box(
-                modifier = modifier
-                    .widthIn(max = maxWidth)
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = cardInteraction,
-                        indication = null,
-                        onClick = {}
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (dismissOnClickOutside) {
+                            Modifier.clickable(
+                                interactionSource = backdropInteraction,
+                                indication = null,
+                                onClick = onDismissRequest
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(
+                        start = horizontalMargin,
+                        end = horizontalMargin,
+                        top = topPadding,
+                        bottom = bottomPadding
                     ),
-                content = content
-            )
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = modifier
+                        .widthIn(max = maxWidth)
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = cardInteraction,
+                            indication = null,
+                            onClick = {}
+                        ),
+                    content = content
+                )
+            }
         }
     }
 }

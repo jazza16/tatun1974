@@ -123,13 +123,14 @@ fun AppUpdateBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .navigationBarsPadding()
-        ) {
+        com.example.util.ProvideStandardDisplayDensity {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .navigationBarsPadding()
+            ) {
             // Header Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -212,66 +213,69 @@ fun AppUpdateBottomSheet(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                onDismiss()
-                                onOpenOnboarding()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_reopen_onboarding"),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(10.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = OrangePrimary
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Panduan Penggunaan",
-                                fontSize = 11.sp,
-                                lineHeight = 13.sp,
-                                maxLines = 2
-                            )
-                        }
+                            OutlinedButton(
+                                onClick = {
+                                    onDismiss()
+                                    onOpenOnboarding()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_reopen_onboarding"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = OrangePrimary
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Panduan Penggunaan",
+                                    fontSize = 11.sp,
+                                    lineHeight = 13.sp,
+                                    maxLines = 2
+                                )
+                            }
 
-                        Button(
-                            onClick = {
-                                onDismiss()
-                                onOpenCompass()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_open_compass_from_sheet"),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Explore,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Kompas Digital",
-                                fontSize = 11.sp,
-                                lineHeight = 13.sp,
-                                maxLines = 2,
-                                color = Color.White
-                            )
+                            Button(
+                                onClick = {
+                                    onDismiss()
+                                    onOpenCompass()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_compass_from_sheet"),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Explore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Kompas Digital",
+                                    fontSize = 11.sp,
+                                    lineHeight = 13.sp,
+                                    maxLines = 2,
+                                    color = Color.White
+                                )
+                            }
                         }
 
                         Button(
@@ -508,6 +512,7 @@ fun AppUpdateBottomSheet(
             VersionChangelogSection(updateState = updateState, isDark = isActuallyDark)
 
             Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }

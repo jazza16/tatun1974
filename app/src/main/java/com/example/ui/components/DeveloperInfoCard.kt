@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,15 +35,21 @@ import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,8 +97,35 @@ fun DeveloperInfoCard(
     }
     var isPlayProtectGuideExpanded by remember { mutableStateOf(false) }
     var isPresentationExpanded by remember { mutableStateOf(true) }
+    var showTechnicalDocDialog by remember { mutableStateOf(false) }
+    var showKeynoteDocDialog by remember { mutableStateOf(false) }
+    var showSopOperasionalDialog by remember { mutableStateOf(false) }
     // 0 = Naskah 1: Paparan Eksekutif & Q&A Audiens, 1 = Naskah 2: Naskah Ringkas Presentasi Pimpinan
     var selectedScriptTab by remember { mutableStateOf(0) }
+
+    if (showTechnicalDocDialog && isAdminActive) {
+        val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
+        com.example.util.TechnicalArchitecturePdfExporter.TechnicalArchitecturePreviewDialog(
+            officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+            officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+            onDismiss = { showTechnicalDocDialog = false }
+        )
+    }
+
+    if (showKeynoteDocDialog && isAdminActive) {
+        com.example.util.TechnicalArchitecturePdfExporter.KeynoteLaunchingPreviewDialog(
+            onDismiss = { showKeynoteDocDialog = false }
+        )
+    }
+
+    if (showSopOperasionalDialog && isAdminActive) {
+        val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
+        com.example.util.SopOperasionalSipagarPdfExporter.SopOperasionalPreviewDialog(
+            officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+            officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+            onDismiss = { showSopOperasionalDialog = false }
+        )
+    }
 
     Card(
         modifier = modifier
@@ -173,7 +207,9 @@ fun DeveloperInfoCard(
                             text = "Profil Kreator & Arsitek Sistem",
                             fontSize = 11.sp,
                             color = if (isDark) Color(0xFFFDBA74) else Color(0xFF9A3412),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                 }
@@ -629,11 +665,13 @@ fun DeveloperInfoCard(
                                             "  - Seismik & Tsunami: Real-time BMKG InaTEWS (WRS-NTWC) selaras KRB Tsunami & Gempa, Strategi 1.2 & 2.8 RPB (Sesar Sumatera & Megathrust Mentawai–Pagai; 11 Shelter Kode 1.06.06.2.01.0007), serta Perda RTRW Pasal 42 & Pasal 92.\n" +
                                             "  - Hidrometeorologi & Maritim: Cuaca 15 kecamatan, gelombang Samudra Hindia & banjir rob selaras KRB Banjir/GEA, Strategi 1.1 & 3.6 RPB (FFWS Kode 1.03.02.2.01.0090 & pengaman pantai), serta Sempadan Pantai 100 m Perda RTRW Pasal 93.\n" +
                                             "  - Karhutla & Kualitas Udara: Titik panas satelit NASA FIRMS & BMKG + AQI/PM2.5 selaras KRB Karhutla (404.993,70 Ha, AUC 0,932), Strategi 3.7/3.10 RPB (SKIKP & target IKLH 69,58 / GRK 41,29%), & larangan Zero Burning Perda RTRW Pasal 92 ayat (5).\n\n" +
-                                            "5. Akuntabilitas Logistik (FEFO) & Kaji Cepat Pascabencana (DALA / JITUPASNA)\n" +
+                                            "5. Akuntabilitas Logistik (FEFO), Bukti Penanganan Lapangan TRC (Proof of Work) & Kaji Cepat Pascabencana (DALA / JITUPASNA)\n" +
                                             "  - Transparansi Gudang Logistik BPBD (FEFO First-Expired First-Out, alarm stok kritis <10 unit, & distribusi berbasis NIK 16 digit anti-data ganda) selaras Strategi 2.10 RPB (Kode 1.05.03.2.03.0009).\n" +
+                                            "  - Validasi Keras Bukti Penanganan TRC (Proof of Work): Laporan warga tidak dapat diubah ke status 'Selesai' sebelum petugas TRC memotret dan mengunggah foto bukti penanganan lapangan yang otomatis ber-watermark Koordinat GPS, Waktu WIB, dan Identitas Petugas ke koleksi citizen_disaster_reports.\n" +
                                             "  - Modul Pasca Bencana (DALA / JITUPASNA Kode 1.05.03.2.04.0015) & Laporan Resmi 1-Klik (PDF Kop 2 Logo & Excel) yang meringankan beban administrasi manual ASN.\n\n" +
-                                            "6. Mode Latihan (Sandbox Simulasi) untuk Kesiapsiagaan Berkelanjutan\n" +
-                                            "  - Simulasi penanganan bencana & uji sirene selaras Strategi 2.6 RPB (Gladi 300–700 peserta/thn & TRC PB 20→200 personel) tanpa mencemari data laporan nyata maupun memicu kepanikan warga.\n\n" +
+                                            "6. Mode Latihan (Sandbox Simulasi) & Tata Kelola Baku SOP 5 Bab\n" +
+                                            "  - Simulasi penanganan bencana & uji sirene selaras Strategi 2.6 RPB (Gladi 300–700 peserta/thn & TRC PB 20→200 personel) tanpa mencemari data laporan nyata maupun memicu kepanikan warga.\n" +
+                                            "  - Dilengkapi 3 Dokumen Komando PDF Terpadu: (1) Dokumen Teknis & Alur Sistem, (2) Keynote Launching CEO, serta (3) Dokumen SOP Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.\n\n" +
                                             "7. Dampak Strategis & Target Kinerja RPB 2025–2029\n" +
                                             "  - Mendongkrak Indeks Ketahanan Daerah (IKD) Mukomuko dari baseline 0,29 (Rendah) menuju target RPB 0,57 (2029) dan menekan IRB menuju 136,87 (2029) sesuai 5 Indikator Dampak Tabel 4.1 RPB & Indikasi Program BPBD Lampiran XII Perda RTRW.\n" +
                                             "  - Efisiensi anggaran daerah (dibangun dengan Zero APBD di tengah porsi anggaran bencana 0,59% APBD) melalui digitalisasi pelaporan, logistik FEFO, dan percepatan respons darurat ≤1×24 jam.\n\n" +
@@ -684,6 +722,190 @@ fun DeveloperInfoCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 AdminMasterPrdSection(isDark = isDark)
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Dokumen Standar Operasional Prosedur (SOP) SIPAGAR KITA (Bab 1 - Bab 5 PDF) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
+                Surface(
+                    color = if (isDark) Color(0xFF23190D) else Color(0xFFFFFBEB),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.2.dp,
+                        if (isDark) Color(0xFFD97706) else Color(0xFFF59E0B)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .testTag("developer_admin_sop_operasional_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Dokumen Standar Operasional Prosedur (SOP) SIPAGAR KITA (Bab 1–5 • Khusus Admin)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
+                                )
+                                Text(
+                                    text = "Dokumen Resmi PDF (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}) • Pusdalops-PB, TRC & Admin IT",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Mencakup 5 Bab Lengkap: (Bab 1) Pendahuluan, Trilogi Kebijakan & Arsitektur Native Android Kotlin/Compose + Firebase, (Bab 2) SOP Penggunaan Warga, TRC Proof of Work Ber-Watermark GPS, Operator Pusdalops, Manajer ICS/Four-Eyes, Logistik FEFO & Mode Latihan Sandbox, (Bab 3) Prosedur Penanganan Gagal Operasi / Troubleshooting, (Bab 4) SOP Backup Firestore, GitHub & Keystore .JKS, serta (Bab 5) SOP Pemeliharaan & Rilis Versi Baru.",
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showTechnicalDocDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF16A34A)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .testTag("btn_admin_card_open_technical_doc")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "1. Dokumen Teknis & Alur (PDF)",
+                                    tint = Color(0xFF16A34A),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "1. Teknis & Alur",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) Color(0xFF86EFAC) else Color(0xFF166534),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { showKeynoteDocDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF0284C7)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .testTag("btn_admin_card_open_keynote_doc")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "2. Keynote Launching CEO (PDF)",
+                                    tint = Color(0xFF0284C7),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "2. Keynote CEO",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) Color(0xFF7DD3FC) else Color(0xFF075985),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showSopOperasionalDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFD97706)
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("btn_admin_preview_sop_operasional")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "Buka Pratinjau SOP PDF",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "3. Baca & Cetak SOP",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val auth = com.example.data.local.OfficerAuthManager(context)
+                                    com.example.util.SopOperasionalSipagarPdfExporter.exportSopToPdf(
+                                        context = context,
+                                        officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+                                        officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+                                        preferDirectView = true
+                                    )
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("btn_admin_direct_download_sop_pdf")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Unduh Langsung PDF SOP",
+                                    tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Unduh PDF SOP",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
             }

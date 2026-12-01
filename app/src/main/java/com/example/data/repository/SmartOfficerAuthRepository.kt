@@ -767,6 +767,240 @@ class SmartOfficerAuthRepository(private val context: Context) {
     }
 
     /**
+     * Memulihkan seluruh daftar resmi 34 ASN BPBD Kabupaten Mukomuko secara PERMANEN ke:
+     * 1. [OfficerAuthManager] (`SharedPreferences`) + menghapus daftar tombstone + mencatat `restoredAtMs`
+     * 2. Tabel lokal Room `personnel` ([personnelDao]) tanpa kehilangan editan Admin yang sudah ada
+     * 3. Koleksi Cloud Firestore `officers/{cleanNip}` (`isDeleted = false`, `deletedAt = 0L`) agar data yang
+     *    dipulihkan tersimpan permanen di server dan TIDAK pernah kembali berkurang ke jumlah sebelum dipulihkan.
+     */
+    suspend fun restoreDefaultAsnRosterPermanently(
+        preserveExistingEdits: Boolean = true
+    ): Result<Pair<List<OfficerProfile>, Boolean>> = withContext(Dispatchers.IO) {
+        try {
+            // 1. Pulihkan di OfficerAuthManager & catat timestamp pemulihan global/per-NIP
+            val restoredRoster = officerAuthManager.resetRosterToDefault(preserveExistingEdits = preserveExistingEdits)
+
+            // 2. Sinkronkan ke tabel Room `personnel` secara utuh
+            if (!preserveExistingEdits) {
+                personnelDao.clearAll()
+            }
+            val existingRoomRows = personnelDao.getAllPersonnelList()
+            val existingByCleanNip = existingRoomRows.associateBy {
+                it.nip.trim().replace(Regex("[\\s\\-]+"), "").lowercase()
+            }.toMutableMap()
+
+            for (profile in restoredRoster) {
+                val cleanNip = profile.nip.trim().replace(Regex("[\\s\\-]+"), "")
+                val cleanName = profile.fullName.trim()
+                if (cleanNip.isBlank() || cleanName.isBlank()) continue
+                val key = cleanNip.lowercase()
+                val existingRow = existingByCleanNip[key]
+                if (existingRow != null) {
+                    val updatedRow = existingRow.copy(
+                        name = cleanName,
+                        nip = cleanNip,
+                        role = profile.role.ifBlank { OfficerRoles.PETUGAS_JAGA },
+                        unit = profile.unit.ifBlank { "Pusdalops BPBD Kab. Mukomuko" },
+                        shift = profile.shift.ifBlank { "Shift Siaga 24 Jam" },
+                        phone = profile.phone.trim()
+                    )
+                    personnelDao.updatePersonnel(updatedRow)
+                    existingByCleanNip[key] = updatedRow
+                } else {
+                    val insertedRow = Personnel(
+                        name = cleanName,
+                        nip = cleanNip,
+                        role = profile.role.ifBlank { OfficerRoles.PETUGAS_JAGA },
+                        unit = profile.unit.ifBlank { "Pusdalops BPBD Kab. Mukomuko" },
+                        shift = profile.shift.ifBlank { "Shift Siaga 24 Jam" },
+                        phone = profile.phone.trim()
+                    )
+                    val newId = personnelDao.insertPersonnel(insertedRow)
+                    existingByCleanNip[key] = insertedRow.copy(id = newId)
+                }
+            }
+
+            // 3. Bersihkan tombstone `isDeleted = true` di Cloud Firestore secara batch
+            val cloudSyncRes = try {
+                FirestoreHelper.restoreOfficersBatchToCloudSuspend(restoredRoster, context)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            val cloudSynced = cloudSyncRes.isSuccess
+
+            // 4. Catat jejak audit pemulihan daftar ASN
+            safeInsertAuditLog(
+                PersonnelAuditLogEntity(
+                    nip = "ROSTER_RESTORE_ALL",
+                    name = "Pemulihan Daftar Resmi ASN BPBD (${restoredRoster.size} Personil)",
+                    role = "ADMIN / MANAJER",
+                    shift = "Maintenance",
+                    action = "DEFAULT_ASN_ROSTER_RESTORED_BY_ADMIN",
+                    deviceInfo = "Tersimpan Permanen Lokal & Cloud=$cloudSynced (${Build.MANUFACTURER} ${Build.MODEL})"
+                )
+            )
+
+            Result.success(restoredRoster to cloudSynced)
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal memulihkan daftar default ASN secara permanen: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Memulihkan 1 personil ASN yang sebelumnya dihapus kembali ke direktori aktif secara PERMANEN
+     * (Lokal SharedPreferences, Room Database, dan Cloud Firestore `isDeleted = false`).
+     */
+    suspend fun restoreSingleDeletedAsnPermanently(
+        profile: OfficerProfile
+    ): Result<Pair<List<OfficerProfile>, Boolean>> = withContext(Dispatchers.IO) {
+        try {
+            val cleanNip = profile.nip.trim().replace(Regex("[\\s\\-]+"), "")
+            val cleanName = profile.fullName.trim()
+            if (cleanNip.length < 4 || cleanName.length < 3) {
+                return@withContext Result.failure(IllegalArgumentException("Data nama atau NIP ASN tidak valid."))
+            }
+
+            // 1. Hapus dari daftar tombstone & simpan ke OfficerAuthManager
+            officerAuthManager.unmarkNipDeleted(cleanNip, recordRestoredTimestamp = true)
+            val savedProfile = officerAuthManager.updateOfficer(
+                id = profile.id.ifBlank { "officer_$cleanNip" },
+                fullName = cleanName,
+                nip = cleanNip,
+                role = profile.role.ifBlank { OfficerRoles.PETUGAS_JAGA },
+                shift = profile.shift.ifBlank { "Shift Siaga 24 Jam" },
+                unit = profile.unit.ifBlank { "Pusdalops BPBD Kab. Mukomuko" },
+                phone = profile.phone.trim()
+            ).getOrElse { err ->
+                return@withContext Result.failure(err)
+            }
+
+            // 2. Upsert ke tabel Room `personnel`
+            val allRoomRows = personnelDao.getAllPersonnelList()
+            val existingRow = allRoomRows.firstOrNull {
+                it.nip.trim().replace(Regex("[\\s\\-]+"), "").equals(cleanNip, ignoreCase = true)
+            }
+            if (existingRow != null) {
+                personnelDao.updatePersonnel(
+                    existingRow.copy(
+                        name = savedProfile.fullName,
+                        nip = cleanNip,
+                        role = savedProfile.role,
+                        unit = savedProfile.unit,
+                        shift = savedProfile.shift,
+                        phone = savedProfile.phone
+                    )
+                )
+            } else {
+                personnelDao.insertPersonnel(
+                    Personnel(
+                        name = savedProfile.fullName,
+                        nip = cleanNip,
+                        role = savedProfile.role,
+                        unit = savedProfile.unit,
+                        shift = savedProfile.shift,
+                        phone = savedProfile.phone
+                    )
+                )
+            }
+
+            // 3. Sinkronkan ke Cloud Firestore (`isDeleted = false`, `deletedAt = 0L`)
+            val cloudSynced = try {
+                FirestoreHelper.syncOfficerToCloudSuspend(savedProfile, context).isSuccess
+            } catch (_: Exception) {
+                false
+            }
+
+            // 4. Catat jejak audit
+            safeInsertAuditLog(
+                PersonnelAuditLogEntity(
+                    nip = cleanNip,
+                    name = savedProfile.fullName,
+                    role = savedProfile.role,
+                    shift = savedProfile.shift,
+                    action = "SINGLE_ASN_RESTORED_BY_ADMIN",
+                    deviceInfo = "Dipulihkan & Disimpan Permanen (Cloud=$cloudSynced) (${Build.MANUFACTURER} ${Build.MODEL})"
+                )
+            )
+
+            Result.success(officerAuthManager.getOfficerRoster() to cloudSynced)
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal memulihkan personil ASN ${profile.nip}: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Menyimpan secara eksplisit dan menyinkronkan seluruh daftar personil aktif saat ini ([profiles])
+     * ke SharedPreferences, Room Database, dan Cloud Firestore secara permanen agar siap diedit kapan saja
+     * di masa mendatang tanpa pernah kembali ke daftar lama.
+     */
+    suspend fun saveAndSyncCurrentRosterPermanently(
+        profiles: List<OfficerProfile>
+    ): Result<Pair<List<OfficerProfile>, Boolean>> = withContext(Dispatchers.IO) {
+        try {
+            val sourceList = profiles.ifEmpty { officerAuthManager.getOfficerRoster() }
+            val savedList = officerAuthManager.saveFullRosterPermanently(sourceList)
+
+            val existingRoomRows = personnelDao.getAllPersonnelList()
+            val existingByCleanNip = existingRoomRows.associateBy {
+                it.nip.trim().replace(Regex("[\\s\\-]+"), "").lowercase()
+            }.toMutableMap()
+
+            for (profile in savedList) {
+                val cleanNip = profile.nip.trim().replace(Regex("[\\s\\-]+"), "")
+                val key = cleanNip.lowercase()
+                val existingRow = existingByCleanNip[key]
+                if (existingRow != null) {
+                    personnelDao.updatePersonnel(
+                        existingRow.copy(
+                            name = profile.fullName,
+                            nip = cleanNip,
+                            role = profile.role,
+                            unit = profile.unit,
+                            shift = profile.shift,
+                            phone = profile.phone
+                        )
+                    )
+                } else {
+                    personnelDao.insertPersonnel(
+                        Personnel(
+                            name = profile.fullName,
+                            nip = cleanNip,
+                            role = profile.role,
+                            unit = profile.unit,
+                            shift = profile.shift,
+                            phone = profile.phone
+                        )
+                    )
+                }
+            }
+
+            val cloudSynced = try {
+                FirestoreHelper.restoreOfficersBatchToCloudSuspend(savedList, context).isSuccess
+            } catch (_: Exception) {
+                false
+            }
+
+            safeInsertAuditLog(
+                PersonnelAuditLogEntity(
+                    nip = "ROSTER_SAVE_PERMANENT",
+                    name = "Simpan Permanen Direktori ASN (${savedList.size} Personil)",
+                    role = "ADMIN / MANAJER",
+                    shift = "Direktori Pusdalops",
+                    action = "ROSTER_SAVED_AND_SYNCED_BY_ADMIN",
+                    deviceInfo = "Tersimpan Permanen Lokal & Cloud=$cloudSynced (${Build.MANUFACTURER} ${Build.MODEL})"
+                )
+            )
+
+            Result.success(savedList to cloudSynced)
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal menyimpan daftar personil secara permanen: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Resolves an officer's NIP from non-secret directory sources (direct NIP input, combined "Nama, NIP",
      * Official ASN list, OfficerAuthManager roster, Room Personnel directory, Room Credential metadata cache,
      * and Cloud Firestore `officers` directory). NEVER creates or seeds default PINs.

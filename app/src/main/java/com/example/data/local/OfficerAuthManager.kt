@@ -113,6 +113,9 @@ class OfficerAuthManager(private val context: Context) {
         private const val PREF_LEGACY_SIM_CLEAN_CLOUD = "hitatun_arazak_normalized_v1_cloud"
         private const val PREF_OFFICER_ROSTER_JSON = "officer_roster_json"
         private const val PREF_DELETED_OFFICER_NIPS_JSON = "deleted_officer_nips_json"
+        private const val PREF_ROSTER_RESTORED_AT_MS = "officer_roster_restored_at_ms"
+        private const val PREF_NIP_RESTORED_AT_JSON = "officer_nip_restored_at_json"
+        private const val PREF_NIP_UPDATED_AT_JSON = "officer_nip_updated_at_json"
 
         private const val PREF_IS_ADMIN_LOGGED_IN = "is_admin_logged_in"
         private const val PREF_ADMIN_PASSWORD = "admin_password"
@@ -507,26 +510,129 @@ class OfficerAuthManager(private val context: Context) {
         return getDeletedOfficerNips()[clean]
     }
 
-    fun markNipDeleted(nip: String, deletedAtMs: Long = System.currentTimeMillis()) {
+    private fun getTimestampMap(prefKey: String): Map<String, Long> {
+        val raw = sharedPrefs.getString(prefKey, null)
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<String, Long>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val clean = normalizeNip(k).lowercase()
+                if (clean.isNotBlank()) {
+                    result[clean] = obj.optLong(k, 0L).coerceAtLeast(0L)
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveTimestampMap(prefKey: String, map: Map<String, Long>) {
+        val obj = JSONObject()
+        for ((k, ts) in map) {
+            val clean = normalizeNip(k).lowercase()
+            if (clean.isNotBlank() && ts > 0L) {
+                obj.put(clean, ts)
+            }
+        }
+        sharedPrefs.edit().putString(prefKey, obj.toString()).commit()
+    }
+
+    /**
+     * Returns the effective timestamp (ms) when [nip] (or the full ASN roster) was last restored by Admin.
+     * Cloud soft-delete tombstones with `deletedAt <= getEffectiveRestoreTimestamp(nip)` are treated as stale
+     * and ignored so restored ASN accounts never revert back to deleted state.
+     */
+    fun getEffectiveRestoreTimestamp(nip: String): Long {
+        val clean = normalizeNip(nip).lowercase()
+        val globalRestoreTs = sharedPrefs.getLong(PREF_ROSTER_RESTORED_AT_MS, 0L)
+        if (clean.isBlank()) return globalRestoreTs
+        val perNipTs = getTimestampMap(PREF_NIP_RESTORED_AT_JSON)[clean] ?: 0L
+        val localEditTs = getTimestampMap(PREF_NIP_UPDATED_AT_JSON)[clean] ?: 0L
+        return maxOf(globalRestoreTs, perNipTs, localEditTs)
+    }
+
+    fun recordNipRestoredTimestamp(nip: String, timestampMs: Long = System.currentTimeMillis()) {
         val clean = normalizeNip(nip).lowercase()
         if (clean.isBlank()) return
+        val current = getTimestampMap(PREF_NIP_RESTORED_AT_JSON).toMutableMap()
+        current[clean] = maxOf(current[clean] ?: 0L, timestampMs)
+        saveTimestampMap(PREF_NIP_RESTORED_AT_JSON, current)
+    }
+
+    fun getLocalUpdatedAt(nip: String): Long {
+        val clean = normalizeNip(nip).lowercase()
+        if (clean.isBlank()) return 0L
+        return getTimestampMap(PREF_NIP_UPDATED_AT_JSON)[clean] ?: 0L
+    }
+
+    fun recordLocalUpdatedAt(nip: String, timestampMs: Long = System.currentTimeMillis()) {
+        val clean = normalizeNip(nip).lowercase()
+        if (clean.isBlank()) return
+        val current = getTimestampMap(PREF_NIP_UPDATED_AT_JSON).toMutableMap()
+        current[clean] = maxOf(current[clean] ?: 0L, timestampMs)
+        saveTimestampMap(PREF_NIP_UPDATED_AT_JSON, current)
+    }
+
+    fun markNipDeleted(
+        nip: String,
+        deletedAtMs: Long = System.currentTimeMillis(),
+        forceLocalAdminDelete: Boolean = false
+    ) {
+        val clean = normalizeNip(nip).lowercase()
+        if (clean.isBlank()) return
+        val effectiveRestoreTs = getEffectiveRestoreTimestamp(clean)
+        if (!forceLocalAdminDelete && effectiveRestoreTs > 0L && deletedAtMs <= effectiveRestoreTs) {
+            // Ignore stale Cloud tombstone that predates local restoration or Admin edit
+            return
+        }
+        val effectiveDeletedAt = if (forceLocalAdminDelete) {
+            maxOf(deletedAtMs, System.currentTimeMillis(), effectiveRestoreTs + 1L)
+        } else {
+            deletedAtMs
+        }
         val current = getDeletedOfficerNips().toMutableMap()
         val prev = current[clean] ?: 0L
-        current[clean] = maxOf(prev, deletedAtMs)
+        current[clean] = maxOf(prev, effectiveDeletedAt)
         saveDeletedOfficerNips(current)
     }
 
-    fun unmarkNipDeleted(nip: String) {
+    fun unmarkNipDeleted(nip: String, recordRestoredTimestamp: Boolean = true) {
         val clean = normalizeNip(nip).lowercase()
         if (clean.isBlank()) return
         val current = getDeletedOfficerNips().toMutableMap()
         if (current.remove(clean) != null) {
             saveDeletedOfficerNips(current)
         }
+        if (recordRestoredTimestamp) {
+            val now = System.currentTimeMillis()
+            recordNipRestoredTimestamp(clean, now)
+            recordLocalUpdatedAt(clean, now)
+        }
     }
 
     fun clearAllDeletedNips() {
-        sharedPrefs.edit().remove(PREF_DELETED_OFFICER_NIPS_JSON).commit()
+        val now = System.currentTimeMillis()
+        sharedPrefs.edit()
+            .remove(PREF_DELETED_OFFICER_NIPS_JSON)
+            .putLong(PREF_ROSTER_RESTORED_AT_MS, now)
+            .commit()
+    }
+
+    /**
+     * Returns all official ASN BPBD profiles from [OfficialAsnBpbdPersonnel] that are currently deleted/archived
+     * or missing from the active roster so the Admin can inspect, restore individually, or restore all.
+     */
+    fun getDeletedDefaultAsnProfiles(): List<OfficerProfile> {
+        val deletedMap = getDeletedOfficerNips()
+        val activeNips = getOfficerRoster().map { normalizeNip(it.nip).lowercase() }.toSet()
+        return OfficialAsnBpbdPersonnel.toOfficerProfiles().filter { official ->
+            val key = normalizeNip(official.nip).lowercase()
+            deletedMap.containsKey(key) || !activeNips.contains(key)
+        }
     }
 
     /**
@@ -702,6 +808,9 @@ class OfficerAuthManager(private val context: Context) {
         } else {
             currentRoster.add(0, newOfficer)
         }
+        val now = System.currentTimeMillis()
+        recordNipRestoredTimestamp(trimmedNip, now)
+        recordLocalUpdatedAt(trimmedNip, now)
         saveOfficerRoster(currentRoster)
         FirestoreHelper.syncOfficerToCloud(newOfficer, context)
         return Result.success(newOfficer)
@@ -752,7 +861,7 @@ class OfficerAuthManager(private val context: Context) {
         val nipChanged = cleanPrevNip != null && !cleanPrevNip.equals(trimmedNip, ignoreCase = true)
         if (nipChanged && cleanPrevNip != null) {
             // Tombstone the old typo NIP so a hardcoded default ASN with the old NIP never resurrects
-            markNipDeleted(cleanPrevNip)
+            markNipDeleted(cleanPrevNip, forceLocalAdminDelete = true)
         }
 
         val existingIndex = currentRoster.indexOfFirst { entry ->
@@ -797,6 +906,9 @@ class OfficerAuthManager(private val context: Context) {
             }
         }
 
+        val now = System.currentTimeMillis()
+        recordNipRestoredTimestamp(trimmedNip, now)
+        recordLocalUpdatedAt(trimmedNip, now)
         saveOfficerRoster(deduped)
         FirestoreHelper.syncOfficerToCloud(updated, context)
         return Result.success(updated)
@@ -819,7 +931,7 @@ class OfficerAuthManager(private val context: Context) {
         val effectiveNip = cleanNip.ifBlank { matched?.let { normalizeNip(it.nip) } ?: "" }
 
         if (effectiveNip.isNotBlank()) {
-            markNipDeleted(effectiveNip)
+            markNipDeleted(effectiveNip, forceLocalAdminDelete = true)
         }
 
         val removed = currentRoster.removeAll { entry ->
@@ -862,13 +974,114 @@ class OfficerAuthManager(private val context: Context) {
     }
 
     /**
-     * Resets the roster back to the standard official BPBD personnel and clears deleted tombstones.
+     * Resets/restores the roster back to the full official BPBD personnel list, clears deleted tombstones,
+     * records the restoration timestamp so stale Cloud tombstones never wipe restored ASNs,
+     * and optionally preserves existing Admin edits / custom-added officers.
      */
-    fun resetRosterToDefault() {
+    fun resetRosterToDefault(preserveExistingEdits: Boolean = true): List<OfficerProfile> {
+        val existingActiveByNip = if (preserveExistingEdits) {
+            getOfficerRoster().associateBy { normalizeNip(it.nip).lowercase() }
+        } else {
+            emptyMap()
+        }
+        val now = System.currentTimeMillis()
+        val officialDefaults = OfficialAsnBpbdPersonnel.toOfficerProfiles()
+        val mergedList = mutableListOf<OfficerProfile>()
+        val seenNips = mutableSetOf<String>()
+
+        // 1. Ensure all 34 official ASNs are present (preserving any edited fields if preserveExistingEdits == true)
+        for (official in officialDefaults) {
+            val cleanNip = normalizeNip(official.nip)
+            val key = cleanNip.lowercase()
+            if (cleanNip.isBlank() || !seenNips.add(key)) continue
+            val existingEdited = existingActiveByNip[key]
+            val profile = if (existingEdited != null) {
+                existingEdited.copy(
+                    id = existingEdited.id.ifBlank { "officer_$cleanNip" },
+                    nip = cleanNip
+                )
+            } else {
+                official.copy(
+                    id = "officer_$cleanNip",
+                    nip = cleanNip
+                )
+            }
+            mergedList.add(profile)
+        }
+
+        // 2. Keep any non-default custom added personnel if preserveExistingEdits == true
+        if (preserveExistingEdits) {
+            for ((key, customProfile) in existingActiveByNip) {
+                if (seenNips.add(key)) {
+                    val cleanNip = normalizeNip(customProfile.nip)
+                    mergedList.add(
+                        customProfile.copy(
+                            id = customProfile.id.ifBlank { "officer_$cleanNip" },
+                            nip = cleanNip
+                        )
+                    )
+                }
+            }
+        }
+
+        val restoredMap = getTimestampMap(PREF_NIP_RESTORED_AT_JSON).toMutableMap()
+        val updatedMap = getTimestampMap(PREF_NIP_UPDATED_AT_JSON).toMutableMap()
+        for (item in mergedList) {
+            val key = normalizeNip(item.nip).lowercase()
+            if (key.isNotBlank()) {
+                restoredMap[key] = now
+                updatedMap[key] = maxOf(updatedMap[key] ?: 0L, now)
+            }
+        }
+
         sharedPrefs.edit()
-            .remove(PREF_OFFICER_ROSTER_JSON)
             .remove(PREF_DELETED_OFFICER_NIPS_JSON)
+            .putLong(PREF_ROSTER_RESTORED_AT_MS, now)
             .commit()
+        saveTimestampMap(PREF_NIP_RESTORED_AT_JSON, restoredMap)
+        saveTimestampMap(PREF_NIP_UPDATED_AT_JSON, updatedMap)
+        saveOfficerRoster(mergedList)
+        return mergedList
+    }
+
+    /**
+     * Permanently saves the given [profiles] list into local SharedPreferences, un-tombstoning every
+     * included NIP and stamping their restore/update timestamps so Cloud sync preserves them.
+     */
+    fun saveFullRosterPermanently(profiles: List<OfficerProfile>): List<OfficerProfile> {
+        val now = System.currentTimeMillis()
+        val deletedMap = getDeletedOfficerNips().toMutableMap()
+        val restoredMap = getTimestampMap(PREF_NIP_RESTORED_AT_JSON).toMutableMap()
+        val updatedMap = getTimestampMap(PREF_NIP_UPDATED_AT_JSON).toMutableMap()
+        val deduped = mutableListOf<OfficerProfile>()
+        val seen = mutableSetOf<String>()
+
+        for (p in profiles) {
+            val cleanNip = normalizeNip(p.nip)
+            val cleanName = p.fullName.trim()
+            if (cleanNip.length < 4 || cleanName.length < 3) continue
+            val key = cleanNip.lowercase()
+            if (!seen.add(key)) continue
+            deletedMap.remove(key)
+            restoredMap[key] = now
+            updatedMap[key] = now
+            deduped.add(
+                p.copy(
+                    id = p.id.takeIf { it.isNotBlank() && !it.all { ch -> ch.isDigit() } } ?: "officer_$cleanNip",
+                    fullName = cleanName,
+                    nip = cleanNip,
+                    role = p.role.ifBlank { OfficerRoles.PETUGAS_JAGA },
+                    unit = p.unit.ifBlank { "Pusdalops BPBD Kab. Mukomuko" },
+                    shift = p.shift.ifBlank { "Shift Siaga 24 Jam" },
+                    phone = p.phone.trim()
+                )
+            )
+        }
+        saveDeletedOfficerNips(deletedMap)
+        saveTimestampMap(PREF_NIP_RESTORED_AT_JSON, restoredMap)
+        saveTimestampMap(PREF_NIP_UPDATED_AT_JSON, updatedMap)
+        saveOfficerRoster(deduped)
+        return deduped
     }
 
     /**
@@ -1235,7 +1448,7 @@ class OfficerAuthManager(private val context: Context) {
 
     /**
      * Merges officers received from Firestore real-time listener into the local roster,
-     * respecting deleted tombstones and propagating cloud soft-deletes.
+     * respecting deleted tombstones, local restoration timestamps, and newer local edits.
      */
     fun syncRosterFromCloud(
         cloudOfficers: List<OfficerProfile>,
@@ -1245,7 +1458,12 @@ class OfficerAuthManager(private val context: Context) {
         var changed = false
         if (deletedCloudNips.isNotEmpty()) {
             for ((delNip, delTs) in deletedCloudNips) {
-                markNipDeleted(delNip, delTs)
+                val effectiveRestoreTs = getEffectiveRestoreTimestamp(delNip)
+                if (effectiveRestoreTs > 0L && delTs <= effectiveRestoreTs) {
+                    // Ignore stale cloud tombstone that predates local restore/edit
+                    continue
+                }
+                markNipDeleted(delNip, delTs, forceLocalAdminDelete = false)
             }
         }
 
@@ -1265,7 +1483,7 @@ class OfficerAuthManager(private val context: Context) {
             if (localDeletedAt != null) {
                 if (cloudUpdatedAt > localDeletedAt) {
                     // Re-added on another device AFTER local deletion -> restore
-                    unmarkNipDeleted(cleanNip)
+                    unmarkNipDeleted(cleanNip, recordRestoredTimestamp = true)
                 } else {
                     // Keep deleted locally
                     continue
@@ -1280,6 +1498,11 @@ class OfficerAuthManager(private val context: Context) {
                 nip = cleanNip
             )
             if (idx >= 0) {
+                val localUpdatedAt = getLocalUpdatedAt(cleanNip)
+                if (localUpdatedAt > 0L && cloudUpdatedAt in 1 until localUpdatedAt) {
+                    // Preserve newer local edit instead of overwriting with older cloud snapshot
+                    continue
+                }
                 if (currentRoster[idx] != normalizedCloud) {
                     currentRoster[idx] = normalizedCloud
                     changed = true

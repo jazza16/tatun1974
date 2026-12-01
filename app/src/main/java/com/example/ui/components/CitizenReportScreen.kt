@@ -872,14 +872,16 @@ fun CitizenReportScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Menu Titik Tiga (Opsi Tambahan: Dokumen Teknis PDF, Keynote Launching PDF, Ekspor PDF, Ekspor CSV, Mode Latihan) di pojok kanan atas AppBar
+                // Menu Titik Tiga (Opsi Tambahan: Dokumen Teknis PDF, Keynote Launching PDF, Dokumen SOP PDF, Ekspor PDF, Ekspor CSV, Mode Latihan) di pojok kanan atas AppBar
                 if (selectedTab == TAB_RUANG_KERJA && isOfficerLoggedIn) {
                     var showAppBarOverflow by remember { mutableStateOf(false) }
                     var showAppBarTechnicalDocDialog by remember { mutableStateOf(false) }
                     var showAppBarKeynoteDocDialog by remember { mutableStateOf(false) }
+                    var showAppBarSopDocDialog by remember { mutableStateOf(false) }
                     val isSandboxActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
                     val canExportFromAppBar = isSandboxActive || com.example.security.UserRole.canExportReports(officerRole)
                     val canAccessTechnicalDoc = com.example.security.UserRole.canAccessTechnicalArchitectureDoc(officerRole)
+                    val isAdminSessionForSop = isOfficerLoggedIn && officerAuthManager.isAdministratorSessionActive()
 
                     if (showAppBarTechnicalDocDialog && canAccessTechnicalDoc) {
                         com.example.util.TechnicalArchitecturePdfExporter.TechnicalArchitecturePreviewDialog(
@@ -892,6 +894,14 @@ fun CitizenReportScreen(
                     if (showAppBarKeynoteDocDialog && canAccessTechnicalDoc) {
                         com.example.util.TechnicalArchitecturePdfExporter.KeynoteLaunchingPreviewDialog(
                             onDismiss = { showAppBarKeynoteDocDialog = false }
+                        )
+                    }
+
+                    if (showAppBarSopDocDialog && isAdminSessionForSop) {
+                        com.example.util.SopOperasionalSipagarPdfExporter.SopOperasionalPreviewDialog(
+                            officerName = officerName.ifBlank { authManager.getDisplayName() },
+                            officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
+                            onDismiss = { showAppBarSopDocDialog = false }
                         )
                     }
 
@@ -958,6 +968,30 @@ fun CitizenReportScreen(
                                         showAppBarKeynoteDocDialog = true
                                     }
                                 )
+                                if (isAdminSessionForSop) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFFBBF24)
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF Khusus Admin)",
+                                                tint = Color(0xFFFBBF24),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showAppBarOverflow = false
+                                            showAppBarSopDocDialog = true
+                                        }
+                                    )
+                                }
                                 HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
                             }
                             if (canExportFromAppBar) {

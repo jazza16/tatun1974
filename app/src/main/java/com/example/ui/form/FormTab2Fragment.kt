@@ -58,8 +58,10 @@ class FormTab2Fragment : Fragment() {
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
-                    FormTab2Content(sharedViewModel = sharedViewModel)
+                com.example.util.ProvideStandardDisplayDensity {
+                    MaterialTheme {
+                        FormTab2Content(sharedViewModel = sharedViewModel)
+                    }
                 }
             }
         }

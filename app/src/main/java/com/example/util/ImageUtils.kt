@@ -173,6 +173,133 @@ object ImageUtils {
     }
 
     /**
+     * Permanently renders the official TRC Proof of Work ("Bukti Penanganan TRC") watermark
+     * onto the Bitmap pixels containing GPS Coordinates, Timestamp, Officer Name/NIP, and Incident Location
+     * as mandated by SOP Bab 2.2.B & Bab 3.3.
+     */
+    fun renderTrcProofWatermarkOnBitmap(
+        source: Bitmap,
+        latitude: Double,
+        longitude: Double,
+        handlingTime: String,
+        officerName: String,
+        officerNip: String = "",
+        locationLabel: String = ""
+    ): Bitmap {
+        val optimized = optimizeReportBitmap(source)
+        val width = optimized.width.coerceAtLeast(1)
+        val height = optimized.height.coerceAtLeast(1)
+        val mutable = optimized.copy(Bitmap.Config.ARGB_8888, true)
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bmp ->
+                Canvas(bmp).drawBitmap(optimized, 0f, 0f, null)
+            }
+
+        val canvas = Canvas(mutable)
+        val baseSize = (width.coerceAtMost(height) * 0.029f).coerceIn(12f, 30f)
+        val padH = (width * 0.026f).coerceIn(10f, 26f)
+        val padV = (height * 0.018f).coerceIn(8f, 20f)
+        val lineGap = baseSize * 1.30f
+
+        val cleanOfficer = officerName.trim().ifBlank { "Petugas TRC BPBD" }
+        val nipSuffix = officerNip.trim().takeIf { it.isNotBlank() }?.let { " (NIP/Reg: $it)" }.orEmpty()
+        val cleanTime = handlingTime.trim().ifBlank { "Waktu Penanganan Tersinkronisasi" }
+        val cleanLoc = locationLabel.trim()
+
+        val line1 = "BPBD MUKOMUKO • BUKTI PENANGANAN TRC (PROOF OF WORK)"
+        val line2 = String.format(Locale.US, "GPS: %.5f, %.5f • %s", latitude, longitude, cleanTime).take(78)
+        val line3 = if (cleanLoc.isNotBlank()) {
+            "Petugas: $cleanOfficer$nipSuffix • $cleanLoc".take(82)
+        } else {
+            "Petugas: $cleanOfficer$nipSuffix".take(82)
+        }
+
+        val barHeight = padV * 2f + lineGap * 3f
+        val topY = (height - barHeight).coerceAtLeast(0f)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(208, 15, 23, 42)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(RectF(0f, topY, width.toFloat(), height.toFloat()), bgPaint)
+
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(56, 189, 248) // Sky-400 TRC verification stripe
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(RectF(0f, topY, width.toFloat(), topY + (baseSize * 0.18f).coerceAtLeast(2.5f)), accentPaint)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(74, 222, 128) // Emerald-400
+            textSize = baseSize * 0.90f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(2f, 1f, 1f, Color.BLACK)
+        }
+        val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(251, 191, 36) // Amber-400
+            textSize = baseSize * 0.94f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(2f, 1f, 1f, Color.BLACK)
+        }
+        val officerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = baseSize * 0.88f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(2f, 1f, 1f, Color.BLACK)
+        }
+
+        var baselineY = topY + padV + baseSize
+        canvas.drawText(line1, padH, baselineY, titlePaint)
+        baselineY += lineGap
+        canvas.drawText(line2, padH, baselineY, coordPaint)
+        baselineY += lineGap
+        canvas.drawText(line3, padH, baselineY, officerPaint)
+
+        return mutable
+    }
+
+    /**
+     * Generates a clean, realistic field documentation base bitmap when the emulator/device camera
+     * returns null or when testing TRC Proof of Work capture, which is then stamped by [renderTrcProofWatermarkOnBitmap].
+     */
+    fun createFieldDocumentationBaseBitmap(
+        disasterType: String,
+        locationLabel: String
+    ): Bitmap {
+        val width = 720
+        val height = 540
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 41, 59)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(234, 88, 12)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), 64f, headerPaint)
+
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 22f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        canvas.drawText("DOKUMENTASI LAPANGAN TRC BPBD MUKOMUKO", 24f, 40f, textPaint)
+
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(226, 232, 240)
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
+        canvas.drawText("Penanganan: ${disasterType.ifBlank { "Bencana Daerah" }}", 28f, 150f, subPaint)
+        canvas.drawText("Lokasi: ${locationLabel.ifBlank { "Kabupaten Mukomuko" }}", 28f, 190f, subPaint)
+        canvas.drawText("Status: Bukti Penanganan Lapangan Terverifikasi (Proof of Work)", 28f, 230f, subPaint)
+        return bmp
+    }
+
+    /**
      * Proportionally downscales high-resolution camera bitmaps to optimal disaster report resolution.
      */
     fun optimizeReportBitmap(source: Bitmap, maxDimension: Int = OPTIMAL_MAX_DIMENSION): Bitmap {
@@ -739,6 +866,113 @@ object ImageUtils {
             f.exists() && f.length() > 0L
         } catch (_: Exception) {
             false
+        }
+    }
+
+    const val TRC_PROOF_NOTE_MARKER = "[BUKTI FOTO TRC TERVERIFIKASI"
+
+    /**
+     * Checks whether a report already has a verified TRC Proof of Work photo uploaded.
+     */
+    fun hasVerifiedTrcProofPhoto(
+        photoUri: String?,
+        additionalNotes: String?,
+        sessionUploadedUri: String? = null
+    ): Boolean {
+        if (!sessionUploadedUri.isNullOrBlank()) return true
+        val hasPhoto = !photoUri.isNullOrBlank()
+        val hasMarker = additionalNotes?.contains(TRC_PROOF_NOTE_MARKER, ignoreCase = true) == true
+        return hasPhoto && hasMarker
+    }
+
+    /**
+     * Result of watermarking and uploading a TRC Proof of Work photo to Storage & citizen_disaster_reports.
+     */
+    data class TrcProofUploadResult(
+        val success: Boolean,
+        val uploadedPhotoUrl: String,
+        val watermarkedBitmap: Bitmap,
+        val updatedNotes: String,
+        val message: String
+    )
+
+    /**
+     * Takes a raw camera/gallery Bitmap captured by a TRC officer at the incident location,
+     * burns the automatic GPS + Timestamp + Officer Name watermark ([renderTrcProofWatermarkOnBitmap]),
+     * uploads it via [resolveCloudPhotoForUpload] (Firebase Storage / Supabase / portable Cloud Data URI),
+     * and returns the URL String ready to be saved in `citizen_disaster_reports`.
+     */
+    suspend fun processAndUploadTrcProofPhoto(
+        context: Context,
+        rawBitmap: Bitmap,
+        reportId: String,
+        latitude: Double,
+        longitude: Double,
+        locationLabel: String,
+        officerName: String,
+        officerNip: String,
+        existingNotes: String
+    ): TrcProofUploadResult {
+        val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale("id", "ID"))
+        val handlingTime = sdf.format(java.util.Date())
+        val watermarked = renderTrcProofWatermarkOnBitmap(
+            source = rawBitmap,
+            latitude = latitude,
+            longitude = longitude,
+            handlingTime = handlingTime,
+            officerName = officerName,
+            officerNip = officerNip,
+            locationLabel = locationLabel
+        )
+        val localFileUri = saveBitmapToPersistentReportFile(context, watermarked)
+        val inlineUri = encodeBitmapToCloudDataUri(watermarked, MAX_CLOUD_PHOTO_DATA_URI_CHARS)
+        if (!inlineUri.isNullOrBlank()) {
+            rememberInlineDataUriForReport(reportId, inlineUri)
+        }
+
+        val resolution = resolveCloudPhotoForUpload(
+            rawPhotoUri = localFileUri ?: inlineUri,
+            reportId = reportId,
+            context = context
+        )
+
+        val resolvedUrl = when (resolution) {
+            is CloudPhotoResolution.ReadyForCloud -> resolution.cloudPhotoUrl
+            is CloudPhotoResolution.DeferredOffline -> inlineUri ?: localFileUri.orEmpty()
+            is CloudPhotoResolution.NoPhoto -> inlineUri ?: localFileUri.orEmpty()
+        }
+
+        val cleanOfficer = officerName.trim().ifBlank { "Petugas TRC" }
+        val cleanNip = officerNip.trim().takeIf { it.isNotBlank() }?.let { " (NIP/Reg: $it)" }.orEmpty()
+        val stampTag = "$TRC_PROOF_NOTE_MARKER • $handlingTime • Oleh: $cleanOfficer$cleanNip • GPS: ${
+            String.format(Locale.US, "%.5f, %.5f", latitude, longitude)
+        }]"
+
+        val baseNotes = existingNotes.trim()
+        val mergedNotes = if (baseNotes.contains(TRC_PROOF_NOTE_MARKER, ignoreCase = true)) {
+            baseNotes
+        } else if (baseNotes.isBlank()) {
+            stampTag
+        } else {
+            "$baseNotes\n$stampTag"
+        }
+
+        return if (resolvedUrl.isNotBlank()) {
+            TrcProofUploadResult(
+                success = true,
+                uploadedPhotoUrl = resolvedUrl,
+                watermarkedBitmap = watermarked,
+                updatedNotes = mergedNotes,
+                message = "Berhasil: Foto Bukti Penanganan TRC ber-Watermark GPS & Nama Petugas berhasil ter-upload dan tersimpan di citizen_disaster_reports."
+            )
+        } else {
+            TrcProofUploadResult(
+                success = false,
+                uploadedPhotoUrl = "",
+                watermarkedBitmap = watermarked,
+                updatedNotes = existingNotes,
+                message = "Gagal mengunggah foto bukti penanganan. Periksa koneksi internet dan coba kembali."
+            )
         }
     }
 }

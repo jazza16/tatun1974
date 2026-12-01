@@ -24,6 +24,20 @@ import com.google.android.material.tabs.TabLayoutMediator
  */
 class FormLaporanHarianActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.example.util.DisplayScaleLockHelper.wrapContext(newBase))
+    }
+
+    override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration?) {
+        com.example.util.DisplayScaleLockHelper.sanitizeConfiguration(this, overrideConfiguration)
+        super.applyOverrideConfiguration(overrideConfiguration)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        com.example.util.DisplayScaleLockHelper.sanitizeConfiguration(this, newConfig)
+        super.onConfigurationChanged(newConfig)
+    }
+
     private val sharedViewModel: LaporanViewModel by viewModels()
     private val db by lazy { AppDatabase.getDatabase(this) }
 

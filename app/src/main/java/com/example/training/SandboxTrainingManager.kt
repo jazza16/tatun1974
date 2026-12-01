@@ -371,7 +371,8 @@ object SandboxTrainingManager {
         notes: String? = null,
         officerName: String = "",
         officerNip: String = "",
-        officerRole: String = ""
+        officerRole: String = "",
+        proofPhotoUri: String? = null
     ): CitizenDisasterReport? {
         val canonicalStatus = CitizenReportStatusHelper.normalizeStatus(newStatus)
         val now = System.currentTimeMillis()
@@ -384,9 +385,11 @@ object SandboxTrainingManager {
                 } else {
                     existing.additionalNotes
                 }
+                val mergedPhoto = proofPhotoUri?.trim()?.takeIf { it.isNotBlank() } ?: existing.photoUri
                 val modified = existing.copy(
                     status = canonicalStatus,
                     additionalNotes = mergedNotes,
+                    photoUri = mergedPhoto,
                     updatedAt = now,
                     handledByOfficerName = officerName.ifBlank { existing.handledByOfficerName.ifBlank { "Petugas Latihan" } },
                     handledByOfficerNip = officerNip.ifBlank { existing.handledByOfficerNip },

@@ -1,0 +1,1146 @@
+package com.example.util
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.example.R
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Generator & Pratinjau PDF Resmi Dokumen Standar Operasional Prosedur (SOP) Lengkap (Bab 1 - Bab 5):
+ * "DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) APLIKASI SIPAGAR KITA"
+ * Pusdalops-PB BPBD Kabupaten Mukomuko.
+ *
+ * Hanya ditampilkan dan dapat diakses di dalam Sesi Login Administrator.
+ */
+object SopOperasionalSipagarPdfExporter {
+
+    const val DOCUMENT_TITLE =
+        "DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) APLIKASI SIPAGAR KITA"
+    const val DOCUMENT_SUBTITLE =
+        "Pedoman Operasional, Penanganan Gagal Operasi (Troubleshooting), Keamanan Data & Pemeliharaan Sistem"
+    const val DOCUMENT_NUMBER = "SOP/001/PUSDALOPS-PB/BPBD-MMK/2026"
+
+    data class SopSubSection(
+        val code: String,
+        val title: String,
+        val summary: String,
+        val details: List<String>
+    )
+
+    data class SopChapter(
+        val chapterNumber: String,
+        val chapterTitle: String,
+        val accentHex: Int,
+        val sections: List<SopSubSection>
+    )
+
+    fun buildOfficialSopChapters(): List<SopChapter> = listOf(
+        // =========================================================================================
+        // BAB 1: PENDAHULUAN
+        // =========================================================================================
+        SopChapter(
+            chapterNumber = "BAB 1",
+            chapterTitle = "PENDAHULUAN, DASAR HUKUM & ARSITEKTUR SISTEM",
+            accentHex = 0xFF0D47A1.toInt(),
+            sections = listOf(
+                SopSubSection(
+                    code = "1.1",
+                    title = "Latar Belakang",
+                    summary = "Kabupaten Mukomuko memiliki karakteristik geografis yang rawan terhadap berbagai potensi bencana, mulai dari gempa bumi, tsunami di wilayah pesisir, hingga banjir dan kebakaran hutan/lahan (Karhutla). Dalam situasi darurat, kecepatan informasi dan koordinasi adalah kunci utama untuk menyelamatkan nyawa.",
+                    details = listOf(
+                        "Aplikasi SIPAGAR KITA (Sistem Informasi & Komando Terpadu Kebencanaan) dibangun sebagai Sistem Komando Terpadu yang menghubungkan masyarakat dengan Pusat Pengendalian Operasi (Pusdalops-PB) BPBD Kabupaten Mukomuko secara real-time.",
+                        "Mengedepankan prinsip 'Satu Data, Satu Langkah, Siaga Mukomuko', memastikan setiap laporan warga ditindaklanjuti dengan cepat, akurat, dan dapat dipertanggungjawabkan secara hukum maupun administratif."
+                    )
+                ),
+                SopSubSection(
+                    code = "1.2",
+                    title = "Dasar Hukum & Regulasi Daerah (Trilogi Kebijakan Kebencanaan)",
+                    summary = "Landasan hukum operasional penerapan aplikasi SIPAGAR KITA di lingkungan Pemerintah Kabupaten Mukomuko:",
+                    details = listOf(
+                        "1. Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana.",
+                        "2. Peraturan Kepala BNPB Nomor 15 Tahun 2012 tentang Pedoman Pusat Pengendalian Operasi Penanggulangan Bencana (Pusdalops-PB) serta Perka BNPB No. 1/2025 & No. 3/2026.",
+                        "3. Dokumen Kajian Risiko Bencana (KRB) Kabupaten Mukomuko Tahun 2026–2030 (12 Matriks Bahaya Daerah).",
+                        "4. Dokumen Rencana Penanggulangan Bencana (RPB) Kabupaten Mukomuko Tahun 2025–2029 (Nomenklatur Sistem Informasi Kebencanaan Kode 1.05.03.2.04.0004, 31 Strategi & 11 Shelter Pengungsi Resmi).",
+                        "5. Peraturan Daerah (Perda) Kabupaten Mukomuko Nomor 12 Tahun 2025 tentang RTRW Tahun 2025–2045 (Kawasan Rawan Bencana, Jalur Evakuasi & Ruang Terbuka Hijau/Shelter)."
+                    )
+                ),
+                SopSubSection(
+                    code = "1.3",
+                    title = "Arsitektur Sistem (Gambaran Umum Teknis)",
+                    summary = "SIPAGAR KITA dibangun di atas 4 fondasi teknologi utama yang saling terhubung secara aman:",
+                    details = listOf(
+                        "1. Aplikasi Mobile Native Android (Kotlin 2.0 & Jetpack Compose): Antarmuka yang digunakan oleh Warga dan Petugas BPBD. Dirancang ringan, responsif di HP maupun Tablet, dilengkapi database lokal Room SQLite untuk mode Offline-First (tanpa internet), serta Pengunci Skala Huruf & Tampilan Standar (Display & Font Scale Lock 1.0x) agar tata letak tidak rusak meskipun huruf HP pengguna disetel ukuran Besar (Large).",
+                        "2. Database Awan (Cloud Firebase — Firestore, Storage & Auth): Jantung penyimpanan data real-time dan terenkripsi untuk laporan warga (citizen_disaster_reports), data korban (DALA), posko, logistik FEFO, dan kredensial petugas (officers & officer_credentials).",
+                        "3. Integrasi Multi-Sensor Resmi: Terhubung secara otomatis dengan sensor gempa/tsunami BMKG InaTEWS (WRS-NTWC) dan pemantauan titik panas (hotspot) satelit NASA FIRMS.",
+                        "4. Distribusi Mandiri (OTA GitHub Releases): Sistem pembaruan aplikasi (Over-The-Air Update melalui repositori jazza16/tatun1974) yang memungkinkan petugas mengunduh APK versi terbaru secara langsung dengan verifikasi tanda tangan digital resmi BPBD."
+                    )
+                ),
+                SopSubSection(
+                    code = "1.4",
+                    title = "Prasyarat Perangkat (Spesifikasi Minimum)",
+                    summary = "Agar aplikasi berjalan optimal, perangkat pengguna (Warga maupun Petugas) wajib memenuhi spesifikasi berikut:",
+                    details = listOf(
+                        "A. Perangkat Keras (Hardware): Sistem Operasi Android 8.0 (Oreo / API 26) ke atas; fitur Lokasi/GPS aktif; Kamera minimal 5MP (untuk pelaporan warga dan foto bukti penanganan Proof of Work TRC); RAM minimal 2GB (disarankan 3GB ke atas).",
+                        "B. Perangkat Lunak & Izin (Permissions): Wajib mengizinkan akses Lokasi Presisi (ACCESS_FINE_LOCATION) untuk koordinat laporan/SOS, Kamera & Media untuk foto bukti ber-watermark GPS, Notifikasi (POST_NOTIFICATIONS) untuk alarm darurat Pusdalops, serta Sensor Biometrik/Sidik Jari untuk autentikasi cepat petugas.",
+                        "C. Jaringan Internet & Mode Offline-First: Diperlukan koneksi internet (Data Seluler/Wi-Fi) untuk sinkronisasi Cloud. Namun fitur pelaporan warga, SOP Evakuasi 20-20-20, Kompas Shelter, dan Tombol SOS tetap berfungsi tanpa internet (data diantrekan di Room SQLite lokal dan terkirim otomatis saat sinyal kembali)."
+                    )
+                )
+            )
+        ),
+
+        // =========================================================================================
+        // BAB 2: STANDAR OPERASIONAL PROSEDUR (SOP) PENGGUNAAN
+        // =========================================================================================
+        SopChapter(
+            chapterNumber = "BAB 2",
+            chapterTitle = "STANDAR OPERASIONAL PROSEDUR (SOP) PENGGUNAAN BERDASARKAN PERAN (RBAC)",
+            accentHex = 0xFF15803D.toInt(),
+            sections = listOf(
+                SopSubSection(
+                    code = "2.1",
+                    title = "SOP Penggunaan untuk Warga / Masyarakat",
+                    summary = "Tujuan: Memastikan warga dapat melaporkan kejadian, meminta pertolongan darurat, dan melakukan evakuasi mandiri secara cepat dan akurat tanpa perlu login.",
+                    details = listOf(
+                        "A. Prosedur Pelaporan Kejadian Biasa (Non-Darurat): (1) Buka SIPAGAR KITA -> pilih 'Masuk Sebagai Tamu / Warga'. (2) Pilih tab 'Laporan Warga' / tombol 'Lapor Bencana Cepat'. (3) Pilih Jenis Bencana, lampirkan Foto Kejadian (kamera langsung ber-watermark GPS), dan isi deskripsi singkat. (4) Pastikan GPS HP menyala agar titik koordinat terkunci otomatis. (5) Tekan 'Kirim Laporan' dan pantau progres 4 tahap (Pending -> Diproses -> Divalidasi -> Selesai) menggunakan ID Laporan.",
+                        "B. Prosedur Penggunaan Tombol SOS (Darurat Nyawa): HANYA untuk kondisi mengancam nyawa (terjebak banjir, tertimbun, butuh evakuasi medis darurat). (1) Temukan Tombol Merah SOS di halaman utama. (2) Tekan dan Tahan selama 3 detik. (3) Aplikasi otomatis mengirim Titik Koordinat GPS, Sisa Baterai HP, dan Waktu Kejadian ke Pusdalops BPBD (jika tanpa sinyal, laporan diantrekan otomatis).",
+                        "C. Prosedur Kompas Evakuasi & Panduan Mandiri 20-20-20: Buka tombol 'SOP Evakuasi' di bagian atas layar untuk membaca panduan evakuasi tsunami 20-20-20 serta menggunakan Kompas Geodesik (tetap aktif 100% tanpa internet) menuju 11 Shelter / Titik Kumpul Resmi RPB terdekat.",
+                        "D. Prosedur Panggilan Darurat 1-Sentuhan: Gunakan panel Call Center Darurat untuk menghubungi 117 (BNPB), 112, Posko Pusdalops BPBD Mukomuko, atau IGD RSUD Mukomuko secara instan."
+                    )
+                ),
+                SopSubSection(
+                    code = "2.2",
+                    title = "SOP Penggunaan untuk Petugas TRC (Tim Reaksi Cepat)",
+                    summary = "Tujuan: Memastikan petugas lapangan menindaklanjuti laporan dengan bukti pertanggungjawaban yang sah (Proof of Work).",
+                    details = listOf(
+                        "A. Prosedur Penerimaan Tugas: (1) Login menggunakan NIP/Reg TRC dan PIN Pribadi (atau Biometrik). (2) Masuk ke Ruang Kerja / daftar Laporan Warga yang berstatus Diproses/Divalidasi. (3) Periksa detail laporan (Lokasi, Foto Warga, Deskripsi) lalu tekan tombol 'Rute Google Maps' untuk navigasi ke titik koordinat.",
+                        "B. Prosedur Pengambilan Bukti Penanganan (Proof of Work): (1) Sesampainya di lokasi kejadian, buka kartu laporan terkait di Ruang Kerja. (2) Tekan tombol 'Ambil Foto Bukti Penanganan'. (3) Kamera akan terbuka; potret kondisi penanganan lapangan. Sistem secara otomatis membubuhkan Watermark permanen berisi Koordinat GPS, Waktu Penanganan, dan Nama/NIP Petugas TRC. (4) Tekan tombol 'Upload' dan tunggu indikator loading hingga muncul pesan 'Berhasil'. (5) VALIDASI KERAS: Tombol 'Selesai' (untuk menutup laporan) TIDAK AKAN AKTIF jika petugas belum mengunggah foto bukti penanganan."
+                    )
+                ),
+                SopSubSection(
+                    code = "2.3",
+                    title = "SOP Penggunaan untuk Operator Pusdalops-PB",
+                    summary = "Tujuan: Memastikan petugas piket jaga dapat memverifikasi laporan warga dan menyusun data kaji cepat pascabencana (DALA) secara terpusat.",
+                    details = listOf(
+                        "A. Prosedur Validasi Laporan Warga & Cross-Check Wilayah: (1) Login menggunakan akun Operator Pusdalops. (2) Saat alarm laporan baru berbunyi, buka menu 'Ruang Kerja'. (3) Periksa foto ber-stempel GPS dan lakukan pemeriksaan silang (cross-check / pembuktian terbalik) kepada Kepala Desa, Lurah, atau Camat setempat. (4) Jika valid, ubah status menjadi 'Diproses' atau 'Divalidasi'; jika terbukti palsu/hoaks, tolak atau hapus laporan sesuai otoritas.",
+                        "B. Prosedur Pengisian Data DALA / JITUPASNA (Pasca-Bencana): (1) Buka menu 'Pasca Bencana / DALA'. (2) Pada tab 'Korban & Pengungsi', input jumlah korban (Meninggal, Luka, Hilang) dan pengungsi (tersinkronisasi otomatis dengan Posko). (3) Pada tab 'Kerusakan & Kerugian', input kerusakan rumah (RB/RS/RR) dan fasilitas umum. (4) Pada tab 'Kebutuhan Mendesak', input logistik darurat. (5) Tekan 'Simpan Draft' atau 'Ekspor PDF' (lengkap dengan Kop Resmi 2 Logo Pemkab & BPBD Mukomuko)."
+                    )
+                ),
+                SopSubSection(
+                    code = "2.4",
+                    title = "SOP Penggunaan untuk Manajer (Incident Commander / Kalaksa)",
+                    summary = "Tujuan: Memastikan pengambil kebijakan tertinggi (Tier 1) mengendalikan operasi melalui sistem komando terpusat (ICS) dan otorisasi berlapis.",
+                    details = listOf(
+                        "A. Prosedur Aktivasi Insiden Komando (ICS): (1) Login sebagai Manajer. Pada halaman Command Center (Ruang Perang), temukan Banner Insiden Komando. (2) Tekan 'Ubah ke Darurat' / 'Kelola Insiden'. (3) Isi Nama Insiden, Lokasi, Nama Incident Commander (IC), serta Nomor & Tanggal SK Penunjukan IC sebagai dasar legalitas hukum. (4) Tetapkan pejabat Seksi Operasi, Perencanaan (DALA), Logistik, dan Administrasi.",
+                        "B. Prosedur Aktivasi Sirene Peringatan Dini (Prinsip Four-Eyes / 4-Mata): Operator tidak dapat membunyikan sirene secara sepihak. (1) Operator mengajukan draf peringatan dini. (2) Manajer/Supervisor (dengan NIP berbeda dari pembuat draf) membuka modul 'Persetujuan Sirene', memeriksa draf, lalu menekan 'Setujui & Bunyikan Sirene'. (Pengecualian: Untuk sinyal otomatis gempa/tsunami BMKG M>=5.0, alarm otomatis berbunyi secara instan untuk keselamatan warga)."
+                    )
+                ),
+                SopSubSection(
+                    code = "2.5",
+                    title = "SOP Penggunaan untuk Petugas Logistik & Gudang (FEFO & NIK 16 Digit)",
+                    summary = "Tujuan: Menjamin akuntabilitas stok bantuan darurat BPBD dan mencegah pembagian ganda.",
+                    details = listOf(
+                        "1. Kelola barang masuk dan keluar pada Modul Logistik dengan prinsip FEFO (First-Expired First-Out), di mana sistem otomatis memprioritaskan barang yang masa kedaluwarsanya paling dekat.",
+                        "2. Pantau indikator Alarm Stok Kritis (< 10 unit) untuk pengajuan pengadaan darurat.",
+                        "3. Saat menyalurkan bantuan ke warga terdampak, petugas wajib menginput 16 Digit NIK Penerima dan mencetak Surat Jalan resmi."
+                    )
+                ),
+                SopSubSection(
+                    code = "2.6",
+                    title = "SOP Mode Latihan (Sandbox Simulasi) — Wajib Saat Gladi / Uji Coba",
+                    summary = "Tujuan: Mencegah data latihan atau simulasi petugas mencemari database laporan bencana nyata maupun memicu kepanikan publik.",
+                    details = listOf(
+                        "1. Sebelum melaksanakan pelatihan petugas, gladi posko, atau demonstrasi pimpinan, buka menu titik tiga di pojok kanan atas Ruang Kerja lalu aktifkan 'Mode Latihan (Sandbox)'.",
+                        "2. Seluruh laporan simulasi dan cetakan PDF selama Mode Latihan otomatis diberi penanda/watermark '[SIMULASI LATIHAN]' dan terisolasi sepenuhnya dari database produksi.",
+                        "3. Setelah sesi latihan selesai, matikan kembali 'Mode Latihan' agar aplikasi kembali ke mode pemantauan operasional nyata."
+                    )
+                )
+            )
+        ),
+
+        // =========================================================================================
+        // BAB 3: PROSEDUR PENANGANAN GAGAL OPERASI (TROUBLESHOOTING)
+        // =========================================================================================
+        SopChapter(
+            chapterNumber = "BAB 3",
+            chapterTitle = "PROSEDUR PENANGANAN GAGAL OPERASI (TROUBLESHOOTING)",
+            accentHex = 0xFFB45309.toInt(),
+            sections = listOf(
+                SopSubSection(
+                    code = "3.1",
+                    title = "Aplikasi Tiba-tiba Tertutup Sendiri (Force Close / FC)",
+                    summary = "Gejala: Aplikasi tertutup otomatis (crash) sesaat setelah dibuka atau setelah melakukan update APK.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Sisa cache skema database lokal (Room SQLite) dari versi lama, atau ketidaksesuaian tanda tangan APK (Keystore) saat instalasi.",
+                        "• Langkah Penanganan Pengguna (Awam): (1) Buka Pengaturan HP -> Aplikasi -> SIPAGAR KITA -> Penyimpanan. (2) Pilih 'Hapus Cache' (Jangan pilih Hapus Data terlebih dahulu agar sesi login tidak terputus). (3) Buka kembali aplikasi; jika masih FC, lakukan Uninstall lalu Install ulang file APK rilis terbaru dari GitHub Releases resmi BPBD.",
+                        "• Langkah Penanganan Admin IT: (1) Pastikan tidak ada pemblokiran Play Integrity keras pada perangkat sideload (gunakan manajemen sesi Firestore officer_sessions). (2) Pastikan versionCode dan versionName di app/build.gradle.kts telah dinaikkan dan APK di-build menggunakan file Keystore (.jks) resmi yang sama."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.2",
+                    title = "Laporan Warga Tidak Masuk ke HP Petugas (Error UNAVAILABLE)",
+                    summary = "Gejala: Warga sudah menekan 'Kirim', namun di perangkat Pusdalops laporan belum tampil atau muncul pesan UNAVAILABLE: client is offline.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Koneksi internet terputus di salah satu perangkat, laporan warga masih berada di antrean offline lokal, atau SDK membaca cache lama.",
+                        "• Langkah Penanganan Pengguna (Awam): (1) Pastikan HP terhubung ke internet aktif. (2) Lakukan Pull-to-Refresh (tarik layar ke bawah) atau tekan tombol 'Segarkan Data Server' di Ruang Kerja. (3) Tutup aplikasi dari Recent Apps lalu buka kembali.",
+                        "• Langkah Penanganan Admin IT: (1) Pastikan fungsi pengambilan data di FirestoreHelper menggunakan Source.SERVER (fetchCitizenReportsFromServerSuspend) saat sinkronisasi aktif agar memaksa pembacaan langsung dari server. (2) Periksa Firestore Security Rules (firestore.rules) pada koleksi citizen_disaster_reports dan pastikan allow read aktif."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.3",
+                    title = "Foto Bukti Penanganan (TRC) Gagal Ter-upload / Kosong",
+                    summary = "Gejala: Petugas TRC sudah memotret bukti penanganan lapangan, tetapi di Pusdalops fotonya tidak muncul (blank), ikon gambar rusak, atau tombol 'Selesai' masih terkunci.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Koneksi terputus sebelum proses unggah 100% selesai, petugas menutup dialog sebelum menekan tombol 'Upload', atau Firebase Storage Rules memblokir akses baca.",
+                        "• Langkah Penanganan Pengguna (Awam / Petugas TRC): (1) Pada dialog Bukti Penanganan TRC, setelah menekan 'Ambil Foto Bukti' (pastikan pratinjau foto ber-Watermark GPS, Waktu & Nama Petugas muncul), WAJIB menekan tombol 'Upload'. (2) Jangan menutup aplikasi saat indikator loading 'Sedang mengunggah ke Cloud Storage...' masih berjalan; tunggu hingga muncul pesan hijau 'Berhasil'. (3) Jika sinyal lemah, berpindahlah ke area terbuka lalu tekan 'Upload' kembali.",
+                        "• Langkah Penanganan Admin IT: (1) Buka Firebase Console -> Storage -> folder citizen_reports/ dan pastikan file JPEG bukti penanganan benar-benar terunggah. (2) Periksa Storage Rules: pastikan allow read, write diizinkan bagi sesi terautentikasi (allow read: if request.auth != null;). (3) Pastikan URL foto (String) pada field photoUri, fotoUrl, dan fotoLampiran beserta penanda [BUKTI FOTO TRC TERVERIFIKASI] tersimpan dengan benar di koleksi citizen_disaster_reports."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.4",
+                    title = "Titik Koordinat GPS Meleset Jauh atau Bernilai 0,0",
+                    summary = "Gejala: Titik lokasi di peta tidak sesuai dengan lokasi kejadian sebenarnya atau koordinat tercatat 0.0, 0.0.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Sensor GPS HP belum mengunci sinyal satelit (Cold Start), izin lokasi presisi belum diberikan, atau pengguna berada di dalam ruangan beratap beton tebal.",
+                        "• Langkah Penanganan Pengguna (Awam): (1) Keluar ke area terbuka dengan pandangan langsung ke langit. (2) Matikan lalu nyalakan kembali fitur Lokasi (GPS) di panel cepat HP. (3) Buka Google Maps selama 10–15 detik untuk memancing penguncian satelit GPS, lalu kembali ke aplikasi SIPAGAR KITA.",
+                        "• Langkah Penanganan Admin IT: (1) Pastikan izin ACCESS_FINE_LOCATION terdaftar di AndroidManifest.xml dan diberikan oleh pengguna. (2) Pastikan konfigurasi FusedLocationProviderClient menggunakan Priority.PRIORITY_HIGH_ACCURACY dan memvalidasi batas koordinat wilayah Kabupaten Mukomuko."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.5",
+                    title = "Notifikasi Update GitHub Tidak Muncul / Gagal Update OTA",
+                    summary = "Gejala: Petugas tidak menerima pop-up pembaruan meskipun APK versi baru telah diunggah ke GitHub Releases.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Format tag rilis di GitHub tidak sesuai, repositori berubah menjadi Private, atau angka versi di kode belum dinaikkan.",
+                        "• Langkah Penanganan Admin IT: (1) Pastikan rilis di GitHub (jazza16/tatun1974) menggunakan tag versi standar tanpa spasi (contoh: v1.1.1). (2) Pastikan repositori GitHub berstatus Public agar endpoint API Releases dapat diakses oleh aplikasi tanpa token rahasia. (3) Pastikan versionCode dan versionName di file app/build.gradle.kts telah dinaikkan sebelum mem-build APK rilis."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.6",
+                    title = "Petugas Lupa PIN, Terkunci 30 Detik (Anti-Brute Force), atau Akun Terkunci",
+                    summary = "Gejala: Petugas tidak dapat masuk ke Ruang Kerja karena lupa PIN atau tombol login terkunci hitung mundur 30 detik.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Petugas lupa PIN kustom pribadinya, atau salah memasukkan PIN sebanyak 5 kali berturut-turut sehingga sistem keamanan Anti-Brute Force mengunci akses selama 30 detik.",
+                        "• Langkah Penanganan Pengguna (Awam): (1) Jika terkunci 30 detik, tunggu hingga hitung mundur selesai. (2) Jika lupa PIN, segera hubungi Manajer Pusdalops atau Admin IT.",
+                        "• Langkah Penanganan Admin IT / Manajer: (1) Login sebagai Administrator / Manajer, buka menu 'Kelola Personil' menggunakan Master PIN. (2) Pilih nama petugas terkait lalu tekan 'Reset PIN' atau perbarui kredensial petugas agar tersinkronisasi kembali ke koleksi Firestore officer_credentials dalam format hash Salted SHA-256 / PBKDF2."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.7",
+                    title = "Peringatan 'Google Play Protect / Aplikasi Tidak Dikenal' Saat Install APK",
+                    summary = "Gejala: Muncul pop-up peringatan Play Protect saat menginstal atau memperbarui APK yang diunduh dari GitHub Releases.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Distribusi aplikasi dilakukan secara mandiri (OTA GitHub Releases resmi BPBD) di luar Google Play Store.",
+                        "• Langkah Penanganan Pengguna & Admin IT: (1) Pada dialog Google Play Protect, ketuk tulisan 'Detail selengkapnya' (More details). (2) Pilih 'Tetap instal' (Install anyway). (3) Pastikan sumber unduhan APK hanya berasal dari tautan GitHub Releases resmi Pusdalops-PB BPBD Kabupaten Mukomuko."
+                    )
+                )
+            )
+        ),
+
+        // =========================================================================================
+        // BAB 4: SOP BACKUP & PEMULIHAN BENCANA (DATA SECURITY & DRP)
+        // =========================================================================================
+        SopChapter(
+            chapterNumber = "BAB 4",
+            chapterTitle = "SOP BACKUP & PEMULIHAN BENCANA (DATA SECURITY & DISASTER RECOVERY)",
+            accentHex = 0xFFB91C1C.toInt(),
+            sections = listOf(
+                SopSubSection(
+                    code = "4.1",
+                    title = "Prosedur Backup Database (Cloud Firestore)",
+                    summary = "Database Firebase menyimpan seluruh data krusial: Laporan Warga, Bukti Foto TRC, Data Korban (DALA), Relawan, dan Kredensial Petugas.",
+                    details = listOf(
+                        "• Frekuensi Wajib: Minimal 1 kali setiap bulan, atau segera setelah status Tanggap Darurat bencana besar berakhir.",
+                        "• Prosedur Admin IT: (1) Buka Google Cloud Console / Firebase Console -> menu Firestore -> Import/Export. (2) Pilih Export Data menuju Google Cloud Storage Bucket resmi BPBD, atau gunakan fitur Backup Database Cloud & Ekspor JSON/CSV di dalam aplikasi SIPAGAR KITA. (3) Simpan salinan file backup di Google Drive khusus milik Pusdalops-PB BPBD Kabupaten Mukomuko."
+                    )
+                ),
+                SopSubSection(
+                    code = "4.2",
+                    title = "Prosedur Backup Kode Sumber (GitHub Repository)",
+                    summary = "Seluruh kode sumber Android Native (Kotlin & Jetpack Compose) dan konfigurasi Gradle harus tersimpan aman dan terversi.",
+                    details = listOf(
+                        "1. Setiap selesai melakukan perubahan kode yang terverifikasi sukses di-build (Build Success), lakukan git commit dan git push ke repositori GitHub resmi (jazza16/tatun1974).",
+                        "2. Wajib memelihara dua branch (cabang) utama: branch 'main' (khusus kode stabil siap rilis produksi) dan branch 'dev' (untuk pengembangan/pengujian fitur baru).",
+                        "3. Lakukan git clone / pull repositori ke laptop cadangan (backup lokal offline) minimal setiap 3 bulan sekali."
+                    )
+                ),
+                SopSubSection(
+                    code = "4.3",
+                    title = "PROSEDUR BACKUP FILE KEYSTORE (.JKS) — SANGAT KRUSIAL",
+                    summary = "File Keystore (.jks / signing key) adalah 'KTP Digital' aplikasi SIPAGAR KITA yang digunakan untuk menandatangani setiap rilis APK.",
+                    details = listOf(
+                        "• PERINGATAN KERAS: Jika file Keystore (.jks) ini hilang, aplikasi SIPAGAR KITA yang sudah terpasang di HP warga dan petugas TIDAK AKAN PERNAH BISA DI-UPDATE secara otomatis lagi.",
+                        "• Aturan Penyimpanan 3-2-1: File .jks beserta alias dan password-nya DILARANG disimpan hanya di satu laptop atau diunggah ke repositori GitHub publik. Wajib disimpan di minimal 3 lokasi terpisah: (1) Cloud Storage / Google Drive resmi BPBD dalam arsip ZIP terenkripsi password, (2) Flashdisk fisik di dalam brankas kantor Pusdalops-PB BPBD, dan (3) Arsip surel resmi Kepala Pelaksana (Kalaksa) BPBD.",
+                        "• Pencatatan Password: Password Keystore wajib dipegang oleh minimal 2 pejabat berwenang (Manajer Pusdalops dan Admin IT)."
+                    )
+                ),
+                SopSubSection(
+                    code = "4.4",
+                    title = "Prosedur Pemulihan Insiden (Disaster Recovery Plan) & Arsip Bukti Hukum",
+                    summary = "Langkah pemulihan cepat apabila terjadi kerusakan perangkat Admin IT atau penghapusan data tidak sengaja:",
+                    details = listOf(
+                        "• Jika Laptop Admin IT Rusak/Hilang: (1) Siapkan perangkat kerja baru dan instal Android Studio. (2) Lakukan git clone dari repositori GitHub. (3) Ambil file Keystore (.jks) dan google-services.json dari brankas/cloud resmi BPBD, lalu jalankan build seperti biasa.",
+                        "• Jika Data Firestore Terhapus Tidak Sengaja: Buka Google Cloud Storage tempat backup terakhir disimpan, lalu jalankan fitur Import Data pada Cloud Firestore untuk memulihkan koleksi.",
+                        "• Pengarsipan Bukti Hukum (Audit Trail): Sebelum melakukan pembersihan data tahunan, Admin IT wajib mengekspor Laporan PDF Resmi (Kop 2 Logo Pemkab & BPBD) serta CSV sebagai arsip dokumen negara yang sah."
+                    )
+                )
+            )
+        ),
+
+        // =========================================================================================
+        // BAB 5: SOP PEMELIHARAAN (MAINTENANCE) & RILIS VERSI BARU
+        // =========================================================================================
+        SopChapter(
+            chapterNumber = "BAB 5",
+            chapterTitle = "SOP PEMELIHARAAN (MAINTENANCE), KEAMANAN & RILIS VERSI BARU",
+            accentHex = 0xFF4338CA.toInt(),
+            sections = listOf(
+                SopSubSection(
+                    code = "5.1",
+                    title = "Prosedur Rilis Versi Baru (Update OTA via GitHub Releases)",
+                    summary = "Setiap kali ada perbaikan bug atau penambahan fitur baru, Admin IT wajib mengikuti urutan rilis resmi berikut:",
+                    details = listOf(
+                        "1. Naikkan Versi di Kode: Buka file app/build.gradle.kts di Android Studio. Naikkan angka versionCode (wajib bertambah setiap rilis, misal dari 10 ke 11) dan versionName (misal dari '1.1.0' menjadi '1.1.1').",
+                        "2. Build Signed APK: Lakukan build APK rilis menggunakan file Keystore (.jks) resmi BPBD.",
+                        "3. Publikasi di GitHub Releases: Buka repositori GitHub -> menu Releases -> Draft a new release -> buat Tag versi baru (contoh: v1.1.1) -> unggah file APK -> klik Publish Release.",
+                        "4. Sosialisasi Pembaruan: Aplikasi di HP petugas akan mendeteksi rilis terbaru secara otomatis melalui OTA API dan menampilkan dialog pembaruan."
+                    )
+                ),
+                SopSubSection(
+                    code = "5.2",
+                    title = "Prosedur Manajemen Personil & Hak Akses (8-Role RBAC)",
+                    summary = "Penambahan, penghapusan, atau rotasi jabatan petugas dilakukan secara terpusat melalui panel Kelola Personil (Sesi Admin) atau Firebase Console:",
+                    details = listOf(
+                        "1. Tambah Petugas Baru: Buka menu 'Kelola Personil' di aplikasi (menggunakan Master PIN Admin) atau koleksi Firestore 'officers' & 'officer_credentials'. Masukkan Nama Lengkap, NIP/Reg TRC, Jabatan (Manajer/Supervisor/Operator/TRC/Logistik), Unit, dan PIN Awal.",
+                        "2. Rotasi Jabatan / Ubah Hak Akses: Ubah field 'role' petugas terkait. Hak akses RBAC akan otomatis diperbarui secara real-time di perangkat petugas.",
+                        "3. Hapus Personil (Mutasi / Pensiun): Gunakan fitur Hapus Personil Permanen dengan memilih alasan resmi (Mutasi/Pensiun/Koreksi) agar tercatat di Audit Log."
+                    )
+                ),
+                SopSubSection(
+                    code = "5.3",
+                    title = "Prosedur Rotasi Master Password (Kelola Personil)",
+                    summary = "Demi keamanan Zero-Trust, Master PIN/Password untuk membuka menu administrasi wajib diganti secara berkala minimal 3 bulan sekali:",
+                    details = listOf(
+                        "1. Buka Firebase Console -> Firestore Database -> Koleksi app_settings -> Dokumen admin_config.",
+                        "2. Perbarui kredensial master dan pastikan seluruh PIN petugas di koleksi officer_credentials tersimpan dalam bentuk Hash Kriptografi (Salted SHA-256 / PBKDF2), bukan teks biasa.",
+                        "3. Informasikan kredensial master baru hanya kepada Kalaksa BPBD dan Manajer Pusdalops secara lisan atau saluran terenkripsi (dilarang dikirim di grup WhatsApp umum)."
+                    )
+                ),
+                SopSubSection(
+                    code = "5.4",
+                    title = "Pemantauan Kuota Firebase (Cost Control) & Pemeliharaan Rutin",
+                    summary = "Jadwal pemeliharaan berkala untuk menjaga keandalan sistem komando 24 jam:",
+                    details = listOf(
+                        "• Pemantauan Kuota (Cost Control): Buka Firebase Console -> Usage and Billing secara berkala untuk memantau metrik Firestore Reads/Writes dan Storage. Jika terjadi lonjakan tidak wajar di luar masa bencana, periksa log sinkronisasi dan bersihkan arsip laporan selesai yang berusia > 1 tahun (setelah diekspor ke PDF/CSV).",
+                        "• Pemeliharaan Mingguan: Periksa kesehatan koneksi feed sensor gempa BMKG InaTEWS, titik panas NASA FIRMS, serta log error perangkat petugas.",
+                        "• Pemeliharaan Bulanan: Lakukan Backup Database Cloud Firestore dan evaluasi pembaruan pustaka keamanan Android Jetpack / Firebase BOM.",
+                        "• Pemeliharaan Tahunan: Audit menyeluruh daftar personil aktif Pusdalops & TRC, sertifikat keamanan, serta uji simulasi Disaster Recovery Plan (DRP)."
+                    )
+                )
+            )
+        )
+    )
+
+    /**
+     * Menghasilkan byte array PDF resmi (multi-halaman A4) dengan Kop Resmi 2 Logo (Pemkab Mukomuko & BPBD)
+     * untuk Dokumen SOP Lengkap (Bab 1 - Bab 5).
+     */
+    fun generateSopPdfBytes(
+        context: Context,
+        officerName: String,
+        officerNip: String
+    ): ByteArray {
+        val pdfDocument = PdfDocument()
+        val pageWidth = 595
+        val pageHeight = 842
+        val marginH = 38f
+        val marginTop = 34f
+        val marginBottom = 46f
+        val contentWidth = pageWidth - (marginH * 2f)
+
+        val chapters = buildOfficialSopChapters()
+        val timestampStr = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale("id", "ID")).format(Date())
+
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val subHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 58, 138)
+            textSize = 9.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 41, 59)
+            textSize = 8.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
+        val boldBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 9.0f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(100, 116, 139)
+            textSize = 7.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+        }
+
+        val pemkabLogo = loadDrawableBitmap(context, R.drawable.ic_mukomuko_logo, 46, 46)
+        val bpbdLogo = loadDrawableBitmap(context, R.drawable.ic_bpbd_mukomuko_circle, 46, 46)
+
+        var pageNumber = 1
+        var currentPage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        var canvas = currentPage.canvas
+        var cursorY = drawOfficialFirstPageHeader(
+            canvas = canvas,
+            pageWidth = pageWidth,
+            marginH = marginH,
+            topY = marginTop,
+            pemkabLogo = pemkabLogo,
+            bpbdLogo = bpbdLogo,
+            timestampStr = timestampStr,
+            officerName = officerName,
+            officerNip = officerNip
+        )
+
+        fun ensureSpace(requiredHeight: Float) {
+            if (cursorY + requiredHeight > pageHeight - marginBottom) {
+                drawPageFooter(canvas, pageWidth, pageHeight, marginH, pageNumber, footerPaint)
+                pdfDocument.finishPage(currentPage)
+                pageNumber++
+                currentPage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                canvas = currentPage.canvas
+                cursorY = marginTop + 10f
+            }
+        }
+
+        for (chapter in chapters) {
+            ensureSpace(44f)
+            val bannerRect = RectF(marginH, cursorY, pageWidth - marginH, cursorY + 24f)
+            val bannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = chapter.accentHex
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(bannerRect, 5f, 5f, bannerPaint)
+
+            val chapterBannerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 9.8f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            canvas.drawText(
+                "${chapter.chapterNumber}: ${chapter.chapterTitle}",
+                marginH + 10f,
+                cursorY + 15.5f,
+                chapterBannerTextPaint
+            )
+            cursorY += 30f
+
+            for (sec in chapter.sections) {
+                ensureSpace(36f)
+                val secTitleLayout = buildStaticLayout(
+                    text = "${sec.code}  ${sec.title}",
+                    paint = subHeaderPaint,
+                    width = contentWidth.toInt()
+                )
+                canvas.save()
+                canvas.translate(marginH, cursorY)
+                secTitleLayout.draw(canvas)
+                canvas.restore()
+                cursorY += secTitleLayout.height + 3f
+
+                val summaryLayout = buildStaticLayout(
+                    text = sec.summary,
+                    paint = boldBodyPaint,
+                    width = contentWidth.toInt()
+                )
+                ensureSpace(summaryLayout.height + 6f)
+                canvas.save()
+                canvas.translate(marginH, cursorY)
+                summaryLayout.draw(canvas)
+                canvas.restore()
+                cursorY += summaryLayout.height + 4f
+
+                for (detail in sec.details) {
+                    val detailLayout = buildStaticLayout(
+                        text = detail,
+                        paint = bodyPaint,
+                        width = (contentWidth - 10f).toInt()
+                    )
+                    ensureSpace(detailLayout.height + 5f)
+                    canvas.save()
+                    canvas.translate(marginH + 8f, cursorY)
+                    detailLayout.draw(canvas)
+                    canvas.restore()
+                    cursorY += detailLayout.height + 4f
+                }
+                cursorY += 6f
+            }
+            cursorY += 6f
+        }
+
+        // Lembar Pengesahan Resmi di akhir dokumen
+        ensureSpace(95f)
+        cursorY += 8f
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(203, 213, 225)
+            strokeWidth = 1f
+        }
+        canvas.drawLine(marginH, cursorY, pageWidth - marginH, cursorY, dividerPaint)
+        cursorY += 14f
+
+        val signHeader = "PENGESAHAN DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) SIPAGAR KITA"
+        canvas.drawText(signHeader, marginH, cursorY, titlePaint)
+        cursorY += 14f
+
+        val signSub = "Ditetapkan di: Kota Mukomuko • Tanggal Cetak: $timestampStr • Dicetak oleh Sesi Admin: $officerName (NIP: $officerNip)"
+        canvas.drawText(signSub, marginH, cursorY, bodyPaint)
+        cursorY += 18f
+
+        val boxLeft = RectF(marginH, cursorY, marginH + (contentWidth * 0.48f), cursorY + 52f)
+        val boxRight = RectF(marginH + (contentWidth * 0.52f), cursorY, pageWidth - marginH, cursorY + 52f)
+        val boxBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(148, 163, 184)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        canvas.drawRoundRect(boxLeft, 4f, 4f, boxBorder)
+        canvas.drawRoundRect(boxRight, 4f, 4f, boxBorder)
+
+        canvas.drawText("Disusun & Diverifikasi Oleh:", boxLeft.left + 8f, boxLeft.top + 14f, boldBodyPaint)
+        canvas.drawText("Lead Software Engineer & Admin Sistem TI", boxLeft.left + 8f, boxLeft.top + 27f, bodyPaint)
+        canvas.drawText("Pusdalops-PB BPBD Kab. Mukomuko", boxLeft.left + 8f, boxLeft.top + 40f, bodyPaint)
+
+        canvas.drawText("Disahkan Oleh:", boxRight.left + 8f, boxRight.top + 14f, boldBodyPaint)
+        canvas.drawText("Kepala Pelaksana / Manajer Pusdalops-PB", boxRight.left + 8f, boxRight.top + 27f, bodyPaint)
+        canvas.drawText("BPBD Kabupaten Mukomuko", boxRight.left + 8f, boxRight.top + 40f, bodyPaint)
+
+        drawPageFooter(canvas, pageWidth, pageHeight, marginH, pageNumber, footerPaint)
+        pdfDocument.finishPage(currentPage)
+
+        val out = ByteArrayOutputStream()
+        pdfDocument.writeTo(out)
+        pdfDocument.close()
+        return out.toByteArray()
+    }
+
+    private fun drawOfficialFirstPageHeader(
+        canvas: Canvas,
+        pageWidth: Int,
+        marginH: Float,
+        topY: Float,
+        pemkabLogo: Bitmap?,
+        bpbdLogo: Bitmap?,
+        timestampStr: String,
+        officerName: String,
+        officerNip: String
+    ): Float {
+        var y = topY
+        pemkabLogo?.let {
+            canvas.drawBitmap(it, marginH, y, null)
+        }
+        bpbdLogo?.let {
+            canvas.drawBitmap(it, pageWidth - marginH - it.width, y, null)
+        }
+
+        val centerX = pageWidth / 2f
+        val kopPaint1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val kopPaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(180, 83, 9)
+            textSize = 12.2f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val kopPaint3 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(51, 65, 85)
+            textSize = 8.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+
+        canvas.drawText("PEMERINTAH KABUPATEN MUKOMUKO", centerX, y + 12f, kopPaint1)
+        canvas.drawText("BADAN PENANGGULANGAN BENCANA DAERAH (BPBD)", centerX, y + 26f, kopPaint2)
+        canvas.drawText("PUSAT PENGENDALIAN OPERASI PENANGGULANGAN BENCANA (PUSDALOPS-PB)", centerX, y + 38f, kopPaint1)
+        canvas.drawText("Jl. Imam Bonjol Komplek Perkantoran Pemda Mukomuko • Call Center Darurat 117 / 112", centerX, y + 49f, kopPaint3)
+
+        y += 56f
+        val thickLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            strokeWidth = 2.0f
+        }
+        val thinLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(180, 83, 9)
+            strokeWidth = 0.8f
+        }
+        canvas.drawLine(marginH, y, pageWidth - marginH, y, thickLine)
+        canvas.drawLine(marginH, y + 3f, pageWidth - marginH, y + 3f, thinLine)
+
+        y += 16f
+        val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 11.2f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val docMetaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(71, 85, 105)
+            textSize = 8.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(DOCUMENT_TITLE, centerX, y, docTitlePaint)
+        y += 12f
+        canvas.drawText(DOCUMENT_SUBTITLE, centerX, y, docMetaPaint)
+        y += 11f
+        canvas.drawText(
+            "Nomor Dokumen: $DOCUMENT_NUMBER • Sesi Admin: $officerName ($officerNip) • $timestampStr",
+            centerX,
+            y,
+            kopPaint3
+        )
+        y += 12f
+        return y
+    }
+
+    private fun drawPageFooter(
+        canvas: Canvas,
+        pageWidth: Int,
+        pageHeight: Int,
+        marginH: Float,
+        pageNumber: Int,
+        footerPaint: Paint
+    ) {
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(203, 213, 225)
+            strokeWidth = 0.7f
+        }
+        val footerY = pageHeight - 24f
+        canvas.drawLine(marginH, footerY - 10f, pageWidth - marginH, footerY - 10f, linePaint)
+        canvas.drawText(
+            "Dokumen Resmi SOP SIPAGAR KITA ($DOCUMENT_NUMBER) — Pusdalops-PB BPBD Kabupaten Mukomuko",
+            marginH,
+            footerY,
+            footerPaint
+        )
+        val rightPaint = Paint(footerPaint).apply {
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText("Halaman $pageNumber", pageWidth - marginH, footerY, rightPaint)
+    }
+
+    private fun buildStaticLayout(
+        text: String,
+        paint: TextPaint,
+        width: Int
+    ): StaticLayout {
+        val safeWidth = width.coerceAtLeast(120)
+        return StaticLayout.Builder
+            .obtain(text, 0, text.length, paint, safeWidth)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(1.5f, 1.0f)
+            .setIncludePad(false)
+            .build()
+    }
+
+    private fun loadDrawableBitmap(
+        context: Context,
+        @DrawableRes resId: Int,
+        targetW: Int,
+        targetH: Int
+    ): Bitmap? {
+        return try {
+            val drawable = ContextCompat.getDrawable(context, resId) ?: return null
+            val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            drawable.setBounds(0, 0, targetW, targetH)
+            drawable.draw(c)
+            bmp
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Mengekspor dan menyimpan file PDF SOP SIPAGAR KITA ke folder Downloads perangkat
+     * serta membuka pratinjau / dialog bagikan PDF.
+     */
+    fun exportSopToPdf(
+        context: Context,
+        officerName: String = "Administrator Pusdalops-PB",
+        officerNip: String = "ADMIN-TI-BPBD",
+        preferDirectView: Boolean = true
+    ): File? {
+        return try {
+            val pdfBytes = generateSopPdfBytes(
+                context = context,
+                officerName = officerName,
+                officerNip = officerNip
+            )
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+            val fileName = "SOP_SIPAGAR_KITA_BPBD_Mukomuko_$stamp.pdf"
+
+            val exportDir = File(context.cacheDir, "exported_reports").apply {
+                if (!exists()) mkdirs()
+            }
+            val cacheFile = File(exportDir, fileName)
+            FileOutputStream(cacheFile).use { it.write(pdfBytes) }
+
+            var savedDownloadUri: Uri? = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/SIPAGAR_KITA")
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            out.write(pdfBytes)
+                        }
+                        savedDownloadUri = uri
+                    }
+                }
+            }
+
+            Toast.makeText(
+                context,
+                "PDF SOP SIPAGAR KITA berhasil disimpan di Downloads/SIPAGAR_KITA/$fileName",
+                Toast.LENGTH_LONG
+            ).show()
+
+            val shareUri = savedDownloadUri ?: runCatching {
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    cacheFile
+                )
+            }.getOrNull()
+
+            if (shareUri != null) {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(shareUri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, shareUri)
+                    putExtra(Intent.EXTRA_SUBJECT, DOCUMENT_TITLE)
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        "$DOCUMENT_TITLE ($DOCUMENT_NUMBER) - Pusdalops-PB BPBD Kabupaten Mukomuko"
+                    )
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching {
+                    if (preferDirectView && viewIntent.resolveActivity(context.packageManager) != null) {
+                        context.startActivity(viewIntent)
+                    } else {
+                        val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF SOP SIPAGAR KITA").apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(chooser)
+                    }
+                }
+            }
+            cacheFile
+        } catch (e: Exception) {
+            Toast.makeText(
+                context,
+                "Gagal membuat PDF SOP: ${e.localizedMessage}",
+                Toast.LENGTH_LONG
+            ).show()
+            null
+        }
+    }
+
+    /**
+     * Dialog Pratinjau Interaktif & Unduh PDF Dokumen SOP Lengkap (Bab 1 - Bab 5)
+     * — HANYA dapat dibuka pada Sesi Login Administrator.
+     */
+    @Composable
+    fun SopOperasionalPreviewDialog(
+        officerName: String,
+        officerNip: String,
+        onDismiss: () -> Unit
+    ) {
+        val context = LocalContext.current
+        val chapters = remember { buildOfficialSopChapters() }
+        var selectedChapterIndex by remember { mutableStateOf(0) }
+
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.90f)
+                    .testTag("dialog_admin_sop_operasional_pdf_preview"),
+                shape = RoundedCornerShape(18.dp),
+                color = ComposeColor(0xFF0F172A),
+                border = BorderStroke(1.5.dp, ComposeColor(0xFFF59E0B))
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Header Dialog
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ComposeColor(0xFF1E293B))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ComposeColor(0xFFD97706).copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, ComposeColor(0xFFFBBF24)),
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.PictureAsPdf,
+                                        contentDescription = null,
+                                        tint = ComposeColor(0xFFFBBF24),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "DOKUMEN SOP RESMI SIPAGAR KITA (BAB 1–5)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ComposeColor.White
+                                )
+                                Text(
+                                    text = "$DOCUMENT_NUMBER • Khusus Sesi Login Administrator",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ComposeColor(0xFFFBBF24)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .testTag("btn_close_admin_sop_dialog")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup Pratinjau SOP",
+                                tint = ComposeColor(0xFFCBD5E1)
+                            )
+                        }
+                    }
+
+                    // Tab Filter Bab (Semua Bab / Bab 1..5)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ComposeColor(0xFF0F172A))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        val tabLabels = listOf("Semua", "Bab 1", "Bab 2", "Bab 3", "Bab 4", "Bab 5")
+                        tabLabels.forEachIndexed { idx, label ->
+                            val isSelected = selectedChapterIndex == idx
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) ComposeColor(0xFFD97706) else ComposeColor(0xFF1E293B),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) ComposeColor(0xFFFBBF24) else ComposeColor(0xFF334155)
+                                ),
+                                onClick = { selectedChapterIndex = idx },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isSelected) ComposeColor.White else ComposeColor(0xFFCBD5E1),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = ComposeColor(0xFF334155))
+
+                    // Isi Dokumen SOP
+                    val displayedChapters = if (selectedChapterIndex == 0) {
+                        chapters
+                    } else {
+                        listOfNotNull(chapters.getOrNull(selectedChapterIndex - 1))
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Banner Verifikasi Sesi Admin
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ComposeColor(0xFF14241B),
+                            border = BorderStroke(1.dp, ComposeColor(0xFF22C55E).copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = ComposeColor(0xFF4ADE80),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Dokumen Operasional & Pemulihan Internal Pusdalops-PB BPBD Kab. Mukomuko • Akses Terverifikasi: $officerName ($officerNip)",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ComposeColor(0xFFBBF7D0),
+                                    lineHeight = 14.sp
+                                )
+                            }
+                        }
+
+                        displayedChapters.forEach { chapter ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ComposeColor(0xFF1E293B),
+                                border = BorderStroke(1.dp, ComposeColor(0xFF334155)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = ComposeColor(chapter.accentHex),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "${chapter.chapterNumber}: ${chapter.chapterTitle}",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = ComposeColor.White,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                        )
+                                    }
+
+                                    chapter.sections.forEach { sec ->
+                                        Surface(
+                                            shape = RoundedCornerShape(9.dp),
+                                            color = ComposeColor(0xFF0F172A),
+                                            border = BorderStroke(1.dp, ComposeColor(0xFF334155).copy(alpha = 0.8f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${sec.code}  ${sec.title}",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = ComposeColor(0xFFFBBF24)
+                                                )
+                                                Text(
+                                                    text = sec.summary,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = ComposeColor(0xFFE2E8F0),
+                                                    lineHeight = 15.sp
+                                                )
+                                                sec.details.forEach { line ->
+                                                    Text(
+                                                        text = line,
+                                                        fontSize = 10.2.sp,
+                                                        color = ComposeColor(0xFFCBD5E1),
+                                                        lineHeight = 14.8.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = ComposeColor(0xFF334155))
+
+                    // Tombol Aksi Unduh & Bagikan PDF Resmi
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ComposeColor(0xFF1E293B))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                exportSopToPdf(
+                                    context = context,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    preferDirectView = true
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFFD97706)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .testTag("btn_export_download_sop_pdf")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = "Unduh PDF SOP",
+                                tint = ComposeColor.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Unduh PDF Resmi (Kop 2 Logo)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ComposeColor.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                exportSopToPdf(
+                                    context = context,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    preferDirectView = false
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, ComposeColor(0xFFFBBF24)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.height(42.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Bagikan PDF SOP",
+                                tint = ComposeColor(0xFFFBBF24),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Bagikan",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ComposeColor(0xFFFDE68A)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

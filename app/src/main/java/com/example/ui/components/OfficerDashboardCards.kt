@@ -41,9 +41,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ImageNotSupported
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
@@ -813,9 +816,51 @@ internal fun OfficerIncidentReportCard(
                 }
             }
 
+            val hasTrcProofPhoto = com.example.util.ImageUtils.hasVerifiedTrcProofPhoto(
+                photoUri = report.photoUri,
+                additionalNotes = report.additionalNotes
+            )
+
             Spacer(modifier = Modifier.height(10.dp))
             HorizontalDivider(color = Color(0xFF2D3748))
             Spacer(modifier = Modifier.height(8.dp))
+
+            if (!report.status.equals("Selesai", ignoreCase = true)) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (hasTrcProofPhoto) Color(0xFF064E3B).copy(alpha = 0.55f) else Color(0xFF451A03).copy(alpha = 0.65f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (hasTrcProofPhoto) Color(0xFF10B981).copy(alpha = 0.6f) else Color(0xFFF59E0B).copy(alpha = 0.6f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (hasTrcProofPhoto) Icons.Default.Verified else Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = if (hasTrcProofPhoto) Color(0xFF34D399) else Color(0xFFFBBF24),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (hasTrcProofPhoto) {
+                                "Bukti Penanganan TRC (Proof of Work) ber-Watermark GPS telah terunggah. Tombol 'Selesai' aktif."
+                            } else {
+                                "Validasi Keras SOP TRC: Wajib unggah 'Foto Bukti Penanganan' (ber-Watermark GPS, Waktu & Nama Petugas) sebelum menekan 'Selesai'."
+                            },
+                            fontSize = 10.sp,
+                            lineHeight = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (hasTrcProofPhoto) Color(0xFFA7F3D0) else Color(0xFFFDE68A)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -843,11 +888,42 @@ internal fun OfficerIncidentReportCard(
                     }
                 }
 
+                Button(
+                    onClick = onOpenNoteEditor,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasTrcProofPhoto) Color(0xFF0F766E) else Color(0xFFD97706)
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("btn_take_trc_proof_${report.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = "Ambil Foto Bukti Penanganan TRC",
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (hasTrcProofPhoto) "Bukti TRC & Catatan" else "Ambil Foto Bukti Penanganan",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+
                 if (canComplete) {
                     if (!report.status.equals("Selesai", ignoreCase = true)) {
                         Button(
                             onClick = { onUpdateStatus("Selesai") },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            enabled = hasTrcProofPhoto,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF2563EB),
+                                disabledContainerColor = Color(0xFF1E293B),
+                                disabledContentColor = Color(0xFF64748B)
+                            ),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
@@ -855,13 +931,17 @@ internal fun OfficerIncidentReportCard(
                                 .testTag("btn_complete_report_${report.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = if (hasTrcProofPhoto) Icons.Default.CheckCircle else Icons.Default.Lock,
                                 contentDescription = "Tandai Selesai",
-                                tint = Color.White,
+                                tint = if (hasTrcProofPhoto) Color.White else Color(0xFF64748B),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text(text = "Selesai", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Selesai",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     } else {
                         OutlinedButton(
@@ -894,17 +974,6 @@ internal fun OfficerIncidentReportCard(
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(text = "Hapus Laporan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-
-                OutlinedButton(
-                    onClick = onOpenNoteEditor,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(13.dp))
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(text = "Catatan", fontSize = 11.sp)
                 }
 
                 Button(

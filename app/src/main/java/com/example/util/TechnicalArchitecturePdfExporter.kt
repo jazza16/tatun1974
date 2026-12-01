@@ -91,7 +91,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "TAHAP 2",
             title = "Penyimpanan Offline-First (Room SQLite) & Sinkronisasi Real-Time Cloud Firestore",
-            body = "Setelah lolos validasi Geofence, foto bukti dikompresi secara efisien dan data laporan disimpan seketika ke database lokal Room SQLite (tabel citizen_disaster_reports) dengan status awal 'Diproses'. Arsitektur Offline-First menjamin laporan warga tidak hilang meskipun sinyal seluler di lokasi bencana sedang lemah. Secara paralel, SyncController mengirimkan dokumen laporan ke koleksi Cloud Firestore 'citizen_reports' dan menandai lencana status sinkronisasi ('Synced' / 'Menunggu Sync').",
+            body = "Setelah lolos validasi Geofence, foto bukti dikompresi secara efisien dan data laporan disimpan seketika ke database lokal Room SQLite (tabel citizen_disaster_reports) dengan status awal 'Diproses'. Arsitektur Offline-First menjamin laporan warga tidak hilang meskipun sinyal seluler di lokasi bencana sedang lemah. Secara paralel, sistem mengunggah foto ke Firebase Storage / Cloud Data URI dan menyinkronkan dokumen laporan ke koleksi Cloud Firestore 'citizen_disaster_reports' dengan penanda status sinkronisasi ('Synced' / 'Menunggu Sync').",
             accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
@@ -108,8 +108,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "TAHAP 5",
-            title = "Penugasan TRC/DALA, Pencatatan Tindak Lanjut & Penyelesaian Laporan ('Selesai')",
-            body = "Laporan berstatus 'Divalidasi' diteruskan ke Seksi Operasi (TRC) untuk Kaji Cepat 1x24 jam pertama dan tindakan penyelamatan/evakuasi. Petugas mencatat perkembangan penanganan pada kolom 'Catatan Tindak Lanjut TRC' yang dilengkapi identitas & NIP petugas penangan. Setelah penanganan darurat tuntas, pejabat Tier 1/Tier 2 menekan tombol 'Selesai' (Neon Green) sehingga laporan berpindah ke tab Arsip dan siap diekspor ke dalam Rekapitulasi Resmi PDF/CSV ber-Kop BPBD.",
+            title = "Penugasan TRC/DALA, Bukti Penanganan Lapangan (Proof of Work) Ber-Watermark & Validasi Keras 'Selesai'",
+            body = "Laporan berstatus 'Divalidasi' diteruskan ke Seksi Operasi (TRC) untuk Kaji Cepat 1x24 jam pertama dan tindakan penyelamatan/evakuasi. Setibanya di lokasi dan setelah penanganan dilakukan, Petugas TRC wajib menekan 'Ambil Foto Bukti Penanganan' melalui kamera aplikasi yang secara otomatis menyematkan watermark permanen (BPBD MUKOMUKO • BUKTI PENANGANAN TRC, Koordinat GPS, Stempel Waktu, serta Nama/NIP Petugas), lalu menekan 'Upload' hingga muncul konfirmasi 'Berhasil' dan URL foto tersimpan di koleksi 'citizen_disaster_reports'. Sistem menerapkan Validasi Keras (Hard Validation): tombol status 'Selesai' (Neon Green) terkunci otomatis dan hanya aktif setelah Foto Bukti Penanganan TRC terunggah dan terverifikasi.",
             accentRgb = Color.rgb(5, 150, 105)
         )
     )
@@ -153,9 +153,21 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 7",
-            title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & Penyederhanaan Menu Titik Tiga",
-            body = "Tombol 'Sirene Peringatan Dini' kini dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh tombol sekunder dan sesi ('Dokumen Teknis & Alur (PDF)', 'Ekspor PDF', 'Ekspor CSV', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') dipindahkan ke dalam menu pop-up titik tiga di pojok kanan atas agar layar utama Ruang Kerja tetap bersih, fokus, dan siap digunakan dalam situasi krisis.",
+            title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & 3 Dokumen PDF Komando di Menu Titik Tiga",
+            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh tombol dokumentasi dan sesi ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching CEO (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', 'Ekspor PDF', 'Ekspor CSV', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
             accentRgb = Color.rgb(185, 28, 28)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 8",
+            title = "Bukti Penanganan Lapangan TRC (Proof of Work) Ber-Watermark GPS & Validasi Keras 'Selesai'",
+            body = "Sesuai SOP Bab 2.2.B & Bab 3.3, setiap tindak lanjut laporan oleh TRC dilengkapi modul kamera 'Bukti Penanganan Lapangan (Proof of Work)'. Foto yang diambil otomatis disematkan watermark permanen berisi header 'BPBD MUKOMUKO • BUKTI PENANGANAN TRC', titik koordinat GPS, stempel waktu WIB, dan nama/NIP petugas. Saat diunggah, sistem menampilkan indikator loading ('Jangan menutup aplikasi') hingga muncul konfirmasi 'Berhasil' dan menyimpan URL foto ke koleksi 'citizen_disaster_reports'. Tombol status 'Selesai' dikunci dengan Validasi Keras hingga foto bukti terunggah.",
+            accentRgb = Color.rgb(5, 150, 105)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 9",
+            title = "Standarisasi UI/UX Multi-Perangkat (Kunci Skala Huruf Standar & Adaptif Tablet) & SOP 5 Bab",
+            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
+            accentRgb = Color.rgb(217, 119, 6)
         )
     )
 
@@ -348,13 +360,13 @@ object TechnicalArchitecturePdfExporter {
             y += 13f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "APLIKASI SIPAGAR KITA v1.3.3 (BUILD 16) • PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO",
+                text = "SIPAGAR KITA v1.3.4 (BUILD 17) • SISTEM INFORMASI & KOMANDO TERPADU KEBENCANAAN • PUSDALOPS-PB BPBD KAB. MUKOMUKO",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = docSubPaint,
-                initialFontSize = 8.8f,
-                minFontSize = 7.2f
+                initialFontSize = 8.4f,
+                minFontSize = 6.8f
             )
             y += 14f
 
@@ -382,7 +394,7 @@ object TechnicalArchitecturePdfExporter {
 
             y += 4f
             drawSectionBanner(
-                title = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v1.3.3)",
+                title = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v1.3.4)",
                 bgColor = Color.rgb(21, 128, 61)
             )
             warRoomFeatures.forEach { drawDocItemCard(it) }
@@ -1140,8 +1152,8 @@ object TechnicalArchitecturePdfExporter {
     val keynoteLaunchingItems: List<DocSectionItem> = listOf(
         DocSectionItem(
             badgeCode = "PEMBUKAAN",
-            title = "Visi Utama: Mengubah Kecemasan Menjadi Kesiapsiagaan dalam Satu Genggaman",
-            body = "Yang terhormat Bupati Mukomuko Bapak H. Choirul Huda, S.H., jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
+            title = "Visi Utama: Sistem Informasi & Komando Terpadu Kebencanaan dalam Satu Genggaman",
+            body = "Yang terhormat Bupati Mukomuko Bapak H. Choirul Huda, S.H., jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA — Sistem Informasi & Komando Terpadu Kebencanaan PUSDALOPS-PB BPBD Kabupaten Mukomuko — hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
             accentRgb = Color.rgb(30, 64, 175)
         ),
         DocSectionItem(
@@ -1152,14 +1164,14 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 2",
-            title = "Suara Warga yang Langsung Didengar 24 Jam — Tetap Bekerja Meski Sinyal Lemah",
-            body = "Ketika banjir, tanah longsor, atau pohon tumbang terjadi di desa, warga tidak perlu lagi bingung mencari nomor kontak darurat. Cukup buka SIPAGAR KITA, ambil foto kejadian, dan kirim laporan. Keunggulan utamanya: meskipun sinyal seluler di lokasi bencana sedang terputus, laporan warga tetap tersimpan aman dan otomatis terkirim begitu koneksi pulih, lalu seketika membunyikan alarm siaga di ruang piket Pusdalops-PB 24 jam. Tidak ada lagi keluhan warga yang terlambat diketahui pemerintah daerah.",
+            title = "Suara Warga 24 Jam (Tangguh Sinyal Lemah) hingga Bukti Penanganan Lapangan TRC (Proof of Work)",
+            body = "Ketika banjir, tanah longsor, atau pohon tumbang terjadi di desa, warga cukup membuka SIPAGAR KITA, memotret kejadian, dan mengirim laporan. Meskipun sinyal seluler di lokasi bencana sedang terputus, laporan tetap tersimpan aman (Offline-First) dan otomatis terkirim begitu koneksi pulih, lalu seketika membunyikan alarm siaga di ruang piket Pusdalops-PB 24 jam. Lebih dari itu, sistem menerapkan Validasi Keras: laporan warga tidak dapat dinyatakan 'Selesai' sebelum Petugas TRC di lapangan memotret dan mengunggah Foto Bukti Penanganan (Proof of Work) yang otomatis ber-watermark koordinat GPS, waktu nyata, serta identitas petugas.",
             accentRgb = Color.rgb(22, 163, 74)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 3",
             title = "Ruang Komando Terpadu ('Ruang Perang') & Kepemimpinan Krisis yang Tegas",
-            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar yang jernih. Saat status tanggap darurat ditetapkan, penunjukan Komandan Insiden (Incident Commander) berdasarkan kebijakan Kepala Daerah — baik dipimpin langsung oleh Bupati, unsur TNI/Polri, maupun Kepala BPBD — langsung terhubung dengan tim reaksi cepat di lapangan. Sistem Sirene Peringatan Dini juga dilengkapi pengaman berlapis sehingga setiap peringatan darurat yang diterima masyarakat dijamin sah, akurat, dan bebas dari kepanikan palsu.",
+            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar yang jernih — baik pada perangkat ponsel petugas lapangan maupun layar lebar (Tablet) di meja komando dengan ukuran tampilan standar yang terkunci presisi. Saat status tanggap darurat ditetapkan, penunjukan Komandan Insiden (Incident Commander) berdasarkan kebijakan Kepala Daerah langsung terhubung dengan Tim Reaksi Cepat di lapangan, didukung Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) yang menjamin setiap peringatan darurat sah dan bebas kepanikan palsu.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
@@ -1170,9 +1182,15 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 5",
-            title = "Berpijak Kokoh pada Amanat UU No. 24 Tahun 2007 & Peraturan Kepala BNPB",
-            body = "Hadirin sekalian, SIPAGAR KITA bukan sekadar inovasi digital yang berdiri di ruang hampa, melainkan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, dan 13 Peraturan Kepala BNPB yang terpetakan langsung di seluruh 13 Tab dan 8 Modul Operasional aplikasi. Mulai dari hak masyarakat atas informasi dan kesiapsiagaan dini (Pasal 26, 44–47 & Perka BNPB No. 1/2018, No. 2/2012, No. 1/2025), komando darurat Pusdalops-PB, ICS & TRC (Pasal 48–50 & Perka BNPB No. 15/2012, No. 3/2016, No. 9/2008), perlindungan kelompok rentan dan akuntabilitas logistik-relawan (Pasal 51–55, 60–75 & Perka BNPB No. 13/2008, 14/2014, 17/2011), hingga pemulihan pascabencana DaLA/R3P (Pasal 57–59 & Perka BNPB No. 15/2011, No. 5/2017) — seluruhnya tersaji transparan sebagai literasi hukum bagi warga sekaligus pedoman sah bagi pimpinan.",
+            title = "Berpijak Kokoh pada Amanat UU No. 24 Tahun 2007, Peraturan Kepala BNPB & Trilogi Kebijakan Daerah",
+            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025) yang terpetakan langsung di seluruh 13 Tab dan 8 Modul Operasional aplikasi. Mulai dari hak masyarakat atas informasi dan kesiapsiagaan dini, komando darurat Pusdalops-PB, ICS & TRC, perlindungan kelompok rentan dan akuntabilitas logistik-relawan, hingga pemulihan pascabencana DaLA/R3P — seluruhnya tersaji transparan sebagai literasi hukum bagi warga sekaligus pedoman sah bagi pimpinan.",
             accentRgb = Color.rgb(124, 58, 237)
+        ),
+        DocSectionItem(
+            badgeCode = "KEUNGGULAN 6",
+            title = "Tata Kelola Baku Berbasis SOP 5 Bab (Operasional, Troubleshooting & Pemulihan Bencana Data)",
+            body = "Agar keberlanjutan sistem terjaga lintas generasi kepemimpinan ASN, SIPAGAR KITA telah dilengkapi Dokumen Standar Operasional Prosedur (SOP) Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026). SOP ini mengatur secara rinci prosedur kerja Warga, Petugas TRC, Operator Pusdalops, Manajer/Kalaksa, Petugas Logistik FEFO, prosedur Mode Latihan (Sandbox), penanganan gagal operasi (Troubleshooting Force Close, sinkronisasi data, unggah foto bukti TRC, & kalibrasi GPS), hingga pencadangan database berkala (Disaster Recovery).",
+            accentRgb = Color.rgb(5, 150, 105)
         ),
         DocSectionItem(
             badgeCode = "PENUTUP & RILIS",

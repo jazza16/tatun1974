@@ -1,0 +1,405 @@
+﻿📚 DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP)
+
+
+APLIKASI SIPAGAR KITA
+
+
+Pusdalops-PB BPBD Kabupaten Mukomuko
+
+
+---
+
+
+BAB 1: PENDAHULUAN
+
+
+1.1 Latar Belakang
+
+
+Kabupaten Mukomuko memiliki karakteristik geografis yang rawan terhadap berbagai potensi bencana, mulai dari gempa bumi, tsunami di wilayah pesisir, hingga banjir dan kebakaran hutan/lahan (Karhutla). Dalam situasi darurat, kecepatan informasi dan koordinasi adalah kunci utama untuk menyelamatkan nyawa.
+
+
+Aplikasi SIPAGAR KITA (Sistem Informasi & Komando Terpadu Kebencanaan) dibangun untuk menjawab tantangan tersebut. Aplikasi ini bukan sekadar media informasi, melainkan sebuah Sistem Komando Terpadu yang menghubungkan masyarakat dengan Pusat Pengendalian Operasi (Pusdalops) BPBD secara real-time.
+
+
+Dengan mengedepankan prinsip "Satu Data, Satu Langkah, Siaga Mukomuko", aplikasi ini memastikan bahwa setiap laporan warga ditindaklanjuti dengan cepat, akurat, dan dapat dipertanggungjawabkan secara hukum maupun administratif.
+
+
+1.2 Arsitektur Sistem (Gambaran Umum Teknis)
+
+
+Meskipun pengguna hanya melihat aplikasi di layar HP, SIPAGAR KITA memiliki 3 fondasi teknologi utama yang saling terhubung:
+
+
+1. Aplikasi Mobile (Flutter): Antarmuka yang digunakan oleh Warga dan Petugas BPBD. Dirancang ringan, responsif, dan mendukung mode Offline (tanpa internet).
+2. Database Awan (Cloud Firebase): Jantung penyimpanan data. Menyimpan laporan warga, data korban, posko, logistik, dan kredensial petugas secara real-time dan terenkripsi.
+3. Distribusi Mandiri (GitHub Releases): Sistem pembaruan aplikasi (OTA/Update) yang memungkinkan petugas mengunduh versi terbaru secara langsung tanpa melalui Google Play Store, memastikan aplikasi selalu mutakhir.
+
+
+1.3 Prasyarat Perangkat (Spesifikasi Minimum)
+
+
+Agar aplikasi dapat berjalan dengan optimal, pengguna (Warga maupun Petugas) wajib memenuhi syarat perangkat berikut:
+
+
+A. Perangkat Keras (Hardware):
+
+
+· Sistem Operasi: Android versi 8.0 (Oreo) ke atas.
+· GPS: Perangkat wajib memiliki fitur Lokasi/GPS aktif.
+· Kamera: Resolusi minimal 5MP (untuk fitur pelaporan foto dan Proof of Work).
+· Memori (RAM): Minimal 2GB (disarankan 3GB ke atas).
+
+
+B. Perangkat Lunak & Izin (Software & Permissions):
+
+
+· Aplikasi SIPAGAR KITA wajib diizinkan untuk mengakses:
+  · Lokasi (GPS): Untuk mengirim titik koordinat presisi saat melapor atau menekan SOS.
+  · Kamera & Galeri: Untuk melampirkan foto bukti kejadian.
+  · Notifikasi: Agar petugas Pusdalops menerima alarm/sirine saat ada laporan darurat masuk.
+
+
+C. Jaringan Internet:
+
+
+· Diperlukan koneksi internet (Data Seluler/Wi-Fi) untuk sinkronisasi data.
+· Catatan Penting: Fitur pelaporan warga, SOP Evakuasi, dan Tombol SOS dirancang tetap bisa berfungsi meskipun tanpa internet (data akan diantrekan dan terkirim otomatis saat sinyal kembali).
+
+
+BAB 2: STANDAR OPERASIONAL PROSEDUR (SOP) PENGGUNAAN
+
+
+Bab ini membagi prosedur penggunaan aplikasi SIPAGAR KITA berdasarkan empat peran (Role) utama: Warga, Petugas TRC, Pusdalops, dan Manajer (Incident Commander).
+
+
+2.1 SOP Penggunaan untuk Warga / Masyarakat
+
+
+Tujuan: Memastikan warga dapat melaporkan kejadian dan meminta pertolongan darurat dengan cepat dan akurat.
+
+
+A. Prosedur Pelaporan Kejadian Biasa (Non-Darurat)
+
+
+1. Buka aplikasi SIPAGAR KITA dan pilih menu "Masuk Sebagai Tamu / Warga".
+2. Pada halaman utama, pilih tombol "Lapor Bencana Cepat".
+3. Isi formulir pelaporan:
+   · Pilih Jenis Bencana (Banjir, Pohon Tumbang, Karhutla, dll).
+   · Lampirkan Foto Kejadian (wajib, untuk verifikasi).
+   · Tambahkan keterangan singkat pada kolom deskripsi (opsional).
+4. Sistem akan otomatis mendeteksi Titik Koordinat GPS HP Anda. (Pastikan GPS HP menyala dan Anda berada di lokasi kejadian).
+5. Tekan tombol "Kirim Laporan".
+6. Warga dapat memantau status laporan (Diproses/Validasi/Selesai) melalui menu riwayat.
+
+
+B. Prosedur Penggunaan Tombol SOS (Darurat Nyawa)
+Peringatan: Fitur ini HANYA untuk situasi yang mengancam nyawa (terjebak banjir, tertimbun, butuh medis darurat).
+
+
+1. Di halaman utama, temukan Tombol Merah SOS.
+2. Tekan dan Tahan tombol tersebut selama 3 detik (jangan dilepas).
+3. Aplikasi akan otomatis mengirimkan: Titik Koordinat, Sisa Baterai HP, dan Waktu Kejadian ke Pusdalops BPBD.
+4. Catatan: Jika tidak ada sinyal internet, aplikasi akan menampilkan pesan "Laporan diantrekan". Tetap tenang, laporan akan otomatis terkirim begitu sinyal kembali.
+
+
+---
+
+
+2.2 SOP Penggunaan untuk Petugas TRC (Tim Reaksi Cepat)
+
+
+Tujuan: Memastikan petugas lapangan menindaklanjuti laporan dengan bukti pertanggungjawaban yang sah (Proof of Work).
+
+
+A. Prosedur Penerimaan Tugas
+
+
+1. Buka aplikasi dan Login menggunakan NIP dan PIN Pribadi.
+2. Masuk ke menu "Laporan Warga". Petugas akan melihat daftar laporan yang berstatus Pending (Menunggu).
+3. Periksa detail laporan (Lokasi, Foto, Deskripsi). Tekan tombol "Rute Google Maps" untuk menuju lokasi.
+
+
+B. Prosedur Pengambilan Bukti Penanganan (Proof of Work)
+
+
+1. Sesampainya di lokasi kejadian, buka kembali detail laporan di aplikasi.
+2. Tekan tombol "Ambil Foto Bukti Penanganan".
+3. Kamera akan terbuka. Ambil foto kondisi lapangan (pastikan hasil foto memiliki Watermark otomatis berisi Koordinat GPS, Waktu, dan Nama Petugas).
+4. Tekan "Upload".
+5. Validasi Keras: Tombol "Selesai" (untuk menutup laporan) TIDAK AKAN AKTIF jika petugas belum mengunggah foto bukti penanganan.
+
+
+---
+
+
+2.3 SOP Penggunaan untuk Operator Pusdalops
+
+
+Tujuan: Memastikan petugas jaga dapat memverifikasi laporan dan menyusun data kaji cepat secara terpusat.
+
+
+A. Prosedur Validasi Laporan Warga
+
+
+1. Login ke aplikasi menggunakan akun Pusdalops.
+2. Jika ada laporan masuk, HP akan berbunyi (Alarm). Buka menu "Ruang Kerja".
+3. Tinjau laporan warga. Jika valid, ubah status menjadi "Diproses" atau "Divalidasi". Jika Hoax/Palsu, tekan tombol "Tandai Sebagai HOAX".
+
+
+B. Prosedur Pengisian Data DALA (Pasca-Bencana)
+
+
+1. Buka menu "Pasca Bencana / DALA".
+2. Pada tab "Korban & Pengungsi", masukkan data jumlah korban (Meninggal, Luka, Hilang) dan jumlah pengungsi. (Data ini akan otomatis tersinkronisasi dengan data Posko).
+3. Pada tab "Kerusakan & Kerugian", input estimasi kerusakan rumah (RB/RS/RR) dan fasilitas umum.
+4. Pada tab "Kebutuhan Mendesak", input logistik yang diperlukan di lapangan.
+5. Tekan "Simpan Draft" jika data belum lengkap, atau "Ekspor PDF" jika laporan siap diserahkan ke BNPB/Pimpinan.
+
+
+---
+
+
+2.4 SOP Penggunaan untuk Manajer (Incident Commander)
+
+
+Tujuan: Memastikan pengambil kebijakan tertinggi dapat mengendalikan situasi melalui sistem komando yang terpusat.
+
+
+A. Prosedur Aktivasi Insiden Komando (ICS)
+
+
+1. Login sebagai Manajer. Pada halaman Command Center (Ruang Perang), temukan Banner Insiden Komando.
+2. Tekan tombol "Ubah ke Darurat" (jika terjadi bencana).
+3. Isi form Insiden Komando:
+   · Nama Insiden & Lokasi.
+   · Nama Incident Commander (IC): (Bisa diisi nama Bupati/Kalak jika beliau ditunjuk).
+   · Nomor SK Penunjukan IC & Tanggal SK: (Wajib diisi untuk legalitas).
+4. Tunjuk petugas untuk mengisi posisi Seksi Operasi, Perencanaan (DALA), Logistik, dan Administrasi melalui dropdown.
+
+
+B. Prosedur Aktifasi Sirene Peringatan Dini (Otoritas Berlapis)
+Sesuai Prinsip "Four-Eyes": Operator tidak bisa membunyikan sirene secara sepihak.
+
+
+1. Operator mengajukan draf teks peringatan di aplikasi.
+2. Manajer menerima notifikasi. Buka menu "Persetujuan Sirene".
+3. Periksa teks. Jika sudah sesuai SOP, tekan "Setujui & Bunyikan Sirene".
+4. (Pengecualian: Jika peringatan berasal dari sistem otomatis BMKG untuk Gempa/Tsunami, sirene akan langsung berbunyi dan sistem hanya mengirim laporan post-facto ke Manajer).
+
+
+BAB 3: PROSEDUR PENANGANAN GAGAL OPERASI (TROUBLESHOOTING)
+
+
+Bab ini memandu pengguna (Petugas/Warga) dan Admin IT dalam menangani kendala teknis yang paling sering terjadi di lapangan.
+
+
+3.1 Aplikasi Tiba-tiba Tertutup Sendiri (Force Close / FC)
+
+
+· Gejala: Aplikasi tertutup otomatis (crash) sesaat setelah dibuka atau setelah melakukan update.
+· Penyebab: Sisa cache dari versi lama, atau konflik pada library sistem Android.
+· Solusi Pengguna (Awam):
+  1. Buka Pengaturan HP -> Aplikasi -> SIPAGAR KITA.
+  2. Pilih "Hapus Cache" (Jangan pilih Hapus Data agar tidak logout).
+  3. Buka kembali aplikasi. Jika masih FC, lakukan Uninstall lalu Install ulang APK terbaru.
+· Solusi Admin IT:
+  1. Pastikan tidak ada dependensi (seperti Play Integrity) yang memblokir sideload APK.
+  2. Lakukan flutter clean dan pastikan file .jks yang digunakan saat build sudah benar.
+
+
+3.2 Laporan Warga Tidak Masuk ke HP Petugas (Error UNAVAILABLE)
+
+
+· Gejala: Warga sudah menekan "Kirim", tapi di HP Pusdalops tidak muncul data apa-apa (atau muncul pesan error UNAVAILABLE: client is offline).
+· Penyebab: Koneksi internet terputus, atau Firebase SDK membaca data dari cache kosong.
+· Solusi Pengguna (Awam):
+  1. Pastikan HP terhubung ke internet (coba buka YouTube/WA).
+  2. Lakukan Pull-to-Refresh (tarik layar ke bawah) pada daftar laporan.
+  3. Tutup aplikasi (hapus dari Recent Apps), lalu buka kembali.
+· Solusi Admin IT:
+  1. Pastikan kode Firestore menggunakan GetOptions(source: Source.server) agar memaksa pengambilan data langsung ke server, bukan cache.
+  2. Cek Firestore Security Rules, pastikan petugas memiliki izin read.
+
+
+3.3 Foto Bukti Penanganan (TRC) Gagal Ter-upload / Kosong
+
+
+· Gejala: Petugas TRC sudah memotret bukti, tapi di Pusdalops fotonya tidak muncul (blank) atau muncul ikon gambar rusak.
+· Penyebab: Koneksi terputus saat upload, atau Firebase Storage Rules memblokir akses baca.
+· Solusi Pengguna (Awam):
+  1. Jangan menutup aplikasi saat proses upload sedang berjalan (ada indikator loading). Tunggu hingga muncul pesan "Berhasil".
+  2. Jika sinyal lemah, pindah ke area yang lebih terbuka.
+· Solusi Admin IT:
+  1. Buka Firebase Console -> Storage. Pastikan file gambar benar-benar ada.
+  2. Cek Storage Rules: allow read: if request.auth != null;.
+  3. Pastikan URL foto (String) tersimpan dengan benar di koleksi citizen_disaster_reports.
+
+
+3.4 Titik Koordinat GPS Meleset Jauh atau Bernilai 0
+
+
+· Gejala: Lokasi di peta tidak sesuai dengan lokasi kejadian sebenarnya.
+· Penyebab: GPS HP belum terkunci ke satelit, atau pengguna berada di dalam ruangan.
+· Solusi Pengguna (Awam):
+  1. Keluar ke area terbuka (hindari di bawah atap beton/pohon rindang).
+  2. Matikan lalu nyalakan kembali fitur Lokasi (GPS) di HP.
+  3. Buka aplikasi Google Maps sebentar untuk memancing GPS agar lock, lalu buka kembali SIPAGAR KITA.
+· Solusi Admin IT:
+  1. Pastikan izin ACCESS_FINE_LOCATION sudah diberikan.
+  2. Setel akurasi GPS di kode ke LocationAccuracy.high atau best.
+
+
+3.5 Notifikasi Update GitHub Tidak Muncul / Gagal Update
+
+
+· Gejala: Petugas tidak mendapat pop-up pembaruan meskipun versi baru sudah di-upload ke GitHub.
+· Penyebab: Tag versi di GitHub tidak sesuai, atau koneksi ke API GitHub terblokir.
+· Solusi Admin IT:
+  1. Pastikan rilis di GitHub menggunakan tag yang benar (contoh: v1.1.0 tanpa spasi).
+  2. Pastikan repositori GitHub berstatus Public, bukan Private (karena API hanya bisa diakses tanpa token jika public).
+  3. Pastikan versi di pubspec.yaml sudah dinaikkan (misal 1.1.0+10).
+
+
+3.6 Petugas Lupa PIN atau Akun Terkunci
+
+
+· Gejala: Petugas tidak bisa masuk ke aplikasi.
+· Solusi Pengguna (Awam):
+  1. Hubungi Admin Pusdalops/Manajer.
+· Solusi Admin IT (Manajer):
+  1. Buka menu Kelola Personil (dengan Master PIN).
+  2. Pilih nama petugas -> Klik Reset PIN.
+  3. Sistem akan mengembalikan PIN petugas ke PIN default (misal: 117), dan petugas wajib menggantinya saat login.
+
+
+BAB 4: SOP BACKUP & PEMULIHAN BENCANA (DATA SECURITY)
+
+
+Tujuan: Memastikan seluruh aset digital (Kode, Database, dan Kunci Aplikasi) aman dari kehilangan, kerusakan, atau serangan siber, serta dapat dipulihkan (recovery) dalam waktu singkat jika terjadi insiden.
+
+
+4.1 Prosedur Backup Database (Cloud Firestore)
+
+
+Database Firebase menyimpan seluruh data krusial: Laporan Warga, Data Korban (DALA), Relawan, dan Kredensial Petugas. Jika data ini hilang, aplikasi menjadi tidak berguna.
+
+
+· Frekuensi: Wajib dilakukan minimal 1 kali dalam sebulan (atau segera setelah status Tanggap Darurat bencana besar berakhir).
+· Prosedur Admin IT:
+  1. Buka Google Cloud Console (karena Firestore berjalan di atas infrastruktur GCP).
+  2. Masuk ke menu Firestore -> Import/Export.
+  3. Pilih Export Data dan arahkan ke Google Cloud Storage Bucket (penyimpanan khusus).
+  4. Atau, jika tidak menggunakan GCP, Admin dapat membuka Firebase Console dan menggunakan ekstensi "Export Collections to BigQuery" atau melakukan download manual format JSON untuk koleksi-koleksi penting.
+  5. Simpan file backup tersebut di penyimpanan awan (Google Drive) khusus milik BPBD.
+
+
+4.2 Prosedur Backup Kode Sumber (GitHub)
+
+
+Seluruh kode Flutter (Dart) dan pengaturan Android harus tersimpan dengan aman.
+
+
+· Prosedur Admin IT:
+  1. Pastikan setiap kali selesai melakukan perubahan kode yang berhasil (Build success), lakukan Commit & Push ke repositori GitHub (jazza16/tatun1974).
+  2. Wajib menggunakan dua branch (cabang) di GitHub:
+     · main (Kode yang stabil/siap rilis).
+     · dev (Tempat eksperimen kode baru).
+  3. Lakukan Clone repositori GitHub ke laptop cadangan (backup lokal) setiap 3 bulan sekali.
+
+
+4.3 🔴 PROSEDUR BACKUP FILE .JKS (SANGAT KRUSIAL)
+
+
+File .jks (Java KeyStore) adalah "KTP Digital" dari aplikasi SIPAGAR KITA. File ini berfungsi sebagai tanda tangan digital saat aplikasi di-build.
+
+
+· Peringatan Keras: JIKA FILE INI HILANG, ANDA TIDAK AKAN PERNAH BISA MENG-UPDATE APLIKASI INI LAGI. Pengguna harus menghapus aplikasi lama (kehilangan data lokal) dan menginstal aplikasi baru dengan ID berbeda.
+· Prosedur Penyimpanan:
+  1. File .jks dan password-nya DILARANG disimpan hanya di satu laptop atau diunggah ke GitHub publik.
+  2. Simpan salinan file .jks di minimal 3 tempat berbeda:
+     · Google Drive / Cloud Storage milik BPBD (dalam bentuk ZIP yang dipassword).
+     · Flashdisk fisik yang disimpan di brankas kantor BPBD.
+     · Dikirimkan via surel ke email resmi Kepala BPBD (sebagai pemegang otoritas cadangan).
+  3. Pencatatan Password: Password file .jks harus dicatat oleh minimal 2 orang pejabat berwenang (misal: Manajer Pusdalops dan Admin IT).
+
+
+4.4 Prosedur Pemulihan Insiden (Disaster Recovery)
+
+
+· Jika Laptop Admin IT Rusak/Hilang:
+  1. Beli laptop baru.
+  2. Instal Android Studio & Flutter.
+  3. Lakukan git clone dari repositori GitHub.
+  4. Dapatkan file .jks dari brankas/cloud, lalu mulai lakukan Build seperti biasa.
+· Jika Data Firestore Terhapus Tidak Sengaja:
+  1. Buka Google Cloud Storage tempat backup terakhir disimpan.
+  2. Gunakan fitur Import Data di Firestore untuk mengembalikan data dari backup tersebut. (Data yang masuk setelah tanggal backup terakhir akan hilang, sehingga backup rutin sangat penting).
+
+
+BAB 5: SOP PEMELIHARAAN (MAINTENANCE) & RILIS VERSI BARU
+
+
+Tujuan: Memastikan aplikasi selalu dalam kondisi prima, aman dari kebocoran data, dan proses distribusi pembaruan berjalan mulus tanpa mengganggu operasional petugas.
+
+
+5.1 Prosedur Rilis Versi Baru (Update via GitHub)
+
+
+Setiap kali ada perbaikan bug atau penambahan fitur baru (seperti Tactical UI atau Modul SOS), Admin IT wajib mengikuti alur ini:
+
+
+1. Ubah Versi di Kode: Buka file pubspec.yaml di Android Studio. Naikkan angka versi (contoh: dari 1.1.0+10 menjadi 1.1.1+11). Angka terakhir (+11) wajib naik setiap rilis.
+2. Build APK: Lakukan Build APK menggunakan file .jks resmi BPBD. Jangan gunakan debug key.
+3. Buat Rilis di GitHub:
+   · Buka repositori GitHub, masuk ke menu Releases -> Draft a new release.
+   · Buat Tag versi baru (contoh: v1.1.1).
+   · Upload file APK yang baru saja di-build.
+   · Klik Publish Release.
+4. Sosialisasi: Aplikasi di HP petugas akan otomatis menampilkan Pop-up pembaruan (karena sistem OTA API). Pastikan petugas menekan "Perbarui Daring" dan menginstal APK baru.
+
+
+5.2 Prosedur Manajemen Personil & Hak Akses (RBAC)
+
+
+Penambahan, penghapusan, atau perubahan jabatan petugas dilakukan secara terpusat.
+
+
+· Prosedur Admin IT / Manajer:
+  1. Buka Firebase Console -> Firestore Database -> Koleksi officers.
+  2. Tambah Petugas: Buat dokumen baru dengan field: nip, nama, role (Manajer/Pengawas/Operator).
+  3. Ubah Hak Akses: Jika ada rotasi jabatan, cukup ubah field role (misal dari Operator menjadi Supervisor). Petugas tidak perlu logout, hak aksesnya akan berubah saat aplikasi dibuka kembali.
+  4. Hapus Petugas: Hapus dokumen dari koleksi officers dan hapus akun di menu Authentication (jika menggunakan Firebase Auth).
+
+
+5.3 Prosedur Rotasi Master Password (Kelola Personil)
+
+
+Demi keamanan, PIN Master yang digunakan untuk membuka menu "Kelola Personil" harus diganti secara berkala (minimal 3 bulan sekali).
+
+
+· Prosedur Admin IT:
+  1. Buka Firebase Console -> Firestore Database -> Koleksi app_settings -> Dokumen admin_config.
+  2. Ubah nilai field masterPin menjadi PIN baru (misal dari @helloworld26@ menjadi @MukomukoSiaga2026!).
+  3. Informasikan PIN baru hanya kepada Manajer/Kalak BPBD secara lisan atau pesan terenkripsi. Jangan pernah menuliskannya di grup WhatsApp.
+
+
+5.4 Pemantauan Kuota Firebase (Cost Control)
+
+
+Karena aplikasi ini menggunakan Firebase, pemantauan usage (penggunaan) wajib dilakukan agar tidak melebihi batas gratis (Spark Plan) atau tagihan membengkak.
+
+
+· Prosedur Admin IT:
+  1. Buka Firebase Console -> Usage and Billing.
+  2. Pantau metrik Firestore Reads/Writes dan Storage.
+  3. Jika grafik penggunaan melonjak drastis (tanpa ada bencana), segera periksa apakah ada looping (perulangan) kode yang salah atau serangan spam laporan.
+  4. Lakukan pembersihan data lama (misal laporan warga yang sudah berstatus Selesai lebih dari 1 tahun) agar database tidak penuh.
+
+
+5.5 Pemeliharaan Rutin (Routine Maintenance)
+
+
+· Mingguan: Cek error log di Firebase Crashlytics (jika ada). Pastikan tidak ada aplikasi petugas yang force close.
+· Bulanan: Perbarui library (dependensi) Flutter di pubspec.yaml ke versi terbaru agar performa tetap optimal. Lakukan Backup Database.
+· Tahunan: Perbarui Sertifikat SSL (jika ada) dan perpanjang Hosting (jika menggunakan server tambahan).

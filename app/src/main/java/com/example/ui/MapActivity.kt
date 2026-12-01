@@ -116,6 +116,15 @@ import kotlin.math.roundToInt
  */
 class MapActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.example.util.DisplayScaleLockHelper.wrapContext(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        com.example.util.DisplayScaleLockHelper.sanitizeConfiguration(this, newConfig)
+        super.onConfigurationChanged(newConfig)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

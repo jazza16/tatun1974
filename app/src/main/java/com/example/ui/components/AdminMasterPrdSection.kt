@@ -141,6 +141,20 @@ object AdminPrdChecklistStore {
             note = "Tersinkron via app_settings/usage_guide + cache offline sehingga bisa diperbarui tanpa update APK.",
             defaultCompleted = true
         ),
+        PrdChecklistItem(
+            id = "prd_trc_proof_of_work",
+            title = "Bukti Penanganan Lapangan TRC (Proof of Work) Ber-Watermark GPS & Validasi Keras 'Selesai'",
+            category = "v1.3.4 • Operasional TRC",
+            note = "Kamera in-app ber-watermark GPS/Waktu/Petugas, sinkronisasi URL foto ke citizen_disaster_reports, & penguncian tombol 'Selesai'.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_sop_5bab_pdf",
+            title = "Sinkronisasi 3 Dokumen PDF Komando: Teknis & Alur, Keynote CEO & SOP Resmi 5 Bab",
+            category = "v1.3.4 • Tata Kelola & SOP",
+            note = "Dokumen SOP/001/PUSDALOPS-PB/BPBD-MMK/2026 (Operasional, Troubleshooting, Backup & Rilis) tersinkron dengan Teknis & Alur serta Keynote.",
+            defaultCompleted = true
+        ),
 
         // --- BELUM SELESAI / DITUNDA / PRA-PLAY STORE ---
         PrdChecklistItem(

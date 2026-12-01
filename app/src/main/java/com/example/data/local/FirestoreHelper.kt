@@ -331,6 +331,8 @@ object FirestoreHelper {
                 "shift" to officer.shift.ifBlank { "Shift Siaga 24 Jam" },
                 "phone" to officer.phone.trim(),
                 "isDeleted" to false,
+                "deletedAt" to 0L,
+                "deletedReason" to "",
                 "updatedAt" to System.currentTimeMillis()
             )
             db.collection(COLLECTION_OFFICERS)
@@ -377,6 +379,8 @@ object FirestoreHelper {
             "shift" to officer.shift.ifBlank { "Shift Siaga 24 Jam" },
             "phone" to officer.phone.trim(),
             "isDeleted" to false,
+            "deletedAt" to 0L,
+            "deletedReason" to "",
             "updatedAt" to System.currentTimeMillis()
         )
         return withTimeoutOrNull(4_500L) {
@@ -398,6 +402,89 @@ object FirestoreHelper {
                 }
             }
         } ?: Result.failure(IllegalStateException("Waktu sinkronisasi profil petugas ke server Firebase habis."))
+    }
+
+    /**
+     * Batch-restores or saves a list of officers to Cloud Firestore `officers/{cleanNip}` with
+     * `isDeleted = false`, `deletedAt = 0L`, `deletedReason = ""`, and fresh `updatedAt` so that
+     * previously soft-deleted ASN documents are permanently restored in Cloud and never revert.
+     */
+    suspend fun restoreOfficersBatchToCloudSuspend(
+        officers: List<OfficerProfile>,
+        context: Context? = null
+    ): Result<Int> {
+        if (officers.isEmpty()) return Result.success(0)
+        if (overrideCloudCredentialWriterForTesting != null && overrideFirestoreForTesting == null) {
+            return Result.success(officers.size)
+        }
+        val dbResult = getFirestoreOrThrow(context)
+        val db = dbResult.getOrNull()
+            ?: return Result.failure(dbResult.exceptionOrNull() ?: IllegalStateException("Firestore tidak tersedia"))
+        ensureAppCheckTokenAttached()
+        val now = System.currentTimeMillis()
+        val validOfficers = officers.mapNotNull { officer ->
+            val cleanNip = officer.nip.trim().replace(Regex("[\\s\\-]+"), "")
+            val cleanName = officer.fullName.trim()
+            if (cleanNip.isBlank() || cleanName.isBlank()) null
+            else officer.copy(nip = cleanNip, fullName = cleanName)
+        }
+        if (validOfficers.isEmpty()) return Result.success(0)
+
+        val batchResult = withTimeoutOrNull(8_000L) {
+            suspendCancellableCoroutine<Result<Int>> { cont ->
+                try {
+                    val batch = db.batch()
+                    for (officer in validOfficers) {
+                        val effectiveNip = officer.nip
+                        val effectiveOwnerUid = currentUid() ?: "officer_nip_$effectiveNip"
+                        val docRef = db.collection(COLLECTION_OFFICERS).document(effectiveNip)
+                        val data = mapOf(
+                            "id" to officer.id.ifBlank { "officer_$effectiveNip" },
+                            "ownerUid" to effectiveOwnerUid,
+                            "fullName" to officer.fullName,
+                            "nip" to effectiveNip,
+                            "role" to officer.role.ifBlank { OfficerRoles.PETUGAS_JAGA },
+                            "unit" to officer.unit.ifBlank { "Pusdalops BPBD Kab. Mukomuko" },
+                            "shift" to officer.shift.ifBlank { "Shift Siaga 24 Jam" },
+                            "phone" to officer.phone.trim(),
+                            "isDeleted" to false,
+                            "deletedAt" to 0L,
+                            "deletedReason" to "",
+                            "updatedAt" to now
+                        )
+                        batch.set(docRef, data, SetOptions.merge())
+                    }
+                    batch.commit()
+                        .addOnSuccessListener {
+                            Log.d(TAG, "Successfully batch-restored ${validOfficers.size} officers to Cloud Firestore")
+                            if (cont.isActive) cont.resume(Result.success(validOfficers.size))
+                        }
+                        .addOnFailureListener { e ->
+                            logFirestoreError("restoreOfficersBatchToCloudSuspend(batch)", e)
+                            if (cont.isActive) cont.resume(Result.failure(e))
+                        }
+                } catch (e: Exception) {
+                    logFirestoreError("restoreOfficersBatchToCloudSuspend(exception)", e)
+                    if (cont.isActive) cont.resume(Result.failure(e))
+                }
+            }
+        }
+        if (batchResult?.isSuccess == true) {
+            return batchResult
+        }
+
+        // Fallback: individual sync for each officer in case a single document failed batch rules
+        var successCount = 0
+        for (officer in validOfficers) {
+            if (syncOfficerToCloudSuspend(officer, context).isSuccess) {
+                successCount++
+            }
+        }
+        return if (successCount > 0) {
+            Result.success(successCount)
+        } else {
+            batchResult ?: Result.failure(IllegalStateException("Waktu pemulihan daftar ASN ke server Firebase habis."))
+        }
     }
 
     /**
@@ -1183,10 +1270,12 @@ object FirestoreHelper {
         officerName: String = "",
         officerNip: String = "",
         officerRole: String = "",
-        fallbackReport: CitizenDisasterReport? = null
+        fallbackReport: CitizenDisasterReport? = null,
+        proofPhotoUri: String? = null
     ): Result<Unit> {
         val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(newStatus)
         val safeId = sanitizeCitizenReportId(reportId)
+        val sanitizedProofPhoto = sanitizeCloudPhotoUri(proofPhotoUri)
         val existingMem = inMemoryLatestReportsById[safeId] ?: fallbackReport
         if (existingMem != null) {
             recordAndBroadcastInMemoryReport(
@@ -1194,6 +1283,7 @@ object FirestoreHelper {
                     id = safeId,
                     status = normalizedStatus,
                     additionalNotes = notes ?: existingMem.additionalNotes,
+                    photoUri = sanitizedProofPhoto ?: existingMem.photoUri,
                     updatedAt = updatedAt,
                     handledByOfficerName = officerName.ifBlank { existingMem.handledByOfficerName },
                     handledByOfficerNip = officerNip.ifBlank { existingMem.handledByOfficerNip },
@@ -1215,6 +1305,13 @@ object FirestoreHelper {
         )
         if (notes != null) {
             updateMap["additionalNotes"] = notes.trim().take(2000)
+        }
+        if (sanitizedProofPhoto != null) {
+            updateMap["photoUri"] = sanitizedProofPhoto
+            updateMap["fotoUrl"] = sanitizedProofPhoto
+            if (sanitizedProofPhoto.startsWith("https://", ignoreCase = true)) {
+                updateMap["fotoLampiran"] = sanitizedProofPhoto
+            }
         }
         if (officerName.isNotBlank()) {
             updateMap["handledByOfficerName"] = officerName.trim().take(150)
@@ -1253,6 +1350,7 @@ object FirestoreHelper {
                 id = safeId,
                 status = normalizedStatus,
                 additionalNotes = notes ?: fallbackReport.additionalNotes,
+                photoUri = sanitizedProofPhoto ?: fallbackReport.photoUri,
                 updatedAt = updatedAt,
                 handledByOfficerName = officerName.ifBlank { fallbackReport.handledByOfficerName },
                 handledByOfficerNip = officerNip.ifBlank { fallbackReport.handledByOfficerNip },
@@ -1274,12 +1372,14 @@ object FirestoreHelper {
         notes: String? = null,
         officerName: String = "",
         officerNip: String = "",
-        officerRole: String = ""
+        officerRole: String = "",
+        proofPhotoUri: String? = null
     ) {
         val db = firestore ?: return
         ensureAppCheckTokenAttached()
         val safeId = sanitizeCitizenReportId(reportId)
         val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(newStatus)
+        val sanitizedProofPhoto = sanitizeCloudPhotoUri(proofPhotoUri)
         try {
             val updateMap = mutableMapOf<String, Any>(
                 "status" to normalizedStatus,
@@ -1287,6 +1387,13 @@ object FirestoreHelper {
             )
             if (notes != null) {
                 updateMap["additionalNotes"] = notes.trim().take(2000)
+            }
+            if (sanitizedProofPhoto != null) {
+                updateMap["photoUri"] = sanitizedProofPhoto
+                updateMap["fotoUrl"] = sanitizedProofPhoto
+                if (sanitizedProofPhoto.startsWith("https://", ignoreCase = true)) {
+                    updateMap["fotoLampiran"] = sanitizedProofPhoto
+                }
             }
             if (officerName.isNotBlank()) updateMap["handledByOfficerName"] = officerName.trim().take(150)
             if (officerNip.isNotBlank()) updateMap["handledByOfficerNip"] = officerNip.trim().take(64)

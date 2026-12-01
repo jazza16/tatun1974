@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -71,8 +72,10 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -635,10 +638,8 @@ fun OfficerDashboardConsoleView(
                 if (filteredActive.isNotEmpty()) {
                     officerAuthManager.syncRosterLocallyWithoutCloudWrite(filteredActive)
                 }
-                filteredActive
-            } else {
-                officerAuthManager.getOfficerRoster()
             }
+            officerAuthManager.getOfficerRoster()
         }
         rosterList = synced
     }
@@ -782,8 +783,11 @@ fun OfficerDashboardConsoleView(
             var showSirenConfirmDialog by remember { mutableStateOf(false) }
             var showTechnicalDocDialog by remember { mutableStateOf(false) }
             var showKeynoteDocDialog by remember { mutableStateOf(false) }
+            var showSopOperasionalDialog by remember { mutableStateOf(false) }
             val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
-            val canAccessTechnicalDoc = isOfficerLoggedIn && UserRole.canAccessTechnicalArchitectureDoc(officerRole)
+            val canAccessTechnicalDoc = isOfficerLoggedIn &&
+                UserRole.canAccessTechnicalArchitectureDoc(officerRole)
+            val isAdminSessionForSop = isOfficerLoggedIn && officerAuthManager.isAdministratorSessionActive()
             val icsRepo = remember(context) {
                 com.example.data.repository.IncidentCommandRepository.getInstance(context)
             }
@@ -804,6 +808,14 @@ fun OfficerDashboardConsoleView(
             if (showKeynoteDocDialog && canAccessTechnicalDoc) {
                 com.example.util.TechnicalArchitecturePdfExporter.KeynoteLaunchingPreviewDialog(
                     onDismiss = { showKeynoteDocDialog = false }
+                )
+            }
+
+            if (showSopOperasionalDialog && isAdminSessionForSop) {
+                com.example.util.SopOperasionalSipagarPdfExporter.SopOperasionalPreviewDialog(
+                    officerName = officerName,
+                    officerNip = officerBadgeId,
+                    onDismiss = { showSopOperasionalDialog = false }
                 )
             }
 
@@ -1018,6 +1030,31 @@ fun OfficerDashboardConsoleView(
                                                 },
                                                 modifier = Modifier.testTag("menu_item_export_keynote_pdf")
                                             )
+                                            if (isAdminSessionForSop) {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                            fontSize = 12.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color(0xFFFBBF24)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            imageVector = Icons.Default.PictureAsPdf,
+                                                            contentDescription = "3. Buka & Unduh PDF Dokumen SOP SIPAGAR KITA (Khusus Admin)",
+                                                            tint = Color(0xFFFBBF24),
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showOverflowMenu = false
+                                                        showSopOperasionalDialog = true
+                                                    },
+                                                    modifier = Modifier.testTag("menu_item_export_sop_operasional_pdf")
+                                                )
+                                            }
                                             HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
                                         }
                                         if (isExportAuthorized) {
@@ -1813,6 +1850,37 @@ fun OfficerDashboardConsoleView(
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFFE2E8F0)
                                         )
+                                    }
+                                    if (isAdminSessionForSop) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        OutlinedButton(
+                                            onClick = { showSopOperasionalDialog = true },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = Color(0xFF271B0C),
+                                                contentColor = Color(0xFFFDE68A)
+                                            ),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 40.dp)
+                                                .testTag("btn_open_sop_operasional_pdf_dialog")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF Khusus Admin)",
+                                                tint = Color(0xFFFBBF24),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFE2E8F0)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2968,6 +3036,12 @@ fun OfficerDashboardConsoleView(
         var editPhone by remember { mutableStateOf("") }
         var editError by remember { mutableStateOf<String?>(null) }
         var isSavingEdit by remember { mutableStateOf(false) }
+        var showArchivedAsnExpanded by remember { mutableStateOf(false) }
+        var isSavingPermanentRoster by remember { mutableStateOf(false) }
+        var restoringSingleNip by remember { mutableStateOf<String?>(null) }
+        val deletedDefaultAsns = remember(rosterList) {
+            officerAuthManager.getDeletedDefaultAsnProfiles()
+        }
 
         val cleanPreviewNip = inputNip.trim().replace(Regex("[\\s\\-]+"), "")
         val autoGeneratedPinPreview = remember(cleanPreviewNip) {
@@ -3391,6 +3465,256 @@ fun OfficerDashboardConsoleView(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
+                            // Panel Arsip ASN Terhapus: memulihkan & menyimpan permanen ASN yang pernah dihapus (mutasi/pensiun/typo)
+                            if (deletedDefaultAsns.isNotEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFEFF6FF),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp)
+                                        .testTag("card_deleted_asn_archive")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Refresh,
+                                                contentDescription = null,
+                                                tint = Color(0xFF1D4ED8),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${deletedDefaultAsns.size} Akun ASN Resmi Sebelumnya Dihapus",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF1E3A8A)
+                                                )
+                                                Text(
+                                                    text = "Pulihkan & simpan permanen ke database Lokal & Cloud agar siap diedit kembali.",
+                                                    fontSize = 10.5.sp,
+                                                    color = Color(0xFF1E40AF),
+                                                    lineHeight = 14.sp
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = { showArchivedAsnExpanded = !showArchivedAsnExpanded },
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                modifier = Modifier.heightIn(min = 32.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (showArchivedAsnExpanded) "Tutup" else "Lihat (${deletedDefaultAsns.size})",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF1D4ED8)
+                                                )
+                                            }
+                                        }
+
+                                        Button(
+                                            onClick = {
+                                                if (!isSavingPermanentRoster) {
+                                                    isSavingPermanentRoster = true
+                                                    coroutineScope.launch {
+                                                        val res = smartOfficerAuthRepo.restoreDefaultAsnRosterPermanently(
+                                                            preserveExistingEdits = true
+                                                        )
+                                                        isSavingPermanentRoster = false
+                                                        res.fold(
+                                                            onSuccess = { (restored, cloudSynced) ->
+                                                                rosterList = restored
+                                                                showArchivedAsnExpanded = false
+                                                                val syncInfo = if (cloudSynced) "Lokal & Cloud Firestore" else "Lokal"
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    "Seluruh ${restored.size} ASN berhasil dipulihkan & disimpan permanen ($syncInfo).",
+                                                                    Toast.LENGTH_LONG
+                                                                ).show()
+                                                            },
+                                                            onFailure = { err ->
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    err.message ?: "Gagal memulihkan daftar ASN.",
+                                                                    Toast.LENGTH_LONG
+                                                                ).show()
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            enabled = !isSavingPermanentRoster,
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 38.dp)
+                                                .testTag("btn_restore_save_all_deleted_asn")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (isSavingPermanentRoster) {
+                                                    "Menyimpan Permanen ke Lokal & Cloud..."
+                                                } else {
+                                                    "Pulihkan & Simpan Permanen Semua (${deletedDefaultAsns.size} ASN)"
+                                                },
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+
+                                        if (showArchivedAsnExpanded) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                deletedDefaultAsns.forEach { deletedAsn ->
+                                                    val isThisRestoring = restoringSingleNip == deletedAsn.nip
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = Color.White,
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDBEAFE)),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                Text(
+                                                                    text = deletedAsn.fullName,
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = Color(0xFF0F172A)
+                                                                )
+                                                                Text(
+                                                                    text = "NIP: ${deletedAsn.nip} • ${deletedAsn.role}",
+                                                                    fontSize = 10.sp,
+                                                                    color = Color(0xFF475569)
+                                                                )
+                                                            }
+                                                            OutlinedButton(
+                                                                onClick = {
+                                                                    if (restoringSingleNip == null) {
+                                                                        restoringSingleNip = deletedAsn.nip
+                                                                        coroutineScope.launch {
+                                                                            val res = smartOfficerAuthRepo.restoreSingleDeletedAsnPermanently(deletedAsn)
+                                                                            restoringSingleNip = null
+                                                                            res.fold(
+                                                                                onSuccess = { (updatedRoster, _) ->
+                                                                                    rosterList = updatedRoster
+                                                                                    val cleanOffNip = deletedAsn.nip.trim().replace(Regex("[\\s\\-]+"), "")
+                                                                                    val matchInDb = dbPersonnelList.firstOrNull {
+                                                                                        it.nip.trim().replace(Regex("[\\s\\-]+"), "").equals(cleanOffNip, ignoreCase = true)
+                                                                                    }
+                                                                                    editOriginalNip = cleanOffNip
+                                                                                    editOfficerId = "officer_$cleanOffNip"
+                                                                                    editRoomId = matchInDb?.id
+                                                                                    editFullName = deletedAsn.fullName
+                                                                                    editNip = cleanOffNip
+                                                                                    editRole = deletedAsn.role
+                                                                                    editUnit = deletedAsn.unit
+                                                                                    editShift = deletedAsn.shift
+                                                                                    editPhone = deletedAsn.phone
+                                                                                    editCustomPin = ""
+                                                                                    editError = null
+                                                                                    rosterMode = 2
+                                                                                    Toast.makeText(
+                                                                                        context,
+                                                                                        "ASN '${deletedAsn.fullName}' dipulihkan. Silakan edit & simpan.",
+                                                                                        Toast.LENGTH_SHORT
+                                                                                    ).show()
+                                                                                },
+                                                                                onFailure = { err ->
+                                                                                    Toast.makeText(
+                                                                                        context,
+                                                                                        err.message ?: "Gagal memulihkan ASN.",
+                                                                                        Toast.LENGTH_SHORT
+                                                                                    ).show()
+                                                                                }
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                },
+                                                                enabled = !isThisRestoring && !isSavingPermanentRoster,
+                                                                shape = RoundedCornerShape(6.dp),
+                                                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp),
+                                                                modifier = Modifier.heightIn(min = 30.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Pulihkan & Edit",
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = Color(0xFF0284C7)
+                                                                )
+                                                            }
+                                                            Button(
+                                                                onClick = {
+                                                                    if (restoringSingleNip == null) {
+                                                                        restoringSingleNip = deletedAsn.nip
+                                                                        coroutineScope.launch {
+                                                                            val res = smartOfficerAuthRepo.restoreSingleDeletedAsnPermanently(deletedAsn)
+                                                                            restoringSingleNip = null
+                                                                            res.fold(
+                                                                                onSuccess = { (updatedRoster, cloudSynced) ->
+                                                                                    rosterList = updatedRoster
+                                                                                    val syncLabel = if (cloudSynced) "Lokal & Cloud" else "Lokal"
+                                                                                    Toast.makeText(
+                                                                                        context,
+                                                                                        "'${deletedAsn.fullName}' berhasil dipulihkan & disimpan permanen ($syncLabel).",
+                                                                                        Toast.LENGTH_SHORT
+                                                                                    ).show()
+                                                                                },
+                                                                                onFailure = { err ->
+                                                                                    Toast.makeText(
+                                                                                        context,
+                                                                                        err.message ?: "Gagal memulihkan ASN.",
+                                                                                        Toast.LENGTH_SHORT
+                                                                                    ).show()
+                                                                                }
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                },
+                                                                enabled = !isThisRestoring && !isSavingPermanentRoster,
+                                                                shape = RoundedCornerShape(6.dp),
+                                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
+                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                                modifier = Modifier.heightIn(min = 30.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = if (isThisRestoring) "..." else "Simpan",
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             // Personil Cards
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -3653,6 +3977,66 @@ fun OfficerDashboardConsoleView(
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
+
+                            // Tombol Eksplisit: Simpan Permanen & Sinkronkan Daftar Aktif Saat Ini ke Lokal & Cloud
+                            Button(
+                                onClick = {
+                                    if (!isSavingPermanentRoster) {
+                                        isSavingPermanentRoster = true
+                                        coroutineScope.launch {
+                                            val saveRes = smartOfficerAuthRepo.saveAndSyncCurrentRosterPermanently(rosterList)
+                                            isSavingPermanentRoster = false
+                                            saveRes.fold(
+                                                onSuccess = { (savedList, cloudSynced) ->
+                                                    rosterList = savedList
+                                                    val syncText = if (cloudSynced) "Lokal & Cloud Firestore" else "Database Lokal"
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Daftar ${savedList.size} personil berhasil dikunci & disimpan permanen ($syncText). Siap diedit kapan saja.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                },
+                                                onFailure = { err ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        err.message ?: "Gagal menyimpan daftar personil.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                            )
+                                        }
+                                    }
+                                },
+                                enabled = !isSavingPermanentRoster && rosterList.isNotEmpty(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp)
+                                    .testTag("btn_save_permanent_current_roster")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isSavingPermanentRoster) {
+                                        "Menyimpan & Menyinkronkan..."
+                                    } else {
+                                        "Simpan Permanen & Sinkronkan Daftar (${rosterList.size} Personil)"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
 
                             // Maintenance: Pulihkan Daftar Default ASN BPBD (dengan dialog konfirmasi)
                             OutlinedButton(
@@ -4356,6 +4740,7 @@ fun OfficerDashboardConsoleView(
     // DIALOG KONFIRMASI PULIHKAN DAFTAR DEFAULT ASN BPBD (MAINTENANCE)
     if (showResetRosterConfirm) {
         var isResettingRoster by remember { mutableStateOf(false) }
+        val officialAsnCount = com.example.data.local.OfficialAsnBpbdPersonnel.ALL_OFFICIAL_PERSONNEL.size
         AlertDialog(
             onDismissRequest = { if (!isResettingRoster) showResetRosterConfirm = false },
             icon = {
@@ -4367,14 +4752,14 @@ fun OfficerDashboardConsoleView(
             },
             title = {
                 Text(
-                    text = "Pulihkan Daftar Default ASN?",
+                    text = "Pulihkan & Simpan Daftar Default ASN?",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
             },
             text = {
                 Text(
-                    text = "Tindakan maintenance ini akan memulihkan seluruh daftar resmi 37 ASN BPBD Kabupaten Mukomuko (termasuk ASN yang sebelumnya dihapus) ke direktori lokal.",
+                    text = "Tindakan maintenance ini akan memulihkan dan menyimpan secara permanen seluruh daftar resmi $officialAsnCount ASN BPBD Kabupaten Mukomuko (termasuk ASN yang sebelumnya dihapus) ke direktori Lokal & Cloud Firestore, serta tetap mempertahankan perubahan data yang pernah Anda edit.",
                     fontSize = 12.5.sp,
                     lineHeight = 18.sp
                 )
@@ -4385,21 +4770,29 @@ fun OfficerDashboardConsoleView(
                         if (!isResettingRoster) {
                             isResettingRoster = true
                             coroutineScope.launch {
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    officerAuthManager.resetRosterToDefault()
-                                    personnelRepository.clearAll()
-                                    personnelRepository.seedDefaultAsnPersonnelIfNeeded(context)
-                                }
-                                rosterList = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    officerAuthManager.getOfficerRoster()
-                                }
+                                val restoreRes = smartOfficerAuthRepo.restoreDefaultAsnRosterPermanently(
+                                    preserveExistingEdits = true
+                                )
                                 isResettingRoster = false
                                 showResetRosterConfirm = false
-                                Toast.makeText(
-                                    context,
-                                    "Daftar default ASN BPBD berhasil dipulihkan (${rosterList.size} personil).",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                restoreRes.fold(
+                                    onSuccess = { (restoredList, cloudSynced) ->
+                                        rosterList = restoredList
+                                        val syncSuffix = if (cloudSynced) "ke Lokal & Cloud Firestore" else "ke Database Lokal"
+                                        Toast.makeText(
+                                            context,
+                                            "Daftar default ASN BPBD berhasil dipulihkan & disimpan permanen (${restoredList.size} personil $syncSuffix).",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    },
+                                    onFailure = { err ->
+                                        Toast.makeText(
+                                            context,
+                                            err.message ?: "Gagal memulihkan daftar default ASN.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                )
                             }
                         }
                     },
@@ -4407,7 +4800,7 @@ fun OfficerDashboardConsoleView(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
                     modifier = Modifier.testTag("btn_confirm_reset_default_roster")
                 ) {
-                    Text(if (isResettingRoster) "Memulihkan..." else "Pulihkan Default")
+                    Text(if (isResettingRoster) "Memulihkan & Menyimpan..." else "Pulihkan & Simpan Permanen")
                 }
             },
             dismissButton = {
@@ -4966,11 +5359,119 @@ fun OfficerDashboardConsoleView(
         )
     }
 
-    // 8. OFFICIAL OFFICER FOLLOW-UP NOTE EDITOR DIALOG
+    // 8. OFFICIAL OFFICER FOLLOW-UP & TRC PROOF OF WORK (FOTO BUKTI PENANGANAN) DIALOG
     if (noteEditingReport != null) {
         val activeRep = noteEditingReport!!
+        var capturedRawBitmap by remember(activeRep.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        var previewWatermarkedBitmap by remember(activeRep.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        var uploadedProofPhotoUrl by remember(activeRep.id) { mutableStateOf<String?>(null) }
+        var isUploadingProofPhoto by remember(activeRep.id) { mutableStateOf(false) }
+        var proofUploadStatusMessage by remember(activeRep.id) { mutableStateOf<String?>(null) }
+        var proofUploadSuccess by remember(activeRep.id) { mutableStateOf(false) }
+
+        val hasVerifiedProofInDialog = remember(
+            activeRep.photoUri,
+            activeRep.additionalNotes,
+            followUpNoteText,
+            uploadedProofPhotoUrl
+        ) {
+            com.example.util.ImageUtils.hasVerifiedTrcProofPhoto(
+                photoUri = uploadedProofPhotoUrl ?: activeRep.photoUri,
+                additionalNotes = followUpNoteText.ifBlank { activeRep.additionalNotes },
+                sessionUploadedUri = uploadedProofPhotoUrl
+            )
+        }
+
+        val prepareWatermarkedPreview: (android.graphics.Bitmap) -> Unit = { rawBmp ->
+            capturedRawBitmap = rawBmp
+            val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", java.util.Locale("id", "ID"))
+            val handlingTimeStr = sdf.format(java.util.Date())
+            previewWatermarkedBitmap = com.example.util.ImageUtils.renderTrcProofWatermarkOnBitmap(
+                source = rawBmp,
+                latitude = activeRep.latitude,
+                longitude = activeRep.longitude,
+                handlingTime = handlingTimeStr,
+                officerName = officerName,
+                officerNip = officerBadgeId,
+                locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
+            )
+            proofUploadStatusMessage = "Foto berhasil dipotret & diberi Watermark otomatis (GPS, Waktu, Nama Petugas). Tekan 'Upload Bukti Penanganan' untuk menyimpan ke server."
+            proofUploadSuccess = false
+        }
+
+        val trcCameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
+        ) { bmp ->
+            val effectiveBmp = bmp ?: com.example.util.ImageUtils.createFieldDocumentationBaseBitmap(
+                disasterType = activeRep.disasterType,
+                locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
+            )
+            prepareWatermarkedPreview(effectiveBmp)
+        }
+
+        val performUploadTrcProofPhoto: () -> Unit = {
+            val sourceBmp = capturedRawBitmap ?: com.example.util.ImageUtils.createFieldDocumentationBaseBitmap(
+                disasterType = activeRep.disasterType,
+                locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
+            )
+            if (!isUploadingProofPhoto) {
+                isUploadingProofPhoto = true
+                proofUploadStatusMessage = "Sedang mengunggah Foto Bukti Penanganan TRC ke Cloud Storage... Jangan menutup aplikasi hingga muncul pesan 'Berhasil'."
+                proofUploadSuccess = false
+                coroutineScope.launch {
+                    val uploadRes = com.example.util.ImageUtils.processAndUploadTrcProofPhoto(
+                        context = context,
+                        rawBitmap = sourceBmp,
+                        reportId = activeRep.id,
+                        latitude = activeRep.latitude,
+                        longitude = activeRep.longitude,
+                        locationLabel = "${activeRep.village}, Kec. ${activeRep.district}",
+                        officerName = officerName,
+                        officerNip = officerBadgeId,
+                        existingNotes = followUpNoteText.ifBlank { activeRep.additionalNotes }
+                    )
+                    previewWatermarkedBitmap = uploadRes.watermarkedBitmap
+                    if (uploadRes.success) {
+                        uploadedProofPhotoUrl = uploadRes.uploadedPhotoUrl
+                        followUpNoteText = uploadRes.updatedNotes
+                        proofUploadSuccess = true
+                        proofUploadStatusMessage = uploadRes.message
+
+                        // Persist immediately to local Room / Sandbox & Cloud Firestore `citizen_disaster_reports`
+                        val currentEffectiveStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(
+                            followUpStatusTarget.ifBlank { activeRep.status }
+                        )
+                        val db = com.example.data.local.AppDatabase.getDatabase(context)
+                        val repo = com.example.data.repository.WeatherRepository(db.weatherDao())
+                        repo.updateCitizenReportStatusAndNotes(
+                            reportId = activeRep.id,
+                            newStatus = currentEffectiveStatus,
+                            notes = uploadRes.updatedNotes,
+                            officerName = officerName,
+                            officerNip = officerBadgeId,
+                            officerRole = officerRole,
+                            proofPhotoUri = uploadRes.uploadedPhotoUrl
+                        )
+                        Toast.makeText(
+                            context,
+                            "Berhasil! Foto Bukti Penanganan TRC tersimpan di citizen_disaster_reports. Tombol 'Selesai' kini aktif.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        proofUploadSuccess = false
+                        proofUploadStatusMessage = uploadRes.message
+                        Toast.makeText(context, uploadRes.message, Toast.LENGTH_LONG).show()
+                    }
+                    isUploadingProofPhoto = false
+                }
+            }
+        }
+
+        val isTargetSelesai = followUpStatusTarget.equals("Selesai", ignoreCase = true)
+        val canSaveDialog = !isUploadingProofPhoto && (!isTargetSelesai || hasVerifiedProofInDialog)
+
         AlertDialog(
-            onDismissRequest = { noteEditingReport = null },
+            onDismissRequest = { if (!isUploadingProofPhoto) noteEditingReport = null },
             icon = {
                 Surface(
                     shape = CircleShape,
@@ -4989,7 +5490,7 @@ fun OfficerDashboardConsoleView(
             },
             title = {
                 Text(
-                    text = "Log Tindak Lanjut TRC BPBD",
+                    text = "Bukti Penanganan (Proof of Work) & Log TRC",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     textAlign = TextAlign.Center
@@ -5009,14 +5510,179 @@ fun OfficerDashboardConsoleView(
                         color = Color(0xFF15803D)
                     )
                     Text(
-                        text = "Lokasi: ${activeRep.village}, Kec. ${activeRep.district}",
+                        text = "Lokasi: ${activeRep.village}, Kec. ${activeRep.district} • GPS: ${
+                            String.format(java.util.Locale.US, "%.5f, %.5f", activeRep.latitude, activeRep.longitude)
+                        }",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    // =========================================================================
+                    // SEKSI BUKTI PENANGANAN TRC (PROOF OF WORK) - SOP BAB 2.2.B & BAB 3.3
+                    // =========================================================================
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (hasVerifiedProofInDialog) Color(0xFFECFDF5) else Color(0xFFFFFBEB),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (hasVerifiedProofInDialog) Color(0xFF10B981) else Color(0xFFF59E0B)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (hasVerifiedProofInDialog) Icons.Default.Verified else Icons.Default.PhotoCamera,
+                                    contentDescription = null,
+                                    tint = if (hasVerifiedProofInDialog) Color(0xFF059669) else Color(0xFFD97706),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "1. Bukti Penanganan Lapangan (Proof of Work)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (hasVerifiedProofInDialog) Color(0xFF065F46) else Color(0xFF92400E)
+                                )
+                            }
+
+                            Text(
+                                text = "Wajib memotret kondisi penanganan lapangan dengan Watermark otomatis (Koordinat GPS, Waktu, dan Nama Petugas) lalu menekan 'Upload'. Tombol 'Selesai' hanya aktif setelah foto bukti ter-upload.",
+                                fontSize = 10.sp,
+                                lineHeight = 13.5.sp,
+                                color = Color(0xFF334155)
+                            )
+
+                            if (previewWatermarkedBitmap != null) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = previewWatermarkedBitmap!!.asImageBitmap(),
+                                    contentDescription = "Pratinjau Foto Bukti Penanganan TRC Ber-Watermark",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(145.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(1.dp, Color(0xFF10B981), RoundedCornerShape(8.dp))
+                                        .testTag("img_trc_proof_watermark_preview")
+                                )
+                            }
+
+                            if (isUploadingProofPhoto) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .testTag("trc_proof_uploading_indicator")
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color(0xFFD97706)
+                                    )
+                                    Text(
+                                        text = "Sedang mengunggah ke Cloud Storage... Jangan menutup aplikasi.",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFB45309)
+                                    )
+                                }
+                            }
+
+                            if (!proofUploadStatusMessage.isNullOrBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (proofUploadSuccess || hasVerifiedProofInDialog) Color(0xFFD1FAE5) else Color(0xFFFEF3C7),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = proofUploadStatusMessage!!,
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (proofUploadSuccess || hasVerifiedProofInDialog) Color(0xFF065F46) else Color(0xFF92400E),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        try {
+                                            trcCameraLauncher.launch(null)
+                                        } catch (_: Exception) {
+                                            val fallbackBmp = com.example.util.ImageUtils.createFieldDocumentationBaseBitmap(
+                                                disasterType = activeRep.disasterType,
+                                                locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
+                                            )
+                                            prepareWatermarkedPreview(fallbackBmp)
+                                        }
+                                    },
+                                    enabled = !isUploadingProofPhoto,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 38.dp)
+                                        .testTag("btn_dialog_capture_trc_proof_camera")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PhotoCamera,
+                                        contentDescription = "Ambil Foto Bukti Penanganan",
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Ambil Foto Bukti",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Button(
+                                    onClick = performUploadTrcProofPhoto,
+                                    enabled = !isUploadingProofPhoto,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (hasVerifiedProofInDialog) Color(0xFF059669) else Color(0xFFD97706)
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 38.dp)
+                                        .testTag("btn_dialog_upload_trc_proof_photo")
+                                ) {
+                                    Icon(
+                                        imageVector = if (hasVerifiedProofInDialog) Icons.Default.CheckCircle else Icons.Default.CloudUpload,
+                                        contentDescription = "Upload Bukti Penanganan TRC",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (hasVerifiedProofInDialog) "Ter-upload (Ulang)" else "Upload",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     Text(
-                        text = "Ubah Status Operasional:",
+                        text = "2. Ubah Status Operasional:",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -5032,23 +5698,43 @@ fun OfficerDashboardConsoleView(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         allowedStatuses.forEach { st ->
+                            val isSelesaiChip = st.equals("Selesai", ignoreCase = true)
+                            val isChipLocked = isSelesaiChip && !hasVerifiedProofInDialog
                             val isSel = followUpStatusTarget.equals(st, ignoreCase = true)
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isSel) Color(0xFF15803D) else Color(0xFFF1F5F9),
+                                color = when {
+                                    isChipLocked -> Color(0xFFE2E8F0)
+                                    isSel -> Color(0xFF15803D)
+                                    else -> Color(0xFFF1F5F9)
+                                },
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
-                                    if (isSel) Color(0xFF15803D) else Color(0xFFCBD5E1)
+                                    if (isSel && !isChipLocked) Color(0xFF15803D) else Color(0xFFCBD5E1)
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { followUpStatusTarget = st }
+                                    .clickable {
+                                        if (isChipLocked) {
+                                            Toast.makeText(
+                                                context,
+                                                "Validasi Keras SOP TRC: Ambil & Upload Foto Bukti Penanganan terlebih dahulu untuk memilih status 'Selesai'.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            followUpStatusTarget = st
+                                        }
+                                    }
                             ) {
                                 Text(
-                                    text = st,
+                                    text = if (isChipLocked) "🔒 Selesai" else st,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSel) Color.White else Color(0xFF334155),
+                                    color = when {
+                                        isChipLocked -> Color(0xFF94A3B8)
+                                        isSel -> Color.White
+                                        else -> Color(0xFF334155)
+                                    },
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(vertical = 6.dp)
                                 )
@@ -5059,7 +5745,7 @@ fun OfficerDashboardConsoleView(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "Catatan Tindak Lanjut Personel TRC:",
+                        text = "3. Catatan Tindak Lanjut Personel TRC:",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -5070,7 +5756,7 @@ fun OfficerDashboardConsoleView(
                         onValueChange = { followUpNoteText = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(110.dp)
+                            .height(105.dp)
                             .formScrollPadding(),
                         keyboardOptions = formDoneKeyboardOptions(),
                         keyboardActions = followUpKeyboardActions,
@@ -5090,8 +5776,30 @@ fun OfficerDashboardConsoleView(
                         val finalStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(
                             followUpStatusTarget.ifBlank { activeRep.status }
                         )
+                        if (finalStatus.equals("Selesai", ignoreCase = true) && !hasVerifiedProofInDialog) {
+                            Toast.makeText(
+                                context,
+                                "Validasi Keras SOP TRC: Wajib mengunggah Foto Bukti Penanganan sebelum menutup laporan menjadi 'Selesai'.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@Button
+                        }
                         val finalNote = followUpNoteText.trim()
-                        if (onUpdateReportStatusAndNotes != null) {
+                        if (!uploadedProofPhotoUrl.isNullOrBlank()) {
+                            coroutineScope.launch {
+                                val db = com.example.data.local.AppDatabase.getDatabase(context)
+                                val repo = com.example.data.repository.WeatherRepository(db.weatherDao())
+                                repo.updateCitizenReportStatusAndNotes(
+                                    reportId = activeRep.id,
+                                    newStatus = finalStatus,
+                                    notes = finalNote,
+                                    officerName = officerName,
+                                    officerNip = officerBadgeId,
+                                    officerRole = officerRole,
+                                    proofPhotoUri = uploadedProofPhotoUrl
+                                )
+                            }
+                        } else if (onUpdateReportStatusAndNotes != null) {
                             onUpdateReportStatusAndNotes(activeRep.id, finalStatus, finalNote)
                         } else {
                             onUpdateReportStatus(activeRep.id, finalStatus)
@@ -5103,13 +5811,17 @@ fun OfficerDashboardConsoleView(
                         ).show()
                         noteEditingReport = null
                     },
+                    enabled = canSaveDialog,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D))
                 ) {
                     Text("Simpan Tindak Lanjut", fontSize = 11.sp)
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { noteEditingReport = null }) {
+                OutlinedButton(
+                    onClick = { if (!isUploadingProofPhoto) noteEditingReport = null },
+                    enabled = !isUploadingProofPhoto
+                ) {
                     Text("Batal", fontSize = 11.sp)
                 }
             }

@@ -240,6 +240,15 @@ fun configureAppCheck(context: Context, intent: Intent?) {
 class MainActivity : FragmentActivity() {
     private val notificationIntentFlow = kotlinx.coroutines.flow.MutableStateFlow<Intent?>(null)
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.example.util.DisplayScaleLockHelper.wrapContext(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        com.example.util.DisplayScaleLockHelper.sanitizeConfiguration(this, newConfig)
+        super.onConfigurationChanged(newConfig)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -310,13 +319,7 @@ class MainActivity : FragmentActivity() {
             val aiViewModel: AiWeatherViewModel = viewModel()
             val uiState by weatherViewModel.uiState.collectAsStateWithLifecycle()
             val isDark = uiState.isDarkMode ?: false
-            val currentDensity = androidx.compose.ui.platform.LocalDensity.current
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
-                    density = currentDensity.density,
-                    fontScale = 1.0f
-                )
-            ) {
+            com.example.util.ProvideStandardDisplayDensity {
                 MyApplicationTheme(darkTheme = isDark) {
                     WeatherAppScreen(
                         viewModel = weatherViewModel,
@@ -814,8 +817,8 @@ fun WeatherAppScreen(
                                                 }
                                             }
 
-                                            // Feature: Prakiraan Cuaca 3 Hari (Mukomuko)
-                                            item {
+                                            // Feature: Prakiraan Cuaca 3 Hari (Mukomuko) & Matahari/Atmosfer (sejajar penuh di tablet, bertumpuk normal di HP)
+                                            item(span = { GridItemSpan(if (maxLineSpan <= 2) 1 else (maxLineSpan + 1) / 2) }) {
                                                 ThreeDayForecastCard(
                                                     district = currentDistrict,
                                                     dailyList = report.daily,
@@ -824,15 +827,15 @@ fun WeatherAppScreen(
                                             }
 
                                             // Sun, UV Index & Atmospheric Metrics Card
-                                            item {
+                                            item(span = { GridItemSpan(if (maxLineSpan <= 2) 1 else maxLineSpan - ((maxLineSpan + 1) / 2)) }) {
                                                 SunAndAtmosphereCard(
                                                     daily = report.daily.firstOrNull(),
                                                     current = report.current
                                                 )
                                             }
 
-                                            // 24-Hour Forecast Timeline
-                                            item {
+                                            // 24-Hour Forecast Timeline (penuh selebar layar agar tidak meninggalkan ruang kosong di tablet; tetap 1 kolom di HP)
+                                            item(span = { GridItemSpan(maxLineSpan) }) {
                                                 HourlyForecastCard(hourlyList = report.hourly)
                                             }
 
@@ -847,8 +850,8 @@ fun WeatherAppScreen(
                                                 )
                                             }
 
-                                            // Data Visualization: Weekly Rainfall Precipitation Bar Chart
-                                            item {
+                                            // Data Visualization: Weekly Rainfall Precipitation Bar Chart (penuh selebar layar di tablet; tetap 1 kolom di HP)
+                                            item(span = { GridItemSpan(maxLineSpan) }) {
                                                 WeeklyRainfallBarChartCard(
                                                     currentDistrict = currentDistrict,
                                                     dailyList = report.daily
@@ -863,8 +866,8 @@ fun WeatherAppScreen(
                                                 )
                                             }
 
-                                            // Marine Pesisir Conditions Card
-                                            item {
+                                            // Marine Pesisir Conditions Card & Pasang Surut (sejajar penuh di tablet, bertumpuk normal di HP)
+                                            item(span = { GridItemSpan(if (maxLineSpan <= 2) 1 else (maxLineSpan + 1) / 2) }) {
                                                 MarinePesisirCard(
                                                     district = currentDistrict,
                                                     marine = report.marine
@@ -872,7 +875,7 @@ fun WeatherAppScreen(
                                             }
 
                                             // Info Pasang Surut & Pasang Naik Dinamis Samudra Hindia Mukomuko
-                                            item {
+                                            item(span = { GridItemSpan(if (maxLineSpan <= 2) 1 else maxLineSpan - ((maxLineSpan + 1) / 2)) }) {
                                                 TidalInformationCard(district = currentDistrict)
                                             }
                                         }

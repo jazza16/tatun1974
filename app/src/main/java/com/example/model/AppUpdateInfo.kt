@@ -27,20 +27,32 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.3.3",
-    releaseDate = "30 November 2026",
+    version = "1.3.4",
+    releaseDate = "1 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Literasi Hukum UU 24/2007 & Perka BNPB, Keselarasan Lintas Modul",
+    releaseName = "SOP Resmi 5 Bab, Bukti Penanganan TRC, Pemulihan Permanen Direktori ASN & Standarisasi Tampilan",
     highlights = listOf(
-        "Perbendaharaan Aturan & Literasi Penanggulangan Bencana (UU No. 24 Tahun 2007, PP No. 21 Tahun 2008 & 13 Peraturan Kepala BNPB): Pemetaan lengkap 12 gugus pasal UU 24/2007 dan 13 Perka BNPB ke seluruh 13 Tab Utama dan 8 Modul Operasional aplikasi, dilengkapi pencarian cepat, tombol lompat tab terkait, serta ekspor PDF resmi.",
-        "Integrasi Landasan Hukum pada Kartu Keselarasan Setiap Tab & Modul Ruang Kerja: Kartu keselarasan KRB, RPB & RTRW di seluruh 13 Tab serta header modul Ruang Kerja (Konsol, ICS, TRC, Logistik, DaLA, Relawan, Sirene) dan Panduan Evakuasi kini menyematkan rujukan UU 24/2007 & Perka BNPB secara ringkas dan interaktif.",
-        "Penyempurnaan Tata Letak Surat Perintah Tugas (SPT) Kalaksa & Bingkai Gemini Spin Ruang Perang: Penjagaan posisi blok tugas dan tanda tangan pimpinan agar tetap menyatu rapi dalam satu halaman cetak A4, serta bingkai gradasi Gemini Spin pada Command Center Ruang Perang."
+        "Pemulihan & Penyimpanan Permanen Direktori Akun ASN (Lokal & Cloud Firestore): Perbaikan tuntas pemulihan daftar 34 ASN resmi BPBD Kabupaten Mukomuko dengan penghapusan otomatis tombstone (isDeleted: false) di Cloud Firestore, panel Arsip ASN Terhapus (Pulihkan Semua / Pulihkan & Edit per personil), serta tombol Simpan Permanen & Sinkronkan Daftar.",
+        "Bukti Penanganan Lapangan TRC (Proof of Work) Ber-Watermark & Validasi Keras 'Selesai': Kamera in-app dengan watermark otomatis (BPBD MUKOMUKO • BUKTI PENANGANAN TRC, Koordinat GPS, Waktu, dan Nama/NIP Petugas), sinkronisasi URL foto ke koleksi citizen_disaster_reports, serta penguncian status 'Selesai' hingga foto bukti penanganan terverifikasi.",
+        "Dokumen Resmi SOP Operasional & Troubleshooting 5 Bab (PDF) Tersinkron Teknis & Keynote: Dokumen Nomor SOP/001/PUSDALOPS-PB/BPBD-MMK/2026 di Sesi Admin, serta penguncian ukuran huruf/display standar (fontScale = 1.0f) agar tata letak kartu info dan antarmuka konsisten di seluruh ukuran layar perangkat."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.3.3",
+        releaseDate = "30 November 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Literasi Hukum UU 24/2007 & Perka BNPB, Keselarasan Lintas Modul",
+        highlights = listOf(
+            "Perbendaharaan Aturan & Literasi Penanggulangan Bencana (UU No. 24 Tahun 2007, PP No. 21 Tahun 2008 & 13 Peraturan Kepala BNPB): Pemetaan lengkap 12 gugus pasal UU 24/2007 dan 13 Perka BNPB ke seluruh 13 Tab Utama dan 8 Modul Operasional aplikasi, dilengkapi pencarian cepat, tombol lompat tab terkait, serta ekspor PDF resmi.",
+            "Integrasi Landasan Hukum pada Kartu Keselarasan Setiap Tab & Modul Ruang Kerja: Kartu keselarasan KRB, RPB & RTRW di seluruh 13 Tab serta header modul Ruang Kerja (Konsol, ICS, TRC, Logistik, DaLA, Relawan, Sirene) dan Panduan Evakuasi kini menyematkan rujukan UU 24/2007 & Perka BNPB secara ringkas dan interaktif.",
+            "Penyempurnaan Tata Letak Surat Perintah Tugas (SPT) Kalaksa & Bingkai Gemini Spin Ruang Perang: Penjagaan posisi blok tugas dan tanda tangan pimpinan agar tetap menyatu rapi dalam satu halaman cetak A4, serta bingkai gradasi Gemini Spin pada Command Center Ruang Perang."
+        )
+    ),
     VersionChangelog(
         version = "1.3.2",
         releaseDate = "29 November 2026",
@@ -223,8 +235,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.3.3",
-    val latestVersion: String = "1.3.3",
+    val currentVersion: String = "1.3.4",
+    val latestVersion: String = "1.3.4",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -236,9 +248,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.3.3",
+    val lastCheckedVersion: String = "1.3.4",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.3 \"Literasi Hukum UU 24/2007 & Perka BNPB, Keselarasan Lintas Modul\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.4 \"SOP Resmi 5 Bab, Bukti Penanganan TRC, Pemulihan Permanen Direktori ASN & Standarisasi Tampilan\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.6f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

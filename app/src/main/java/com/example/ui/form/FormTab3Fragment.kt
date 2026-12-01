@@ -59,18 +59,20 @@ class FormTab3Fragment : Fragment() {
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
-                    FormTab3Content(
-                        sharedViewModel = sharedViewModel,
-                        onTambahLogClick = { waktuInput, fromInput, toInput, subjekInput ->
-                            tambahLogBaru(
-                                waktuInput = waktuInput,
-                                fromInput = fromInput,
-                                toInput = toInput,
-                                subjekInput = subjekInput
-                            )
-                        }
-                    )
+                com.example.util.ProvideStandardDisplayDensity {
+                    MaterialTheme {
+                        FormTab3Content(
+                            sharedViewModel = sharedViewModel,
+                            onTambahLogClick = { waktuInput, fromInput, toInput, subjekInput ->
+                                tambahLogBaru(
+                                    waktuInput = waktuInput,
+                                    fromInput = fromInput,
+                                    toInput = toInput,
+                                    subjekInput = subjekInput
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }

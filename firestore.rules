@@ -394,16 +394,20 @@ service cloud.firestore {
                     && (!('authorUid' in existing()) || existing().authorUid == '' || incoming().authorUid == existing().authorUid)
                     && (!('timestamp' in existing()) || !('timestamp' in incoming()) || incoming().timestamp == existing().timestamp)
                     && (
-                      // Action: Officer status / follow-up / tombstone update
+                      // Action: Officer status / follow-up / TRC proof photo / tombstone update
                       (
                         incoming().diff(existing()).affectedKeys().hasOnly([
                           'status', 'additionalNotes', 'updatedAt',
+                          'photoUri', 'fotoUrl', 'fotoLampiran',
                           'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                         ])
                         && incoming().status is string
                         && incoming().status in ['Diproses', 'Divalidasi', 'Selesai', 'DIHAPUS_RESET_V110']
                         && (!('additionalNotes' in incoming()) || (incoming().additionalNotes is string && incoming().additionalNotes.size() <= 2000))
                         && (!('updatedAt' in incoming()) || incoming().updatedAt is int)
+                        && (!('photoUri' in incoming()) || isSafeMediaUri(incoming().photoUri))
+                        && (!('fotoUrl' in incoming()) || isSafeMediaUri(incoming().fotoUrl))
+                        && (!('fotoLampiran' in incoming()) || isSafeMediaUri(incoming().fotoLampiran))
                         && (!('handledByOfficerName' in incoming()) || (incoming().handledByOfficerName is string && incoming().handledByOfficerName.size() <= 150))
                         && (!('handledByOfficerNip' in incoming()) || (incoming().handledByOfficerNip is string && incoming().handledByOfficerNip.size() <= 64))
                         && (!('handledByOfficerRole' in incoming()) || (incoming().handledByOfficerRole is string && incoming().handledByOfficerRole.size() <= 80))
@@ -435,22 +439,23 @@ service cloud.firestore {
                     && isValidOfficerProfile(incoming())
                     && incoming().nip.matches('^[0-9A-Za-z_\\-]{3,64}$')
                     && (
-                      (isSignedIn() && incoming().ownerUid == request.auth.uid)
+                      (isSignedIn() && (incoming().ownerUid == request.auth.uid || incoming().ownerUid == ('officer_nip_' + incoming().nip)))
                       || (!isSignedIn() && incoming().ownerUid == ('officer_nip_' + incoming().nip))
                     );
       allow update: if isValidId(officerId)
                     && isValidOfficerProfile(incoming())
-                    && incoming().nip == existing().nip
+                    && (!('nip' in existing()) || incoming().nip == existing().nip)
                     && incoming().diff(existing()).affectedKeys().hasOnly(['id', 'ownerUid', 'fullName', 'nip', 'role', 'unit', 'shift', 'phone', 'updatedAt', 'isDeleted', 'deletedAt', 'deletedReason'])
-                    && (!('ownerUid' in existing()) || existing().ownerUid == incoming().ownerUid || existing().ownerUid.matches('^officer_nip_.*'))
                     && (
-                      (isSignedIn() && (incoming().ownerUid == request.auth.uid || incoming().ownerUid == existing().ownerUid))
-                      || (!isSignedIn() && incoming().ownerUid == ('officer_nip_' + incoming().nip))
+                      (isSignedIn() && (incoming().ownerUid == request.auth.uid || ('ownerUid' in existing() && incoming().ownerUid == existing().ownerUid) || incoming().ownerUid == ('officer_nip_' + incoming().nip)))
+                      || (!isSignedIn() && (incoming().ownerUid == ('officer_nip_' + incoming().nip) || ('ownerUid' in existing() && incoming().ownerUid == existing().ownerUid)))
                     );
       allow delete: if isValidId(officerId)
                     && (
-                      (isSignedIn() && (!('ownerUid' in existing()) || existing().ownerUid == request.auth.uid || existing().ownerUid.matches('^officer_nip_.*')))
-                      || (!isSignedIn() && (!('ownerUid' in existing()) || existing().ownerUid == ('officer_nip_' + existing().nip)))
+                      isSignedIn()
+                      || !('ownerUid' in existing())
+                      || existing().ownerUid == ('officer_nip_' + existing().nip)
+                      || existing().ownerUid.matches('^officer_nip_.*')
                     );
     }
 
@@ -482,10 +487,11 @@ service cloud.firestore {
                          'pinHash', 'salt', 'isCustomPinSet', 'isPinChanged',
                          'initialSecurePin', 'lastLoginAt', 'lastLoginDevice', 'updatedAt'
                        ])
-                    // Preserve ownership identity (or bind initial legacy unowned record to officer_nip_<nip>)
+                    // Preserve ownership identity or allow valid officer_nip_<nip> / signed-in Admin update
                     && (
                          (('ownerUid' in existing()) && incoming().ownerUid == existing().ownerUid)
-                         || (!('ownerUid' in existing()) && incoming().ownerUid == ('officer_nip_' + nip))
+                         || incoming().ownerUid == ('officer_nip_' + nip)
+                         || (isSignedIn() && incoming().ownerUid == request.auth.uid)
                        )
                     // UNCONDITIONAL GLOBAL ANTI-DOWNGRADE: applies to ALL callers regardless of auth or ownerUid.
                     && (

@@ -101,6 +101,28 @@ interface WeatherDao {
         isSynced: Boolean = false
     )
 
+    @Query(
+        "UPDATE citizen_disaster_reports SET status = :newStatus, additionalNotes = :newNotes, " +
+            "photoUri = CASE WHEN :newPhotoUri != '' THEN :newPhotoUri ELSE photoUri END, " +
+            "updatedAt = :updatedAt, " +
+            "handledByOfficerName = CASE WHEN :officerName != '' THEN :officerName ELSE handledByOfficerName END, " +
+            "handledByOfficerNip = CASE WHEN :officerNip != '' THEN :officerNip ELSE handledByOfficerNip END, " +
+            "handledByOfficerRole = CASE WHEN :officerRole != '' THEN :officerRole ELSE handledByOfficerRole END, " +
+            "isSyncedToCloud = :isSynced " +
+            "WHERE id = :reportId"
+    )
+    suspend fun updateCitizenReportStatusNotesAndPhoto(
+        reportId: String,
+        newStatus: String,
+        newNotes: String,
+        newPhotoUri: String,
+        updatedAt: Long = System.currentTimeMillis(),
+        officerName: String = "",
+        officerNip: String = "",
+        officerRole: String = "",
+        isSynced: Boolean = false
+    )
+
     @Query("UPDATE citizen_disaster_reports SET isSyncedToCloud = :synced WHERE id = :reportId")
     suspend fun updateCitizenReportSyncState(reportId: String, synced: Boolean)
 
