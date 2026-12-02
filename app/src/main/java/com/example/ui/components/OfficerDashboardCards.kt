@@ -1130,11 +1130,18 @@ internal fun OfficerIncidentReportCard(
                             ).show()
                             return@Button
                         }
+                        com.example.data.repository.VolunteerRepository.getInstance(context)
                         val trcRepo = com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
                         val roster = trcRepo.loadAllAsnTrcRoster()
-                        val defaultTeam = roster.filter {
-                            it.authorityGroup == "Pimpinan" || it.authorityGroup == "Kaji Cepat" || it.authorityGroup == "TRC Lapangan"
-                        }.take(4).ifEmpty { roster.take(4) }
+                        val volunteers = com.example.util.PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
+                        val deployment = com.example.util.PersonnelAutoSyncResolver.recommendSptDeployment(
+                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                            disasterType = report.disasterType,
+                            district = report.district,
+                            notes = "${report.incidentLocation} ${report.village} ${report.additionalNotes}",
+                            allAsnRoster = roster,
+                            volunteers = volunteers
+                        )
                         val (kalaksaName, kalaksaNip) = com.example.util.TrcAssignmentPdfGenerator.resolveKalaksaIdentity(context)
                         val todayStr = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date())
                         val nowWib = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date()) + " WIB"
@@ -1154,11 +1161,13 @@ internal fun OfficerIncidentReportCard(
                             endDate = "$todayStr (s.d. selesai)",
                             missionSummary = "Tindak Lanjut & Verifikasi Laporan Warga #${report.id.takeLast(7)} (Pelapor: ${report.reporterName.ifBlank { "Warga" }}) di Desa ${report.village}, Kec. ${report.district}. ${report.additionalNotes}",
                             alertLevel = report.status,
-                            assignedPersonnel = defaultTeam,
+                            assignedPersonnel = deployment.assignedPersonnel,
                             kalaksaName = kalaksaName,
                             kalaksaNip = kalaksaNip,
                             issuedAtWib = nowWib,
-                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                            assignedVolunteers = deployment.assignedVolunteers,
+                            assignmentBasisSummary = deployment.basisSummary
                         )
                         trcRepo.issueAssignmentOrderAuthorized(officerRole, order)
                         com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(

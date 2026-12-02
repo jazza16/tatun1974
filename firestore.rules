@@ -450,7 +450,10 @@ service cloud.firestore {
                     && incoming().diff(existing()).affectedKeys().hasOnly(['id', 'ownerUid', 'fullName', 'nip', 'role', 'unit', 'shift', 'phone', 'updatedAt', 'isDeleted', 'deletedAt', 'deletedReason'])
                     && (
                       (isSignedIn() && (incoming().ownerUid == request.auth.uid || ('ownerUid' in existing() && incoming().ownerUid == existing().ownerUid) || incoming().ownerUid == ('officer_nip_' + incoming().nip)))
-                      || (!isSignedIn() && (incoming().ownerUid == ('officer_nip_' + incoming().nip) || ('ownerUid' in existing() && incoming().ownerUid == existing().ownerUid)))
+                      || (!isSignedIn() && (
+                           ('ownerUid' in existing() && incoming().ownerUid == existing().ownerUid)
+                           || ((!('ownerUid' in existing()) || existing().ownerUid == '' || existing().ownerUid == ('officer_nip_' + incoming().nip)) && incoming().ownerUid == ('officer_nip_' + incoming().nip))
+                         ))
                     );
       allow delete: if isValidId(officerId)
                     && (
@@ -938,6 +941,347 @@ service cloud.firestore {
                             )
                        );
       allow delete: if isSignedIn() && isValidId(commandId) && isAuthorizedIcEditorRole(existing().updatedByRole);
+    }
+
+    // 16. Kesekretariatan (E-Office) - Incoming Mail & Outgoing Mail Digital Archive
+    // RBAC:
+    // - Manajer / Sekretaris / Kalak (canIssueDisposition): view, create, give Disposisi (Baru -> Didisposisi), mark Selesai.
+    // - Koord. Administrasi / Operator: view, create, mark Selesai after disposition executed; CANNOT issue Disposisi, CANNOT delete.
+    function isEOfficeOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i)^(warga|tamu|masyarakat|relawan).*');
+    }
+
+    function isEOfficeDisposisiAuthorityRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*koord.*')
+          && !role.matches('(?i).*operator.*')
+          && (
+               role.matches('(?i).*manajer.*')
+               || role.matches('(?i).*sekretaris.*')
+               || role.matches('(?i).*kalak.*')
+               || role.matches('(?i).*kepala pelaksana.*')
+               || role.matches('(?i).*admin.*')
+               || role.matches('(?i).*pengawas.*')
+               || role.matches('(?i).*supervisor.*')
+               || role.matches('(?i).*kabid.*')
+               || role.matches('(?i).*kepala pusdalops.*')
+             );
+    }
+
+    function isValidEOfficeIncomingMail(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+          && data.nomor_surat is string && data.nomor_surat.size() >= 1 && data.nomor_surat.size() <= 120
+          && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
+          && data.pengirim_tujuan is string && data.pengirim_tujuan.size() >= 1 && data.pengirim_tujuan.size() <= 200
+          && data.perihal is string && data.perihal.size() >= 1 && data.perihal.size() <= 500
+          && data.file_url is string && isSafeMediaUri(data.file_url)
+          && data.status is string && data.status in ['Baru', 'Didisposisi', 'Selesai']
+          && data.created_at is timestamp && data.created_at <= request.time
+          && data.created_by is string && data.created_by.size() >= 1 && data.created_by.size() <= 150
+          && data.created_by_role is string && isEOfficeOfficerRole(data.created_by_role)
+          && (!('created_by_nip' in data) || (data.created_by_nip is string && data.created_by_nip.size() <= 64))
+          && (!('file_name' in data) || (data.file_name is string && data.file_name.size() <= 200))
+          && (!('file_mime_type' in data) || (data.file_mime_type is string && data.file_mime_type.size() <= 100))
+          && (!('updated_at' in data) || data.updated_at is int)
+          && (!('updated_by_role' in data) || isEOfficeOfficerRole(data.updated_by_role))
+          && (!('disposisi_penerima_nama' in data) || (data.disposisi_penerima_nama is string && data.disposisi_penerima_nama.size() <= 150))
+          && (!('disposisi_penerima_nip' in data) || (data.disposisi_penerima_nip is string && data.disposisi_penerima_nip.size() <= 64))
+          && (!('disposisi_penerima_role' in data) || (data.disposisi_penerima_role is string && data.disposisi_penerima_role.size() <= 80))
+          && (!('disposisi_instruksi' in data) || (data.disposisi_instruksi is string && data.disposisi_instruksi.size() <= 2000))
+          && (!('disposisi_by' in data) || (data.disposisi_by is string && data.disposisi_by.size() <= 150))
+          && (!('disposisi_by_nip' in data) || (data.disposisi_by_nip is string && data.disposisi_by_nip.size() <= 64))
+          && (!('disposisi_by_role' in data) || (data.disposisi_by_role is string && data.disposisi_by_role.size() <= 80))
+          && (!('disposisi_at' in data) || data.disposisi_at is int)
+          && (!('selesai_by' in data) || (data.selesai_by is string && data.selesai_by.size() <= 150))
+          && (!('selesai_by_nip' in data) || (data.selesai_by_nip is string && data.selesai_by_nip.size() <= 64))
+          && (!('selesai_by_role' in data) || (data.selesai_by_role is string && data.selesai_by_role.size() <= 80))
+          && (!('selesai_catatan' in data) || (data.selesai_catatan is string && data.selesai_catatan.size() <= 1000))
+          && (!('selesai_at' in data) || data.selesai_at is int);
+    }
+
+    function isValidEOfficeOutgoingMail(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+          && data.nomor_surat is string && data.nomor_surat.size() >= 1 && data.nomor_surat.size() <= 120
+          && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
+          && data.pengirim_tujuan is string && data.pengirim_tujuan.size() >= 1 && data.pengirim_tujuan.size() <= 200
+          && data.perihal is string && data.perihal.size() >= 1 && data.perihal.size() <= 500
+          && data.file_url is string && isSafeMediaUri(data.file_url)
+          && data.status is string && data.status in ['Baru', 'Selesai']
+          && data.created_at is timestamp && data.created_at <= request.time
+          && data.created_by is string && data.created_by.size() >= 1 && data.created_by.size() <= 150
+          && data.created_by_role is string && isEOfficeOfficerRole(data.created_by_role)
+          && (!('created_by_nip' in data) || (data.created_by_nip is string && data.created_by_nip.size() <= 64))
+          && (!('file_name' in data) || (data.file_name is string && data.file_name.size() <= 200))
+          && (!('file_mime_type' in data) || (data.file_mime_type is string && data.file_mime_type.size() <= 100))
+          && (!('is_auto_number' in data) || data.is_auto_number is bool)
+          && (!('updated_at' in data) || data.updated_at is int)
+          && (!('updated_by_role' in data) || isEOfficeOfficerRole(data.updated_by_role))
+          && (!('selesai_by' in data) || (data.selesai_by is string && data.selesai_by.size() <= 150))
+          && (!('selesai_by_nip' in data) || (data.selesai_by_nip is string && data.selesai_by_nip.size() <= 64))
+          && (!('selesai_by_role' in data) || (data.selesai_by_role is string && data.selesai_by_role.size() <= 80))
+          && (!('selesai_catatan' in data) || (data.selesai_catatan is string && data.selesai_catatan.size() <= 1000))
+          && (!('selesai_at' in data) || data.selesai_at is int)
+          && (!('tte_doc_id' in data) || (data.tte_doc_id is string && data.tte_doc_id.size() <= 128))
+          && (!('tte_verify_url' in data) || (data.tte_verify_url is string && data.tte_verify_url.size() <= 300))
+          && (!('tte_status' in data) || (data.tte_status is string && data.tte_status in ['NONE', 'PENDING', 'APPROVED', 'REJECTED']))
+          && (!('tte_request_id' in data) || (data.tte_request_id is string && data.tte_request_id.size() <= 128))
+          && (!('tte_target_signatory' in data) || (data.tte_target_signatory is string && data.tte_target_signatory.size() <= 64))
+          && (!('tte_target_signatory_name' in data) || (data.tte_target_signatory_name is string && data.tte_target_signatory_name.size() <= 150))
+          && (!('tte_rejection_reason' in data) || (data.tte_rejection_reason is string && data.tte_rejection_reason.size() <= 500));
+    }
+
+    match /incoming_mails/{mailId} {
+      allow read: if true;
+      allow create: if isValidId(mailId)
+                    && incoming().id == mailId
+                    && incoming().status == 'Baru'
+                    && incoming().keys().hasAll([
+                         'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
+                         'file_url', 'status', 'created_at', 'created_by', 'created_by_role'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
+                         'file_url', 'file_name', 'file_mime_type', 'status',
+                         'created_at', 'created_by', 'created_by_nip', 'created_by_role',
+                         'updated_at', 'updated_by_role'
+                       ])
+                    && isValidEOfficeIncomingMail(incoming());
+      allow update: if isValidId(mailId)
+                    && incoming().id == mailId
+                    && incoming().id == existing().id
+                    && incoming().created_at == existing().created_at
+                    && incoming().created_by == existing().created_by
+                    && incoming().created_by_role == existing().created_by_role
+                    && incoming().keys().hasOnly([
+                         'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
+                         'file_url', 'file_name', 'file_mime_type', 'status',
+                         'created_at', 'created_by', 'created_by_nip', 'created_by_role',
+                         'updated_at', 'updated_by_role',
+                         'disposisi_penerima_nama', 'disposisi_penerima_nip', 'disposisi_penerima_role',
+                         'disposisi_instruksi', 'disposisi_by', 'disposisi_by_nip', 'disposisi_by_role', 'disposisi_at',
+                         'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at'
+                       ])
+                    && isValidEOfficeIncomingMail(incoming())
+                    && (
+                         // Transition 1: Beri/Ubah Disposisi (ONLY Manajer / Sekretaris / Kalak)
+                         (
+                           incoming().status == 'Didisposisi'
+                           && isEOfficeDisposisiAuthorityRole(incoming().disposisi_by_role)
+                           && incoming().disposisi_penerima_nama is string && incoming().disposisi_penerima_nama.size() >= 1
+                           && incoming().disposisi_penerima_nip is string && incoming().disposisi_penerima_nip.size() >= 1
+                           && incoming().disposisi_instruksi is string && incoming().disposisi_instruksi.size() >= 1
+                         )
+                         // Transition 2: Tandai Selesai (Koord. Administrasi / Operator / Manajer) setelah didisposisi
+                         || (
+                           incoming().status == 'Selesai'
+                           && (existing().status == 'Didisposisi' || isEOfficeDisposisiAuthorityRole(incoming().selesai_by_role))
+                           && isEOfficeOfficerRole(incoming().selesai_by_role)
+                         )
+                       );
+      // Immutable official correspondence archive: Koord. Administrasi / Operator & callers cannot delete records
+      allow delete: if false;
+    }
+
+    match /outgoing_mails/{mailId} {
+      allow read: if true;
+      allow create: if isValidId(mailId)
+                    && incoming().id == mailId
+                    && incoming().keys().hasAll([
+                         'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
+                         'file_url', 'status', 'created_at', 'created_by', 'created_by_role'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
+                         'file_url', 'file_name', 'file_mime_type', 'is_auto_number', 'status',
+                         'created_at', 'created_by', 'created_by_nip', 'created_by_role',
+                         'updated_at', 'updated_by_role',
+                         'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at',
+                         'tte_doc_id', 'tte_verify_url',
+                         'tte_status', 'tte_request_id', 'tte_target_signatory',
+                         'tte_target_signatory_name', 'tte_rejection_reason'
+                       ])
+                    && isValidEOfficeOutgoingMail(incoming());
+      allow update: if isValidId(mailId)
+                    && incoming().id == mailId
+                    && incoming().id == existing().id
+                    && incoming().created_at == existing().created_at
+                    && incoming().created_by == existing().created_by
+                    && incoming().created_by_role == existing().created_by_role
+                    && incoming().keys().hasOnly([
+                         'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
+                         'file_url', 'file_name', 'file_mime_type', 'is_auto_number', 'status',
+                         'created_at', 'created_by', 'created_by_nip', 'created_by_role',
+                         'updated_at', 'updated_by_role',
+                         'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at',
+                         'tte_doc_id', 'tte_verify_url',
+                         'tte_status', 'tte_request_id', 'tte_target_signatory',
+                         'tte_target_signatory_name', 'tte_rejection_reason'
+                       ])
+                    && isValidEOfficeOutgoingMail(incoming())
+                    && (
+                         (
+                           incoming().status == 'Selesai'
+                           && isEOfficeOfficerRole(incoming().selesai_by_role)
+                         )
+                         || (
+                           incoming().status in ['Baru', 'Selesai']
+                           && ('tte_status' in incoming())
+                           && incoming().tte_status in ['PENDING', 'REJECTED', 'APPROVED']
+                           && isEOfficeOfficerRole(incoming().updated_by_role)
+                         )
+                       );
+      // Immutable official archive: Koord. Administrasi / Operator & callers cannot delete records
+      allow delete: if false;
+    }
+
+    // 17. Tanda Tangan Elektronik (TTE) berbasis QR Code (digital_signatures)
+    function isValidDigitalSignature(data) {
+      return data.doc_id is string && data.doc_id.size() >= 4 && data.doc_id.size() <= 128
+          && data.nama_pejabat is string && data.nama_pejabat.size() >= 1 && data.nama_pejabat.size() <= 150
+          && data.jabatan is string && data.jabatan.size() >= 1 && data.jabatan.size() <= 150
+          && data.tanggal_ttd is string && data.tanggal_ttd.size() >= 1 && data.tanggal_ttd.size() <= 64
+          && data.status is string && data.status in ['VALID', 'REVOKED']
+          && data.created_at is timestamp && data.created_at <= request.time
+          && (!('nip_pejabat' in data) || (data.nip_pejabat is string && data.nip_pejabat.size() <= 64))
+          && (!('nomor_surat' in data) || (data.nomor_surat is string && data.nomor_surat.size() <= 120))
+          && (!('jenis_dokumen' in data) || (data.jenis_dokumen is string && data.jenis_dokumen.size() <= 60))
+          && (!('perihal' in data) || (data.perihal is string && data.perihal.size() <= 500))
+          && (!('mail_id' in data) || (data.mail_id is string && data.mail_id.size() <= 128))
+          && (!('verify_url' in data) || (data.verify_url is string && data.verify_url.size() <= 300 && (data.verify_url == '' || data.verify_url.matches('^https://.*'))))
+          && (!('created_by' in data) || (data.created_by is string && data.created_by.size() <= 150))
+          && (!('created_by_role' in data) || isEOfficeOfficerRole(data.created_by_role));
+    }
+
+    match /digital_signatures/{docId} {
+      // Public QR scanner / deep link verification read allowed
+      allow read: if true;
+      allow create: if isValidId(docId)
+                    && incoming().doc_id == docId
+                    && incoming().status == 'VALID'
+                    && (!('created_by_role' in incoming()) || isEOfficeOfficerRole(incoming().created_by_role))
+                    && incoming().keys().hasAll([
+                         'doc_id', 'nama_pejabat', 'jabatan', 'tanggal_ttd', 'status', 'created_at'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'doc_id', 'nama_pejabat', 'jabatan', 'tanggal_ttd', 'status',
+                         'nip_pejabat', 'nomor_surat', 'jenis_dokumen', 'perihal',
+                         'mail_id', 'verify_url', 'created_by', 'created_by_role', 'created_at'
+                       ])
+                    && isValidDigitalSignature(incoming());
+      // Only leadership (Manajer / Sekretaris / Kalak) can revoke a VALID signature; core identity fields are immutable
+      allow update: if isValidId(docId)
+                    && incoming().doc_id == docId
+                    && incoming().doc_id == existing().doc_id
+                    && incoming().created_at == existing().created_at
+                    && incoming().nama_pejabat == existing().nama_pejabat
+                    && incoming().jabatan == existing().jabatan
+                    && incoming().tanggal_ttd == existing().tanggal_ttd
+                    && existing().status == 'VALID'
+                    && incoming().status == 'REVOKED'
+                    && isEOfficeDisposisiAuthorityRole(incoming().created_by_role)
+                    && incoming().keys().hasOnly([
+                         'doc_id', 'nama_pejabat', 'jabatan', 'tanggal_ttd', 'status',
+                         'nip_pejabat', 'nomor_surat', 'jenis_dokumen', 'perihal',
+                         'mail_id', 'verify_url', 'created_by', 'created_by_role', 'created_at'
+                       ])
+                    && isValidDigitalSignature(incoming());
+      allow delete: if false;
+    }
+
+    // 18. Alur Persetujuan Tanda Tangan Elektronik (TTE) QR Code (signature_requests)
+    // TTE tidak boleh otomatis menempel: Operator mengajukan PENDING ke target_signatory (Pejabat),
+    // lalu Pejabat menandatangani (APPROVED + 2FA + signed_pdf_url) atau menolak (REJECTED + reason).
+    function isValidSignatureRequest(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+          && data.doc_id is string && data.doc_id.size() >= 4 && data.doc_id.size() <= 128
+          && data.doc_title is string && data.doc_title.size() >= 1 && data.doc_title.size() <= 240
+          && data.pdf_url is string && data.pdf_url.matches('^https://.*') && data.pdf_url.size() <= 4000
+          && data.requested_by is string && data.requested_by.size() >= 1 && data.requested_by.size() <= 64
+          && data.target_signatory is string && data.target_signatory.size() >= 1 && data.target_signatory.size() <= 64
+          && data.status is string && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+          && data.timestamp is int
+          && data.created_at is timestamp && data.created_at <= request.time
+          && data.requested_by_role is string && isEOfficeOfficerRole(data.requested_by_role)
+          && data.target_signatory_role is string && isEOfficeDisposisiAuthorityRole(data.target_signatory_role)
+          && (!('mail_id' in data) || (data.mail_id is string && data.mail_id.size() <= 128))
+          && (!('mail_type' in data) || (data.mail_type is string && data.mail_type.size() <= 32))
+          && (!('nomor_surat' in data) || (data.nomor_surat is string && data.nomor_surat.size() <= 120))
+          && (!('perihal' in data) || (data.perihal is string && data.perihal.size() <= 500))
+          && (!('pengirim_tujuan' in data) || (data.pengirim_tujuan is string && data.pengirim_tujuan.size() <= 200))
+          && (!('tanggal' in data) || (data.tanggal is string && data.tanggal.size() <= 40))
+          && (!('requested_by_name' in data) || (data.requested_by_name is string && data.requested_by_name.size() <= 150))
+          && (!('target_signatory_name' in data) || (data.target_signatory_name is string && data.target_signatory_name.size() <= 150))
+          && (!('target_signatory_jabatan' in data) || (data.target_signatory_jabatan is string && data.target_signatory_jabatan.size() <= 150))
+          && (!('signed_pdf_url' in data) || (data.signed_pdf_url is string && isSafeMediaUri(data.signed_pdf_url)))
+          && (!('verify_url' in data) || (data.verify_url is string && data.verify_url.size() <= 300))
+          && (!('rejection_reason' in data) || (data.rejection_reason is string && data.rejection_reason.size() <= 500))
+          && (!('auth_factor' in data) || (data.auth_factor is string && data.auth_factor in ['', 'BIOMETRIC', 'PIN']))
+          && (!('approved_at' in data) || data.approved_at is int)
+          && (!('rejected_at' in data) || data.rejected_at is int);
+    }
+
+    match /signature_requests/{requestId} {
+      allow read: if true;
+      allow create: if isValidId(requestId)
+                    && incoming().id == requestId
+                    && incoming().status == 'PENDING'
+                    && incoming().keys().hasAll([
+                         'id', 'doc_id', 'doc_title', 'pdf_url', 'requested_by',
+                         'target_signatory', 'status', 'timestamp',
+                         'requested_by_role', 'target_signatory_role', 'created_at'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'id', 'doc_id', 'doc_title', 'pdf_url', 'requested_by',
+                         'target_signatory', 'status', 'timestamp',
+                         'mail_id', 'mail_type', 'nomor_surat', 'perihal', 'pengirim_tujuan', 'tanggal',
+                         'requested_by_name', 'requested_by_role',
+                         'target_signatory_name', 'target_signatory_jabatan', 'target_signatory_role',
+                         'signed_pdf_url', 'verify_url', 'rejection_reason', 'auth_factor',
+                         'approved_at', 'rejected_at', 'created_at'
+                       ])
+                    && isValidSignatureRequest(incoming());
+      allow update: if isValidId(requestId)
+                    && incoming().id == requestId
+                    && incoming().id == existing().id
+                    && incoming().doc_id == existing().doc_id
+                    && incoming().pdf_url == existing().pdf_url
+                    && incoming().requested_by == existing().requested_by
+                    && incoming().target_signatory == existing().target_signatory
+                    && incoming().created_at == existing().created_at
+                    && existing().status == 'PENDING'
+                    && incoming().keys().hasOnly([
+                         'id', 'doc_id', 'doc_title', 'pdf_url', 'requested_by',
+                         'target_signatory', 'status', 'timestamp',
+                         'mail_id', 'mail_type', 'nomor_surat', 'perihal', 'pengirim_tujuan', 'tanggal',
+                         'requested_by_name', 'requested_by_role',
+                         'target_signatory_name', 'target_signatory_jabatan', 'target_signatory_role',
+                         'signed_pdf_url', 'verify_url', 'rejection_reason', 'auth_factor',
+                         'approved_at', 'rejected_at', 'created_at'
+                       ])
+                    && isValidSignatureRequest(incoming())
+                    && (
+                         (
+                           incoming().status == 'APPROVED'
+                           && incoming().signed_pdf_url is string
+                           && incoming().signed_pdf_url.matches('^https://.*')
+                           && incoming().auth_factor in ['BIOMETRIC', 'PIN']
+                           && incoming().approved_at is int
+                           && incoming().approved_at > 0
+                         )
+                         || (
+                           incoming().status == 'REJECTED'
+                           && incoming().rejection_reason is string
+                           && incoming().rejection_reason.size() >= 3
+                           && incoming().rejected_at is int
+                           && incoming().rejected_at > 0
+                         )
+                       );
+      allow delete: if false;
     }
   }
 }

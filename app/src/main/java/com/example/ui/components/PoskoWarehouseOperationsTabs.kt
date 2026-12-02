@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warehouse
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -39,6 +41,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -53,9 +56,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,13 +78,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.OfficerAuthManager
+import com.example.data.local.VolunteerEntity
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.PoskoRefugeeUnit
 import com.example.data.repository.ReorderRecommendation
 import com.example.data.repository.TrcLogisticsFollowUpRequest
+import com.example.data.repository.TrcRapidAssessmentRepository
+import com.example.data.repository.VolunteerRepository
 import com.example.data.repository.WarehouseAnalyticsSummary
 import com.example.data.repository.WarehouseMovementRecord
 import com.example.data.repository.WarehouseStandards
+import com.example.util.LogisticsDistributionTeam
+import com.example.util.PersonnelAutoSyncResolver
+import com.example.util.TrcAssignmentPdfGenerator
 
 private val WmsCardBg = Color(0xFF1E293B)
 private val WmsSurfaceDark = Color(0xFF0F172A)
@@ -341,6 +354,96 @@ fun WarehouseMovementAndSupplyChainTab(
         else movementLedger.filter { it.movementType == selectedFilter }
     }
 
+    val volunteerRepo = remember(context) { VolunteerRepository.getInstance(context) }
+    val volunteers by volunteerRepo.allVolunteers.collectAsState(
+        initial = PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
+    )
+    LaunchedEffect(volunteers) {
+        if (volunteers.isNotEmpty()) {
+            PersonnelAutoSyncResolver.updateCachedVolunteers(volunteers)
+        }
+    }
+
+    val trcRepo = remember(context) { TrcRapidAssessmentRepository.getInstance(context) }
+    val asnRoster = remember(trcRepo) { trcRepo.loadAllAsnTrcRoster() }
+    val assignmentOrders by trcRepo.assignmentOrders.collectAsState()
+
+    var overrideWarehouseNip by rememberSaveable { mutableStateOf("") }
+    var overrideCourierNip by rememberSaveable { mutableStateOf("") }
+    var overrideCourierVolunteerId by rememberSaveable { mutableStateOf("") }
+    var overridePoskoCoordNip by rememberSaveable { mutableStateOf("") }
+    var overridePoskoCoordVolunteerId by rememberSaveable { mutableStateOf("") }
+    var includeSkilledVolunteers by rememberSaveable { mutableStateOf(true) }
+    var manualVolunteerIds by remember { mutableStateOf(emptySet<String>()) }
+    var showTeamConfigDialog by rememberSaveable { mutableStateOf(false) }
+
+    val activeOfficerName = remember(context) { OfficerAuthManager(context).getOfficerName() }
+
+    val combinedResolvedTeam: LogisticsDistributionTeam? = remember(
+        trcFollowUpRequests,
+        activeOfficerName,
+        volunteers,
+        assignmentOrders,
+        overrideWarehouseNip,
+        overrideCourierNip,
+        overrideCourierVolunteerId,
+        overridePoskoCoordNip,
+        overridePoskoCoordVolunteerId,
+        includeSkilledVolunteers,
+        manualVolunteerIds
+    ) {
+        if (trcFollowUpRequests.isEmpty()) null
+        else PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
+            context = context,
+            requests = trcFollowUpRequests,
+            rawOfficerName = activeOfficerName,
+            volunteersOverride = volunteers,
+            overrideWarehouseNip = overrideWarehouseNip,
+            overrideCourierNip = overrideCourierNip,
+            overrideCourierVolunteerId = overrideCourierVolunteerId,
+            overridePoskoCoordNip = overridePoskoCoordNip,
+            overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+            includeSkilledVolunteers = includeSkilledVolunteers,
+            manualVolunteerIds = manualVolunteerIds
+        )
+    }
+
+    if (showTeamConfigDialog && trcFollowUpRequests.isNotEmpty()) {
+        LogisticsTeamAssignmentDialog(
+            requests = trcFollowUpRequests,
+            asnRoster = asnRoster,
+            volunteers = volunteers,
+            currentWarehouseNip = overrideWarehouseNip,
+            currentCourierNip = overrideCourierNip,
+            currentCourierVolunteerId = overrideCourierVolunteerId,
+            currentPoskoCoordNip = overridePoskoCoordNip,
+            currentPoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+            includeSkilledVolunteers = includeSkilledVolunteers,
+            manualVolunteerIds = manualVolunteerIds,
+            onDismiss = { showTeamConfigDialog = false },
+            onResetAuto = {
+                overrideWarehouseNip = ""
+                overrideCourierNip = ""
+                overrideCourierVolunteerId = ""
+                overridePoskoCoordNip = ""
+                overridePoskoCoordVolunteerId = ""
+                includeSkilledVolunteers = true
+                manualVolunteerIds = emptySet()
+                showTeamConfigDialog = false
+            },
+            onSave = { whNip, courNip, courVolId, posNip, posVolId, includeVol, volIds ->
+                overrideWarehouseNip = whNip
+                overrideCourierNip = courNip
+                overrideCourierVolunteerId = courVolId
+                overridePoskoCoordNip = posNip
+                overridePoskoCoordVolunteerId = posVolId
+                includeSkilledVolunteers = includeVol
+                manualVolunteerIds = volIds
+                showTeamConfigDialog = false
+            }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -388,20 +491,118 @@ fun WarehouseMovementAndSupplyChainTab(
                             }
                         }
                         Text(
-                            text = "Daftar rekomendasi kebutuhan mendesak dari Kaji Cepat TRC. Hanya Petugas Logistik/Gudang yang memiliki otoritas mengeksekusi droping & menerbitkan Surat Jalan.",
+                            text = "Daftar rekomendasi kebutuhan mendesak dari Kaji Cepat TRC. Nama & NIP petugas serta ID Relawan (bila ditunjuk sesuai keahlian) otomatis tersinkron pada Surat Jalan.",
                             fontSize = 11.sp,
                             color = Color(0xFFCBD5E1),
                             lineHeight = 15.sp
                         )
 
+                        // Preview Tim Penyaluran Auto-Sinkron (Kewenangan & Pembagian Tugas)
+                        combinedResolvedTeam?.let { team ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF0C1A2E),
+                                border = BorderStroke(1.dp, WmsCyan.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("card_logistics_autosync_team_preview")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "AUTO-SINKRON PENUGASAN & PEMBAGIAN TUGAS",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = WmsCyan,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedButton(
+                                            onClick = { showTeamConfigDialog = true },
+                                            border = BorderStroke(1.dp, WmsAmber),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 36.dp)
+                                                .testTag("btn_customize_logistics_team")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Tune,
+                                                contentDescription = "Sesuaikan Tim & Relawan",
+                                                tint = WmsAmber,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Sesuaikan",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = WmsAmber
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "• Gudang (Penyerah): ${team.warehouseOfficer.fullName} (${team.warehouseOfficer.formattedIdLine()})",
+                                        fontSize = 10.5.sp,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "• Pengantar TRC: ${team.trcDeliveryOfficer.fullName} (${team.trcDeliveryOfficer.formattedIdLine()})",
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFBAE6FD)
+                                    )
+                                    Text(
+                                        text = "• Koord. Posko Penerima: ${team.poskoCoordinator.fullName} (${team.poskoCoordinator.formattedIdLine()})",
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFA7F3D0)
+                                    )
+                                    if (team.appointedVolunteers.isNotEmpty()) {
+                                        Text(
+                                            text = "• Relawan Ditunjuk (${team.appointedVolunteers.size}): " +
+                                                team.appointedVolunteers.joinToString("; ") {
+                                                    "${it.fullName} [ID: ${it.volunteerId} • ${it.skillsLabel()}]"
+                                                },
+                                            fontSize = 10.sp,
+                                            color = WmsAmber
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "• Relawan Pendamping: Tidak ada relawan tambahan ditunjuk (Personil ASN penuh)",
+                                            fontSize = 10.sp,
+                                            color = Color(0xFF94A3B8)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         // Tombol Cetak SPT Petugas & Surat Jalan Distribusi Gabungan (Seluruh Daftar Barang)
                         Button(
                             onClick = {
-                                val activeOfficer = com.example.data.local.OfficerAuthManager(context).getOfficerName()
-                                com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
+                                val resolvedForPrint = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
                                     context = context,
                                     requests = trcFollowUpRequests,
-                                    officerName = activeOfficer,
+                                    rawOfficerName = activeOfficerName,
+                                    volunteersOverride = volunteers,
+                                    overrideWarehouseNip = overrideWarehouseNip,
+                                    overrideCourierNip = overrideCourierNip,
+                                    overrideCourierVolunteerId = overrideCourierVolunteerId,
+                                    overridePoskoCoordNip = overridePoskoCoordNip,
+                                    overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+                                    includeSkilledVolunteers = includeSkilledVolunteers,
+                                    manualVolunteerIds = manualVolunteerIds
+                                )
+                                TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
+                                    context = context,
+                                    requests = trcFollowUpRequests,
+                                    officerName = activeOfficerName,
+                                    resolvedTeam = resolvedForPrint,
                                     launchShareIntent = true
                                 )
                             },
@@ -410,7 +611,7 @@ fun WarehouseMovementAndSupplyChainTab(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("btn_print_combined_waybill_spt_pdf")
                         ) {
                             Icon(
@@ -526,11 +727,24 @@ fun WarehouseMovementAndSupplyChainTab(
                                     // Tombol Cetak SPT & Surat Jalan per Item / Posko Tujuan
                                     OutlinedButton(
                                         onClick = {
-                                            val activeOfficer = com.example.data.local.OfficerAuthManager(context).getOfficerName()
-                                            com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
+                                            val resolvedItemTeam = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
                                                 context = context,
                                                 requests = listOf(req),
-                                                officerName = activeOfficer,
+                                                rawOfficerName = activeOfficerName,
+                                                volunteersOverride = volunteers,
+                                                overrideWarehouseNip = overrideWarehouseNip,
+                                                overrideCourierNip = overrideCourierNip,
+                                                overrideCourierVolunteerId = overrideCourierVolunteerId,
+                                                overridePoskoCoordNip = overridePoskoCoordNip,
+                                                overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+                                                includeSkilledVolunteers = includeSkilledVolunteers,
+                                                manualVolunteerIds = manualVolunteerIds
+                                            )
+                                            TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
+                                                context = context,
+                                                requests = listOf(req),
+                                                officerName = activeOfficerName,
+                                                resolvedTeam = resolvedItemTeam,
                                                 launchShareIntent = true
                                             )
                                         },
@@ -539,7 +753,7 @@ fun WarehouseMovementAndSupplyChainTab(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 36.dp)
+                                            .heightIn(min = 40.dp)
                                             .testTag("btn_print_waybill_item_${req.requestId}")
                                     ) {
                                         Text(
@@ -1508,3 +1722,294 @@ private fun wmsFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = WmsCyan,
     unfocusedLabelColor = Color(0xFF94A3B8)
 )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LogisticsTeamAssignmentDialog(
+    requests: List<TrcLogisticsFollowUpRequest>,
+    asnRoster: List<com.example.data.repository.TrcAsnMember>,
+    volunteers: List<VolunteerEntity>,
+    currentWarehouseNip: String,
+    currentCourierNip: String,
+    currentCourierVolunteerId: String,
+    currentPoskoCoordNip: String,
+    currentPoskoCoordVolunteerId: String,
+    includeSkilledVolunteers: Boolean,
+    manualVolunteerIds: Set<String>,
+    onDismiss: () -> Unit,
+    onResetAuto: () -> Unit,
+    onSave: (
+        warehouseNip: String,
+        courierNip: String,
+        courierVolunteerId: String,
+        poskoCoordNip: String,
+        poskoCoordVolunteerId: String,
+        includeSkilledVolunteers: Boolean,
+        manualVolunteerIds: Set<String>
+    ) -> Unit
+) {
+    val primary = requests.firstOrNull()
+    val requiredSkills = remember(requests) {
+        PersonnelAutoSyncResolver.inferRequiredSkills(
+            notes = requests.joinToString(" ") { "${it.itemName} ${it.notes}" },
+            requests = requests
+        )
+    }
+    val rankedVolunteers = remember(volunteers, primary, requiredSkills) {
+        PersonnelAutoSyncResolver.rankVolunteersForDeployment(
+            volunteers = volunteers,
+            targetDistrict = primary?.district.orEmpty().ifBlank { "Kota Mukomuko" },
+            targetPoskoName = primary?.poskoName.orEmpty(),
+            requiredSkills = requiredSkills
+        )
+    }
+
+    var whNip by remember { mutableStateOf(currentWarehouseNip) }
+    var courNip by remember { mutableStateOf(currentCourierNip) }
+    var courVolId by remember { mutableStateOf(currentCourierVolunteerId) }
+    var posNip by remember { mutableStateOf(currentPoskoCoordNip) }
+    var posVolId by remember { mutableStateOf(currentPoskoCoordVolunteerId) }
+    var includeVol by remember { mutableStateOf(includeSkilledVolunteers) }
+    var selectedVolIds by remember { mutableStateOf(manualVolunteerIds) }
+
+    var whExpanded by remember { mutableStateOf(false) }
+    var courExpanded by remember { mutableStateOf(false) }
+    var posExpanded by remember { mutableStateOf(false) }
+
+    fun displayAsnLabel(nip: String, autoLabel: String): String {
+        if (nip.isBlank()) return autoLabel
+        val found = asnRoster.firstOrNull { it.nip.equals(nip, ignoreCase = true) }
+        return if (found != null) "${found.fullName} (NIP. ${found.nip})" else nip
+    }
+
+    fun displayMixedLabel(nip: String, volId: String, autoLabel: String): String {
+        if (volId.isNotBlank()) {
+            val v = volunteers.firstOrNull { it.id.equals(volId, ignoreCase = true) }
+            if (v != null) return "${v.fullName} (ID Relawan: ${v.id})"
+        }
+        return displayAsnLabel(nip, autoLabel)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = WmsCardBg,
+        titleContentColor = Color.White,
+        title = {
+            Text(
+                text = "Sesuaikan Tim & Penunjukan Relawan",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = WmsAmber
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Keahlian Acuan Komoditas: ${requiredSkills.joinToString(", ")}. Secara bawaan sistem memisahkan tugas Gudang, Pengantar TRC, dan Koordinator Posko.",
+                    fontSize = 11.sp,
+                    color = Color(0xFFCBD5E1)
+                )
+
+                // 1. Otoritas Gudang
+                ExposedDropdownMenuBox(expanded = whExpanded, onExpandedChange = { whExpanded = it }) {
+                    OutlinedTextField(
+                        value = displayAsnLabel(whNip, "Auto-Sinkron (Petugas Aktif / Koord. Admin)"),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("1. Otoritas Gudang (Yang Menyerahkan)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = whExpanded) },
+                        colors = wmsFieldColors(),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = whExpanded, onDismissRequest = { whExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Auto-Sinkron Otomatis (Sesuai Kewenangan)") },
+                            onClick = { whNip = ""; whExpanded = false }
+                        )
+                        asnRoster.filter { !it.officialRole.contains("Pengawas", ignoreCase = true) }.forEach { asn ->
+                            DropdownMenuItem(
+                                text = { Text("${asn.fullName} • NIP. ${asn.nip} (${asn.officialRole})", fontSize = 12.sp) },
+                                onClick = { whNip = asn.nip; whExpanded = false }
+                            )
+                        }
+                    }
+                }
+
+                // 2. Pengantar TRC
+                ExposedDropdownMenuBox(expanded = courExpanded, onExpandedChange = { courExpanded = it }) {
+                    OutlinedTextField(
+                        value = displayMixedLabel(courNip, courVolId, "Auto-Sinkron (TRC Lapangan / SPT Aktif)"),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("2. Petugas Penyalur / Pengantar TRC") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = courExpanded) },
+                        colors = wmsFieldColors(),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = courExpanded, onDismissRequest = { courExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Auto-Sinkron Otomatis (TRC Lapangan)") },
+                            onClick = { courNip = ""; courVolId = ""; courExpanded = false }
+                        )
+                        asnRoster.filter { !it.officialRole.contains("Pengawas", ignoreCase = true) }.forEach { asn ->
+                            DropdownMenuItem(
+                                text = { Text("ASN: ${asn.fullName} • NIP. ${asn.nip}", fontSize = 12.sp) },
+                                onClick = { courNip = asn.nip; courVolId = ""; courExpanded = false }
+                            )
+                        }
+                        rankedVolunteers.filter { it.eligible }.forEach { assess ->
+                            val v = assess.volunteer
+                            DropdownMenuItem(
+                                text = { Text("Relawan: ${v.fullName} [${v.id}] • ${v.skillsList().joinToString(", ")}", fontSize = 12.sp) },
+                                onClick = { courVolId = v.id; courNip = ""; courExpanded = false }
+                            )
+                        }
+                    }
+                }
+
+                // 3. Koordinator Posko Penerima
+                ExposedDropdownMenuBox(expanded = posExpanded, onExpandedChange = { posExpanded = it }) {
+                    OutlinedTextField(
+                        value = displayMixedLabel(posNip, posVolId, "Auto-Sinkron (Koord. Posko Penerima)"),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("3. Koordinator Posko Penerima (Di Lokasi)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = posExpanded) },
+                        colors = wmsFieldColors(),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = posExpanded, onDismissRequest = { posExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Auto-Sinkron Otomatis (Koordinator Posko)") },
+                            onClick = { posNip = ""; posVolId = ""; posExpanded = false }
+                        )
+                        asnRoster.filter { !it.officialRole.contains("Pengawas", ignoreCase = true) }.forEach { asn ->
+                            DropdownMenuItem(
+                                text = { Text("ASN: ${asn.fullName} • NIP. ${asn.nip}", fontSize = 12.sp) },
+                                onClick = { posNip = asn.nip; posVolId = ""; posExpanded = false }
+                            )
+                        }
+                        rankedVolunteers.filter { it.eligible }.forEach { assess ->
+                            val v = assess.volunteer
+                            DropdownMenuItem(
+                                text = { Text("Relawan: ${v.fullName} [${v.id}] • ${v.effectivePoskoName()}", fontSize = 12.sp) },
+                                onClick = { posVolId = v.id; posNip = ""; posExpanded = false }
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = WmsBorder)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Sertakan Relawan Pendamping (ID Relawan)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = includeVol,
+                        onCheckedChange = { includeVol = it }
+                    )
+                }
+
+                if (includeVol) {
+                    Text(
+                        text = "Opsional: pilih manual Relawan di bawah atau biarkan kosong untuk pemilihan otomatis berdasar keahlian & Posko.",
+                        fontSize = 10.5.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                    rankedVolunteers.forEach { assess ->
+                        val v = assess.volunteer
+                        val checked = v.id in selectedVolIds
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (checked) Color(0xFF064E3B) else WmsSurfaceDark,
+                            border = BorderStroke(1.dp, if (assess.eligible) WmsBorder else WmsRed.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = assess.eligible) {
+                                    selectedVolIds = if (checked) selectedVolIds - v.id else selectedVolIds + v.id
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    enabled = assess.eligible,
+                                    onCheckedChange = {
+                                        selectedVolIds = if (checked) selectedVolIds - v.id else selectedVolIds + v.id
+                                    }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${v.fullName} (${v.id})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (assess.eligible) Color.White else Color(0xFF94A3B8)
+                                    )
+                                    Text(
+                                        text = "Keahlian: ${v.skillsList().joinToString(", ")} • ${v.effectivePoskoDistrict()}",
+                                        fontSize = 10.sp,
+                                        color = WmsCyan
+                                    )
+                                    Text(
+                                        text = if (assess.eligible) {
+                                            assess.reasons.joinToString(" • ").ifBlank { "Siap tugas" }
+                                        } else {
+                                            "Dikecualikan: ${assess.exclusionReason}"
+                                        },
+                                        fontSize = 9.5.sp,
+                                        color = if (assess.eligible) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(whNip, courNip, courVolId, posNip, posVolId, includeVol, selectedVolIds)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = WmsGreen)
+            ) {
+                Text("Terapkan", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = onResetAuto) {
+                    Text("Reset Auto", color = WmsCyan)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Batal", color = Color(0xFF94A3B8))
+                }
+            }
+        }
+    )
+}
+

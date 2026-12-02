@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.ImageNotSupported
@@ -67,10 +68,12 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -438,7 +441,24 @@ fun OfficerDashboardConsoleView(
     var showTrcCommandModule by remember { mutableStateOf(false) }
     var showPoskoLogisticsModule by remember { mutableStateOf(false) }
     var showFourEyesSirenModule by remember { mutableStateOf(false) }
+    var showEOfficeModule by remember { mutableStateOf(false) }
+    var showTteInboxModule by remember { mutableStateOf(false) }
+    var dismissedTtePopupSession by remember { mutableStateOf(false) }
     var showDownloadVolunteerArchiveDialog by remember { mutableStateOf(false) }
+
+    val tteApprovalRepo = remember(context) { com.example.data.repository.TteApprovalRepository.getInstance(context) }
+    val pendingTteRequests by tteApprovalRepo.pendingForCurrentSignatory.collectAsStateWithLifecycle()
+    val hostDashboardActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
+    LaunchedEffect(hasVerifiedOfficerSession, officerBadgeId) {
+        if (hasVerifiedOfficerSession) {
+            tteApprovalRepo.startRealtimeListener()
+            tteApprovalRepo.refreshForActiveOfficer()
+            if (hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true) {
+                hostDashboardActivity.intent?.removeExtra("EXTRA_OPEN_TTE_INBOX")
+                showTteInboxModule = true
+            }
+        }
+    }
     var showSandboxPanel by remember { mutableStateOf(false) }
     var integrityCheckResult by remember { mutableStateOf<com.example.data.sync.IntegrityCheckResult?>(null) }
     var isCheckingIntegrity by remember { mutableStateOf(false) }
@@ -774,6 +794,64 @@ fun OfficerDashboardConsoleView(
                         activeRealtimeAlertReport = remaining.firstOrNull()
                     }
                 )
+            }
+        }
+
+        // 0b. BANNER REAL-TIME MENUNGGU TTE PEJABAT ("Anda memiliki [X] dokumen yang menunggu TTE.")
+        if (pendingTteRequests.isNotEmpty()) {
+            item(key = "pending_tte_signatory_banner") {
+                val latestTte = pendingTteRequests.first()
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF064E3B),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF34D399)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showTteInboxModule = true }
+                        .testTag("banner_dashboard_pending_tte")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF10B981).copy(alpha = 0.25f),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Draw,
+                                    contentDescription = "Menunggu TTE",
+                                    tint = Color(0xFFFDE68A),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Anda memiliki ${pendingTteRequests.size} dokumen yang menunggu TTE.",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "${latestTte.docTitle} • Dari ${latestTte.requestedByName}",
+                                fontSize = 11.sp,
+                                color = Color(0xFFD1FAE5),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Ketuk untuk membuka Kotak Masuk TTE & menyetujui dengan Biometrik/PIN.",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF6EE7B7)
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -1714,6 +1792,103 @@ fun OfficerDashboardConsoleView(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = logisticsBarLabel,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            // MODUL KESEKRETARIATAN (E-OFFICE): Arsip Digital Surat Masuk, Surat Keluar & Disposisi
+                            val eOfficeRepo = remember(context) { com.example.data.repository.EOfficeRepository.getInstance(context) }
+                            LaunchedEffect(hasVerifiedOfficerSession, officerBadgeId) {
+                                if (hasVerifiedOfficerSession) {
+                                    eOfficeRepo.startRealtimeListeners()
+                                    eOfficeRepo.refreshAlertsForActiveOfficer()
+                                }
+                            }
+                            val eOfficeIncomingMails by eOfficeRepo.incomingMails.collectAsStateWithLifecycle()
+                            val myPendingDispositions by eOfficeRepo.myPendingDispositions.collectAsStateWithLifecycle()
+                            val newIncomingMailCount = remember(eOfficeIncomingMails) {
+                                eOfficeIncomingMails.count { it.status == com.example.model.EOfficeMailStatus.BARU }
+                            }
+                            val eOfficeBadgeTotal = myPendingDispositions.size + newIncomingMailCount
+                            val eOfficeButtonLabel = when {
+                                myPendingDispositions.isNotEmpty() ->
+                                    "Kesekretariatan (E-Office) • ${myPendingDispositions.size} Disposisi Saya"
+                                newIncomingMailCount > 0 ->
+                                    "Kesekretariatan (E-Office) • $newIncomingMailCount Surat Baru"
+                                else -> "Kesekretariatan (E-Office) • Surat & Disposisi"
+                            }
+                            OutlinedButton(
+                                onClick = { showEOfficeModule = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (myPendingDispositions.isNotEmpty()) Color(0xFF0F2942) else Color(0xFF181C20),
+                                    contentColor = Color(0xFFE0F2FE)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (myPendingDispositions.isNotEmpty()) Color(0xFF38BDF8) else Color(0xFF38BDF8).copy(alpha = 0.65f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_eoffice_module")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MarkEmailRead,
+                                    contentDescription = "Buka Modul Kesekretariatan E-Office",
+                                    tint = if (eOfficeBadgeTotal > 0) Color(0xFF38BDF8) else Color(0xFF7DD3FC),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = eOfficeButtonLabel,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            // TOMBOL KOTAK MASUK TTE (Persetujuan TTE QR Pejabat)
+                            val tteInboxButtonLabel = if (pendingTteRequests.isNotEmpty()) {
+                                "Kotak Masuk TTE • ${pendingTteRequests.size} Dokumen Menunggu"
+                            } else {
+                                "Kotak Masuk TTE • Persetujuan & Riwayat"
+                            }
+                            OutlinedButton(
+                                onClick = { showTteInboxModule = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (pendingTteRequests.isNotEmpty()) Color(0xFF064E3B) else Color(0xFF181C20),
+                                    contentColor = Color(0xFFD1FAE5)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (pendingTteRequests.isNotEmpty()) Color(0xFF34D399) else Color(0xFF10B981).copy(alpha = 0.6f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_tte_inbox")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Draw,
+                                    contentDescription = "Buka Kotak Masuk TTE",
+                                    tint = if (pendingTteRequests.isNotEmpty()) Color(0xFFFDE68A) else Color(0xFF6EE7B7),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = tteInboxButtonLabel,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
@@ -5169,6 +5344,107 @@ fun OfficerDashboardConsoleView(
                 onClose = { showFourEyesSirenModule = false }
             )
         }
+    }
+
+    // FULL SCREEN DIALOG MODUL KESEKRETARIATAN (E-OFFICE): SURAT MASUK, SURAT KELUAR & DISPOSISI
+    if (hasVerifiedOfficerSession && showEOfficeModule) {
+        Dialog(
+            onDismissRequest = { showEOfficeModule = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            EOfficeSecretariatScreen(
+                officerName = officerName,
+                officerNip = officerBadgeId,
+                officerRole = officerRole,
+                onClose = { showEOfficeModule = false }
+            )
+        }
+    }
+
+    // FULL SCREEN DIALOG KOTAK MASUK TTE (PEJABAT PENANDATANGAN)
+    if (hasVerifiedOfficerSession && showTteInboxModule) {
+        Dialog(
+            onDismissRequest = { showTteInboxModule = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            TteInboxScreen(
+                officerName = officerName,
+                officerNip = officerBadgeId,
+                officerRole = officerRole,
+                onClose = { showTteInboxModule = false }
+            )
+        }
+    }
+
+    // POP-UP NOTIFIKASI REAL-TIME PEJABAT: DOKUMEN MENUNGGU TTE
+    if (hasVerifiedOfficerSession &&
+        pendingTteRequests.isNotEmpty() &&
+        !dismissedTtePopupSession &&
+        !showTteInboxModule &&
+        !showEOfficeModule
+    ) {
+        val latestPending = pendingTteRequests.first()
+        AlertDialog(
+            onDismissRequest = { dismissedTtePopupSession = true },
+            modifier = Modifier.testTag("dialog_popup_pending_tte"),
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = "Notifikasi Dokumen Menunggu TTE",
+                    tint = Color(0xFF059669),
+                    modifier = Modifier.size(30.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = "Permintaan TTE Masuk",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Anda memiliki ${pendingTteRequests.size} dokumen yang menunggu TTE.",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Terbaru: ${latestPending.docTitle}\nPengaju: ${latestPending.requestedByName} (NIP. ${latestPending.requestedBy})",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF334155)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        dismissedTtePopupSession = true
+                        showTteInboxModule = true
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_popup_open_tte_inbox")
+                ) {
+                    Text("Buka Kotak Masuk TTE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { dismissedTtePopupSession = true },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Nanti Saja", fontSize = 12.sp)
+                }
+            }
+        )
     }
 
     // DIALOG UNDUH DAFTAR DATA SELURUH RELAWAN (SESI AKTIF: ARSIP, PELAPORAN BERJENJANG & PENGAKHIRAN PENANGGULANGAN BENCANA)

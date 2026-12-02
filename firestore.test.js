@@ -1022,3 +1022,370 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     })
   );
 });
+
+// 9. Kesekretariatan (E-Office): incoming_mails & outgoing_mails schema, RBAC Disposisi, Selesai, and Delete protection
+test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC, Selesai workflow, and prohibit deletion", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const createdTs = new Date(Date.now() - 5000);
+
+  const validIncomingMail = {
+    id: "IN_TEST_001",
+    nomor_surat: "005/120/SETDA/2026",
+    tanggal: "2026-12-02",
+    pengirim_tujuan: "Sekretariat Daerah Kab. Mukomuko",
+    perihal: "Undangan Rapat Koordinasi Siaga Bencana",
+    file_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/e_office_mails%2Fincoming%2Fscan.pdf?alt=media",
+    file_name: "scan.pdf",
+    file_mime_type: "application/pdf",
+    status: "Baru",
+    created_at: createdTs,
+    created_by: "YUDHA SOFRIANTO (NIP. 199807202025061002)",
+    created_by_nip: "199807202025061002",
+    created_by_role: "Operator Pusdalops-PB",
+    updated_at: Date.now(),
+    updated_by_role: "Operator Pusdalops-PB",
+  };
+
+  // Creating incoming_mails with status other than 'Baru' must fail
+  await assertFails(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").set({
+      ...validIncomingMail,
+      status: "Didisposisi",
+    })
+  );
+
+  // Creating incoming_mails with non-officer role ('Warga') or unsafe file_url must fail
+  await assertFails(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").set({
+      ...validIncomingMail,
+      created_by_role: "Warga",
+    })
+  );
+  await assertFails(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").set({
+      ...validIncomingMail,
+      file_url: "javascript:alert(1)",
+    })
+  );
+
+  // Operator / Koord. Administrasi can create Surat Masuk with status 'Baru'
+  await assertSucceeds(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").set(validIncomingMail)
+  );
+
+  // Koord. Administrasi or Operator CANNOT issue Disposisi
+  await assertFails(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").update({
+      status: "Didisposisi",
+      disposisi_penerima_nama: "YUDHA SOFRIANTO, S.A.P.",
+      disposisi_penerima_nip: "199807202025061002",
+      disposisi_penerima_role: "Operator Pusdalops-PB",
+      disposisi_instruksi: "Coba disposisi ilegal dari Koord. Administrasi",
+      disposisi_by: "KOORD ADM",
+      disposisi_by_nip: "198204152009011004",
+      disposisi_by_role: "Koord. Administrasi",
+      disposisi_at: Date.now(),
+      updated_at: Date.now(),
+      updated_by_role: "Koord. Administrasi",
+    })
+  );
+
+  // Manajer / Sekretaris / Kalak CAN issue Disposisi (status -> 'Didisposisi')
+  await assertSucceeds(
+    alice.collection("incoming_mails").doc("IN_TEST_001").update({
+      status: "Didisposisi",
+      disposisi_penerima_nama: "YUDHA SOFRIANTO, S.A.P.",
+      disposisi_penerima_nip: "199807202025061002",
+      disposisi_penerima_role: "Operator Pusdalops-PB",
+      disposisi_instruksi: "Hadir mewakili BPBD dan laporkan notulensi rapat.",
+      disposisi_by: "HITATUN ARAZAK (NIP. 197401282006041006)",
+      disposisi_by_nip: "197401282006041006",
+      disposisi_by_role: "Manajer Pusdalops-PB",
+      disposisi_at: Date.now(),
+      updated_at: Date.now(),
+      updated_by_role: "Manajer Pusdalops-PB",
+    })
+  );
+
+  // Koord. Administrasi / Operator CAN mark Didisposisi mail as 'Selesai'
+  await assertSucceeds(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").update({
+      status: "Selesai",
+      selesai_by: "KOORD ADMINISTRASI (NIP. 198204152009011004)",
+      selesai_by_nip: "198204152009011004",
+      selesai_by_role: "Koord. Administrasi",
+      selesai_catatan: "Rapat telah dihadiri dan notulensi diarsipkan.",
+      selesai_at: Date.now(),
+      updated_at: Date.now(),
+      updated_by_role: "Koord. Administrasi",
+    })
+  );
+
+  // Nobody (including Operator / Koord. Administrasi) can delete incoming_mails
+  await assertFails(unauth.collection("incoming_mails").doc("IN_TEST_001").delete());
+  await assertFails(alice.collection("incoming_mails").doc("IN_TEST_001").delete());
+
+  // Outgoing mail creation and delete prohibition
+  const validOutgoingMail = {
+    id: "OUT_TEST_001",
+    nomor_surat: "360/001/BPBD-MMK/XII/2026",
+    tanggal: "2026-12-02",
+    pengirim_tujuan: "Bupati Mukomuko",
+    perihal: "Laporan Kesiapsiagaan Bencana Hidrometeorologi",
+    file_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/e_office_mails%2Foutgoing%2Fttd.pdf?alt=media",
+    file_name: "ttd.pdf",
+    file_mime_type: "application/pdf",
+    is_auto_number: true,
+    status: "Selesai",
+    created_at: createdTs,
+    created_by: "YUDHA SOFRIANTO (NIP. 199807202025061002)",
+    created_by_nip: "199807202025061002",
+    created_by_role: "Koord. Administrasi",
+    updated_at: Date.now(),
+    updated_by_role: "Koord. Administrasi",
+    selesai_by: "YUDHA SOFRIANTO (NIP. 199807202025061002)",
+    selesai_by_nip: "199807202025061002",
+    selesai_by_role: "Koord. Administrasi",
+    selesai_catatan: "",
+    selesai_at: Date.now(),
+    tte_doc_id: "550e8400-e29b-41d4-a716-446655440000",
+    tte_verify_url: "https://sipagar-kita.web.app/verify/550e8400-e29b-41d4-a716-446655440000",
+  };
+
+  await assertSucceeds(
+    unauth.collection("outgoing_mails").doc("OUT_TEST_001").set(validOutgoingMail)
+  );
+  await assertFails(unauth.collection("outgoing_mails").doc("OUT_TEST_001").delete());
+});
+
+// 10. Tanda Tangan Elektronik (TTE) QR Code (`digital_signatures`): VALID create, public read, tampering & delete block, leadership revocation
+test("Digital signatures allow VALID creation and public QR verification while blocking tampering and deletion", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const createdTs = new Date(Date.now() - 5000);
+  const docId = "550e8400-e29b-41d4-a716-446655440000";
+
+  const validSignature = {
+    doc_id: docId,
+    nama_pejabat: "RURI IRWANDI, ST, MT",
+    jabatan: "Kepala Pelaksana BPBD Kabupaten Mukomuko",
+    tanggal_ttd: "02 Des 2026, 13:00 WIB",
+    status: "VALID",
+    nip_pejabat: "197906072006041011",
+    nomor_surat: "360/001/BPBD-MMK/XII/2026",
+    jenis_dokumen: "Surat Keluar",
+    perihal: "Laporan Kesiapsiagaan Bencana Hidrometeorologi",
+    mail_id: "OUT_TEST_001",
+    verify_url: `https://sipagar-kita.web.app/verify/${docId}`,
+    created_by: "YUDHA SOFRIANTO (NIP. 199807202025061002)",
+    created_by_role: "Operator Pusdalops-PB",
+    created_at: createdTs,
+  };
+
+  // Creating with REVOKED status or non-officer role ('Warga') or mismatched doc_id must fail
+  await assertFails(
+    unauth.collection("digital_signatures").doc(docId).set({
+      ...validSignature,
+      status: "REVOKED",
+    })
+  );
+  await assertFails(
+    unauth.collection("digital_signatures").doc(docId).set({
+      ...validSignature,
+      created_by_role: "Warga",
+    })
+  );
+  await assertFails(
+    unauth.collection("digital_signatures").doc("other-id-1234").set(validSignature)
+  );
+
+  // Valid creation succeeds
+  await assertSucceeds(
+    unauth.collection("digital_signatures").doc(docId).set(validSignature)
+  );
+
+  // Anyone scanning the QR code can verify the signature document
+  await assertSucceeds(
+    unauth.collection("digital_signatures").doc(docId).get()
+  );
+
+  // Operator cannot revoke or alter signature metadata
+  await assertFails(
+    unauth.collection("digital_signatures").doc(docId).update({
+      status: "REVOKED",
+      created_by_role: "Operator Pusdalops-PB",
+    })
+  );
+  await assertFails(
+    alice.collection("digital_signatures").doc(docId).update({
+      nama_pejabat: "Pejabat Palsu",
+      status: "REVOKED",
+      created_by_role: "Manajer Pusdalops-PB",
+    })
+  );
+
+  // Manajer / Kalak can revoke an existing VALID signature without altering signer identity
+  await assertSucceeds(
+    alice.collection("digital_signatures").doc(docId).update({
+      status: "REVOKED",
+      created_by_role: "Manajer Pusdalops-PB",
+    })
+  );
+
+  // Nobody can delete a digital signature audit record
+  await assertFails(alice.collection("digital_signatures").doc(docId).delete());
+  await assertFails(unauth.collection("digital_signatures").doc(docId).delete());
+});
+
+// 11. TTE Approval Workflow (`signature_requests` & `outgoing_mails` tte_status transitions)
+test("Signature requests enforce PENDING creation, signatory role gating, 2FA proof on APPROVED, reason on REJECTED, and no deletes", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const createdTs = new Date(Date.now() - 5000);
+  const docUuid = "770e8400-e29b-41d4-a716-446655440999";
+
+  // 1. Draft outgoing mail created without QR (status Baru)
+  await assertSucceeds(
+    unauth.collection("outgoing_mails").doc("OUT_DRAFT_001").set({
+      id: "OUT_DRAFT_001",
+      nomor_surat: "360/010/BPBD-MMK/XII/2026",
+      tanggal: "2026-12-02",
+      pengirim_tujuan: "Camat Kota Mukomuko",
+      perihal: "Draf Surat Tugas Pemantauan Banjir",
+      file_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/draft.pdf?alt=media",
+      file_name: "draft.pdf",
+      file_mime_type: "application/pdf",
+      is_auto_number: true,
+      status: "Baru",
+      created_at: createdTs,
+      created_by: "YUDHA SOFRIANTO (NIP. 199807202025061002)",
+      created_by_nip: "199807202025061002",
+      created_by_role: "Operator Pusdalops-PB",
+      updated_at: Date.now(),
+      updated_by_role: "Operator Pusdalops-PB",
+    })
+  );
+
+  const validRequest = {
+    id: "TTE_REQ_TEST_001",
+    doc_id: docUuid,
+    doc_title: "360/010/BPBD-MMK/XII/2026 • Draf Surat Tugas Pemantauan Banjir",
+    pdf_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/draft.pdf?alt=media",
+    requested_by: "199807202025061002",
+    target_signatory: "197401282006041006",
+    status: "PENDING",
+    timestamp: Date.now(),
+    mail_id: "OUT_DRAFT_001",
+    mail_type: "OUTGOING",
+    nomor_surat: "360/010/BPBD-MMK/XII/2026",
+    perihal: "Draf Surat Tugas Pemantauan Banjir",
+    pengirim_tujuan: "Camat Kota Mukomuko",
+    tanggal: "2026-12-02",
+    requested_by_name: "YUDHA SOFRIANTO",
+    requested_by_role: "Operator Pusdalops-PB",
+    target_signatory_name: "HITATUN ARAZAK",
+    target_signatory_jabatan: "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko",
+    target_signatory_role: "Manajer Pusdalops-PB",
+    signed_pdf_url: "",
+    verify_url: `https://sipagar-kita.web.app/verify/${docUuid}`,
+    rejection_reason: "",
+    auth_factor: "",
+    approved_at: 0,
+    rejected_at: 0,
+    created_at: createdTs,
+  };
+
+  // Creating with APPROVED directly or targeting non-authority signatory ('Operator') must FAIL
+  await assertFails(
+    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
+      ...validRequest,
+      status: "APPROVED",
+    })
+  );
+  await assertFails(
+    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
+      ...validRequest,
+      target_signatory_role: "Operator Pusdalops-PB",
+    })
+  );
+
+  // Valid PENDING submission succeeds
+  await assertSucceeds(
+    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set(validRequest)
+  );
+
+  // Syncing outgoing mail tte_status -> PENDING while status remains 'Baru' succeeds
+  await assertSucceeds(
+    unauth.collection("outgoing_mails").doc("OUT_DRAFT_001").update({
+      tte_status: "PENDING",
+      tte_request_id: "TTE_REQ_TEST_001",
+      tte_target_signatory: "197401282006041006",
+      tte_target_signatory_name: "HITATUN ARAZAK",
+      tte_rejection_reason: "",
+      updated_at: Date.now(),
+      updated_by_role: "Operator Pusdalops-PB",
+    })
+  );
+
+  // Approving without 2FA auth_factor or without signed_pdf_url MUST fail
+  await assertFails(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
+      status: "APPROVED",
+      signed_pdf_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/signed_qr.pdf?alt=media",
+      auth_factor: "",
+      approved_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+
+  // Approving with BIOMETRIC 2FA + signed_pdf_url succeeds
+  await assertSucceeds(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
+      status: "APPROVED",
+      signed_pdf_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/signed_qr.pdf?alt=media",
+      auth_factor: "BIOMETRIC",
+      approved_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+
+  // Re-mutating an already APPROVED request MUST fail
+  await assertFails(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
+      status: "REJECTED",
+      rejection_reason: "Coba ubah setelah disetujui",
+      rejected_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+
+  // Rejection flow on a second request requires rejection_reason >= 3 chars
+  await assertSucceeds(
+    unauth.collection("signature_requests").doc("TTE_REQ_TEST_002").set({
+      ...validRequest,
+      id: "TTE_REQ_TEST_002",
+    })
+  );
+  await assertFails(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_002").update({
+      status: "REJECTED",
+      rejection_reason: "x",
+      rejected_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_002").update({
+      status: "REJECTED",
+      rejection_reason: "Redaksi tujuan surat perlu disesuaikan.",
+      rejected_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+
+  // Nobody can delete signature_requests
+  await assertFails(alice.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
+  await assertFails(unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
+});
+

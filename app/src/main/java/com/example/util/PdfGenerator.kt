@@ -630,50 +630,133 @@ object PdfGenerator {
         listLog: List<LogKomunikasiEntity>,
         listLogistik: List<DistribusiLogistikEntity> = emptyList()
     ) {
+        val hostActivity = DisplayScaleLockHelper.findActivity(context)
+        val uiContext = hostActivity ?: context
         pdfScope.launch {
             try {
                 // 1. Ambil PDF dari server template atau susun secara lokal menggunakan DocumentSettings
                 val pdfBytes = generateLaporanPdfBytes(
-                    context = context,
+                    context = uiContext,
                     laporan = laporan,
                     listLog = listLog,
                     listLogistik = listLogistik
                 )
                 val detectedPages = withContext(Dispatchers.IO) {
-                    detectPdfPageCount(context, pdfBytes)
+                    detectPdfPageCount(uiContext, pdfBytes)
                 }
 
                 // 2. Tampilkan dialog cetak / simpan PDF di Main Thread menggunakan PrintDocumentAdapter native
-                val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
-                if (printManager != null) {
-                    val sanitizedDate = laporan.tanggalKejadian.replace("/", "-").ifBlank { "Harian" }
+                withContext(Dispatchers.Main) {
+                    val sanitizedDate = laporan.tanggalKejadian
+                        .replace("/", "-")
+                        .replace(" ", "_")
+                        .ifBlank { "Harian" }
                     val jobName = "Laporan_Harian_Pusdalops_$sanitizedDate"
-                    val printAttributes = PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
-                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                        .build()
 
-                    printManager.print(
-                        jobName,
-                        PdfBytesPrintAdapter(jobName, pdfBytes, pageCount = detectedPages),
-                        printAttributes
-                    )
-                } else {
+                    val activeActivity = hostActivity?.takeUnless { it.isFinishing || it.isDestroyed }
+                    val printManager = activeActivity?.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+
+                    var printStarted = false
+                    if (printManager != null) {
+                        val printAttributes = PrintAttributes.Builder()
+                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                            .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                            .build()
+
+                        printStarted = try {
+                            printManager.print(
+                                jobName,
+                                PdfBytesPrintAdapter(jobName, pdfBytes, pageCount = detectedPages),
+                                printAttributes
+                            )
+                            true
+                        } catch (_: Throwable) {
+                            false
+                        }
+                    }
+
+                    if (!printStarted) {
+                        openOrSharePdfFallback(
+                            context = activeActivity ?: uiContext.applicationContext,
+                            jobName = jobName,
+                            pdfBytes = pdfBytes
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
                     Toast.makeText(
-                        context,
-                        "Layanan cetak PDF tidak tersedia pada perangkat ini.",
+                        uiContext.applicationContext,
+                        "Gagal menyiapkan dokumen PDF: ${e.localizedMessage ?: "Kesalahan tidak diketahui"}",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
-            } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    "Gagal menyiapkan dokumen PDF: ${e.localizedMessage ?: "Kesalahan tidak diketahui"}",
-                    Toast.LENGTH_SHORT
-                ).show()
             }
         }
+    }
+
+    private suspend fun openOrSharePdfFallback(
+        context: Context,
+        jobName: String,
+        pdfBytes: ByteArray
+    ) {
+        val pdfFile = withContext(Dispatchers.IO) {
+            val exportDir = File(context.cacheDir, "exported_reports").apply {
+                if (!exists()) mkdirs()
+            }
+            val safeName = jobName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            File(exportDir, "$safeName.pdf").also { file ->
+                FileOutputStream(file).use { out ->
+                    out.write(pdfBytes)
+                    out.flush()
+                }
+            }
+        }
+
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            pdfFile
+        )
+
+        val viewIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val openedViewer = try {
+            if (viewIntent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(viewIntent)
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+
+        if (!openedViewer) {
+            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                putExtra(android.content.Intent.EXTRA_SUBJECT, jobName)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = android.content.Intent.createChooser(
+                shareIntent,
+                "Buka / Cetak / Bagikan Laporan PDF"
+            ).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        }
+
+        Toast.makeText(
+            context.applicationContext,
+            "Dialog cetak langsung tidak tersedia; PDF dibuka melalui aplikasi pembaca/berbagi.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun detectPdfPageCount(context: Context, pdfBytes: ByteArray): Int {

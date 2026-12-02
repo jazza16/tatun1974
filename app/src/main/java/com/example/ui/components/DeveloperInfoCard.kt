@@ -665,8 +665,9 @@ fun DeveloperInfoCard(
                                             "  - Seismik & Tsunami: Real-time BMKG InaTEWS (WRS-NTWC) selaras KRB Tsunami & Gempa, Strategi 1.2 & 2.8 RPB (Sesar Sumatera & Megathrust Mentawai–Pagai; 11 Shelter Kode 1.06.06.2.01.0007), serta Perda RTRW Pasal 42 & Pasal 92.\n" +
                                             "  - Hidrometeorologi & Maritim: Cuaca 15 kecamatan, gelombang Samudra Hindia & banjir rob selaras KRB Banjir/GEA, Strategi 1.1 & 3.6 RPB (FFWS Kode 1.03.02.2.01.0090 & pengaman pantai), serta Sempadan Pantai 100 m Perda RTRW Pasal 93.\n" +
                                             "  - Karhutla & Kualitas Udara: Titik panas satelit NASA FIRMS & BMKG + AQI/PM2.5 selaras KRB Karhutla (404.993,70 Ha, AUC 0,932), Strategi 3.7/3.10 RPB (SKIKP & target IKLH 69,58 / GRK 41,29%), & larangan Zero Burning Perda RTRW Pasal 92 ayat (5).\n\n" +
-                                            "5. Akuntabilitas Logistik (FEFO), Bukti Penanganan Lapangan TRC (Proof of Work) & Kaji Cepat Pascabencana (DALA / JITUPASNA)\n" +
+                                            "5. Akuntabilitas Logistik (FEFO), Auto-Sinkron Tim ASN–Relawan, Bukti Penanganan TRC (Proof of Work) & DALA / JITUPASNA\n" +
                                             "  - Transparansi Gudang Logistik BPBD (FEFO First-Expired First-Out, alarm stok kritis <10 unit, & distribusi berbasis NIK 16 digit anti-data ganda) selaras Strategi 2.10 RPB (Kode 1.05.03.2.03.0009).\n" +
+                                            "  - Auto-Sinkronisasi Nama & NIP Petugas ASN, Penunjukan Relawan (ID Relawan) & Pemisahan Tugas (Segregation of Duties): Dokumen SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, dan Surat Tugas Relawan otomatis mensinkronkan Nama & NIP resmi serta menunjuk relawan aktif/terverifikasi sesuai keahlian kebutuhan lapangan dan lokasi Posko (mengecualikan status butuh bantuan), bebas label generik dan tetap dapat disesuaikan secara manual sebelum cetak.\n" +
                                             "  - Validasi Keras Bukti Penanganan TRC (Proof of Work): Laporan warga tidak dapat diubah ke status 'Selesai' sebelum petugas TRC memotret dan mengunggah foto bukti penanganan lapangan yang otomatis ber-watermark Koordinat GPS, Waktu WIB, dan Identitas Petugas ke koleksi citizen_disaster_reports.\n" +
                                             "  - Modul Pasca Bencana (DALA / JITUPASNA Kode 1.05.03.2.04.0015) & Laporan Resmi 1-Klik (PDF Kop 2 Logo & Excel) yang meringankan beban administrasi manual ASN.\n\n" +
                                             "6. Mode Latihan (Sandbox Simulasi) & Tata Kelola Baku SOP 5 Bab\n" +
@@ -761,7 +762,7 @@ fun DeveloperInfoCard(
                                     color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
                                 )
                                 Text(
-                                    text = "Dokumen Resmi PDF (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}) • Pusdalops-PB, TRC & Admin IT",
+                                    text = "Dokumen SOP PDF (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER} • Polos Tanpa Kop Resmi) • Pusdalops-PB, TRC & Admin IT",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)

@@ -1,0 +1,645 @@
+package com.example.data.repository
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import com.example.data.api.FirebaseStorageEOfficeUploader
+import com.example.data.local.FirestoreHelper
+import com.example.data.local.OfficerAuthManager
+import com.example.model.DigitalSignatureRecord
+import com.example.model.EOfficeMailRecord
+import com.example.model.EOfficeMailStatus
+import com.example.model.EOfficeMailType
+import com.example.model.EOfficeOfficerOption
+import com.example.model.SignatureRequestRecord
+import com.example.model.SignatureRequestStatus
+import com.example.model.TteWorkflowStatus
+import com.example.security.UserRole
+import com.example.util.EOfficeNotificationHelper
+import com.example.util.QrCodeGenerator
+import com.example.util.SuratKeluarPdfGenerator
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * Repository Alur Persetujuan Tanda Tangan Elektronik (TTE) QR Code (`signature_requests`).
+ *
+ * Prinsip Keamanan:
+ * 1. TTE QR tidak pernah menempel otomatis saat Operator membuat dokumen.
+ * 2. Operator mengajukan permohonan ke ASN/Pejabat berwenang -> status `PENDING`.
+ * 3. Pejabat menerima notifikasi & banner `"Anda memiliki [X] dokumen yang menunggu TTE."`
+ *    secara real-time lewat listener Firestore `signature_requests`.
+ * 4. Setelah verifikasi 2FA (Biometrik / PIN pribadi), "Setujui & TTE" menempelkan QR Code
+ *    ke pojok kanan bawah PDF asli, mengunggah PDF baru ke Firebase Storage, mencatat
+ *    `digital_signatures/{doc_id}` sebagai `VALID`, memperbarui `signature_requests` -> `APPROVED`,
+ *    dan mengirim notifikasi balik ke Operator.
+ */
+class TteApprovalRepository private constructor(private val appContext: Context) {
+
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _allRequests = MutableStateFlow<List<SignatureRequestRecord>>(loadLocalCache())
+    val allRequests: StateFlow<List<SignatureRequestRecord>> = _allRequests.asStateFlow()
+
+    private val _pendingForCurrentSignatory = MutableStateFlow<List<SignatureRequestRecord>>(emptyList())
+    val pendingForCurrentSignatory: StateFlow<List<SignatureRequestRecord>> = _pendingForCurrentSignatory.asStateFlow()
+
+    private val _historyForCurrentSignatory = MutableStateFlow<List<SignatureRequestRecord>>(emptyList())
+    val historyForCurrentSignatory: StateFlow<List<SignatureRequestRecord>> = _historyForCurrentSignatory.asStateFlow()
+
+    private val _mySubmittedRequests = MutableStateFlow<List<SignatureRequestRecord>>(emptyList())
+    val mySubmittedRequests: StateFlow<List<SignatureRequestRecord>> = _mySubmittedRequests.asStateFlow()
+
+    private var requestListener: ListenerRegistration? = null
+
+    init {
+        startRealtimeListener()
+        recomputeForActiveOfficer(_allRequests.value)
+    }
+
+    fun startRealtimeListener() {
+        val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull() ?: return
+        if (requestListener != null) return
+        try {
+            requestListener = db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        Log.w(TAG, "signature_requests listener error: ${error.message}")
+                        return@addSnapshotListener
+                    }
+                    if (snapshot != null) {
+                        val parsed = snapshot.documents.mapNotNull { doc ->
+                            val data = doc.data ?: return@mapNotNull null
+                            SignatureRequestRecord.fromMap(doc.id, data)
+                        }.sortedByDescending { it.timestampMillis }
+                        _allRequests.value = parsed
+                        saveLocalCache(parsed)
+                        recomputeForActiveOfficer(parsed)
+                    }
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal memasang listener signature_requests: ${e.message}")
+        }
+    }
+
+    fun refreshForActiveOfficer() {
+        recomputeForActiveOfficer(_allRequests.value)
+    }
+
+    suspend fun submitSignatureRequest(
+        mail: EOfficeMailRecord,
+        targetSignatory: EOfficeOfficerOption,
+        actorName: String,
+        actorNip: String,
+        actorRole: String
+    ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canCreateEOfficeMail(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Akun Anda tidak memiliki hak mengajukan TTE.")
+            )
+        }
+        if (!UserRole.canSignTte(targetSignatory.role)) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Pejabat tujuan (${targetSignatory.fullName}) tidak memiliki kewenangan menandatangani TTE.")
+            )
+        }
+        val cleanPdfUrl = mail.fileUrl.trim()
+        if (cleanPdfUrl.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Dokumen belum memiliki berkas PDF/lampiran untuk diajukan TTE.")
+            )
+        }
+        val cleanTargetNip = SignatureRequestRecord.normalizeNip(targetSignatory.nip)
+        if (cleanTargetNip.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("NIP Pejabat penandatangan wajib valid.")
+            )
+        }
+        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
+            .ifBlank { "OP_${actorName.trim().take(16)}" }
+
+        val existingPending = _allRequests.value.firstOrNull {
+            it.mailId == mail.id && it.isPending
+        }
+        if (existingPending != null) {
+            return@withContext Result.failure(
+                IllegalStateException("Dokumen ini sudah dalam status Menunggu Persetujuan dari ${existingPending.targetSignatoryName}.")
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val requestId = "TTE_REQ_${now}_${UUID.randomUUID().toString().take(6)}"
+        val tteDocId = mail.tteDocId.trim().takeIf { it.isNotBlank() && mail.isTteApproved.not() }
+            ?: UUID.randomUUID().toString()
+        val docTitle = buildString {
+            append(mail.nomorSurat.ifBlank { "Dokumen Tanpa Nomor" })
+            if (mail.perihal.isNotBlank()) {
+                append(" • ")
+                append(mail.perihal.trim())
+            }
+        }.take(240)
+
+        val record = SignatureRequestRecord(
+            id = requestId,
+            docId = tteDocId,
+            docTitle = docTitle,
+            pdfUrl = cleanPdfUrl,
+            requestedBy = cleanOperatorNip,
+            targetSignatory = cleanTargetNip,
+            status = SignatureRequestStatus.PENDING,
+            timestampMillis = now,
+            mailId = mail.id,
+            mailType = mail.mailType.name,
+            nomorSurat = mail.nomorSurat,
+            perihal = mail.perihal,
+            pengirimTujuan = mail.pengirimTujuan,
+            tanggal = mail.tanggal,
+            requestedByName = actorName.trim().ifBlank { "Operator E-Office" },
+            requestedByRole = actorRole.trim().ifBlank { "Operator Pusdalops-PB" },
+            targetSignatoryName = targetSignatory.fullName.trim(),
+            targetSignatoryJabatan = buildJabatanLabel(targetSignatory),
+            targetSignatoryRole = targetSignatory.role.trim(),
+            verifyUrl = QrCodeGenerator.buildVerifyUrl(tteDocId),
+            createdAtMillis = now
+        )
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                .document(requestId)
+                .set(record.toCreateFirestoreMap())
+                .await()
+
+            // Sinkronkan status TTE pada arsip surat keluar jika berasal dari `outgoing_mails`
+            if (mail.mailType == EOfficeMailType.OUTGOING && mail.id.isNotBlank()) {
+                val mailUpdate = mapOf(
+                    "tte_status" to TteWorkflowStatus.PENDING,
+                    "tte_request_id" to requestId,
+                    "tte_target_signatory" to cleanTargetNip,
+                    "tte_target_signatory_name" to targetSignatory.fullName.trim().take(150),
+                    "tte_rejection_reason" to "",
+                    "updated_at" to now,
+                    "updated_by_role" to actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80)
+                )
+                db.collection(EOfficeMailType.OUTGOING.collectionName)
+                    .document(mail.id)
+                    .set(mailUpdate, SetOptions.merge())
+                    .await()
+
+                EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(mail.id, EOfficeMailType.OUTGOING) {
+                    it.copy(
+                        tteStatus = TteWorkflowStatus.PENDING,
+                        tteRequestId = requestId,
+                        tteTargetSignatory = cleanTargetNip,
+                        tteTargetSignatoryName = targetSignatory.fullName.trim(),
+                        tteRejectionReason = "",
+                        updatedAtMillis = now,
+                        updatedByRole = actorRole.trim()
+                    )
+                }
+            }
+
+            val updatedList = (listOf(record) + _allRequests.value.filterNot { it.id == requestId })
+                .sortedByDescending { it.timestampMillis }
+            _allRequests.value = updatedList
+            saveLocalCache(updatedList)
+            recomputeForActiveOfficer(updatedList)
+            Result.success(record)
+        } catch (t: Throwable) {
+            Log.e(TAG, "submitSignatureRequest failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal mengajukan TTE ke Firestore: ${t.localizedMessage ?: "Kesalahan jaringan"}", t)
+            )
+        }
+    }
+
+    suspend fun approveAndSignRequest(
+        request: SignatureRequestRecord,
+        actorName: String,
+        actorNip: String,
+        actorRole: String,
+        authFactor: String
+    ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canSignTte(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda ($actorRole) tidak berwenang menandatangani TTE.")
+            )
+        }
+        val cleanActorNip = SignatureRequestRecord.normalizeNip(actorNip)
+        val cleanTargetNip = SignatureRequestRecord.normalizeNip(request.targetSignatory)
+        if (cleanTargetNip.isNotBlank() && !cleanActorNip.equals(cleanTargetNip, ignoreCase = true)) {
+            return@withContext Result.failure(
+                SecurityException("Dokumen ini ditujukan untuk pejabat NIP $cleanTargetNip, bukan NIP Anda ($cleanActorNip).")
+            )
+        }
+        val cleanFactor = authFactor.trim().uppercase()
+        if (cleanFactor != AUTH_FACTOR_BIOMETRIC && cleanFactor != AUTH_FACTOR_PIN) {
+            return@withContext Result.failure(
+                SecurityException("Verifikasi keamanan 2FA (Biometrik atau PIN Pribadi) wajib diselesaikan sebelum TTE.")
+            )
+        }
+        if (!request.isPending) {
+            return@withContext Result.failure(
+                IllegalStateException("Permintaan TTE ini sudah diproses sebelumnya (${request.status}).")
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val effectiveDocId = request.docId.trim().ifBlank { UUID.randomUUID().toString() }
+        val verifyUrl = QrCodeGenerator.buildVerifyUrl(effectiveDocId)
+        val signerName = request.targetSignatoryName.ifBlank { actorName.trim() }
+        val signerJabatan = request.targetSignatoryJabatan.ifBlank { actorRole.trim() }
+        val signerNip = cleanActorNip.ifBlank { cleanTargetNip }
+        val signedDateLabel = DigitalSignatureRecord.formatSignatureDateWib(now)
+
+        val fallbackMail = if (request.mailId.isNotBlank()) {
+            EOfficeRepository.getInstance(appContext).outgoingMails.value.find { it.id == request.mailId }
+        } else {
+            null
+        } ?: EOfficeMailRecord(
+            id = request.mailId.ifBlank { effectiveDocId },
+            mailType = EOfficeMailType.OUTGOING,
+            nomorSurat = request.nomorSurat,
+            tanggal = request.tanggal.ifBlank { EOfficeMailRecord.todayIsoDate(now) },
+            pengirimTujuan = request.pengirimTujuan,
+            perihal = request.perihal,
+            createdBy = "${request.requestedByName} (NIP. ${request.requestedBy})"
+        )
+
+        // 1. Tempel QR Code ke pojok kanan bawah PDF asli menggunakan Android PdfRenderer + PdfDocument
+        val stampedFileRes = SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave(
+            context = appContext,
+            sourcePdfUrl = request.pdfUrl,
+            tteDocId = effectiveDocId,
+            signerName = signerName,
+            signerJabatan = signerJabatan,
+            signerNip = signerNip,
+            signedDateLabel = signedDateLabel,
+            fallbackMail = fallbackMail
+        )
+        val stampedFile = stampedFileRes.getOrElse { err ->
+            return@withContext Result.failure(err)
+        }
+
+        // 2. Unggah PDF bertanda tangan QR baru ke Firebase Storage
+        val uploadRes = FirebaseStorageEOfficeUploader.uploadMailAttachment(
+            context = appContext,
+            uri = Uri.fromFile(stampedFile),
+            mailType = EOfficeMailType.OUTGOING,
+            mailId = "TTE_SIGNED_${effectiveDocId.take(12)}"
+        )
+        val uploadedSigned = uploadRes.getOrElse { err ->
+            return@withContext Result.failure(
+                IllegalStateException("PDF QR berhasil dibuat, namun gagal diunggah ke Firebase Storage: ${err.localizedMessage}", err)
+            )
+        }
+
+        return@withContext try {
+            // 3. Catat keabsahan TTE pada koleksi `digital_signatures/{doc_id}`
+            DigitalSignatureRepository.getInstance(appContext).registerSignature(
+                docId = effectiveDocId,
+                namaPejabat = signerName,
+                jabatan = signerJabatan,
+                nipPejabat = signerNip,
+                tanggalTtd = signedDateLabel,
+                nomorSurat = request.nomorSurat,
+                jenisDokumen = if (request.mailType == EOfficeMailType.INCOMING.name) "Dokumen E-Office" else "Surat Keluar",
+                perihal = request.perihal.ifBlank { request.docTitle },
+                mailId = request.mailId,
+                createdBy = "$signerName (NIP. $signerNip)",
+                createdByRole = actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
+            ).getOrThrow()
+
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+
+            // 4. Ubah status di `signature_requests` -> APPROVED & simpan `signed_pdf_url`
+            val reqUpdate = mapOf(
+                "status" to SignatureRequestStatus.APPROVED,
+                "signed_pdf_url" to uploadedSigned.downloadUrl,
+                "verify_url" to verifyUrl,
+                "auth_factor" to cleanFactor,
+                "approved_at" to now,
+                "timestamp" to now
+            )
+            db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                .document(request.id)
+                .set(reqUpdate, SetOptions.merge())
+                .await()
+
+            // 5. Update URL PDF bertanda tangan + status pada koleksi `outgoing_mails`
+            val signerDisplay = if (signerNip.isNotBlank()) "$signerName (NIP. $signerNip)" else signerName
+            val actorRoleClean = actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
+            if (request.mailType == EOfficeMailType.OUTGOING.name && request.mailId.isNotBlank()) {
+                val mailUpdate = mapOf(
+                    "file_url" to uploadedSigned.downloadUrl,
+                    "file_name" to stampedFile.name.take(200),
+                    "file_mime_type" to "application/pdf",
+                    "status" to EOfficeMailStatus.SELESAI,
+                    "selesai_by" to signerDisplay.take(150),
+                    "selesai_by_nip" to signerNip.take(64),
+                    "selesai_by_role" to actorRoleClean.take(80),
+                    "selesai_catatan" to "Disetujui & ditandatangani elektronik (TTE QR) melalui verifikasi $cleanFactor.",
+                    "selesai_at" to now,
+                    "tte_doc_id" to effectiveDocId.take(128),
+                    "tte_verify_url" to verifyUrl.take(300),
+                    "tte_status" to TteWorkflowStatus.APPROVED,
+                    "tte_request_id" to request.id.take(128),
+                    "tte_target_signatory" to signerNip.take(64),
+                    "tte_target_signatory_name" to signerName.take(150),
+                    "tte_rejection_reason" to "",
+                    "updated_at" to now,
+                    "updated_by_role" to actorRoleClean.take(80)
+                )
+                db.collection(EOfficeMailType.OUTGOING.collectionName)
+                    .document(request.mailId)
+                    .set(mailUpdate, SetOptions.merge())
+                    .await()
+
+                EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(request.mailId, EOfficeMailType.OUTGOING) {
+                    it.copy(
+                        fileUrl = uploadedSigned.downloadUrl,
+                        fileName = stampedFile.name,
+                        fileMimeType = "application/pdf",
+                        status = EOfficeMailStatus.SELESAI,
+                        selesaiBy = signerDisplay,
+                        selesaiByNip = signerNip,
+                        selesaiByRole = actorRoleClean,
+                        selesaiCatatan = "Disetujui & ditandatangani elektronik (TTE QR) melalui verifikasi $cleanFactor.",
+                        selesaiAtMillis = now,
+                        tteDocId = effectiveDocId,
+                        tteVerifyUrl = verifyUrl,
+                        tteStatus = TteWorkflowStatus.APPROVED,
+                        tteRequestId = request.id,
+                        tteTargetSignatory = signerNip,
+                        tteTargetSignatoryName = signerName,
+                        tteRejectionReason = "",
+                        updatedAtMillis = now,
+                        updatedByRole = actorRoleClean
+                    )
+                }
+            }
+
+            val updatedRecord = request.copy(
+                docId = effectiveDocId,
+                status = SignatureRequestStatus.APPROVED,
+                signedPdfUrl = uploadedSigned.downloadUrl,
+                verifyUrl = verifyUrl,
+                authFactor = cleanFactor,
+                approvedAtMillis = now,
+                timestampMillis = now
+            )
+            val newList = _allRequests.value.map { if (it.id == request.id) updatedRecord else it }
+                .sortedByDescending { it.timestampMillis }
+            _allRequests.value = newList
+            saveLocalCache(newList)
+            recomputeForActiveOfficer(newList)
+
+            // Jika pengaju juga sedang aktif / untuk log perangkat
+            if (cleanActorNip.equals(SignatureRequestRecord.normalizeNip(request.requestedBy), ignoreCase = true)) {
+                EOfficeNotificationHelper.sendTteResultNotification(appContext, updatedRecord, cleanActorNip)
+            }
+            Result.success(updatedRecord)
+        } catch (t: Throwable) {
+            Log.e(TAG, "approveAndSignRequest failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal menyimpan persetujuan TTE ke Firestore: ${t.localizedMessage}", t)
+            )
+        }
+    }
+
+    suspend fun rejectSignatureRequest(
+        request: SignatureRequestRecord,
+        reason: String,
+        actorName: String,
+        actorNip: String,
+        actorRole: String
+    ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canSignTte(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda tidak berwenang menolak pengajuan TTE.")
+            )
+        }
+        val cleanActorNip = SignatureRequestRecord.normalizeNip(actorNip)
+        val cleanTargetNip = SignatureRequestRecord.normalizeNip(request.targetSignatory)
+        if (cleanTargetNip.isNotBlank() && !cleanActorNip.equals(cleanTargetNip, ignoreCase = true)) {
+            return@withContext Result.failure(
+                SecurityException("Dokumen ini ditujukan untuk pejabat NIP $cleanTargetNip.")
+            )
+        }
+        val cleanReason = reason.trim()
+        if (cleanReason.length < 3) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Harap isi alasan penolakan minimal 3 karakter.")
+            )
+        }
+        if (!request.isPending) {
+            return@withContext Result.failure(
+                IllegalStateException("Permintaan TTE ini sudah berstatus ${request.status}.")
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val actorRoleClean = actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            val reqUpdate = mapOf(
+                "status" to SignatureRequestStatus.REJECTED,
+                "rejection_reason" to cleanReason.take(500),
+                "rejected_at" to now,
+                "timestamp" to now
+            )
+            db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                .document(request.id)
+                .set(reqUpdate, SetOptions.merge())
+                .await()
+
+            if (request.mailType == EOfficeMailType.OUTGOING.name && request.mailId.isNotBlank()) {
+                val mailUpdate = mapOf(
+                    "tte_status" to TteWorkflowStatus.REJECTED,
+                    "tte_request_id" to request.id.take(128),
+                    "tte_target_signatory" to cleanTargetNip.take(64),
+                    "tte_target_signatory_name" to request.targetSignatoryName.ifBlank { actorName }.take(150),
+                    "tte_rejection_reason" to cleanReason.take(500),
+                    "updated_at" to now,
+                    "updated_by_role" to actorRoleClean.take(80)
+                )
+                db.collection(EOfficeMailType.OUTGOING.collectionName)
+                    .document(request.mailId)
+                    .set(mailUpdate, SetOptions.merge())
+                    .await()
+
+                EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(request.mailId, EOfficeMailType.OUTGOING) {
+                    it.copy(
+                        tteStatus = TteWorkflowStatus.REJECTED,
+                        tteRequestId = request.id,
+                        tteRejectionReason = cleanReason,
+                        updatedAtMillis = now,
+                        updatedByRole = actorRoleClean
+                    )
+                }
+            }
+
+            val updatedRecord = request.copy(
+                status = SignatureRequestStatus.REJECTED,
+                rejectionReason = cleanReason,
+                rejectedAtMillis = now,
+                timestampMillis = now
+            )
+            val newList = _allRequests.value.map { if (it.id == request.id) updatedRecord else it }
+                .sortedByDescending { it.timestampMillis }
+            _allRequests.value = newList
+            saveLocalCache(newList)
+            recomputeForActiveOfficer(newList)
+            Result.success(updatedRecord)
+        } catch (t: Throwable) {
+            Log.e(TAG, "rejectSignatureRequest failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal menyimpan penolakan TTE ke Firestore: ${t.localizedMessage}", t)
+            )
+        }
+    }
+
+    private fun recomputeForActiveOfficer(list: List<SignatureRequestRecord>) {
+        val auth = OfficerAuthManager(appContext)
+        val activeNip = SignatureRequestRecord.normalizeNip(auth.getOfficerBadgeId())
+        val isLoggedIn = auth.isOfficerLoggedIn()
+
+        val myPending = if (activeNip.isNotBlank()) {
+            list.filter {
+                it.isPending &&
+                    SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(activeNip, ignoreCase = true)
+            }
+        } else {
+            emptyList()
+        }
+        val mySignatoryHistory = if (activeNip.isNotBlank()) {
+            list.filter {
+                !it.isPending &&
+                    SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(activeNip, ignoreCase = true)
+            }
+        } else {
+            emptyList()
+        }
+        val mySubmitted = if (activeNip.isNotBlank()) {
+            list.filter {
+                SignatureRequestRecord.normalizeNip(it.requestedBy).equals(activeNip, ignoreCase = true)
+            }
+        } else {
+            emptyList()
+        }
+
+        _pendingForCurrentSignatory.value = myPending
+        _historyForCurrentSignatory.value = mySignatoryHistory
+        _mySubmittedRequests.value = mySubmitted
+
+        if (isLoggedIn && activeNip.isNotBlank()) {
+            val latestPending = myPending.firstOrNull()
+            if (latestPending != null &&
+                !EOfficeNotificationHelper.wasTteEventNotified(
+                    appContext,
+                    activeNip,
+                    latestPending.id,
+                    latestPending.status,
+                    latestPending.timestampMillis
+                )
+            ) {
+                EOfficeNotificationHelper.sendTtePendingNotification(
+                    context = appContext,
+                    pendingCount = myPending.size,
+                    latestRequest = latestPending,
+                    signatoryNip = activeNip
+                )
+            }
+
+            mySubmitted.filter { !it.isPending }.forEach { req ->
+                val ts = if (req.isApproved) req.approvedAtMillis else req.rejectedAtMillis
+                if (!EOfficeNotificationHelper.wasTteEventNotified(
+                        appContext,
+                        activeNip,
+                        req.id,
+                        req.status,
+                        ts
+                    )
+                ) {
+                    EOfficeNotificationHelper.sendTteResultNotification(
+                        context = appContext,
+                        request = req,
+                        operatorNip = activeNip
+                    )
+                }
+            }
+        }
+    }
+
+    private fun saveLocalCache(records: List<SignatureRequestRecord>) {
+        try {
+            val arr = JSONArray()
+            records.take(250).forEach { arr.put(JSONObject(it.toLocalCacheMap())) }
+            prefs.edit().putString(KEY_CACHE_REQUESTS, arr.toString()).apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "Cache save warning: ${e.message}")
+        }
+    }
+
+    private fun loadLocalCache(): List<SignatureRequestRecord> {
+        return try {
+            val raw = prefs.getString(KEY_CACHE_REQUESTS, null) ?: return emptyList()
+            val arr = JSONArray(raw)
+            val result = mutableListOf<SignatureRequestRecord>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val map = linkedMapOf<String, Any?>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    map[k] = obj.opt(k)
+                }
+                val id = obj.optString("id", "req_$i")
+                result.add(SignatureRequestRecord.fromMap(id, map))
+            }
+            result.sortedByDescending { it.timestampMillis }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    companion object {
+        private const val TAG = "TteApprovalRepository"
+        private const val PREFS_NAME = "bpbd_tte_requests_cache_prefs"
+        private const val KEY_CACHE_REQUESTS = "cache_signature_requests_json"
+        const val AUTH_FACTOR_BIOMETRIC = "BIOMETRIC"
+        const val AUTH_FACTOR_PIN = "PIN"
+
+        fun buildJabatanLabel(officer: EOfficeOfficerOption): String {
+            val role = officer.role.trim()
+            return when {
+                role.contains("Pengawas", ignoreCase = true) || role.contains("Kalak", ignoreCase = true) ->
+                    "Kepala Pelaksana BPBD Kabupaten Mukomuko"
+                role.contains("Manajer", ignoreCase = true) ->
+                    "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko"
+                role.contains("Sekretaris", ignoreCase = true) ->
+                    "Sekretaris BPBD Kabupaten Mukomuko"
+                else -> if (officer.unit.isNotBlank()) "$role — ${officer.unit}" else role
+            }
+        }
+
+        @Volatile
+        private var INSTANCE: TteApprovalRepository? = null
+
+        fun getInstance(context: Context): TteApprovalRepository {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: TteApprovalRepository(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+    }
+}

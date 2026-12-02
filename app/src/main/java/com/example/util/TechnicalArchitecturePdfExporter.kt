@@ -108,8 +108,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "TAHAP 5",
-            title = "Penugasan TRC/DALA, Bukti Penanganan Lapangan (Proof of Work) Ber-Watermark & Validasi Keras 'Selesai'",
-            body = "Laporan berstatus 'Divalidasi' diteruskan ke Seksi Operasi (TRC) untuk Kaji Cepat 1x24 jam pertama dan tindakan penyelamatan/evakuasi. Setibanya di lokasi dan setelah penanganan dilakukan, Petugas TRC wajib menekan 'Ambil Foto Bukti Penanganan' melalui kamera aplikasi yang secara otomatis menyematkan watermark permanen (BPBD MUKOMUKO • BUKTI PENANGANAN TRC, Koordinat GPS, Stempel Waktu, serta Nama/NIP Petugas), lalu menekan 'Upload' hingga muncul konfirmasi 'Berhasil' dan URL foto tersimpan di koleksi 'citizen_disaster_reports'. Sistem menerapkan Validasi Keras (Hard Validation): tombol status 'Selesai' (Neon Green) terkunci otomatis dan hanya aktif setelah Foto Bukti Penanganan TRC terunggah dan terverifikasi.",
+            title = "SPT Respon Cepat, Penugasan TRC/DALA, Bukti Lapangan (Proof of Work) & Validasi Keras 'Selesai'",
+            body = "Laporan berstatus 'Diproses'/'Divalidasi' dapat langsung dicetakkan 'SPT Tindak Lanjut Laporan Warga' untuk Seksi Operasi (TRC) guna Kaji Cepat dan penanganan darurat. Setibanya di lokasi dan setelah penanganan dilakukan, Petugas TRC wajib mengambil 'Foto Bukti Penanganan' ber-watermark GPS permanen serta mengisi Catatan Tindak Lanjut Petugas, lalu menekan 'Upload' hingga konfirmasi 'Berhasil'. Foto Proof of Work dan Catatan Petugas otomatis terekam ke Form & PDF Laporan Harian Pusdalops Halaman 2 (Bagian V) pada kolom terpisah tanpa mengecilkan foto pelapor. Sistem menerapkan Validasi Keras: tombol status 'Selesai' (Neon Green) terkunci hingga Foto Bukti Penanganan TRC terunggah.",
             accentRgb = Color.rgb(5, 150, 105)
         )
     )
@@ -136,19 +136,19 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 4",
             title = "Grup Aksi Operasional Grid 2x2 Bergaya Tactical OutlinedButton",
-            body = "Empat modul operasional utama disusun dalam Grid 2x2 bergaya OutlinedButton taktis (latar gelap #181C20, garis tepi hijau militer tipis, teks & ikon kontras tinggi): (1) 'Pasca Bencana / DALA' untuk perhitungan kerusakan & kerugian terverifikasi pascabencana, (2) 'Form Harian' untuk pencatatan & cetak PDF laporan harian Pusdalops, (3) 'Koordinasi Relawan' untuk penugasan relawan & peta posko, serta (4) 'Unduh Data Relawan' untuk ekspor arsip personil relawan.",
+            body = "Empat modul operasional utama disusun dalam Grid 2x2 bergaya OutlinedButton taktis (latar gelap #181C20, garis tepi hijau militer tipis, teks & ikon kontras tinggi): (1) 'Pasca Bencana / DALA' untuk perhitungan kerusakan & kerugian terverifikasi pascabencana, (2) 'Form Harian' untuk pencatatan & cetak PDF laporan harian Pusdalops (lengkap dengan Bagian V Foto Proof of Work & Catatan TRC di Halaman 2), (3) 'Koordinasi Relawan' untuk penugasan relawan & peta posko, serta (4) 'Unduh Data Relawan' untuk ekspor arsip personil relawan.",
             accentRgb = Color.rgb(16, 185, 129)
         ),
         DocSectionItem(
             badgeCode = "FITUR 5",
-            title = "Pedoman Resmi BNPB (TRC vs DALA) & Generator SPT Terpadu (Khusus Tier 1 & 2)",
-            body = "Menyediakan matriks pemahaman detail sesuai pedoman BNPB mengenai perbedaan Kaji Cepat TRC (1x24 jam tanggap darurat, penyelamatan nyawa, data estimasi dinamis) dan Kaji Mendalam DaLA/Jitupasna (transisi pemulihan, valuasi ekonomi by name by address, data terverifikasi lintas OPD). Selain itu, fungsi Generate & Cetak PDF Surat Perintah Tugas (SPT) dikunci khusus untuk pejabat Tier 1 & Tier 2 dan dilengkapi opsi pilihan 'SPT Kaji Cepat (TRC)' maupun 'SPT Pelaksanaan DALA (Jitupasna)' dalam satu tombol cetak terpadu.",
+            title = "Pedoman Resmi BNPB (TRC vs DALA), Auto-Sinkron Tim ASN/Relawan & Generator SPT Terpadu (Tier 1 & 2)",
+            body = "Menyediakan matriks pemahaman detail sesuai pedoman BNPB mengenai perbedaan Kaji Cepat TRC (1x24 jam tanggap darurat, penyelamatan nyawa, data estimasi dinamis) dan Kaji Mendalam DaLA/Jitupasna (transisi pemulihan, valuasi ekonomi by name by address, data terverifikasi lintas OPD). Fungsi Generate & Cetak PDF Surat Perintah Tugas (SPT) dikunci khusus untuk pejabat Tier 1 & Tier 2 dengan pilihan 'SPT Kaji Cepat (TRC)', 'SPT Pelaksanaan DALA (Jitupasna)', 'SPT Gabungan', maupun 'SPT Tindak Lanjut Laporan Warga'. Penyusunan tim otomatis mensinkronkan Nama & NIP ASN resmi serta menunjuk Relawan ber-ID Relawan berdasarkan kecocokan keahlian, kedekatan wilayah/Posko, dan kesiapan (mengecualikan relawan non-aktif, pending, atau berstatus butuh bantuan), dengan opsi penyesuaian manual sebelum cetak.",
             accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
             badgeCode = "FITUR 6",
-            title = "Bar Logistik Kritis Full-Width & Pemisahan Mutlak Otoritas Gudang Logistik",
-            body = "Tombol 'Manajemen Posko & Logistik' ditampilkan satu baris penuh (full-width) dan otomatis berubah menjadi merah menyala ketika terdeteksi 'Stok Kritis (<10)'. Di dalam modul Kaji Cepat TRC & Gudang WMS, diterapkan pemisahan wewenang mutlak: eksekusi pelepasan stok gudang, tombol 'Kirim/Droping', dan pencetakan Surat Jalan adalah otoritas mutlak Petugas Logistik/Gudang & Manajer, sedangkan personel TRC hanya dapat mengajukan rekomendasi kebutuhan mendesak serta memonitor status pengiriman.",
+            title = "Bar Logistik Kritis Full-Width, Pemisahan Kewenangan & Auto-Sinkron NIP/ID Relawan Surat Jalan",
+            body = "Tombol 'Manajemen Posko & Logistik' ditampilkan satu baris penuh (full-width) dan otomatis berubah menjadi merah menyala ketika terdeteksi 'Stok Kritis (<10)'. Di dalam modul Kaji Cepat TRC & Gudang WMS, diterapkan pemisahan kewenangan dan pembagian tugas mutlak (Segregation of Duties): Otorisasi Kalaksa, Otoritas Gudang (Penyerah), Pengantar TRC, dan Koordinator Posko Penerima tidak tumpang tindih serta bebas label generik. Setiap penerbitan PDF SPT Petugas & Surat Jalan Distribusi Logistik otomatis mensinkronkan Nama + NIP ASN dan Relawan Pendamping (ID Relawan) sesuai keahlian komoditas bantuan, lengkap dengan dialog 'Sesuaikan' sebelum cetak.",
             accentRgb = Color.rgb(234, 88, 12)
         ),
         DocSectionItem(
@@ -159,14 +159,14 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 8",
-            title = "Bukti Penanganan Lapangan TRC (Proof of Work) Ber-Watermark GPS & Validasi Keras 'Selesai'",
-            body = "Sesuai SOP Bab 2.2.B & Bab 3.3, setiap tindak lanjut laporan oleh TRC dilengkapi modul kamera 'Bukti Penanganan Lapangan (Proof of Work)'. Foto yang diambil otomatis disematkan watermark permanen berisi header 'BPBD MUKOMUKO • BUKTI PENANGANAN TRC', titik koordinat GPS, stempel waktu WIB, dan nama/NIP petugas. Saat diunggah, sistem menampilkan indikator loading ('Jangan menutup aplikasi') hingga muncul konfirmasi 'Berhasil' dan menyimpan URL foto ke koleksi 'citizen_disaster_reports'. Tombol status 'Selesai' dikunci dengan Validasi Keras hingga foto bukti terunggah.",
+            title = "Bukti Penanganan Lapangan TRC (Proof of Work), Catatan Lapangan & Integrasi Laporan Harian",
+            body = "Sesuai SOP Bab 2.2.B & Bab 3.3, setiap tindak lanjut laporan oleh TRC dilengkapi modul kamera 'Bukti Penanganan Lapangan (Proof of Work)' serta Catatan Tindak Lanjut Petugas di lapangan. Foto yang diambil otomatis disematkan watermark permanen berisi header 'BPBD MUKOMUKO • BUKTI PENANGANAN TRC', titik koordinat GPS, stempel waktu WIB, dan nama/NIP petugas, serta otomatis masuk ke Bagian V Halaman 2 Form & PDF Laporan Harian Pusdalops tanpa mengganggu tata letak Foto Satelit & Foto GPS Pelapor. Tombol status 'Selesai' dikunci dengan Validasi Keras hingga foto bukti terunggah.",
             accentRgb = Color.rgb(5, 150, 105)
         ),
         DocSectionItem(
             badgeCode = "FITUR 9",
             title = "Standarisasi UI/UX Multi-Perangkat (Kunci Skala Huruf Standar & Adaptif Tablet) & SOP 5 Bab",
-            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
+            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
             accentRgb = Color.rgb(217, 119, 6)
         )
     )
@@ -197,51 +197,69 @@ object TechnicalArchitecturePdfExporter {
             val sdf = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
             val printDate = sdf.format(Date())
 
+            val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
             var currentPageNumber = 1
             var currentPage = pdfDoc.startPage(
                 PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
             )
             var canvas: Canvas = currentPage.canvas
-            var y = margin + 12f
+            if (isSandbox) {
+                ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, margin)
+            }
+            var y = if (isSandbox) 44f else margin + 12f
 
-            val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 11.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val docSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(21, 128, 61)
-                textSize = 8.8f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val metaTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
-                textSize = 8.0f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            }
-            val techFooterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
-                textSize = 7.6f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textAlign = Paint.Align.CENTER
-            }
-            val sectionHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 9.2f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            }
-            val itemTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 8.8f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            }
-            val itemBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
-                textSize = 8.0f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            }
+            val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 11.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val docSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(21, 128, 61)
+                    textSize = 8.8f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(51, 65, 85)
+                    textSize = 8.0f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                }
+            )
+            val techFooterPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(100, 116, 139)
+                    textSize = 7.6f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val sectionHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = 9.2f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+            )
+            val itemTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 8.8f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+            )
+            val itemBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    textSize = 8.0f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                }
+            )
 
             fun drawPlainTechFooter(pageNo: Int) {
                 canvas.drawLine(
@@ -254,11 +272,15 @@ object TechnicalArchitecturePdfExporter {
                         strokeWidth = 0.8f
                     }
                 )
-                canvas.drawText(
-                    "Dokumen Teknis & Alur Sistem SIPAGAR KITA • Sesi Administrator • Halaman $pageNo",
-                    centerX,
-                    pageHeight - 23f,
-                    techFooterPaint
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Dokumen Teknis & Alur Sistem SIPAGAR KITA • Sesi Administrator • Halaman $pageNo",
+                    x = centerX,
+                    y = pageHeight - 23f,
+                    maxWidth = contentWidth,
+                    basePaint = techFooterPaint,
+                    initialFontSize = 7.6f,
+                    minFontSize = 5.8f
                 )
             }
 
@@ -271,7 +293,10 @@ object TechnicalArchitecturePdfExporter {
                         PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
                     )
                     canvas = currentPage.canvas
-                    y = margin + 10f
+                    if (isSandbox) {
+                        ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, margin)
+                    }
+                    y = if (isSandbox) 44f else margin + 10f
                 }
             }
 
@@ -293,7 +318,9 @@ object TechnicalArchitecturePdfExporter {
             }
 
             fun buildStaticLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
-                return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(100))
+                val pdfText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+                val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
+                return StaticLayout.Builder.obtain(pdfText, 0, pdfText.length, configuredPaint, width.coerceAtLeast(100))
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setLineSpacing(2.0f, 1.15f)
                     .setIncludePad(false)
@@ -377,12 +404,26 @@ object TechnicalArchitecturePdfExporter {
                 style = Paint.Style.STROKE
                 strokeWidth = 0.8f
             })
-            canvas.drawText("Waktu Cetak Dokumen : $printDate", margin + 10f, y + 13f, metaTextPaint)
-            canvas.drawText(
-                "Pejabat / Petugas Cetak : ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
-                margin + 10f,
-                y + 26f,
-                metaTextPaint
+            val techMetaMaxW = (contentWidth - 20f).coerceAtLeast(160f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Waktu Cetak Dokumen : $printDate",
+                x = margin + 10f,
+                y = y + 13f,
+                maxWidth = techMetaMaxW,
+                basePaint = metaTextPaint,
+                initialFontSize = 8.0f,
+                minFontSize = 6.2f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Pejabat / Petugas Cetak : ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                x = margin + 10f,
+                y = y + 26f,
+                maxWidth = techMetaMaxW,
+                basePaint = metaTextPaint,
+                initialFontSize = 8.0f,
+                minFontSize = 6.0f
             )
             y += 42f
 
@@ -461,9 +502,12 @@ object TechnicalArchitecturePdfExporter {
                     "Terlampir dokumen PDF penjelasan teknis alur pelaporan warga hingga diterima petugas Pusdalops-PB serta panduan fitur baru Ruang Kerja / Ruang Perang SIPAGAR KITA."
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF Dokumen Teknis"))
+            val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF Dokumen Teknis").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
             Toast.makeText(
                 context,
                 "PDF Dokumen Teknis berhasil disimpan di folder Downloads/$fileName!",
@@ -856,6 +900,7 @@ object TechnicalArchitecturePdfExporter {
             val maxBottomY = pageHeight - 58f
 
             val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
+            val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
             val sdf = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
             val printDate = sdf.format(Date())
 
@@ -873,38 +918,50 @@ object TechnicalArchitecturePdfExporter {
                 documentSettings = settings
             )
 
-            val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 11.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val docSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 64, 175)
-                textSize = 8.8f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val metaTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
-                textSize = 8.0f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            }
-            val sectionHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 9.0f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            }
-            val itemTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 8.6f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            }
-            val itemBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
-                textSize = 7.9f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            }
+            val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 11.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val docSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 64, 175)
+                    textSize = 8.8f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(51, 65, 85)
+                    textSize = 8.0f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                }
+            )
+            val sectionHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = 9.0f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+            )
+            val itemTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 8.6f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+            )
+            val itemBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    textSize = 7.9f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                }
+            )
 
             fun startNewPageIfNeeded(requiredHeight: Float) {
                 if (y + requiredHeight > maxBottomY) {
@@ -921,7 +978,10 @@ object TechnicalArchitecturePdfExporter {
                         PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
                     )
                     canvas = currentPage.canvas
-                    y = margin + 8f
+                    if (isSandbox) {
+                        ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, margin)
+                    }
+                    y = if (isSandbox) 42f else margin + 8f
                 }
             }
 
@@ -943,7 +1003,9 @@ object TechnicalArchitecturePdfExporter {
             }
 
             fun buildStaticLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
-                return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(100))
+                val pdfText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+                val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
+                return StaticLayout.Builder.obtain(pdfText, 0, pdfText.length, configuredPaint, width.coerceAtLeast(100))
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setLineSpacing(2.0f, 1.15f)
                     .setIncludePad(false)
@@ -1026,12 +1088,26 @@ object TechnicalArchitecturePdfExporter {
                 style = Paint.Style.STROKE
                 strokeWidth = 0.8f
             })
-            canvas.drawText("Waktu Cetak Literasi : $printDate", margin + 10f, y + 12.5f, metaTextPaint)
-            canvas.drawText(
-                "Sumber Referensi : UU No. 24/2007, PP No. 21/2008 & Peraturan Kepala BNPB | Pencetak: $officerName",
-                margin + 10f,
-                y + 24.5f,
-                metaTextPaint
+            val legalMetaMaxW = (contentWidth - 20f).coerceAtLeast(160f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Waktu Cetak Literasi : $printDate",
+                x = margin + 10f,
+                y = y + 12.5f,
+                maxWidth = legalMetaMaxW,
+                basePaint = metaTextPaint,
+                initialFontSize = 8.0f,
+                minFontSize = 6.2f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Sumber Referensi : UU No. 24/2007, PP No. 21/2008 & Peraturan Kepala BNPB | Pencetak: $officerName",
+                x = margin + 10f,
+                y = y + 24.5f,
+                maxWidth = legalMetaMaxW,
+                basePaint = metaTextPaint,
+                initialFontSize = 8.0f,
+                minFontSize = 5.6f
             )
             y += 40f
 
@@ -1128,9 +1204,12 @@ object TechnicalArchitecturePdfExporter {
                     "Terlampir dokumen PDF Perbendaharaan Aturan UU No. 24 Tahun 2007 & Peraturan Kepala BNPB terkait penerapan Tab, Halaman Fitur, dan Fungsi Aplikasi SIPAGAR KITA."
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF Literasi Dasar Hukum"))
+            val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF Literasi Dasar Hukum").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
         } catch (e: Exception) {
             Toast.makeText(
                 context,
@@ -1176,8 +1255,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 4",
-            title = "Kepastian Bantuan Logistik, Perlindungan Kelompok Rentan & Sinergi Relawan",
-            body = "Dalam setiap bencana, kecepatan distribusi bantuan adalah kunci kemanusiaan. SIPAGAR KITA memantau ketersediaan logistik dan kapasitas posko pengungsian secara transparan, serta memberi peringatan otomatis sebelum stok bantuan menipis. Prioritas perlindungan diberikan secara khusus kepada kelompok rentan — lansia, ibu hamil, balita, dan penyandang disabilitas — sembari menggerakkan seluruh relawan kebencanaan dan mempercepat pendataan kerusakan rumah warga agar pemulihan pascabencana berjalan jauh lebih cepat dan tepat sasaran.",
+            title = "Kepastian Bantuan Logistik, Perlindungan Kelompok Rentan & Auto-Sinkron Sinergi ASN–Relawan",
+            body = "Dalam setiap bencana, kecepatan distribusi bantuan dan kejelasan pertanggungjawaban petugas adalah kunci kemanusiaan. SIPAGAR KITA memantau ketersediaan logistik dan kapasitas posko pengungsian secara transparan, serta memberi peringatan otomatis sebelum stok bantuan menipis. Seluruh dokumen penugasan (SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, hingga Surat Tugas Relawan) otomatis mensinkronkan Nama & NIP ASN sesuai kewenangan dan pemisahan tugas (Kalaksa, Otoritas Gudang, Pengantar TRC, dan Koordinator Posko bebas label generik), sekaligus menunjuk Relawan terverifikasi beserta ID Relawan berdasarkan keahlian kebutuhan lapangan dan lokasi Posko (mengecualikan relawan yang sedang membutuhkan bantuan) dengan prioritas perlindungan bagi lansia, ibu hamil, balita, dan penyandang disabilitas.",
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
@@ -1226,6 +1305,7 @@ object TechnicalArchitecturePdfExporter {
             val centerX = pageWidth / 2f
             val maxBottomY = pageHeight - 46f
 
+            val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
             val sdf = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
             val launchDate = sdf.format(Date())
 
@@ -1234,49 +1314,66 @@ object TechnicalArchitecturePdfExporter {
                 PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
             )
             var canvas: Canvas = currentPage.canvas
-            var y = margin + 12f
+            if (isSandbox) {
+                ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, margin)
+            }
+            var y = if (isSandbox) 44f else margin + 12f
 
-            val overlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 64, 175)
-                textSize = 8.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                letterSpacing = 0.08f
-            }
-            val mainTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 15.0f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val subTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-            }
-            val roleMetaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
-                textSize = 8.2f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textAlign = Paint.Align.CENTER
-            }
-            val itemTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 9.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            }
-            val itemBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
-                textSize = 8.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            }
-            val plainFooterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
-                textSize = 7.8f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textAlign = Paint.Align.CENTER
-            }
+            val overlinePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 64, 175)
+                    textSize = 8.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.08f
+                }
+            )
+            val mainTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 15.0f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val subTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(51, 65, 85)
+                    textSize = 9.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val roleMetaPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(100, 116, 139)
+                    textSize = 8.2f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+            val itemTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 9.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+            )
+            val itemBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    textSize = 8.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                }
+            )
+            val plainFooterPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(100, 116, 139)
+                    textSize = 7.8f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+            )
 
             fun drawPlainFooter(pageNo: Int) {
                 canvas.drawLine(
@@ -1289,11 +1386,15 @@ object TechnicalArchitecturePdfExporter {
                         strokeWidth = 0.8f
                     }
                 )
-                canvas.drawText(
-                    "Presentasi Keynote & Rilis Perdana SIPAGAR KITA • Halaman $pageNo",
-                    centerX,
-                    pageHeight - 22f,
-                    plainFooterPaint
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Presentasi Keynote & Rilis Perdana SIPAGAR KITA • Halaman $pageNo",
+                    x = centerX,
+                    y = pageHeight - 22f,
+                    maxWidth = contentWidth,
+                    basePaint = plainFooterPaint,
+                    initialFontSize = 7.8f,
+                    minFontSize = 5.8f
                 )
             }
 
@@ -1306,12 +1407,17 @@ object TechnicalArchitecturePdfExporter {
                         PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
                     )
                     canvas = currentPage.canvas
-                    y = margin + 12f
+                    if (isSandbox) {
+                        ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, margin)
+                    }
+                    y = if (isSandbox) 44f else margin + 12f
                 }
             }
 
             fun buildStaticLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
-                return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(100))
+                val pdfText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+                val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
+                return StaticLayout.Builder.obtain(pdfText, 0, pdfText.length, configuredPaint, width.coerceAtLeast(100))
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setLineSpacing(2.5f, 1.18f)
                     .setIncludePad(false)
@@ -1319,11 +1425,15 @@ object TechnicalArchitecturePdfExporter {
             }
 
             // HEADER PRESENTASI POLOS (TANPA KOP SURAT — LANGSUNG JUDUL PRESENTASI)
-            canvas.drawText(
-                "KEYNOTE PRESENTATION • GRAND LAUNCHING & RILIS PERDANA",
-                centerX,
-                y,
-                overlinePaint
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "KEYNOTE PRESENTATION • GRAND LAUNCHING & RILIS PERDANA",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = overlinePaint,
+                initialFontSize = 8.5f,
+                minFontSize = 6.8f
             )
             y += 18f
 
@@ -1351,11 +1461,15 @@ object TechnicalArchitecturePdfExporter {
             )
             y += 13f
 
-            canvas.drawText(
-                "Kabupaten Mukomuko • $launchDate",
-                centerX,
-                y,
-                roleMetaPaint
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Kabupaten Mukomuko • $launchDate",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = roleMetaPaint,
+                initialFontSize = 8.2f,
+                minFontSize = 6.5f
             )
             y += 12f
 
@@ -1507,9 +1621,12 @@ object TechnicalArchitecturePdfExporter {
                     "Terlampir dokumen PDF Naskah Keynote Speaker pada Acara Perkenalan dan Rilis Perdana Aplikasi SIPAGAR KITA."
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF Keynote Launching"))
+            val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF Keynote Launching").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
             Toast.makeText(
                 context,
                 "PDF Keynote Launching disimpan di folder Downloads/$fileName!",

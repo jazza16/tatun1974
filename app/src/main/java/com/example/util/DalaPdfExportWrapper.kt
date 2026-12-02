@@ -176,9 +176,12 @@ object DalaPdfExportWrapper {
                         "Terlampir Laporan Pasca Bencana / DALA Standar BNPB untuk kejadian ${assessment.disasterTitle} (${assessment.district})."
                     )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(Intent.createChooser(shareIntent, "Buka / Bagikan PDF DALA (Standar BNPB)"))
+                val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF DALA (Standar BNPB)").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
                 val msg = if (savedToDownloads) {
                     "PDF DALA tersimpan di Downloads/$fileName & siap dibagikan!"
                 } else {

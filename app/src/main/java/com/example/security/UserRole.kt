@@ -239,6 +239,67 @@ enum class UserRole(
             if (isManajer(clean)) return true
             return clean.contains("pusdalops", ignoreCase = true)
         }
+
+        /**
+         * Hak mengakses modul Kesekretariatan (E-Office): melihat & mengarsipkan surat.
+         * Tersedia untuk Manajer, Sekretaris, Kalak, Pengawas, Koord. Administrasi, dan Operator.
+         */
+        fun canAccessEOffice(role: String?): Boolean {
+            val prdRole = PrdOperationalRole.fromRoleString(role)
+            return prdRole.isOfficerTier
+        }
+
+        /**
+         * Hak menambah arsip Surat Masuk & Surat Keluar pada modul E-Office.
+         * Tersedia untuk Manajer/Sekretaris/Kalak serta Koord. Administrasi/Operator.
+         */
+        fun canCreateEOfficeMail(role: String?): Boolean = canAccessEOffice(role)
+
+        /**
+         * Hak memberikan Disposisi surat masuk (`Baru` -> `Didisposisi`).
+         * HANYA untuk Manajer / Sekretaris / Kalak / Pengawas / Kabid.
+         * Koord. Administrasi, Operator, TRC, dan Logistik TIDAK dapat memberi disposisi.
+         */
+        fun canIssueEOfficeDisposition(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+            if (isManajer(clean)) return true
+            if (clean.contains("koord", ignoreCase = true) ||
+                clean.contains("operator", ignoreCase = true)
+            ) {
+                return false
+            }
+            return clean.contains("sekretaris", ignoreCase = true) ||
+                clean.contains("kalak", ignoreCase = true) ||
+                clean.contains("kepala pelaksana", ignoreCase = true) ||
+                clean.contains("pengawas", ignoreCase = true) ||
+                clean.contains("supervisor", ignoreCase = true) ||
+                clean.contains("kabid", ignoreCase = true) ||
+                clean.contains("kepala pusdalops", ignoreCase = true)
+        }
+
+        /**
+         * Hak mengubah status surat / disposisi menjadi "Selesai" setelah dilaksanakan.
+         * Tersedia untuk Koord. Administrasi, Operator, petugas penerima disposisi,
+         * serta Manajer / Sekretaris / Kalak.
+         */
+        fun canCompleteEOfficeMail(role: String?): Boolean = canAccessEOffice(role)
+
+        /**
+         * Ketentuan RBAC E-Office: Koord. Administrasi / Operator tidak dapat menghapus data arsip surat,
+         * dan arsip persuratan dinas dijaga immutable di database.
+         */
+        fun canDeleteEOfficeMail(role: String?): Boolean {
+            val unused = role
+            return false
+        }
+
+        /**
+         * Hak menyetujui & menandatangani dokumen secara elektronik (TTE QR Code):
+         * HANYA untuk ASN Pejabat berwenang (Manajer, Kalak/Kalaksa, Pengawas, Sekretaris, Kabid, Supervisor).
+         * Operator, Koord. Administrasi, TRC, Logistik, Relawan, dan Warga tidak berhak menandatangani TTE.
+         */
+        fun canSignTte(role: String?): Boolean = canIssueEOfficeDisposition(role)
     }
 }
 

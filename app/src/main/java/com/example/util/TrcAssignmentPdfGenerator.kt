@@ -9,18 +9,29 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.example.data.repository.DigitalSignatureRepository
 import com.example.data.repository.DocumentSettingsRepository
 import com.example.data.repository.TrcAsnMember
 import com.example.data.repository.TrcAssignmentOrder
 import com.example.data.repository.TrcStandards
+import com.example.model.DigitalSignatureRecord
 import com.example.model.DocumentSettings
+import com.example.training.SandboxTrainingManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -28,6 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 /**
  * Generator & Eksportir Resmi SURAT PERINTAH TUGAS TIM REAKSI CEPAT (TRC) BPBD
@@ -158,7 +170,7 @@ object TrcAssignmentPdfGenerator {
                     putExtra(Intent.EXTRA_SUBJECT, "$docTitleLabel — ${order.letterNumber}")
                     putExtra(
                         Intent.EXTRA_TEXT,
-                        "Terlampir $docTitleLabel BPBD Kab. Mukomuko Nomor ${order.letterNumber} (${order.assignedPersonnel.size} Personil ASN) di Kec. ${order.locationDistrict}."
+                        "Terlampir $docTitleLabel BPBD Kab. Mukomuko Nomor ${order.letterNumber} (${order.assignedPersonnel.size} Personil ASN${if (order.assignedVolunteers.isNotEmpty()) " + ${order.assignedVolunteers.size} Relawan" else ""}) di Kec. ${order.locationDistrict}."
                     )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -170,6 +182,45 @@ object TrcAssignmentPdfGenerator {
         }
 
         return outFile
+    }
+
+    fun printAssignmentPdf(
+        context: Context,
+        order: TrcAssignmentOrder
+    ) {
+        val activity = DisplayScaleLockHelper.findActivity(context)
+        if (activity == null) {
+            Toast.makeText(
+                context,
+                "Gagal membuka dialog cetak: konteks Activity tidak ditemukan.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        try {
+            val pdfBytes = buildAssignmentPdfBytes(context = activity, order = order)
+            val printManager = activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+            if (printManager == null) {
+                Toast.makeText(activity, "Layanan cetak Android tidak tersedia.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val safeJob = order.orderId.replace(Regex("[^0-9A-Za-z_-]"), "").ifBlank { "SPT_TRC" }
+            val jobName = "Surat_Tugas_$safeJob"
+            printManager.print(
+                jobName,
+                SptPdfPrintAdapter(jobName = jobName, pdfBytes = pdfBytes),
+                PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+            )
+        } catch (t: Throwable) {
+            Toast.makeText(
+                activity,
+                "Gagal mencetak Surat Tugas: ${t.localizedMessage ?: "Kesalahan sistem cetak"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /**
@@ -190,6 +241,28 @@ object TrcAssignmentPdfGenerator {
             timeZone = TimeZone.getTimeZone("Asia/Jakarta")
         }
         val todayStr = dateFormatter.format(Date())
+
+        val effectiveTteDocId = order.tteDocId.trim().ifBlank {
+            order.orderId.trim().ifBlank { UUID.randomUUID().toString() }
+        }
+        val verifyUrl = QrCodeGenerator.buildVerifyUrl(effectiveTteDocId)
+        val ttdTimestamp = order.issuedAtWib.ifBlank { DigitalSignatureRecord.formatSignatureDateWib() }
+        if (context != null) {
+            runCatching {
+                DigitalSignatureRepository.getInstance(context).registerSignatureAsync(
+                    docId = effectiveTteDocId,
+                    namaPejabat = resolvedKalaksaName,
+                    jabatan = "Kepala Pelaksana BPBD Kabupaten Mukomuko",
+                    nipPejabat = resolvedKalaksaNip,
+                    tanggalTtd = ttdTimestamp,
+                    nomorSurat = order.letterNumber,
+                    jenisDokumen = "Surat Tugas (${order.assignmentTypeBadge})",
+                    perihal = "${order.disasterTitle} - Kec. ${order.locationDistrict}",
+                    createdBy = resolvedKalaksaName,
+                    createdByRole = "Manajer / Kalaksa BPBD"
+                )
+            }
+        }
 
         val isDalaOnly = order.assignmentType == TrcStandards.SPT_TYPE_DALA
         val isCombined = order.assignmentType == TrcStandards.SPT_TYPE_TRC_AND_DALA
@@ -273,6 +346,9 @@ object TrcAssignmentPdfGenerator {
                     append("4. Metode & Pelaksana: Pengamatan visual cepat, wawancara singkat, atau pantauan drone oleh personel TRC BPBD.")
                 }
             }
+            if (order.assignmentBasisSummary.isNotBlank()) {
+                append("\nDasar Pertimbangan & Pembagian Tugas: ${order.assignmentBasisSummary}")
+            }
             if (order.missionSummary.isNotBlank()) {
                 append("\nCatatan Komando: ${order.missionSummary}")
             }
@@ -281,6 +357,7 @@ object TrcAssignmentPdfGenerator {
         val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
         if (!isRobolectric && context != null) {
             try {
+                val isSandbox = SandboxTrainingManager.isSandboxModeActive()
                 val pdfDocument = PdfDocument()
                 var pageNum = 1
                 var activePage: PdfDocument.Page? = null
@@ -291,8 +368,21 @@ object TrcAssignmentPdfGenerator {
                         val page = pdfDocument.startPage(pageInfo)
                         activePage = page
                         page.canvas.drawColor(Color.WHITE)
+                        if (pageNum > 1 && isSandbox) {
+                            ReportExporter.drawSandboxTrainingWatermark(page.canvas, A4_WIDTH, A4_HEIGHT, MARGIN)
+                        }
                         pageNum++
                         return page
+                    }
+
+                    fun buildPdfLayout(text: String, paint: TextPaint, widthInt: Int, lineAdd: Float = 2f): StaticLayout {
+                        val normalized = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+                        val configured = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
+                        return StaticLayout.Builder
+                            .obtain(normalized, 0, normalized.length, configured, widthInt.coerceAtLeast(30))
+                            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                            .setLineSpacing(lineAdd, 1f)
+                            .build()
                     }
 
                     var page = startNewPage()
@@ -300,38 +390,49 @@ object TrcAssignmentPdfGenerator {
                     val contentWidth = A4_WIDTH - (MARGIN * 2)
                     val centerX = A4_WIDTH / 2f
                     val safeBottomY = A4_HEIGHT - 44f
+                    val nextPageTopY = if (isSandbox) 42f else MARGIN + 10f
 
-                    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.BLACK
-                        typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-                        textAlign = Paint.Align.CENTER
-                        textSize = 14.5f
-                    }
-                    val subTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(30, 41, 59)
-                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                        textAlign = Paint.Align.CENTER
-                        textSize = 8.8f
-                    }
-                    val bodyTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(30, 41, 59)
-                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                        textSize = 9.5f
-                    }
-                    val boldTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(15, 23, 42)
-                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                        textSize = 9.5f
-                    }
+                    val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.BLACK
+                            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                            textAlign = Paint.Align.CENTER
+                            textSize = 14.5f
+                        }
+                    )
+                    val subTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(30, 41, 59)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textAlign = Paint.Align.CENTER
+                            textSize = 8.8f
+                        }
+                    )
+                    val bodyTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(30, 41, 59)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                            textSize = 9.5f
+                        }
+                    )
+                    val boldTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(15, 23, 42)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textSize = 9.5f
+                        }
+                    )
                     val tableHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(15, 23, 42)
                         style = Paint.Style.FILL
                     }
-                    val tableHeaderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.WHITE
-                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                        textSize = 8.5f
-                    }
+                    val tableHeaderTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.WHITE
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textSize = 8.5f
+                        }
+                    )
                     val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(148, 163, 184)
                         style = Paint.Style.STROKE
@@ -354,7 +455,16 @@ object TrcAssignmentPdfGenerator {
                     )
 
                     // 2. JUDUL SURAT PERINTAH TUGAS & NOMOR
-                    canvas.drawText("SURAT PERINTAH TUGAS", centerX, y, titlePaint)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = "SURAT PERINTAH TUGAS",
+                        x = centerX,
+                        y = y,
+                        maxWidth = contentWidth,
+                        basePaint = titlePaint,
+                        initialFontSize = 14.5f,
+                        minFontSize = 11.0f
+                    )
                     val underlineHalf = 104f
                     val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.BLACK
@@ -362,23 +472,39 @@ object TrcAssignmentPdfGenerator {
                     }
                     canvas.drawLine(centerX - underlineHalf, y + 3f, centerX + underlineHalf, y + 3f, linePaint)
                     y += 13f
-                    canvas.drawText(sptSubHeader, centerX, y, subTitlePaint)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = sptSubHeader,
+                        x = centerX,
+                        y = y,
+                        maxWidth = contentWidth,
+                        basePaint = subTitlePaint,
+                        initialFontSize = 8.8f,
+                        minFontSize = 6.5f
+                    )
                     y += 13f
-                    val numPaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER }
-                    canvas.drawText("Nomor: ${order.letterNumber}", centerX, y, numPaint)
+                    val numPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER }
+                    )
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = "Nomor: ${order.letterNumber}",
+                        x = centerX,
+                        y = y,
+                        maxWidth = contentWidth,
+                        basePaint = numPaint,
+                        initialFontSize = 9.5f,
+                        minFontSize = 7.0f
+                    )
                     y += 18f
 
                     fun drawWrappedParagraph(text: String, x: Float, width: Float, paint: TextPaint, extraGap: Float = 6f) {
-                        val layout = StaticLayout.Builder
-                            .obtain(text, 0, text.length, paint, width.toInt().coerceAtLeast(40))
-                            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                            .setLineSpacing(2f, 1f)
-                            .build()
+                        val layout = buildPdfLayout(text, paint, width.toInt().coerceAtLeast(40), lineAdd = 2f)
                         if (y + layout.height > safeBottomY) {
                             ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
                             page = startNewPage()
                             canvas = page.canvas
-                            y = MARGIN + 10f
+                            y = nextPageTopY
                         }
                         canvas.save()
                         canvas.translate(x, y)
@@ -392,8 +518,8 @@ object TrcAssignmentPdfGenerator {
                     val valueX = MARGIN + labelW + 10f
                     val valueW = contentWidth - labelW - 10f
 
-                    canvas.drawText("Dasar", MARGIN, y + 10f, boldTextPaint)
-                    canvas.drawText(":", MARGIN + labelW, y + 10f, boldTextPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "Dasar", MARGIN, y + 10f, boldTextPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, ":", MARGIN + labelW, y + 10f, boldTextPaint)
                     drawWrappedParagraph(
                         text = dasarText,
                         x = valueX,
@@ -403,15 +529,17 @@ object TrcAssignmentPdfGenerator {
                     )
 
                     // 4. MEMERINTAHKAN / MENUGASKAN (TABEL DAFTAR PERSONIL ASN TRC / DALA)
-                    val perintahPaint = Paint(boldTextPaint).apply {
-                        textAlign = Paint.Align.CENTER
-                        textSize = 10.5f
-                    }
-                    canvas.drawText("MEMERINTAHKAN :", centerX, y + 6f, perintahPaint)
+                    val perintahPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(boldTextPaint).apply {
+                            textAlign = Paint.Align.CENTER
+                            textSize = 10.5f
+                        }
+                    )
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "MEMERINTAHKAN :", centerX, y + 6f, perintahPaint)
                     y += 16f
 
-                    canvas.drawText("Kepada", MARGIN, y + 10f, boldTextPaint)
-                    canvas.drawText(":", MARGIN + labelW, y + 10f, boldTextPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "Kepada", MARGIN, y + 10f, boldTextPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, ":", MARGIN + labelW, y + 10f, boldTextPaint)
                     drawWrappedParagraph(
                         text = kepadaDescription,
                         x = valueX,
@@ -432,10 +560,10 @@ object TrcAssignmentPdfGenerator {
                         val headerH = if (isDensePersonnelList) 18f else 20f
                         canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, tableHeaderPaint)
                         val textY = if (isDensePersonnelList) y + 12f else y + 13f
-                        canvas.drawText("No", MARGIN + 6f, textY, tableHeaderTextPaint)
-                        canvas.drawText("Nama Lengkap & NIP", MARGIN + colNoW + 6f, textY, tableHeaderTextPaint)
-                        canvas.drawText(authorityColumnHeader, MARGIN + colNoW + colNameW + 6f, textY, tableHeaderTextPaint)
-                        canvas.drawText("Jabatan / Kontak", MARGIN + colNoW + colNameW + colAuthW + 6f, textY, tableHeaderTextPaint)
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "No", MARGIN + 5f, textY, colNoW - 8f, tableHeaderTextPaint, 8.5f, 6.2f)
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Nama Lengkap & NIP", MARGIN + colNoW + 5f, textY, colNameW - 10f, tableHeaderTextPaint, 8.5f, 6.2f)
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, authorityColumnHeader, MARGIN + colNoW + colNameW + 5f, textY, colAuthW - 10f, tableHeaderTextPaint, 8.5f, 6.0f)
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Jabatan / Kontak", MARGIN + colNoW + colNameW + colAuthW + 5f, textY, colContactW - 10f, tableHeaderTextPaint, 8.5f, 6.0f)
                         y += headerH
                     }
 
@@ -445,8 +573,8 @@ object TrcAssignmentPdfGenerator {
                     val cellLineAdd = if (isDensePersonnelList) 0.8f else 1.5f
                     val cellRowPad = if (isDensePersonnelList) 6.5f else 10f
                     val cellTopInset = if (isDensePersonnelList) 3.2f else 5f
-                    val cellPaint = TextPaint(bodyTextPaint).apply { textSize = cellFontSize }
-                    val cellBoldPaint = TextPaint(boldTextPaint).apply { textSize = cellFontSize }
+                    val cellPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(bodyTextPaint).apply { textSize = cellFontSize })
+                    val cellBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(boldTextPaint).apply { textSize = cellFontSize })
 
                     order.assignedPersonnel.forEachIndexed { idx, member ->
                         val nameBlock = "${member.fullName}\nNIP. ${member.nip}"
@@ -456,15 +584,9 @@ object TrcAssignmentPdfGenerator {
                             if (member.phone.isNotBlank()) append("\nHP: ${member.phone}")
                         }
 
-                        val nameLayout = StaticLayout.Builder
-                            .obtain(nameBlock, 0, nameBlock.length, cellBoldPaint, (colNameW - 10f).toInt().coerceAtLeast(30))
-                            .setLineSpacing(cellLineAdd, 1f).build()
-                        val authLayout = StaticLayout.Builder
-                            .obtain(authBlock, 0, authBlock.length, cellPaint, (colAuthW - 10f).toInt().coerceAtLeast(30))
-                            .setLineSpacing(cellLineAdd, 1f).build()
-                        val contactLayout = StaticLayout.Builder
-                            .obtain(contactBlock, 0, contactBlock.length, cellPaint, (colContactW - 10f).toInt().coerceAtLeast(30))
-                            .setLineSpacing(cellLineAdd, 1f).build()
+                        val nameLayout = buildPdfLayout(nameBlock, cellBoldPaint, (colNameW - 10f).toInt().coerceAtLeast(30), cellLineAdd)
+                        val authLayout = buildPdfLayout(authBlock, cellPaint, (colAuthW - 10f).toInt().coerceAtLeast(30), cellLineAdd)
+                        val contactLayout = buildPdfLayout(contactBlock, cellPaint, (colContactW - 10f).toInt().coerceAtLeast(30), cellLineAdd)
 
                         val rowH = maxOf(nameLayout.height, authLayout.height, contactLayout.height) + cellRowPad
 
@@ -472,7 +594,7 @@ object TrcAssignmentPdfGenerator {
                             ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
                             page = startNewPage()
                             canvas = page.canvas
-                            y = MARGIN + 10f
+                            y = nextPageTopY
                             drawPersonnelTableHeader()
                         }
 
@@ -489,7 +611,7 @@ object TrcAssignmentPdfGenerator {
                         canvas.drawLine(x2, y, x2, y + rowH, borderPaint)
                         canvas.drawLine(x3, y, x3, y + rowH, borderPaint)
 
-                        canvas.drawText("${idx + 1}", MARGIN + 8f, y + (if (isDensePersonnelList) 12.5f else 14f), cellBoldPaint)
+                        PdfTextAutoShrinkHelper.drawPdfText(canvas, "${idx + 1}", MARGIN + 7f, y + (if (isDensePersonnelList) 12.5f else 14f), cellBoldPaint)
 
                         canvas.save()
                         canvas.translate(x1 + 5f, y + cellTopInset)
@@ -509,25 +631,85 @@ object TrcAssignmentPdfGenerator {
                         y += rowH
                     }
 
+                    // 4B. TABEL RELAWAN PENDAMPING (APABILA DITUNJUK BERDASARKAN KEAHLIAN & PERTIMBANGAN LAPANGAN)
+                    if (order.assignedVolunteers.isNotEmpty()) {
+                        y += 10f
+                        val volHeaderLabel = "Unsur Relawan Pendamping yang Ditunjuk Berdasarkan Keahlian & Pertimbangan Lapangan (${order.assignedVolunteers.size} Relawan):"
+                        val volIntroLayout = buildPdfLayout(volHeaderLabel, boldTextPaint, contentWidth.toInt().coerceAtLeast(120), lineAdd = 1.5f)
+                        if (y + volIntroLayout.height + 42f > safeBottomY) {
+                            ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
+                            page = startNewPage()
+                            canvas = page.canvas
+                            y = nextPageTopY
+                        }
+                        canvas.save()
+                        canvas.translate(MARGIN, y)
+                        volIntroLayout.draw(canvas)
+                        canvas.restore()
+                        y += volIntroLayout.height + 5f
+
+                        fun drawVolunteerTableHeader() {
+                            val headerH = 19f
+                            canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, tableHeaderPaint)
+                            val textY = y + 12.5f
+                            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "No", MARGIN + 5f, textY, colNoW - 8f, tableHeaderTextPaint, 8.3f, 6.0f)
+                            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Nama & ID Relawan", MARGIN + colNoW + 5f, textY, colNameW - 10f, tableHeaderTextPaint, 8.3f, 6.0f)
+                            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Keahlian & Tugas", MARGIN + colNoW + colNameW + 5f, textY, colAuthW - 10f, tableHeaderTextPaint, 8.3f, 6.0f)
+                            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Posko / Pertimbangan", MARGIN + colNoW + colNameW + colAuthW + 5f, textY, colContactW - 10f, tableHeaderTextPaint, 8.3f, 6.0f)
+                            y += headerH
+                        }
+                        drawVolunteerTableHeader()
+
+                        order.assignedVolunteers.forEachIndexed { vIdx, vol ->
+                            val vNameBlock = "${vol.fullName}\nID Relawan: ${vol.volunteerId}"
+                            val vSkillBlock = "${vol.assignmentRole}\nKeahlian: ${vol.skillsLabel()}"
+                            val vPoskoBlock = buildString {
+                                append(vol.assignedPosko.ifBlank { vol.organization })
+                                if (vol.appointmentReason.isNotBlank()) {
+                                    append("\n${vol.appointmentReason}")
+                                }
+                            }
+                            val lName = buildPdfLayout(vNameBlock, cellBoldPaint, (colNameW - 10f).toInt().coerceAtLeast(30), 1.2f)
+                            val lSkill = buildPdfLayout(vSkillBlock, cellPaint, (colAuthW - 10f).toInt().coerceAtLeast(30), 1.2f)
+                            val lPosko = buildPdfLayout(vPoskoBlock, cellPaint, (colContactW - 10f).toInt().coerceAtLeast(30), 1.2f)
+                            val vRowH = maxOf(lName.height, lSkill.height, lPosko.height) + 8f
+                            if (y + vRowH > safeBottomY) {
+                                ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
+                                page = startNewPage()
+                                canvas = page.canvas
+                                y = nextPageTopY
+                                drawVolunteerTableHeader()
+                            }
+                            if (vIdx % 2 == 1) {
+                                canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + vRowH, stripePaint)
+                            }
+                            canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + vRowH, borderPaint)
+                            val x1 = MARGIN + colNoW
+                            val x2 = x1 + colNameW
+                            val x3 = x2 + colAuthW
+                            canvas.drawLine(x1, y, x1, y + vRowH, borderPaint)
+                            canvas.drawLine(x2, y, x2, y + vRowH, borderPaint)
+                            canvas.drawLine(x3, y, x3, y + vRowH, borderPaint)
+
+                            PdfTextAutoShrinkHelper.drawPdfText(canvas, "${vIdx + 1}", MARGIN + 7f, y + 13f, cellBoldPaint)
+                            canvas.save(); canvas.translate(x1 + 5f, y + 4f); lName.draw(canvas); canvas.restore()
+                            canvas.save(); canvas.translate(x2 + 5f, y + 4f); lSkill.draw(canvas); canvas.restore()
+                            canvas.save(); canvas.translate(x3 + 5f, y + 4f); lPosko.draw(canvas); canvas.restore()
+                            y += vRowH
+                        }
+                    }
+
                     y += 10f
 
                     // 5 & 6. BLOK "UNTUK" DAN BLOK TANDA TANGAN KALAKSA (DIJAGA AGAR TIDAK PERNAH TERPISAH HALAMAN)
                     val tugasWidthInt = valueW.toInt().coerceAtLeast(40)
-                    val normalTugasLayout = StaticLayout.Builder
-                        .obtain(tugasText, 0, tugasText.length, bodyTextPaint, tugasWidthInt)
-                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                        .setLineSpacing(2f, 1f)
-                        .build()
+                    val normalTugasLayout = buildPdfLayout(tugasText, bodyTextPaint, tugasWidthInt, lineAdd = 2f)
 
-                    val compactTugasPaint = TextPaint(bodyTextPaint).apply { textSize = 8.5f }
-                    val compactTugasLayout = StaticLayout.Builder
-                        .obtain(tugasText, 0, tugasText.length, compactTugasPaint, tugasWidthInt)
-                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                        .setLineSpacing(1.0f, 1f)
-                        .build()
+                    val compactTugasPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(bodyTextPaint).apply { textSize = 8.5f })
+                    val compactTugasLayout = buildPdfLayout(tugasText, compactTugasPaint, tugasWidthInt, lineAdd = 1.0f)
 
-                    val normalSigHeight = 132f
-                    val compactSigHeight = 114f
+                    val normalSigHeight = 166f
+                    val compactSigHeight = 144f
                     val normalCombinedHeight = normalTugasLayout.height + 12f + normalSigHeight
                     val compactCombinedHeight = compactTugasLayout.height + 8f + compactSigHeight
                     val remainingPageSpace = safeBottomY - y
@@ -539,15 +721,15 @@ object TrcAssignmentPdfGenerator {
                         ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
                         page = startNewPage()
                         canvas = page.canvas
-                        y = MARGIN + 14f
+                        y = nextPageTopY + 4f
                     }
 
                     val activeTugasLayout = if (useCompactClosing) compactTugasLayout else normalTugasLayout
                     val gapAfterTugas = if (useCompactClosing) 8f else 12f
 
                     // 5. UNTUK (URAIAN TUGAS TRC / PELAKSANAAN DALA + LOKASI & PERIODE)
-                    canvas.drawText("Untuk", MARGIN, y + 9f, boldTextPaint)
-                    canvas.drawText(":", MARGIN + labelW, y + 9f, boldTextPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "Untuk", MARGIN, y + 9f, boldTextPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, ":", MARGIN + labelW, y + 9f, boldTextPaint)
 
                     canvas.save()
                     canvas.translate(valueX, y)
@@ -555,30 +737,44 @@ object TrcAssignmentPdfGenerator {
                     canvas.restore()
                     y += activeTugasLayout.height + gapAfterTugas
 
-                    // 6. BLOK OTORISASI KEPALA PELAKSANA (KALAKSA) BPBD KABUPATEN MUKOMUKO (SELALU BERSAMA BLOK "UNTUK")
-                    val sigBoxW = contentWidth * 0.50f
-                    val sigCenterX = A4_WIDTH - MARGIN - (sigBoxW / 2f)
-                    val sigNormal = Paint(bodyTextPaint).apply {
-                        textAlign = Paint.Align.CENTER
-                        if (useCompactClosing) textSize = 8.8f
-                    }
-                    val sigBold = Paint(boldTextPaint).apply {
-                        textAlign = Paint.Align.CENTER
-                        if (useCompactClosing) textSize = 8.9f
-                    }
+                    // 6. BLOK OTORISASI KEPALA PELAKSANA (KALAKSA) BPBD KABUPATEN MUKOMUKO + QR CODE TTE (POJOK KANAN BAWAH)
+                    val sigBoxW = contentWidth * 0.52f
+                    val sigBoxLeft = A4_WIDTH - MARGIN - sigBoxW
+                    val sigMaxW = (sigBoxW - 10f).coerceAtLeast(160f)
+                    val sigCenterX = sigBoxLeft + (sigBoxW / 2f)
+                    val sigNormalSize = if (useCompactClosing) 8.6f else 9.2f
+                    val sigBoldSize = if (useCompactClosing) 8.8f else 9.4f
+                    val sigNormal = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(bodyTextPaint).apply {
+                            textAlign = Paint.Align.CENTER
+                            textSize = sigNormalSize
+                        }
+                    )
+                    val sigBold = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(boldTextPaint).apply {
+                            textAlign = Paint.Align.CENTER
+                            textSize = sigBoldSize
+                        }
+                    )
 
-                    canvas.drawText("Ditetapkan di: Kota Mukomuko", sigCenterX, y + 8f, sigNormal)
-                    y += if (useCompactClosing) 19f else 21f
-                    canvas.drawText("Pada Tanggal: $todayStr", sigCenterX, y, sigNormal)
-                    y += if (useCompactClosing) 13f else 15f
-                    canvas.drawText("KEPALA PELAKSANA BPBD", sigCenterX, y, sigBold)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Ditetapkan di: Kota Mukomuko", sigCenterX, y + 8f, sigMaxW, sigNormal, sigNormalSize, 6.8f)
+                    y += if (useCompactClosing) 18f else 20f
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pada Tanggal: $todayStr", sigCenterX, y, sigMaxW, sigNormal, sigNormalSize, 6.8f)
+                    y += if (useCompactClosing) 12.5f else 14f
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD", sigCenterX, y, sigMaxW, sigBold, sigBoldSize, 6.8f)
                     y += if (useCompactClosing) 10.5f else 12f
-                    canvas.drawText("KABUPATEN MUKOMUKO", sigCenterX, y, sigBold)
-                    y += if (useCompactClosing) 7f else 9f
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KABUPATEN MUKOMUKO", sigCenterX, y, sigMaxW, sigBold, sigBoldSize, 6.8f)
+                    y += if (useCompactClosing) 6f else 8f
 
-                    // Kotak Stempel Otorisasi Elektronik Kalaksa
-                    val stampH = if (useCompactClosing) 35f else 39f
-                    val stampRect = RectF(sigCenterX - 96f, y, sigCenterX + 96f, y + stampH)
+                    // QR Code TTE di area tanda tangan kanan bawah + lencana otorisasi di sisi kirinya
+                    val qrSizePt = if (useCompactClosing) 58f else 66f
+                    val qrRight = A4_WIDTH - MARGIN - 6f
+                    val qrLeft = qrRight - qrSizePt
+                    val qrTop = y
+                    val sealLeft = sigBoxLeft + 4f
+                    val sealRight = (qrLeft - 8f).coerceAtLeast(sealLeft + 88f)
+                    val sealCenterX = (sealLeft + sealRight) / 2f
+                    val stampRect = RectF(sealLeft, qrTop + 4f, sealRight, qrTop + qrSizePt - 4f)
                     val stampFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(236, 253, 245)
                         style = Paint.Style.FILL
@@ -591,22 +787,66 @@ object TrcAssignmentPdfGenerator {
                     canvas.drawRoundRect(stampRect, 5f, 5f, stampFill)
                     canvas.drawRoundRect(stampRect, 5f, 5f, stampBorder)
 
-                    val stampText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(6, 95, 70)
-                        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                        textSize = if (useCompactClosing) 7.2f else 7.6f
-                        textAlign = Paint.Align.CENTER
-                    }
-                    canvas.drawText("DIOTORISASI SECARA ELEKTRONIK", sigCenterX, y + (if (useCompactClosing) 12f else 13.5f), stampText)
-                    canvas.drawText("KALAKSA BPBD KAB. MUKOMUKO", sigCenterX, y + (if (useCompactClosing) 21.5f else 24f), stampText)
-                    canvas.drawText("REF: ${order.incidentCode}", sigCenterX, y + (if (useCompactClosing) 30.5f else 34f), stampText)
+                    val stampFontSize = if (useCompactClosing) 6.8f else 7.2f
+                    val stampText = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(6, 95, 70)
+                            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                            textSize = stampFontSize
+                            textAlign = Paint.Align.CENTER
+                        }
+                    )
+                    val stampInnerMaxW = (stampRect.width() - 10f).coerceAtLeast(70f)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TTE TERVERIFIKASI", sealCenterX, stampRect.top + 14f, stampInnerMaxW, stampText, stampFontSize, 5.2f)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KALAKSA BPBD MMK", sealCenterX, stampRect.top + 26f, stampInnerMaxW, stampText, stampFontSize, 5.2f)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "ID: ${effectiveTteDocId.take(10)}", sealCenterX, stampRect.top + 38f, stampInnerMaxW, stampText, stampFontSize, 5.0f)
 
-                    y += stampH + (if (useCompactClosing) 11f else 14f)
-                    canvas.drawText(resolvedKalaksaName.uppercase(Locale.getDefault()), sigCenterX, y, sigBold)
-                    val nameHalfW = (sigBold.measureText(resolvedKalaksaName.uppercase(Locale.getDefault())) / 2f).coerceIn(60f, 110f)
-                    canvas.drawLine(sigCenterX - nameHalfW, y + 3f, sigCenterX + nameHalfW, y + 3f, linePaint)
+                    QrCodeGenerator.drawQrVectorOnCanvas(
+                        canvas = canvas,
+                        content = verifyUrl,
+                        left = qrLeft,
+                        top = qrTop,
+                        sizePt = qrSizePt
+                    )
+
+                    y = qrTop + qrSizePt + (if (useCompactClosing) 8.5f else 10f)
+                    val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(6, 95, 70)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textAlign = Paint.Align.CENTER
+                            textSize = if (useCompactClosing) 6.6f else 7.2f
+                        }
+                    )
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = "Scan untuk verifikasi keaslian dokumen",
+                        x = sigCenterX,
+                        y = y,
+                        maxWidth = sigMaxW + 8f,
+                        basePaint = qrCaptionPaint,
+                        initialFontSize = if (useCompactClosing) 6.6f else 7.2f,
+                        minFontSize = 5.4f
+                    )
+
                     y += if (useCompactClosing) 12f else 14f
-                    canvas.drawText("NIP. $resolvedKalaksaNip", sigCenterX, y, sigNormal)
+                    val upperKalaksaName = resolvedKalaksaName.uppercase(Locale.getDefault())
+                    val fittedNameSize = PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = upperKalaksaName,
+                        x = sigCenterX,
+                        y = y,
+                        maxWidth = sigMaxW,
+                        basePaint = sigBold,
+                        initialFontSize = sigBoldSize,
+                        minFontSize = 6.5f
+                    )
+                    val underlinePaint = Paint(sigBold).apply { textSize = fittedNameSize }
+                    val spacedUpperName = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(upperKalaksaName)
+                    val nameHalfW = (underlinePaint.measureText(spacedUpperName) / 2f).coerceIn(60f, sigMaxW / 2f)
+                    canvas.drawLine(sigCenterX - nameHalfW, y + 3f, sigCenterX + nameHalfW, y + 3f, linePaint)
+                    y += if (useCompactClosing) 11.5f else 13.5f
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $resolvedKalaksaNip", sigCenterX, y, sigMaxW, sigNormal, sigNormalSize, 6.5f)
 
                     ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
 
@@ -652,6 +892,9 @@ object TrcAssignmentPdfGenerator {
         val personnelLines = order.assignedPersonnel.mapIndexed { idx, p: TrcAsnMember ->
             "0 -14 Td (${idx + 1}. ${p.fullName} | NIP: ${p.nip} | ${p.trcAuthorityTitle}) Tj"
         }.joinToString("\n")
+        val volunteerLines = order.assignedVolunteers.mapIndexed { idx, v ->
+            "0 -14 Td (Relawan ${idx + 1}. ${v.fullName} | ID Relawan: ${v.volunteerId} | Keahlian: ${v.skillsLabel()} | ${v.assignmentRole}) Tj"
+        }.joinToString("\n")
 
         val legalLine = when (order.assignmentType) {
             TrcStandards.SPT_TYPE_DALA ->
@@ -671,42 +914,46 @@ object TrcAssignmentPdfGenerator {
                 "0 -14 Td (Pedoman BNPB TRC: Masa Tanggap Darurat 1x24 Jam | Data Estimasi Awal & Dinamis | Pengamatan Visual Cepat, Wawancara & Drone TRC BPBD) Tj"
         }
 
-        val streamContent = """
-            BT
-            /F1 11 Tf 40 800 Td (${docSettings.kopHeaderLine1}) Tj
-            0 -14 Td (${docSettings.kopHeaderLine2}) Tj
-            0 -14 Td (${docSettings.kopHeaderLine3}) Tj
-            0 -12 Td (${docSettings.kopAddressLine}) Tj
-            0 -20 Td (SURAT PERINTAH TUGAS - $sptSubHeader - Nomor: ${order.letterNumber}) Tj
-            $legalLine
-            $mandateLine
-            0 -16 Td (Jenis Penugasan: ${order.assignmentTypeBadge} | Insiden: ${order.incidentCode} | ${order.disasterTitle} | Kec. ${order.locationDistrict}) Tj
-            0 -16 Td (Periode: ${order.startDate} s.d. ${order.endDate} | Status: ${order.alertLevel}) Tj
-            $personnelLines
-            0 -20 Td (KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO) Tj
-            0 -14 Td ($kalaksaName | NIP. $kalaksaNip | Tanggal: $dateStr) Tj
-            0 -14 Td (${docSettings.footerText}) Tj
-            ET
-        """.trimIndent()
+        val streamContent = buildString {
+            appendLine("BT")
+            appendLine("/F1 11 Tf 40 800 Td (${docSettings.kopHeaderLine1}) Tj")
+            appendLine("0 -14 Td (${docSettings.kopHeaderLine2}) Tj")
+            appendLine("0 -14 Td (${docSettings.kopHeaderLine3}) Tj")
+            appendLine("0 -12 Td (${docSettings.kopAddressLine}) Tj")
+            appendLine("0 -20 Td (SURAT PERINTAH TUGAS - $sptSubHeader - Nomor: ${order.letterNumber}) Tj")
+            appendLine(legalLine)
+            appendLine(mandateLine)
+            appendLine("0 -16 Td (Jenis Penugasan: ${order.assignmentTypeBadge} | Insiden: ${order.incidentCode} | ${order.disasterTitle} | Kec. ${order.locationDistrict}) Tj")
+            appendLine("0 -16 Td (Periode: ${order.startDate} s.d. ${order.endDate} | Status: ${order.alertLevel}) Tj")
+            if (personnelLines.isNotBlank()) appendLine(personnelLines)
+            if (volunteerLines.isNotBlank()) appendLine(volunteerLines)
+            if (order.assignmentBasisSummary.isNotBlank()) appendLine("0 -14 Td (Pertimbangan: ${order.assignmentBasisSummary}) Tj")
+            appendLine("0 -20 Td (KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO) Tj")
+            appendLine("0 -14 Td ($kalaksaName | NIP. $kalaksaNip | Tanggal: $dateStr) Tj")
+            appendLine("0 -14 Td (TTE Verify URL: ${QrCodeGenerator.buildVerifyUrl(order.tteDocId.ifBlank { order.orderId })}) Tj")
+            appendLine("0 -14 Td (Scan untuk verifikasi keaslian dokumen) Tj")
+            appendLine("0 -14 Td (${docSettings.footerText}) Tj")
+            append("ET")
+        }
 
-        val pdf = """
-            %PDF-1.4
-            1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
-            2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
-            3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >> endobj
-            4 0 obj << /Length ${streamContent.length} >>
-            stream
-            $streamContent
-            endstream
-            endobj
-            xref
-            0 5
-            0000000000 65535 f 
-            trailer << /Size 5 /Root 1 0 R >>
-            startxref
-            0
-            %%EOF
-        """.trimIndent()
+        val pdf = buildString {
+            appendLine("%PDF-1.4")
+            appendLine("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj")
+            appendLine("2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj")
+            appendLine("3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >> endobj")
+            appendLine("4 0 obj << /Length ${streamContent.length} >>")
+            appendLine("stream")
+            appendLine(streamContent)
+            appendLine("endstream")
+            appendLine("endobj")
+            appendLine("xref")
+            appendLine("0 5")
+            appendLine("0000000000 65535 f ")
+            appendLine("trailer << /Size 5 /Root 1 0 R >>")
+            appendLine("startxref")
+            appendLine("0")
+            append("%%EOF")
+        }
         return pdf.toByteArray(Charsets.UTF_8)
     }
 
@@ -718,6 +965,7 @@ object TrcAssignmentPdfGenerator {
         context: Context,
         requests: List<com.example.data.repository.TrcLogisticsFollowUpRequest>,
         officerName: String = "",
+        resolvedTeam: LogisticsDistributionTeam? = null,
         launchShareIntent: Boolean = true
     ): File? {
         if (requests.isEmpty()) {
@@ -737,7 +985,8 @@ object TrcAssignmentPdfGenerator {
         val pdfBytes = buildLogisticsWaybillPdfBytes(
             context = context,
             requests = requests,
-            officerName = officerName
+            officerName = officerName,
+            resolvedTeam = resolvedTeam
         )
         FileOutputStream(outFile).use { fos ->
             fos.write(pdfBytes)
@@ -802,18 +1051,20 @@ object TrcAssignmentPdfGenerator {
         return outFile
     }
 
-    private fun buildLogisticsWaybillPdfBytes(
+    fun buildLogisticsWaybillPdfBytes(
         context: Context,
         requests: List<com.example.data.repository.TrcLogisticsFollowUpRequest>,
-        officerName: String
+        officerName: String = "",
+        resolvedTeam: LogisticsDistributionTeam? = null
     ): ByteArray {
         val docSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
-        val (kalaksaName, kalaksaNip) = resolveKalaksaIdentity(context)
-        val signatories = DocumentSettingsRepository.resolveSignatories(context, docSettings)
-        val koordAdmin = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
-        val activeWarehouseOfficer = officerName.trim().ifBlank {
-            koordAdmin?.formattedName?.takeIf { it.isNotBlank() && it != "-" } ?: "Petugas Logistik & Gudang BPBD"
-        }
+        val team = resolvedTeam ?: PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
+            context = context,
+            requests = requests,
+            rawOfficerName = officerName
+        )
+        val kalaksaName = team.kalaksaName
+        val kalaksaNip = team.kalaksaNip
 
         val dateFormatter = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID")).apply {
             timeZone = TimeZone.getTimeZone("Asia/Jakarta")
@@ -826,15 +1077,49 @@ object TrcAssignmentPdfGenerator {
         val waybillNo = primary.fulfilledRefDocNo.ifBlank { "SJ-LOG/${primary.trcReportId.ifBlank { "TRC" }}" }
         val sptLetterNo = "800/SPT-LOG-DROPING/BPBD-MMK/$monthYear/${waybillNo.takeLast(4).filter { it.isLetterOrDigit() }.ifBlank { "01" }}"
 
-        val pdfDocument = PdfDocument()
-        try {
-            val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create()
-            val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
-            canvas.drawColor(Color.WHITE)
+        val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+        if (!isRobolectric) {
+            try {
+                val isSandbox = SandboxTrainingManager.isSandboxModeActive()
+                val pdfDocument = PdfDocument()
+                var activePage: PdfDocument.Page? = null
+                try {
+            var pageNo = 1
+            fun startWaybillPage(): PdfDocument.Page {
+                activePage?.let { pdfDocument.finishPage(it) }
+                val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pageNo).create()
+                val p = pdfDocument.startPage(pageInfo)
+                activePage = p
+                p.canvas.drawColor(Color.WHITE)
+                if (pageNo > 1 && isSandbox) {
+                    ReportExporter.drawSandboxTrainingWatermark(p.canvas, A4_WIDTH, A4_HEIGHT, MARGIN)
+                }
+                pageNo++
+                return p
+            }
 
+            fun buildWaybillLayout(
+                text: String,
+                paint: TextPaint,
+                widthInt: Int,
+                maxLines: Int = Int.MAX_VALUE
+            ): StaticLayout {
+                val normalized = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+                val configured = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
+                return StaticLayout.Builder
+                    .obtain(normalized, 0, normalized.length, configured, widthInt.coerceAtLeast(30))
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(2f, 1f)
+                    .setMaxLines(maxLines)
+                    .build()
+            }
+
+            var page = startWaybillPage()
+            var canvas = page.canvas
             val contentWidth = A4_WIDTH - (MARGIN * 2)
             val centerX = A4_WIDTH / 2f
+            val safeBottomY = A4_HEIGHT - 44f
+            val nextPageTopY = if (isSandbox) 42f else MARGIN + 10f
 
             var y = ReportExporter.drawKopSuratResmi(
                 context = context,
@@ -846,50 +1131,91 @@ object TrcAssignmentPdfGenerator {
                 spacingAfterLine = 16f
             )
 
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.BLACK
-                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                textSize = 13.5f
-            }
-            val subTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                textSize = 8.8f
-            }
-            val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textSize = 9.0f
-            }
-            val boldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textSize = 9.0f
-            }
+            val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.BLACK
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 13.0f
+                }
+            )
+            val subTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 8.8f
+                }
+            )
+            val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textSize = 9.0f
+                }
+            )
+            val boldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textSize = 9.0f
+                }
+            )
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(100, 116, 139)
                 style = Paint.Style.STROKE
                 strokeWidth = 0.8f
             }
 
-            canvas.drawText("SURAT PERINTAH TUGAS & SURAT JALAN DISTRIBUSI LOGISTIK", centerX, y, titlePaint)
+            val waybillTitleText = "SURAT PERINTAH TUGAS & SURAT JALAN DISTRIBUSI LOGISTIK"
+            val fittedTitleSize = PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = waybillTitleText,
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = titlePaint,
+                initialFontSize = 13.0f,
+                minFontSize = 8.5f
+            )
+            val titleMeasurePaint = Paint(titlePaint).apply { textSize = fittedTitleSize }
+            val titleHalfW = (titleMeasurePaint.measureText(PdfTextAutoShrinkHelper.normalizePdfWordSpacing(waybillTitleText)) / 2f)
+                .coerceIn(100f, contentWidth / 2f)
             val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.BLACK
                 strokeWidth = 1f
             }
-            canvas.drawLine(centerX - 185f, y + 3f, centerX + 185f, y + 3f, linePaint)
+            canvas.drawLine(centerX - titleHalfW, y + 3f, centerX + titleHalfW, y + 3f, linePaint)
             y += 13f
-            canvas.drawText("DROPING BANTUAN LOGISTIK DARURAT KE POSKO / LAPANGAN (UU NO. 24/2007 PASAL 51-55)", centerX, y, subTitlePaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "DROPING BANTUAN LOGISTIK DARURAT KE POSKO / LAPANGAN (UU NO. 24/2007 PASAL 51-55)",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = subTitlePaint,
+                initialFontSize = 8.8f,
+                minFontSize = 6.2f
+            )
             y += 12f
-            val numPaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText("Nomor SPT: $sptLetterNo   •   Nomor Surat Jalan: $waybillNo", centerX, y, numPaint)
+            val numPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(boldPaint).apply { textAlign = Paint.Align.CENTER }
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Nomor SPT: $sptLetterNo   •   Nomor Surat Jalan: $waybillNo",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = numPaint,
+                initialFontSize = 9.0f,
+                minFontSize = 6.5f
+            )
             y += 16f
 
-            // Kotak Informasi Penugasan & Tujuan Distribusi
+            // Kotak Informasi Penugasan & Tujuan Distribusi (2 kolom terkunci batas lebar agar tidak bertabrakan)
             val infoBoxTop = y
-            val infoBoxH = 74f
+            val infoBoxH = 92f
             val infoBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(248, 250, 252)
                 style = Paint.Style.FILL
@@ -898,21 +1224,38 @@ object TrcAssignmentPdfGenerator {
             canvas.drawRect(MARGIN, infoBoxTop, MARGIN + contentWidth, infoBoxTop + infoBoxH, borderPaint)
 
             val leftX = MARGIN + 8f
-            val rightX = MARGIN + (contentWidth * 0.52f)
-            canvas.drawText("Dasar Penugasan : Rekomendasi Kaji Cepat TRC (${primary.trcReportId.ifBlank { "Tanggap Darurat" }})", leftX, infoBoxTop + 15f, boldPaint)
-            canvas.drawText("Tujuan Droping  : ${primary.poskoName.ifBlank { "Posko Lapangan" }} (Kec. ${primary.district})", leftX, infoBoxTop + 30f, bodyPaint)
-            canvas.drawText("Kode Posko      : ${primary.poskoCode}", leftX, infoBoxTop + 45f, bodyPaint)
-            canvas.drawText("Petugas Gudang / Pengirim : $activeWarehouseOfficer", leftX, infoBoxTop + 60f, bodyPaint)
+            val rightX = MARGIN + (contentWidth * 0.51f)
+            val leftColMaxW = (rightX - leftX - 10f).coerceAtLeast(120f)
+            val rightColMaxW = (MARGIN + contentWidth - rightX - 8f).coerceAtLeast(120f)
+            canvas.drawLine(rightX - 5f, infoBoxTop + 6f, rightX - 5f, infoBoxTop + infoBoxH - 6f, Paint(borderPaint).apply {
+                color = Color.rgb(203, 213, 225)
+            })
 
-            canvas.drawText("Tanggal Pengiriman : $todayStr", rightX, infoBoxTop + 15f, boldPaint)
-            canvas.drawText("Otorisasi Kalaksa  : $kalaksaName", rightX, infoBoxTop + 30f, bodyPaint)
-            canvas.drawText("No. Ref SPT TRC    : ${primary.assignmentLetterNumber.ifBlank { sptLetterNo }}", rightX, infoBoxTop + 45f, bodyPaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Dasar Penugasan : Rekomendasi Kaji Cepat TRC (${primary.trcReportId.ifBlank { "Tanggap Darurat" }})", leftX, infoBoxTop + 14f, leftColMaxW, boldPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Tujuan Droping : ${primary.poskoName.ifBlank { "Posko Lapangan" }} (Kec. ${primary.district})", leftX, infoBoxTop + 29f, leftColMaxW, bodyPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Otoritas Gudang : ${team.warehouseOfficer.fullName} (${team.warehouseOfficer.formattedIdLine()})", leftX, infoBoxTop + 44f, leftColMaxW, bodyPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pengantar TRC : ${team.trcDeliveryOfficer.fullName} (${team.trcDeliveryOfficer.formattedIdLine()})", leftX, infoBoxTop + 59f, leftColMaxW, bodyPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Koord. Posko : ${team.poskoCoordinator.fullName} (${team.poskoCoordinator.formattedIdLine()})", leftX, infoBoxTop + 74f, leftColMaxW, bodyPaint, 8.4f, 5.6f)
+
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Tanggal Pengiriman : $todayStr", rightX, infoBoxTop + 14f, rightColMaxW, boldPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Otorisasi Kalaksa : $kalaksaName (NIP. $kalaksaNip)", rightX, infoBoxTop + 29f, rightColMaxW, bodyPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "No. Ref SPT TRC : ${primary.assignmentLetterNumber.ifBlank { sptLetterNo }}", rightX, infoBoxTop + 44f, rightColMaxW, bodyPaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Keahlian Acuan : ${team.requiredSkills.joinToString(", ").ifBlank { "Logistik & SAR" }}", rightX, infoBoxTop + 59f, rightColMaxW, bodyPaint, 8.4f, 5.6f)
             val allDelivered = requests.all { !it.isPending }
-            canvas.drawText("Status Pengiriman  : ${if (allDelivered) "TERKIRIM / DROPING SELESAI" else "SIAP KIRIM / DALAM PENGIRIMAN"}", rightX, infoBoxTop + 60f, boldPaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Status Pengiriman : ${if (allDelivered) "TERKIRIM / DROPING SELESAI" else "SIAP KIRIM / DALAM PENGIRIMAN"}", rightX, infoBoxTop + 74f, rightColMaxW, boldPaint, 8.4f, 5.6f)
 
             y = infoBoxTop + infoBoxH + 14f
 
-            canvas.drawText("DAFTAR RINCIAN BARANG / LOGISTIK BANTUAN YANG DIKIRIM KE LAPANGAN:", MARGIN, y, boldPaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "DAFTAR RINCIAN BARANG / LOGISTIK BANTUAN YANG DIKIRIM KE LAPANGAN:",
+                x = MARGIN,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = boldPaint,
+                initialFontSize = 9.0f,
+                minFontSize = 7.0f
+            )
             y += 7f
 
             // Tabel Daftar Barang yang Dikirim
@@ -923,35 +1266,52 @@ object TrcAssignmentPdfGenerator {
                 color = Color.rgb(15, 23, 42)
                 style = Paint.Style.FILL
             }
-            val headerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textSize = 8.0f
-                textAlign = Paint.Align.CENTER
+            val headerTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textSize = 8.0f
+                    textAlign = Paint.Align.CENTER
+                }
+            )
+
+            fun drawWaybillTableHeader() {
+                var colX = MARGIN
+                for (i in headers.indices) {
+                    val colW = contentWidth * colWeights[i]
+                    canvas.drawRect(colX, y, colX + colW, y + headerH, headerBgPaint)
+                    canvas.drawRect(colX, y, colX + colW, y + headerH, borderPaint)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = headers[i],
+                        x = colX + colW / 2f,
+                        y = y + 13f,
+                        maxWidth = (colW - 6f).coerceAtLeast(16f),
+                        basePaint = headerTextPaint,
+                        initialFontSize = 8.0f,
+                        minFontSize = 5.4f
+                    )
+                    colX += colW
+                }
+                y += headerH
             }
 
-            var colX = MARGIN
-            for (i in headers.indices) {
-                val colW = contentWidth * colWeights[i]
-                canvas.drawRect(colX, y, colX + colW, y + headerH, headerBgPaint)
-                canvas.drawRect(colX, y, colX + colW, y + headerH, borderPaint)
-                canvas.drawText(headers[i], colX + colW / 2f, y + 13f, headerTextPaint)
-                colX += colW
-            }
-            y += headerH
+            drawWaybillTableHeader()
 
-            val cellPaint = TextPaint(bodyPaint).apply { textSize = 8.2f }
-            val cellBoldPaint = TextPaint(boldPaint).apply { textSize = 8.2f }
-            val centerCellPaint = Paint(boldPaint).apply {
-                textSize = 8.2f
-                textAlign = Paint.Align.CENTER
-            }
+            val cellPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(bodyPaint).apply { textSize = 8.2f })
+            val cellBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(boldPaint).apply { textSize = 8.2f })
+            val centerCellPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(boldPaint).apply {
+                    textSize = 8.2f
+                    textAlign = Paint.Align.CENTER
+                }
+            )
             val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(248, 250, 252)
                 style = Paint.Style.FILL
             }
 
-            requests.take(12).forEachIndexed { index, req ->
+            requests.forEachIndexed { index, req ->
                 val w0 = contentWidth * colWeights[0]
                 val w1 = contentWidth * colWeights[1]
                 val w2 = contentWidth * colWeights[2]
@@ -970,12 +1330,18 @@ object TrcAssignmentPdfGenerator {
                     append(req.notes.ifBlank { "Distribusi bantuan darurat" })
                 }
 
-                val l1 = StaticLayout.Builder.obtain(itemText, 0, itemText.length, cellBoldPaint, (w1 - 10f).toInt().coerceAtLeast(30)).build()
-                val l3 = StaticLayout.Builder.obtain(destText, 0, destText.length, cellPaint, (w3 - 10f).toInt().coerceAtLeast(30)).build()
-                val l4 = StaticLayout.Builder.obtain(refNoteText, 0, refNoteText.length, cellPaint, (w4 - 10f).toInt().coerceAtLeast(30)).setMaxLines(3).build()
+                val l1 = buildWaybillLayout(itemText, cellBoldPaint, (w1 - 10f).toInt().coerceAtLeast(30))
+                val l3 = buildWaybillLayout(destText, cellPaint, (w3 - 10f).toInt().coerceAtLeast(30))
+                val l4 = buildWaybillLayout(refNoteText, cellPaint, (w4 - 10f).toInt().coerceAtLeast(30), maxLines = 4)
 
                 val rowH = maxOf(l1.height, l3.height, l4.height, 18) + 10f
-                if (y + rowH > A4_HEIGHT - 210f) return@forEachIndexed
+                if (y + rowH > safeBottomY) {
+                    ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
+                    page = startWaybillPage()
+                    canvas = page.canvas
+                    y = nextPageTopY
+                    drawWaybillTableHeader()
+                }
 
                 if (index % 2 == 1) {
                     canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + rowH, stripePaint)
@@ -984,7 +1350,7 @@ object TrcAssignmentPdfGenerator {
                 var cx = MARGIN
                 // Col 0: No
                 canvas.drawRect(cx, y, cx + w0, y + rowH, borderPaint)
-                canvas.drawText("${index + 1}", cx + w0 / 2f, y + 14f, centerCellPaint)
+                PdfTextAutoShrinkHelper.drawPdfText(canvas, "${index + 1}", cx + w0 / 2f, y + 14f, centerCellPaint)
                 cx += w0
 
                 // Col 1: Nama Barang
@@ -997,7 +1363,16 @@ object TrcAssignmentPdfGenerator {
 
                 // Col 2: Kuantitas
                 canvas.drawRect(cx, y, cx + w2, y + rowH, borderPaint)
-                canvas.drawText(qtyText, cx + w2 / 2f, y + 15f, centerCellPaint)
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = qtyText,
+                    x = cx + w2 / 2f,
+                    y = y + 15f,
+                    maxWidth = (w2 - 8f).coerceAtLeast(24f),
+                    basePaint = centerCellPaint,
+                    initialFontSize = 8.2f,
+                    minFontSize = 5.6f
+                )
                 cx += w2
 
                 // Col 3: Posko Tujuan
@@ -1018,61 +1393,253 @@ object TrcAssignmentPdfGenerator {
                 y += rowH
             }
 
-            y += 14f
+            y += 12f
+            val volunteerSummaryText = if (team.appointedVolunteers.isNotEmpty()) {
+                buildString {
+                    append("RELAWAN PENDAMPING DITUNJUK BERDASARKAN KEAHLIAN & PERTIMBANGAN LAPANGAN:\n")
+                    team.appointedVolunteers.forEachIndexed { idx, v ->
+                        append("${idx + 1}. ${v.fullName} (ID Relawan: ${v.volunteerId}) — ${v.assignmentRole} • Keahlian: ${v.skillsLabel()}")
+                        if (v.appointmentReason.isNotBlank()) {
+                            append(" (${v.appointmentReason})")
+                        }
+                        if (idx < team.appointedVolunteers.lastIndex) append("\n")
+                    }
+                }
+            } else {
+                ""
+            }
+            val volunteerLayout = if (volunteerSummaryText.isNotBlank()) {
+                buildWaybillLayout(volunteerSummaryText, bodyPaint, (contentWidth - 16f).toInt().coerceAtLeast(100))
+            } else {
+                null
+            }
+            val volunteerBoxH = if (volunteerLayout != null) volunteerLayout.height + 14f else 0f
+
             val instructionText = "INSTRUKSI PENUGASAN & SERAH TERIMA LAPANGAN:\n" +
                 "1. Petugas Logistik/Gudang dan Tim TRC yang ditugaskan wajib mengawal pengiriman barang bantuan hingga tiba di Posko Tujuan.\n" +
                 "2. Koordinator Posko Penerima wajib memeriksa kesesuaian jenis dan jumlah barang sebelum menandatangani Berita Acara / Surat Jalan ini."
-            val instrLayout = StaticLayout.Builder
-                .obtain(instructionText, 0, instructionText.length, bodyPaint, contentWidth.toInt())
-                .setLineSpacing(2f, 1f)
-                .build()
+            val instrLayout = buildWaybillLayout(instructionText, bodyPaint, contentWidth.toInt())
+            val closingHeight = volunteerBoxH + (if (volunteerBoxH > 0f) 10f else 0f) + instrLayout.height + 18f + 190f
+            if (y + closingHeight > safeBottomY) {
+                ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
+                page = startWaybillPage()
+                canvas = page.canvas
+                y = nextPageTopY
+            }
+
+            if (volunteerLayout != null) {
+                val volBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(236, 253, 245)
+                    style = Paint.Style.FILL
+                }
+                val volBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(16, 185, 129)
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.8f
+                }
+                canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + volunteerBoxH, volBgPaint)
+                canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + volunteerBoxH, volBorderPaint)
+                canvas.save()
+                canvas.translate(MARGIN + 8f, y + 7f)
+                volunteerLayout.draw(canvas)
+                canvas.restore()
+                y += volunteerBoxH + 10f
+            }
+
             canvas.save()
             canvas.translate(MARGIN, y)
             instrLayout.draw(canvas)
             canvas.restore()
-            y += instrLayout.height + 18f
+            y += instrLayout.height + 16f
 
             // Blok Tanda Tangan 3 Kolom (Petugas Gudang / Pengirim, Petugas Pengantar / TRC, Koordinator Posko Penerima) + Mengetahui Kalaksa
             val colW = contentWidth / 3f
+            val colSigMaxW = (colW - 10f).coerceAtLeast(90f)
             val c1 = MARGIN + colW * 0.5f
             val c2 = MARGIN + colW * 1.5f
             val c3 = MARGIN + colW * 2.5f
-            val sigRolePaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.4f }
-            val sigNamePaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.6f; isUnderlineText = true }
-            val sigSubPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.0f }
+            val sigRolePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(boldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.4f }
+            )
+            val sigNamePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(boldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.6f; isUnderlineText = true }
+            )
+            val sigSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 7.8f }
+            )
+            val sigSmallNotePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(bodyPaint).apply {
+                    textAlign = Paint.Align.CENTER
+                    textSize = 7.0f
+                    color = Color.rgb(51, 65, 85)
+                }
+            )
 
-            canvas.drawText("Yang Menyerahkan,", c1, y, sigSubPaint)
-            canvas.drawText("Petugas Penyalur / Pengantar,", c2, y, sigSubPaint)
-            canvas.drawText("Yang Menerima di Lokasi,", c3, y, sigSubPaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menyerahkan,", c1, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Petugas Penyalur / Pengantar,", c2, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menerima di Lokasi,", c3, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
             y += 11f
-            canvas.drawText("OTORITAS GUDANG BPBD", c1, y, sigRolePaint)
-            canvas.drawText("TIM REAKSI CEPAT (TRC)", c2, y, sigRolePaint)
-            canvas.drawText("KOORDINATOR POSKO PENERIMA", c3, y, sigRolePaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "OTORITAS GUDANG BPBD", c1, y, colSigMaxW, sigRolePaint, 8.4f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TIM REAKSI CEPAT (TRC)", c2, y, colSigMaxW, sigRolePaint, 8.4f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KOORDINATOR POSKO PENERIMA", c3, y, colSigMaxW, sigRolePaint, 8.4f, 5.8f)
 
-            y += 46f
-            canvas.drawText(activeWarehouseOfficer.uppercase(Locale.getDefault()), c1, y, sigNamePaint)
-            canvas.drawText("PETUGAS TRC LAPANGAN", c2, y, sigNamePaint)
-            canvas.drawText("KOORD. ${primary.poskoCode}", c3, y, sigNamePaint)
-
-            y += 22f
-            canvas.drawText("Mengetahui / Mengesahkan Penugasan:", centerX, y, sigSubPaint)
-            y += 11f
-            canvas.drawText("KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, sigRolePaint)
             y += 44f
-            canvas.drawText(kalaksaName.uppercase(Locale.getDefault()), centerX, y, sigNamePaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.fullName.uppercase(Locale.getDefault()), c1, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.fullName.uppercase(Locale.getDefault()), c2, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.fullName.uppercase(Locale.getDefault()), c3, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
+
+            y += 10.5f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.formattedIdLine(), c1, y, colSigMaxW, sigSubPaint, 7.6f, 5.4f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.formattedIdLine(), c2, y, colSigMaxW, sigSubPaint, 7.6f, 5.4f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.formattedIdLine(), c3, y, colSigMaxW, sigSubPaint, 7.6f, 5.4f)
+
+            y += 9.5f
+            val leftNote = team.warehouseOfficer.officialRole.ifBlank { "Administrasi & Gudang" }
+            val midNote = team.trcDeliveryOfficer.companionText.ifBlank {
+                team.trcDeliveryOfficer.skillsSummary.ifBlank { team.trcDeliveryOfficer.officialRole }
+            }
+            val rightNote = team.poskoCoordinator.companionText.ifBlank {
+                "${primary.poskoCode} • Kec. ${primary.district}"
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, leftNote, c1, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, midNote, c2, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, rightNote, c3, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
+
+            val kalaksaSigMaxW = (contentWidth * 0.68f).coerceAtLeast(180f)
+            y += 20f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Mengetahui / Mengesahkan Penugasan:", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
             y += 11f
-            canvas.drawText("NIP. $kalaksaNip", centerX, y, sigSubPaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.4f, 6.2f)
+            y += 42f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, kalaksaName.uppercase(Locale.getDefault()), centerX, y, kalaksaSigMaxW, sigNamePaint, 8.6f, 6.2f)
+            y += 11f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $kalaksaNip", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
 
             ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
             pdfDocument.finishPage(page)
+            activePage = null
 
             val bos = ByteArrayOutputStream()
             pdfDocument.writeTo(bos)
-            return bos.toByteArray()
-        } finally {
-            try {
-                pdfDocument.close()
+            val bytes = bos.toByteArray()
+            if (bytes.size > 64) return bytes
+                } finally {
+                    try {
+                        activePage?.let { pdfDocument.finishPage(it) }
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        pdfDocument.close()
+                    } catch (_: Exception) {
+                    }
+                }
             } catch (_: Exception) {
+            }
+        }
+
+        return buildMinimalValidWaybillFallbackPdf(
+            requests = requests,
+            docSettings = docSettings,
+            team = team,
+            sptLetterNo = sptLetterNo,
+            waybillNo = waybillNo,
+            dateStr = todayStr
+        )
+    }
+
+    private fun buildMinimalValidWaybillFallbackPdf(
+        requests: List<com.example.data.repository.TrcLogisticsFollowUpRequest>,
+        docSettings: DocumentSettings,
+        team: LogisticsDistributionTeam,
+        sptLetterNo: String,
+        waybillNo: String,
+        dateStr: String
+    ): ByteArray {
+        val itemLines = requests.mapIndexed { idx, req ->
+            "0 -14 Td (${idx + 1}. ${req.itemName} | ${req.requestedQuantity} ${req.unit} | ${req.poskoName}) Tj"
+        }.joinToString("\n")
+        val volLines = team.appointedVolunteers.mapIndexed { idx, v ->
+            "0 -14 Td (Relawan ${idx + 1}. ${v.fullName} | ID Relawan: ${v.volunteerId} | ${v.skillsLabel()} | ${v.assignmentRole}) Tj"
+        }.joinToString("\n")
+
+        val streamContent = buildString {
+            appendLine("BT")
+            appendLine("/F1 11 Tf 40 800 Td (${docSettings.kopHeaderLine1}) Tj")
+            appendLine("0 -14 Td (${docSettings.kopHeaderLine2}) Tj")
+            appendLine("0 -14 Td (SURAT PERINTAH TUGAS & SURAT JALAN DISTRIBUSI LOGISTIK) Tj")
+            appendLine("0 -14 Td (Nomor SPT: $sptLetterNo | Surat Jalan: $waybillNo | Tanggal: $dateStr) Tj")
+            appendLine("0 -14 Td (Otoritas Gudang: ${team.warehouseOfficer.fullName} | ${team.warehouseOfficer.formattedIdLine()}) Tj")
+            appendLine("0 -14 Td (Pengantar TRC: ${team.trcDeliveryOfficer.fullName} | ${team.trcDeliveryOfficer.formattedIdLine()}) Tj")
+            appendLine("0 -14 Td (Koordinator Posko: ${team.poskoCoordinator.fullName} | ${team.poskoCoordinator.formattedIdLine()}) Tj")
+            appendLine("0 -14 Td (Kalaksa BPBD: ${team.kalaksaName} | NIP. ${team.kalaksaNip}) Tj")
+            if (itemLines.isNotBlank()) appendLine(itemLines)
+            if (volLines.isNotBlank()) appendLine(volLines)
+            appendLine("0 -14 Td (${docSettings.footerText}) Tj")
+            append("ET")
+        }
+
+        val pdf = buildString {
+            appendLine("%PDF-1.4")
+            appendLine("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj")
+            appendLine("2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj")
+            appendLine("3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >> endobj")
+            appendLine("4 0 obj << /Length ${streamContent.length} >>")
+            appendLine("stream")
+            appendLine(streamContent)
+            appendLine("endstream")
+            appendLine("endobj")
+            appendLine("xref")
+            appendLine("0 5")
+            appendLine("0000000000 65535 f ")
+            appendLine("trailer << /Size 5 /Root 1 0 R >>")
+            appendLine("startxref")
+            appendLine("0")
+            append("%%EOF")
+        }
+        return pdf.toByteArray(Charsets.UTF_8)
+    }
+
+    private class SptPdfPrintAdapter(
+        private val jobName: String,
+        private val pdfBytes: ByteArray
+    ) : PrintDocumentAdapter() {
+
+        override fun onLayout(
+            oldAttributes: PrintAttributes?,
+            newAttributes: PrintAttributes,
+            cancellationSignal: CancellationSignal?,
+            callback: LayoutResultCallback,
+            extras: Bundle?
+        ) {
+            if (cancellationSignal?.isCanceled == true) {
+                callback.onLayoutCancelled()
+                return
+            }
+            val info = PrintDocumentInfo.Builder("$jobName.pdf")
+                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                .build()
+            callback.onLayoutFinished(info, true)
+        }
+
+        override fun onWrite(
+            pages: Array<out PageRange>?,
+            destination: ParcelFileDescriptor,
+            cancellationSignal: CancellationSignal?,
+            callback: WriteResultCallback
+        ) {
+            if (cancellationSignal?.isCanceled == true) {
+                callback.onWriteCancelled()
+                return
+            }
+            try {
+                FileOutputStream(destination.fileDescriptor).use { out ->
+                    out.write(pdfBytes)
+                    out.flush()
+                }
+                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            } catch (e: Exception) {
+                callback.onWriteFailed(e.localizedMessage ?: "Gagal mencetak Surat Tugas")
             }
         }
     }

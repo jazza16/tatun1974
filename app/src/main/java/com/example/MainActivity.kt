@@ -292,6 +292,7 @@ class MainActivity : FragmentActivity() {
             com.example.util.EarthquakeNotificationHelper.initNotificationChannel(this)
             com.example.util.WeatherNotificationHelper.initNotificationChannel(this)
             com.example.util.WeatherNotificationHelper.initAppUpdateNotificationChannel(this)
+            com.example.util.EOfficeNotificationHelper.initNotificationChannel(this)
             com.example.data.sync.OfficerPushNotificationHelper.registerAppContext(applicationContext)
             com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(applicationContext)
             com.example.data.sync.SyncController.getInstance(
@@ -378,9 +379,26 @@ fun WeatherAppScreen(
     val aiUiState by aiViewModel.uiState.collectAsStateWithLifecycle()
     val aiChatMessages by aiViewModel.chatMessages.collectAsStateWithLifecycle()
     val pendingNotificationIntent = notificationIntentFlow?.collectAsStateWithLifecycle()?.value
+    var verifyTteSignatureUri by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
 
     LaunchedEffect(pendingNotificationIntent) {
         val notifIntent = pendingNotificationIntent ?: return@LaunchedEffect
+        val incomingDataStr = notifIntent.data?.toString()
+        val isVerifyDeepLink = notifIntent.action == Intent.ACTION_VIEW &&
+            !incomingDataStr.isNullOrBlank() &&
+            (
+                com.example.util.QrCodeGenerator.extractDocIdFromVerifyUrl(incomingDataStr) != null ||
+                    incomingDataStr.contains("/verify", ignoreCase = true) ||
+                    incomingDataStr.startsWith("${com.example.util.QrCodeGenerator.DEEP_LINK_SCHEME}://${com.example.util.QrCodeGenerator.DEEP_LINK_HOST}", ignoreCase = true)
+                )
+        if (isVerifyDeepLink) {
+            viewModel.dismissStartupWallpaper()
+            verifyTteSignatureUri = incomingDataStr
+            notifIntent.data = null
+        }
+
         val explicitNavTab = notifIntent.getIntExtra("EXTRA_NAVIGATE_TAB", -1)
         val openReportId = notifIntent.getStringExtra("extra_open_report_id")
         val openOfficerReports = notifIntent.getBooleanExtra("extra_open_officer_reports", false)
@@ -435,14 +453,29 @@ fun WeatherAppScreen(
 
     val isExpandedWindow = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
 
-    // Handle incoming navigation from BMKG earthquake or App Update notifications
-    val initialTab = remember {
-        (context as? android.app.Activity)?.intent?.getIntExtra("EXTRA_NAVIGATE_TAB", -1) ?: -1
+    // Handle incoming navigation from BMKG earthquake, App Update, or TTE QR deep links
+    val hostActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
+    val initialTab = remember(hostActivity) {
+        hostActivity?.intent?.getIntExtra("EXTRA_NAVIGATE_TAB", -1) ?: -1
     }
-    val shouldOpenUpdate = remember {
-        (context as? android.app.Activity)?.intent?.getBooleanExtra("EXTRA_OPEN_UPDATE_SHEET", false) ?: false
+    val shouldOpenUpdate = remember(hostActivity) {
+        hostActivity?.intent?.getBooleanExtra("EXTRA_OPEN_UPDATE_SHEET", false) ?: false
     }
-    LaunchedEffect(initialTab, shouldOpenUpdate) {
+    LaunchedEffect(initialTab, shouldOpenUpdate, hostActivity) {
+        val launchIntent = hostActivity?.intent
+        val launchDataStr = launchIntent?.data?.toString()
+        val isLaunchVerifyLink = launchIntent?.action == Intent.ACTION_VIEW &&
+            !launchDataStr.isNullOrBlank() &&
+            (
+                com.example.util.QrCodeGenerator.extractDocIdFromVerifyUrl(launchDataStr) != null ||
+                    launchDataStr.contains("/verify", ignoreCase = true) ||
+                    launchDataStr.startsWith("${com.example.util.QrCodeGenerator.DEEP_LINK_SCHEME}://${com.example.util.QrCodeGenerator.DEEP_LINK_HOST}", ignoreCase = true)
+                )
+        if (isLaunchVerifyLink) {
+            viewModel.dismissStartupWallpaper()
+            verifyTteSignatureUri = launchDataStr
+            launchIntent?.data = null
+        }
         if (initialTab >= 0) {
             viewModel.selectTab(initialTab)
         }
@@ -1775,5 +1808,21 @@ fun WeatherAppScreen(
             onNavigateToTab = { tabIdx -> viewModel.selectTab(tabIdx) },
             onDismiss = { isLegalLiteracyDialogOpen = false }
         )
+    }
+
+    // Layar Verifikasi Tanda Tangan Elektronik (TTE) QR Code dari Deep Link verify/[doc_id]
+    verifyTteSignatureUri?.let { targetVerifyUri ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { verifyTteSignatureUri = null },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            com.example.ui.components.DocumentVerificationScreen(
+                initialDocIdOrUrl = targetVerifyUri,
+                onClose = { verifyTteSignatureUri = null }
+            )
+        }
     }
 }

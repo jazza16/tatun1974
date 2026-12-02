@@ -468,10 +468,21 @@ object VolunteerAssignmentPdfGenerator {
                     minFontSize = 6.2f
                 )
 
-                y += 66f
+                val resolvedOfficer = com.example.data.repository.DocumentSettingsRepository.resolveOfficerIdentity(
+                    context = context,
+                    rawName = officerName.ifBlank { "HITATUN ARAZAK" },
+                    rawNip = "",
+                    settings = docSettings
+                )
+                val finalOfficerName = resolvedOfficer.formattedName.takeIf { it.isNotBlank() && it != "-" }
+                    ?: officerName.ifBlank { "HITATUN ARAZAK" }
+                val finalOfficerNipLine = resolvedOfficer.nipLine.takeIf { it.isNotBlank() && it != "NIP. -" }
+                    ?: "NIP. 197401282006041006"
+
+                y += 64f
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
-                    text = officerName.ifBlank { "HITATUN ARAZAK" }.uppercase(),
+                    text = finalOfficerName.uppercase(),
                     x = signCenterX,
                     y = y,
                     maxWidth = 220f,
@@ -479,7 +490,18 @@ object VolunteerAssignmentPdfGenerator {
                     initialFontSize = signBoldPaint.textSize,
                     minFontSize = 6.5f
                 )
-                y += 14f
+                y += 12f
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = finalOfficerNipLine,
+                    x = signCenterX,
+                    y = y,
+                    maxWidth = 220f,
+                    basePaint = signPaint,
+                    initialFontSize = 9.0f,
+                    minFontSize = 6.5f
+                )
+                y += 12f
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = "Pusdalops-PB BPBD Kabupaten Mukomuko",
@@ -524,6 +546,9 @@ object VolunteerAssignmentPdfGenerator {
         }
 
         // Fallback PDF valid standar ISO-32000 untuk lingkungan pengujian headless JVM (Robolectric)
+        val fallbackOfficer = com.example.data.local.OfficialAsnBpbdPersonnel.resolveCanonicalPersonnel(
+            rawName = officerName.ifBlank { "HITATUN ARAZAK" }
+        )
         return buildMinimalValidAssignmentPdfFallback(
             volunteer = volunteer,
             assignedDistrict = assignedDistrict,
@@ -531,7 +556,7 @@ object VolunteerAssignmentPdfGenerator {
             assignedShift = assignedShift,
             letterNumber = letterNumber,
             dateStr = currentDateStr,
-            officerName = officerName
+            officerName = "${fallbackOfficer.name} (NIP. ${fallbackOfficer.nip})"
         )
     }
 
@@ -557,7 +582,7 @@ object VolunteerAssignmentPdfGenerator {
             0 -13 Td (${com.example.model.DocumentSettings.DEFAULT_KOP_LINE_3}) Tj
             0 -12 Td (${com.example.model.DocumentSettings.DEFAULT_KOP_ADDRESS}) Tj
             0 -22 Td (SURAT TUGAS RELAWAN - Nomor: $letterNumber) Tj
-            0 -20 Td (Nama: ${volunteer.fullName} | NIK: ${volunteer.nik}) Tj
+            0 -20 Td (Nama: ${volunteer.fullName} | ID Relawan: ${volunteer.id} | NIK: ${volunteer.nik}) Tj
             0 -18 Td (Keahlian: ${volunteer.skillsList().joinToString(", ")}) Tj
             0 -18 Td (Lokasi Posko: $assignedPoskoName - Kec. $assignedDistrict) Tj
             0 -18 Td (Shift: $assignedShift | Tanggal: $dateStr) Tj

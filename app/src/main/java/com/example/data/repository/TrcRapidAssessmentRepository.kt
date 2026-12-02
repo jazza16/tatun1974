@@ -232,6 +232,60 @@ data class TrcPeriodicUpdateLog(
 }
 
 /**
+ * Data relawan pendamping yang ditunjuk dalam Surat Perintah Tugas (SPT) berdasarkan
+ * keahlian, wilayah/posko bertugas, status verifikasi/check-in, dan pertimbangan lapangan.
+ */
+data class TrcAppointedVolunteer(
+    val volunteerId: String, // ID Relawan resmi (misal: REL-MMK-2026-001)
+    val fullName: String,
+    val organization: String = "Relawan Kebencanaan",
+    val skills: List<String> = emptyList(),
+    val assignedPosko: String = "",
+    val district: String = "",
+    val assignmentRole: String = "Relawan Pendamping Lapangan",
+    val appointmentReason: String = "",
+    val checkedInAtPosko: Boolean = false
+) {
+    fun skillsLabel(): String = skills.filter { it.isNotBlank() }.joinToString(", ").ifBlank { "Umum" }
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("volunteerId", volunteerId)
+        put("fullName", fullName)
+        put("organization", organization)
+        put("skills", JSONArray().apply { skills.forEach { put(it) } })
+        put("assignedPosko", assignedPosko)
+        put("district", district)
+        put("assignmentRole", assignmentRole)
+        put("appointmentReason", appointmentReason)
+        put("checkedInAtPosko", checkedInAtPosko)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): TrcAppointedVolunteer {
+            val skillsArr = obj.optJSONArray("skills")
+            val parsedSkills = buildList {
+                if (skillsArr != null) {
+                    for (i in 0 until skillsArr.length()) {
+                        skillsArr.optString(i).trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+                    }
+                }
+            }
+            return TrcAppointedVolunteer(
+                volunteerId = obj.optString("volunteerId", ""),
+                fullName = obj.optString("fullName", ""),
+                organization = obj.optString("organization", "Relawan Kebencanaan"),
+                skills = parsedSkills,
+                assignedPosko = obj.optString("assignedPosko", ""),
+                district = obj.optString("district", ""),
+                assignmentRole = obj.optString("assignmentRole", "Relawan Pendamping Lapangan"),
+                appointmentReason = obj.optString("appointmentReason", ""),
+                checkedInAtPosko = obj.optBoolean("checkedInAtPosko", false)
+            )
+        }
+    }
+}
+
+/**
  * Dokumen Surat Perintah Tugas (TRC / Pelaksanaan DALA / Gabungan) yang diotorisasi oleh Kalaksa BPBD Kabupaten Mukomuko.
  */
 data class TrcAssignmentOrder(
@@ -250,7 +304,10 @@ data class TrcAssignmentOrder(
     val kalaksaNip: String,
     val issuedAtWib: String,
     val pdfFilePath: String = "",
-    val assignmentType: String = TrcStandards.SPT_TYPE_TRC
+    val assignmentType: String = TrcStandards.SPT_TYPE_TRC,
+    val assignedVolunteers: List<TrcAppointedVolunteer> = emptyList(),
+    val assignmentBasisSummary: String = "",
+    val tteDocId: String = ""
 ) {
     val assignmentTypeBadge: String
         get() = TrcStandards.sptTypeShortBadge(assignmentType)
@@ -272,6 +329,9 @@ data class TrcAssignmentOrder(
         put("issuedAtWib", issuedAtWib)
         put("pdfFilePath", pdfFilePath)
         put("assignmentType", assignmentType)
+        put("assignedVolunteers", JSONArray().apply { assignedVolunteers.forEach { put(it.toJson()) } })
+        put("assignmentBasisSummary", assignmentBasisSummary)
+        put("tteDocId", tteDocId)
     }
 
     companion object {
@@ -281,6 +341,14 @@ data class TrcAssignmentOrder(
                 if (arr != null) {
                     for (i in 0 until arr.length()) {
                         arr.optJSONObject(i)?.let { add(TrcAsnMember.fromJson(it)) }
+                    }
+                }
+            }
+            val volArr = obj.optJSONArray("assignedVolunteers")
+            val volunteers = buildList {
+                if (volArr != null) {
+                    for (i in 0 until volArr.length()) {
+                        volArr.optJSONObject(i)?.let { add(TrcAppointedVolunteer.fromJson(it)) }
                     }
                 }
             }
@@ -301,7 +369,10 @@ data class TrcAssignmentOrder(
                 issuedAtWib = obj.optString("issuedAtWib", ""),
                 pdfFilePath = obj.optString("pdfFilePath", ""),
                 assignmentType = obj.optString("assignmentType", TrcStandards.SPT_TYPE_TRC)
-                    .ifBlank { TrcStandards.SPT_TYPE_TRC }
+                    .ifBlank { TrcStandards.SPT_TYPE_TRC },
+                assignedVolunteers = volunteers,
+                assignmentBasisSummary = obj.optString("assignmentBasisSummary", ""),
+                tteDocId = obj.optString("tteDocId", "")
             )
         }
     }

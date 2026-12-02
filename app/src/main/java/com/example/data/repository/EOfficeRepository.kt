@@ -1,0 +1,654 @@
+package com.example.data.repository
+
+import android.content.Context
+import android.util.Log
+import com.example.data.local.FirestoreHelper
+import com.example.data.local.OfficerAuthManager
+import com.example.data.local.OfficerProfile
+import com.example.data.local.OfficialAsnBpbdPersonnel
+import com.example.model.EOfficeMailRecord
+import com.example.model.EOfficeMailStatus
+import com.example.model.EOfficeMailType
+import com.example.model.EOfficeOfficerOption
+import com.example.security.UserRole
+import com.example.util.EOfficeNotificationHelper
+import com.example.util.QrCodeGenerator
+import com.example.util.TrcAssignmentPdfGenerator
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * Repository modul Kesekretariatan (E-Office) BPBD Kabupaten Mukomuko.
+ * Terintegrasi real-time dengan Cloud Firestore (`incoming_mails`, `outgoing_mails`, `officers`)
+ * serta menyertakan cache lokal offline-first dan notifikasi Disposisi otomatis.
+ */
+class EOfficeRepository private constructor(private val appContext: Context) {
+
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _incomingMails = MutableStateFlow<List<EOfficeMailRecord>>(loadLocalCache(EOfficeMailType.INCOMING))
+    val incomingMails: StateFlow<List<EOfficeMailRecord>> = _incomingMails.asStateFlow()
+
+    private val _outgoingMails = MutableStateFlow<List<EOfficeMailRecord>>(loadLocalCache(EOfficeMailType.OUTGOING))
+    val outgoingMails: StateFlow<List<EOfficeMailRecord>> = _outgoingMails.asStateFlow()
+
+    private val _officers = MutableStateFlow<List<EOfficeOfficerOption>>(loadLocalOfficers())
+    val officers: StateFlow<List<EOfficeOfficerOption>> = _officers.asStateFlow()
+
+    private val _syncStatus = MutableStateFlow("Menghubungkan E-Office ke Cloud Firestore...")
+    val syncStatus: StateFlow<String> = _syncStatus.asStateFlow()
+
+    private val _myPendingDispositions = MutableStateFlow<List<EOfficeMailRecord>>(emptyList())
+    val myPendingDispositions: StateFlow<List<EOfficeMailRecord>> = _myPendingDispositions.asStateFlow()
+
+    private var incomingListener: ListenerRegistration? = null
+    private var outgoingListener: ListenerRegistration? = null
+    private var officersListener: ListenerRegistration? = null
+
+    init {
+        startRealtimeListeners()
+    }
+
+    fun startRealtimeListeners() {
+        val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull()
+        if (db == null) {
+            _syncStatus.value = "Mode cache lokal (Firestore belum siap)"
+        } else {
+            if (incomingListener == null) {
+                try {
+                    incomingListener = db.collection(EOfficeMailType.INCOMING.collectionName)
+                        .addSnapshotListener { snapshot, error ->
+                            if (error != null) {
+                                Log.w(TAG, "incoming_mails listener error: ${error.message}")
+                                _syncStatus.value = "Peringatan sinkronisasi Surat Masuk: ${error.localizedMessage}"
+                                return@addSnapshotListener
+                            }
+                            if (snapshot != null) {
+                                val parsed = snapshot.documents.mapNotNull { doc ->
+                                    val data = doc.data ?: return@mapNotNull null
+                                    EOfficeMailRecord.fromMap(doc.id, EOfficeMailType.INCOMING, data)
+                                }.sortedByDescending { it.createdAtMillis }
+                                _incomingMails.value = parsed
+                                saveLocalCache(EOfficeMailType.INCOMING, parsed)
+                                evaluateDispositionAlerts(parsed)
+                                _syncStatus.value = "Tersinkron real-time dengan Firestore (${parsed.size} Surat Masuk)"
+                            }
+                        }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Gagal pasang listener incoming_mails: ${e.message}")
+                }
+            }
+
+            if (outgoingListener == null) {
+                try {
+                    outgoingListener = db.collection(EOfficeMailType.OUTGOING.collectionName)
+                        .addSnapshotListener { snapshot, error ->
+                            if (error != null) {
+                                Log.w(TAG, "outgoing_mails listener error: ${error.message}")
+                                return@addSnapshotListener
+                            }
+                            if (snapshot != null) {
+                                val parsed = snapshot.documents.mapNotNull { doc ->
+                                    val data = doc.data ?: return@mapNotNull null
+                                    EOfficeMailRecord.fromMap(doc.id, EOfficeMailType.OUTGOING, data)
+                                }.sortedByDescending { it.createdAtMillis }
+                                _outgoingMails.value = parsed
+                                saveLocalCache(EOfficeMailType.OUTGOING, parsed)
+                            }
+                        }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Gagal pasang listener outgoing_mails: ${e.message}")
+                }
+            }
+        }
+
+        if (officersListener == null) {
+            try {
+                officersListener = FirestoreHelper.listenOfficersRealtime(
+                    onUpdate = { cloudOfficers ->
+                        val merged = mergeOfficers(cloudOfficers)
+                        if (merged.isNotEmpty()) {
+                            _officers.value = merged
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Gagal pasang listener officers: ${e.message}")
+            }
+        }
+
+        evaluateDispositionAlerts(_incomingMails.value)
+    }
+
+    fun refreshOfficers() {
+        val local = loadLocalOfficers()
+        val current = _officers.value
+        val byKey = linkedMapOf<String, EOfficeOfficerOption>()
+        (current + local).forEach { opt ->
+            val key = opt.nip.trim().lowercase(Locale.ROOT).ifBlank { opt.fullName.trim().lowercase(Locale.ROOT) }
+            if (!byKey.containsKey(key)) {
+                byKey[key] = opt
+            }
+        }
+        _officers.value = byKey.values.sortedBy { it.fullName }
+    }
+
+    fun refreshAlertsForActiveOfficer() {
+        evaluateDispositionAlerts(_incomingMails.value)
+    }
+
+    fun generateNextOutgoingNumber(): String {
+        return EOfficeMailRecord.generateAutoOutgoingNumber(_outgoingMails.value.size)
+    }
+
+    suspend fun createIncomingMail(
+        nomorSurat: String,
+        tanggal: String,
+        pengirim: String,
+        perihal: String,
+        fileUrl: String,
+        fileName: String,
+        fileMimeType: String,
+        createdByName: String,
+        createdByNip: String,
+        createdByRole: String
+    ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canCreateEOfficeMail(createdByRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda tidak memiliki izin menambah Surat Masuk.")
+            )
+        }
+        val cleanNomor = nomorSurat.trim()
+        val cleanTanggal = tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate() }
+        val cleanPengirim = pengirim.trim()
+        val cleanPerihal = perihal.trim()
+        val cleanFileUrl = fileUrl.trim()
+
+        if (cleanNomor.isBlank() || cleanPengirim.isBlank() || cleanPerihal.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Nomor Surat, Asal/Pengirim, dan Perihal wajib diisi.")
+            )
+        }
+        if (cleanFileUrl.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Harap unggah file scan PDF atau Foto surat terlebih dahulu.")
+            )
+        }
+
+        val docId = "IN_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}"
+        val now = System.currentTimeMillis()
+        val creatorDisplay = if (createdByNip.isNotBlank()) {
+            "${createdByName.trim()} (NIP. ${createdByNip.trim()})"
+        } else {
+            createdByName.trim().ifBlank { "Petugas Pusdalops" }
+        }
+        val record = EOfficeMailRecord(
+            id = docId,
+            mailType = EOfficeMailType.INCOMING,
+            nomorSurat = cleanNomor,
+            tanggal = cleanTanggal,
+            pengirimTujuan = cleanPengirim,
+            perihal = cleanPerihal,
+            fileUrl = cleanFileUrl,
+            fileName = fileName.trim(),
+            fileMimeType = fileMimeType.trim(),
+            status = EOfficeMailStatus.BARU,
+            createdAtMillis = now,
+            createdBy = creatorDisplay,
+            createdByNip = createdByNip.trim(),
+            createdByRole = createdByRole.trim().ifBlank { "Operator Pusdalops-PB" },
+            updatedAtMillis = now,
+            updatedByRole = createdByRole.trim().ifBlank { "Operator Pusdalops-PB" }
+        )
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            db.collection(EOfficeMailType.INCOMING.collectionName)
+                .document(docId)
+                .set(record.toCreateFirestoreMap())
+                .await()
+
+            val updated = (listOf(record) + _incomingMails.value.filterNot { it.id == docId })
+                .sortedByDescending { it.createdAtMillis }
+            _incomingMails.value = updated
+            saveLocalCache(EOfficeMailType.INCOMING, updated)
+            Result.success(record)
+        } catch (t: Throwable) {
+            Log.e(TAG, "createIncomingMail failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal menyimpan Surat Masuk ke Firestore: ${t.localizedMessage}", t)
+            )
+        }
+    }
+
+    suspend fun createOutgoingMail(
+        nomorSurat: String,
+        isAutoNumber: Boolean,
+        tanggal: String,
+        tujuan: String,
+        perihal: String,
+        fileUrl: String,
+        fileName: String,
+        fileMimeType: String,
+        status: String,
+        createdByName: String,
+        createdByNip: String,
+        createdByRole: String,
+        tteDocId: String = "",
+        pejabatNama: String = "",
+        pejabatJabatan: String = "",
+        pejabatNip: String = ""
+    ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canCreateEOfficeMail(createdByRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda tidak memiliki izin menambah Surat Keluar.")
+            )
+        }
+        val cleanNomor = if (isAutoNumber && nomorSurat.isBlank()) {
+            generateNextOutgoingNumber()
+        } else {
+            nomorSurat.trim()
+        }
+        val cleanTanggal = tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate() }
+        val cleanTujuan = tujuan.trim()
+        val cleanPerihal = perihal.trim()
+        val cleanFileUrl = fileUrl.trim()
+
+        if (cleanNomor.isBlank() || cleanTujuan.isBlank() || cleanPerihal.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Nomor Surat, Tujuan, dan Perihal wajib diisi.")
+            )
+        }
+        if (cleanFileUrl.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Harap unggah file scan surat yang sudah ditandatangani terlebih dahulu.")
+            )
+        }
+
+        val normalizedStatus = if (EOfficeMailStatus.normalize(status) == EOfficeMailStatus.SELESAI) {
+            EOfficeMailStatus.SELESAI
+        } else {
+            EOfficeMailStatus.BARU
+        }
+        val docId = "OUT_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}"
+        // TTE QR tidak boleh menempel otomatis saat pembuatan draf oleh Operator.
+        // Hanya simpan tteDocId jika memang sudah diberikan secara eksplisit (mis. kompatibilitas tes);
+        // alur normal memulai tteStatus = NONE lalu diajukan lewat "Ajukan TTE" ke Pejabat.
+        val cleanTteDocId = tteDocId.trim()
+        val tteVerifyUrl = if (cleanTteDocId.isNotBlank()) QrCodeGenerator.buildVerifyUrl(cleanTteDocId) else ""
+        val resolvedTteStatus = if (cleanTteDocId.isNotBlank()) {
+            com.example.model.TteWorkflowStatus.APPROVED
+        } else {
+            com.example.model.TteWorkflowStatus.NONE
+        }
+
+        val now = System.currentTimeMillis()
+        val creatorDisplay = if (createdByNip.isNotBlank()) {
+            "${createdByName.trim()} (NIP. ${createdByNip.trim()})"
+        } else {
+            createdByName.trim().ifBlank { "Petugas Pusdalops" }
+        }
+        val record = EOfficeMailRecord(
+            id = docId,
+            mailType = EOfficeMailType.OUTGOING,
+            nomorSurat = cleanNomor,
+            tanggal = cleanTanggal,
+            pengirimTujuan = cleanTujuan,
+            perihal = cleanPerihal,
+            fileUrl = cleanFileUrl,
+            fileName = fileName.trim(),
+            fileMimeType = fileMimeType.trim(),
+            status = normalizedStatus,
+            createdAtMillis = now,
+            createdBy = creatorDisplay,
+            createdByNip = createdByNip.trim(),
+            createdByRole = createdByRole.trim().ifBlank { "Operator Pusdalops-PB" },
+            updatedAtMillis = now,
+            updatedByRole = createdByRole.trim().ifBlank { "Operator Pusdalops-PB" },
+            isAutoNumber = isAutoNumber,
+            selesaiBy = if (normalizedStatus == EOfficeMailStatus.SELESAI) creatorDisplay else "",
+            selesaiByNip = if (normalizedStatus == EOfficeMailStatus.SELESAI) createdByNip.trim() else "",
+            selesaiByRole = if (normalizedStatus == EOfficeMailStatus.SELESAI) createdByRole.trim() else "",
+            selesaiAtMillis = if (normalizedStatus == EOfficeMailStatus.SELESAI) now else 0L,
+            tteDocId = cleanTteDocId,
+            tteVerifyUrl = tteVerifyUrl,
+            tteStatus = resolvedTteStatus,
+            tteTargetSignatory = pejabatNip.trim(),
+            tteTargetSignatoryName = pejabatNama.trim()
+        )
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            db.collection(EOfficeMailType.OUTGOING.collectionName)
+                .document(docId)
+                .set(record.toCreateFirestoreMap())
+                .await()
+
+            val updated = (listOf(record) + _outgoingMails.value.filterNot { it.id == docId })
+                .sortedByDescending { it.createdAtMillis }
+            _outgoingMails.value = updated
+            saveLocalCache(EOfficeMailType.OUTGOING, updated)
+            Result.success(record)
+        } catch (t: Throwable) {
+            Log.e(TAG, "createOutgoingMail failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal menyimpan Surat Keluar ke Firestore: ${t.localizedMessage}", t)
+            )
+        }
+    }
+
+    internal fun applyLocalTteUpdate(
+        mailId: String,
+        mailType: EOfficeMailType,
+        transform: (EOfficeMailRecord) -> EOfficeMailRecord
+    ) {
+        if (mailType == EOfficeMailType.OUTGOING) {
+            val updated = _outgoingMails.value.map { if (it.id == mailId) transform(it) else it }
+            _outgoingMails.value = updated
+            saveLocalCache(EOfficeMailType.OUTGOING, updated)
+        } else {
+            val updated = _incomingMails.value.map { if (it.id == mailId) transform(it) else it }
+            _incomingMails.value = updated
+            saveLocalCache(EOfficeMailType.INCOMING, updated)
+        }
+    }
+
+    suspend fun issueDisposition(
+        mail: EOfficeMailRecord,
+        recipient: EOfficeOfficerOption,
+        instruksi: String,
+        actorName: String,
+        actorNip: String,
+        actorRole: String
+    ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canIssueEOfficeDisposition(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak (RBAC): Hanya Manajer / Sekretaris / Kalak yang dapat memberikan Disposisi.")
+            )
+        }
+        val cleanInstruction = instruksi.trim()
+        if (cleanInstruction.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Instruksi disposisi wajib diisi.")
+            )
+        }
+        if (recipient.fullName.isBlank() || recipient.nip.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Pilih petugas penerima disposisi dari koleksi officers.")
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val actorDisplay = if (actorNip.isNotBlank()) {
+            "${actorName.trim()} (NIP. ${actorNip.trim()})"
+        } else {
+            actorName.trim().ifBlank { "Manajer / Sekretaris" }
+        }
+
+        val updatePayload = mapOf(
+            "status" to EOfficeMailStatus.DIDISPOSISI,
+            "disposisi_penerima_nama" to recipient.fullName.trim().take(150),
+            "disposisi_penerima_nip" to recipient.nip.trim().take(64),
+            "disposisi_penerima_role" to recipient.role.trim().take(80),
+            "disposisi_instruksi" to cleanInstruction.take(2000),
+            "disposisi_by" to actorDisplay.take(150),
+            "disposisi_by_nip" to actorNip.trim().take(64),
+            "disposisi_by_role" to actorRole.trim().take(80),
+            "disposisi_at" to now,
+            "updated_at" to now,
+            "updated_by_role" to actorRole.trim().take(80)
+        )
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            db.collection(EOfficeMailType.INCOMING.collectionName)
+                .document(mail.id)
+                .set(updatePayload, SetOptions.merge())
+                .await()
+
+            val updatedRecord = mail.copy(
+                status = EOfficeMailStatus.DIDISPOSISI,
+                disposisiPenerimaNama = recipient.fullName.trim(),
+                disposisiPenerimaNip = recipient.nip.trim(),
+                disposisiPenerimaRole = recipient.role.trim(),
+                disposisiInstruksi = cleanInstruction,
+                disposisiBy = actorDisplay,
+                disposisiByNip = actorNip.trim(),
+                disposisiByRole = actorRole.trim(),
+                disposisiAtMillis = now,
+                updatedAtMillis = now,
+                updatedByRole = actorRole.trim()
+            )
+            val newList = _incomingMails.value.map { if (it.id == mail.id) updatedRecord else it }
+            _incomingMails.value = newList
+            saveLocalCache(EOfficeMailType.INCOMING, newList)
+            evaluateDispositionAlerts(newList)
+
+            // Kirim notifikasi langsung ke perangkat penerima jika penerima sedang aktif di perangkat ini
+            val activeSessionNip = OfficerAuthManager(appContext).getOfficerBadgeId().trim()
+            if (activeSessionNip.equals(recipient.nip.trim(), ignoreCase = true) ||
+                recipient.nip.trim().equals(actorNip.trim(), ignoreCase = true)
+            ) {
+                EOfficeNotificationHelper.sendDispositionNotification(appContext, updatedRecord, recipient.nip)
+            }
+            Result.success(updatedRecord)
+        } catch (t: Throwable) {
+            Log.e(TAG, "issueDisposition failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal menyimpan Disposisi ke Firestore: ${t.localizedMessage}", t)
+            )
+        }
+    }
+
+    suspend fun markMailAsCompleted(
+        mail: EOfficeMailRecord,
+        completionNote: String,
+        actorName: String,
+        actorNip: String,
+        actorRole: String
+    ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!UserRole.canCompleteEOfficeMail(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda tidak memiliki izin menyelesaikan surat.")
+            )
+        }
+        val now = System.currentTimeMillis()
+        val actorDisplay = if (actorNip.isNotBlank()) {
+            "${actorName.trim()} (NIP. ${actorNip.trim()})"
+        } else {
+            actorName.trim().ifBlank { "Koord. Administrasi / Operator" }
+        }
+        val cleanNote = completionNote.trim().ifBlank { "Disposisi telah dilaksanakan dan ditindaklanjuti." }
+        val payload = mapOf(
+            "status" to EOfficeMailStatus.SELESAI,
+            "selesai_by" to actorDisplay.take(150),
+            "selesai_by_nip" to actorNip.trim().take(64),
+            "selesai_by_role" to actorRole.trim().ifBlank { "Koord. Administrasi" }.take(80),
+            "selesai_catatan" to cleanNote.take(1000),
+            "selesai_at" to now,
+            "updated_at" to now,
+            "updated_by_role" to actorRole.trim().ifBlank { "Koord. Administrasi" }.take(80)
+        )
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            db.collection(mail.mailType.collectionName)
+                .document(mail.id)
+                .set(payload, SetOptions.merge())
+                .await()
+
+            val updatedRecord = mail.copy(
+                status = EOfficeMailStatus.SELESAI,
+                selesaiBy = actorDisplay,
+                selesaiByNip = actorNip.trim(),
+                selesaiByRole = actorRole.trim(),
+                selesaiCatatan = cleanNote,
+                selesaiAtMillis = now,
+                updatedAtMillis = now,
+                updatedByRole = actorRole.trim()
+            )
+            if (mail.mailType == EOfficeMailType.INCOMING) {
+                val newList = _incomingMails.value.map { if (it.id == mail.id) updatedRecord else it }
+                _incomingMails.value = newList
+                saveLocalCache(EOfficeMailType.INCOMING, newList)
+                evaluateDispositionAlerts(newList)
+            } else {
+                val newList = _outgoingMails.value.map { if (it.id == mail.id) updatedRecord else it }
+                _outgoingMails.value = newList
+                saveLocalCache(EOfficeMailType.OUTGOING, newList)
+            }
+            Result.success(updatedRecord)
+        } catch (t: Throwable) {
+            Log.e(TAG, "markMailAsCompleted failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal memperbarui status Selesai di Firestore: ${t.localizedMessage}", t)
+            )
+        }
+    }
+
+    private fun evaluateDispositionAlerts(incomingList: List<EOfficeMailRecord>) {
+        val officerAuth = OfficerAuthManager(appContext)
+        val activeNip = officerAuth.getOfficerBadgeId().trim().replace(Regex("[\\s\\-]+"), "")
+        val activeName = officerAuth.getOfficerName().trim()
+
+        val mine = incomingList.filter { mail ->
+            mail.status == EOfficeMailStatus.DIDISPOSISI && (
+                (activeNip.isNotBlank() && mail.disposisiPenerimaNip.replace(Regex("[\\s\\-]+"), "").equals(activeNip, ignoreCase = true)) ||
+                    (activeName.isNotBlank() && mail.disposisiPenerimaNama.equals(activeName, ignoreCase = true))
+                )
+        }
+        _myPendingDispositions.value = mine
+
+        if (officerAuth.isOfficerLoggedIn() && activeNip.isNotBlank()) {
+            mine.forEach { mail ->
+                val ts = if (mail.disposisiAtMillis > 0L) mail.disposisiAtMillis else mail.updatedAtMillis
+                if (!EOfficeNotificationHelper.wasDispositionNotified(appContext, activeNip, mail.id, ts)) {
+                    EOfficeNotificationHelper.sendDispositionNotification(appContext, mail, activeNip)
+                }
+            }
+        }
+    }
+
+    private fun mergeOfficers(cloudProfiles: List<OfficerProfile>): List<EOfficeOfficerOption> {
+        val local = loadLocalOfficers()
+        val byNip = linkedMapOf<String, EOfficeOfficerOption>()
+        cloudProfiles.forEach { p ->
+            val cleanNip = p.nip.trim().replace(Regex("[\\s\\-]+"), "")
+            val key = cleanNip.lowercase(Locale.ROOT).ifBlank { p.fullName.trim().lowercase(Locale.ROOT) }
+            if (p.fullName.isNotBlank()) {
+                byNip[key] = EOfficeOfficerOption(
+                    id = p.id.ifBlank { cleanNip },
+                    nip = cleanNip.ifBlank { p.nip.trim() },
+                    fullName = p.fullName.trim(),
+                    role = p.role.trim(),
+                    unit = p.unit.trim()
+                )
+            }
+        }
+        local.forEach { opt ->
+            val key = opt.nip.lowercase(Locale.ROOT).ifBlank { opt.fullName.lowercase(Locale.ROOT) }
+            if (!byNip.containsKey(key)) {
+                byNip[key] = opt
+            }
+        }
+        return byNip.values.sortedBy { it.fullName }
+    }
+
+    private fun loadLocalOfficers(): List<EOfficeOfficerOption> {
+        val roster = try {
+            OfficerAuthManager(appContext).getOfficerRoster()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val byNip = linkedMapOf<String, EOfficeOfficerOption>()
+        roster.forEach { p ->
+            val cleanNip = p.nip.trim().replace(Regex("[\\s\\-]+"), "")
+            val key = cleanNip.lowercase(Locale.ROOT).ifBlank { p.fullName.trim().lowercase(Locale.ROOT) }
+            if (p.fullName.isNotBlank()) {
+                byNip[key] = EOfficeOfficerOption(
+                    id = p.id.ifBlank { cleanNip },
+                    nip = cleanNip.ifBlank { p.nip.trim() },
+                    fullName = p.fullName.trim(),
+                    role = p.role.trim(),
+                    unit = p.unit.trim()
+                )
+            }
+        }
+        OfficialAsnBpbdPersonnel.ALL_OFFICIAL_PERSONNEL.forEach { asn ->
+            val cleanNip = asn.nip.trim().replace(Regex("[\\s\\-]+"), "")
+            val key = cleanNip.lowercase(Locale.ROOT)
+            if (!byNip.containsKey(key)) {
+                byNip[key] = EOfficeOfficerOption(
+                    id = "asn_$cleanNip",
+                    nip = cleanNip,
+                    fullName = asn.name,
+                    role = asn.role,
+                    unit = asn.unit
+                )
+            }
+        }
+        return byNip.values.sortedBy { it.fullName }
+    }
+
+    private fun saveLocalCache(mailType: EOfficeMailType, records: List<EOfficeMailRecord>) {
+        try {
+            val arr = JSONArray()
+            records.take(300).forEach { record ->
+                arr.put(JSONObject(record.toLocalSerializationMap()))
+            }
+            val key = if (mailType == EOfficeMailType.INCOMING) KEY_CACHE_INCOMING else KEY_CACHE_OUTGOING
+            prefs.edit().putString(key, arr.toString()).apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "Cache save warning: ${e.message}")
+        }
+    }
+
+    private fun loadLocalCache(mailType: EOfficeMailType): List<EOfficeMailRecord> {
+        return try {
+            val key = if (mailType == EOfficeMailType.INCOMING) KEY_CACHE_INCOMING else KEY_CACHE_OUTGOING
+            val raw = prefs.getString(key, null) ?: return emptyList()
+            val arr = JSONArray(raw)
+            val result = mutableListOf<EOfficeMailRecord>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val map = linkedMapOf<String, Any?>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    map[k] = obj.opt(k)
+                }
+                val id = obj.optString("id", "cached_$i")
+                result.add(EOfficeMailRecord.fromMap(id, mailType, map))
+            }
+            result.sortedByDescending { it.createdAtMillis }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    companion object {
+        private const val TAG = "EOfficeRepository"
+        private const val PREFS_NAME = "bpbd_eoffice_cache_prefs"
+        private const val KEY_CACHE_INCOMING = "cache_incoming_mails_json"
+        private const val KEY_CACHE_OUTGOING = "cache_outgoing_mails_json"
+
+        @Volatile
+        private var INSTANCE: EOfficeRepository? = null
+
+        fun getInstance(context: Context): EOfficeRepository {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: EOfficeRepository(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+    }
+}

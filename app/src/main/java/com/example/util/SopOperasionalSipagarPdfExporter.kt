@@ -3,7 +3,6 @@ package com.example.util
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -18,7 +17,6 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -69,9 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.example.R
+import com.example.data.repository.DocumentSettingsRepository
+import com.example.training.SandboxTrainingManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -80,7 +77,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Generator & Pratinjau PDF Resmi Dokumen Standar Operasional Prosedur (SOP) Lengkap (Bab 1 - Bab 5):
+ * Generator & Pratinjau PDF Dokumen Standar Operasional Prosedur (SOP) Lengkap (Bab 1 - Bab 5)
+ * berformat polos tanpa kop resmi:
  * "DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) APLIKASI SIPAGAR KITA"
  * Pusdalops-PB BPBD Kabupaten Mukomuko.
  *
@@ -186,16 +184,16 @@ object SopOperasionalSipagarPdfExporter {
                     title = "SOP Penggunaan untuk Petugas TRC (Tim Reaksi Cepat)",
                     summary = "Tujuan: Memastikan petugas lapangan menindaklanjuti laporan dengan bukti pertanggungjawaban yang sah (Proof of Work).",
                     details = listOf(
-                        "A. Prosedur Penerimaan Tugas: (1) Login menggunakan NIP/Reg TRC dan PIN Pribadi (atau Biometrik). (2) Masuk ke Ruang Kerja / daftar Laporan Warga yang berstatus Diproses/Divalidasi. (3) Periksa detail laporan (Lokasi, Foto Warga, Deskripsi) lalu tekan tombol 'Rute Google Maps' untuk navigasi ke titik koordinat.",
-                        "B. Prosedur Pengambilan Bukti Penanganan (Proof of Work): (1) Sesampainya di lokasi kejadian, buka kartu laporan terkait di Ruang Kerja. (2) Tekan tombol 'Ambil Foto Bukti Penanganan'. (3) Kamera akan terbuka; potret kondisi penanganan lapangan. Sistem secara otomatis membubuhkan Watermark permanen berisi Koordinat GPS, Waktu Penanganan, dan Nama/NIP Petugas TRC. (4) Tekan tombol 'Upload' dan tunggu indikator loading hingga muncul pesan 'Berhasil'. (5) VALIDASI KERAS: Tombol 'Selesai' (untuk menutup laporan) TIDAK AKAN AKTIF jika petugas belum mengunggah foto bukti penanganan."
+                        "A. Prosedur Penerimaan Tugas & SPT Respon Cepat: (1) Login menggunakan NIP/Reg TRC dan PIN Pribadi (atau Biometrik). (2) Masuk ke Ruang Kerja / daftar Laporan Warga yang berstatus Diproses/Divalidasi. (3) Periksa detail laporan (Lokasi, Foto Warga, Deskripsi) lalu tekan 'Rute Google Maps' untuk navigasi, serta cetak 'SPT Tindak Lanjut Warga' langsung dari kartu laporan (otomatis mensinkronkan Nama & NIP ASN beserta Relawan ber-ID Relawan sesuai keahlian/lokasi Posko bila ditunjuk oleh Pejabat Tier 1/2).",
+                        "B. Prosedur Pengambilan Bukti Penanganan (Proof of Work) & Catatan Lapangan: (1) Sesampainya di lokasi kejadian, buka kartu laporan terkait di Ruang Kerja. (2) Tekan tombol 'Ambil Foto Bukti Penanganan' dan isi Catatan Tindak Lanjut Petugas di lapangan. (3) Sistem otomatis membubuhkan Watermark permanen berisi Koordinat GPS, Waktu Penanganan, dan Nama/NIP Petugas TRC. (4) Tekan 'Upload' hingga muncul konfirmasi 'Berhasil'. (5) Bukti Foto Proof of Work dan Catatan Petugas otomatis terekam ke Form Laporan Harian Pusdalops Halaman 2 (Bagian V) tanpa menekan/memperkecil foto GPS pelapor. (6) VALIDASI KERAS: Tombol 'Selesai' TIDAK AKAN AKTIF sebelum foto bukti penanganan terunggah."
                     )
                 ),
                 SopSubSection(
                     code = "2.3",
                     title = "SOP Penggunaan untuk Operator Pusdalops-PB",
-                    summary = "Tujuan: Memastikan petugas piket jaga dapat memverifikasi laporan warga dan menyusun data kaji cepat pascabencana (DALA) secara terpusat.",
+                    summary = "Tujuan: Memastikan petugas piket jaga dapat memverifikasi laporan warga, menyusun Laporan Harian Pusdalops, dan mendata kaji cepat pascabencana (DALA) secara terpusat.",
                     details = listOf(
-                        "A. Prosedur Validasi Laporan Warga & Cross-Check Wilayah: (1) Login menggunakan akun Operator Pusdalops. (2) Saat alarm laporan baru berbunyi, buka menu 'Ruang Kerja'. (3) Periksa foto ber-stempel GPS dan lakukan pemeriksaan silang (cross-check / pembuktian terbalik) kepada Kepala Desa, Lurah, atau Camat setempat. (4) Jika valid, ubah status menjadi 'Diproses' atau 'Divalidasi'; jika terbukti palsu/hoaks, tolak atau hapus laporan sesuai otoritas.",
+                        "A. Prosedur Validasi Laporan Warga, SPT Respon Cepat & Laporan Harian: (1) Login menggunakan akun Operator Pusdalops. (2) Saat alarm laporan baru berbunyi, buka menu 'Ruang Kerja'. (3) Periksa foto ber-stempel GPS dan lakukan cross-check kepada Kepala Desa, Lurah, atau Camat setempat. (4) Jika valid, ubah status menjadi 'Diproses'/'Divalidasi' dan siapkan SPT Tindak Lanjut Laporan Warga (penerbitan SPT oleh Pejabat Tier 1/2 dengan auto-sinkron Nama & NIP ASN serta Relawan terverifikasi sesuai keahlian). (5) Pada 'Form Harian', pastikan Foto Capture Satelit, Foto GPS Pelapor, serta kolom khusus Foto Proof of Work & Catatan Tindak Lanjut TRC di Halaman 2 (Bagian V) telah terverifikasi sebelum ekspor PDF.",
                         "B. Prosedur Pengisian Data DALA / JITUPASNA (Pasca-Bencana): (1) Buka menu 'Pasca Bencana / DALA'. (2) Pada tab 'Korban & Pengungsi', input jumlah korban (Meninggal, Luka, Hilang) dan pengungsi (tersinkronisasi otomatis dengan Posko). (3) Pada tab 'Kerusakan & Kerugian', input kerusakan rumah (RB/RS/RR) dan fasilitas umum. (4) Pada tab 'Kebutuhan Mendesak', input logistik darurat. (5) Tekan 'Simpan Draft' atau 'Ekspor PDF' (lengkap dengan Kop Resmi 2 Logo Pemkab & BPBD Mukomuko)."
                     )
                 ),
@@ -215,7 +213,7 @@ object SopOperasionalSipagarPdfExporter {
                     details = listOf(
                         "1. Kelola barang masuk dan keluar pada Modul Logistik dengan prinsip FEFO (First-Expired First-Out), di mana sistem otomatis memprioritaskan barang yang masa kedaluwarsanya paling dekat.",
                         "2. Pantau indikator Alarm Stok Kritis (< 10 unit) untuk pengajuan pengadaan darurat.",
-                        "3. Saat menyalurkan bantuan ke warga terdampak, petugas wajib menginput 16 Digit NIK Penerima dan mencetak Surat Jalan resmi."
+                        "3. Saat menyalurkan bantuan ke warga terdampak atau dropping ke Posko berdasarkan rekomendasi TRC, petugas wajib menginput 16 Digit NIK Penerima dan mencetak PDF SPT Petugas & Surat Jalan Distribusi Logistik. Sistem otomatis mensinkronkan Nama & NIP Otoritas Gudang, Pengantar TRC, Koordinator Posko penerima (pemisahan tugas tanpa label generik), serta Relawan pendamping ber-ID Relawan sesuai keahlian barang (kecuali relawan berstatus butuh bantuan), dan tetap dapat disesuaikan via tombol 'Sesuaikan' sebelum cetak."
                     )
                 ),
                 SopSubSection(
@@ -285,7 +283,7 @@ object SopOperasionalSipagarPdfExporter {
                     summary = "Gejala: Petugas tidak menerima pop-up pembaruan meskipun APK versi baru telah diunggah ke GitHub Releases.",
                     details = listOf(
                         "• Kemungkinan Penyebab: Format tag rilis di GitHub tidak sesuai, repositori berubah menjadi Private, atau angka versi di kode belum dinaikkan.",
-                        "• Langkah Penanganan Admin IT: (1) Pastikan rilis di GitHub (jazza16/tatun1974) menggunakan tag versi standar tanpa spasi (contoh: v1.1.1). (2) Pastikan repositori GitHub berstatus Public agar endpoint API Releases dapat diakses oleh aplikasi tanpa token rahasia. (3) Pastikan versionCode dan versionName di file app/build.gradle.kts telah dinaikkan sebelum mem-build APK rilis."
+                        "• Langkah Penanganan Admin IT: (1) Pastikan rilis di GitHub (jazza16/tatun1974) menggunakan tag versi standar tanpa spasi (contoh: v1.3.5). (2) Pastikan repositori GitHub berstatus Public agar endpoint API Releases dapat diakses oleh aplikasi tanpa token rahasia. (3) Pastikan versionCode dan versionName di file app/build.gradle.kts telah dinaikkan sebelum mem-build APK rilis."
                     )
                 ),
                 SopSubSection(
@@ -373,9 +371,9 @@ object SopOperasionalSipagarPdfExporter {
                     title = "Prosedur Rilis Versi Baru (Update OTA via GitHub Releases)",
                     summary = "Setiap kali ada perbaikan bug atau penambahan fitur baru, Admin IT wajib mengikuti urutan rilis resmi berikut:",
                     details = listOf(
-                        "1. Naikkan Versi di Kode: Buka file app/build.gradle.kts di Android Studio. Naikkan angka versionCode (wajib bertambah setiap rilis, misal dari 10 ke 11) dan versionName (misal dari '1.1.0' menjadi '1.1.1').",
+                        "1. Naikkan Versi di Kode: Buka file app/build.gradle.kts di Android Studio. Naikkan angka versionCode (wajib bertambah setiap rilis, misal dari 17 ke 18) dan versionName (misal dari '1.3.4' menjadi '1.3.5').",
                         "2. Build Signed APK: Lakukan build APK rilis menggunakan file Keystore (.jks) resmi BPBD.",
-                        "3. Publikasi di GitHub Releases: Buka repositori GitHub -> menu Releases -> Draft a new release -> buat Tag versi baru (contoh: v1.1.1) -> unggah file APK -> klik Publish Release.",
+                        "3. Publikasi di GitHub Releases: Buka repositori GitHub -> menu Releases -> Draft a new release -> buat Tag versi baru (contoh: v1.3.5) -> unggah file APK -> klik Publish Release.",
                         "4. Sosialisasi Pembaruan: Aplikasi di HP petugas akan mendeteksi rilis terbaru secara otomatis melalui OTA API dan menampilkan dialog pembaruan."
                     )
                 ),
@@ -415,7 +413,7 @@ object SopOperasionalSipagarPdfExporter {
     )
 
     /**
-     * Menghasilkan byte array PDF resmi (multi-halaman A4) dengan Kop Resmi 2 Logo (Pemkab Mukomuko & BPBD)
+     * Menghasilkan byte array PDF (multi-halaman A4) dengan header dokumen polos (tanpa Kop 2 Logo)
      * untuk Dokumen SOP Lengkap (Bab 1 - Bab 5).
      */
     fun generateSopPdfBytes(
@@ -431,51 +429,70 @@ object SopOperasionalSipagarPdfExporter {
         val marginBottom = 46f
         val contentWidth = pageWidth - (marginH * 2f)
 
+        val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
+        val resolvedOfficer = DocumentSettingsRepository.resolveOfficerIdentity(
+            context = context,
+            rawName = officerName,
+            rawNip = officerNip,
+            settings = settings
+        )
+        val displayOfficerName = resolvedOfficer.formattedName.ifBlank { officerName }.ifBlank { "-" }
+        val displayOfficerNip = resolvedOfficer.nip.ifBlank { officerNip }.ifBlank { "-" }
+        val isSandbox = SandboxTrainingManager.isSandboxModeActive()
+
         val chapters = buildOfficialSopChapters()
-        val timestampStr = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale("id", "ID")).format(Date())
+        val timestampStr = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
 
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = 11.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val subHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 58, 138)
-            textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
-            textSize = 8.8f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        }
-        val boldBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = 9.0f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(100, 116, 139)
-            textSize = 7.8f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-        }
-
-        val pemkabLogo = loadDrawableBitmap(context, R.drawable.ic_mukomuko_logo, 46, 46)
-        val bpbdLogo = loadDrawableBitmap(context, R.drawable.ic_bpbd_mukomuko_circle, 46, 46)
+        val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        )
+        val subHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 58, 138)
+                textSize = 9.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        )
+        val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                textSize = 8.8f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            }
+        )
+        val boldBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 9.0f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        )
+        val footerPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(100, 116, 139)
+                textSize = 7.8f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+            }
+        )
 
         var pageNumber = 1
         var currentPage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         var canvas = currentPage.canvas
-        var cursorY = drawOfficialFirstPageHeader(
+        if (isSandbox) {
+            ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, marginH)
+        }
+        var cursorY = drawPlainFirstPageHeader(
             canvas = canvas,
             pageWidth = pageWidth,
             marginH = marginH,
-            topY = marginTop,
-            pemkabLogo = pemkabLogo,
-            bpbdLogo = bpbdLogo,
+            topY = if (isSandbox) 44f else marginTop,
             timestampStr = timestampStr,
-            officerName = officerName,
-            officerNip = officerNip
+            officerName = displayOfficerName,
+            officerNip = displayOfficerNip
         )
 
         fun ensureSpace(requiredHeight: Float) {
@@ -485,7 +502,10 @@ object SopOperasionalSipagarPdfExporter {
                 pageNumber++
                 currentPage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
                 canvas = currentPage.canvas
-                cursorY = marginTop + 10f
+                if (isSandbox) {
+                    ReportExporter.drawSandboxTrainingWatermark(canvas, pageWidth, pageHeight, marginH)
+                }
+                cursorY = if (isSandbox) 44f else marginTop + 10f
             }
         }
 
@@ -498,16 +518,22 @@ object SopOperasionalSipagarPdfExporter {
             }
             canvas.drawRoundRect(bannerRect, 5f, 5f, bannerPaint)
 
-            val chapterBannerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 9.8f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            canvas.drawText(
-                "${chapter.chapterNumber}: ${chapter.chapterTitle}",
-                marginH + 10f,
-                cursorY + 15.5f,
-                chapterBannerTextPaint
+            val chapterBannerTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textSize = 9.8f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                }
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "${chapter.chapterNumber}: ${chapter.chapterTitle}",
+                x = marginH + 10f,
+                y = cursorY + 15.5f,
+                maxWidth = contentWidth - 20f,
+                basePaint = chapterBannerTextPaint,
+                initialFontSize = 9.8f,
+                minFontSize = 7.0f
             )
             cursorY += 30f
 
@@ -554,8 +580,17 @@ object SopOperasionalSipagarPdfExporter {
             cursorY += 6f
         }
 
-        // Lembar Pengesahan Resmi di akhir dokumen
-        ensureSpace(95f)
+        // Lembar Pengesahan di akhir dokumen (dibungkus StaticLayout & auto-shrink agar tidak pernah terpotong tepi halaman)
+        val signHeader = "PENGESAHAN DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) SIPAGAR KITA"
+        val signSub = "Ditetapkan di: Kota Mukomuko • Tanggal Cetak: $timestampStr • Dicetak oleh Sesi Admin: $displayOfficerName (NIP: $displayOfficerNip)"
+        val signSubLayout = buildStaticLayout(
+            text = signSub,
+            paint = bodyPaint,
+            width = contentWidth.toInt()
+        )
+        val signBlockTotalHeight = 8f + 14f + 14f + signSubLayout.height + 10f + 54f
+        ensureSpace(signBlockTotalHeight)
+
         cursorY += 8f
         val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(203, 213, 225)
@@ -564,13 +599,23 @@ object SopOperasionalSipagarPdfExporter {
         canvas.drawLine(marginH, cursorY, pageWidth - marginH, cursorY, dividerPaint)
         cursorY += 14f
 
-        val signHeader = "PENGESAHAN DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) SIPAGAR KITA"
-        canvas.drawText(signHeader, marginH, cursorY, titlePaint)
-        cursorY += 14f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = signHeader,
+            x = marginH,
+            y = cursorY,
+            maxWidth = contentWidth,
+            basePaint = titlePaint,
+            initialFontSize = 11.0f,
+            minFontSize = 7.6f
+        )
+        cursorY += 6f
 
-        val signSub = "Ditetapkan di: Kota Mukomuko • Tanggal Cetak: $timestampStr • Dicetak oleh Sesi Admin: $officerName (NIP: $officerNip)"
-        canvas.drawText(signSub, marginH, cursorY, bodyPaint)
-        cursorY += 18f
+        canvas.save()
+        canvas.translate(marginH, cursorY)
+        signSubLayout.draw(canvas)
+        canvas.restore()
+        cursorY += signSubLayout.height + 10f
 
         val boxLeft = RectF(marginH, cursorY, marginH + (contentWidth * 0.48f), cursorY + 52f)
         val boxRight = RectF(marginH + (contentWidth * 0.52f), cursorY, pageWidth - marginH, cursorY + 52f)
@@ -582,13 +627,15 @@ object SopOperasionalSipagarPdfExporter {
         canvas.drawRoundRect(boxLeft, 4f, 4f, boxBorder)
         canvas.drawRoundRect(boxRight, 4f, 4f, boxBorder)
 
-        canvas.drawText("Disusun & Diverifikasi Oleh:", boxLeft.left + 8f, boxLeft.top + 14f, boldBodyPaint)
-        canvas.drawText("Lead Software Engineer & Admin Sistem TI", boxLeft.left + 8f, boxLeft.top + 27f, bodyPaint)
-        canvas.drawText("Pusdalops-PB BPBD Kab. Mukomuko", boxLeft.left + 8f, boxLeft.top + 40f, bodyPaint)
+        val leftInnerMaxW = (boxLeft.width() - 16f).coerceAtLeast(80f)
+        val rightInnerMaxW = (boxRight.width() - 16f).coerceAtLeast(80f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disusun & Diverifikasi Oleh:", boxLeft.left + 8f, boxLeft.top + 14f, leftInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Lead Software Engineer & Admin Sistem TI", boxLeft.left + 8f, boxLeft.top + 27f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pusdalops-PB BPBD Kab. Mukomuko", boxLeft.left + 8f, boxLeft.top + 40f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
 
-        canvas.drawText("Disahkan Oleh:", boxRight.left + 8f, boxRight.top + 14f, boldBodyPaint)
-        canvas.drawText("Kepala Pelaksana / Manajer Pusdalops-PB", boxRight.left + 8f, boxRight.top + 27f, bodyPaint)
-        canvas.drawText("BPBD Kabupaten Mukomuko", boxRight.left + 8f, boxRight.top + 40f, bodyPaint)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disahkan Oleh:", boxRight.left + 8f, boxRight.top + 14f, rightInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Kepala Pelaksana / Manajer Pusdalops-PB", boxRight.left + 8f, boxRight.top + 27f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "BPBD Kabupaten Mukomuko", boxRight.left + 8f, boxRight.top + 40f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
 
         drawPageFooter(canvas, pageWidth, pageHeight, marginH, pageNumber, footerPaint)
         pdfDocument.finishPage(currentPage)
@@ -599,86 +646,105 @@ object SopOperasionalSipagarPdfExporter {
         return out.toByteArray()
     }
 
-    private fun drawOfficialFirstPageHeader(
+    private fun drawPlainFirstPageHeader(
         canvas: Canvas,
         pageWidth: Int,
         marginH: Float,
         topY: Float,
-        pemkabLogo: Bitmap?,
-        bpbdLogo: Bitmap?,
         timestampStr: String,
         officerName: String,
         officerNip: String
     ): Float {
-        var y = topY
-        pemkabLogo?.let {
-            canvas.drawBitmap(it, marginH, y, null)
-        }
-        bpbdLogo?.let {
-            canvas.drawBitmap(it, pageWidth - marginH - it.width, y, null)
-        }
-
+        var y = topY + 6f
         val centerX = pageWidth / 2f
-        val kopPaint1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = 11f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        val kopPaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(180, 83, 9)
-            textSize = 12.2f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        val kopPaint3 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
-            textSize = 8.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            textAlign = Paint.Align.CENTER
-        }
+        val contentWidth = pageWidth - (marginH * 2f)
 
-        canvas.drawText("PEMERINTAH KABUPATEN MUKOMUKO", centerX, y + 12f, kopPaint1)
-        canvas.drawText("BADAN PENANGGULANGAN BENCANA DAERAH (BPBD)", centerX, y + 26f, kopPaint2)
-        canvas.drawText("PUSAT PENGENDALIAN OPERASI PENANGGULANGAN BENCANA (PUSDALOPS-PB)", centerX, y + 38f, kopPaint1)
-        canvas.drawText("Jl. Imam Bonjol Komplek Perkantoran Pemda Mukomuko • Call Center Darurat 117 / 112 (NTPD)", centerX, y + 49f, kopPaint3)
+        val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val docSubtitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(21, 128, 61)
+                textSize = 8.6f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(51, 65, 85)
+                textSize = 8.2f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            }
+        )
 
-        y += 56f
-        val thickLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            strokeWidth = 2.0f
-        }
-        val thinLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(180, 83, 9)
-            strokeWidth = 0.8f
-        }
-        canvas.drawLine(marginH, y, pageWidth - marginH, y, thickLine)
-        canvas.drawLine(marginH, y + 3f, pageWidth - marginH, y + 3f, thinLine)
-
-        y += 16f
-        val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = 11.2f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        val docMetaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
-            textSize = 8.4f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(DOCUMENT_TITLE, centerX, y, docTitlePaint)
-        y += 12f
-        canvas.drawText(DOCUMENT_SUBTITLE, centerX, y, docMetaPaint)
-        y += 11f
-        canvas.drawText(
-            "Nomor Dokumen: $DOCUMENT_NUMBER • Sesi Admin: $officerName ($officerNip) • $timestampStr",
-            centerX,
-            y,
-            kopPaint3
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = DOCUMENT_TITLE,
+            x = centerX,
+            y = y,
+            maxWidth = contentWidth,
+            basePaint = docTitlePaint,
+            initialFontSize = 11.5f,
+            minFontSize = 7.8f
+        )
+        y += 13f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = DOCUMENT_SUBTITLE,
+            x = centerX,
+            y = y,
+            maxWidth = contentWidth,
+            basePaint = docSubtitlePaint,
+            initialFontSize = 8.6f,
+            minFontSize = 6.5f
         )
         y += 12f
+
+        val metaRect = RectF(marginH, y, pageWidth - marginH, y + 34f)
+        canvas.drawRoundRect(
+            metaRect,
+            5f,
+            5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(241, 245, 249) }
+        )
+        canvas.drawRoundRect(
+            metaRect,
+            5f,
+            5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            }
+        )
+        val metaInnerMaxW = (contentWidth - 20f).coerceAtLeast(160f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Nomor Dokumen : $DOCUMENT_NUMBER • Waktu Cetak : $timestampStr",
+            x = marginH + 10f,
+            y = y + 13.5f,
+            maxWidth = metaInnerMaxW,
+            basePaint = metaTextPaint,
+            initialFontSize = 8.2f,
+            minFontSize = 6.2f
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Pejabat / Sesi Admin : $officerName (NIP: $officerNip) • Pusdalops-PB BPBD Kab. Mukomuko",
+            x = marginH + 10f,
+            y = y + 26.5f,
+            maxWidth = metaInnerMaxW,
+            basePaint = metaTextPaint,
+            initialFontSize = 8.2f,
+            minFontSize = 6.2f
+        )
+        y += 44f
         return y
     }
 
@@ -696,16 +762,25 @@ object SopOperasionalSipagarPdfExporter {
         }
         val footerY = pageHeight - 24f
         canvas.drawLine(marginH, footerY - 10f, pageWidth - marginH, footerY - 10f, linePaint)
-        canvas.drawText(
-            "Dokumen Resmi SOP SIPAGAR KITA ($DOCUMENT_NUMBER) — Pusdalops-PB BPBD Kabupaten Mukomuko",
-            marginH,
-            footerY,
-            footerPaint
+        val rightLabel = "Halaman $pageNumber"
+        val rightPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(footerPaint).apply {
+                textAlign = Paint.Align.RIGHT
+            }
         )
-        val rightPaint = Paint(footerPaint).apply {
-            textAlign = Paint.Align.RIGHT
-        }
-        canvas.drawText("Halaman $pageNumber", pageWidth - marginH, footerY, rightPaint)
+        val rightWidth = rightPaint.measureText(PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rightLabel))
+        val leftMaxW = (pageWidth - (marginH * 2f) - rightWidth - 14f).coerceAtLeast(120f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Dokumen SOP SIPAGAR KITA ($DOCUMENT_NUMBER) — Pusdalops-PB BPBD Kabupaten Mukomuko",
+            x = marginH,
+            y = footerY,
+            maxWidth = leftMaxW,
+            basePaint = footerPaint,
+            initialFontSize = 7.8f,
+            minFontSize = 5.8f
+        )
+        PdfTextAutoShrinkHelper.drawPdfText(canvas, rightLabel, pageWidth - marginH, footerY, rightPaint)
     }
 
     private fun buildStaticLayout(
@@ -714,30 +789,14 @@ object SopOperasionalSipagarPdfExporter {
         width: Int
     ): StaticLayout {
         val safeWidth = width.coerceAtLeast(120)
+        val pdfText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+        val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
         return StaticLayout.Builder
-            .obtain(text, 0, text.length, paint, safeWidth)
+            .obtain(pdfText, 0, pdfText.length, configuredPaint, safeWidth)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(1.5f, 1.0f)
             .setIncludePad(false)
             .build()
-    }
-
-    private fun loadDrawableBitmap(
-        context: Context,
-        @DrawableRes resId: Int,
-        targetW: Int,
-        targetH: Int
-    ): Bitmap? {
-        return try {
-            val drawable = ContextCompat.getDrawable(context, resId) ?: return null
-            val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            drawable.setBounds(0, 0, targetW, targetH)
-            drawable.draw(c)
-            bmp
-        } catch (_: Exception) {
-            null
-        }
     }
 
     /**
@@ -894,13 +953,13 @@ object SopOperasionalSipagarPdfExporter {
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "DOKUMEN SOP RESMI SIPAGAR KITA (BAB 1–5)",
+                                    text = "DOKUMEN SOP SIPAGAR KITA (BAB 1–5)",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = ComposeColor.White
                                 )
                                 Text(
-                                    text = "$DOCUMENT_NUMBER • Khusus Sesi Login Administrator",
+                                    text = "$DOCUMENT_NUMBER • Khusus Administrator (Polos Tanpa Kop Resmi)",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ComposeColor(0xFFFBBF24)
@@ -1101,7 +1160,7 @@ object SopOperasionalSipagarPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF Resmi (Kop 2 Logo)",
+                                text = "Unduh PDF Dokumen SOP",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,

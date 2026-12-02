@@ -418,6 +418,143 @@
         "sectionLogisticsOfficer", "sectionAdminOfficer",
         "updatedByName", "updatedByRole", "updatedAt"
       ]
+    },
+    "IncomingMail": {
+      "title": "IncomingMail",
+      "description": "Digital archive of incoming official mail (Surat Masuk) & leader dispositions in Kesekretariatan (E-Office)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nomor_surat": { "type": "string", "description": "Nomor surat masuk resmi" },
+        "tanggal": { "type": "string", "description": "Tanggal surat (YYYY-MM-DD)" },
+        "pengirim_tujuan": { "type": "string", "description": "Asal instansi / pengirim surat masuk" },
+        "perihal": { "type": "string", "description": "Perihal atau ringkasan isi surat" },
+        "file_url": { "type": "string", "description": "Firebase Storage HTTPS URL untuk file scan PDF atau foto surat" },
+        "file_name": { "type": "string" },
+        "file_mime_type": { "type": "string" },
+        "status": { "type": "string", "enum": ["Baru", "Didisposisi", "Selesai"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" },
+        "created_by_nip": { "type": "string" },
+        "created_by_role": { "type": "string" },
+        "updated_at": { "type": "integer" },
+        "updated_by_role": { "type": "string" },
+        "disposisi_penerima_nama": { "type": "string" },
+        "disposisi_penerima_nip": { "type": "string" },
+        "disposisi_penerima_role": { "type": "string" },
+        "disposisi_instruksi": { "type": "string" },
+        "disposisi_by": { "type": "string" },
+        "disposisi_by_nip": { "type": "string" },
+        "disposisi_by_role": { "type": "string" },
+        "disposisi_at": { "type": "integer" },
+        "selesai_by": { "type": "string" },
+        "selesai_by_nip": { "type": "string" },
+        "selesai_by_role": { "type": "string" },
+        "selesai_catatan": { "type": "string" },
+        "selesai_at": { "type": "integer" }
+      },
+      "required": [
+        "id", "nomor_surat", "tanggal", "pengirim_tujuan", "perihal",
+        "file_url", "status", "created_at", "created_by", "created_by_role"
+      ]
+    },
+    "OutgoingMail": {
+      "title": "OutgoingMail",
+      "description": "Digital archive of outgoing official signed mail (Surat Keluar) in Kesekretariatan (E-Office)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nomor_surat": { "type": "string", "description": "Nomor surat keluar (otomatis atau manual)" },
+        "tanggal": { "type": "string", "description": "Tanggal surat (YYYY-MM-DD)" },
+        "pengirim_tujuan": { "type": "string", "description": "Instansi / pihak tujuan surat keluar" },
+        "perihal": { "type": "string", "description": "Perihal surat keluar" },
+        "file_url": { "type": "string", "description": "Firebase Storage HTTPS URL untuk file scan surat tertandatangani" },
+        "file_name": { "type": "string" },
+        "file_mime_type": { "type": "string" },
+        "is_auto_number": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Baru", "Selesai"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" },
+        "created_by_nip": { "type": "string" },
+        "created_by_role": { "type": "string" },
+        "updated_at": { "type": "integer" },
+        "updated_by_role": { "type": "string" },
+        "selesai_by": { "type": "string" },
+        "selesai_by_nip": { "type": "string" },
+        "selesai_by_role": { "type": "string" },
+        "selesai_catatan": { "type": "string" },
+        "selesai_at": { "type": "integer" },
+        "tte_doc_id": { "type": "string", "description": "UUID Tanda Tangan Elektronik (TTE) QR Code pada digital_signatures" },
+        "tte_verify_url": { "type": "string", "description": "Tautan verifikasi QR TTE (https://sipagar-kita.web.app/verify/[doc_id])" },
+        "tte_status": { "type": "string", "enum": ["NONE", "PENDING", "APPROVED", "REJECTED"] },
+        "tte_request_id": { "type": "string" },
+        "tte_target_signatory": { "type": "string" },
+        "tte_target_signatory_name": { "type": "string" },
+        "tte_rejection_reason": { "type": "string" }
+      },
+      "required": [
+        "id", "nomor_surat", "tanggal", "pengirim_tujuan", "perihal",
+        "file_url", "status", "created_at", "created_by", "created_by_role"
+      ]
+    },
+    "DigitalSignature": {
+      "title": "DigitalSignature",
+      "description": "Electronic signature (TTE) verification record linked to QR codes embedded in official Surat Keluar & Surat Tugas PDFs",
+      "type": "object",
+      "properties": {
+        "doc_id": { "type": "string", "description": "UUID unik dokumen tertanda tangan" },
+        "nama_pejabat": { "type": "string", "description": "Nama pejabat penanda tangan" },
+        "jabatan": { "type": "string", "description": "Jabatan resmi penanda tangan" },
+        "tanggal_ttd": { "type": "string", "description": "Waktu/tanggal penandatanganan dokumen (WIB)" },
+        "status": { "type": "string", "enum": ["VALID", "REVOKED"] },
+        "nip_pejabat": { "type": "string" },
+        "nomor_surat": { "type": "string" },
+        "jenis_dokumen": { "type": "string", "description": "Surat Keluar atau Surat Tugas" },
+        "perihal": { "type": "string" },
+        "mail_id": { "type": "string" },
+        "verify_url": { "type": "string" },
+        "created_by": { "type": "string" },
+        "created_by_role": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["doc_id", "nama_pejabat", "jabatan", "tanggal_ttd", "status", "created_at"]
+    },
+    "SignatureRequest": {
+      "title": "SignatureRequest",
+      "description": "Approval workflow request for Electronic Signature (TTE) QR Code requiring ASN/Pejabat 2FA authorization before QR stamping",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "doc_id": { "type": "string", "description": "UUID dokumen untuk verifikasi TTE QR" },
+        "doc_title": { "type": "string" },
+        "pdf_url": { "type": "string" },
+        "requested_by": { "type": "string", "description": "NIP Operator pengaju" },
+        "target_signatory": { "type": "string", "description": "NIP Pejabat ASN penandatangan" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "timestamp": { "type": "integer" },
+        "mail_id": { "type": "string" },
+        "mail_type": { "type": "string" },
+        "nomor_surat": { "type": "string" },
+        "perihal": { "type": "string" },
+        "pengirim_tujuan": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "requested_by_name": { "type": "string" },
+        "requested_by_role": { "type": "string" },
+        "target_signatory_name": { "type": "string" },
+        "target_signatory_jabatan": { "type": "string" },
+        "target_signatory_role": { "type": "string" },
+        "signed_pdf_url": { "type": "string" },
+        "verify_url": { "type": "string" },
+        "rejection_reason": { "type": "string" },
+        "auth_factor": { "type": "string", "enum": ["", "BIOMETRIC", "PIN"] },
+        "approved_at": { "type": "integer" },
+        "rejected_at": { "type": "integer" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "doc_id", "doc_title", "pdf_url", "requested_by", "target_signatory",
+        "status", "timestamp", "requested_by_role", "target_signatory_role", "created_at"
+      ]
     }
   },
   "firestore": {
@@ -484,6 +621,22 @@
     "/incident_commands/{commandId}": {
       "schema": "IncidentCommand",
       "description": "Incident Command System (ICS) command structure, dynamic IC & SK appointment, section officers, status board, and IC instruction timeline"
+    },
+    "/incoming_mails/{mailId}": {
+      "schema": "IncomingMail",
+      "description": "Kesekretariatan (E-Office) incoming letters archive, disposition assignments, and completion tracking"
+    },
+    "/outgoing_mails/{mailId}": {
+      "schema": "OutgoingMail",
+      "description": "Kesekretariatan (E-Office) signed outgoing letters archive"
+    },
+    "/digital_signatures/{docId}": {
+      "schema": "DigitalSignature",
+      "description": "Electronic Signature (TTE) verification ledger for QR-signed Surat Keluar & Surat Tugas PDFs"
+    },
+    "/signature_requests/{requestId}": {
+      "schema": "SignatureRequest",
+      "description": "TTE QR approval workflow requests routed to target ASN signatories for 2FA-verified signing"
     }
   }
 }

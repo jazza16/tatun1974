@@ -1,7 +1,11 @@
 package com.example.util
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.AssetManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.util.DisplayMetrics
 import androidx.compose.runtime.Composable
@@ -31,6 +35,22 @@ object DisplayScaleLockHelper {
     }
 
     /**
+     * Mengurai [Activity] induk dari rantai [ContextWrapper] (mis. ContextThemeWrapper dari
+     * Compose Dialog, Fragment, atau BottomSheet) agar API yang wajib memakai Activity
+     * seperti `PrintManager`, `WindowInsets`, atau `BiometricPrompt` tetap bekerja normal.
+     */
+    tailrec fun findActivity(context: Context?): Activity? = when (context) {
+        is Activity -> context
+        is ContextWrapper -> findActivity(context.baseContext)
+        else -> null
+    }
+
+    private fun safeDisplayMetrics(context: Context): DisplayMetrics {
+        return runCatching { context.resources.displayMetrics }.getOrNull()
+            ?: Resources.getSystem().displayMetrics
+    }
+
+    /**
      * Menghitung `densityDpi` standar perangkat yang aman agar tampilan tidak membesar/menyempit
      * akibat pengaturan "Ukuran Tampilan / Screen Zoom" sistem.
      */
@@ -46,7 +66,7 @@ object DisplayScaleLockHelper {
             return fallbackDpi
         }
 
-        val metrics = context.resources.displayMetrics
+        val metrics = safeDisplayMetrics(context)
         val minSidePx = minOf(metrics.widthPixels, metrics.heightPixels)
         if (minSidePx <= 0) {
             return stableDpi
@@ -72,7 +92,7 @@ object DisplayScaleLockHelper {
             val standardDpi = resolveStandardDensityDpi(context, config)
             if (standardDpi in 120..640) {
                 config.densityDpi = standardDpi
-                val metrics = context.resources.displayMetrics
+                val metrics = safeDisplayMetrics(context)
                 val standardDensity = standardDpi / 160f
                 if (metrics.widthPixels > 0 && metrics.heightPixels > 0 && standardDensity > 0f) {
                     val widthDp = (metrics.widthPixels / standardDensity).toInt()
@@ -90,12 +110,31 @@ object DisplayScaleLockHelper {
     /**
      * Membungkus `base` [Context] di dalam `Activity.attachBaseContext(...)` dengan konfigurasi
      * huruf dan ukuran tampilan Standar yang terkunci.
+     *
+     * Penting: Tidak mengembalikan objek `createConfigurationContext(...)` mentah sebagai `mBase`
+     * Activity karena `ContextImpl` baru mengubah `mOuterContext` menjadi non-Activity sehingga
+     * `PrintManager.print(...)` gagal dengan `"Can print only from an activity"`.
+     * Pembungkus [ContextWrapper] ini mengarahkan `resources`/`assets`/`createConfigurationContext`
+     * ke konfigurasi terkunci sambil tetap meneruskan `getSystemService` ke `base` asli Activity.
      */
     fun wrapContext(base: Context): Context {
         return try {
             val config = Configuration(base.resources.configuration)
             applyStandardScale(base, config)
-            base.createConfigurationContext(config)
+            val configContext = base.createConfigurationContext(config)
+            object : ContextWrapper(base) {
+                override fun getResources(): Resources = configContext.resources
+
+                override fun getAssets(): AssetManager = configContext.assets
+
+                override fun createConfigurationContext(overrideConfiguration: Configuration): Context {
+                    return configContext.createConfigurationContext(overrideConfiguration)
+                }
+
+                override fun getSystemService(name: String): Any? {
+                    return base.getSystemService(name)
+                }
+            }
         } catch (_: Throwable) {
             base
         }

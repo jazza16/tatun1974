@@ -112,11 +112,7 @@ fun MukomukoDisasterWallpaperDialog(
 
     val composeNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val activityNavBottom = remember(context, density) {
-        var c: Context? = context
-        while (c is android.content.ContextWrapper && c !is android.app.Activity) {
-            c = c.baseContext
-        }
-        val act = c as? android.app.Activity
+        val act = com.example.util.DisplayScaleLockHelper.findActivity(context)
         val bottomPx = act?.window?.decorView?.let {
             androidx.core.view.ViewCompat.getRootWindowInsets(it)
                 ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom

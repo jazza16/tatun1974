@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
@@ -57,14 +59,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import com.example.data.local.AppDatabase
 import com.example.data.local.CitizenDisasterReportEntity
+import com.example.data.repository.TrcAppointedVolunteer
 import com.example.data.repository.TrcAsnMember
 import com.example.data.repository.TrcAssignmentOrder
 import com.example.data.repository.TrcRapidAssessmentState
 import com.example.data.repository.TrcStandards
+import com.example.data.repository.VolunteerRepository
 import com.example.security.UserRole
+import com.example.util.PersonnelAutoSyncResolver
 import com.example.util.TrcAssignmentPdfGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,6 +80,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 private val TrcCardBg = Color(0xFF1E293B)
 private val TrcSurfaceDark = Color(0xFF0F172A)
@@ -106,6 +115,7 @@ fun TrcPersonnelAssignmentTab(
     }
     val userTier = remember(officerRole) { UserRole.fromRoleString(officerRole) }
     val canGenerateSpt = remember(officerRole) { UserRole.canGenerateTrcAssignmentOrder(officerRole) }
+    var verifyOrderDocId by remember { mutableStateOf<String?>(null) }
 
     val todayFormatted = remember {
         SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID")).apply {
@@ -113,17 +123,18 @@ fun TrcPersonnelAssignmentTab(
         }.format(Date())
     }
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var authorityFilter by rememberSaveable { mutableStateOf("SEMUA") }
-    var selectedNips by remember {
-        mutableStateOf(
-            // Pre-pilih 4 personil inti siaga (Komandan/Manajer + Operator + 2 Staf TRC) agar siap pakai
-            allAsnRoster.filter {
-                it.authorityGroup == "Pimpinan" || it.authorityGroup == "Kaji Cepat" || it.authorityGroup == "TRC Lapangan"
-            }.take(4).map { it.nip }.toSet()
-        )
+    val volunteerRepo = remember(context) { VolunteerRepository.getInstance(context) }
+    val allVolunteers by volunteerRepo.allVolunteers.collectAsState(
+        initial = PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
+    )
+    LaunchedEffect(allVolunteers) {
+        if (allVolunteers.isNotEmpty()) {
+            PersonnelAutoSyncResolver.updateCachedVolunteers(allVolunteers)
+        }
     }
 
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var authorityFilter by rememberSaveable { mutableStateOf("SEMUA") }
     var selectedSptType by rememberSaveable { mutableStateOf(TrcStandards.SPT_TYPE_TRC) }
     var citizenReports by remember { mutableStateOf<List<CitizenDisasterReportEntity>>(emptyList()) }
     var selectedCitizenReportId by rememberSaveable { mutableStateOf("") }
@@ -145,6 +156,91 @@ fun TrcPersonnelAssignmentTab(
 
     val activeCitizenReport = remember(citizenReports, selectedCitizenReportId) {
         citizenReports.firstOrNull { it.id == selectedCitizenReportId } ?: citizenReports.firstOrNull()
+    }
+
+    val initialRecommendation = remember(
+        selectedSptType,
+        assessment,
+        activeCitizenReport,
+        allAsnRoster,
+        allVolunteers
+    ) {
+        val isCitizen = selectedSptType == TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+        val targetDisaster = if (isCitizen && activeCitizenReport != null) activeCitizenReport.disasterType else assessment.disasterType
+        val targetDistrict = if (isCitizen && activeCitizenReport != null) activeCitizenReport.district else assessment.district
+        val extraNotes = if (isCitizen && activeCitizenReport != null) activeCitizenReport.additionalNotes else assessment.fieldFindingsNarrative
+        PersonnelAutoSyncResolver.recommendSptDeployment(
+            assignmentType = selectedSptType,
+            disasterType = targetDisaster,
+            district = targetDistrict,
+            notes = extraNotes,
+            urgentNeeds = if (isCitizen) emptyList() else assessment.urgentNeeds,
+            allAsnRoster = allAsnRoster,
+            volunteers = allVolunteers
+        )
+    }
+
+    var selectedNips by remember {
+        mutableStateOf(
+            initialRecommendation.assignedPersonnel.map { it.nip }.toSet()
+        )
+    }
+    var selectedVolunteerIds by remember {
+        mutableStateOf(
+            initialRecommendation.assignedVolunteers.map { it.volunteerId }.toSet()
+        )
+    }
+    var hasManualVolunteerEdit by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedSptType, selectedCitizenReportId, allVolunteers) {
+        if (!hasManualVolunteerEdit) {
+            selectedVolunteerIds = initialRecommendation.assignedVolunteers.map { it.volunteerId }.toSet()
+        }
+    }
+
+    fun applyAutoSyncSelection() {
+        hasManualVolunteerEdit = false
+        selectedNips = initialRecommendation.assignedPersonnel.map { it.nip }.toSet()
+        selectedVolunteerIds = initialRecommendation.assignedVolunteers.map { it.volunteerId }.toSet()
+    }
+
+    val rankedVolunteers = remember(
+        allVolunteers,
+        selectedSptType,
+        assessment,
+        activeCitizenReport,
+        initialRecommendation.requiredSkills
+    ) {
+        val isCitizen = selectedSptType == TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+        val targetDistrict = if (isCitizen && activeCitizenReport != null) activeCitizenReport.district else assessment.district
+        val targetPosko = if (isCitizen) "" else assessment.activatedPoskoName
+        PersonnelAutoSyncResolver.rankVolunteersForDeployment(
+            volunteers = allVolunteers,
+            targetDistrict = targetDistrict,
+            targetPoskoName = targetPosko,
+            requiredSkills = initialRecommendation.requiredSkills
+        )
+    }
+
+    val selectedAppointedVolunteers = remember(rankedVolunteers, selectedVolunteerIds, initialRecommendation) {
+        val recById = initialRecommendation.assignedVolunteers.associateBy { it.volunteerId }
+        rankedVolunteers
+            .filter { it.volunteer.id in selectedVolunteerIds }
+            .map { assess ->
+                recById[assess.volunteer.id] ?: TrcAppointedVolunteer(
+                    volunteerId = assess.volunteer.id,
+                    fullName = assess.volunteer.fullName,
+                    organization = assess.volunteer.organization,
+                    skills = assess.volunteer.skillsList(),
+                    assignedPosko = assess.volunteer.effectivePoskoName(),
+                    district = assess.volunteer.effectivePoskoDistrict(),
+                    assignmentRole = "Relawan Pendamping Lapangan",
+                    appointmentReason = assess.reasons.joinToString(" • ").ifBlank {
+                        "Ditunjuk petugas sesuai kebutuhan lapangan"
+                    },
+                    checkedInAtPosko = assess.volunteer.isCurrentlyCheckedInAtPosko()
+                )
+            }
     }
 
     fun defaultMissionForType(
@@ -602,15 +698,20 @@ fun TrcPersonnelAssignmentTab(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        val volBadgeCount = if (selectedAppointedVolunteers.isNotEmpty()) {
+                            " + ${selectedAppointedVolunteers.size} Relawan"
+                        } else {
+                            ""
+                        }
                         val unifiedButtonLabel = when (selectedSptType) {
                             TrcStandards.SPT_TYPE_DALA ->
-                                "GENERATE & CETAK SPT PELAKSANAAN DALA (${selectedMembers.size} ASN)"
+                                "GENERATE & CETAK SPT PELAKSANAAN DALA (${selectedMembers.size} ASN$volBadgeCount)"
                             TrcStandards.SPT_TYPE_TRC_AND_DALA ->
-                                "GENERATE & CETAK SPT TRC & DALA (${selectedMembers.size} ASN)"
+                                "GENERATE & CETAK SPT TRC & DALA (${selectedMembers.size} ASN$volBadgeCount)"
                             TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP ->
-                                "GENERATE & CETAK SPT TINDAK LANJUT LAPORAN WARGA (${selectedMembers.size} ASN)"
+                                "GENERATE & CETAK SPT TINDAK LANJUT LAPORAN WARGA (${selectedMembers.size} ASN$volBadgeCount)"
                             else ->
-                                "GENERATE & CETAK SPT KAJI CEPAT TRC (${selectedMembers.size} ASN)"
+                                "GENERATE & CETAK SPT KAJI CEPAT TRC (${selectedMembers.size} ASN$volBadgeCount)"
                         }
 
                         Button(
@@ -645,6 +746,18 @@ fun TrcPersonnelAssignmentTab(
                                     "${it.incidentLocation.ifBlank { "Desa ${it.village}" }}, Desa ${it.village} (GPS: $coord)"
                                 } ?: assessment.villageLocation
 
+                                val basisText = buildString {
+                                    append("Komposisi ${selectedMembers.size} ASN disinkronkan berdasarkan kewenangan ${TrcStandards.sptTypeShortBadge(selectedSptType)}")
+                                    if (initialRecommendation.requiredSkills.isNotEmpty()) {
+                                        append(" • Keahlian Acuan: ${initialRecommendation.requiredSkills.joinToString(", ")}")
+                                    }
+                                    if (selectedAppointedVolunteers.isNotEmpty()) {
+                                        append(" • Menunjuk ${selectedAppointedVolunteers.size} Relawan (")
+                                        append(selectedAppointedVolunteers.joinToString("; ") { "${it.fullName} [${it.volunteerId}]" })
+                                        append(")")
+                                    }
+                                }
+
                                 val order = TrcAssignmentOrder(
                                     orderId = "SPT-${System.currentTimeMillis().toString().takeLast(6)}",
                                     letterNumber = letterNumberInput.trim().ifBlank {
@@ -665,7 +778,10 @@ fun TrcPersonnelAssignmentTab(
                                     kalaksaName = kalaksaName,
                                     kalaksaNip = kalaksaNip,
                                     issuedAtWib = nowWib,
-                                    assignmentType = selectedSptType
+                                    assignmentType = selectedSptType,
+                                    assignedVolunteers = selectedAppointedVolunteers,
+                                    assignmentBasisSummary = basisText,
+                                    tteDocId = UUID.randomUUID().toString()
                                 )
                                 val authResult = onOrderIssued(order)
                                 authResult.onSuccess {
@@ -806,6 +922,24 @@ fun TrcPersonnelAssignmentTab(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedButton(
+                                onClick = {
+                                    applyAutoSyncSelection()
+                                    Toast.makeText(
+                                        context,
+                                        "Tim ASN & Relawan disinkronkan sesuai keahlian (${initialRecommendation.requiredSkills.joinToString(", ")}) & kewenangan.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                border = BorderStroke(1.dp, TrcAmber),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .testTag("btn_auto_sync_trc_team")
+                            ) {
+                                Text("Auto-Sinkron Keahlian & Kewenangan", fontSize = 11.sp, color = TrcAmber, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
                                 onClick = { selectedNips = filteredAsn.map { it.nip }.toSet() },
                                 border = BorderStroke(1.dp, TrcCyan),
                                 shape = RoundedCornerShape(8.dp),
@@ -815,7 +949,11 @@ fun TrcPersonnelAssignmentTab(
                                 Text("Pilih Semua (${filteredAsn.size})", fontSize = 11.sp, color = TrcCyan, fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
-                                onClick = { selectedNips = emptySet() },
+                                onClick = {
+                                    selectedNips = emptySet()
+                                    hasManualVolunteerEdit = true
+                                    selectedVolunteerIds = emptySet()
+                                },
                                 border = BorderStroke(1.dp, Color(0xFF64748B)),
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -915,6 +1053,120 @@ fun TrcPersonnelAssignmentTab(
             }
         }
 
+        // 3B. Penunjukan Relawan Pendamping (Opsional — Auto-Sinkron ID Relawan, Keahlian & Pertimbangan Lapangan)
+        if (rankedVolunteers.isNotEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0C1A2E)),
+                    border = BorderStroke(1.dp, TrcAmber.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("card_trc_volunteer_appointment")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "PENUNJUKAN RELAWAN PENDAMPING (ID RELAWAN)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TrcAmber,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (selectedAppointedVolunteers.isNotEmpty()) TrcGreen else TrcBorder
+                            ) {
+                                Text(
+                                    text = "${selectedAppointedVolunteers.size} DITUNJUK",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Keahlian prioritas: ${initialRecommendation.requiredSkills.joinToString(", ")}. Sistem menyaring relawan aktif, terverifikasi, & bebas status butuh-bantuan.",
+                            fontSize = 10.5.sp,
+                            color = Color(0xFFCBD5E1)
+                        )
+                        rankedVolunteers.forEach { assess ->
+                            val v = assess.volunteer
+                            val isSelected = v.id in selectedVolunteerIds
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) Color(0xFF064E3B) else TrcSurfaceDark,
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = when {
+                                        isSelected -> Color(0xFF34D399)
+                                        !assess.eligible -> TrcRed.copy(alpha = 0.55f)
+                                        else -> TrcBorder
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = canGenerateSpt && assess.eligible) {
+                                        hasManualVolunteerEdit = true
+                                        selectedVolunteerIds = if (isSelected) {
+                                            selectedVolunteerIds - v.id
+                                        } else {
+                                            selectedVolunteerIds + v.id
+                                        }
+                                    }
+                                    .testTag("trc_volunteer_item_${v.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                        contentDescription = if (isSelected) "Relawan Ditunjuk" else "Belum Ditunjuk",
+                                        tint = if (isSelected) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "${v.fullName} • ID: ${v.id}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (assess.eligible) Color.White else Color(0xFF94A3B8)
+                                        )
+                                        Text(
+                                            text = "Keahlian: ${v.skillsList().joinToString(", ")} • ${v.organization}",
+                                            fontSize = 10.5.sp,
+                                            color = TrcCyan
+                                        )
+                                        Text(
+                                            text = if (assess.eligible) {
+                                                "${v.effectivePoskoName()} (Kec. ${v.effectivePoskoDistrict()}) • ${assess.reasons.joinToString(" • ").ifBlank { "Siap Tugas" }}"
+                                            } else {
+                                                "Dikecualikan: ${assess.exclusionReason}"
+                                            },
+                                            fontSize = 10.sp,
+                                            color = if (assess.eligible) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 4. Riwayat Surat Penugasan TRC / Pelaksanaan DALA yang Diterbitkan
         if (issuedOrders.isNotEmpty()) {
             item {
@@ -970,28 +1222,61 @@ fun TrcPersonnelAssignmentTab(
                                 color = Color.White
                             )
                             Text(
-                                text = "${order.assignedPersonnel.size} Personil ASN • Otorisasi: ${order.kalaksaName}",
+                                text = "${order.assignedPersonnel.size} ASN${if (order.assignedVolunteers.isNotEmpty()) " + ${order.assignedVolunteers.size} Relawan" else ""} • Otorisasi: ${order.kalaksaName}",
                                 fontSize = 10.5.sp,
                                 color = Color(0xFF94A3B8)
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
-                                    context = context,
-                                    order = order,
-                                    launchShareIntent = true
-                                )
-                            },
-                            border = BorderStroke(1.dp, TrcCyan),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 44.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = TrcCyan, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TrcCyan)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
+                                            context = context,
+                                            order = order,
+                                            launchShareIntent = true
+                                        )
+                                    },
+                                    border = BorderStroke(1.dp, TrcCyan),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
+                                ) {
+                                    Icon(Icons.Default.Download, contentDescription = null, tint = TrcCyan, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TrcCyan)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        TrcAssignmentPdfGenerator.printAssignmentPdf(
+                                            context = context,
+                                            order = order
+                                        )
+                                    },
+                                    border = BorderStroke(1.dp, TrcAmber),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
+                                ) {
+                                    Icon(Icons.Default.Print, contentDescription = null, tint = TrcAmber, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Cetak", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TrcAmber)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    verifyOrderDocId = order.tteDocId.ifBlank { order.orderId }
+                                },
+                                border = BorderStroke(1.dp, TrcGreen),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 40.dp)
+                            ) {
+                                Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color(0xFF86EFAC), modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Verifikasi TTE QR", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF86EFAC))
+                            }
                         }
                     }
                 }
@@ -999,6 +1284,18 @@ fun TrcPersonnelAssignmentTab(
         }
 
         item { Spacer(modifier = Modifier.height(36.dp)) }
+    }
+
+    verifyOrderDocId?.let { docId ->
+        Dialog(
+            onDismissRequest = { verifyOrderDocId = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            DocumentVerificationScreen(
+                initialDocIdOrUrl = docId,
+                onClose = { verifyOrderDocId = null }
+            )
+        }
     }
 }
 

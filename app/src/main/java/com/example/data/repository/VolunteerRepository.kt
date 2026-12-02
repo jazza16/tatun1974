@@ -69,10 +69,20 @@ class VolunteerRepository private constructor(
     init {
         scope.launch {
             ensureDummyDataSeeded()
+            runCatching {
+                com.example.util.PersonnelAutoSyncResolver.updateCachedVolunteers(dao.getAllVolunteersOnce())
+            }
             registerAutoSyncNetworkCallback()
             if (_isOnline.value && !SandboxTrainingManager.isSandboxModeActive()) {
                 syncPendingOfflineVolunteersToFirestore()
                 startRealtimeFirestoreListener()
+            }
+        }
+        scope.launch {
+            runCatching {
+                dao.observeAllVolunteers().collect { list ->
+                    com.example.util.PersonnelAutoSyncResolver.updateCachedVolunteers(list)
+                }
             }
         }
     }

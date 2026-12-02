@@ -1,8 +1,5 @@
 package com.example.ui.components
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -56,11 +53,7 @@ fun BalancedModalDialog(
 
     // Fallback pembacaan insets langsung dari Activity rootView untuk kompatibilitas perangkat Android 15+
     val (activityStatusTop, activityNavBottom) = remember(context, density) {
-        var c: Context? = context
-        while (c is ContextWrapper && c !is Activity) {
-            c = c.baseContext
-        }
-        val decorView = (c as? Activity)?.window?.decorView
+        val decorView = com.example.util.DisplayScaleLockHelper.findActivity(context)?.window?.decorView
         val rootInsets = decorView?.let { ViewCompat.getRootWindowInsets(it) }
         val statusPx = rootInsets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
         val navPx = rootInsets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
@@ -155,11 +148,7 @@ fun rememberAdaptiveSystemBarInsets(): AdaptiveSystemBarInsets {
     val density = LocalDensity.current
 
     val (activityStatusTop, activityNavBottom, isThreeButtonMode) = remember(context, density) {
-        var c: Context? = context
-        while (c is ContextWrapper && c !is Activity) {
-            c = c.baseContext
-        }
-        val decorView = (c as? Activity)?.window?.decorView
+        val decorView = com.example.util.DisplayScaleLockHelper.findActivity(context)?.window?.decorView
         val rootInsets = decorView?.let { ViewCompat.getRootWindowInsets(it) }
         val statusPx = rootInsets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top
             ?: rootInsets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top
