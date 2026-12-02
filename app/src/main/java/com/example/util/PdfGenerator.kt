@@ -54,6 +54,164 @@ object PdfGenerator {
     private val pdfScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /**
+     * Mengekstrak nama kecamatan/wilayah secara konsisten untuk kunci dokumen TTE Laporan Harian.
+     */
+    fun extractDistrictKeyForTte(lokasiRaw: String, explicitDistrict: String = ""): String {
+        val explicit = explicitDistrict.trim()
+        if (explicit.isNotBlank()) return explicit
+        val cleanLokasi = lokasiRaw.trim()
+        if (cleanLokasi.isBlank()) return "Mukomuko"
+        val kecMatch = Regex("""(?i)\b(?:kecamatan|kec\.?)\s+([^,;\n]+)""").find(cleanLokasi)
+        val extracted = kecMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        return extracted.ifBlank { cleanLokasi.take(32) }
+    }
+
+    /**
+     * Membentuk `documentKey` stabil dan seragam untuk seluruh jalur Form Laporan Harian
+     * (`FormTab4Fragment`, `FormLaporanHarianScreen`, dan `PdfGenerator`).
+     */
+    fun buildLaporanTteDocumentKey(
+        laporan: LaporanHarianEntity,
+        explicitDistrict: String = ""
+    ): String {
+        val datePart = laporan.tanggalLaporan.trim()
+            .ifBlank { laporan.tanggalKejadian.trim() }
+            .ifBlank { laporan.tanggalSurat.trim() }
+            .ifBlank { "HARIAN" }
+        val typePart = laporan.jenisBencana.trim().ifBlank { "BENCANA" }
+        val districtPart = extractDistrictKeyForTte(laporan.lokasi, explicitDistrict)
+        return com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+            "${datePart}_${typePart}_${districtPart}"
+        )
+    }
+
+    /**
+     * Menyusun spesifikasi pengajuan TTE (`TteDocumentDraftSpec`) standar untuk Laporan Harian.
+     * Draf PDF yang dikirim ke Firebase Storage selalu bersih tanpa QR (QR baru tertempel setelah
+     * disetujui Pejabat via 2FA Biometrik/PIN).
+     */
+    fun buildLaporanTteDraftSpec(
+        context: Context,
+        laporan: LaporanHarianEntity,
+        listLog: List<LogKomunikasiEntity>,
+        listLogistik: List<DistribusiLogistikEntity> = emptyList(),
+        explicitDistrict: String = ""
+    ): com.example.model.TteDocumentDraftSpec {
+        val dateLabel = laporan.tanggalLaporan.trim()
+            .ifBlank { laporan.tanggalKejadian.trim() }
+            .ifBlank { laporan.tanggalSurat.trim() }
+            .ifBlank {
+                java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(java.util.Date())
+            }
+        val cleanDateCode = dateLabel.replace(Regex("[^A-Za-z0-9]"), "")
+            .ifBlank { "HARIAN" }
+        val disasterLabel = laporan.jenisBencana.trim().ifBlank { "Laporan Situasi Harian" }
+        val districtLabel = extractDistrictKeyForTte(laporan.lokasi, explicitDistrict)
+        val locationLabel = laporan.lokasi.trim().ifBlank { "Kec. $districtLabel, Kab. Mukomuko" }
+        val incidentDateLabel = laporan.tanggalKejadian.trim().ifBlank { dateLabel }
+        val docKey = buildLaporanTteDocumentKey(laporan, explicitDistrict)
+
+        return com.example.model.TteDocumentDraftSpec(
+            documentKey = docKey,
+            category = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+            nomorSurat = "360/LAP-HARIAN/BPBD-MMK/$cleanDateCode",
+            docTitle = "Laporan Harian • $disasterLabel (Kec. $districtLabel)",
+            perihal = "Laporan Harian Pusdalops-PB Kejadian $disasterLabel di $locationLabel ($incidentDateLabel)",
+            pengirimTujuan = "Kepala Pelaksana BPBD & Pimpinan Daerah Kab. Mukomuko",
+            tanggal = dateLabel,
+            generateDraftPdfFile = {
+                val pdfBytes = generateLaporanPdfBytes(
+                    context = context,
+                    laporan = laporan,
+                    listLog = listLog,
+                    listLogistik = listLogistik,
+                    includeApprovedTte = false
+                )
+                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                    context = context,
+                    safeFileName = "Draft_Laporan_Harian_$cleanDateCode.pdf",
+                    pdfBytes = pdfBytes
+                )
+            }
+        )
+    }
+
+    internal fun findApprovedTteRecordsForLaporan(
+        context: Context,
+        laporan: LaporanHarianEntity
+    ): List<com.example.model.SignatureRequestRecord> {
+        val repo = runCatching {
+            com.example.data.repository.TteApprovalRepository.getInstance(context)
+        }.getOrNull() ?: return emptyList()
+
+        val candidateKeys = LinkedHashSet<String>()
+        candidateKeys.add(buildLaporanTteDocumentKey(laporan))
+
+        // Kompatibilitas kunci alternatif jika tanggalKejadian / tanggalSurat digunakan saat pengajuan
+        val typePart = laporan.jenisBencana.trim().ifBlank { "BENCANA" }
+        val districtPart = extractDistrictKeyForTte(laporan.lokasi)
+        listOf(laporan.tanggalLaporan, laporan.tanggalKejadian, laporan.tanggalSurat)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .forEach { d ->
+                candidateKeys.add(
+                    com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                        "${d}_${typePart}_${districtPart}"
+                    )
+                )
+            }
+
+        return repo.allRequests.value.filter { rec ->
+            rec.isApproved &&
+                rec.docId.isNotBlank() &&
+                candidateKeys.any { key -> rec.mailId.equals(key, ignoreCase = true) }
+        }
+    }
+
+    internal fun resolveSignatorySlotForTte(
+        record: com.example.model.SignatureRequestRecord,
+        koordAdmin: com.example.model.ResolvedSignatory?,
+        manajerPusdalops: com.example.model.ResolvedSignatory?,
+        pengawasKalaksa: com.example.model.ResolvedSignatory?
+    ): String {
+        val targetNip = com.example.model.SignatureRequestRecord.normalizeNip(record.targetSignatory)
+        fun slotNip(sig: com.example.model.ResolvedSignatory?): String {
+            return com.example.model.SignatureRequestRecord.normalizeNip(sig?.nipLine.orEmpty())
+        }
+        if (targetNip.isNotBlank()) {
+            if (slotNip(koordAdmin) == targetNip) return DocumentSettings.SLOT_KOORD_ADMIN
+            if (slotNip(manajerPusdalops) == targetNip) return DocumentSettings.SLOT_MANAJER_PUSDALOPS
+            if (slotNip(pengawasKalaksa) == targetNip) return DocumentSettings.SLOT_PENGAWAS
+        }
+
+        val combinedMeta = listOf(
+            record.targetSignatoryName,
+            record.targetSignatoryJabatan,
+            record.targetSignatoryRole
+        ).joinToString(" ").lowercase(java.util.Locale.ROOT)
+
+        fun matchesName(sig: com.example.model.ResolvedSignatory?): Boolean {
+            val cleanSigName = sig?.formattedName.orEmpty()
+                .substringBefore(",")
+                .trim()
+                .lowercase(java.util.Locale.ROOT)
+            return cleanSigName.length >= 4 && combinedMeta.contains(cleanSigName)
+        }
+
+        return when {
+            matchesName(koordAdmin) || combinedMeta.contains("koord") || combinedMeta.contains("administrasi") ->
+                DocumentSettings.SLOT_KOORD_ADMIN
+            matchesName(manajerPusdalops) || combinedMeta.contains("manajer") ->
+                DocumentSettings.SLOT_MANAJER_PUSDALOPS
+            matchesName(pengawasKalaksa) || combinedMeta.contains("kalak") || combinedMeta.contains("kepala pelaksana") || combinedMeta.contains("pengawas") ->
+                DocumentSettings.SLOT_PENGAWAS
+            else -> DocumentSettings.SLOT_PENGAWAS
+        }
+    }
+
+    /**
      * Membentuk URL OpenStreetMap Static Map berdasarkan Latitude dan Longitude kejadian.
      */
     fun buildOsmStaticMapUrl(lat: String, lng: String): String {
@@ -307,7 +465,8 @@ object PdfGenerator {
         laporan: LaporanHarianEntity,
         listLog: List<LogKomunikasiEntity>,
         listLogistik: List<DistribusiLogistikEntity> = emptyList(),
-        overrideSettings: DocumentSettings? = null
+        overrideSettings: DocumentSettings? = null,
+        includeApprovedTte: Boolean = true
     ): ByteArray = withContext(Dispatchers.IO) {
         val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive() ||
             laporan.lokasi.contains("[SIMULASI", ignoreCase = true)
@@ -317,9 +476,15 @@ object PdfGenerator {
             )
         }
         val settings = (overrideSettings ?: DocumentSettingsRepository.fetchDocumentSettings(context)).clamped()
+        val approvedTteRecords = if (includeApprovedTte) {
+            findApprovedTteRecordsForLaporan(context, laporan)
+        } else {
+            emptyList()
+        }
 
-        // 1. Remote Template PDF: minta PDF siap cetak dari Backend lebih dulu (kecuali saat Mode Latihan Sandbox agar watermark lokal terpasang)
-        if (!isSandbox) {
+        // 1. Remote Template PDF: minta PDF siap cetak dari Backend lebih dulu
+        // (kecuali saat Mode Latihan Sandbox atau saat TTE QR resmi sudah disetujui agar QR TTE tertempel akurat)
+        if (!isSandbox && approvedTteRecords.isEmpty()) {
             val remoteResult = DocumentSettingsRepository.fetchRemotePdfIfAvailable(
                 context = context,
                 laporan = laporan,
@@ -363,7 +528,8 @@ object PdfGenerator {
             pieSlices = pieSlices,
             selectedYear = currentYear,
             allDistrictsSummary = allDistrictsSummary,
-            settings = settings
+            settings = settings,
+            approvedTteRecords = approvedTteRecords
         )
     }
 
@@ -790,7 +956,8 @@ object PdfGenerator {
         pieSlices: List<PieSliceData> = emptyList(),
         selectedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
         allDistrictsSummary: List<WeatherFullReport> = emptyList(),
-        settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context)
+        settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context),
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
     ): ByteArray {
         return try {
             val pdfDocument = PdfDocument()
@@ -802,7 +969,16 @@ object PdfGenerator {
                 val page1Info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
                 val page1 = pdfDocument.startPage(page1Info)
                 activePage = page1
-                drawPage1(context, page1.canvas, laporan, listLog, mapBitmap, evidencePhotoBitmap, settings)
+                drawPage1(
+                    context = context,
+                    canvas = page1.canvas,
+                    laporan = laporan,
+                    listLog = listLog,
+                    mapBitmap = mapBitmap,
+                    evidencePhotoBitmap = evidencePhotoBitmap,
+                    settings = settings,
+                    approvedTteRecords = approvedTteRecords
+                )
                 pdfDocument.finishPage(page1)
                 activePage = null
 
@@ -816,7 +992,8 @@ object PdfGenerator {
                     laporan = laporan,
                     listLogistik = listLogistik,
                     trcProofPhotoBitmap = trcProofPhotoBitmap,
-                    settings = settings
+                    settings = settings,
+                    approvedTteRecords = approvedTteRecords
                 )
                 pdfDocument.finishPage(page2)
                 activePage = null
@@ -841,7 +1018,8 @@ object PdfGenerator {
                         pageWidth = PAGE_WIDTH,
                         startY = sigTopY,
                         margin = PAGE_MARGIN,
-                        settings = settings
+                        settings = settings,
+                        approvedTteRecords = approvedTteRecords
                     )
                     drawPageFooter(sigPage.canvas, settings)
                     pdfDocument.finishPage(sigPage)
@@ -926,7 +1104,8 @@ object PdfGenerator {
         listLog: List<LogKomunikasiEntity>,
         mapBitmap: Bitmap?,
         evidencePhotoBitmap: Bitmap? = null,
-        settings: DocumentSettings
+        settings: DocumentSettings,
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
     ) {
         val margin = PAGE_MARGIN
         val contentWidth = PAGE_WIDTH - (margin * 2f)
@@ -1416,12 +1595,40 @@ object PdfGenerator {
                 initialFontSize = settings.bodyFontSize,
                 minFontSize = settings.minFontSize
             )
-            // Ruang kosong presisi (~44 pt) di tengah kotak untuk tanda tangan basah/digital Operator Pusdalops
+
+            // Apabila dokumen Laporan Harian telah disetujui TTE QR Pejabat, tampilkan QR Code TTE
+            // tepat di tengah ruang kosong kolom tanda tangan Operator Pusdalops tanpa menimpa teks atas/bawah.
+            val cleanOpNip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedOperator.nipLine)
+            val approvedOpTte = approvedTteRecords.firstOrNull { rec ->
+                rec.isApproved && rec.docId.isNotBlank() && (
+                    (cleanOpNip.isNotBlank() &&
+                        com.example.model.SignatureRequestRecord.normalizeNip(rec.targetSignatory) == cleanOpNip) ||
+                        rec.targetSignatoryName.contains(resolvedOperator.formattedName.substringBefore(",").trim(), ignoreCase = true)
+                    )
+            } ?: approvedTteRecords.firstOrNull { it.isApproved && it.docId.isNotBlank() }
+
+            val nameBaselineY = y + operatorRowH - 16f
+            if (approvedOpTte != null) {
+                val topBound = y + 16f
+                val bottomBound = nameBaselineY - 9f
+                val availQrSpace = (bottomBound - topBound).coerceAtLeast(20f)
+                val qrSize = (availQrSpace - 4f).coerceIn(22f, 34f)
+                val qrTop = topBound + ((availQrSpace - qrSize) / 2f)
+                val qrPayload = approvedOpTte.effectiveVerifyUrl
+                QrCodeGenerator.drawQrVectorOnCanvas(
+                    canvas = canvas,
+                    content = qrPayload,
+                    left = sigCenterX - (qrSize / 2f),
+                    top = qrTop,
+                    sizePt = qrSize
+                )
+            }
+
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = resolvedOperator.formattedName,
                 x = sigCenterX,
-                y = y + operatorRowH - 18f,
+                y = nameBaselineY,
                 maxWidth = sigMaxTextW,
                 basePaint = opNamePaint,
                 initialFontSize = settings.fontSize,
@@ -1431,7 +1638,7 @@ object PdfGenerator {
                 canvas = canvas,
                 text = resolvedOperator.nipLine,
                 x = sigCenterX,
-                y = y + operatorRowH - 7f,
+                y = y + operatorRowH - 6f,
                 maxWidth = sigMaxTextW,
                 basePaint = opNipPaint,
                 initialFontSize = (settings.fontSize - 0.8f).coerceAtLeast(settings.minFontSize),
@@ -1449,7 +1656,8 @@ object PdfGenerator {
         laporan: LaporanHarianEntity,
         listLogistik: List<DistribusiLogistikEntity>,
         trcProofPhotoBitmap: Bitmap?,
-        settings: DocumentSettings
+        settings: DocumentSettings,
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
     ): Boolean {
         val margin = PAGE_MARGIN
         val contentWidth = PAGE_WIDTH - (margin * 2f)
@@ -1807,12 +2015,21 @@ object PdfGenerator {
         y = proofBoxBottom
 
         // Blok Tanda Tangan Pejabat (Tata Naskah Dinas — Piramida Terbalik 3 Kolom, Data-Driven + Auto-Shrink)
-        // Tinggi blok tanda tangan ~184 pt; hanya digambar di Halaman 2 jika masih menyisakan ruang aman di atas footer.
-        val sigStartY = y + 26f
-        val estimatedSigBottomY = sigStartY + 184f
+        // Tinggi blok tanda tangan ~198 pt (memberi ruang lega untuk QR TTE di tengah kolom tanda tangan tanpa tumpang tindih);
+        // hanya digambar di Halaman 2 jika masih menyisakan ruang aman di atas footer.
+        val sigStartY = y + 22f
+        val estimatedSigBottomY = sigStartY + 198f
         val canFitSignatureOnPage2 = estimatedSigBottomY <= PAGE_HEIGHT - 28f
         if (canFitSignatureOnPage2) {
-            drawBlokTandaTanganPiramidaTerbalik(context, canvas, PAGE_WIDTH, sigStartY, margin, settings)
+            drawBlokTandaTanganPiramidaTerbalik(
+                context = context,
+                canvas = canvas,
+                pageWidth = PAGE_WIDTH,
+                startY = sigStartY,
+                margin = margin,
+                settings = settings,
+                approvedTteRecords = approvedTteRecords
+            )
         }
 
         drawPageFooter(canvas, settings)
@@ -1823,6 +2040,10 @@ object PdfGenerator {
      * Menggambar Blok Tanda Tangan Pejabat sesuai Tata Naskah Dinas (Piramida Terbalik 3 Kolom)
      * secara 100% Data-Driven berdasarkan konfigurasi server (`GET /document-settings` & `GET /officers`)
      * dengan Auto-Shrink Text agar nama & gelar sepanjang apapun tetap rapi di dalam lebar kotak.
+     *
+     * Apabila Laporan Harian ini telah disetujui resmi oleh Pejabat via 2FA (Kotak Masuk TTE),
+     * QR Code TTE digambar tepat di tengah kolom tanda tangan Pejabat penyetuju tanpa kotak
+     * "TTE TERVERIFIKASI" dan tanpa menimpa teks di atas maupun di bawahnya.
      */
     private fun drawBlokTandaTanganPiramidaTerbalik(
         context: Context,
@@ -1830,12 +2051,21 @@ object PdfGenerator {
         pageWidth: Int,
         startY: Float,
         margin: Float,
-        settings: DocumentSettings
+        settings: DocumentSettings,
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
     ) {
         val signatories = DocumentSettingsRepository.resolveSignatories(context, settings)
         val koordAdmin = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
         val manajerPusdalops = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
         val pengawasKalaksa = signatories[DocumentSettings.SLOT_PENGAWAS]
+
+        val approvedBySlot = HashMap<String, com.example.model.SignatureRequestRecord>()
+        approvedTteRecords.forEach { rec ->
+            if (rec.isApproved && rec.docId.isNotBlank()) {
+                val slot = resolveSignatorySlotForTte(rec, koordAdmin, manajerPusdalops, pengawasKalaksa)
+                approvedBySlot.putIfAbsent(slot, rec)
+            }
+        }
 
         val contentWidth = pageWidth - (margin * 2f)
         val colWidth = contentWidth / 3f
@@ -1867,12 +2097,21 @@ object PdfGenerator {
             textSize = nipFontSize
             textAlign = Paint.Align.CENTER
         }
+        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(6, 95, 70)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                textSize = 5.8f
+            }
+        )
 
         fun drawSignatoryColumn(
             sig: com.example.model.ResolvedSignatory?,
             centerX: Float,
             topY: Float,
-            maxWidth: Float
+            maxWidth: Float,
+            approvedTte: com.example.model.SignatureRequestRecord?
         ) {
             if (sig == null) return
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -1889,17 +2128,44 @@ object PdfGenerator {
                 canvas = canvas,
                 text = sig.roleLine2,
                 x = centerX,
-                y = topY + 12f,
+                y = topY + 11.5f,
                 maxWidth = maxWidth,
                 basePaint = rolePaint,
                 initialFontSize = roleFontSize,
                 minFontSize = settings.minFontSize
             )
+
+            // Ruang tanda tangan bersih (topY + 17f s.d. topY + 67f):
+            // Hanya menempel QR TTE jika dokumen telah disetujui resmi oleh Pejabat via 2FA.
+            if (approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
+                val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTte.docId)
+                val qrSizePt = 42f
+                val qrLeft = centerX - (qrSizePt / 2f)
+                val qrTop = topY + 16.5f
+                QrCodeGenerator.drawQrVectorOnCanvas(
+                    canvas = canvas,
+                    content = verifyUrl,
+                    left = qrLeft,
+                    top = qrTop,
+                    sizePt = qrSizePt
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Scan untuk verifikasi keaslian dokumen",
+                    x = centerX,
+                    y = qrTop + qrSizePt + 7.5f,
+                    maxWidth = maxWidth + 6f,
+                    basePaint = qrCaptionPaint,
+                    initialFontSize = 5.8f,
+                    minFontSize = 4.6f
+                )
+            }
+
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = sig.formattedName,
                 x = centerX,
-                y = topY + 62f,
+                y = topY + 75.5f,
                 maxWidth = maxWidth,
                 basePaint = namePaint,
                 initialFontSize = nameFontSize,
@@ -1909,7 +2175,7 @@ object PdfGenerator {
                 canvas = canvas,
                 text = sig.nipLine,
                 x = centerX,
-                y = topY + 74f,
+                y = topY + 86.5f,
                 maxWidth = maxWidth,
                 basePaint = nipPaint,
                 initialFontSize = nipFontSize,
@@ -1919,12 +2185,30 @@ object PdfGenerator {
 
         // Baris 1: Kiri (Koord. Administrasi) & Kanan (Manajer Pusdalops)
         val row1TopY = startY
-        drawSignatoryColumn(koordAdmin, leftColCenterX, row1TopY, sideBoxMaxW)
-        drawSignatoryColumn(manajerPusdalops, rightColCenterX, row1TopY, sideBoxMaxW)
+        drawSignatoryColumn(
+            sig = koordAdmin,
+            centerX = leftColCenterX,
+            topY = row1TopY,
+            maxWidth = sideBoxMaxW,
+            approvedTte = approvedBySlot[DocumentSettings.SLOT_KOORD_ADMIN]
+        )
+        drawSignatoryColumn(
+            sig = manajerPusdalops,
+            centerX = rightColCenterX,
+            topY = row1TopY,
+            maxWidth = sideBoxMaxW,
+            approvedTte = approvedBySlot[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+        )
 
         // Baris 2: Bawah Tengah (Pengawas / Kepala Pelaksana BPBD Mukomuko)
-        val row2TopY = row1TopY + 102f
-        drawSignatoryColumn(pengawasKalaksa, centerColCenterX, row2TopY, centerBoxMaxW)
+        val row2TopY = row1TopY + 108f
+        drawSignatoryColumn(
+            sig = pengawasKalaksa,
+            centerX = centerColCenterX,
+            topY = row2TopY,
+            maxWidth = centerBoxMaxW,
+            approvedTte = approvedBySlot[DocumentSettings.SLOT_PENGAWAS]
+        )
     }
 
     private fun drawPageFooter(canvas: Canvas, settings: DocumentSettings) {

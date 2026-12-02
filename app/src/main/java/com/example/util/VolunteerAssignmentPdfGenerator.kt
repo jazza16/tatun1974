@@ -45,6 +45,37 @@ object VolunteerAssignmentPdfGenerator {
         return "800/ST-REL/BPBD-MMK/$monthYear/$tail"
     }
 
+    internal fun findApprovedTteForVolunteerAssignment(
+        context: Context,
+        volunteer: VolunteerEntity,
+        letterNumber: String
+    ): com.example.model.SignatureRequestRecord? {
+        val repo = runCatching {
+            com.example.data.repository.TteApprovalRepository.getInstance(context)
+        }.getOrNull() ?: return null
+        val candidateKeys = listOf(
+            com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                "${volunteer.nik}_$letterNumber"
+            ),
+            com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                volunteer.nik.ifBlank { volunteer.id }
+            ),
+            com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                volunteer.id
+            )
+        )
+        return repo.allRequests.value.firstOrNull { rec ->
+            rec.isApproved &&
+                rec.docId.isNotBlank() &&
+                (candidateKeys.any { key -> rec.mailId.equals(key, ignoreCase = true) } ||
+                    (rec.mailType.equals(com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN, ignoreCase = true) &&
+                        rec.nomorSurat.equals(letterNumber.trim(), ignoreCase = true)))
+        }
+    }
+
     /**
      * Membuat file PDF Surat Tugas Relawan dan menyimpannya di internal storage aplikasi
      * (`filesDir/surat_tugas_relawan/Surat_Tugas_Relawan_<NIK>.pdf`).
@@ -384,16 +415,40 @@ object VolunteerAssignmentPdfGenerator {
                 )
 
                 // 7. FOOTER & TANDA TANGAN DIGITAL PUSDALOPS-PB BPBD MUKOMUKO
-                y += 40f
+                y += 36f
                 val signBoxW = maxTextWidth * 0.48f
                 val signCenterX = A4_WIDTH - MARGIN - (signBoxW / 2f)
                 val signPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
                 val signBoldPaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER }
 
+                val approvedTteRecord = findApprovedTteForVolunteerAssignment(
+                    context = context,
+                    volunteer = volunteer,
+                    letterNumber = letterNumber
+                )
+                val resolvedOfficer = com.example.data.repository.DocumentSettingsRepository.resolveOfficerIdentity(
+                    context = context,
+                    rawName = approvedTteRecord?.targetSignatoryName?.takeIf { it.isNotBlank() }
+                        ?: officerName.ifBlank { "HITATUN ARAZAK" },
+                    rawNip = approvedTteRecord?.targetSignatory.orEmpty(),
+                    settings = docSettings
+                )
+                val finalOfficerName = approvedTteRecord?.targetSignatoryName?.takeIf { it.isNotBlank() }
+                    ?: resolvedOfficer.formattedName.takeIf { it.isNotBlank() && it != "-" }
+                    ?: officerName.ifBlank { "HITATUN ARAZAK" }
+                val finalOfficerNipLine = approvedTteRecord?.targetSignatory
+                    ?.let { com.example.model.SignatureRequestRecord.normalizeNip(it) }
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { "NIP. $it" }
+                    ?: resolvedOfficer.nipLine.takeIf { it.isNotBlank() && it != "NIP. -" }
+                    ?: "NIP. 197401282006041006"
+                val finalRoleSub = approvedTteRecord?.targetSignatoryJabatan?.takeIf { it.isNotBlank() }
+                    ?: "Manajer Pusdalops-PB / Komando Penugasan"
+
                 PdfTextAutoShrinkHelper.drawPdfText(canvas, "Ditetapkan di: Kota Mukomuko", signCenterX, y, signPaint)
-                y += 15f
+                y += 14f
                 PdfTextAutoShrinkHelper.drawPdfText(canvas, "Pada Tanggal: $currentDateStr", signCenterX, y, signPaint)
-                y += 18f
+                y += 16f
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = "a.n. KEPALA PELAKSANA BPBD KAB. MUKOMUKO",
@@ -404,10 +459,10 @@ object VolunteerAssignmentPdfGenerator {
                     initialFontSize = signBoldPaint.textSize,
                     minFontSize = 7.0f
                 )
-                y += 14f
+                y += 13f
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
-                    text = "Manajer Pusdalops-PB / Komando Penugasan",
+                    text = finalRoleSub,
                     x = signCenterX,
                     y = y,
                     maxWidth = 230f,
@@ -416,77 +471,47 @@ object VolunteerAssignmentPdfGenerator {
                     minFontSize = 7.0f
                 )
 
-                // Kotak Stempel Elektronik / Tanda Tangan Digital Pusdalops
-                y += 14f
-                val stampRect = RectF(signCenterX - 95f, y, signCenterX + 95f, y + 46f)
-                val stampFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(236, 253, 245)
-                    style = Paint.Style.FILL
+                // Ruang tanda tangan bersih (hanya merender QR Code TTE di tengah kolom apabila telah disetujui Pejabat via 2FA)
+                if (approvedTteRecord != null && approvedTteRecord.isApproved && approvedTteRecord.docId.isNotBlank()) {
+                    val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTteRecord.docId)
+                    val qrSizePt = 44f
+                    val qrLeft = signCenterX - (qrSizePt / 2f)
+                    val qrTop = y + 7f
+                    QrCodeGenerator.drawQrVectorOnCanvas(
+                        canvas = canvas,
+                        content = verifyUrl,
+                        left = qrLeft,
+                        top = qrTop,
+                        sizePt = qrSizePt
+                    )
+                    val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(6, 95, 70)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textAlign = Paint.Align.CENTER
+                            textSize = 6.2f
+                        }
+                    )
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = "Scan untuk verifikasi keaslian dokumen",
+                        x = signCenterX,
+                        y = qrTop + qrSizePt + 8f,
+                        maxWidth = 220f,
+                        basePaint = qrCaptionPaint,
+                        initialFontSize = 6.2f,
+                        minFontSize = 4.8f
+                    )
                 }
-                val stampBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(16, 185, 129)
-                    style = Paint.Style.STROKE
-                    strokeWidth = 1.2f
-                }
-                canvas.drawRoundRect(stampRect, 6f, 6f, stampFill)
-                canvas.drawRoundRect(stampRect, 6f, 6f, stampBorder)
 
-                val stampTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(6, 95, 70)
-                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                    textSize = 8.8f
-                    textAlign = Paint.Align.CENTER
-                }
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "DITANDATANGANI SECARA ELEKTRONIK",
-                    x = signCenterX,
-                    y = y + 18f,
-                    maxWidth = 182f,
-                    basePaint = stampTextPaint,
-                    initialFontSize = 8.4f,
-                    minFontSize = 6.2f
-                )
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "PUSDALOPS-PB BPBD MUKOMUKO",
-                    x = signCenterX,
-                    y = y + 31f,
-                    maxWidth = 182f,
-                    basePaint = stampTextPaint,
-                    initialFontSize = 8.4f,
-                    minFontSize = 6.2f
-                )
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "VERIFIED ID: ${volunteer.id}",
-                    x = signCenterX,
-                    y = y + 41f,
-                    maxWidth = 182f,
-                    basePaint = stampTextPaint,
-                    initialFontSize = 8.2f,
-                    minFontSize = 6.2f
-                )
-
-                val resolvedOfficer = com.example.data.repository.DocumentSettingsRepository.resolveOfficerIdentity(
-                    context = context,
-                    rawName = officerName.ifBlank { "HITATUN ARAZAK" },
-                    rawNip = "",
-                    settings = docSettings
-                )
-                val finalOfficerName = resolvedOfficer.formattedName.takeIf { it.isNotBlank() && it != "-" }
-                    ?: officerName.ifBlank { "HITATUN ARAZAK" }
-                val finalOfficerNipLine = resolvedOfficer.nipLine.takeIf { it.isNotBlank() && it != "NIP. -" }
-                    ?: "NIP. 197401282006041006"
-
-                y += 64f
+                y += 72f
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = finalOfficerName.uppercase(),
                     x = signCenterX,
                     y = y,
                     maxWidth = 220f,
-                    basePaint = signBoldPaint,
+                    basePaint = Paint(signBoldPaint).apply { isUnderlineText = true },
                     initialFontSize = signBoldPaint.textSize,
                     minFontSize = 6.5f
                 )

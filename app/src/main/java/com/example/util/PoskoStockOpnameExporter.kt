@@ -92,7 +92,7 @@ object PoskoStockOpnameExporter {
      * agar tidak pernah menumpuk di atas Footer Resmi (`A4_HEIGHT - 28f`).
      */
     internal fun computeSignatureBlockTopY(tableEndY: Float): Float {
-        return (tableEndY + 16f).coerceAtMost(A4_HEIGHT - 132f)
+        return (tableEndY + 14f).coerceAtMost(A4_HEIGHT - 148f)
     }
 
     private fun getExportDir(context: Context): File {
@@ -1009,6 +1009,49 @@ object PoskoStockOpnameExporter {
             color = Color.rgb(51, 65, 85)
         }
 
+        val approvedTteList = runCatching {
+            val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+            val monthKey = SimpleDateFormat("yyyyMM", Locale.US).format(now)
+            val purposeSlug = documentPurpose.replace(Regex("[^A-Za-z0-9]"), "_").take(24)
+            val primaryKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME,
+                "${monthKey}_$purposeSlug"
+            )
+            repo.allRequests.value.filter { rec ->
+                rec.isApproved &&
+                    rec.docId.isNotBlank() &&
+                    (rec.mailId.equals(primaryKey, ignoreCase = true) ||
+                        rec.mailType.equals(com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME, ignoreCase = true))
+            }
+        }.getOrDefault(emptyList())
+
+        val pengawasSig = resolvedSignatories[com.example.model.DocumentSettings.SLOT_PENGAWAS]
+        val kalakName = pengawasSig?.formattedName?.takeIf { it.isNotBlank() && it != "-" }
+            ?: "RURI IRWANDI, ST, MT"
+        val kalakNip = pengawasSig?.nipLine?.takeIf { it.isNotBlank() && it != "NIP. -" }
+            ?: "NIP. 197906072006041011"
+        val cleanKalakNip = com.example.model.SignatureRequestRecord.normalizeNip(kalakNip)
+
+        var leftApprovedTte: com.example.model.SignatureRequestRecord? = null
+        var rightApprovedTte: com.example.model.SignatureRequestRecord? = null
+        approvedTteList.forEach { rec ->
+            val targetNip = com.example.model.SignatureRequestRecord.normalizeNip(rec.targetSignatory)
+            val combinedMeta = "${rec.targetSignatoryName} ${rec.targetSignatoryJabatan} ${rec.targetSignatoryRole}".lowercase(Locale.ROOT)
+            val isKalakTarget = (targetNip.isNotBlank() && targetNip == cleanKalakNip) ||
+                combinedMeta.contains("kalak") ||
+                combinedMeta.contains("kepala pelaksana") ||
+                combinedMeta.contains("ruri")
+            if (isKalakTarget) {
+                if (leftApprovedTte == null) leftApprovedTte = rec
+            } else {
+                if (rightApprovedTte == null) rightApprovedTte = rec
+            }
+        }
+
+        val hasAnyApprovedQr = leftApprovedTte != null || rightApprovedTte != null
+        val nameOffsetY = if (hasAnyApprovedQr) 76.5f else 54.5f
+        val nipOffsetY = if (hasAnyApprovedQr) 87f else 65f
+
         // Kolom Kiri Atas: Mengetahui / Mengesahkan Pejabat Penatausahaan BMN/BMD / Kalak BPBD
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
@@ -1074,18 +1117,69 @@ object PoskoStockOpnameExporter {
             minFontSize = 6.0f
         )
 
-        // Kolom Kiri Bawah: Nama & NIP Kepala Pelaksana BPBD
-        val pengawasSig = resolvedSignatories[com.example.model.DocumentSettings.SLOT_PENGAWAS]
-        val kalakName = pengawasSig?.formattedName?.takeIf { it.isNotBlank() && it != "-" }
-            ?: "RURI IRWANDI, ST, MT"
-        val kalakNip = pengawasSig?.nipLine?.takeIf { it.isNotBlank() && it != "NIP. -" }
-            ?: "NIP. 197906072006041011"
+        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(6, 95, 70)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                textSize = 5.6f
+            }
+        )
 
+        leftApprovedTte?.let { tte ->
+            val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
+            val qrSizePt = 38f
+            val qrLeft = leftColCenterX - (qrSizePt / 2f)
+            val qrTop = sigBlockY + 24.5f
+            QrCodeGenerator.drawQrVectorOnCanvas(
+                canvas = canvas,
+                content = verifyUrl,
+                left = qrLeft,
+                top = qrTop,
+                sizePt = qrSizePt
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Scan untuk verifikasi keaslian dokumen",
+                x = leftColCenterX,
+                y = qrTop + qrSizePt + 6.5f,
+                maxWidth = sigColMaxW,
+                basePaint = qrCaptionPaint,
+                initialFontSize = 5.6f,
+                minFontSize = 4.6f
+            )
+        }
+
+        rightApprovedTte?.let { tte ->
+            val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
+            val qrSizePt = 38f
+            val qrLeft = rightColCenterX - (qrSizePt / 2f)
+            val qrTop = sigBlockY + 24.5f
+            QrCodeGenerator.drawQrVectorOnCanvas(
+                canvas = canvas,
+                content = verifyUrl,
+                left = qrLeft,
+                top = qrTop,
+                sizePt = qrSizePt
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Scan untuk verifikasi keaslian dokumen",
+                x = rightColCenterX,
+                y = qrTop + qrSizePt + 6.5f,
+                maxWidth = sigColMaxW,
+                basePaint = qrCaptionPaint,
+                initialFontSize = 5.6f,
+                minFontSize = 4.6f
+            )
+        }
+
+        // Kolom Kiri Bawah: Nama & NIP Kepala Pelaksana BPBD
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = kalakName,
             x = leftColCenterX,
-            y = sigBlockY + 54.5f,
+            y = sigBlockY + nameOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNamePaint,
             initialFontSize = 8.2f,
@@ -1095,19 +1189,27 @@ object PoskoStockOpnameExporter {
             canvas = canvas,
             text = kalakNip,
             x = leftColCenterX,
-            y = sigBlockY + 65f,
+            y = sigBlockY + nipOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNipPaint,
             initialFontSize = 7.6f,
             minFontSize = 6.2f
         )
 
-        // Kolom Kanan Bawah: Nama & NIP Petugas (Tanpa menempelkan jabatan di samping NIP agar tidak melebar)
+        // Kolom Kanan Bawah: Nama & NIP Petugas (atau Pejabat Penyetuju TTE di kolom kanan)
+        val rightFinalName = rightApprovedTte?.targetSignatoryName?.takeIf { it.isNotBlank() }
+            ?: formattedOfficerName
+        val rightFinalNip = rightApprovedTte?.targetSignatory
+            ?.let { com.example.model.SignatureRequestRecord.normalizeNip(it) }
+            ?.takeIf { it.isNotBlank() }
+            ?.let { "NIP. $it" }
+            ?: formattedNipLine
+
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = formattedOfficerName,
+            text = rightFinalName,
             x = rightColCenterX,
-            y = sigBlockY + 54.5f,
+            y = sigBlockY + nameOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNamePaint,
             initialFontSize = 8.2f,
@@ -1115,9 +1217,9 @@ object PoskoStockOpnameExporter {
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = formattedNipLine,
+            text = rightFinalNip,
             x = rightColCenterX,
-            y = sigBlockY + 65f,
+            y = sigBlockY + nipOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNipPaint,
             initialFontSize = 7.6f,

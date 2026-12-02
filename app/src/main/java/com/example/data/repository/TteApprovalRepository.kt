@@ -495,7 +495,19 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             createdBy = "${request.requestedByName} (NIP. ${request.requestedBy})"
         )
 
-        // 1. Tempel QR Code ke pojok kanan bawah PDF asli menggunakan Android PdfRenderer + PdfDocument
+        // 1. Tempel QR Code tepat di tengah kolom tanda tangan Pejabat pada PDF asli
+        val preferredStampColumn = if (request.mailType.equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)) {
+            val signerMeta = listOf(signerName, signerJabatan, actorRole, request.targetSignatoryRole)
+                .joinToString(" ")
+                .lowercase()
+            when {
+                signerMeta.contains("koord") || signerMeta.contains("administrasi") || signerMeta.contains("fitradinata") -> "LEFT"
+                signerMeta.contains("manajer") || signerMeta.contains("hitatun") -> "RIGHT"
+                else -> "CENTER"
+            }
+        } else {
+            ""
+        }
         val stampedFileRes = SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave(
             context = appContext,
             sourcePdfUrl = request.pdfUrl,
@@ -504,7 +516,9 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             signerJabatan = signerJabatan,
             signerNip = signerNip,
             signedDateLabel = signedDateLabel,
-            fallbackMail = fallbackMail
+            fallbackMail = fallbackMail,
+            mailType = request.mailType,
+            preferredColumn = preferredStampColumn
         )
         val stampedFile = stampedFileRes.getOrElse { err ->
             return@withContext Result.failure(err)

@@ -576,12 +576,46 @@ internal fun VolunteerDetailModalDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Unduh Surat Tugas (PDF)",
+                            text = "Pratinjau & Unduh Surat Tugas (PDF)",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )
                     }
+
+                    val modalContext = LocalContext.current
+                    val modalLetterNo = remember(volunteer) {
+                        volunteer.suratTugasNumber.ifBlank {
+                            VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
+                        }
+                    }
+                    val modalTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                            "${volunteer.nik}_$modalLetterNo"
+                        ),
+                        category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                        nomorSurat = modalLetterNo,
+                        docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
+                        perihal = "Penugasan Relawan ${volunteer.fullName} (NIK: ${volunteer.nik}) di ${volunteer.effectivePoskoName()}, Kec. ${volunteer.effectivePoskoDistrict()}",
+                        pengirimTujuan = "${volunteer.fullName} (${volunteer.organization})",
+                        generateDraftPdfFile = {
+                            VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
+                                context = modalContext,
+                                volunteer = volunteer,
+                                assignedDistrict = volunteer.effectivePoskoDistrict(),
+                                assignedPoskoName = volunteer.effectivePoskoName(),
+                                assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
+                                letterNumber = modalLetterNo,
+                                officerName = "Petugas Pusdalops-PB"
+                            )
+                        }
+                    )
+                    UniversalTteActionBar(
+                        spec = modalTteSpec,
+                        darkSurface = false,
+                        compact = true
+                    )
                 }
             }
         },

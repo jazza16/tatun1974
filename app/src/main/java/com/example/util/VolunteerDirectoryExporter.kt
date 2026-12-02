@@ -798,10 +798,30 @@ object VolunteerDirectoryExporter {
                         y += 14f
                     }
 
-                    // Catatan Dokumentasi Kegiatan (Sebelah Kiri) & Pengesahan Pejabat (Sebelah Kanan) secara simetris pada A4
+                    val approvedTte = runCatching {
+                        val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                        val monthTag = SimpleDateFormat("yyyyMM", Locale.US).format(Date())
+                        val purposeSlug = documentPurpose.replace(Regex("[^A-Za-z0-9]"), "_").take(20)
+                        val primaryKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                            "${monthTag}_${volunteers.size}_$purposeSlug"
+                        )
+                        val fallbackKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                            "${monthTag}_$purposeSlug"
+                        )
+                        repo.allRequests.value.firstOrNull { rec ->
+                            rec.isApproved &&
+                                rec.docId.isNotBlank() &&
+                                (rec.mailId.equals(primaryKey, ignoreCase = true) ||
+                                    rec.mailId.equals(fallbackKey, ignoreCase = true) ||
+                                    rec.mailType.equals(com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN, ignoreCase = true))
+                        }
+                    }.getOrNull()
+
                     val noteBoxW = contentW * 0.52f
                     val signColW = contentW * 0.44f
-                    val noteBoxRect = RectF(MARGIN, y, MARGIN + noteBoxW, y + 84f)
+                    val noteBoxRect = RectF(MARGIN, y, MARGIN + noteBoxW, y + 98f)
                     canvas.drawRoundRect(noteBoxRect, 6f, 6f, summaryFill)
                     canvas.drawRoundRect(noteBoxRect, 6f, 6f, summaryBorder)
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -829,12 +849,12 @@ object VolunteerDirectoryExporter {
                     val signPaint = Paint(metaPaint).apply { textAlign = Paint.Align.CENTER }
                     val signBoldPaint = Paint(metaBoldPaint).apply { textAlign = Paint.Align.CENTER }
 
-                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "Mukomuko, $currentDateStr", signCenterX, y + 10f, signPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "Mukomuko, $currentDateStr", signCenterX, y + 9f, signPaint)
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(
                         canvas = canvas,
                         text = "PUSAT PENGENDALIAN OPERASI (PUSDALOPS-PB)",
                         x = signCenterX,
-                        y = y + 22f,
+                        y = y + 20f,
                         maxWidth = signColW,
                         basePaint = signBoldPaint,
                         initialFontSize = 8.0f,
@@ -844,68 +864,69 @@ object VolunteerDirectoryExporter {
                         canvas = canvas,
                         text = "BPBD KABUPATEN MUKOMUKO",
                         x = signCenterX,
-                        y = y + 33f,
+                        y = y + 30f,
                         maxWidth = signColW,
                         basePaint = signBoldPaint,
                         initialFontSize = 8.0f,
                         minFontSize = 6.2f
                     )
 
-                    val stampHalfW = (signColW * 0.40f).coerceAtMost(88f)
-                    val stampRect = RectF(signCenterX - stampHalfW, y + 38f, signCenterX + stampHalfW, y + 66f)
-                    val stampFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(236, 253, 245)
-                        style = Paint.Style.FILL
+                    // Ruang tanda tangan bersih (hanya merender QR Code TTE di tengah kolom apabila telah disetujui Pejabat via 2FA)
+                    if (approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
+                        val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTte.docId)
+                        val qrSizePt = 40f
+                        val qrLeft = signCenterX - (qrSizePt / 2f)
+                        val qrTop = y + 34.5f
+                        QrCodeGenerator.drawQrVectorOnCanvas(
+                            canvas = canvas,
+                            content = verifyUrl,
+                            left = qrLeft,
+                            top = qrTop,
+                            sizePt = qrSizePt
+                        )
+                        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                color = Color.rgb(6, 95, 70)
+                                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                                textAlign = Paint.Align.CENTER
+                                textSize = 5.8f
+                            }
+                        )
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = "Scan untuk verifikasi keaslian dokumen",
+                            x = signCenterX,
+                            y = qrTop + qrSizePt + 7f,
+                            maxWidth = signColW + 6f,
+                            basePaint = qrCaptionPaint,
+                            initialFontSize = 5.8f,
+                            minFontSize = 4.6f
+                        )
                     }
-                    val stampBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(16, 185, 129)
-                        style = Paint.Style.STROKE
-                        strokeWidth = 1f
-                    }
-                    canvas.drawRoundRect(stampRect, 5f, 5f, stampFill)
-                    canvas.drawRoundRect(stampRect, 5f, 5f, stampBorder)
-                    val stampTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(6, 95, 70)
-                        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                        textSize = 7.2f
-                        textAlign = Paint.Align.CENTER
-                    }
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                        canvas = canvas,
-                        text = "TERVERIFIKASI SISTEM SIPAGAR KITA",
-                        x = signCenterX,
-                        y = y + 50f,
-                        maxWidth = (stampHalfW * 2f) - 10f,
-                        basePaint = stampTextPaint,
-                        initialFontSize = 7.2f,
-                        minFontSize = 5.8f
-                    )
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                        canvas = canvas,
-                        text = "ARSIP RESMI PELAPORAN BERJENJANG",
-                        x = signCenterX,
-                        y = y + 61f,
-                        maxWidth = (stampHalfW * 2f) - 10f,
-                        basePaint = stampTextPaint,
-                        initialFontSize = 7.2f,
-                        minFontSize = 5.8f
-                    )
+
+                    val finalSignatoryName = approvedTte?.targetSignatoryName?.takeIf { it.isNotBlank() }
+                        ?: resolvedOfficer.formattedName
+                    val finalSignatoryNip = approvedTte?.targetSignatory
+                        ?.let { com.example.model.SignatureRequestRecord.normalizeNip(it) }
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { "NIP. $it" }
+                        ?: resolvedOfficer.nipLine
 
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(
                         canvas = canvas,
-                        text = resolvedOfficer.formattedName,
+                        text = finalSignatoryName,
                         x = signCenterX,
-                        y = y + 80f,
+                        y = y + 91f,
                         maxWidth = signColW,
-                        basePaint = signBoldPaint,
+                        basePaint = Paint(signBoldPaint).apply { isUnderlineText = true },
                         initialFontSize = 8.4f,
                         minFontSize = 6.5f
                     )
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(
                         canvas = canvas,
-                        text = resolvedOfficer.nipLine,
+                        text = finalSignatoryNip,
                         x = signCenterX,
-                        y = y + 91f,
+                        y = y + 101f,
                         maxWidth = signColW,
                         basePaint = signPaint,
                         initialFontSize = 7.8f,

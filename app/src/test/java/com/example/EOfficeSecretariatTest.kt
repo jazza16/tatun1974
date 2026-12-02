@@ -463,4 +463,95 @@ class EOfficeSecretariatTest {
         assertTrue(revokedMail.isTteRevoked)
         assertFalse(revokedMail.isTteApproved)
     }
+
+    @Test
+    fun laporanHarianTteKeyAndSignatorySlotRouting_worksConsistently() {
+        val laporanFromTabForm = com.example.data.local.LaporanHarianEntity(
+            tanggalLaporan = "02/12/2026",
+            jenisBencana = "Banjir",
+            tanggalKejadian = "02/12/2026",
+            lokasi = "Sultan Gelumat Syah Belakang SPBU Bandar Ratu, Desa Kelurahan Bandar Ratu, Kec. Kota Mukomuko"
+        )
+        val keyTabForm = com.example.util.PdfGenerator.buildLaporanTteDocumentKey(laporanFromTabForm)
+        val keyComposeForm = com.example.util.PdfGenerator.buildLaporanTteDocumentKey(
+            laporan = laporanFromTabForm,
+            explicitDistrict = "Kota Mukomuko"
+        )
+        assertEquals(keyTabForm, keyComposeForm)
+        assertTrue(keyTabForm.startsWith("LAPORAN_HARIAN_"))
+
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val draftSpec = com.example.util.PdfGenerator.buildLaporanTteDraftSpec(
+            context = context,
+            laporan = laporanFromTabForm,
+            listLog = emptyList(),
+            listLogistik = emptyList()
+        )
+        assertEquals(keyTabForm, draftSpec.documentKey)
+        assertEquals(com.example.model.TteDocumentCategory.LAPORAN_HARIAN, draftSpec.category)
+        assertTrue(draftSpec.docTitle.contains("Kota Mukomuko"))
+
+        val koordSig = com.example.model.ResolvedSignatory(
+            slotKey = com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
+            roleLine1 = "Koord. Administrasi",
+            roleLine2 = "Pusdalops-PB",
+            formattedName = "AAN FITRADINATA, SE",
+            nip = "197903122006041007",
+            nipLine = "NIP. 197903122006041007"
+        )
+        val manajerSig = com.example.model.ResolvedSignatory(
+            slotKey = com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS,
+            roleLine1 = "Manajer Pusdalops PB",
+            roleLine2 = "BPBD Mukomuko",
+            formattedName = "HITATUN ARAZAK",
+            nip = "197401282006041006",
+            nipLine = "NIP. 197401282006041006"
+        )
+        val pengawasSig = com.example.model.ResolvedSignatory(
+            slotKey = com.example.model.DocumentSettings.SLOT_PENGAWAS,
+            roleLine1 = "Pengawas",
+            roleLine2 = "Kepala Pelaksana BPBD Mukomuko",
+            formattedName = "RURI IRWANDI, ST, MT",
+            nip = "197906072006041011",
+            nipLine = "NIP. 197906072006041011"
+        )
+
+        val approvedKoord = SignatureRequestRecord(
+            id = "REQ_K",
+            docId = "doc-koord",
+            targetSignatory = "197903122006041007",
+            targetSignatoryName = "AAN FITRADINATA, SE",
+            targetSignatoryRole = "Koord. Administrasi",
+            status = SignatureRequestStatus.APPROVED
+        )
+        val approvedManajer = SignatureRequestRecord(
+            id = "REQ_M",
+            docId = "doc-manajer",
+            targetSignatory = "197401282006041006",
+            targetSignatoryName = "HITATUN ARAZAK",
+            targetSignatoryRole = "Manajer Pusdalops-PB",
+            status = SignatureRequestStatus.APPROVED
+        )
+        val approvedKalaksa = SignatureRequestRecord(
+            id = "REQ_P",
+            docId = "doc-kalaksa",
+            targetSignatory = "197906072006041011",
+            targetSignatoryName = "RURI IRWANDI, ST, MT",
+            targetSignatoryRole = "Kepala Pelaksana",
+            status = SignatureRequestStatus.APPROVED
+        )
+
+        assertEquals(
+            com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(approvedKoord, koordSig, manajerSig, pengawasSig)
+        )
+        assertEquals(
+            com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS,
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(approvedManajer, koordSig, manajerSig, pengawasSig)
+        )
+        assertEquals(
+            com.example.model.DocumentSettings.SLOT_PENGAWAS,
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(approvedKalaksa, koordSig, manajerSig, pengawasSig)
+        )
+    }
 }

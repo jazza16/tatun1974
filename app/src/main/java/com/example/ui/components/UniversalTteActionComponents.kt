@@ -165,7 +165,7 @@ fun UniversalTteActionBar(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (compact) "Ajukan TTE Pejabat" else "Ajukan TTE QR Pejabat (${TteDocumentCategory.toDisplayLabel(spec.category)})",
+                        text = if (compact) "Ajukan TTE QR Pejabat" else "Ajukan TTE QR Pejabat (${TteDocumentCategory.toDisplayLabel(spec.category)})",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 2,

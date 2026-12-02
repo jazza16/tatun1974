@@ -588,7 +588,24 @@ object SopOperasionalSipagarPdfExporter {
             paint = bodyPaint,
             width = contentWidth.toInt()
         )
-        val signBlockTotalHeight = 8f + 14f + 14f + signSubLayout.height + 10f + 54f
+        val approvedSopTte = try {
+            val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+            val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                "BPBD_MUKOMUKO_V1"
+            )
+            repo.allRequests.value.firstOrNull { rec ->
+                rec.isApproved &&
+                    rec.docId.isNotBlank() &&
+                    (rec.mailId.equals(canonicalKey, ignoreCase = true) ||
+                        rec.mailType.equals(com.example.model.TteDocumentCategory.SOP_OPERASIONAL, ignoreCase = true))
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val boxHeight = if (approvedSopTte != null) 114f else 56f
+        val signBlockTotalHeight = 8f + 14f + 14f + signSubLayout.height + 10f + boxHeight + 4f
         ensureSpace(signBlockTotalHeight)
 
         cursorY += 8f
@@ -617,8 +634,8 @@ object SopOperasionalSipagarPdfExporter {
         canvas.restore()
         cursorY += signSubLayout.height + 10f
 
-        val boxLeft = RectF(marginH, cursorY, marginH + (contentWidth * 0.48f), cursorY + 52f)
-        val boxRight = RectF(marginH + (contentWidth * 0.52f), cursorY, pageWidth - marginH, cursorY + 52f)
+        val boxLeft = RectF(marginH, cursorY, marginH + (contentWidth * 0.48f), cursorY + boxHeight)
+        val boxRight = RectF(marginH + (contentWidth * 0.52f), cursorY, pageWidth - marginH, cursorY + boxHeight)
         val boxBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(148, 163, 184)
             style = Paint.Style.STROKE
@@ -632,10 +649,95 @@ object SopOperasionalSipagarPdfExporter {
         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disusun & Diverifikasi Oleh:", boxLeft.left + 8f, boxLeft.top + 14f, leftInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Lead Software Engineer & Admin Sistem TI", boxLeft.left + 8f, boxLeft.top + 27f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pusdalops-PB BPBD Kab. Mukomuko", boxLeft.left + 8f, boxLeft.top + 40f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
+        if (approvedSopTte != null) {
+            val requesterText = "Pemohon: ${approvedSopTte.requestedByName.ifBlank { displayOfficerName }}"
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas,
+                requesterText,
+                boxLeft.left + 8f,
+                boxLeft.bottom - 10f,
+                leftInnerMaxW,
+                bodyPaint,
+                8.0f,
+                6.2f
+            )
+        }
 
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disahkan Oleh:", boxRight.left + 8f, boxRight.top + 14f, rightInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Kepala Pelaksana / Manajer Pusdalops-PB", boxRight.left + 8f, boxRight.top + 27f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "BPBD Kabupaten Mukomuko", boxRight.left + 8f, boxRight.top + 40f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
+        val rightCenterX = boxRight.centerX()
+        val centeredBoldPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER }
+        val centeredBodyPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
+
+        if (approvedSopTte != null) {
+            val roleLabel = approvedSopTte.targetSignatoryJabatan.ifBlank {
+                approvedSopTte.targetSignatoryRole.ifBlank { "Kepala Pelaksana / Manajer Pusdalops-PB" }
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas,
+                "Disahkan Oleh: $roleLabel",
+                rightCenterX,
+                boxRight.top + 13f,
+                rightInnerMaxW,
+                centeredBoldPaint,
+                8.4f,
+                6.2f
+            )
+            val qrPayload = approvedSopTte.effectiveVerifyUrl
+            val qrSize = 38f
+            QrCodeGenerator.drawQrVectorOnCanvas(
+                canvas = canvas,
+                content = qrPayload,
+                left = rightCenterX - (qrSize / 2f),
+                top = boxRight.top + 20f,
+                sizePt = qrSize
+            )
+            val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 5.4f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+                textAlign = Paint.Align.CENTER
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Scan untuk verifikasi keaslian dokumen",
+                x = rightCenterX,
+                y = boxRight.top + 66f,
+                maxWidth = rightInnerMaxW,
+                basePaint = captionPaint,
+                initialFontSize = 5.4f,
+                minFontSize = 4.4f
+            )
+            val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = true }
+            val signatoryName = approvedSopTte.targetSignatoryName.ifBlank { "RURI IRWANDI, ST. MT" }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = signatoryName,
+                x = rightCenterX,
+                y = boxRight.top + 96f,
+                maxWidth = rightInnerMaxW,
+                basePaint = underlineBoldPaint,
+                initialFontSize = 8.4f,
+                minFontSize = 6.2f
+            )
+            val nipFormatted = if (approvedSopTte.targetSignatory.isNotBlank()) {
+                "NIP. ${approvedSopTte.targetSignatory}"
+            } else {
+                "NIP. 197906072006041011"
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = nipFormatted,
+                x = rightCenterX,
+                y = boxRight.top + 106f,
+                maxWidth = rightInnerMaxW,
+                basePaint = centeredBodyPaint,
+                initialFontSize = 7.4f,
+                minFontSize = 5.8f
+            )
+        } else {
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disahkan Oleh:", boxRight.left + 8f, boxRight.top + 14f, rightInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Kepala Pelaksana / Manajer Pusdalops-PB", boxRight.left + 8f, boxRight.top + 27f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "BPBD Kabupaten Mukomuko", boxRight.left + 8f, boxRight.top + 40f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
+        }
 
         drawPageFooter(canvas, pageWidth, pageHeight, marginH, pageNumber, footerPaint)
         pdfDocument.finishPage(currentPage)
@@ -1125,6 +1227,43 @@ object SopOperasionalSipagarPdfExporter {
                     }
 
                     HorizontalDivider(color = ComposeColor(0xFF334155))
+
+                    // Bar Pengajuan TTE QR Pejabat untuk Dokumen SOP Operasional
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ComposeColor(0xFF1E293B))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        val sopDialogTteSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                                "BPBD_MUKOMUKO_V1"
+                            ),
+                            category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                            nomorSurat = "360/SOP-SIPAGAR/BPBD-MMK/2026",
+                            docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
+                            perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
+                            pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",
+                            generateDraftPdfFile = {
+                                val bytes = generateSopPdfBytes(
+                                    context = context,
+                                    officerName = officerName.ifBlank { "Administrator Pusdalops-PB" },
+                                    officerNip = officerNip.ifBlank { "ADMIN-TI-BPBD" }
+                                )
+                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_SOP_Operasional_SIPAGAR_KITA.pdf",
+                                    pdfBytes = bytes
+                                )
+                            }
+                        )
+                        com.example.ui.components.UniversalTteActionBar(
+                            spec = sopDialogTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
+                    }
 
                     // Tombol Aksi Unduh & Bagikan PDF Resmi
                     Row(

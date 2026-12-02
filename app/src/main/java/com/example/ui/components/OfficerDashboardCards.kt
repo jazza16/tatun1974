@@ -1220,6 +1220,77 @@ internal fun OfficerIncidentReportCard(
                     )
                 }
             }
+
+            if (isOfficerLoggedIn) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val sptReportKeyId = "WARGA-${report.id.takeLast(7)}"
+                val sptLetterNo = com.example.util.TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                    sequenceTail = report.id,
+                    assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                )
+                val sptReportTteSpec = com.example.model.TteDocumentDraftSpec(
+                    documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.SPT_TRC,
+                        sptReportKeyId
+                    ),
+                    category = com.example.model.TteDocumentCategory.SPT_TRC,
+                    nomorSurat = sptLetterNo,
+                    docTitle = "SPT TRC • ${report.disasterType} (#${report.id.takeLast(7)})",
+                    perihal = "SPT Tindak Lanjut Laporan Warga: ${report.disasterType} (${report.village}, Kec. ${report.district})",
+                    pengirimTujuan = "Regu Siaga TRC & Relawan Posko Kec. ${report.district}",
+                    generateDraftPdfFile = {
+                        com.example.data.repository.VolunteerRepository.getInstance(context)
+                        val trcRepo = com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
+                        val roster = trcRepo.loadAllAsnTrcRoster()
+                        val volunteers = com.example.util.PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
+                        val deployment = com.example.util.PersonnelAutoSyncResolver.recommendSptDeployment(
+                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                            disasterType = report.disasterType,
+                            district = report.district,
+                            notes = "${report.incidentLocation} ${report.village} ${report.additionalNotes}",
+                            allAsnRoster = roster,
+                            volunteers = volunteers
+                        )
+                        val (kalaksaName, kalaksaNip) = com.example.util.TrcAssignmentPdfGenerator.resolveKalaksaIdentity(context)
+                        val todayStr = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date())
+                        val nowWib = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date()) + " WIB"
+                        val coordText = String.format(java.util.Locale.US, "%.4f, %.4f", report.latitude, report.longitude)
+                        val draftOrder = com.example.data.repository.TrcAssignmentOrder(
+                            orderId = "SPT-${report.id.takeLast(6)}",
+                            letterNumber = sptLetterNo,
+                            incidentCode = sptReportKeyId,
+                            disasterTitle = report.disasterType,
+                            locationDistrict = report.district,
+                            locationDetail = "${report.incidentLocation.ifBlank { "Desa ${report.village}" }}, Desa ${report.village} (GPS: $coordText)",
+                            startDate = todayStr,
+                            endDate = "$todayStr (s.d. selesai)",
+                            missionSummary = "Tindak Lanjut & Verifikasi Laporan Warga #${report.id.takeLast(7)} (Pelapor: ${report.reporterName.ifBlank { "Warga" }}) di Desa ${report.village}, Kec. ${report.district}. ${report.additionalNotes}",
+                            alertLevel = report.status,
+                            assignedPersonnel = deployment.assignedPersonnel,
+                            kalaksaName = kalaksaName,
+                            kalaksaNip = kalaksaNip,
+                            issuedAtWib = nowWib,
+                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                            assignedVolunteers = deployment.assignedVolunteers,
+                            assignmentBasisSummary = deployment.basisSummary
+                        )
+                        val bytes = com.example.util.TrcAssignmentPdfGenerator.buildAssignmentPdfBytes(
+                            context = context,
+                            order = draftOrder
+                        )
+                        com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                            context = context,
+                            safeFileName = "Draft_SPT_TRC_${report.id.takeLast(7)}.pdf",
+                            pdfBytes = bytes
+                        )
+                    }
+                )
+                UniversalTteActionBar(
+                    spec = sptReportTteSpec,
+                    darkSurface = true,
+                    compact = true
+                )
+            }
         }
     }
 }

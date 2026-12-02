@@ -206,32 +206,55 @@ object SuratKeluarPdfGenerator {
             }
 
             val req = Request.Builder().url(cleanUrl).get().build()
+            var lastHttpCode = 0
+            var downloadedBytes: ByteArray? = null
             pdfHttpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(
-                        IllegalStateException("Gagal mengunduh dokumen (HTTP ${resp.code}).")
-                    )
+                lastHttpCode = resp.code
+                if (resp.isSuccessful) {
+                    downloadedBytes = resp.body?.bytes()
                 }
-                val bytes = resp.body?.bytes() ?: ByteArray(0)
-                if (bytes.isEmpty()) {
-                    return@withContext Result.failure(IllegalStateException("Berkas dokumen kosong (0 byte)."))
-                }
-                val detectedPdf = bytes.size >= 4 &&
-                    bytes[0] == '%'.code.toByte() &&
-                    bytes[1] == 'P'.code.toByte() &&
-                    bytes[2] == 'D'.code.toByte() &&
-                    bytes[3] == 'F'.code.toByte()
-                val actualFile = if (detectedPdf) {
-                    File(cacheDir, "${filePrefix}_${urlHash}.pdf")
-                } else {
-                    cached
-                }
-                FileOutputStream(actualFile).use { fos ->
-                    fos.write(bytes)
-                    fos.flush()
-                }
-                Result.success(actualFile)
             }
+
+            // Fallback header Supabase Storage apabila URL berasal dari Supabase bucket privat
+            if (downloadedBytes == null && cleanUrl.contains("/storage/v1/object/", ignoreCase = true)) {
+                val sbKey = com.example.data.api.SupabaseClient.getEffectiveSupabaseKey()
+                if (sbKey.isNotBlank()) {
+                    val authReq = Request.Builder()
+                        .url(cleanUrl)
+                        .get()
+                        .header("apikey", sbKey)
+                        .header("Authorization", "Bearer $sbKey")
+                        .build()
+                    pdfHttpClient.newCall(authReq).execute().use { resp ->
+                        lastHttpCode = resp.code
+                        if (resp.isSuccessful) {
+                            downloadedBytes = resp.body?.bytes()
+                        }
+                    }
+                }
+            }
+
+            val bytes = downloadedBytes ?: return@withContext Result.failure(
+                IllegalStateException("Gagal mengunduh dokumen (HTTP $lastHttpCode).")
+            )
+            if (bytes.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException("Berkas dokumen kosong (0 byte)."))
+            }
+            val detectedPdf = bytes.size >= 4 &&
+                bytes[0] == '%'.code.toByte() &&
+                bytes[1] == 'P'.code.toByte() &&
+                bytes[2] == 'D'.code.toByte() &&
+                bytes[3] == 'F'.code.toByte()
+            val actualFile = if (detectedPdf) {
+                File(cacheDir, "${filePrefix}_${urlHash}.pdf")
+            } else {
+                cached
+            }
+            FileOutputStream(actualFile).use { fos ->
+                fos.write(bytes)
+                fos.flush()
+            }
+            Result.success(actualFile)
         } catch (t: Throwable) {
             Result.failure(
                 IllegalStateException("Gagal mengunduh berkas PDF: ${t.localizedMessage ?: "Periksa koneksi"}", t)
@@ -252,7 +275,9 @@ object SuratKeluarPdfGenerator {
         signerJabatan: String,
         signerNip: String,
         signedDateLabel: String = DigitalSignatureRecord.formatSignatureDateWib(),
-        fallbackMail: EOfficeMailRecord? = null
+        fallbackMail: EOfficeMailRecord? = null,
+        mailType: String = "",
+        preferredColumn: String = ""
     ): Result<File> = withContext(Dispatchers.IO) {
         val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteDocId)
         val outDir = File(context.cacheDir, "tte_signed_output").apply {
@@ -310,6 +335,17 @@ object SuratKeluarPdfGenerator {
                     ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
                         PdfRenderer(pfd).use { renderer ->
                             val count = renderer.pageCount.coerceAtLeast(1)
+                            // Untuk Laporan Harian (4-5 halaman: Hal. 1 Kejadian, Hal. 2/3 Tanda Tangan,
+                            // Hal. 3-4/4-5 Lampiran Statistik & Cuaca BMKG), stempel QR diarahkan ke halaman TTD.
+                            val isLaporanHarian = mailType.equals(
+                                com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                                ignoreCase = true
+                            )
+                            val targetStampPageIndex = when {
+                                isLaporanHarian && count >= 5 -> 2
+                                isLaporanHarian && count >= 3 -> 1
+                                else -> count - 1
+                            }
                             for (i in 0 until count) {
                                 renderer.openPage(i).use { srcPage ->
                                     val pageW = A4_WIDTH
@@ -327,13 +363,18 @@ object SuratKeluarPdfGenerator {
                                     rawPageBitmap.eraseColor(Color.WHITE)
                                     srcPage.render(rawPageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                                    val isLastPage = (i == count - 1)
-                                    val detectedSlot = if (isLastPage) {
-                                        findSignatureColumnQrSlot(rawPageBitmap, pageW, pageH)
+                                    val isTargetStampPage = (i == targetStampPageIndex)
+                                    val detectedSlot = if (isTargetStampPage) {
+                                        findSignatureColumnQrSlot(
+                                            bitmap = rawPageBitmap,
+                                            pageWidth = pageW,
+                                            pageHeight = pageH,
+                                            preferredColumn = preferredColumn
+                                        )
                                     } else {
                                         null
                                     }
-                                    val needsBottomExtension = isLastPage && detectedSlot == null
+                                    val needsBottomExtension = isTargetStampPage && detectedSlot == null
                                     val outPageH = if (needsBottomExtension) pageH + 92 else pageH
 
                                     // Kompres halaman sumber via JPEG ringan agar PDF hasil TTE hemat kuota (< 2 MB)
@@ -366,9 +407,14 @@ object SuratKeluarPdfGenerator {
                                         pageBitmap.recycle()
                                     }
 
-                                    if (isLastPage) {
+                                    if (isTargetStampPage) {
+                                        val fallbackCenterFrac = when (preferredColumn.trim().uppercase(Locale.ROOT)) {
+                                            "LEFT" -> 0.21f
+                                            "CENTER" -> 0.50f
+                                            else -> 0.72f
+                                        }
                                         val finalSlot = detectedSlot ?: SignatureQrSlot(
-                                            centerX = pageW * 0.72f,
+                                            centerX = pageW * fallbackCenterFrac,
                                             topPt = pageH.toFloat() + 6f,
                                             bottomPt = outPageH.toFloat() - 8f
                                         )
@@ -452,7 +498,8 @@ object SuratKeluarPdfGenerator {
     private fun findSignatureColumnQrSlot(
         bitmap: Bitmap,
         pageWidth: Int,
-        pageHeight: Int
+        pageHeight: Int,
+        preferredColumn: String = ""
     ): SignatureQrSlot? {
         val w = bitmap.width
         val h = bitmap.height
@@ -529,7 +576,7 @@ object SuratKeluarPdfGenerator {
 
             fun finalizeRun(startPx: Int, endPx: Int) {
                 val gapPt = (endPx - startPx + 1) / scaleY
-                if (gapPt < 44f) return
+                if (gapPt < 40f) return
 
                 val lookAbove = (38f * scaleY).toInt().coerceAtLeast(8)
                 val lookBelow = (46f * scaleY).toInt().coerceAtLeast(8)
@@ -594,6 +641,23 @@ object SuratKeluarPdfGenerator {
                 finalizeRun(runStart, yEndPx)
             }
             return bestBracketed to bestOpenBottom
+        }
+
+        // Jika kolom tanda tangan spesifik ditetapkan (misal blok piramida 3 kolom Laporan Harian),
+        // prioritaskan band kolom Pejabat penyetuju terlebih dahulu.
+        when (preferredColumn.trim().uppercase(Locale.ROOT)) {
+            "LEFT" -> {
+                val (leftBracketed, _) = scanBand(0.05f, 0.39f, 0.21f)
+                if (leftBracketed != null) return leftBracketed
+            }
+            "RIGHT" -> {
+                val (rightTightBracketed, _) = scanBand(0.61f, 0.95f, 0.79f)
+                if (rightTightBracketed != null) return rightTightBracketed
+            }
+            "CENTER" -> {
+                val (centerTightBracketed, _) = scanBand(0.24f, 0.76f, 0.50f)
+                if (centerTightBracketed != null) return centerTightBracketed
+            }
         }
 
         // Prioritas 1: Kolom tanda tangan sisi kanan (standar surat dinas BPBD)

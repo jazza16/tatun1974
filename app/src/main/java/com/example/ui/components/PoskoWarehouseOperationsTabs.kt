@@ -367,6 +367,67 @@ fun WarehouseMovementAndSupplyChainTab(
     val trcRepo = remember(context) { TrcRapidAssessmentRepository.getInstance(context) }
     val asnRoster = remember(trcRepo) { trcRepo.loadAllAsnTrcRoster() }
     val assignmentOrders by trcRepo.assignmentOrders.collectAsState()
+    val currentTrcAssessment by trcRepo.assessment.collectAsState()
+
+    // Auto-sinkronisasi antrean rekomendasi Kaji Cepat TRC ke Gudang Logistik apabila antrean masih kosong,
+    // sehingga fitur Cetak SPT Distribusi Logistik & Surat Jalan Distribusi Logistik SELALU tersedia di Tab 4.
+    LaunchedEffect(trcFollowUpRequests.size, currentTrcAssessment.incidentCode) {
+        if (trcFollowUpRequests.isEmpty() && currentTrcAssessment.urgentNeeds.isNotEmpty()) {
+            try {
+                val latestSptNo = assignmentOrders.firstOrNull()?.letterNumber.orEmpty()
+                com.example.data.repository.PoskoLogisticsRepository.getInstance(context).syncTrcApprovedFindings(
+                    report = currentTrcAssessment,
+                    assignmentLetterNumber = latestSptNo
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val effectiveTrcRequests: List<TrcLogisticsFollowUpRequest> = remember(
+        trcFollowUpRequests,
+        currentTrcAssessment,
+        assignmentOrders
+    ) {
+        if (trcFollowUpRequests.isNotEmpty()) {
+            trcFollowUpRequests
+        } else {
+            val report = currentTrcAssessment
+            val latestSptNo = assignmentOrders.firstOrNull()?.letterNumber.orEmpty()
+            val poskoName = report.activatedPoskoName.ifBlank { "Balai Desa Tanah Rekah" }
+            val poskoDistrict = report.district.ifBlank { "Kota Mukomuko" }
+            val trcCode = "TRC-${report.incidentCode.takeLast(3).ifBlank { "006" }}"
+            report.urgentNeeds.mapIndexed { idx, need ->
+                val mappedSkuCode = when (need.category) {
+                    com.example.model.UrgentNeedCategory.LOGISTIK -> "LOG-SEMBAKO"
+                    com.example.model.UrgentNeedCategory.AIR_BERSIH -> "LOG-AIR"
+                    com.example.model.UrgentNeedCategory.TENDA -> "LOG-TENDA"
+                    com.example.model.UrgentNeedCategory.MEDIS -> "LOG-OBAT"
+                    com.example.model.UrgentNeedCategory.ALAT_BERAT -> "LOG-TENDA"
+                }
+                TrcLogisticsFollowUpRequest(
+                    requestId = "REQ-${report.incidentCode}-${need.id.ifBlank { idx.toString() }}",
+                    trcReportId = report.incidentCode,
+                    assignmentLetterNumber = latestSptNo,
+                    poskoId = "POSKO_TRC_${report.incidentCode}",
+                    poskoCode = trcCode,
+                    poskoName = poskoName,
+                    district = poskoDistrict,
+                    commodityCode = mappedSkuCode,
+                    itemName = need.category.label,
+                    requestedQuantity = need.quantity.coerceAtLeast(1),
+                    unit = need.unit.ifBlank { need.category.defaultUnit },
+                    priority = if (need.status == com.example.model.UrgentNeedStatus.MENDESAK) "MENDESAK" else "TERSEDIA",
+                    notes = need.notes,
+                    kalaksaName = "RURI IRWANDI, ST, MT",
+                    approvedAtIso = "2026-12-02 08:00 WIB",
+                    status = "MENUNGGU_DROPING",
+                    fulfilledRefDocNo = "",
+                    fulfilledAtIso = ""
+                )
+            }
+        }
+    }
 
     var overrideWarehouseNip by rememberSaveable { mutableStateOf("") }
     var overrideCourierNip by rememberSaveable { mutableStateOf("") }
@@ -380,7 +441,7 @@ fun WarehouseMovementAndSupplyChainTab(
     val activeOfficerName = remember(context) { OfficerAuthManager(context).getOfficerName() }
 
     val combinedResolvedTeam: LogisticsDistributionTeam? = remember(
-        trcFollowUpRequests,
+        effectiveTrcRequests,
         activeOfficerName,
         volunteers,
         assignmentOrders,
@@ -392,10 +453,10 @@ fun WarehouseMovementAndSupplyChainTab(
         includeSkilledVolunteers,
         manualVolunteerIds
     ) {
-        if (trcFollowUpRequests.isEmpty()) null
+        if (effectiveTrcRequests.isEmpty()) null
         else PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
             context = context,
-            requests = trcFollowUpRequests,
+            requests = effectiveTrcRequests,
             rawOfficerName = activeOfficerName,
             volunteersOverride = volunteers,
             overrideWarehouseNip = overrideWarehouseNip,
@@ -408,9 +469,9 @@ fun WarehouseMovementAndSupplyChainTab(
         )
     }
 
-    if (showTeamConfigDialog && trcFollowUpRequests.isNotEmpty()) {
+    if (showTeamConfigDialog && effectiveTrcRequests.isNotEmpty()) {
         LogisticsTeamAssignmentDialog(
-            requests = trcFollowUpRequests,
+            requests = effectiveTrcRequests,
             asnRoster = asnRoster,
             volunteers = volunteers,
             currentWarehouseNip = overrideWarehouseNip,
@@ -452,7 +513,8 @@ fun WarehouseMovementAndSupplyChainTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 0. Antrean Tindak Lanjut Rekomendasi Kaji Cepat TRC (Eksekusi Mutlak Petugas Logistik/Gudang)
-        if (trcFollowUpRequests.isNotEmpty()) {
+        // Selalu ditampilkan di bagian paling atas Tab 4 agar Cetak SPT Distribusi Logistik & Surat Jalan tidak pernah hilang.
+        if (effectiveTrcRequests.isNotEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
@@ -587,7 +649,7 @@ fun WarehouseMovementAndSupplyChainTab(
                             onClick = {
                                 val resolvedForPrint = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
                                     context = context,
-                                    requests = trcFollowUpRequests,
+                                    requests = effectiveTrcRequests,
                                     rawOfficerName = activeOfficerName,
                                     volunteersOverride = volunteers,
                                     overrideWarehouseNip = overrideWarehouseNip,
@@ -600,7 +662,7 @@ fun WarehouseMovementAndSupplyChainTab(
                                 )
                                 TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
                                     context = context,
-                                    requests = trcFollowUpRequests,
+                                    requests = effectiveTrcRequests,
                                     officerName = activeOfficerName,
                                     resolvedTeam = resolvedForPrint,
                                     launchShareIntent = true
@@ -622,31 +684,31 @@ fun WarehouseMovementAndSupplyChainTab(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Cetak SPT Petugas & Surat Jalan Distribusi (${trcFollowUpRequests.size} Barang)",
+                                text = "Cetak SPT Petugas & Surat Jalan Distribusi (${effectiveTrcRequests.size} Barang)",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
                         }
 
-                        val firstReq = trcFollowUpRequests.firstOrNull()
+                        val firstReq = effectiveTrcRequests.firstOrNull()
                         val waybillRef = firstReq?.fulfilledRefDocNo?.ifBlank {
                             "SJ-TRC-${firstReq.trcReportId.ifBlank { "MMK" }}"
                         } ?: "SJ-TRC-MMK"
                         val waybillTteSpec = com.example.model.TteDocumentDraftSpec(
                             documentKey = com.example.model.TteDocumentCategory.buildStableKey(
                                 com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
-                                "${waybillRef}_${trcFollowUpRequests.size}"
+                                "${waybillRef}_${effectiveTrcRequests.size}"
                             ),
                             category = com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
                             nomorSurat = waybillRef,
                             docTitle = "SPT & Surat Jalan Logistik ($waybillRef)",
-                            perihal = "Distribusi ${trcFollowUpRequests.size} item logistik ke ${firstReq?.poskoName ?: "Posko Lapangan"} (Kec. ${firstReq?.district ?: "Mukomuko"})",
+                            perihal = "Distribusi ${effectiveTrcRequests.size} item logistik ke ${firstReq?.poskoName ?: "Posko Lapangan"} (Kec. ${firstReq?.district ?: "Mukomuko"})",
                             pengirimTujuan = firstReq?.poskoName ?: "Posko Penerima BPBD Mukomuko",
                             generateDraftPdfFile = {
                                 val resolvedForTte = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
                                     context = context,
-                                    requests = trcFollowUpRequests,
+                                    requests = effectiveTrcRequests,
                                     rawOfficerName = activeOfficerName,
                                     volunteersOverride = volunteers,
                                     overrideWarehouseNip = overrideWarehouseNip,
@@ -659,7 +721,7 @@ fun WarehouseMovementAndSupplyChainTab(
                                 )
                                 val bytes = TrcAssignmentPdfGenerator.buildLogisticsWaybillPdfBytes(
                                     context = context,
-                                    requests = trcFollowUpRequests,
+                                    requests = effectiveTrcRequests,
                                     officerName = activeOfficerName,
                                     resolvedTeam = resolvedForTte
                                 )
@@ -676,7 +738,7 @@ fun WarehouseMovementAndSupplyChainTab(
                             compact = true
                         )
 
-                        trcFollowUpRequests.forEach { req ->
+                        effectiveTrcRequests.forEach { req ->
                             val isPending = req.isPending
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -727,6 +789,13 @@ fun WarehouseMovementAndSupplyChainTab(
                                         if (isPending) {
                                             Button(
                                                 onClick = {
+                                                    if (trcFollowUpRequests.isEmpty()) {
+                                                        val latestSptNo = assignmentOrders.firstOrNull()?.letterNumber.orEmpty()
+                                                        com.example.data.repository.PoskoLogisticsRepository.getInstance(context).syncTrcApprovedFindings(
+                                                            report = currentTrcAssessment,
+                                                            assignmentLetterNumber = latestSptNo
+                                                        )
+                                                    }
                                                     val res = onFulfillTrcRequest(req.requestId)
                                                     res.onSuccess { mov ->
                                                         Toast.makeText(
@@ -814,6 +883,50 @@ fun WarehouseMovementAndSupplyChainTab(
                                             color = WmsCyan
                                         )
                                     }
+
+                                    val itemDocNo = req.fulfilledRefDocNo.ifBlank { "SJ-ITEM-${req.requestId.takeLast(6)}" }
+                                    val itemWaybillTteSpec = com.example.model.TteDocumentDraftSpec(
+                                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                            com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                                            itemDocNo
+                                        ),
+                                        category = com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                                        nomorSurat = itemDocNo,
+                                        docTitle = "SPT & Surat Jalan Droping (${req.itemName})",
+                                        perihal = "SPT & Surat Jalan Droping Logistik: ${req.itemName} (${req.requestedQuantity} ${req.unit}) -> ${req.poskoName}",
+                                        pengirimTujuan = req.poskoName.ifBlank { "Posko Penerima BPBD Mukomuko" },
+                                        generateDraftPdfFile = {
+                                            val resolvedItemTeam = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
+                                                context = context,
+                                                requests = listOf(req),
+                                                rawOfficerName = activeOfficerName,
+                                                volunteersOverride = volunteers,
+                                                overrideWarehouseNip = overrideWarehouseNip,
+                                                overrideCourierNip = overrideCourierNip,
+                                                overrideCourierVolunteerId = overrideCourierVolunteerId,
+                                                overridePoskoCoordNip = overridePoskoCoordNip,
+                                                overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+                                                includeSkilledVolunteers = includeSkilledVolunteers,
+                                                manualVolunteerIds = manualVolunteerIds
+                                            )
+                                            val bytes = TrcAssignmentPdfGenerator.buildLogisticsWaybillPdfBytes(
+                                                context = context,
+                                                requests = listOf(req),
+                                                officerName = activeOfficerName,
+                                                resolvedTeam = resolvedItemTeam
+                                            )
+                                            com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                                context = context,
+                                                safeFileName = "Draft_Surat_Jalan_$itemDocNo.pdf",
+                                                pdfBytes = bytes
+                                            )
+                                        }
+                                    )
+                                    UniversalTteActionBar(
+                                        spec = itemWaybillTteSpec,
+                                        darkSurface = true,
+                                        compact = true
+                                    )
                                 }
                             }
                         }

@@ -6,33 +6,45 @@ import com.example.data.local.DistribusiLogistikEntity
 import com.example.data.local.LaporanHarianDao
 import com.example.data.local.LaporanHarianEntity
 import com.example.data.local.LogKomunikasiEntity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class LaporanViewModel : ViewModel() {
 
-    // 1. Wadah data sementara (default kosong)
-    var laporanSementara = LaporanHarianEntity(
-        jenisBencana = "",
-        tanggalKejadian = "",
-        waktuKejadian = "",
-        kedalaman = "",
-        lokasiBencana = "",
-        koordinat = "",
-        cakupanDampak = "",
-        kondisiCuaca = "Data cuaca tidak tersedia",
-        cuacaSaatKejadian = "Data cuaca tidak tersedia",
-        upayaDilakukan = "",
-        kondisiMutakhir = "",
-        korbanLuka = 0,
-        korbanMeninggal = 0,
-        kerusakan = "",
-        penyebab = "",
-        sumberInformasi = "",
-        tanggalSurat = "",
-        tanggalTerima = "",
-        petugasJaga = "HITATUN ARAZAK", // Bisa diisi dari DataStore nanti
-        tanggalLaporanDibuat = ""
+    // 1. Wadah data sementara reaktif agar Tab 4 (Cetak PDF & Pengajuan TTE) selalu sinkron dengan Tab 1-3
+    private val _laporanState = MutableStateFlow(
+        LaporanHarianEntity(
+            jenisBencana = "",
+            tanggalKejadian = "",
+            waktuKejadian = "",
+            kedalaman = "",
+            lokasiBencana = "",
+            koordinat = "",
+            cakupanDampak = "",
+            kondisiCuaca = "Data cuaca tidak tersedia",
+            cuacaSaatKejadian = "Data cuaca tidak tersedia",
+            upayaDilakukan = "",
+            kondisiMutakhir = "",
+            korbanLuka = 0,
+            korbanMeninggal = 0,
+            kerusakan = "",
+            penyebab = "",
+            sumberInformasi = "",
+            tanggalSurat = "",
+            tanggalTerima = "",
+            petugasJaga = "HITATUN ARAZAK", // Bisa diisi dari DataStore nanti
+            tanggalLaporanDibuat = ""
+        )
     )
+    val laporanState: StateFlow<LaporanHarianEntity> = _laporanState.asStateFlow()
+
+    var laporanSementara: LaporanHarianEntity
+        get() = _laporanState.value
+        set(value) {
+            _laporanState.value = value
+        }
 
     // 2. Wadah untuk Log BPBD / BNPB (bisa lebih dari 1)
     var listLogSementara = mutableListOf<LogKomunikasiEntity>()

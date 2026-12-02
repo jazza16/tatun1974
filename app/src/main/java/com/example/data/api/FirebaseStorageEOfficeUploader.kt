@@ -244,15 +244,6 @@ object FirebaseStorageEOfficeUploader {
                 .take(48)
             val storageFileName = "${safeId}_${safeFileBase}_${UUID.randomUUID().toString().take(6)}.$extension"
 
-            val storageInstance = Firebase.storage.apply {
-                maxUploadRetryTimeMillis = 12_000L
-                maxOperationRetryTimeMillis = 12_000L
-            }
-            val storageRef = storageInstance.reference
-                .child(ROOT_FOLDER)
-                .child(subFolder)
-                .child(storageFileName)
-
             val metadata = StorageMetadata.Builder()
                 .setContentType(finalMimeType)
                 .setCustomMetadata("mailId", safeId)
@@ -261,22 +252,90 @@ object FirebaseStorageEOfficeUploader {
                 .setCustomMetadata("archiveQuotaCapped2Mb", "true")
                 .build()
 
-            Log.i(TAG, "Mengunggah $storageFileName (${finalBytes.size} bytes, $finalMimeType) ke Firebase Storage...")
-            storageRef.putBytes(finalBytes, metadata).await()
-            val downloadUrl = storageRef.downloadUrl.await().toString().trim()
+            Log.i(TAG, "Mengunggah $storageFileName (${finalBytes.size} bytes, $finalMimeType) ke Cloud Storage...")
 
-            if (!downloadUrl.startsWith("https://", ignoreCase = true) &&
-                !downloadUrl.startsWith("http://", ignoreCase = true)
-            ) {
-                return@withContext Result.failure(
-                    IllegalStateException("Download URL Firebase Storage tidak valid.")
-                )
+            var uploadedDownloadUrl: String? = null
+            var firebaseFailure: Throwable? = null
+
+            // 1. Coba Firebase Storage (bucket default + fallback bucket legacy appspot.com jika 404)
+            val candidateBuckets = buildFirebaseCandidateBuckets()
+            for (bucketUrl in candidateBuckets) {
+                try {
+                    val storageInstance = if (bucketUrl.isBlank()) {
+                        Firebase.storage
+                    } else {
+                        Firebase.storage(bucketUrl)
+                    }.apply {
+                        maxUploadRetryTimeMillis = 8_000L
+                        maxOperationRetryTimeMillis = 8_000L
+                    }
+                    val storageRef = storageInstance.reference
+                        .child(ROOT_FOLDER)
+                        .child(subFolder)
+                        .child(storageFileName)
+
+                    storageRef.putBytes(finalBytes, metadata).await()
+                    val candidateUrl = storageRef.downloadUrl.await().toString().trim()
+                    if (candidateUrl.startsWith("https://", ignoreCase = true) ||
+                        candidateUrl.startsWith("http://", ignoreCase = true)
+                    ) {
+                        uploadedDownloadUrl = candidateUrl
+                        break
+                    }
+                } catch (fbErr: Throwable) {
+                    firebaseFailure = fbErr
+                    Log.w(
+                        TAG,
+                        "Unggah Firebase Storage (${bucketUrl.ifBlank { "default" }}) gagal: ${fbErr.message}"
+                    )
+                }
             }
 
-            val normalizedUrl = if (downloadUrl.startsWith("http://", ignoreCase = true)) {
-                "https://" + downloadUrl.substring(7)
+            // 2. Fallback otomatis ke Supabase Storage (bucket `reports`) apabila bucket Firebase Storage
+            // belum diaktifkan di Firebase Console (HTTP 404 / Object does not exist at location)
+            if (uploadedDownloadUrl.isNullOrBlank()) {
+                val sbConfigured = SupabaseClient.isConfigured() || SupabaseClient.ensureCloudConfigLoaded(context)
+                if (sbConfigured) {
+                    val sbPath = "$ROOT_FOLDER/$subFolder/$storageFileName"
+                    val sbRes = SupabaseClient.uploadBinaryDocumentBytes(
+                        bucket = SupabaseClient.BUCKET_REPORTS,
+                        filePath = sbPath,
+                        fileBytes = finalBytes,
+                        mimeType = finalMimeType,
+                        context = context
+                    )
+                    val sbUrl = sbRes.getOrNull()?.trim().orEmpty()
+                    if (sbUrl.startsWith("https://", ignoreCase = true) ||
+                        sbUrl.startsWith("http://", ignoreCase = true)
+                    ) {
+                        Log.i(TAG, "Fallback unggah E-Office/TTE ke Supabase Storage berhasil -> $sbUrl")
+                        uploadedDownloadUrl = sbUrl
+                    } else {
+                        Log.w(TAG, "Fallback Supabase Storage E-Office/TTE gagal: ${sbRes.exceptionOrNull()?.message}")
+                    }
+                }
+            }
+
+            val finalRawUrl = uploadedDownloadUrl
+            if (finalRawUrl.isNullOrBlank()) {
+                val fbMsg = firebaseFailure?.localizedMessage ?: firebaseFailure?.javaClass?.simpleName ?: "Unknown error"
+                val isBucketMissing = fbMsg.contains("Object does not exist", ignoreCase = true) ||
+                    fbMsg.contains("404", ignoreCase = true) ||
+                    fbMsg.contains("Not Found", ignoreCase = true)
+                val friendlyMsg = if (isBucketMissing) {
+                    "Bucket Firebase Storage belum diaktifkan di Firebase Console (Menu Build -> Storage -> Get Started) " +
+                        "dan cadangan Supabase Storage belum dikonfigurasi. Aktifkan Firebase Storage beserta Rules " +
+                        "(allow read, write: if request.auth != null;) lalu coba kirim TTE kembali."
+                } else {
+                    "Gagal mengunggah file ke Firebase Storage: $fbMsg"
+                }
+                return@withContext Result.failure(IllegalStateException(friendlyMsg, firebaseFailure))
+            }
+
+            val normalizedUrl = if (finalRawUrl.startsWith("http://", ignoreCase = true)) {
+                "https://" + finalRawUrl.substring(7)
             } else {
-                downloadUrl
+                finalRawUrl
             }
 
             Result.success(
@@ -299,6 +358,28 @@ object FirebaseStorageEOfficeUploader {
                 )
             )
         }
+    }
+
+    internal fun buildFirebaseCandidateBuckets(): List<String> {
+        val candidates = LinkedHashSet<String>()
+        candidates.add("") // Bucket default dari google-services.json
+        val projectId = runCatching {
+            com.google.firebase.FirebaseApp.getInstance().options.projectId?.trim().orEmpty()
+        }.getOrDefault("")
+        val configuredBucket = runCatching {
+            com.google.firebase.FirebaseApp.getInstance().options.storageBucket?.trim().orEmpty()
+        }.getOrDefault("")
+        if (projectId.isNotBlank()) {
+            val appspotBucket = "$projectId.appspot.com"
+            val firebasestorageBucket = "$projectId.firebasestorage.app"
+            if (!configuredBucket.equals(appspotBucket, ignoreCase = true)) {
+                candidates.add("gs://$appspotBucket")
+            }
+            if (!configuredBucket.equals(firebasestorageBucket, ignoreCase = true)) {
+                candidates.add("gs://$firebasestorageBucket")
+            }
+        }
+        return candidates.toList()
     }
 
     /**

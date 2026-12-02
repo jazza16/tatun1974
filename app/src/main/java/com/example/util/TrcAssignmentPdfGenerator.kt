@@ -1447,6 +1447,77 @@ object TrcAssignmentPdfGenerator {
                 }
             )
 
+            val approvedWaybillTteList = runCatching {
+                val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                val waybillRef = primary.fulfilledRefDocNo.ifBlank {
+                    "SJ-TRC-${primary.trcReportId.ifBlank { "MMK" }}"
+                }
+                val candidateKeys = listOf(
+                    com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                        "${waybillRef}_${requests.size}"
+                    ),
+                    com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                        primary.requestId.ifBlank { waybillNo }
+                    ),
+                    com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                        waybillNo
+                    )
+                )
+                repo.allRequests.value.filter { rec ->
+                    rec.isApproved &&
+                        rec.docId.isNotBlank() &&
+                        (candidateKeys.any { k -> rec.mailId.equals(k, ignoreCase = true) } ||
+                            (rec.mailType.equals(com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK, ignoreCase = true) &&
+                                (rec.nomorSurat.equals(waybillNo, ignoreCase = true) ||
+                                    rec.nomorSurat.equals(waybillRef, ignoreCase = true) ||
+                                    rec.nomorSurat.equals(sptLetterNo, ignoreCase = true))))
+                }
+            }.getOrDefault(emptyList())
+
+            val cleanKalakNip = com.example.model.SignatureRequestRecord.normalizeNip(kalaksaNip)
+            val cleanWhNip = com.example.model.SignatureRequestRecord.normalizeNip(team.warehouseOfficer.formattedIdLine())
+            val cleanTrcNip = com.example.model.SignatureRequestRecord.normalizeNip(team.trcDeliveryOfficer.formattedIdLine())
+            val cleanPoskoNip = com.example.model.SignatureRequestRecord.normalizeNip(team.poskoCoordinator.formattedIdLine())
+
+            var whApprovedTte: com.example.model.SignatureRequestRecord? = null
+            var trcApprovedTte: com.example.model.SignatureRequestRecord? = null
+            var poskoApprovedTte: com.example.model.SignatureRequestRecord? = null
+            var kalakApprovedTte: com.example.model.SignatureRequestRecord? = null
+
+            approvedWaybillTteList.forEach { rec ->
+                val targetNip = com.example.model.SignatureRequestRecord.normalizeNip(rec.targetSignatory)
+                val meta = "${rec.targetSignatoryName} ${rec.targetSignatoryJabatan} ${rec.targetSignatoryRole}".lowercase(Locale.ROOT)
+                when {
+                    (targetNip.isNotBlank() && targetNip == cleanWhNip) || meta.contains("gudang") || meta.contains("administrasi") -> {
+                        if (whApprovedTte == null) whApprovedTte = rec
+                    }
+                    (targetNip.isNotBlank() && targetNip == cleanTrcNip) || meta.contains("trc") || meta.contains("pengantar") -> {
+                        if (trcApprovedTte == null) trcApprovedTte = rec
+                    }
+                    (targetNip.isNotBlank() && targetNip == cleanPoskoNip) || meta.contains("posko") -> {
+                        if (poskoApprovedTte == null) poskoApprovedTte = rec
+                    }
+                    (targetNip.isNotBlank() && targetNip == cleanKalakNip) || meta.contains("kalak") || meta.contains("kepala pelaksana") || meta.contains("pengawas") || meta.contains("manajer") -> {
+                        if (kalakApprovedTte == null) kalakApprovedTte = rec
+                    }
+                    else -> {
+                        if (kalakApprovedTte == null) kalakApprovedTte = rec
+                    }
+                }
+            }
+
+            val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(6, 95, 70)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 5.4f
+                }
+            )
+
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menyerahkan,", c1, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Petugas Penyalur / Pengantar,", c2, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menerima di Lokasi,", c3, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
@@ -1455,7 +1526,36 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TIM REAKSI CEPAT (TRC)", c2, y, colSigMaxW, sigRolePaint, 8.4f, 6.0f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KOORDINATOR POSKO PENERIMA", c3, y, colSigMaxW, sigRolePaint, 8.4f, 5.8f)
 
-            y += 44f
+            val hasRow1Qr = whApprovedTte != null || trcApprovedTte != null || poskoApprovedTte != null
+            if (hasRow1Qr) {
+                val qrSizePt = 36f
+                val qrTop = y + 4f
+                listOf(c1 to whApprovedTte, c2 to trcApprovedTte, c3 to poskoApprovedTte).forEach { (colCenterX, tteRec) ->
+                    if (tteRec != null) {
+                        val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
+                        QrCodeGenerator.drawQrVectorOnCanvas(
+                            canvas = canvas,
+                            content = verifyUrl,
+                            left = colCenterX - (qrSizePt / 2f),
+                            top = qrTop,
+                            sizePt = qrSizePt
+                        )
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = "Scan untuk verifikasi keaslian dokumen",
+                            x = colCenterX,
+                            y = qrTop + qrSizePt + 6f,
+                            maxWidth = colSigMaxW + 4f,
+                            basePaint = qrCaptionPaint,
+                            initialFontSize = 5.4f,
+                            minFontSize = 4.5f
+                        )
+                    }
+                }
+                y += 56f
+            } else {
+                y += 44f
+            }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.fullName.uppercase(Locale.getDefault()), c1, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.fullName.uppercase(Locale.getDefault()), c2, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.fullName.uppercase(Locale.getDefault()), c3, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
@@ -1478,15 +1578,41 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, rightNote, c3, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
 
             val kalaksaSigMaxW = (contentWidth * 0.68f).coerceAtLeast(180f)
-            val kalaksaGapPt = if (y + 116f <= A4_HEIGHT - MARGIN - 24f) 72f else 56f
-            y += 18f
+            val kalaksaGapPt = if (kalakApprovedTte != null) 64f else if (y + 116f <= A4_HEIGHT - MARGIN - 24f) 64f else 54f
+            y += 16f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Mengetahui / Mengesahkan Penugasan:", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
             y += 11f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.4f, 6.2f)
+            kalakApprovedTte?.let { tteRec ->
+                val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
+                val qrSizePt = 40f
+                val qrTop = y + 4.5f
+                QrCodeGenerator.drawQrVectorOnCanvas(
+                    canvas = canvas,
+                    content = verifyUrl,
+                    left = centerX - (qrSizePt / 2f),
+                    top = qrTop,
+                    sizePt = qrSizePt
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Scan untuk verifikasi keaslian dokumen",
+                    x = centerX,
+                    y = qrTop + qrSizePt + 6.5f,
+                    maxWidth = kalaksaSigMaxW,
+                    basePaint = qrCaptionPaint,
+                    initialFontSize = 5.6f,
+                    minFontSize = 4.6f
+                )
+            }
             y += kalaksaGapPt
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, kalaksaName.uppercase(Locale.getDefault()), centerX, y, kalaksaSigMaxW, sigNamePaint, 8.6f, 6.2f)
+            val finalKalaksaName = kalakApprovedTte?.targetSignatoryName?.takeIf { it.isNotBlank() } ?: kalaksaName
+            val finalKalaksaNip = kalakApprovedTte?.targetSignatory
+                ?.let { com.example.model.SignatureRequestRecord.normalizeNip(it) }
+                ?.takeIf { it.isNotBlank() } ?: kalaksaNip
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, finalKalaksaName.uppercase(Locale.getDefault()), centerX, y, kalaksaSigMaxW, sigNamePaint, 8.6f, 6.2f)
             y += 11f
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $kalaksaNip", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $finalKalaksaNip", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
 
             ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
             pdfDocument.finishPage(page)

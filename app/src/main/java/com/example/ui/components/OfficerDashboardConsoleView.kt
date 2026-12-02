@@ -2765,31 +2765,158 @@ fun OfficerDashboardConsoleView(
             }
         }
 
-        // 7. REPORTS LIST WITH ACTION BUTTONS & STATUS TOASTS
+        // 7. REPORTS LIST WITH ACTION BUTTONS, EXPORT PDF/CSV & TTE QR PEJABAT
         item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = if (dashboardSubTab == 1) "Daftar Arsip Laporan Selesai" else "Antrean Penanganan Bencana Aktif",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFE2E8F0),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "${filteredReports.size} laporan",
-                    fontSize = 11.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    color = Color(0xFF4ADE80),
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (dashboardSubTab == 1) "Daftar Arsip Laporan Selesai" else "Antrean Penanganan Bencana Aktif",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE2E8F0),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${filteredReports.size} laporan",
+                        fontSize = 11.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        color = Color(0xFF4ADE80),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                if (isOfficerLoggedIn && reports.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF14181F),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D3748)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val exportList = reports.filter {
+                                            it.status.equals("Divalidasi", ignoreCase = true) ||
+                                                it.status.equals("Selesai", ignoreCase = true)
+                                        }
+                                        val finalExport = if (exportList.isNotEmpty()) exportList else reports
+                                        ReportExporter.exportToPdf(context, finalExport, officerName, officerBadgeId)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF1E293B),
+                                        contentColor = Color(0xFFF8FAFC)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 38.dp)
+                                        .testTag("btn_war_room_export_rekap_pdf")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PictureAsPdf,
+                                        contentDescription = "Cetak PDF Rekapitulasi Laporan Bencana Warga",
+                                        tint = Color(0xFF38BDF8),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Cetak PDF Rekap (${reports.size})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        ReportExporter.exportToCsv(context, reports, officerName, officerBadgeId)
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF1E293B),
+                                        contentColor = Color(0xFFF8FAFC)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4ADE80)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 38.dp)
+                                        .testTag("btn_war_room_export_rekap_csv")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Unduh CSV Rekapitulasi Laporan",
+                                        tint = Color(0xFF4ADE80),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Unduh CSV (Excel)",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            val exportTargetList = remember(reports) {
+                                val validatedOrDone = reports.filter {
+                                    it.status.equals("Divalidasi", ignoreCase = true) ||
+                                        it.status.equals("Selesai", ignoreCase = true)
+                                }
+                                if (validatedOrDone.isNotEmpty()) validatedOrDone else reports
+                            }
+                            val rekapDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                                "REKAP_WARGA_${exportTargetList.size}"
+                            )
+                            val rekapTteSpec = com.example.model.TteDocumentDraftSpec(
+                                documentKey = rekapDocKey,
+                                category = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                                nomorSurat = "360/REKAP-WARGA-${exportTargetList.size}/BPBD-MMK/2026",
+                                docTitle = "Rekapitulasi Laporan Bencana Warga (${exportTargetList.size} Kejadian)",
+                                perihal = "Rekapitulasi Resmi Laporan Bencana Warga Tervalidasi (${exportTargetList.size} Kejadian)",
+                                pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Arsip Pusdalops-PB",
+                                generateDraftPdfFile = {
+                                    com.example.util.ReportExporter.generateRekapLaporanDraftPdfFile(
+                                        context = context,
+                                        reports = exportTargetList,
+                                        officerName = officerName,
+                                        officerNip = officerBadgeId
+                                    )
+                                }
+                            )
+                            UniversalTteActionBar(
+                                spec = rekapTteSpec,
+                                darkSurface = true,
+                                compact = true
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -5540,6 +5667,46 @@ fun OfficerDashboardConsoleView(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    val dialogMonthTag = remember {
+                        java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(java.util.Date())
+                    }
+                    val dialogPurposeSlug = remember(selectedArchivePurpose) {
+                        selectedArchivePurpose.take(18).uppercase(java.util.Locale.ROOT).replace(Regex("[^A-Z0-9]+"), "_")
+                    }
+                    val dialogDirectoryTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                            "${dialogMonthTag}_ALL_$dialogPurposeSlug"
+                        ),
+                        category = com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                        nomorSurat = "005/REL-DIR/BPBD-MMK/$dialogMonthTag",
+                        docTitle = "Direktori Relawan Kebencanaan ($dialogMonthTag)",
+                        perihal = "Arsip Direktori Relawan Kebencanaan ($selectedArchivePurpose)",
+                        pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Arsip Pelaporan Berjenjang",
+                        generateDraftPdfFile = {
+                            val allVols = try {
+                                com.example.data.local.VolunteerDatabase.getInstance(context).volunteerDao().getAllVolunteersOnce()
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                            com.example.util.VolunteerDirectoryExporter.generateDraftPdfFile(
+                                context = context,
+                                volunteers = allVols,
+                                officerName = officerName,
+                                officerNip = officerBadgeId,
+                                officerRole = officerRole,
+                                documentPurpose = selectedArchivePurpose
+                            )
+                        }
+                    )
+                    UniversalTteActionBar(
+                        spec = dialogDirectoryTteSpec,
+                        darkSurface = false,
+                        compact = true
+                    )
 
                     Spacer(modifier = Modifier.height(4.dp))
 

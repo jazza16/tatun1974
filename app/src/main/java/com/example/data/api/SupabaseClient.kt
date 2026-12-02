@@ -387,6 +387,104 @@ object SupabaseClient {
         }
     }
 
+    /**
+     * Mengunggah berkas dokumen biner (PDF atau Gambar scan E-Office / draf TTE / PDF TTE sah)
+     * ke Supabase Storage bucket `reports` dan mengembalikan URL HTTPS publik / signed URL yang dapat diakses.
+     */
+    suspend fun uploadBinaryDocumentBytes(
+        bucket: String = BUCKET_REPORTS,
+        filePath: String,
+        fileBytes: ByteArray,
+        mimeType: String,
+        context: Context? = null
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val startMs = System.currentTimeMillis()
+        try {
+            if (!isConfigured()) {
+                ensureCloudConfigLoaded(context)
+            }
+            if (!isConfigured()) {
+                return@withContext Result.failure(
+                    IllegalStateException("Konfigurasi Supabase Storage (SUPABASE_URL / SUPABASE_KEY) belum diatur di panel Secrets.")
+                )
+            }
+            if (fileBytes.isEmpty()) {
+                return@withContext Result.failure(
+                    IllegalArgumentException("Byte berkas dokumen kosong (0 bytes); batal unggah ke '$bucket/$filePath'.")
+                )
+            }
+
+            val baseUrl = getEffectiveSupabaseUrl().trimEnd('/')
+            val apiKey = getEffectiveSupabaseKey()
+            val cleanPath = filePath.trimStart('/')
+            val safeMime = mimeType.trim().ifBlank { "application/octet-stream" }
+
+            // 1. Direct HTTP REST upload (kompatibel dengan anon JWT maupun sb_publishable_ key)
+            var directUploadOk = executeDirectRestUpload(
+                baseUrl = baseUrl,
+                apiKey = apiKey,
+                bucket = bucket,
+                cleanPath = cleanPath,
+                fileBytes = fileBytes,
+                mimeType = safeMime
+            )
+            if (!directUploadOk.first && directUploadOk.second.contains("Bucket not found", ignoreCase = true)) {
+                ensurePublicBucketExistsRest(baseUrl, apiKey, bucket)
+                directUploadOk = executeDirectRestUpload(
+                    baseUrl = baseUrl,
+                    apiKey = apiKey,
+                    bucket = bucket,
+                    cleanPath = cleanPath,
+                    fileBytes = fileBytes,
+                    mimeType = safeMime
+                )
+            }
+
+            // 2. Fallback ke Supabase Kotlin SDK jika REST langsung gagal
+            if (!directUploadOk.first) {
+                try {
+                    val storageBucket = getOrCreateSdkClient().storage.from(bucket)
+                    val parsedContentType = runCatching { ContentType.parse(safeMime) }
+                        .getOrDefault(ContentType.Application.OctetStream)
+                    storageBucket.upload(path = cleanPath, data = fileBytes) {
+                        contentType = parsedContentType
+                        upsert = true
+                    }
+                    directUploadOk = true to "SDK upload OK"
+                } catch (sdkErr: Exception) {
+                    val combinedMsg = "REST: ${directUploadOk.second} | SDK: ${sdkErr.localizedMessage ?: sdkErr.javaClass.simpleName}"
+                    return@withContext Result.failure(IllegalStateException(combinedMsg, sdkErr))
+                }
+            }
+
+            val publicUrl = "$baseUrl/storage/v1/object/public/$bucket/$cleanPath"
+            val resolvedUrl = resolveBestAccessiblePhotoUrl(
+                baseUrl = baseUrl,
+                apiKey = apiKey,
+                bucket = bucket,
+                objectPath = cleanPath,
+                defaultPublicUrl = publicUrl
+            )
+
+            val elapsedMs = System.currentTimeMillis() - startMs
+            Log.i(
+                TAG,
+                "Supabase binary document upload OK | bucket=$bucket | path=$cleanPath | mime=$safeMime | " +
+                    "bytes=${fileBytes.size} | duration=${elapsedMs}ms | url=$resolvedUrl"
+            )
+            Result.success(resolvedUrl)
+        } catch (e: Exception) {
+            val elapsedMs = System.currentTimeMillis() - startMs
+            Log.e(
+                TAG,
+                "Supabase binary document upload FAILED | bucket=$bucket | path=$filePath | mime=$mimeType | " +
+                    "bytes=${fileBytes.size} | duration=${elapsedMs}ms | error=${e.localizedMessage}",
+                e
+            )
+            Result.failure(e)
+        }
+    }
+
     private fun buildAuthHeaderAttempts(apiKey: String): List<Map<String, String>> {
         val isPublishableKey = apiKey.startsWith("sb_publishable_", ignoreCase = true) ||
             apiKey.startsWith("sb_secret_", ignoreCase = true)
@@ -409,10 +507,12 @@ object SupabaseClient {
         apiKey: String,
         bucket: String,
         cleanPath: String,
-        imageBytes: ByteArray
+        fileBytes: ByteArray,
+        mimeType: String = "image/jpeg"
     ): Pair<Boolean, String> {
         val uploadUrl = "$baseUrl/storage/v1/object/$bucket/$cleanPath"
-        val body = imageBytes.toRequestBody("image/jpeg".toMediaType())
+        val safeMime = mimeType.trim().ifBlank { "application/octet-stream" }
+        val body = fileBytes.toRequestBody(safeMime.toMediaType())
         var lastError = "HTTP upload error"
 
         for (headers in buildAuthHeaderAttempts(apiKey)) {
@@ -420,7 +520,7 @@ object SupabaseClient {
                 val reqBuilder = Request.Builder()
                     .url(uploadUrl)
                     .post(body)
-                    .header("Content-Type", "image/jpeg")
+                    .header("Content-Type", safeMime)
                     .header("x-upsert", "true")
                 headers.forEach { (k, v) -> reqBuilder.header(k, v) }
 

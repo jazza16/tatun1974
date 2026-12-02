@@ -58,8 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.DistribusiLogistikEntity
 import com.example.data.local.LogKomunikasi
+import com.example.ui.components.UniversalTteActionBar
 import com.example.ui.components.formDoneKeyboardOptions
 import com.example.ui.components.formNextKeyboardOptions
 import com.example.ui.components.formScrollPadding
@@ -119,6 +121,7 @@ fun FormTab4Content(sharedViewModel: LaporanViewModel? = null) {
     var stationId by remember {
         mutableStateOf(verifiedUser.stationId)
     }
+    val liveLaporanState = sharedViewModel?.laporanState?.collectAsStateWithLifecycle()?.value
 
     LaunchedEffect(Unit) {
         sharedViewModel?.let { vm ->
@@ -639,6 +642,57 @@ fun FormTab4Content(sharedViewModel: LaporanViewModel? = null) {
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Panel Pengajuan Tanda Tangan Elektronik (TTE QR Pejabat) Laporan Harian
+                val currentTokenUserForTte = remember(operatorName, stationId) { session.authenticateToken() }
+                val effectiveLaporanForTte = remember(
+                    liveLaporanState,
+                    tanggalSurat,
+                    tanggalTerima,
+                    operatorName,
+                    stationId,
+                    currentTokenUserForTte
+                ) {
+                    val base = liveLaporanState ?: com.example.data.local.LaporanHarianEntity(
+                        tanggalSurat = tanggalSurat,
+                        tanggalTerima = tanggalTerima,
+                        operatorName = currentTokenUserForTte.name,
+                        stationId = currentTokenUserForTte.stationId
+                    )
+                    base.copy(
+                        tanggalSurat = tanggalSurat.ifBlank { base.tanggalSurat },
+                        tanggalTerima = tanggalTerima.ifBlank { base.tanggalTerima },
+                        petugasJaga = currentTokenUserForTte.name,
+                        stationId = currentTokenUserForTte.stationId
+                    )
+                }
+                val tteSpecTab4 = remember(
+                    effectiveLaporanForTte,
+                    logsList.size,
+                    logistikList.size
+                ) {
+                    com.example.util.PdfGenerator.buildLaporanTteDraftSpec(
+                        context = context,
+                        laporan = effectiveLaporanForTte,
+                        listLog = if (!sharedViewModel?.listLogSementara.isNullOrEmpty()) {
+                            sharedViewModel?.listLogSementara?.toList() ?: emptyList()
+                        } else {
+                            logsList.toList()
+                        },
+                        listLogistik = if (!sharedViewModel?.listLogistikSementara.isNullOrEmpty()) {
+                            sharedViewModel?.listLogistikSementara?.toList() ?: emptyList()
+                        } else {
+                            logistikList.toList()
+                        }
+                    )
+                }
+                UniversalTteActionBar(
+                    spec = tteSpecTab4,
+                    darkSurface = false,
+                    compact = false
+                )
             }
         }
     }

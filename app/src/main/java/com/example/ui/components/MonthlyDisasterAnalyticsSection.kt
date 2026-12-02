@@ -1292,6 +1292,39 @@ fun MonthlyDisasterAnalyticsSection(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                val bottomScopeLabelText = if (filterByCurrentDistrict) {
+                    "Kecamatan ${currentDistrict.name}"
+                } else {
+                    "15 Kecamatan Kab. Mukomuko"
+                }
+                val bottomAnalyticsTteSpec = com.example.model.TteDocumentDraftSpec(
+                    documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+                        "${selectedYear}_${bottomScopeLabelText}_${includeHistoricalBaseline}"
+                    ),
+                    category = com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+                    nomorSurat = "360/STAT-$selectedYear/BPBD-MMK",
+                    docTitle = "Laporan Tren Bencana Bulanan ($selectedYear • $bottomScopeLabelText)",
+                    perihal = "Ringkasan Statistik & Evaluasi Tren Bencana Tahun $selectedYear ($bottomScopeLabelText)",
+                    pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Lampiran Laporan Harian",
+                    generateDraftPdfFile = {
+                        ReportExporter.generateMonthlyAnalyticsDraftPdfFile(
+                            context = context,
+                            monthlyData = monthlyDataList,
+                            pieSlices = pieSlices,
+                            selectedYear = selectedYear,
+                            scopeLabel = bottomScopeLabelText,
+                            isHistoricalBaselineIncluded = includeHistoricalBaseline
+                        )
+                    }
+                )
+                UniversalTteActionBar(
+                    spec = bottomAnalyticsTteSpec,
+                    darkSurface = false,
+                    compact = true
+                )
             }
         }
     }
