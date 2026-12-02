@@ -680,33 +680,36 @@ internal fun SuratTugasDigitalPreviewDialog(
                         Text("Tanggal : $dateStr", fontSize = 11.sp)
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFECFDF5),
-                        border = BorderStroke(1.dp, Color(0xFF10B981)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "DITANDATANGANI SECARA DIGITAL — PUSDALOPS-PB BPBD MUKOMUKO",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF065F46),
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "Pejabat Penugas: ${officerName.uppercase()} • ID: ${volunteer.id}",
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = Color(0xFF047857)
+                    val dialogContext = androidx.compose.ui.platform.LocalContext.current
+                    val stRelawanSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                            "${volunteer.nik}_${letterNumber}"
+                        ),
+                        category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                        nomorSurat = letterNumber,
+                        docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
+                        perihal = "Penugasan Relawan ${volunteer.fullName} (NIK: ${volunteer.nik}) di ${volunteer.effectivePoskoName()}, Kec. ${volunteer.effectivePoskoDistrict()}",
+                        pengirimTujuan = "${volunteer.fullName} (${volunteer.organization})",
+                        generateDraftPdfFile = {
+                            com.example.util.VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
+                                context = dialogContext,
+                                volunteer = volunteer,
+                                assignedDistrict = volunteer.effectivePoskoDistrict(),
+                                assignedPoskoName = volunteer.effectivePoskoName(),
+                                assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
+                                letterNumber = letterNumber,
+                                officerName = officerName
                             )
                         }
-                    }
+                    )
+                    UniversalTteActionBar(
+                        spec = stRelawanSpec,
+                        darkSurface = false,
+                        compact = true
+                    )
                 }
             }
         },
@@ -764,7 +767,8 @@ internal fun VolunteerActiveSessionArchiveExportCard(
     totalVolunteers: Int,
     officerName: String,
     onExportPdf: (purpose: String) -> Unit,
-    onExportCsv: (purpose: String) -> Unit
+    onExportCsv: (purpose: String) -> Unit,
+    onBuildDirectoryTteSpec: ((purpose: String) -> com.example.model.TteDocumentDraftSpec)? = null
 ) {
     val purposeOptions = remember {
         listOf(
@@ -954,6 +958,14 @@ internal fun VolunteerActiveSessionArchiveExportCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            onBuildDirectoryTteSpec?.invoke(selectedPurpose)?.let { dirSpec ->
+                UniversalTteActionBar(
+                    spec = dirSpec,
+                    darkSurface = true,
+                    compact = true
+                )
             }
         }
     }

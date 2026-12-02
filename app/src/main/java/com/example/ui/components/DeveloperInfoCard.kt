@@ -905,6 +905,36 @@ fun DeveloperInfoCard(
                                 )
                             }
                         }
+
+                        val sopAuth = remember { com.example.data.local.OfficerAuthManager(context) }
+                        val sopSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                                "BPBD_MUKOMUKO_V1"
+                            ),
+                            category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                            nomorSurat = "360/SOP-SIPAGAR/BPBD-MMK/2026",
+                            docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
+                            perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
+                            pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",
+                            generateDraftPdfFile = {
+                                val bytes = com.example.util.SopOperasionalSipagarPdfExporter.generateSopPdfBytes(
+                                    context = context,
+                                    officerName = sopAuth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+                                    officerNip = sopAuth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" }
+                                )
+                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_SOP_Operasional_SIPAGAR_KITA.pdf",
+                                    pdfBytes = bytes
+                                )
+                            }
+                        )
+                        UniversalTteActionBar(
+                            spec = sopSpec,
+                            darkSurface = isDark,
+                            compact = true
+                        )
                     }
                 }
 

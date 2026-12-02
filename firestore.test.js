@@ -1047,9 +1047,17 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
     updated_by_role: "Operator Pusdalops-PB",
   };
 
-  // Creating incoming_mails with status other than 'Baru' must fail
+  // Unauthenticated public MUST NOT read or create confidential incoming_mails
   await assertFails(
-    unauth.collection("incoming_mails").doc("IN_TEST_001").set({
+    unauth.collection("incoming_mails").doc("IN_TEST_001").set(validIncomingMail)
+  );
+  await assertFails(
+    unauth.collection("incoming_mails").get()
+  );
+
+  // Creating incoming_mails with status other than 'Baru' must fail even when authenticated
+  await assertFails(
+    alice.collection("incoming_mails").doc("IN_TEST_001").set({
       ...validIncomingMail,
       status: "Didisposisi",
     })
@@ -1057,26 +1065,33 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
 
   // Creating incoming_mails with non-officer role ('Warga') or unsafe file_url must fail
   await assertFails(
-    unauth.collection("incoming_mails").doc("IN_TEST_001").set({
+    alice.collection("incoming_mails").doc("IN_TEST_001").set({
       ...validIncomingMail,
       created_by_role: "Warga",
     })
   );
   await assertFails(
-    unauth.collection("incoming_mails").doc("IN_TEST_001").set({
+    alice.collection("incoming_mails").doc("IN_TEST_001").set({
       ...validIncomingMail,
       file_url: "javascript:alert(1)",
     })
   );
 
-  // Operator / Koord. Administrasi can create Surat Masuk with status 'Baru'
+  // Authenticated Operator / Koord. Administrasi can create & read Surat Masuk with status 'Baru'
   await assertSucceeds(
-    unauth.collection("incoming_mails").doc("IN_TEST_001").set(validIncomingMail)
+    alice.collection("incoming_mails").doc("IN_TEST_001").set(validIncomingMail)
+  );
+  await assertSucceeds(
+    alice.collection("incoming_mails").doc("IN_TEST_001").get()
+  );
+  // Public unauthenticated read of existing incoming_mails MUST fail
+  await assertFails(
+    unauth.collection("incoming_mails").doc("IN_TEST_001").get()
   );
 
   // Koord. Administrasi or Operator CANNOT issue Disposisi
   await assertFails(
-    unauth.collection("incoming_mails").doc("IN_TEST_001").update({
+    alice.collection("incoming_mails").doc("IN_TEST_001").update({
       status: "Didisposisi",
       disposisi_penerima_nama: "YUDHA SOFRIANTO, S.A.P.",
       disposisi_penerima_nip: "199807202025061002",
@@ -1091,7 +1106,7 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
     })
   );
 
-  // Manajer / Sekretaris / Kalak CAN issue Disposisi (status -> 'Didisposisi')
+  // Authenticated Manajer / Sekretaris / Kalak CAN issue Disposisi (status -> 'Didisposisi')
   await assertSucceeds(
     alice.collection("incoming_mails").doc("IN_TEST_001").update({
       status: "Didisposisi",
@@ -1108,9 +1123,9 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
     })
   );
 
-  // Koord. Administrasi / Operator CAN mark Didisposisi mail as 'Selesai'
+  // Authenticated Koord. Administrasi / Operator CAN mark Didisposisi mail as 'Selesai'
   await assertSucceeds(
-    unauth.collection("incoming_mails").doc("IN_TEST_001").update({
+    alice.collection("incoming_mails").doc("IN_TEST_001").update({
       status: "Selesai",
       selesai_by: "KOORD ADMINISTRASI (NIP. 198204152009011004)",
       selesai_by_nip: "198204152009011004",
@@ -1126,7 +1141,7 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
   await assertFails(unauth.collection("incoming_mails").doc("IN_TEST_001").delete());
   await assertFails(alice.collection("incoming_mails").doc("IN_TEST_001").delete());
 
-  // Outgoing mail creation and delete prohibition
+  // Outgoing mail creation, auth-only read, and delete prohibition
   const validOutgoingMail = {
     id: "OUT_TEST_001",
     nomor_surat: "360/001/BPBD-MMK/XII/2026",
@@ -1153,14 +1168,28 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
     tte_verify_url: "https://sipagar-kita.web.app/verify/550e8400-e29b-41d4-a716-446655440000",
   };
 
-  await assertSucceeds(
+  // Unauthenticated public cannot create or read outgoing_mails
+  await assertFails(
     unauth.collection("outgoing_mails").doc("OUT_TEST_001").set(validOutgoingMail)
   );
+  await assertSucceeds(
+    alice.collection("outgoing_mails").doc("OUT_TEST_001").set(validOutgoingMail)
+  );
+  await assertSucceeds(
+    alice.collection("outgoing_mails").doc("OUT_TEST_001").get()
+  );
+  await assertFails(
+    unauth.collection("outgoing_mails").doc("OUT_TEST_001").get()
+  );
+  await assertFails(
+    unauth.collection("outgoing_mails").get()
+  );
+  await assertFails(alice.collection("outgoing_mails").doc("OUT_TEST_001").delete());
   await assertFails(unauth.collection("outgoing_mails").doc("OUT_TEST_001").delete());
 });
 
-// 10. Tanda Tangan Elektronik (TTE) QR Code (`digital_signatures`): VALID create, public read, tampering & delete block, leadership revocation
-test("Digital signatures allow VALID creation and public QR verification while blocking tampering and deletion", async () => {
+// 10. Tanda Tangan Elektronik (TTE) QR Code (`digital_signatures`): authenticated VALID create, public read, tampering & delete block, leadership revocation
+test("Digital signatures require auth for writes and allow public QR verification while blocking tampering and deletion", async () => {
   const unauth = testEnv.unauthenticatedContext().firestore();
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const createdTs = new Date(Date.now() - 5000);
@@ -1183,36 +1212,41 @@ test("Digital signatures allow VALID creation and public QR verification while b
     created_at: createdTs,
   };
 
+  // Unauthenticated client cannot forge a digital_signatures record
+  await assertFails(
+    unauth.collection("digital_signatures").doc(docId).set(validSignature)
+  );
+
   // Creating with REVOKED status or non-officer role ('Warga') or mismatched doc_id must fail
   await assertFails(
-    unauth.collection("digital_signatures").doc(docId).set({
+    alice.collection("digital_signatures").doc(docId).set({
       ...validSignature,
       status: "REVOKED",
     })
   );
   await assertFails(
-    unauth.collection("digital_signatures").doc(docId).set({
+    alice.collection("digital_signatures").doc(docId).set({
       ...validSignature,
       created_by_role: "Warga",
     })
   );
   await assertFails(
-    unauth.collection("digital_signatures").doc("other-id-1234").set(validSignature)
+    alice.collection("digital_signatures").doc("other-id-1234").set(validSignature)
   );
 
-  // Valid creation succeeds
+  // Authenticated valid creation succeeds
   await assertSucceeds(
-    unauth.collection("digital_signatures").doc(docId).set(validSignature)
+    alice.collection("digital_signatures").doc(docId).set(validSignature)
   );
 
-  // Anyone scanning the QR code can verify the signature document
+  // Anyone scanning the QR code (public) can verify the signature document
   await assertSucceeds(
     unauth.collection("digital_signatures").doc(docId).get()
   );
 
   // Operator cannot revoke or alter signature metadata
   await assertFails(
-    unauth.collection("digital_signatures").doc(docId).update({
+    alice.collection("digital_signatures").doc(docId).update({
       status: "REVOKED",
       created_by_role: "Operator Pusdalops-PB",
     })
@@ -1225,7 +1259,7 @@ test("Digital signatures allow VALID creation and public QR verification while b
     })
   );
 
-  // Manajer / Kalak can revoke an existing VALID signature without altering signer identity
+  // Authenticated Manajer / Kalak can revoke an existing VALID signature without altering signer identity
   await assertSucceeds(
     alice.collection("digital_signatures").doc(docId).update({
       status: "REVOKED",
@@ -1238,16 +1272,16 @@ test("Digital signatures allow VALID creation and public QR verification while b
   await assertFails(unauth.collection("digital_signatures").doc(docId).delete());
 });
 
-// 11. TTE Approval Workflow (`signature_requests` & `outgoing_mails` tte_status transitions)
-test("Signature requests enforce PENDING creation, signatory role gating, 2FA proof on APPROVED, reason on REJECTED, and no deletes", async () => {
+// 11. TTE Approval Workflow (`signature_requests` & `outgoing_mails` tte_status transitions — authenticated-only)
+test("Signature requests enforce auth-only access, PENDING creation, signatory role gating, 2FA proof on APPROVED, reason on REJECTED, and no deletes", async () => {
   const unauth = testEnv.unauthenticatedContext().firestore();
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const createdTs = new Date(Date.now() - 5000);
   const docUuid = "770e8400-e29b-41d4-a716-446655440999";
 
-  // 1. Draft outgoing mail created without QR (status Baru)
+  // 1. Draft outgoing mail created by authenticated officer without QR (status Baru)
   await assertSucceeds(
-    unauth.collection("outgoing_mails").doc("OUT_DRAFT_001").set({
+    alice.collection("outgoing_mails").doc("OUT_DRAFT_001").set({
       id: "OUT_DRAFT_001",
       nomor_surat: "360/010/BPBD-MMK/XII/2026",
       tanggal: "2026-12-02",
@@ -1296,28 +1330,43 @@ test("Signature requests enforce PENDING creation, signatory role gating, 2FA pr
     created_at: createdTs,
   };
 
+  // Unauthenticated client cannot submit or read signature_requests
+  await assertFails(
+    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set(validRequest)
+  );
+  await assertFails(
+    unauth.collection("signature_requests").get()
+  );
+
   // Creating with APPROVED directly or targeting non-authority signatory ('Operator') must FAIL
   await assertFails(
-    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
       ...validRequest,
       status: "APPROVED",
     })
   );
   await assertFails(
-    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
       ...validRequest,
       target_signatory_role: "Operator Pusdalops-PB",
     })
   );
 
-  // Valid PENDING submission succeeds
+  // Authenticated valid PENDING submission succeeds
   await assertSucceeds(
-    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").set(validRequest)
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").set(validRequest)
+  );
+  await assertSucceeds(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").get()
+  );
+  // Public unauthenticated read of signature_requests MUST fail
+  await assertFails(
+    unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").get()
   );
 
-  // Syncing outgoing mail tte_status -> PENDING while status remains 'Baru' succeeds
+  // Syncing outgoing mail tte_status -> PENDING while status remains 'Baru' succeeds for signed-in officer
   await assertSucceeds(
-    unauth.collection("outgoing_mails").doc("OUT_DRAFT_001").update({
+    alice.collection("outgoing_mails").doc("OUT_DRAFT_001").update({
       tte_status: "PENDING",
       tte_request_id: "TTE_REQ_TEST_001",
       tte_target_signatory: "197401282006041006",
@@ -1328,7 +1377,7 @@ test("Signature requests enforce PENDING creation, signatory role gating, 2FA pr
     })
   );
 
-  // Approving without 2FA auth_factor or without signed_pdf_url MUST fail
+  // Approving without 2FA auth_factor MUST fail
   await assertFails(
     alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
       status: "APPROVED",
@@ -1350,6 +1399,30 @@ test("Signature requests enforce PENDING creation, signatory role gating, 2FA pr
     })
   );
 
+  // Updating outgoing_mails with stamped signed PDF URL & APPROVED succeeds
+  await assertSucceeds(
+    alice.collection("outgoing_mails").doc("OUT_DRAFT_001").update({
+      file_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/signed_qr.pdf?alt=media",
+      file_name: "TTE_Signed_360.pdf",
+      file_mime_type: "application/pdf",
+      status: "Selesai",
+      selesai_by: "HITATUN ARAZAK (NIP. 197401282006041006)",
+      selesai_by_nip: "197401282006041006",
+      selesai_by_role: "Manajer Pusdalops-PB",
+      selesai_catatan: "Disetujui & TTE QR (BIOMETRIC)",
+      selesai_at: Date.now(),
+      tte_doc_id: docUuid,
+      tte_verify_url: `https://sipagar-kita.web.app/verify/${docUuid}`,
+      tte_status: "APPROVED",
+      tte_request_id: "TTE_REQ_TEST_001",
+      tte_target_signatory: "197401282006041006",
+      tte_target_signatory_name: "HITATUN ARAZAK",
+      tte_rejection_reason: "",
+      updated_at: Date.now(),
+      updated_by_role: "Manajer Pusdalops-PB",
+    })
+  );
+
   // Re-mutating an already APPROVED request MUST fail
   await assertFails(
     alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
@@ -1362,7 +1435,7 @@ test("Signature requests enforce PENDING creation, signatory role gating, 2FA pr
 
   // Rejection flow on a second request requires rejection_reason >= 3 chars
   await assertSucceeds(
-    unauth.collection("signature_requests").doc("TTE_REQ_TEST_002").set({
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_002").set({
       ...validRequest,
       id: "TTE_REQ_TEST_002",
     })
@@ -1388,4 +1461,5 @@ test("Signature requests enforce PENDING creation, signatory role gating, 2FA pr
   await assertFails(alice.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
   await assertFails(unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
 });
+
 

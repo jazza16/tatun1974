@@ -147,6 +147,32 @@ object PoskoStockOpnameExporter {
         }
     }
 
+    fun generateDraftPdfFile(
+        context: Context,
+        officerName: String,
+        officerNip: String,
+        officerRole: String,
+        documentPurpose: String = OFFICIAL_REPORT_PURPOSES.first()
+    ): File {
+        val repo = PoskoLogisticsRepository.getInstance(context)
+        val docSpec = resolveDocumentSpec(documentPurpose)
+        val pdfBytes = buildStockOpnamePdfBytes(
+            context = context,
+            stocks = repo.logisticStocks.value,
+            poskoUnits = repo.poskoUnits.value,
+            distributionLedger = repo.distributionLedger.value,
+            officerName = officerName,
+            officerNip = officerNip,
+            officerRole = officerRole,
+            documentPurpose = documentPurpose
+        )
+        return com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+            context = context,
+            safeFileName = "Draft_${docSpec.fileNamePrefix}.pdf",
+            pdfBytes = pdfBytes
+        )
+    }
+
     /**
      * Mengekspor langsung dari [PoskoLogisticsRepository] ke dokumen PDF Resmi Berita Acara Stock Opname / LPJ Mutasi BMN/BMD.
      */

@@ -451,6 +451,7 @@ fun OfficerDashboardConsoleView(
     val hostDashboardActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
     LaunchedEffect(hasVerifiedOfficerSession, officerBadgeId) {
         if (hasVerifiedOfficerSession) {
+            com.example.data.repository.EOfficeRepository.getInstance(context).startRealtimeListeners()
             tteApprovalRepo.startRealtimeListener()
             tteApprovalRepo.refreshForActiveOfficer()
             if (hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true) {

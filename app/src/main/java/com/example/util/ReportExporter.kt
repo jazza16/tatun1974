@@ -1682,6 +1682,41 @@ object ReportExporter {
      * Menyimpan berkas langsung ke folder Downloads perangkat (via MediaStore pada Android 10+)
      * serta membuka lembar berbagi/pratinjau PDF melalui FileProvider.
      */
+    fun generateMonthlyAnalyticsDraftPdfFile(
+        context: Context,
+        monthlyData: List<MonthlyDisasterSummary>,
+        pieSlices: List<PieSliceData>,
+        selectedYear: Int,
+        scopeLabel: String,
+        isHistoricalBaselineIncluded: Boolean = false
+    ): File {
+        val safeScope = scopeLabel.replace(Regex("[^A-Za-z0-9]"), "_").take(20)
+        val draftDir = File(context.cacheDir, "tte_draft_pdfs").apply { if (!exists()) mkdirs() }
+        val outFile = File(draftDir, "Draft_Statistik_Bencana_${selectedYear}_$safeScope.pdf")
+        val pdfDoc = PdfDocument()
+        try {
+            val pageInfo = PdfDocument.PageInfo.Builder(A4_PAGE_WIDTH, A4_PAGE_HEIGHT, 1).create()
+            val page = pdfDoc.startPage(pageInfo)
+            drawMonthlyDisasterAnalyticsPage(
+                context = context,
+                canvas = page.canvas,
+                monthlyData = monthlyData,
+                pieSlices = pieSlices,
+                selectedYear = selectedYear,
+                scopeLabel = scopeLabel,
+                isHistoricalBaselineIncluded = isHistoricalBaselineIncluded
+            )
+            pdfDoc.finishPage(page)
+            FileOutputStream(outFile).use { out ->
+                pdfDoc.writeTo(out)
+                out.flush()
+            }
+        } finally {
+            runCatching { pdfDoc.close() }
+        }
+        return outFile
+    }
+
     fun exportMonthlyDisasterAnalyticsToPdf(
         context: Context,
         monthlyData: List<MonthlyDisasterSummary>,

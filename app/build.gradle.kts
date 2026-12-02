@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.cuacamukomuko.wmzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "1.3.5"
+    versionCode = 19
+    versionName = "1.3.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -150,6 +150,7 @@ dependencies {
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
+  implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
   implementation(libs.retrofit)
   implementation("org.osmdroid:osmdroid-android:6.1.20")
   implementation("androidx.appcompat:appcompat:1.7.0")

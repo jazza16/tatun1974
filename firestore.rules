@@ -1036,8 +1036,10 @@ service cloud.firestore {
     }
 
     match /incoming_mails/{mailId} {
-      allow read: if true;
-      allow create: if isValidId(mailId)
+      // Confidential BPBD correspondence: ONLY logged-in officers (Firebase Auth) may read or write
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(mailId)
                     && incoming().id == mailId
                     && incoming().status == 'Baru'
                     && incoming().keys().hasAll([
@@ -1051,7 +1053,8 @@ service cloud.firestore {
                          'updated_at', 'updated_by_role'
                        ])
                     && isValidEOfficeIncomingMail(incoming());
-      allow update: if isValidId(mailId)
+      allow update: if isSignedIn()
+                    && isValidId(mailId)
                     && incoming().id == mailId
                     && incoming().id == existing().id
                     && incoming().created_at == existing().created_at
@@ -1088,8 +1091,10 @@ service cloud.firestore {
     }
 
     match /outgoing_mails/{mailId} {
-      allow read: if true;
-      allow create: if isValidId(mailId)
+      // Confidential BPBD correspondence: ONLY logged-in officers (Firebase Auth) may read or write
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(mailId)
                     && incoming().id == mailId
                     && incoming().keys().hasAll([
                          'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
@@ -1106,7 +1111,8 @@ service cloud.firestore {
                          'tte_target_signatory_name', 'tte_rejection_reason'
                        ])
                     && isValidEOfficeOutgoingMail(incoming());
-      allow update: if isValidId(mailId)
+      allow update: if isSignedIn()
+                    && isValidId(mailId)
                     && incoming().id == mailId
                     && incoming().id == existing().id
                     && incoming().created_at == existing().created_at
@@ -1158,9 +1164,10 @@ service cloud.firestore {
     }
 
     match /digital_signatures/{docId} {
-      // Public QR scanner / deep link verification read allowed
+      // Public QR scanner / deep link verification read allowed; only signed-in officers may issue/revoke
       allow read: if true;
-      allow create: if isValidId(docId)
+      allow create: if isSignedIn()
+                    && isValidId(docId)
                     && incoming().doc_id == docId
                     && incoming().status == 'VALID'
                     && (!('created_by_role' in incoming()) || isEOfficeOfficerRole(incoming().created_by_role))
@@ -1174,7 +1181,8 @@ service cloud.firestore {
                        ])
                     && isValidDigitalSignature(incoming());
       // Only leadership (Manajer / Sekretaris / Kalak) can revoke a VALID signature; core identity fields are immutable
-      allow update: if isValidId(docId)
+      allow update: if isSignedIn()
+                    && isValidId(docId)
                     && incoming().doc_id == docId
                     && incoming().doc_id == existing().doc_id
                     && incoming().created_at == existing().created_at
@@ -1226,8 +1234,10 @@ service cloud.firestore {
     }
 
     match /signature_requests/{requestId} {
-      allow read: if true;
-      allow create: if isValidId(requestId)
+      // Confidential pending correspondence & signing workflow: ONLY logged-in officers may read or write
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(requestId)
                     && incoming().id == requestId
                     && incoming().status == 'PENDING'
                     && incoming().keys().hasAll([
@@ -1245,7 +1255,8 @@ service cloud.firestore {
                          'approved_at', 'rejected_at', 'created_at'
                        ])
                     && isValidSignatureRequest(incoming());
-      allow update: if isValidId(requestId)
+      allow update: if isSignedIn()
+                    && isValidId(requestId)
                     && incoming().id == requestId
                     && incoming().id == existing().id
                     && incoming().doc_id == existing().doc_id

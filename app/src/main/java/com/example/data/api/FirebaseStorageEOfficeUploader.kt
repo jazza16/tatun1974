@@ -3,7 +3,15 @@ package com.example.data.api
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.util.Log
 import com.example.model.EOfficeMailType
@@ -14,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
@@ -26,17 +36,56 @@ data class EOfficeUploadedFile(
 
 /**
  * Mengunggah berkas scan surat (PDF atau Foto) ke Firebase Storage untuk modul Kesekretariatan (E-Office).
- * Bekerja dengan URI Android Storage Access Framework (`OpenDocument`) dan Photo Picker (`PickVisualMedia`)
- * tanpa memerlukan izin penyimpanan luas (`READ_EXTERNAL_STORAGE` / `READ_MEDIA_*`).
+ *
+ * Perlindungan Kuota Firebase Storage (Arsip Surat):
+ * - Foto/scan gambar dikompresi otomatis ke JPEG hemat ruang (target <= 800 KB, maks. 1600px).
+ * - File PDF berukuran besar (> 1.4 MB) dikompresi otomatis melalui render halaman hemat ruang.
+ * - Ukuran akhir yang diunggah ke Firebase Storage dibatasi ketat maksimal **2 MB** (`MAX_UPLOAD_BYTES`).
+ * - Bekerja dengan Storage Access Framework (`OpenDocument`) & Photo Picker (`PickVisualMedia`)
+ *   tanpa izin penyimpanan luas (`READ_EXTERNAL_STORAGE` / `READ_MEDIA_*`).
  */
 object FirebaseStorageEOfficeUploader {
 
     private const val TAG = "EOfficeStorageUploader"
     private const val ROOT_FOLDER = "e_office_mails"
-    private const val MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB
+
+    /** Batas ketat maksimal ukuran file akhir yang diunggah ke Firebase Storage: 2 MB */
+    const val MAX_UPLOAD_BYTES: Int = 2 * 1024 * 1024
+
+    /** Target ukuran ideal arsip foto terkompresi agar kuota free tier sangat awet: 800 KB */
+    const val TARGET_IMAGE_BYTES: Int = 800 * 1024
+
+    /** Ambang batas pemicu kompresi otomatis PDF: 1.4 MB */
+    const val PDF_COMPRESS_THRESHOLD_BYTES: Int = (1.4 * 1024 * 1024).toInt()
+
+    /** Batas baca mentah sementara dari perangkat sebelum dikompresi (mencegah OOM): 15 MB */
+    private const val MAX_RAW_READ_BYTES: Int = 15 * 1024 * 1024
 
     @Volatile
     internal var overrideUploaderForTesting: (suspend (Uri, EOfficeMailType, String) -> Result<EOfficeUploadedFile>)? = null
+
+    fun formatFileSizeLabel(sizeBytes: Long): String {
+        val safe = sizeBytes.coerceAtLeast(0L)
+        return if (safe >= 1024L * 1024L) {
+            String.format(Locale.US, "%.2f MB", safe.toDouble() / (1024.0 * 1024.0))
+        } else {
+            "${(safe / 1024L).coerceAtLeast(1L)} KB"
+        }
+    }
+
+    fun validateFinalUploadSize(sizeBytes: Int): Result<Unit> {
+        if (sizeBytes <= 0) {
+            return Result.failure(IllegalArgumentException("File lampiran kosong (0 byte)."))
+        }
+        if (sizeBytes > MAX_UPLOAD_BYTES) {
+            return Result.failure(
+                IllegalArgumentException(
+                    "Ukuran file (${formatFileSizeLabel(sizeBytes.toLong())}) masih melebihi batas maksimal arsip 2 MB setelah kompresi otomatis. Gunakan scan/PDF berukuran lebih kecil."
+                )
+            )
+        }
+        return Result.success(Unit)
+    }
 
     fun resolveDisplayName(context: Context, uri: Uri): String {
         var resolvedName: String? = null
@@ -117,8 +166,10 @@ object FirebaseStorageEOfficeUploader {
                     val read = stream.read(chunk)
                     if (read <= 0) break
                     total += read
-                    if (total > MAX_FILE_BYTES) {
-                        throw IllegalArgumentException("Ukuran file melebihi batas maksimal 10 MB.")
+                    if (total > MAX_RAW_READ_BYTES) {
+                        throw IllegalArgumentException(
+                            "Ukuran file mentah terlalu besar (> 15 MB). Harap pilih file scan/PDF yang lebih ringan (maks. 2 MB)."
+                        )
                     }
                     buffer.write(chunk, 0, read)
                 }
@@ -133,18 +184,35 @@ object FirebaseStorageEOfficeUploader {
                 )
             }
 
-            // Compress large images into crisp JPEG for faster upload while preserving PDF raw bytes intact
+            // Kompresi otomatis Gambar & PDF agar arsip hemat kuota (<= 2 MB)
             val finalBytes: ByteArray
             val finalMimeType: String
             val extension: String
             if (isPdf) {
-                finalBytes = rawBytes
+                val compressedPdf = if (rawBytes.size > PDF_COMPRESS_THRESHOLD_BYTES) {
+                    compressPdfForArchive(context, rawBytes)
+                } else {
+                    null
+                }
+                finalBytes = if (compressedPdf != null && compressedPdf.size < rawBytes.size) {
+                    Log.i(
+                        TAG,
+                        "Kompresi PDF arsip: ${formatFileSizeLabel(rawBytes.size.toLong())} -> ${formatFileSizeLabel(compressedPdf.size.toLong())}"
+                    )
+                    compressedPdf
+                } else {
+                    rawBytes
+                }
                 finalMimeType = "application/pdf"
                 extension = "pdf"
             } else {
-                val compressed = compressImageIfNeeded(rawBytes)
-                if (compressed != null) {
-                    finalBytes = compressed
+                val compressedImg = compressImageForArchive(rawBytes)
+                if (compressedImg != null && (compressedImg.size < rawBytes.size || rawBytes.size > MAX_UPLOAD_BYTES)) {
+                    Log.i(
+                        TAG,
+                        "Kompresi Foto arsip: ${formatFileSizeLabel(rawBytes.size.toLong())} -> ${formatFileSizeLabel(compressedImg.size.toLong())}"
+                    )
+                    finalBytes = compressedImg
                     finalMimeType = "image/jpeg"
                     extension = "jpg"
                 } else {
@@ -156,6 +224,12 @@ object FirebaseStorageEOfficeUploader {
                         else -> "jpg"
                     }
                 }
+            }
+
+            // Validasi batas ketat akhir <= 2 MB sebelum unggah ke Firebase Storage
+            val sizeCheck = validateFinalUploadSize(finalBytes.size)
+            if (sizeCheck.isFailure) {
+                return@withContext Result.failure(sizeCheck.exceptionOrNull()!!)
             }
 
             val subFolder = if (mailType == EOfficeMailType.INCOMING) "incoming" else "outgoing"
@@ -184,6 +258,7 @@ object FirebaseStorageEOfficeUploader {
                 .setCustomMetadata("mailId", safeId)
                 .setCustomMetadata("mailType", mailType.name)
                 .setCustomMetadata("originalFileName", rawName.take(120))
+                .setCustomMetadata("archiveQuotaCapped2Mb", "true")
                 .build()
 
             Log.i(TAG, "Mengunggah $storageFileName (${finalBytes.size} bytes, $finalMimeType) ke Firebase Storage...")
@@ -212,6 +287,9 @@ object FirebaseStorageEOfficeUploader {
                     sizeBytes = finalBytes.size.toLong()
                 )
             )
+        } catch (t: IllegalArgumentException) {
+            Log.w(TAG, "Validasi ukuran/format lampiran ditolak: ${t.message}")
+            Result.failure(t)
         } catch (t: Throwable) {
             Log.e(TAG, "Gagal mengunggah lampiran E-Office: ${t.message}", t)
             Result.failure(
@@ -223,24 +301,206 @@ object FirebaseStorageEOfficeUploader {
         }
     }
 
-    private fun compressImageIfNeeded(rawBytes: ByteArray): ByteArray? {
-        if (rawBytes.size <= 1_200_000) return null
+    /**
+     * Mengompresi gambar/foto surat secara adaptif untuk arsip:
+     * - Menurunkan resolusi maksimal ke 1600px (lalu 1200px jika masih besar).
+     * - Menurunkan kualitas JPEG bertahap hingga <= 800 KB (dan selalu <= 2 MB).
+     */
+    internal fun compressImageForArchive(
+        rawBytes: ByteArray,
+        targetBytes: Int = TARGET_IMAGE_BYTES,
+        hardMaxBytes: Int = MAX_UPLOAD_BYTES
+    ): ByteArray? {
+        if (rawBytes.isEmpty()) return null
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
-            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            val srcW = bounds.outWidth
+            val srcH = bounds.outHeight
+            if (srcW <= 0 || srcH <= 0) return null
+
+            val maxDim = maxOf(srcW, srcH)
             var sampleSize = 1
-            while (maxDim / sampleSize > 2048) {
+            while (maxDim / (sampleSize * 2) >= 1600) {
                 sampleSize *= 2
             }
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts) ?: return null
-            val out = ByteArrayOutputStream()
-            bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            var bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts) ?: return null
+
+            // Pastikan dimensi terpanjang maksimal 1600px agar teks surat tetap tajam & ukuran kecil
+            val longest = maxOf(bmp.width, bmp.height)
+            if (longest > 1600) {
+                val scale = 1600f / longest.toFloat()
+                val scaled = Bitmap.createScaledBitmap(
+                    bmp,
+                    (bmp.width * scale).toInt().coerceAtLeast(1),
+                    (bmp.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled !== bmp) {
+                    bmp.recycle()
+                    bmp = scaled
+                }
+            }
+
+            var bestBytes: ByteArray? = null
+            for (quality in intArrayOf(80, 68, 56, 44, 34)) {
+                val out = ByteArrayOutputStream()
+                bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                val candidate = out.toByteArray()
+                bestBytes = candidate
+                if (candidate.size <= targetBytes) {
+                    break
+                }
+            }
+
+            // Fallback tahap 2 jika gambar beresolusi tinggi masih > hardMaxBytes (2 MB)
+            if (bestBytes != null && bestBytes.size > hardMaxBytes) {
+                val curLongest = maxOf(bmp.width, bmp.height)
+                if (curLongest > 1080) {
+                    val scale2 = 1080f / curLongest.toFloat()
+                    val smaller = Bitmap.createScaledBitmap(
+                        bmp,
+                        (bmp.width * scale2).toInt().coerceAtLeast(1),
+                        (bmp.height * scale2).toInt().coerceAtLeast(1),
+                        true
+                    )
+                    if (smaller !== bmp) {
+                        bmp.recycle()
+                        bmp = smaller
+                    }
+                }
+                for (quality in intArrayOf(50, 38, 28)) {
+                    val out = ByteArrayOutputStream()
+                    bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                    val candidate = out.toByteArray()
+                    bestBytes = candidate
+                    if (candidate.size <= hardMaxBytes) break
+                }
+            }
+
             bmp.recycle()
-            out.toByteArray()
+            bestBytes
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    /**
+     * Mengompresi PDF berukuran besar (> 1.4 MB) menjadi PDF arsip hemat ruang (<= 2 MB)
+     * menggunakan Android native `PdfRenderer` + re-encode halaman JPEG + `PdfDocument`.
+     */
+    private fun compressPdfForArchive(context: Context, rawBytes: ByteArray): ByteArray? {
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return null
+        val isPdfHeader = rawBytes.size >= 4 &&
+            rawBytes[0] == '%'.code.toByte() &&
+            rawBytes[1] == 'P'.code.toByte() &&
+            rawBytes[2] == 'D'.code.toByte() &&
+            rawBytes[3] == 'F'.code.toByte()
+        if (!isPdfHeader) return null
+
+        val tempDir = File(context.cacheDir, "eoffice_pdf_compress").apply {
+            if (!exists()) mkdirs()
+        }
+        val tempIn = File(tempDir, "in_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.pdf")
+        return try {
+            FileOutputStream(tempIn).use { it.write(rawBytes) }
+
+            // Pass 1: Kualitas seimbang (lebar 920px, JPEG 62) — tajam untuk arsip surat
+            val pass1 = renderCompressedPdfFromFile(tempIn, maxRenderWidth = 920, jpegQuality = 62)
+            if (pass1 != null && pass1.size <= MAX_UPLOAD_BYTES) {
+                return pass1
+            }
+
+            // Pass 2: Kompresi agresif untuk PDF banyak halaman (lebar 740px, JPEG 44)
+            val pass2 = renderCompressedPdfFromFile(tempIn, maxRenderWidth = 740, jpegQuality = 44)
+            if (pass2 != null && (pass1 == null || pass2.size < pass1.size)) {
+                pass2
+            } else {
+                pass1
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Kompresi PDF otomatis dilewati: ${t.message}")
+            null
+        } finally {
+            runCatching { tempIn.delete() }
+        }
+    }
+
+    private fun renderCompressedPdfFromFile(
+        sourceFile: File,
+        maxRenderWidth: Int,
+        jpegQuality: Int
+    ): ByteArray? {
+        val outPdf = PdfDocument()
+        return try {
+            ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    val count = renderer.pageCount
+                    if (count <= 0) return null
+                    // Sesuaikan resolusi untuk dokumen banyak halaman agar tetap <= 2 MB
+                    val effectiveWidth = when {
+                        count >= 12 -> (maxRenderWidth * 0.65f).toInt().coerceAtLeast(480)
+                        count >= 6 -> (maxRenderWidth * 0.80f).toInt().coerceAtLeast(580)
+                        else -> maxRenderWidth
+                    }
+                    val effectiveQuality = if (count >= 8) (jpegQuality - 10).coerceAtLeast(32) else jpegQuality
+
+                    for (i in 0 until count) {
+                        renderer.openPage(i).use { srcPage ->
+                            val pdfW = 595
+                            val ratio = pdfW.toFloat() / srcPage.width.coerceAtLeast(1).toFloat()
+                            val pdfH = (srcPage.height * ratio).toInt().coerceIn(420, 1200)
+
+                            val renderW = effectiveWidth.coerceAtLeast(420)
+                            val renderH = (srcPage.height * (renderW.toFloat() / srcPage.width.coerceAtLeast(1).toFloat()))
+                                .toInt()
+                                .coerceIn(320, 1800)
+
+                            val rendered = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
+                            rendered.eraseColor(Color.WHITE)
+                            srcPage.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+                            // Kompresi bitmap halaman via JPEG agar stream PDF hemat ruang
+                            val jpegOut = ByteArrayOutputStream()
+                            rendered.compress(Bitmap.CompressFormat.JPEG, effectiveQuality, jpegOut)
+                            rendered.recycle()
+
+                            val jpegBytes = jpegOut.toByteArray()
+                            val compactBmp = BitmapFactory.decodeByteArray(
+                                jpegBytes,
+                                0,
+                                jpegBytes.size,
+                                BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+                            ) ?: continue
+
+                            val pageInfo = PdfDocument.PageInfo.Builder(pdfW, pdfH, i + 1).create()
+                            val outPage = outPdf.startPage(pageInfo)
+                            val canvas: Canvas = outPage.canvas
+                            canvas.drawColor(Color.WHITE)
+                            canvas.drawBitmap(
+                                compactBmp,
+                                null,
+                                Rect(0, 0, pdfW, pdfH),
+                                Paint(Paint.FILTER_BITMAP_FLAG)
+                            )
+                            compactBmp.recycle()
+                            outPdf.finishPage(outPage)
+                        }
+                    }
+                }
+            }
+            val bos = ByteArrayOutputStream()
+            outPdf.writeTo(bos)
+            bos.toByteArray().takeIf { it.size > 64 }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { outPdf.close() }
         }
     }
 }

@@ -112,6 +112,32 @@ object DalaPdfExportWrapper {
         )
     }
 
+    suspend fun generateDraftPdfFile(
+        context: Context,
+        assessment: DalaAssessmentState
+    ): File = withContext(Dispatchers.IO) {
+        val settings = DocumentSettingsRepository.fetchDocumentSettings(context).clamped()
+        val exportDir = File(context.cacheDir, "tte_draft_pdfs").apply { if (!exists()) mkdirs() }
+        val safeId = assessment.assessmentId.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "DALA" }
+        val outFile = File(exportDir, "Draft_Laporan_DALA_${safeId}.pdf")
+        val pdfDoc = PdfDocument()
+        try {
+            renderDalaBnpbDocument(
+                context = context,
+                pdfDoc = pdfDoc,
+                assessment = assessment,
+                settings = settings
+            )
+            FileOutputStream(outFile).use { stream ->
+                pdfDoc.writeTo(stream)
+                stream.flush()
+            }
+        } finally {
+            runCatching { pdfDoc.close() }
+        }
+        outFile
+    }
+
     suspend fun exportAndSharePdf(
         context: Context,
         assessment: DalaAssessmentState

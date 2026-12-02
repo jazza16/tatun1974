@@ -13,11 +13,15 @@ import com.example.model.EOfficeMailType
 import com.example.model.EOfficeOfficerOption
 import com.example.model.SignatureRequestRecord
 import com.example.model.SignatureRequestStatus
+import com.example.model.TteDocumentCategory
+import com.example.model.TteDocumentDraftSpec
 import com.example.model.TteWorkflowStatus
 import com.example.security.UserRole
 import com.example.util.EOfficeNotificationHelper
 import com.example.util.QrCodeGenerator
 import com.example.util.SuratKeluarPdfGenerator
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +51,9 @@ class TteApprovalRepository private constructor(private val appContext: Context)
 
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _allRequests = MutableStateFlow<List<SignatureRequestRecord>>(loadLocalCache())
+    private val _allRequests = MutableStateFlow<List<SignatureRequestRecord>>(
+        if (OfficerAuthManager(appContext).isOfficerLoggedIn()) loadLocalCache() else emptyList()
+    )
     val allRequests: StateFlow<List<SignatureRequestRecord>> = _allRequests.asStateFlow()
 
     private val _pendingForCurrentSignatory = MutableStateFlow<List<SignatureRequestRecord>>(emptyList())
@@ -59,14 +65,78 @@ class TteApprovalRepository private constructor(private val appContext: Context)
     private val _mySubmittedRequests = MutableStateFlow<List<SignatureRequestRecord>>(emptyList())
     val mySubmittedRequests: StateFlow<List<SignatureRequestRecord>> = _mySubmittedRequests.asStateFlow()
 
+    private val _requiresFirebaseAuth = MutableStateFlow(!isFirebaseSignedIn())
+    val requiresFirebaseAuth: StateFlow<Boolean> = _requiresFirebaseAuth.asStateFlow()
+
     private var requestListener: ListenerRegistration? = null
+    private var authStateListener: FirebaseAuth.AuthStateListener? = null
 
     init {
+        attachAuthStateListener()
         startRealtimeListener()
         recomputeForActiveOfficer(_allRequests.value)
     }
 
+    private fun isFirebaseSignedIn(): Boolean {
+        return try {
+            FirebaseAuth.getInstance().currentUser != null
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun attachAuthStateListener() {
+        if (authStateListener != null) return
+        try {
+            val auth = FirebaseAuth.getInstance()
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                val signedIn = firebaseAuth.currentUser != null
+                _requiresFirebaseAuth.value = !signedIn
+                if (signedIn && OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+                    startRealtimeListener()
+                } else if (!signedIn) {
+                    detachRequestListener()
+                }
+            }
+            authStateListener = listener
+            auth.addAuthStateListener(listener)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun detachRequestListener() {
+        try {
+            requestListener?.remove()
+        } catch (_: Throwable) {
+        } finally {
+            requestListener = null
+        }
+    }
+
+    fun clearConfidentialCache() {
+        detachRequestListener()
+        _allRequests.value = emptyList()
+        _pendingForCurrentSignatory.value = emptyList()
+        _historyForCurrentSignatory.value = emptyList()
+        _mySubmittedRequests.value = emptyList()
+        _requiresFirebaseAuth.value = !isFirebaseSignedIn()
+        try {
+            prefs.edit().remove(KEY_CACHE_REQUESTS).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
     fun startRealtimeListener() {
+        if (!OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+            detachRequestListener()
+            return
+        }
+        val firebaseSignedIn = isFirebaseSignedIn()
+        _requiresFirebaseAuth.value = !firebaseSignedIn
+        if (!firebaseSignedIn) {
+            detachRequestListener()
+            return
+        }
         val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull() ?: return
         if (requestListener != null) return
         try {
@@ -74,9 +144,14 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         Log.w(TAG, "signature_requests listener error: ${error.message}")
+                        if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                            detachRequestListener()
+                            _requiresFirebaseAuth.value = true
+                        }
                         return@addSnapshotListener
                     }
                     if (snapshot != null) {
+                        _requiresFirebaseAuth.value = false
                         val parsed = snapshot.documents.mapNotNull { doc ->
                             val data = doc.data ?: return@mapNotNull null
                             SignatureRequestRecord.fromMap(doc.id, data)
@@ -95,6 +170,139 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         recomputeForActiveOfficer(_allRequests.value)
     }
 
+    fun findLatestRequestForDocument(documentKey: String): SignatureRequestRecord? {
+        val key = documentKey.trim()
+        if (key.isBlank()) return null
+        return _allRequests.value.firstOrNull { it.mailId.equals(key, ignoreCase = true) }
+    }
+
+    fun findApprovedRequestForDocument(documentKey: String): SignatureRequestRecord? {
+        val key = documentKey.trim()
+        if (key.isBlank()) return null
+        return _allRequests.value.firstOrNull {
+            it.mailId.equals(key, ignoreCase = true) && it.isApproved
+        }
+    }
+
+    /**
+     * Mengajukan dokumen resmi BPBD (SPT TRC, Surat Jalan Logistik, Surat Tugas Relawan,
+     * Laporan Harian, DaLA, Stock Opname, Tren Bencana, Direktori Relawan, SOP) ke alur
+     * persetujuan TTE QR Pejabat. Draf PDF dikompresi otomatis <= 2 MB lalu diunggah ke
+     * Firebase Storage sebelum dicatat di `signature_requests` berstatus `PENDING`.
+     */
+    suspend fun submitDocumentForTteApproval(
+        spec: TteDocumentDraftSpec,
+        targetSignatory: EOfficeOfficerOption,
+        actorName: String,
+        actorNip: String,
+        actorRole: String
+    ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
+            )
+        }
+        if (!UserRole.canCreateEOfficeMail(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda tidak memiliki hak mengajukan TTE dokumen.")
+            )
+        }
+        if (!UserRole.canSignTte(targetSignatory.role)) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Pejabat tujuan (${targetSignatory.fullName}) tidak berwenang menandatangani TTE.")
+            )
+        }
+        val cleanDocKey = spec.documentKey.trim().take(128)
+        if (cleanDocKey.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Identitas dokumen TTE tidak valid."))
+        }
+        val cleanTargetNip = SignatureRequestRecord.normalizeNip(targetSignatory.nip)
+        if (cleanTargetNip.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("NIP Pejabat penandatangan wajib valid."))
+        }
+        val existingPending = _allRequests.value.firstOrNull {
+            it.mailId.equals(cleanDocKey, ignoreCase = true) && it.isPending
+        }
+        if (existingPending != null) {
+            return@withContext Result.failure(
+                IllegalStateException("Dokumen ini sedang Menunggu Persetujuan TTE dari ${existingPending.targetSignatoryName}.")
+            )
+        }
+
+        val draftFile = try {
+            spec.generateDraftPdfFile()
+        } catch (t: Throwable) {
+            return@withContext Result.failure(
+                IllegalStateException("Gagal menyusun draf PDF dokumen untuk TTE: ${t.localizedMessage ?: "Kesalahan PDF"}", t)
+            )
+        }
+        if (!draftFile.exists() || draftFile.length() <= 0L) {
+            return@withContext Result.failure(IllegalStateException("Berkas draf PDF kosong dan tidak dapat diajukan TTE."))
+        }
+
+        val uploadRes = FirebaseStorageEOfficeUploader.uploadMailAttachment(
+            context = appContext,
+            uri = Uri.fromFile(draftFile),
+            mailType = EOfficeMailType.OUTGOING,
+            mailId = cleanDocKey.take(64)
+        )
+        val uploadedDraft = uploadRes.getOrElse { err ->
+            return@withContext Result.failure(err)
+        }
+
+        val now = System.currentTimeMillis()
+        val requestId = "TTE_REQ_${now}_${UUID.randomUUID().toString().take(6)}"
+        val tteDocId = UUID.randomUUID().toString()
+        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
+            .ifBlank { "OP_${actorName.trim().take(16)}" }
+        val safeCategory = spec.category.trim().uppercase().take(32).ifBlank { TteDocumentCategory.OUTGOING_MAIL }
+
+        val record = SignatureRequestRecord(
+            id = requestId,
+            docId = tteDocId,
+            docTitle = spec.docTitle.trim().ifBlank { "${TteDocumentCategory.toDisplayLabel(safeCategory)} • ${spec.nomorSurat}" }.take(240),
+            pdfUrl = uploadedDraft.downloadUrl,
+            requestedBy = cleanOperatorNip,
+            targetSignatory = cleanTargetNip,
+            status = SignatureRequestStatus.PENDING,
+            timestampMillis = now,
+            mailId = cleanDocKey,
+            mailType = safeCategory,
+            nomorSurat = spec.nomorSurat.trim().take(120),
+            perihal = spec.perihal.trim().take(500),
+            pengirimTujuan = spec.pengirimTujuan.trim().take(200),
+            tanggal = spec.tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate(now) }.take(40),
+            requestedByName = actorName.trim().ifBlank { "Petugas Pusdalops-PB" }.take(150),
+            requestedByRole = actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80),
+            targetSignatoryName = targetSignatory.fullName.trim().take(150),
+            targetSignatoryJabatan = buildJabatanLabel(targetSignatory).take(150),
+            targetSignatoryRole = targetSignatory.role.trim().take(80),
+            verifyUrl = QrCodeGenerator.buildVerifyUrl(tteDocId),
+            createdAtMillis = now
+        )
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                .document(requestId)
+                .set(record.toCreateFirestoreMap())
+                .await()
+
+            val updatedList = (listOf(record) + _allRequests.value.filterNot { it.id == requestId })
+                .sortedByDescending { it.timestampMillis }
+            _allRequests.value = updatedList
+            saveLocalCache(updatedList)
+            recomputeForActiveOfficer(updatedList)
+            Result.success(record)
+        } catch (t: Throwable) {
+            Log.e(TAG, "submitDocumentForTteApproval failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal mengirim pengajuan TTE ke Firestore: ${t.localizedMessage ?: "Kesalahan jaringan"}", t)
+            )
+        }
+    }
+
     suspend fun submitSignatureRequest(
         mail: EOfficeMailRecord,
         targetSignatory: EOfficeOfficerOption,
@@ -102,6 +310,12 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorNip: String,
         actorRole: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
+            )
+        }
         if (!UserRole.canCreateEOfficeMail(actorRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak: Akun Anda tidak memiliki hak mengajukan TTE.")
@@ -229,6 +443,12 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorRole: String,
         authFactor: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas sebelum menyetujui TTE.")
+            )
+        }
         if (!UserRole.canSignTte(actorRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak: Role Anda ($actorRole) tidak berwenang menandatangani TTE.")
@@ -312,7 +532,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 nipPejabat = signerNip,
                 tanggalTtd = signedDateLabel,
                 nomorSurat = request.nomorSurat,
-                jenisDokumen = if (request.mailType == EOfficeMailType.INCOMING.name) "Dokumen E-Office" else "Surat Keluar",
+                jenisDokumen = TteDocumentCategory.toDisplayLabel(request.mailType).take(60),
                 perihal = request.perihal.ifBlank { request.docTitle },
                 mailId = request.mailId,
                 createdBy = "$signerName (NIP. $signerNip)",
@@ -423,6 +643,12 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorNip: String,
         actorRole: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas terlebih dahulu.")
+            )
+        }
         if (!UserRole.canSignTte(actorRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak: Role Anda tidak berwenang menolak pengajuan TTE.")
@@ -639,6 +865,18 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         fun getInstance(context: Context): TteApprovalRepository {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: TteApprovalRepository(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+
+        fun clearConfidentialCacheIfInitialized(context: Context) {
+            INSTANCE?.clearConfidentialCache()
+            try {
+                context.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .commit()
+            } catch (_: Throwable) {
             }
         }
     }

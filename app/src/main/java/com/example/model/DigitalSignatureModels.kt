@@ -130,7 +130,12 @@ data class DigitalSignatureRecord(
 }
 
 sealed class SignatureVerificationResult {
-    data class Valid(val record: DigitalSignatureRecord) : SignatureVerificationResult()
+    data class Valid(
+        val record: DigitalSignatureRecord,
+        val verifiedByFirebaseServer: Boolean = true,
+        val verifiedAtWib: String = DigitalSignatureRecord.formatSignatureDateWib(),
+        val firestoreProjectId: String = "jazzakallah"
+    ) : SignatureVerificationResult()
     data class Revoked(val record: DigitalSignatureRecord) : SignatureVerificationResult()
     data class NotFound(val docId: String) : SignatureVerificationResult()
     data class InvalidFormat(val rawInput: String) : SignatureVerificationResult()

@@ -440,6 +440,27 @@ fun DalaSummaryTab(
                             Text("Ekspor PDF (Standar BNPB)", fontWeight = FontWeight.Bold)
                         }
                     }
+
+                    val dalaContext = androidx.compose.ui.platform.LocalContext.current
+                    val dalaSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.LAPORAN_DALA,
+                            state.assessmentId.ifBlank { "${state.disasterTitle}_${state.district}" }
+                        ),
+                        category = com.example.model.TteDocumentCategory.LAPORAN_DALA,
+                        nomorSurat = state.assessmentId.ifBlank { "DALA-BPBD-MMK" },
+                        docTitle = "Laporan DaLA • ${state.disasterTitle} (${state.district})",
+                        perihal = "Pengkajian Kerusakan & Kerugian Pasca Bencana ${state.disasterTitle} di Kec. ${state.district}",
+                        pengirimTujuan = "Kepala Pelaksana BPBD & Kepala Daerah Kab. Mukomuko",
+                        generateDraftPdfFile = {
+                            com.example.util.DalaPdfExportWrapper.generateDraftPdfFile(dalaContext, state)
+                        }
+                    )
+                    UniversalTteActionBar(
+                        spec = dalaSpec,
+                        darkSurface = false,
+                        compact = true
+                    )
                 }
             }
         }

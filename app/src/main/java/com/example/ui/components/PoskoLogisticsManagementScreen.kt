@@ -718,6 +718,35 @@ fun PoskoLogisticsManagementScreen(
                             )
                         }
                     }
+
+                    val opnameMonthKey = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US)
+                        .format(java.util.Date())
+                    val opnamePurposeSlug = selectedPurpose.replace(Regex("[^A-Za-z0-9]"), "_").take(24)
+                    val opnameTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME,
+                            "${opnameMonthKey}_$opnamePurposeSlug"
+                        ),
+                        category = com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME,
+                        nomorSurat = "028/BA-OPNAME/BPBD-MMK/$opnameMonthKey",
+                        docTitle = "Berita Acara Stock Opname Logistik ($opnameMonthKey)",
+                        perihal = selectedPurpose,
+                        pengirimTujuan = "Kepala Pelaksana BPBD & Pejabat Penatausahaan BMN/BMD Kab. Mukomuko",
+                        generateDraftPdfFile = {
+                            PoskoStockOpnameExporter.generateDraftPdfFile(
+                                context = context,
+                                officerName = officerName,
+                                officerNip = officerNip,
+                                officerRole = officerRole,
+                                documentPurpose = selectedPurpose
+                            )
+                        }
+                    )
+                    UniversalTteActionBar(
+                        spec = opnameTteSpec,
+                        darkSurface = true,
+                        compact = true
+                    )
                 }
             },
             confirmButton = {},

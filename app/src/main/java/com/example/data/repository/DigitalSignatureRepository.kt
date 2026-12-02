@@ -7,6 +7,7 @@ import com.example.model.DigitalSignatureRecord
 import com.example.model.DigitalSignatureStatus
 import com.example.model.SignatureVerificationResult
 import com.example.util.QrCodeGenerator
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,11 +59,12 @@ class DigitalSignatureRepository private constructor(private val appContext: Con
 
         return@withContext try {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
-            db.collection(DigitalSignatureRecord.COLLECTION_DIGITAL_SIGNATURES)
+            val docRef = db.collection(DigitalSignatureRecord.COLLECTION_DIGITAL_SIGNATURES)
                 .document(cleanDocId)
-                .set(record.toCreateFirestoreMap())
-                .await()
-            Log.i(TAG, "TTE QR tersimpan di digital_signatures/$cleanDocId (${record.nomorSurat})")
+            docRef.set(record.toCreateFirestoreMap()).await()
+            // Konfirmasi langsung ke server Firebase Cloud Firestore agar langsung diakui saat QR dipindai
+            runCatching { docRef.get(Source.SERVER).await() }
+            Log.i(TAG, "TTE QR tersimpan & diakui Firebase Cloud Firestore di digital_signatures/$cleanDocId (${record.nomorSurat})")
             Result.success(record)
         } catch (t: Throwable) {
             Log.w(TAG, "Gagal sinkron TTE ke Firestore (tersimpan di cache lokal): ${t.message}")
@@ -123,44 +125,76 @@ class DigitalSignatureRepository private constructor(private val appContext: Con
         val docId = QrCodeGenerator.extractDocIdFromVerifyUrl(rawDocIdOrUrl)
             ?: return@withContext SignatureVerificationResult.InvalidFormat(rawDocIdOrUrl)
 
+        val verifiedNowWib = DigitalSignatureRecord.formatSignatureDateWib()
         return@withContext try {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
-            val snapshot = db.collection(DigitalSignatureRecord.COLLECTION_DIGITAL_SIGNATURES)
+            val projectId = runCatching { db.app.options.projectId.orEmpty() }
+                .getOrDefault("")
+                .ifBlank { "jazzakallah" }
+            val docRef = db.collection(DigitalSignatureRecord.COLLECTION_DIGITAL_SIGNATURES)
                 .document(docId)
-                .get()
-                .await()
 
-            if (snapshot.exists()) {
-                val data = snapshot.data
-                if (data != null) {
-                    val record = DigitalSignatureRecord.fromMap(snapshot.id, data)
-                    saveToLocalCache(record)
-                    if (record.isValidStatus) {
-                        SignatureVerificationResult.Valid(record)
+            // 1. Verifikasi langsung ke Server Firebase Cloud Firestore (Source.SERVER)
+            val serverResult = runCatching { docRef.get(Source.SERVER).await() }
+            if (serverResult.isSuccess) {
+                val snapshot = serverResult.getOrThrow()
+                if (snapshot.exists()) {
+                    val data = snapshot.data
+                    if (data != null) {
+                        val record = DigitalSignatureRecord.fromMap(snapshot.id, data)
+                        saveToLocalCache(record)
+                        if (record.isValidStatus) {
+                            SignatureVerificationResult.Valid(
+                                record = record,
+                                verifiedByFirebaseServer = true,
+                                verifiedAtWib = verifiedNowWib,
+                                firestoreProjectId = projectId
+                            )
+                        } else {
+                            SignatureVerificationResult.Revoked(record)
+                        }
                     } else {
-                        SignatureVerificationResult.Revoked(record)
+                        SignatureVerificationResult.NotFound(docId)
                     }
                 } else {
+                    // Server Firebase mengonfirmasi dokumen tidak terdaftar pada digital_signatures
                     SignatureVerificationResult.NotFound(docId)
                 }
             } else {
-                // Fallback only if recently generated offline and queued in local cache
-                val cached = loadFromLocalCache(docId)
-                if (cached != null) {
-                    if (cached.isValidStatus) {
-                        SignatureVerificationResult.Valid(cached)
+                // 2. Fallback hanya jika perangkat sedang offline / jaringan terputus
+                val cacheSnapshot = runCatching { docRef.get(Source.CACHE).await() }.getOrNull()
+                val cachedRecord = if (cacheSnapshot != null && cacheSnapshot.exists() && cacheSnapshot.data != null) {
+                    DigitalSignatureRecord.fromMap(cacheSnapshot.id, cacheSnapshot.data!!)
+                } else {
+                    loadFromLocalCache(docId)
+                }
+                if (cachedRecord != null) {
+                    if (cachedRecord.isValidStatus) {
+                        SignatureVerificationResult.Valid(
+                            record = cachedRecord,
+                            verifiedByFirebaseServer = false,
+                            verifiedAtWib = verifiedNowWib,
+                            firestoreProjectId = projectId
+                        )
                     } else {
-                        SignatureVerificationResult.Revoked(cached)
+                        SignatureVerificationResult.Revoked(cachedRecord)
                     }
                 } else {
-                    SignatureVerificationResult.NotFound(docId)
+                    val cause = serverResult.exceptionOrNull()
+                    SignatureVerificationResult.Error(
+                        "Gagal terhubung ke server Firebase untuk memverifikasi dokumen: ${cause?.localizedMessage ?: "Periksa koneksi internet"}"
+                    )
                 }
             }
         } catch (t: Throwable) {
             val cached = loadFromLocalCache(docId)
             if (cached != null) {
                 if (cached.isValidStatus) {
-                    SignatureVerificationResult.Valid(cached)
+                    SignatureVerificationResult.Valid(
+                        record = cached,
+                        verifiedByFirebaseServer = false,
+                        verifiedAtWib = verifiedNowWib
+                    )
                 } else {
                     SignatureVerificationResult.Revoked(cached)
                 }

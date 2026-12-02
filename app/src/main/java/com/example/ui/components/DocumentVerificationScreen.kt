@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -25,7 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
@@ -65,6 +68,9 @@ import com.example.data.repository.DigitalSignatureRepository
 import com.example.model.DigitalSignatureRecord
 import com.example.model.SignatureVerificationResult
 import com.example.util.QrCodeGenerator
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
 /**
@@ -185,11 +191,59 @@ fun DocumentVerificationScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Cek Keaslian Surat Keluar / Surat Tugas",
+                        text = "Scan QR TTE / Cek Keaslian Dokumen Resmi BPBD",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFCBD5E1)
                     )
+                    Button(
+                        onClick = {
+                            val options = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                                .enableAutoZoom()
+                                .build()
+                            val scanner = GmsBarcodeScanning.getClient(context, options)
+                            scanner.startScan()
+                                .addOnSuccessListener { barcode ->
+                                    val scannedRaw = barcode.rawValue?.trim().orEmpty()
+                                    if (scannedRaw.isNotBlank()) {
+                                        inputQuery = scannedRaw
+                                        runVerify(scannedRaw)
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            "QR Code terbaca kosong. Coba arahkan ulang kamera.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                .addOnFailureListener { err ->
+                                    Toast.makeText(
+                                        context,
+                                        "Pemindai QR tidak tersedia di perangkat ini (${err.localizedMessage ?: "fallback input manual"}).",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                        },
+                        enabled = !isLoading,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_scan_qr_tte_camera")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCodeScanner,
+                            contentDescription = "Scan QR TTE dengan Kamera",
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Scan QR TTE Otomatis (Verifikasi Firebase)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                     OutlinedTextField(
                         value = inputQuery,
                         onValueChange = { inputQuery = it },
@@ -230,7 +284,7 @@ fun DocumentVerificationScreen(
                             Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        Text("Verifikasi dari Firestore", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Verifikasi dari Firebase Firestore", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -271,7 +325,12 @@ fun DocumentVerificationScreen(
                 }
 
                 is SignatureVerificationResult.Valid -> {
-                    ValidSignatureGreenPanel(record = current.record)
+                    ValidSignatureGreenPanel(
+                        record = current.record,
+                        verifiedByFirebaseServer = current.verifiedByFirebaseServer,
+                        verifiedAtWib = current.verifiedAtWib,
+                        firestoreProjectId = current.firestoreProjectId
+                    )
                 }
 
                 is SignatureVerificationResult.Revoked -> {
@@ -313,7 +372,12 @@ fun DocumentVerificationScreen(
 }
 
 @Composable
-private fun ValidSignatureGreenPanel(record: DigitalSignatureRecord) {
+private fun ValidSignatureGreenPanel(
+    record: DigitalSignatureRecord,
+    verifiedByFirebaseServer: Boolean = true,
+    verifiedAtWib: String = DigitalSignatureRecord.formatSignatureDateWib(),
+    firestoreProjectId: String = "jazzakallah"
+) {
     val qrBitmap = remember(record.effectiveVerifyUrl) {
         runCatching { QrCodeGenerator.generateBitmap(record.effectiveVerifyUrl, sizePx = 280) }.getOrNull()
     }
@@ -357,16 +421,32 @@ private fun ValidSignatureGreenPanel(record: DigitalSignatureRecord) {
             )
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF064E3B)
             ) {
-                Text(
-                    text = "STATUS: ${record.status.uppercase()} • TTE TERVERIFIKASI",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF86EFAC),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudDone,
+                        contentDescription = null,
+                        tint = Color(0xFF86EFAC),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = if (verifiedByFirebaseServer) {
+                            "DIAKUI OTOMATIS OLEH FIREBASE (${record.status.uppercase()})"
+                        } else {
+                            "TERVERIFIKASI CACHE OFFLINE FIREBASE (${record.status.uppercase()})"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF86EFAC),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
 
             Surface(
@@ -378,6 +458,15 @@ private fun ValidSignatureGreenPanel(record: DigitalSignatureRecord) {
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    VerifyFieldRow(
+                        "Otoritas Verifikasi Sistem",
+                        if (verifiedByFirebaseServer) {
+                            "Firebase Cloud Firestore Live Server (Project: $firestoreProjectId)"
+                        } else {
+                            "Cache Tersinkron Firebase Firestore (Mode Offline)"
+                        }
+                    )
+                    VerifyFieldRow("Waktu Verifikasi Sistem", verifiedAtWib)
                     VerifyFieldRow("Nama Pejabat Penandatangan", record.namaPejabat)
                     VerifyFieldRow("Jabatan", record.jabatan)
                     if (record.nipPejabat.isNotBlank() && record.nipPejabat != "-") {

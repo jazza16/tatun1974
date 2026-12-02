@@ -1189,46 +1189,55 @@ fun TrcPersonnelAssignmentTab(
                     border = BorderStroke(1.dp, TrcBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Surface(
-                                shape = RoundedCornerShape(5.dp),
-                                color = historyBadgeColor
-                            ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = historyBadgeColor
+                                ) {
+                                    Text(
+                                        text = order.assignmentTypeBadge,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                                 Text(
-                                    text = order.assignmentTypeBadge,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black,
+                                    text = order.letterNumber,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TrcAmber,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${order.disasterTitle} • Kec. ${order.locationDistrict}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${order.assignedPersonnel.size} ASN${if (order.assignedVolunteers.isNotEmpty()) " + ${order.assignedVolunteers.size} Relawan" else ""} • Otorisasi: ${order.kalaksaName}",
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF94A3B8),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Text(
-                                text = order.letterNumber,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TrcAmber
-                            )
-                            Text(
-                                text = "${order.disasterTitle} • Kec. ${order.locationDistrict}",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = "${order.assignedPersonnel.size} ASN${if (order.assignedVolunteers.isNotEmpty()) " + ${order.assignedVolunteers.size} Relawan" else ""} • Otorisasi: ${order.kalaksaName}",
-                                fontSize = 10.5.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Spacer(modifier = Modifier.width(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
                                     onClick = {
@@ -1241,9 +1250,9 @@ fun TrcPersonnelAssignmentTab(
                                     border = BorderStroke(1.dp, TrcCyan),
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.heightIn(min = 44.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, tint = TrcCyan, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Download, contentDescription = "Unduh Draft PDF SPT", tint = TrcCyan, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TrcCyan)
                                 }
@@ -1257,27 +1266,42 @@ fun TrcPersonnelAssignmentTab(
                                     border = BorderStroke(1.dp, TrcAmber),
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                    modifier = Modifier.heightIn(min = 44.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Default.Print, contentDescription = null, tint = TrcAmber, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Print, contentDescription = "Cetak Draft SPT", tint = TrcAmber, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Cetak", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TrcAmber)
                                 }
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    verifyOrderDocId = order.tteDocId.ifBlank { order.orderId }
-                                },
-                                border = BorderStroke(1.dp, TrcGreen),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 40.dp)
-                            ) {
-                                Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color(0xFF86EFAC), modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Verifikasi TTE QR", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF86EFAC))
-                            }
                         }
+
+                        val sptTteSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.SPT_TRC,
+                                order.orderId.ifBlank { order.letterNumber }
+                            ),
+                            category = com.example.model.TteDocumentCategory.SPT_TRC,
+                            nomorSurat = order.letterNumber,
+                            docTitle = "SPT ${order.assignmentTypeBadge} • ${order.letterNumber}",
+                            perihal = "Penugasan ${order.assignedPersonnel.size} ASN${if (order.assignedVolunteers.isNotEmpty()) " + ${order.assignedVolunteers.size} Relawan" else ""} — ${order.disasterTitle} di Kec. ${order.locationDistrict}",
+                            pengirimTujuan = "Tim Reaksi Cepat (TRC) BPBD Kab. Mukomuko",
+                            generateDraftPdfFile = {
+                                val bytes = TrcAssignmentPdfGenerator.buildAssignmentPdfBytes(
+                                    context = context,
+                                    order = order
+                                )
+                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_SPT_TRC_${order.orderId}.pdf",
+                                    pdfBytes = bytes
+                                )
+                            }
+                        )
+                        UniversalTteActionBar(
+                            spec = sptTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
                     }
                 }
             }

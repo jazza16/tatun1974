@@ -35,6 +35,7 @@ class EOfficeViewModel(
     val outgoingMails: StateFlow<List<EOfficeMailRecord>> = repository.outgoingMails
     val officers: StateFlow<List<EOfficeOfficerOption>> = repository.officers
     val syncStatus: StateFlow<String> = repository.syncStatus
+    val requiresFirebaseAuth: StateFlow<Boolean> = repository.requiresFirebaseAuth
     val myPendingDispositions: StateFlow<List<EOfficeMailRecord>> = repository.myPendingDispositions
 
     val signatureRequests: StateFlow<List<SignatureRequestRecord>> = tteRepository.allRequests
@@ -70,6 +71,14 @@ class EOfficeViewModel(
     val isFeedbackError: StateFlow<Boolean> = _isFeedbackError.asStateFlow()
 
     init {
+        repository.startRealtimeListeners()
+        repository.refreshOfficers()
+        repository.refreshAlertsForActiveOfficer()
+        tteRepository.startRealtimeListener()
+        tteRepository.refreshForActiveOfficer()
+    }
+
+    fun onFirebaseAuthConnected() {
         repository.startRealtimeListeners()
         repository.refreshOfficers()
         repository.refreshAlertsForActiveOfficer()

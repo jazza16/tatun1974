@@ -156,6 +156,29 @@ object VolunteerDirectoryExporter {
         }
     }
 
+    fun generateDraftPdfFile(
+        context: Context,
+        volunteers: List<VolunteerEntity>,
+        officerName: String,
+        officerNip: String,
+        officerRole: String = "",
+        documentPurpose: String = "Arsip Pelaporan Berjenjang & Dokumentasi Pengakhiran Penanggulangan Bencana"
+    ): File {
+        val pdfBytes = buildVolunteerDirectoryPdfBytes(
+            context = context,
+            volunteers = volunteers,
+            officerName = officerName,
+            officerNip = officerNip,
+            officerRole = officerRole,
+            documentPurpose = documentPurpose
+        )
+        return com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+            context = context,
+            safeFileName = "Draft_Direktori_Relawan_BPBD_${volunteers.size}.pdf",
+            pdfBytes = pdfBytes
+        )
+    }
+
     /**
      * Membuat, menyimpan ke folder Downloads/SIPAGAR_KITA, dan membagikan file PDF Resmi
      * Rekapitulasi Data Seluruh Relawan Kebencanaan BPBD Kabupaten Mukomuko.

@@ -131,6 +131,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
+import com.example.data.local.OfficerAuthManager
 import com.example.data.local.VolunteerEntity
 import com.example.data.local.VolunteerPoskoPoint
 import com.example.data.local.VolunteerPrivacyHelper
@@ -969,11 +970,38 @@ private fun VolunteerDashboardTabContent(
         // 1B. Panel Unduh Data Seluruh Relawan (Khusus Sesi Aktif Petugas: Arsip, Pelaporan Berjenjang, & Pengakhiran Penanggulangan Bencana)
         if (isOfficerLoggedIn) {
             item(key = "active_session_volunteer_archive_export_card") {
+                val dirContext = LocalContext.current
+                val dirAuth = remember { OfficerAuthManager(dirContext) }
                 VolunteerActiveSessionArchiveExportCard(
                     totalVolunteers = volunteers.size,
                     officerName = officerName,
                     onExportPdf = onExportAllVolunteersPdf,
-                    onExportCsv = onExportAllVolunteersCsv
+                    onExportCsv = onExportAllVolunteersCsv,
+                    onBuildDirectoryTteSpec = { purpose ->
+                        val monthTag = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(java.util.Date())
+                        val purposeSlug = purpose.replace(Regex("[^A-Za-z0-9]"), "_").take(20)
+                        com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                                "${monthTag}_${volunteers.size}_$purposeSlug"
+                            ),
+                            category = com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                            nomorSurat = "360/DIR-REL/BPBD-MMK/$monthTag",
+                            docTitle = "Direktori Relawan BPBD (${volunteers.size} Personel)",
+                            perihal = purpose,
+                            pengirimTujuan = "Kepala Pelaksana BPBD Kab. Mukomuko & Pihak Berkompeten",
+                            generateDraftPdfFile = {
+                                VolunteerDirectoryExporter.generateDraftPdfFile(
+                                    context = dirContext,
+                                    volunteers = volunteers,
+                                    officerName = officerName.ifBlank { dirAuth.getOfficerName().ifBlank { "Petugas Sesi Aktif" } },
+                                    officerNip = dirAuth.getOfficerBadgeId(),
+                                    officerRole = dirAuth.getOfficerRole(),
+                                    documentPurpose = purpose
+                                )
+                            }
+                        )
+                    }
                 )
             }
         }
@@ -3414,11 +3442,38 @@ private fun VolunteerVerificationTabContent(
         // Panel Unduh Data Seluruh Relawan dalam Sesi Aktif pada Tab Verifikasi & Penugasan
         if (isOfficerLoggedIn) {
             item(key = "verify_tab_volunteer_archive_export_card") {
+                val dirContext = LocalContext.current
+                val dirAuth = remember { OfficerAuthManager(dirContext) }
                 VolunteerActiveSessionArchiveExportCard(
                     totalVolunteers = volunteers.size,
                     officerName = officerName,
                     onExportPdf = onExportAllVolunteersPdf,
-                    onExportCsv = onExportAllVolunteersCsv
+                    onExportCsv = onExportAllVolunteersCsv,
+                    onBuildDirectoryTteSpec = { purpose ->
+                        val monthTag = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(java.util.Date())
+                        val purposeSlug = purpose.replace(Regex("[^A-Za-z0-9]"), "_").take(20)
+                        com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                                "${monthTag}_${volunteers.size}_$purposeSlug"
+                            ),
+                            category = com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+                            nomorSurat = "360/DIR-REL/BPBD-MMK/$monthTag",
+                            docTitle = "Direktori Relawan BPBD (${volunteers.size} Personel)",
+                            perihal = purpose,
+                            pengirimTujuan = "Kepala Pelaksana BPBD Kab. Mukomuko & Pihak Berkompeten",
+                            generateDraftPdfFile = {
+                                VolunteerDirectoryExporter.generateDraftPdfFile(
+                                    context = dirContext,
+                                    volunteers = volunteers,
+                                    officerName = officerName.ifBlank { dirAuth.getOfficerName().ifBlank { "Petugas Sesi Aktif" } },
+                                    officerNip = dirAuth.getOfficerBadgeId(),
+                                    officerRole = dirAuth.getOfficerRole(),
+                                    documentPurpose = purpose
+                                )
+                            }
+                        )
+                    }
                 )
             }
         }

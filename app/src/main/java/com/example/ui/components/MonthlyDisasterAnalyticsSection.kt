@@ -575,6 +575,35 @@ fun MonthlyDisasterAnalyticsSection(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val analyticsTteSpec = com.example.model.TteDocumentDraftSpec(
+                    documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+                        "${selectedYear}_${scopeLabelText}_${includeHistoricalBaseline}"
+                    ),
+                    category = com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+                    nomorSurat = "360/STAT-$selectedYear/BPBD-MMK",
+                    docTitle = "Laporan Tren Bencana Bulanan ($selectedYear • $scopeLabelText)",
+                    perihal = "Ringkasan Statistik & Evaluasi Tren Bencana Tahun $selectedYear ($scopeLabelText)",
+                    pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Lampiran Laporan Harian",
+                    generateDraftPdfFile = {
+                        ReportExporter.generateMonthlyAnalyticsDraftPdfFile(
+                            context = context,
+                            monthlyData = monthlyDataList,
+                            pieSlices = pieSlices,
+                            selectedYear = selectedYear,
+                            scopeLabel = scopeLabelText,
+                            isHistoricalBaselineIncluded = includeHistoricalBaseline
+                        )
+                    }
+                )
+                UniversalTteActionBar(
+                    spec = analyticsTteSpec,
+                    darkSurface = false,
+                    compact = true
+                )
+
                 AnimatedVisibility(
                     visible = lastExportedPdfName != null,
                     enter = fadeIn() + expandVertically(),

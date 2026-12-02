@@ -316,33 +316,66 @@ object SuratKeluarPdfGenerator {
                                     val scaleRatio = pageW.toFloat() / srcPage.width.coerceAtLeast(1).toFloat()
                                     val pageH = (srcPage.height * scaleRatio).toInt().coerceIn(500, 1400)
 
-                                    val renderW = (pageW * 2).coerceAtLeast(1)
-                                    val renderH = (pageH * 2).coerceAtLeast(1)
-                                    val pageBitmap = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
-                                    pageBitmap.eraseColor(Color.WHITE)
-                                    srcPage.render(pageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                    val renderScale = when {
+                                        count >= 8 -> 1.15f
+                                        count >= 4 -> 1.35f
+                                        else -> 1.55f
+                                    }
+                                    val renderW = (pageW * renderScale).toInt().coerceAtLeast(1)
+                                    val renderH = (pageH * renderScale).toInt().coerceAtLeast(1)
+                                    val rawPageBitmap = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
+                                    rawPageBitmap.eraseColor(Color.WHITE)
+                                    srcPage.render(rawPageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                                    val outPageInfo = PdfDocument.PageInfo.Builder(pageW, pageH, i + 1).create()
+                                    val isLastPage = (i == count - 1)
+                                    val detectedSlot = if (isLastPage) {
+                                        findSignatureColumnQrSlot(rawPageBitmap, pageW, pageH)
+                                    } else {
+                                        null
+                                    }
+                                    val needsBottomExtension = isLastPage && detectedSlot == null
+                                    val outPageH = if (needsBottomExtension) pageH + 92 else pageH
+
+                                    // Kompres halaman sumber via JPEG ringan agar PDF hasil TTE hemat kuota (< 2 MB)
+                                    val jpegStream = ByteArrayOutputStream()
+                                    rawPageBitmap.compress(
+                                        Bitmap.CompressFormat.JPEG,
+                                        if (count >= 5) 68 else 78,
+                                        jpegStream
+                                    )
+                                    rawPageBitmap.recycle()
+                                    val compressedBytes = jpegStream.toByteArray()
+                                    val pageBitmap = BitmapFactory.decodeByteArray(
+                                        compressedBytes,
+                                        0,
+                                        compressedBytes.size,
+                                        BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+                                    )
+
+                                    val outPageInfo = PdfDocument.PageInfo.Builder(pageW, outPageH, i + 1).create()
                                     val outPage = newPdf.startPage(outPageInfo)
                                     val canvas = outPage.canvas
-                                    canvas.drawBitmap(
-                                        pageBitmap,
-                                        null,
-                                        Rect(0, 0, pageW, pageH),
-                                        Paint(Paint.FILTER_BITMAP_FLAG)
-                                    )
-                                    pageBitmap.recycle()
+                                    canvas.drawColor(Color.WHITE)
+                                    if (pageBitmap != null) {
+                                        canvas.drawBitmap(
+                                            pageBitmap,
+                                            null,
+                                            Rect(0, 0, pageW, pageH),
+                                            Paint(Paint.FILTER_BITMAP_FLAG)
+                                        )
+                                        pageBitmap.recycle()
+                                    }
 
-                                    if (i == count - 1) {
-                                        drawQrStampBadgeBottomRight(
+                                    if (isLastPage) {
+                                        val finalSlot = detectedSlot ?: SignatureQrSlot(
+                                            centerX = pageW * 0.72f,
+                                            topPt = pageH.toFloat() + 6f,
+                                            bottomPt = outPageH.toFloat() - 8f
+                                        )
+                                        drawCenteredQrInSignatureSlot(
                                             canvas = canvas,
-                                            pageWidth = pageW,
-                                            pageHeight = pageH,
-                                            verifyUrl = verifyUrl,
-                                            docId = tteDocId,
-                                            signerName = signerName,
-                                            signerNip = signerNip,
-                                            signedDateLabel = signedDateLabel
+                                            slot = finalSlot,
+                                            verifyUrl = verifyUrl
                                         )
                                     }
                                     newPdf.finishPage(outPage)
@@ -361,12 +394,12 @@ object SuratKeluarPdfGenerator {
                     canvas.drawColor(Color.WHITE)
 
                     val availW = A4_WIDTH - 40f
-                    val availH = A4_HEIGHT - 160f
+                    val availH = A4_HEIGHT - 132f
                     val scale = minOf(availW / bmp.width.coerceAtLeast(1), availH / bmp.height.coerceAtLeast(1))
                     val drawW = bmp.width * scale
                     val drawH = bmp.height * scale
                     val left = (A4_WIDTH - drawW) / 2f
-                    val top = 20f
+                    val top = 18f
                     canvas.drawBitmap(
                         bmp,
                         null,
@@ -375,15 +408,15 @@ object SuratKeluarPdfGenerator {
                     )
                     bmp.recycle()
 
-                    drawQrStampBadgeBottomRight(
+                    val imageFooterSlot = SignatureQrSlot(
+                        centerX = A4_WIDTH * 0.72f,
+                        topPt = (top + drawH + 10f).coerceAtMost(A4_HEIGHT - 92f),
+                        bottomPt = A4_HEIGHT - 14f
+                    )
+                    drawCenteredQrInSignatureSlot(
                         canvas = canvas,
-                        pageWidth = A4_WIDTH,
-                        pageHeight = A4_HEIGHT,
-                        verifyUrl = verifyUrl,
-                        docId = tteDocId,
-                        signerName = signerName,
-                        signerNip = signerNip,
-                        signedDateLabel = signedDateLabel
+                        slot = imageFooterSlot,
+                        verifyUrl = verifyUrl
                     )
                     newPdf.finishPage(outPage)
                 }
@@ -403,40 +436,199 @@ object SuratKeluarPdfGenerator {
         }
     }
 
-    private fun drawQrStampBadgeBottomRight(
-        canvas: Canvas,
-        pageWidth: Int,
-        pageHeight: Int,
-        verifyUrl: String,
-        docId: String,
-        signerName: String,
-        signerNip: String,
-        signedDateLabel: String
+    private data class SignatureQrSlot(
+        val centerX: Float,
+        val topPt: Float,
+        val bottomPt: Float
     ) {
-        val marginRight = 24f
-        val marginBottom = 28f
-        val boxW = 208f
-        val boxH = 104f
-        val boxLeft = pageWidth - marginRight - boxW
-        val boxTop = pageHeight - marginBottom - boxH
-        val boxRect = RectF(boxLeft, boxTop, boxLeft + boxW, boxTop + boxH)
+        val heightPt: Float get() = (bottomPt - topPt).coerceAtLeast(0f)
+    }
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(246, 236, 253, 245)
-            style = Paint.Style.FILL
-        }
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(5, 150, 105)
-            style = Paint.Style.STROKE
-            strokeWidth = 1.2f
-        }
-        canvas.drawRoundRect(boxRect, 6f, 6f, bgPaint)
-        canvas.drawRoundRect(boxRect, 6f, 6f, borderPaint)
+    /**
+     * Mendeteksi ruang kosong bersih di tengah kolom tanda tangan pada halaman terakhir PDF
+     * (baik kolom tanda tangan kanan standar dinas maupun kolom tengah seperti Surat Jalan Kalaksa)
+     * sehingga QR TTE selalu terpasang tepat di tengah kolom tanda tangan tanpa menimpa/ditimpa teks lain.
+     */
+    private fun findSignatureColumnQrSlot(
+        bitmap: Bitmap,
+        pageWidth: Int,
+        pageHeight: Int
+    ): SignatureQrSlot? {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 40 || h < 60) return null
 
-        // QR Code di sisi kanan dalam kartu TTE (pojok kanan bawah halaman)
-        val qrSize = 68f
-        val qrLeft = boxRect.right - 8f - qrSize
-        val qrTop = boxRect.top + 8f
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        val scaleY = h.toFloat() / pageHeight.toFloat().coerceAtLeast(1f)
+        val scaleX = w.toFloat() / pageWidth.toFloat().coerceAtLeast(1f)
+
+        // Hindari area footer resmi di bagian paling bawah (~40 pt dari tepi bawah)
+        val yStartPx = (h * 0.30f).toInt().coerceIn(0, h - 1)
+        val yEndPx = (h - (42f * scaleY)).toInt().coerceIn(yStartPx + 1, h - 1)
+
+        fun isInkPixel(px: Int): Boolean {
+            val r = (px ushr 16) and 0xFF
+            val g = (px ushr 8) and 0xFF
+            val b = px and 0xFF
+            return (r < 226 || g < 226 || b < 226)
+        }
+
+        fun scanBand(xMinFrac: Float, xMaxFrac: Float, defaultCenterFrac: Float): Pair<SignatureQrSlot?, SignatureQrSlot?> {
+            val x0 = (w * xMinFrac).toInt().coerceIn(0, w - 1)
+            val x1 = (w * xMaxFrac).toInt().coerceIn(x0 + 1, w - 1)
+
+            val rowHasInk = BooleanArray(h)
+            val rowInkMinX = IntArray(h) { x1 }
+            val rowInkMaxX = IntArray(h) { x0 }
+
+            for (y in yStartPx..yEndPx) {
+                var inkCount = 0
+                var minX = x1
+                var maxX = x0
+                val rowBase = y * w
+                var x = x0
+                while (x <= x1) {
+                    if (isInkPixel(pixels[rowBase + x])) {
+                        inkCount++
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                    }
+                    x += 2
+                }
+                if (inkCount >= 2) {
+                    rowHasInk[y] = true
+                    rowInkMinX[y] = minX
+                    rowInkMaxX[y] = maxX
+                }
+            }
+
+            fun estimateTextCenterX(fromY: Int, toY: Int): Float? {
+                var sumMid = 0.0
+                var count = 0
+                val yA = fromY.coerceIn(yStartPx, yEndPx)
+                val yB = toY.coerceIn(yStartPx, yEndPx)
+                for (y in yA..yB) {
+                    if (rowHasInk[y] && rowInkMaxX[y] >= rowInkMinX[y]) {
+                        sumMid += (rowInkMinX[y] + rowInkMaxX[y]) / 2.0
+                        count++
+                    }
+                }
+                if (count == 0) return null
+                val avgPx = (sumMid / count).toFloat()
+                return (avgPx / scaleX).coerceIn(
+                    (x0 / scaleX) + 38f,
+                    (x1 / scaleX) - 38f
+                )
+            }
+
+            // Cari run baris putih kontinu di dalam band kolom tanda tangan
+            var bestBracketed: SignatureQrSlot? = null
+            var bestOpenBottom: SignatureQrSlot? = null
+            var runStart = -1
+
+            fun finalizeRun(startPx: Int, endPx: Int) {
+                val gapPt = (endPx - startPx + 1) / scaleY
+                if (gapPt < 44f) return
+
+                val lookAbove = (38f * scaleY).toInt().coerceAtLeast(8)
+                val lookBelow = (46f * scaleY).toInt().coerceAtLeast(8)
+                var hasInkAbove = false
+                for (y in (startPx - lookAbove).coerceAtLeast(yStartPx) until startPx) {
+                    if (rowHasInk[y]) {
+                        hasInkAbove = true
+                        break
+                    }
+                }
+                var hasInkBelow = false
+                for (y in (endPx + 1)..(endPx + lookBelow).coerceAtMost(yEndPx)) {
+                    if (rowHasInk[y]) {
+                        hasInkBelow = true
+                        break
+                    }
+                }
+
+                val measuredCenterX = when {
+                    hasInkBelow -> estimateTextCenterX(endPx + 1, endPx + (32f * scaleY).toInt())
+                        ?: estimateTextCenterX(startPx - (32f * scaleY).toInt(), startPx - 1)
+                    hasInkAbove -> estimateTextCenterX(startPx - (32f * scaleY).toInt(), startPx - 1)
+                    else -> null
+                } ?: (pageWidth * defaultCenterFrac)
+
+                val topPt = startPx / scaleY
+                val bottomPt = endPx / scaleY
+
+                // Slot diapit judul jabatan di atas & nama pejabat di bawah (ideal untuk kolom TTE)
+                if (hasInkAbove && hasInkBelow && gapPt in 44f..145f) {
+                    if (bestBracketed == null || topPt > bestBracketed!!.topPt) {
+                        bestBracketed = SignatureQrSlot(
+                            centerX = measuredCenterX,
+                            topPt = topPt,
+                            bottomPt = bottomPt
+                        )
+                    }
+                } else if (gapPt >= 72f) {
+                    // Ruang putih terbuka di bagian bawah halaman (di atas footer)
+                    val clampedTop = (bottomPt - 82f).coerceAtLeast(topPt + 6f)
+                    if (bestOpenBottom == null || bottomPt > bestOpenBottom!!.bottomPt) {
+                        bestOpenBottom = SignatureQrSlot(
+                            centerX = measuredCenterX,
+                            topPt = clampedTop,
+                            bottomPt = bottomPt - 4f
+                        )
+                    }
+                }
+            }
+
+            for (y in yStartPx..yEndPx) {
+                if (!rowHasInk[y]) {
+                    if (runStart < 0) runStart = y
+                } else {
+                    if (runStart >= 0) {
+                        finalizeRun(runStart, y - 1)
+                        runStart = -1
+                    }
+                }
+            }
+            if (runStart >= 0) {
+                finalizeRun(runStart, yEndPx)
+            }
+            return bestBracketed to bestOpenBottom
+        }
+
+        // Prioritas 1: Kolom tanda tangan sisi kanan (standar surat dinas BPBD)
+        val (rightBracketed, rightOpen) = scanBand(0.49f, 0.94f, 0.72f)
+        if (rightBracketed != null) return rightBracketed
+
+        // Prioritas 2: Kolom tanda tangan tengah halaman (misal Kalaksa pada Surat Jalan Logistik)
+        val (centerBracketed, _) = scanBand(0.24f, 0.76f, 0.50f)
+        if (centerBracketed != null) return centerBracketed
+
+        // Prioritas 3: Ruang kosong terbuka di sisi kanan bawah halaman (di atas footer)
+        if (rightOpen != null) return rightOpen
+
+        // Jika halaman penuh teks hingga bawah, kembalikan null agar halaman ditambah ruang putih bersih di bawah
+        return null
+    }
+
+    /**
+     * Menggambar QR Code TTE secara presisi TEPAT DI TENGAH kolom tanda tangan,
+     * tanpa kotak "TTE TERVERIFIKASI", sehingga rapi dan tidak menimpa tulisan di sekitarnya.
+     */
+    private fun drawCenteredQrInSignatureSlot(
+        canvas: Canvas,
+        slot: SignatureQrSlot,
+        verifyUrl: String
+    ) {
+        val padVertical = 3f
+        val availH = (slot.heightPt - padVertical * 2f).coerceAtLeast(38f)
+        val showCaption = availH >= 62f
+        val captionReserve = if (showCaption) 12f else 0f
+        val qrSize = (availH - captionReserve).coerceIn(42f, 66f)
+        val totalBlockH = qrSize + captionReserve
+        val qrTop = slot.topPt + ((slot.heightPt - totalBlockH) / 2f).coerceAtLeast(padVertical)
+        val qrLeft = slot.centerX - (qrSize / 2f)
+
         QrCodeGenerator.drawQrVectorOnCanvas(
             canvas = canvas,
             content = verifyUrl,
@@ -445,67 +637,26 @@ object SuratKeluarPdfGenerator {
             sizePt = qrSize
         )
 
-        // Keterangan resmi di sebelah kiri QR
-        val textMaxW = (qrLeft - boxRect.left - 12f).coerceAtLeast(70f)
-        val textLeft = boxRect.left + 8f
-        val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(6, 95, 70)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textSize = 7.4f
-            }
-        )
-        val infoPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textSize = 7.0f
-            }
-        )
-        val subPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-                textSize = 6.2f
-            }
-        )
-
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-            canvas, "TTE TERVERIFIKASI", textLeft, boxRect.top + 17f, textMaxW, titlePaint, 7.4f, 5.5f
-        )
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-            canvas, signerName.uppercase(Locale.getDefault()), textLeft, boxRect.top + 31f, textMaxW, infoPaint, 7.0f, 5.2f
-        )
-        if (signerNip.isNotBlank() && signerNip != "-") {
+        if (showCaption) {
+            val captionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(6, 95, 70)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 6.6f
+                }
+            )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas, "NIP. $signerNip", textLeft, boxRect.top + 42f, textMaxW, subPaint, 6.2f, 4.8f
+                canvas = canvas,
+                text = "Scan untuk verifikasi keaslian dokumen",
+                x = slot.centerX,
+                y = qrTop + qrSize + 9.5f,
+                maxWidth = 175f,
+                basePaint = captionPaint,
+                initialFontSize = 6.6f,
+                minFontSize = 5.0f
             )
         }
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-            canvas, signedDateLabel, textLeft, boxRect.top + 54f, textMaxW, subPaint, 6.0f, 4.6f
-        )
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-            canvas, "ID: ${docId.take(12)}...", textLeft, boxRect.top + 66f, textMaxW, subPaint, 5.8f, 4.5f
-        )
-
-        val captionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(6, 95, 70)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                textSize = 6.6f
-            }
-        )
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-            canvas,
-            "Scan untuk verifikasi keaslian dokumen",
-            boxRect.centerX(),
-            boxRect.bottom - 9f,
-            boxW - 10f,
-            captionPaint,
-            6.6f,
-            5.0f
-        )
     }
 
     fun generateAndDownloadPdf(
@@ -878,16 +1029,8 @@ object SuratKeluarPdfGenerator {
                         )
                         y += 16f
                     } else {
-                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                            canvas = canvas,
-                            text = "(Menunggu Persetujuan & TTE Elektronik Pejabat)",
-                            x = sigCenterX,
-                            y = y + 36f,
-                            maxWidth = sigMaxW,
-                            basePaint = sigNormalCentered,
-                            initialFontSize = 7.8f,
-                            minFontSize = 6.0f
-                        )
+                        // Ruang kosong putih bersih di tengah kolom tanda tangan agar saat disetujui Pejabat,
+                        // QR TTE tertempel tepat di tengah kolom tanpa menimpa teks apa pun.
                         y += 88f
                     }
 

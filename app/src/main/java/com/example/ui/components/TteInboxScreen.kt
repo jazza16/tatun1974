@@ -48,8 +48,6 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -68,7 +66,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,11 +90,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.data.auth.AuthManager
 import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.TteApprovalRepository
 import com.example.model.SignatureRequestRecord
-import com.example.model.SignatureRequestStatus
 import com.example.security.UserRole
+import com.example.util.DisplayScaleLockHelper
 import com.example.util.SuratKeluarPdfGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -142,6 +140,7 @@ fun TteInboxScreen(
 
     val pendingRequests by tteRepo.pendingForCurrentSignatory.collectAsStateWithLifecycle()
     val historyRequests by tteRepo.historyForCurrentSignatory.collectAsStateWithLifecycle()
+    val requiresFirebaseAuth by tteRepo.requiresFirebaseAuth.collectAsStateWithLifecycle()
     val canSign = remember(officerRole) { UserRole.canSignTte(officerRole) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -150,6 +149,7 @@ fun TteInboxScreen(
     var showRejectDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var verifySignatureUrl by remember { mutableStateOf<String?>(null) }
     var isProcessingAction by remember { mutableStateOf(false) }
+    var isLinkingGoogleAuth by remember { mutableStateOf(false) }
 
     BackHandler {
         if (selectedRequest != null && !isProcessingAction) {
@@ -228,6 +228,43 @@ fun TteInboxScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                if (requiresFirebaseAuth) {
+                    EOfficeConfidentialAuthBanner(
+                        isLoading = isLinkingGoogleAuth,
+                        onConnectGoogleClick = {
+                            val activity = DisplayScaleLockHelper.findActivity(context)
+                            if (activity == null) {
+                                Toast.makeText(
+                                    context,
+                                    "Tidak dapat membuka login Google pada konteks ini.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                return@EOfficeConfidentialAuthBanner
+                            }
+                            isLinkingGoogleAuth = true
+                            scope.launch {
+                                val res = AuthManager.getInstance(context).signInWithGoogle(activity)
+                                isLinkingGoogleAuth = false
+                                res.onSuccess {
+                                    tteRepo.startRealtimeListener()
+                                    tteRepo.refreshForActiveOfficer()
+                                    Toast.makeText(
+                                        context,
+                                        "Akun Google Petugas terhubung. Kotak Masuk TTE tersinkron aman.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.localizedMessage ?: "Gagal menghubungkan Akun Google Petugas.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    )
+                }
+
                 if (!canSign) {
                     Surface(
                         color = Color(0xFF3B1219),
@@ -257,21 +294,13 @@ fun TteInboxScreen(
                         onClick = { selectedTab = 0 },
                         modifier = Modifier.testTag("tab_tte_pending"),
                         text = {
-                            BadgedBox(
-                                badge = {
-                                    if (pendingRequests.isNotEmpty()) {
-                                        Badge(containerColor = EOfficeAccentAmber, contentColor = Color.Black) {
-                                            Text(pendingRequests.size.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(
-                                    text = "Menunggu TTE (${pendingRequests.size})",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            EOfficeTabLabelWithPill(
+                                label = "Menunggu TTE",
+                                count = pendingRequests.size,
+                                highlight = pendingRequests.isNotEmpty(),
+                                highlightBg = EOfficeAccentAmber,
+                                highlightFg = Color.Black
+                            )
                         }
                     )
                     Tab(
@@ -279,10 +308,12 @@ fun TteInboxScreen(
                         onClick = { selectedTab = 1 },
                         modifier = Modifier.testTag("tab_tte_history"),
                         text = {
-                            Text(
-                                text = "Riwayat TTE (${historyRequests.size})",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                            EOfficeTabLabelWithPill(
+                                label = "Riwayat TTE",
+                                count = historyRequests.size,
+                                highlight = false,
+                                highlightBg = EOfficeAccentGreen,
+                                highlightFg = Color.Black
                             )
                         }
                     )
@@ -467,7 +498,7 @@ private fun TteRequestListCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -489,6 +520,8 @@ private fun TteRequestListCard(
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = badgeFg,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
@@ -513,19 +546,24 @@ private fun TteRequestListCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Diajukan: ${formatEOfficeTimestamp(request.timestampMillis)}",
                     fontSize = 10.sp,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "Ketuk untuk Preview PDF →",
+                    text = "Preview PDF →",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF6EE7B7)
+                    color = Color(0xFF6EE7B7),
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -757,8 +795,16 @@ internal fun TtePdfPreviewViewer(
         )
         res.onSuccess { file ->
             cachedFile = file
+            val hasPdfMagic = runCatching {
+                val hdr = ByteArray(4)
+                file.inputStream().use { it.read(hdr) } == 4 &&
+                    hdr[0] == '%'.code.toByte() &&
+                    hdr[1] == 'P'.code.toByte() &&
+                    hdr[2] == 'D'.code.toByte() &&
+                    hdr[3] == 'F'.code.toByte()
+            }.getOrDefault(false)
             val lower = file.name.lowercase()
-            isImageDoc = lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")
+            isImageDoc = !hasPdfMagic && (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp"))
         }.onFailure { err ->
             loadError = err.localizedMessage ?: "Gagal memuat pratinjau dokumen."
         }
@@ -813,7 +859,7 @@ internal fun TtePdfPreviewViewer(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -852,11 +898,11 @@ internal fun TtePdfPreviewViewer(
                         }
                     },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = EOfficeAccentCyan)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Eksternal", fontSize = 10.5.sp, color = EOfficeAccentCyan)
+                    Text("Eksternal", fontSize = 10.5.sp, color = EOfficeAccentCyan, maxLines = 1, softWrap = false)
                 }
             }
 

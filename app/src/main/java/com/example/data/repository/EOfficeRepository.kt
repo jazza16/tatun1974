@@ -14,6 +14,8 @@ import com.example.security.UserRole
 import com.example.util.EOfficeNotificationHelper
 import com.example.util.QrCodeGenerator
 import com.example.util.TrcAssignmentPdfGenerator
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
@@ -36,17 +38,24 @@ class EOfficeRepository private constructor(private val appContext: Context) {
 
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _incomingMails = MutableStateFlow<List<EOfficeMailRecord>>(loadLocalCache(EOfficeMailType.INCOMING))
+    private val _incomingMails = MutableStateFlow<List<EOfficeMailRecord>>(
+        if (OfficerAuthManager(appContext).isOfficerLoggedIn()) loadLocalCache(EOfficeMailType.INCOMING) else emptyList()
+    )
     val incomingMails: StateFlow<List<EOfficeMailRecord>> = _incomingMails.asStateFlow()
 
-    private val _outgoingMails = MutableStateFlow<List<EOfficeMailRecord>>(loadLocalCache(EOfficeMailType.OUTGOING))
+    private val _outgoingMails = MutableStateFlow<List<EOfficeMailRecord>>(
+        if (OfficerAuthManager(appContext).isOfficerLoggedIn()) loadLocalCache(EOfficeMailType.OUTGOING) else emptyList()
+    )
     val outgoingMails: StateFlow<List<EOfficeMailRecord>> = _outgoingMails.asStateFlow()
 
     private val _officers = MutableStateFlow<List<EOfficeOfficerOption>>(loadLocalOfficers())
     val officers: StateFlow<List<EOfficeOfficerOption>> = _officers.asStateFlow()
 
-    private val _syncStatus = MutableStateFlow("Menghubungkan E-Office ke Cloud Firestore...")
+    private val _syncStatus = MutableStateFlow("Memeriksa sesi autentikasi E-Office...")
     val syncStatus: StateFlow<String> = _syncStatus.asStateFlow()
+
+    private val _requiresFirebaseAuth = MutableStateFlow(!isFirebaseSignedIn())
+    val requiresFirebaseAuth: StateFlow<Boolean> = _requiresFirebaseAuth.asStateFlow()
 
     private val _myPendingDispositions = MutableStateFlow<List<EOfficeMailRecord>>(emptyList())
     val myPendingDispositions: StateFlow<List<EOfficeMailRecord>> = _myPendingDispositions.asStateFlow()
@@ -54,14 +63,92 @@ class EOfficeRepository private constructor(private val appContext: Context) {
     private var incomingListener: ListenerRegistration? = null
     private var outgoingListener: ListenerRegistration? = null
     private var officersListener: ListenerRegistration? = null
+    private var authStateListener: FirebaseAuth.AuthStateListener? = null
 
     init {
+        attachAuthStateListener()
         startRealtimeListeners()
     }
 
+    private fun isFirebaseSignedIn(): Boolean {
+        return try {
+            FirebaseAuth.getInstance().currentUser != null
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun attachAuthStateListener() {
+        if (authStateListener != null) return
+        try {
+            val auth = FirebaseAuth.getInstance()
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                val signedIn = firebaseAuth.currentUser != null
+                _requiresFirebaseAuth.value = !signedIn
+                if (signedIn && OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+                    startRealtimeListeners()
+                } else if (!signedIn) {
+                    detachMailListeners()
+                    _syncStatus.value = "Hubungkan Akun Google Petugas (Arsip Rahasia)"
+                }
+            }
+            authStateListener = listener
+            auth.addAuthStateListener(listener)
+        } catch (_: Throwable) {
+            // Abaikan saat Firebase belum terinisialisasi pada JVM/Robolectric
+        }
+    }
+
+    private fun detachMailListeners() {
+        try {
+            incomingListener?.remove()
+        } catch (_: Throwable) {
+        } finally {
+            incomingListener = null
+        }
+        try {
+            outgoingListener?.remove()
+        } catch (_: Throwable) {
+        } finally {
+            outgoingListener = null
+        }
+    }
+
+    /**
+     * Menghapus seluruh cache surat rahasia dari memori & SharedPreferences saat petugas logout.
+     */
+    fun clearConfidentialCache() {
+        detachMailListeners()
+        _incomingMails.value = emptyList()
+        _outgoingMails.value = emptyList()
+        _myPendingDispositions.value = emptyList()
+        _requiresFirebaseAuth.value = !isFirebaseSignedIn()
+        _syncStatus.value = "Sesi petugas berakhir • Arsip rahasia dikunci"
+        try {
+            prefs.edit()
+                .remove(KEY_CACHE_INCOMING)
+                .remove(KEY_CACHE_OUTGOING)
+                .apply()
+        } catch (_: Throwable) {
+        }
+    }
+
     fun startRealtimeListeners() {
+        val officerLoggedIn = OfficerAuthManager(appContext).isOfficerLoggedIn()
+        if (!officerLoggedIn) {
+            detachMailListeners()
+            _syncStatus.value = "Login Petugas diperlukan untuk mengakses arsip E-Office"
+            return
+        }
+
+        val firebaseSignedIn = isFirebaseSignedIn()
+        _requiresFirebaseAuth.value = !firebaseSignedIn
+
         val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull()
-        if (db == null) {
+        if (!firebaseSignedIn) {
+            detachMailListeners()
+            _syncStatus.value = "Hubungkan Akun Google Petugas (Arsip Rahasia)"
+        } else if (db == null) {
             _syncStatus.value = "Mode cache lokal (Firestore belum siap)"
         } else {
             if (incomingListener == null) {
@@ -70,10 +157,17 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                         .addSnapshotListener { snapshot, error ->
                             if (error != null) {
                                 Log.w(TAG, "incoming_mails listener error: ${error.message}")
-                                _syncStatus.value = "Peringatan sinkronisasi Surat Masuk: ${error.localizedMessage}"
+                                if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                                    detachMailListeners()
+                                    _requiresFirebaseAuth.value = true
+                                    _syncStatus.value = "Akses ditolak: Hubungkan Akun Google Petugas"
+                                } else {
+                                    _syncStatus.value = "Sinkronisasi tertunda: ${error.localizedMessage ?: "Periksa koneksi"}"
+                                }
                                 return@addSnapshotListener
                             }
                             if (snapshot != null) {
+                                _requiresFirebaseAuth.value = false
                                 val parsed = snapshot.documents.mapNotNull { doc ->
                                     val data = doc.data ?: return@mapNotNull null
                                     EOfficeMailRecord.fromMap(doc.id, EOfficeMailType.INCOMING, data)
@@ -81,7 +175,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                                 _incomingMails.value = parsed
                                 saveLocalCache(EOfficeMailType.INCOMING, parsed)
                                 evaluateDispositionAlerts(parsed)
-                                _syncStatus.value = "Tersinkron real-time dengan Firestore (${parsed.size} Surat Masuk)"
+                                _syncStatus.value = "Tersinkron aman (${parsed.size} Surat Masuk)"
                             }
                         }
                 } catch (e: Exception) {
@@ -95,6 +189,10 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                         .addSnapshotListener { snapshot, error ->
                             if (error != null) {
                                 Log.w(TAG, "outgoing_mails listener error: ${error.message}")
+                                if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                                    detachMailListeners()
+                                    _requiresFirebaseAuth.value = true
+                                }
                                 return@addSnapshotListener
                             }
                             if (snapshot != null) {
@@ -163,6 +261,12 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         createdByNip: String,
         createdByRole: String
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Ketuk \"Hubungkan Akun Google Petugas\" untuk menyimpan Surat Masuk rahasia.")
+            )
+        }
         if (!UserRole.canCreateEOfficeMail(createdByRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak: Role Anda tidak memiliki izin menambah Surat Masuk.")
@@ -249,6 +353,12 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         pejabatJabatan: String = "",
         pejabatNip: String = ""
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Ketuk \"Hubungkan Akun Google Petugas\" untuk menyimpan Surat Keluar.")
+            )
+        }
         if (!UserRole.canCreateEOfficeMail(createdByRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak: Role Anda tidak memiliki izin menambah Surat Keluar.")
@@ -371,6 +481,12 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         actorNip: String,
         actorRole: String
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk menyimpan Disposisi.")
+            )
+        }
         if (!UserRole.canIssueEOfficeDisposition(actorRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak (RBAC): Hanya Manajer / Sekretaris / Kalak yang dapat memberikan Disposisi.")
@@ -457,6 +573,12 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         actorNip: String,
         actorRole: String
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk memperbarui status surat.")
+            )
+        }
         if (!UserRole.canCompleteEOfficeMail(actorRole)) {
             return@withContext Result.failure(
                 SecurityException("Akses ditolak: Role Anda tidak memiliki izin menyelesaikan surat.")
@@ -648,6 +770,18 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         fun getInstance(context: Context): EOfficeRepository {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: EOfficeRepository(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+
+        fun clearConfidentialCacheIfInitialized(context: Context) {
+            INSTANCE?.clearConfidentialCache()
+            try {
+                context.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .commit()
+            } catch (_: Throwable) {
             }
         }
     }

@@ -75,6 +75,14 @@
                     android:scheme="https"
                     android:host="sipagar-kita.web.app"
                     android:pathPrefix="/verify" />
+                <data
+                    android:scheme="https"
+                    android:host="jazzakallah.web.app"
+                    android:pathPrefix="/verify" />
+                <data
+                    android:scheme="https"
+                    android:host="jazzakallah.firebaseapp.com"
+                    android:pathPrefix="/verify" />
             </intent-filter>
 
             <intent-filter>

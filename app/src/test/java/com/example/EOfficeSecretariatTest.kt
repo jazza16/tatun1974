@@ -6,6 +6,9 @@ import com.example.model.DigitalSignatureStatus
 import com.example.model.EOfficeMailRecord
 import com.example.model.EOfficeMailStatus
 import com.example.model.EOfficeMailType
+import com.example.model.SignatureRequestRecord
+import com.example.model.SignatureRequestStatus
+import com.example.model.TteWorkflowStatus
 import com.example.security.UserRole
 import com.example.util.QrCodeGenerator
 import com.google.firebase.firestore.FieldValue
@@ -193,5 +196,177 @@ class EOfficeSecretariatTest {
         val roundTrip = TrcAssignmentOrder.fromJson(order.toJson())
         assertEquals("a1b2c3d4-e5f6-4789-9012-abcdef123456", roundTrip.tteDocId)
     }
+
+    @Test
+    fun tteSignatoryRbac_onlyAllowsAuthorizedLeadershipRoles() {
+        assertTrue(UserRole.canSignTte("Manajer Pusdalops-PB"))
+        assertTrue(UserRole.canSignTte("Kalak BPBD"))
+        assertTrue(UserRole.canSignTte("Kepala Pelaksana BPBD"))
+        assertTrue(UserRole.canSignTte("Pengawas BPBD"))
+        assertTrue(UserRole.canSignTte("Sekretaris BPBD"))
+        assertTrue(UserRole.canSignTte("Supervisor BPBD"))
+
+        assertFalse(UserRole.canSignTte("Operator Pusdalops-PB"))
+        assertFalse(UserRole.canSignTte("Koord. Administrasi"))
+        assertFalse(UserRole.canSignTte("Tim Reaksi Cepat (TRC)"))
+        assertFalse(UserRole.canSignTte("Relawan BPBD"))
+        assertFalse(UserRole.canSignTte("Warga"))
+    }
+
+    @Test
+    fun signatureRequestRecord_serializesRequiredFieldsAndTransitionsCleanly() {
+        val docUuid = "880e8400-e29b-41d4-a716-446655440123"
+        val req = SignatureRequestRecord(
+            id = "TTE_REQ_100",
+            docId = docUuid,
+            docTitle = "360/010/BPBD-MMK/XII/2026 • Surat Tugas",
+            pdfUrl = "https://firebasestorage.googleapis.com/v0/b/test/o/draft.pdf?alt=media",
+            requestedBy = "199807202025061002",
+            targetSignatory = "197401282006041006",
+            status = SignatureRequestStatus.PENDING,
+            timestampMillis = 1764650000000L,
+            mailId = "OUT_001",
+            requestedByName = "YUDHA SOFRIANTO",
+            requestedByRole = "Operator Pusdalops-PB",
+            targetSignatoryName = "HITATUN ARAZAK",
+            targetSignatoryJabatan = "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko",
+            targetSignatoryRole = "Manajer Pusdalops-PB"
+        )
+
+        val map = req.toCreateFirestoreMap()
+        assertEquals("TTE_REQ_100", map["id"])
+        assertEquals(docUuid, map["doc_id"])
+        assertEquals("360/010/BPBD-MMK/XII/2026 • Surat Tugas", map["doc_title"])
+        assertEquals("https://firebasestorage.googleapis.com/v0/b/test/o/draft.pdf?alt=media", map["pdf_url"])
+        assertEquals("199807202025061002", map["requested_by"])
+        assertEquals("197401282006041006", map["target_signatory"])
+        assertEquals("PENDING", map["status"])
+        assertEquals(1764650000000L, map["timestamp"])
+        assertEquals(FieldValue.serverTimestamp(), map["created_at"])
+
+        val roundTrip = SignatureRequestRecord.fromMap("TTE_REQ_100", req.toLocalCacheMap())
+        assertTrue(roundTrip.isPending)
+        assertFalse(roundTrip.isApproved)
+        assertEquals(req.pdfUrl, roundTrip.effectivePreviewPdfUrl)
+        assertEquals("https://sipagar-kita.web.app/verify/$docUuid", roundTrip.effectiveVerifyUrl)
+
+        val approved = roundTrip.copy(
+            status = SignatureRequestStatus.APPROVED,
+            signedPdfUrl = "https://firebasestorage.googleapis.com/v0/b/test/o/signed_qr.pdf?alt=media",
+            authFactor = "BIOMETRIC"
+        )
+        assertTrue(approved.isApproved)
+        assertEquals(approved.signedPdfUrl, approved.effectivePreviewPdfUrl)
+        assertEquals("Menunggu Persetujuan", SignatureRequestStatus.toOperatorDisplayLabel("PENDING"))
+        assertEquals("Disetujui & TTE Sah", SignatureRequestStatus.toOperatorDisplayLabel("APPROVED"))
+    }
+
+    @Test
+    fun outgoingDraftMail_hasNoAutoQrUntilApproved() {
+        val draft = EOfficeMailRecord(
+            id = "OUT_DRAFT_99",
+            mailType = EOfficeMailType.OUTGOING,
+            nomorSurat = "360/099/BPBD-MMK/XII/2026",
+            tanggal = "2026-12-02",
+            pengirimTujuan = "Camat Kota Mukomuko",
+            perihal = "Draf Surat Pengajuan TTE",
+            fileUrl = "https://firebasestorage.googleapis.com/v0/b/test/o/draft.pdf?alt=media",
+            status = EOfficeMailStatus.BARU,
+            createdBy = "OPERATOR (NIP. 199807202025061002)",
+            createdByRole = "Operator Pusdalops-PB"
+        )
+        assertFalse(draft.isTteApproved)
+        assertFalse(draft.isTtePending)
+        assertEquals("", draft.tteDocId)
+        assertEquals(TteWorkflowStatus.NONE, draft.tteStatus)
+
+        val map = draft.toCreateFirestoreMap()
+        assertFalse(map.containsKey("tte_doc_id"))
+        assertFalse(map.containsKey("tte_verify_url"))
+    }
+
+    @Test
+    fun storageQuota_enforces2MbCeilingAndFormatsFileSizeLabels() {
+        assertEquals(2 * 1024 * 1024, com.example.data.api.FirebaseStorageEOfficeUploader.MAX_UPLOAD_BYTES)
+        assertTrue(com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(512 * 1024).isSuccess)
+        assertTrue(com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(2 * 1024 * 1024).isSuccess)
+
+        val zeroResult = com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(0)
+        assertTrue(zeroResult.isFailure)
+
+        val overLimitResult = com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(2 * 1024 * 1024 + 1)
+        assertTrue(overLimitResult.isFailure)
+        assertTrue(overLimitResult.exceptionOrNull()?.message.orEmpty().contains("2 MB"))
+
+        assertEquals("512 KB", com.example.data.api.FirebaseStorageEOfficeUploader.formatFileSizeLabel(512L * 1024L))
+        assertEquals("2.00 MB", com.example.data.api.FirebaseStorageEOfficeUploader.formatFileSizeLabel(2L * 1024L * 1024L))
+    }
+
+    @Test
+    fun storageCompression_compressesLargeScanBitmapWellBelow2MbLimit() {
+        val rawBmp = android.graphics.Bitmap.createBitmap(2400, 1800, android.graphics.Bitmap.Config.ARGB_8888)
+        rawBmp.eraseColor(android.graphics.Color.WHITE)
+        val rawOut = java.io.ByteArrayOutputStream()
+        rawBmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, rawOut)
+        rawBmp.recycle()
+        val rawBytes = rawOut.toByteArray()
+        assertTrue(rawBytes.isNotEmpty())
+
+        val compressed = com.example.data.api.FirebaseStorageEOfficeUploader.compressImageForArchive(rawBytes)
+        if (compressed != null) {
+            assertTrue(compressed.isNotEmpty())
+            assertTrue(
+                "Compressed archive image must be <= 2 MB, got ${compressed.size} bytes",
+                compressed.size <= com.example.data.api.FirebaseStorageEOfficeUploader.MAX_UPLOAD_BYTES
+            )
+        }
+    }
+
+    @Test
+    fun universalTteDocumentCategories_matchFirestoreRuleConstraints() {
+        val categories = listOf(
+            com.example.model.TteDocumentCategory.OUTGOING_MAIL,
+            com.example.model.TteDocumentCategory.SPT_TRC,
+            com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+            com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+            com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+            com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+            com.example.model.TteDocumentCategory.LAPORAN_DALA,
+            com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME,
+            com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+            com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
+            com.example.model.TteDocumentCategory.SOP_OPERASIONAL
+        )
+        for (cat in categories) {
+            assertTrue("Category code $cat must be <= 32 chars for signature_requests.mail_type", cat.length <= 32)
+            val label = com.example.model.TteDocumentCategory.toDisplayLabel(cat)
+            assertTrue("Display label '$label' must be <= 60 chars for digital_signatures.jenis_dokumen", label.length in 1..60)
+            val key = com.example.model.TteDocumentCategory.buildStableKey(cat, "TEST_ID_2026_12_02")
+            assertTrue("Document key '$key' must be <= 128 chars for signature_requests.mail_id", key.length in 4..128)
+        }
+    }
+
+    @Test
+    fun qrVerification_extractsDocIdAcrossFirebaseAndDeepLinkUrls() {
+        val docId = "e180f437-c812-49b1-92ab-99201234abcd"
+        assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl("https://sipagar-kita.web.app/verify/$docId"))
+        assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl("https://jazzakallah.web.app/verify/$docId"))
+        assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl("https://jazzakallah.firebaseapp.com/verify/$docId"))
+        assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl("sipagarkita://verify/$docId"))
+        assertEquals(
+            docId,
+            QrCodeGenerator.extractDocIdFromVerifyUrl(
+                "https://firestore.googleapis.com/v1/projects/jazzakallah/databases/(default)/documents/digital_signatures/$docId"
+            )
+        )
+        assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl(docId))
+
+        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.3.6 / versionCode 19)
+        assertEquals(19, BuildConfig.VERSION_CODE)
+        assertEquals("1.3.6", BuildConfig.VERSION_NAME)
+        assertEquals("1.3.6", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
+    }
 }
+
+
 

@@ -33,22 +33,29 @@ object QrCodeGenerator {
 
     /**
      * Mengekstrak `doc_id` dari URL verifikasi (`https://sipagar-kita.web.app/verify/[doc_id]`,
-     * `sipagarkita://verify/[doc_id]`) ataupun input UUID / ID dokumen langsung.
+     * `https://jazzakallah.web.app/verify/[doc_id]`, `sipagarkita://verify/[doc_id]`,
+     * tautan dokumen Cloud Firestore `.../digital_signatures/[doc_id]`) ataupun input UUID / ID dokumen langsung.
      */
     fun extractDocIdFromVerifyUrl(rawInput: String?): String? {
         val trimmed = rawInput?.trim().orEmpty()
         if (trimmed.isBlank()) return null
 
-        val candidate = if (trimmed.contains("://") || trimmed.contains("/verify/")) {
+        val candidate = if (trimmed.contains("://") || trimmed.contains("/verify/") || trimmed.contains("/digital_signatures/")) {
             val parsed = runCatching { Uri.parse(trimmed) }.getOrNull()
             val segments = parsed?.pathSegments.orEmpty()
             val verifyIdx = segments.indexOfFirst { it.equals("verify", ignoreCase = true) }
+            val sigCollectionIdx = segments.indexOfFirst { it.equals("digital_signatures", ignoreCase = true) }
             when {
                 verifyIdx >= 0 && verifyIdx + 1 < segments.size -> segments[verifyIdx + 1]
+                sigCollectionIdx >= 0 && sigCollectionIdx + 1 < segments.size -> segments[sigCollectionIdx + 1]
                 parsed?.scheme.equals(DEEP_LINK_SCHEME, ignoreCase = true) &&
                     parsed?.host.equals(DEEP_LINK_HOST, ignoreCase = true) ->
                     segments.firstOrNull()
-                else -> trimmed.substringAfterLast("/verify/", "").substringBefore('?').substringBefore('#')
+                trimmed.contains("/verify/", ignoreCase = true) ->
+                    trimmed.substringAfterLast("/verify/", "").substringBefore('?').substringBefore('#')
+                trimmed.contains("/digital_signatures/", ignoreCase = true) ->
+                    trimmed.substringAfterLast("/digital_signatures/", "").substringBefore('?').substringBefore('#')
+                else -> ""
             }
         } else {
             trimmed

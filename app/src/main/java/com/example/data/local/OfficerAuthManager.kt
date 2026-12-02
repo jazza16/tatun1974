@@ -1221,6 +1221,8 @@ class OfficerAuthManager(private val context: Context) {
             .commit()
         com.example.util.SessionManager(context).clearSession()
         SecurityManager.getInstance(context).clearLocalSession()
+        com.example.data.repository.EOfficeRepository.clearConfidentialCacheIfInitialized(context)
+        com.example.data.repository.TteApprovalRepository.clearConfidentialCacheIfInitialized(context)
         com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(
             context = context,
             forceOfficerActive = false
@@ -1235,6 +1237,8 @@ class OfficerAuthManager(private val context: Context) {
         com.example.util.SessionManager(context).clearSession()
         SecurityManager.getInstance(context).clearLocalSession()
         com.example.security.AdminAccessSecurityManager.revokeToken()
+        com.example.data.repository.EOfficeRepository.clearConfidentialCacheIfInitialized(context)
+        com.example.data.repository.TteApprovalRepository.clearConfidentialCacheIfInitialized(context)
         // Pertahankan langganan topik FCM bpbd_officer_alerts jika identitas petugas masih terdaftar di HP Asli Petugas
         com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(
             context = context

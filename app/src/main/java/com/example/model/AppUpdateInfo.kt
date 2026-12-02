@@ -27,21 +27,34 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.3.5",
+    version = "1.3.6",
     releaseDate = "2 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Dokumentasi Proof of Work Laporan Harian, SPT Respon Cepat Warga & Surat Jalan Distribusi Logistik",
+    releaseName = "E-Office Kesekretariatan, TTE QR Universal Terverifikasi Firebase & Penyempurnaan Tata Letak Tanda Tangan",
     highlights = listOf(
-        "Pemisahan & Tampilan Ganda Foto GPS Warga vs Foto Bukti Penanganan TRC (Proof of Work): Perbaikan tampilan foto bukti kejadian GPS asli dari warga yang kini tetap utuh dan berdampingan dengan Foto ke-2 (Bukti Tindak Lanjut Petugas TRC ber-watermark) di kartu laporan, dialog pratinjau penuh, maupun pemilih DARI WARGA.",
-        "Integrasi Bukti Tindak Lanjut TRC & Catatan Lapangan ke Form & PDF Laporan Harian Pusdalops: Penambahan kolom Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work) dan Catatan Tindak Lanjut Petugas di Lapangan pada Tab 3 Form Laporan Harian (otomatis terisi saat memilih laporan DARI WARGA) serta tercetak pada Bagian V Halaman 2 PDF Laporan Harian tanpa mengecilkan Peta Satelit & Foto GPS Pelapor di Halaman 1.",
-        "SPT Tindak Lanjut Laporan Warga & Surat Jalan Distribusi Logistik (PDF): Penggabungan opsi ke-4 'SPT Tindak Lanjut & Verifikasi Penanganan Laporan Warga (Respon Cepat TRC)' pada tombol cetak SPT terpadu dan kartu laporan warga, serta fitur Cetak SPT Petugas & Surat Jalan Distribusi Logistik langsung pada kartu Tindak Lanjut Rekomendasi TRC (Otoritas Gudang).",
-        "Auto-Sinkron Nama & NIP Petugas ASN, ID Relawan Berbasis Keahlian & Pemisahan Tugas: Seluruh SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, dan Surat Tugas Relawan kini otomatis mensinkronkan Nama & NIP ASN resmi sesuai kewenangan dan pemisahan tugas (Kalaksa, Gudang, Pengantar TRC, Koordinator Posko), serta menunjuk Relawan aktif/terverifikasi beserta ID Relawan berdasarkan kecocokan keahlian komoditas/bencana dan kesiapan Posko (mengecualikan relawan berstatus butuh bantuan) dengan opsi penyesuaian manual sebelum cetak."
+        "Modul Kesekretariatan (E-Office) & Alur Persetujuan TTE QR Universal: Pengarsipan digital Surat Masuk, Disposisi Pimpinan, dan Surat Keluar yang terintegrasi Firestore & Firebase Storage dengan kompresi otomatis <= 2 MB serta alur persetujuan TTE 2FA (Biometrik/PIN Pejabat) pada seluruh 10 dokumen resmi BPBD.",
+        "Penempatan QR TTE Presisi di Tengah Kolom Tanda Tangan: Menghapus kotak 'TTE TERVERIFIKASI' serta menerapkan deteksi ruang kosong otomatis pada kolom tanda tangan agar QR TTE selalu terpasang tepat di tengah kolom tanda tangan tanpa menimpa atau ditimpa teks lain.",
+        "Verifikasi Otomatis QR TTE Langsung oleh Server Firebase Cloud Firestore: Pemindaian QR TTE (baik melalui pemindai kamera in-app maupun deep link sistem) kini otomatis memverifikasi keaslian dokumen langsung ke server live Firebase Cloud Firestore (koleksi digital_signatures) beserta pengakuan resmi sistem.",
+        "Penguatan Keamanan Surat Rahasia & Sesi Login Petugas: Isolasi ketat Firestore Security Rules untuk surat masuk/keluar & pengajuan TTE (hanya petugas terautentikasi), pembersihan otomatis cache rahasia saat logout, serta penyempurnaan tata letak bebas tabrakan teks."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.3.5",
+        releaseDate = "2 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Dokumentasi Proof of Work Laporan Harian, SPT Respon Cepat Warga & Surat Jalan Distribusi Logistik",
+        highlights = listOf(
+            "Pemisahan & Tampilan Ganda Foto GPS Warga vs Foto Bukti Penanganan TRC (Proof of Work): Perbaikan tampilan foto bukti kejadian GPS asli dari warga yang kini tetap utuh dan berdampingan dengan Foto ke-2 (Bukti Tindak Lanjut Petugas TRC ber-watermark) di kartu laporan, dialog pratinjau penuh, maupun pemilih DARI WARGA.",
+            "Integrasi Bukti Tindak Lanjut TRC & Catatan Lapangan ke Form & PDF Laporan Harian Pusdalops: Penambahan kolom Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work) dan Catatan Tindak Lanjut Petugas di Lapangan pada Tab 3 Form Laporan Harian (otomatis terisi saat memilih laporan DARI WARGA) serta tercetak pada Bagian V Halaman 2 PDF Laporan Harian tanpa mengecilkan Peta Satelit & Foto GPS Pelapor di Halaman 1.",
+            "SPT Tindak Lanjut Laporan Warga & Surat Jalan Distribusi Logistik (PDF): Penggabungan opsi ke-4 'SPT Tindak Lanjut & Verifikasi Penanganan Laporan Warga (Respon Cepat TRC)' pada tombol cetak SPT terpadu dan kartu laporan warga, serta fitur Cetak SPT Petugas & Surat Jalan Distribusi Logistik langsung pada kartu Tindak Lanjut Rekomendasi TRC (Otoritas Gudang).",
+            "Auto-Sinkron Nama & NIP Petugas ASN, ID Relawan Berbasis Keahlian & Pemisahan Tugas: Seluruh SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, dan Surat Tugas Relawan kini otomatis mensinkronkan Nama & NIP ASN resmi sesuai kewenangan dan pemisahan tugas (Kalaksa, Gudang, Pengantar TRC, Koordinator Posko), serta menunjuk Relawan aktif/terverifikasi beserta ID Relawan berdasarkan kecocokan keahlian komoditas/bencana dan kesiapan Posko (mengecualikan relawan berstatus butuh bantuan) dengan opsi penyesuaian manual sebelum cetak."
+        )
+    ),
     VersionChangelog(
         version = "1.3.4",
         releaseDate = "1 Desember 2026",
@@ -248,8 +261,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.3.5",
-    val latestVersion: String = "1.3.5",
+    val currentVersion: String = "1.3.6",
+    val latestVersion: String = "1.3.6",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -261,9 +274,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.3.5",
+    val lastCheckedVersion: String = "1.3.6",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.5 \"Dokumentasi Proof of Work Laporan Harian, SPT Respon Cepat Warga & Surat Jalan Distribusi Logistik\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.6 \"E-Office Kesekretariatan, TTE QR Universal Terverifikasi Firebase & Penyempurnaan Tata Letak Tanda Tangan\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.6f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

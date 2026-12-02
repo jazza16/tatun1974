@@ -629,6 +629,53 @@ fun WarehouseMovementAndSupplyChainTab(
                             )
                         }
 
+                        val firstReq = trcFollowUpRequests.firstOrNull()
+                        val waybillRef = firstReq?.fulfilledRefDocNo?.ifBlank {
+                            "SJ-TRC-${firstReq.trcReportId.ifBlank { "MMK" }}"
+                        } ?: "SJ-TRC-MMK"
+                        val waybillTteSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                                "${waybillRef}_${trcFollowUpRequests.size}"
+                            ),
+                            category = com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                            nomorSurat = waybillRef,
+                            docTitle = "SPT & Surat Jalan Logistik ($waybillRef)",
+                            perihal = "Distribusi ${trcFollowUpRequests.size} item logistik ke ${firstReq?.poskoName ?: "Posko Lapangan"} (Kec. ${firstReq?.district ?: "Mukomuko"})",
+                            pengirimTujuan = firstReq?.poskoName ?: "Posko Penerima BPBD Mukomuko",
+                            generateDraftPdfFile = {
+                                val resolvedForTte = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
+                                    context = context,
+                                    requests = trcFollowUpRequests,
+                                    rawOfficerName = activeOfficerName,
+                                    volunteersOverride = volunteers,
+                                    overrideWarehouseNip = overrideWarehouseNip,
+                                    overrideCourierNip = overrideCourierNip,
+                                    overrideCourierVolunteerId = overrideCourierVolunteerId,
+                                    overridePoskoCoordNip = overridePoskoCoordNip,
+                                    overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+                                    includeSkilledVolunteers = includeSkilledVolunteers,
+                                    manualVolunteerIds = manualVolunteerIds
+                                )
+                                val bytes = TrcAssignmentPdfGenerator.buildLogisticsWaybillPdfBytes(
+                                    context = context,
+                                    requests = trcFollowUpRequests,
+                                    officerName = activeOfficerName,
+                                    resolvedTeam = resolvedForTte
+                                )
+                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_Surat_Jalan_$waybillRef.pdf",
+                                    pdfBytes = bytes
+                                )
+                            }
+                        )
+                        UniversalTteActionBar(
+                            spec = waybillTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
+
                         trcFollowUpRequests.forEach { req ->
                             val isPending = req.isPending
                             Surface(

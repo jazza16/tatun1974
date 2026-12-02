@@ -6,6 +6,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.api.EOfficeUploadedFile
+import com.example.data.api.FirebaseStorageEOfficeUploader
 import com.example.model.EOfficeMailRecord
 import com.example.model.EOfficeMailStatus
 import com.example.model.EOfficeMailType
@@ -125,10 +127,11 @@ internal fun AddIncomingMailDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Status default saat dibuat: Baru • File scan disimpan di Firebase Storage",
+                        text = "Status default: Baru • Scan PDF/Foto dikompresi otomatis (maks. 2 MB) untuk hemat kuota arsip",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF92400E),
+                        lineHeight = 14.sp,
                         modifier = Modifier.padding(8.dp)
                     )
                 }
@@ -338,14 +341,19 @@ internal fun AddOutgoingMailDialog(
                 }
 
                 Text("Mode Penomoran Surat:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = useAutoNumber,
                         onClick = {
                             useAutoNumber = true
                             nomorSurat = suggestedAutoNumber
                         },
-                        label = { Text("Nomor Otomatis", fontSize = 11.sp) }
+                        label = { Text("Nomor Otomatis", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
                     FilterChip(
                         selected = !useAutoNumber,
@@ -353,7 +361,7 @@ internal fun AddOutgoingMailDialog(
                             useAutoNumber = false
                             if (nomorSurat == suggestedAutoNumber) nomorSurat = ""
                         },
-                        label = { Text("Input Manual", fontSize = 11.sp) }
+                        label = { Text("Input Manual", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
                 }
 
@@ -439,15 +447,22 @@ internal fun AddOutgoingMailDialog(
                 )
 
                 Text("Status Awal Dokumen:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf(EOfficeMailStatus.BARU, EOfficeMailStatus.SELESAI).forEach { st ->
                         FilterChip(
                             selected = selectedStatus == st,
                             onClick = { selectedStatus = st },
                             label = {
                                 Text(
-                                    if (st == EOfficeMailStatus.BARU) "Baru (Draf / Ajukan TTE)" else "Selesai (Sudah TTD)",
-                                    fontSize = 11.sp
+                                    text = if (st == EOfficeMailStatus.BARU) "Baru (Ajukan TTE)" else "Selesai (Sudah TTD)",
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         )
@@ -583,13 +598,19 @@ private fun EOfficeAttachmentPickerSection(
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF0F172A)
             )
+            Text(
+                text = "Batas arsip maks. 2 MB • Otomatis dikompresi agar hemat kuota Firebase Storage",
+                fontSize = 10.sp,
+                color = Color(0xFF475569),
+                lineHeight = 13.5.sp
+            )
 
             if (isUploading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Mengunggah file ke Firebase Storage...",
+                        text = "Mengompresi & mengunggah ke Firebase Storage...",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF0369A1)
@@ -600,7 +621,7 @@ private fun EOfficeAttachmentPickerSection(
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Terunggah: ${uploadedFile.fileName} (${(uploadedFile.sizeBytes / 1024).coerceAtLeast(1)} KB)",
+                        text = "Terunggah: ${uploadedFile.fileName} (${FirebaseStorageEOfficeUploader.formatFileSizeLabel(uploadedFile.sizeBytes)})",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF065F46),
@@ -625,7 +646,7 @@ private fun EOfficeAttachmentPickerSection(
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("File / PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("File / PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = onPickPhoto,
@@ -638,7 +659,7 @@ private fun EOfficeAttachmentPickerSection(
                 ) {
                     Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Foto Surat", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Foto Surat", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -666,13 +687,16 @@ internal fun MailDetailDialog(
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = mail.mailType.label,
                     fontSize = 15.5.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 EOfficeStatusBadge(status = mail.status)
             }
@@ -738,46 +762,70 @@ internal fun MailDetailDialog(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Row(
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Button(
                                         onClick = { onVerifyTte(effectiveUrl) },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
                                             .testTag("btn_verify_outgoing_tte")
                                     ) {
-                                        Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Verifikasi", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Verifikasi Keaslian TTE",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
-                                    OutlinedButton(
-                                        onClick = { onDownloadOutgoingPdf(mail) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
-                                            .testTag("btn_download_outgoing_tte_pdf")
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("PDF QR", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onPrintOutgoingPdf(mail) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
-                                            .testTag("btn_print_outgoing_tte_pdf")
-                                    ) {
-                                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Cetak", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                        OutlinedButton(
+                                            onClick = { onDownloadOutgoingPdf(mail) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("btn_download_outgoing_tte_pdf")
+                                        ) {
+                                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Simpan PDF",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onPrintOutgoingPdf(mail) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("btn_print_outgoing_tte_pdf")
+                                        ) {
+                                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Cetak PDF",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }

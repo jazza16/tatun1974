@@ -242,27 +242,22 @@ object TrcAssignmentPdfGenerator {
         }
         val todayStr = dateFormatter.format(Date())
 
-        val effectiveTteDocId = order.tteDocId.trim().ifBlank {
-            order.orderId.trim().ifBlank { UUID.randomUUID().toString() }
-        }
-        val verifyUrl = QrCodeGenerator.buildVerifyUrl(effectiveTteDocId)
-        val ttdTimestamp = order.issuedAtWib.ifBlank { DigitalSignatureRecord.formatSignatureDateWib() }
-        if (context != null) {
+        val sptDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.SPT_TRC,
+            order.orderId.ifBlank { order.letterNumber }
+        )
+        val approvedTte = if (context != null) {
             runCatching {
-                DigitalSignatureRepository.getInstance(context).registerSignatureAsync(
-                    docId = effectiveTteDocId,
-                    namaPejabat = resolvedKalaksaName,
-                    jabatan = "Kepala Pelaksana BPBD Kabupaten Mukomuko",
-                    nipPejabat = resolvedKalaksaNip,
-                    tanggalTtd = ttdTimestamp,
-                    nomorSurat = order.letterNumber,
-                    jenisDokumen = "Surat Tugas (${order.assignmentTypeBadge})",
-                    perihal = "${order.disasterTitle} - Kec. ${order.locationDistrict}",
-                    createdBy = resolvedKalaksaName,
-                    createdByRole = "Manajer / Kalaksa BPBD"
-                )
-            }
+                com.example.data.repository.TteApprovalRepository
+                    .getInstance(context)
+                    .findApprovedRequestForDocument(sptDocKey)
+            }.getOrNull()
+        } else {
+            null
         }
+        val approvedTteDocId = approvedTte?.docId?.trim().orEmpty()
+        val isTteOfficiallyApproved = approvedTte != null && approvedTteDocId.isNotBlank()
+        val verifyUrl = if (isTteOfficiallyApproved) QrCodeGenerator.buildVerifyUrl(approvedTteDocId) else ""
 
         val isDalaOnly = order.assignmentType == TrcStandards.SPT_TYPE_DALA
         val isCombined = order.assignmentType == TrcStandards.SPT_TYPE_TRC_AND_DALA
@@ -766,70 +761,47 @@ object TrcAssignmentPdfGenerator {
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KABUPATEN MUKOMUKO", sigCenterX, y, sigMaxW, sigBold, sigBoldSize, 6.8f)
                     y += if (useCompactClosing) 6f else 8f
 
-                    // QR Code TTE di area tanda tangan kanan bawah + lencana otorisasi di sisi kirinya
+                    // QR Code TTE hanya ditempel jika sudah disetujui resmi oleh Pejabat via Kotak Masuk TTE (2FA)
+                    // Posisi QR TTE tepat di tengah kolom tanda tangan tanpa kotak "TTE TERVERIFIKASI"
+                    // agar bersih dan tidak menimpa/ditimpa tulisan di atas maupun di bawahnya.
                     val qrSizePt = if (useCompactClosing) 58f else 66f
-                    val qrRight = A4_WIDTH - MARGIN - 6f
-                    val qrLeft = qrRight - qrSizePt
-                    val qrTop = y
-                    val sealLeft = sigBoxLeft + 4f
-                    val sealRight = (qrLeft - 8f).coerceAtLeast(sealLeft + 88f)
-                    val sealCenterX = (sealLeft + sealRight) / 2f
-                    val stampRect = RectF(sealLeft, qrTop + 4f, sealRight, qrTop + qrSizePt - 4f)
-                    val stampFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(236, 253, 245)
-                        style = Paint.Style.FILL
+                    val qrLeft = sigCenterX - (qrSizePt / 2f)
+                    val qrTop = y + (if (useCompactClosing) 6f else 8f)
+                    if (isTteOfficiallyApproved) {
+                        QrCodeGenerator.drawQrVectorOnCanvas(
+                            canvas = canvas,
+                            content = verifyUrl,
+                            left = qrLeft,
+                            top = qrTop,
+                            sizePt = qrSizePt
+                        )
+
+                        y = qrTop + qrSizePt + (if (useCompactClosing) 10f else 12f)
+                        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                color = Color.rgb(6, 95, 70)
+                                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                                textAlign = Paint.Align.CENTER
+                                textSize = if (useCompactClosing) 6.6f else 7.2f
+                            }
+                        )
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = "Scan untuk verifikasi keaslian dokumen",
+                            x = sigCenterX,
+                            y = y,
+                            maxWidth = sigMaxW + 8f,
+                            basePaint = qrCaptionPaint,
+                            initialFontSize = if (useCompactClosing) 6.6f else 7.2f,
+                            minFontSize = 5.4f
+                        )
+                    } else {
+                        // Ruang kosong putih bersih pada draf sebelum TTE disetujui Pejabat
+                        // agar saat QR TTE ditempel di tengah kolom tanda tangan tidak menimpa teks apa pun.
+                        y = qrTop + qrSizePt + (if (useCompactClosing) 10f else 12f)
                     }
-                    val stampBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(16, 185, 129)
-                        style = Paint.Style.STROKE
-                        strokeWidth = 1f
-                    }
-                    canvas.drawRoundRect(stampRect, 5f, 5f, stampFill)
-                    canvas.drawRoundRect(stampRect, 5f, 5f, stampBorder)
 
-                    val stampFontSize = if (useCompactClosing) 6.8f else 7.2f
-                    val stampText = PdfTextAutoShrinkHelper.configurePdfPaint(
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(6, 95, 70)
-                            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                            textSize = stampFontSize
-                            textAlign = Paint.Align.CENTER
-                        }
-                    )
-                    val stampInnerMaxW = (stampRect.width() - 10f).coerceAtLeast(70f)
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TTE TERVERIFIKASI", sealCenterX, stampRect.top + 14f, stampInnerMaxW, stampText, stampFontSize, 5.2f)
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KALAKSA BPBD MMK", sealCenterX, stampRect.top + 26f, stampInnerMaxW, stampText, stampFontSize, 5.2f)
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "ID: ${effectiveTteDocId.take(10)}", sealCenterX, stampRect.top + 38f, stampInnerMaxW, stampText, stampFontSize, 5.0f)
-
-                    QrCodeGenerator.drawQrVectorOnCanvas(
-                        canvas = canvas,
-                        content = verifyUrl,
-                        left = qrLeft,
-                        top = qrTop,
-                        sizePt = qrSizePt
-                    )
-
-                    y = qrTop + qrSizePt + (if (useCompactClosing) 8.5f else 10f)
-                    val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(6, 95, 70)
-                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                            textAlign = Paint.Align.CENTER
-                            textSize = if (useCompactClosing) 6.6f else 7.2f
-                        }
-                    )
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                        canvas = canvas,
-                        text = "Scan untuk verifikasi keaslian dokumen",
-                        x = sigCenterX,
-                        y = y,
-                        maxWidth = sigMaxW + 8f,
-                        basePaint = qrCaptionPaint,
-                        initialFontSize = if (useCompactClosing) 6.6f else 7.2f,
-                        minFontSize = 5.4f
-                    )
-
-                    y += if (useCompactClosing) 12f else 14f
+                    y += if (useCompactClosing) 13f else 15f
                     val upperKalaksaName = resolvedKalaksaName.uppercase(Locale.getDefault())
                     val fittedNameSize = PdfTextAutoShrinkHelper.drawAutoShrinkText(
                         canvas = canvas,
@@ -1506,11 +1478,12 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, rightNote, c3, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
 
             val kalaksaSigMaxW = (contentWidth * 0.68f).coerceAtLeast(180f)
-            y += 20f
+            val kalaksaGapPt = if (y + 116f <= A4_HEIGHT - MARGIN - 24f) 72f else 56f
+            y += 18f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Mengetahui / Mengesahkan Penugasan:", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
             y += 11f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.4f, 6.2f)
-            y += 42f
+            y += kalaksaGapPt
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, kalaksaName.uppercase(Locale.getDefault()), centerX, y, kalaksaSigMaxW, sigNamePaint, 8.6f, 6.2f)
             y += 11f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $kalaksaNip", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)

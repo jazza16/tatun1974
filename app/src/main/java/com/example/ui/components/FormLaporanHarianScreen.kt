@@ -843,7 +843,33 @@ fun FormLaporanHarianScreen(
                         },
                         onSimpanPdfClick = {
                             savePdfToDevice()
-                        }
+                        },
+                        laporanTteSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                                "${tanggalLaporan}_${jenisBencana}_${selectedKecamatan}"
+                            ),
+                            category = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                            nomorSurat = "360/LAP-HARIAN/BPBD-MMK/${tanggalLaporan.replace("-", "")}",
+                            docTitle = "Laporan Harian • $jenisBencana (Kec. $selectedKecamatan)",
+                            perihal = "Laporan Harian Pusdalops-PB Kejadian $jenisBencana di $lokasi ($tanggalKejadian)",
+                            pengirimTujuan = "Kepala Pelaksana BPBD & Pimpinan Daerah Kab. Mukomuko",
+                            tanggal = tanggalLaporan,
+                            generateDraftPdfFile = {
+                                val currentLaporan = buildCurrentLaporan()
+                                val pdfBytes = PdfGenerator.generateLaporanPdfBytes(
+                                    context = context,
+                                    laporan = currentLaporan,
+                                    listLog = logsList.toList(),
+                                    listLogistik = logistikList.toList()
+                                )
+                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_Laporan_Harian_${tanggalLaporan.replace("-", "")}.pdf",
+                                    pdfBytes = pdfBytes
+                                )
+                            }
+                        )
                     )
                 }
             }
@@ -1879,7 +1905,8 @@ private fun Step4AdministrasiDanKomunikasi(
     onAddLogistik: (DistribusiLogistikEntity) -> Unit = {},
     onDeleteLogistik: (DistribusiLogistikEntity) -> Unit = {},
     onCetakPdfClick: () -> Unit = {},
-    onSimpanPdfClick: () -> Unit = {}
+    onSimpanPdfClick: () -> Unit = {},
+    laporanTteSpec: com.example.model.TteDocumentDraftSpec? = null
 ) {
     val keyboardActions = rememberFormKeyboardActions()
     var namaBarangInput by remember { mutableStateOf("") }
@@ -2302,6 +2329,15 @@ private fun Step4AdministrasiDanKomunikasi(
                             color = Color.White
                         )
                     }
+                }
+
+                laporanTteSpec?.let { spec ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    UniversalTteActionBar(
+                        spec = spec,
+                        darkSurface = false,
+                        compact = true
+                    )
                 }
             }
         }

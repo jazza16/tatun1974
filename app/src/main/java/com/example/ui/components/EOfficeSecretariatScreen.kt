@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -42,12 +46,11 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -69,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,6 +88,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.auth.AuthManager
 import com.example.data.local.OfficerAuthManager
 import com.example.model.EOfficeMailRecord
 import com.example.model.EOfficeMailStatus
@@ -91,7 +96,9 @@ import com.example.model.EOfficeMailType
 import com.example.security.UserRole
 import com.example.ui.viewmodel.EOfficeViewModel
 import com.example.ui.viewmodel.EOfficeViewModelFactory
+import com.example.util.DisplayScaleLockHelper
 import com.example.util.SuratKeluarPdfGenerator
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -141,11 +148,14 @@ fun EOfficeSecretariatScreen(
     val pendingTteForMe by viewModel.pendingTteForMe.collectAsStateWithLifecycle()
     val myPendingDispositions by viewModel.myPendingDispositions.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val requiresFirebaseAuth by viewModel.requiresFirebaseAuth.collectAsStateWithLifecycle()
     val isUploadingAttachment by viewModel.isUploadingAttachment.collectAsStateWithLifecycle()
     val uploadedAttachment by viewModel.uploadedAttachment.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
     val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
     val isFeedbackError by viewModel.isFeedbackError.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    var isLinkingGoogleAuth by remember { mutableStateOf(false) }
 
     val canIssueDisposition = remember(officerRole) { UserRole.canIssueEOfficeDisposition(officerRole) }
     val canCompleteMail = remember(officerRole) { UserRole.canCompleteEOfficeMail(officerRole) }
@@ -249,20 +259,36 @@ fun EOfficeSecretariatScreen(
                         onClick = { showTteInboxDialog = true },
                         modifier = Modifier.testTag("btn_eoffice_open_tte_inbox")
                     ) {
-                        BadgedBox(
-                            badge = {
-                                if (pendingTteForMe.isNotEmpty()) {
-                                    Badge(containerColor = Color(0xFFEF4444), contentColor = Color.White) {
-                                        Text(pendingTteForMe.size.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
+                        Box(
+                            modifier = Modifier.size(36.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Draw,
                                 contentDescription = "Kotak Masuk TTE",
-                                tint = if (pendingTteForMe.isNotEmpty()) Color(0xFFFDE68A) else Color(0xFF38BDF8)
+                                tint = if (pendingTteForMe.isNotEmpty()) Color(0xFFFDE68A) else Color(0xFF38BDF8),
+                                modifier = Modifier.size(22.dp)
                             )
+                            if (pendingTteForMe.isNotEmpty()) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFFEF4444),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(16.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = if (pendingTteForMe.size > 9) "9+" else pendingTteForMe.size.toString(),
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     IconButton(
@@ -284,21 +310,20 @@ fun EOfficeSecretariatScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // RBAC & Sync Info Strip
+            // RBAC & Sync Info Strip (2 baris rapi agar tidak pernah bertabrakan)
             Surface(
                 color = Color(0xFF111C30),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
                             imageVector = Icons.Default.VerifiedUser,
@@ -321,13 +346,50 @@ fun EOfficeSecretariatScreen(
                         )
                     }
                     Text(
-                        text = syncStatus.take(36),
+                        text = syncStatus,
                         fontSize = 9.5.sp,
-                        color = Color(0xFF94A3B8),
+                        color = if (requiresFirebaseAuth) EOfficeAccentAmber else Color(0xFF94A3B8),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            // Banner Keamanan Surat Rahasia (Wajib Autentikasi Google Petugas untuk baca/tulis Firestore)
+            if (requiresFirebaseAuth) {
+                EOfficeConfidentialAuthBanner(
+                    isLoading = isLinkingGoogleAuth,
+                    onConnectGoogleClick = {
+                        val activity = DisplayScaleLockHelper.findActivity(context)
+                        if (activity == null) {
+                            Toast.makeText(
+                                context,
+                                "Tidak dapat membuka dialog login Google pada konteks ini.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@EOfficeConfidentialAuthBanner
+                        }
+                        isLinkingGoogleAuth = true
+                        coroutineScope.launch {
+                            val res = AuthManager.getInstance(context).signInWithGoogle(activity)
+                            isLinkingGoogleAuth = false
+                            res.onSuccess {
+                                viewModel.onFirebaseAuthConnected()
+                                Toast.makeText(
+                                    context,
+                                    "Akun Google Petugas terhubung. Arsip rahasia E-Office tersinkron aman.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    context,
+                                    err.localizedMessage ?: "Gagal menghubungkan Akun Google Petugas.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                )
             }
 
             // Banner Kotak Masuk TTE untuk Pejabat Penandatangan Aktif
@@ -415,23 +477,13 @@ fun EOfficeSecretariatScreen(
                     onClick = { selectedTab = 0 },
                     modifier = Modifier.testTag("tab_eoffice_surat_masuk"),
                     text = {
-                        BadgedBox(
-                            badge = {
-                                if (newIncomingCount > 0) {
-                                    Badge(containerColor = EOfficeAccentAmber, contentColor = Color.Black) {
-                                        Text(newIncomingCount.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = "Surat Masuk (${incomingMails.size})",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        EOfficeTabLabelWithPill(
+                            label = "Masuk",
+                            count = incomingMails.size,
+                            highlight = newIncomingCount > 0,
+                            highlightBg = EOfficeAccentAmber,
+                            highlightFg = Color.Black
+                        )
                     }
                 )
                 Tab(
@@ -439,12 +491,12 @@ fun EOfficeSecretariatScreen(
                     onClick = { selectedTab = 1 },
                     modifier = Modifier.testTag("tab_eoffice_surat_keluar"),
                     text = {
-                        Text(
-                            text = "Surat Keluar (${outgoingMails.size})",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        EOfficeTabLabelWithPill(
+                            label = "Keluar",
+                            count = outgoingMails.size,
+                            highlight = false,
+                            highlightBg = EOfficeAccentGreen,
+                            highlightFg = Color.Black
                         )
                     }
                 )
@@ -453,23 +505,13 @@ fun EOfficeSecretariatScreen(
                     onClick = { selectedTab = 2 },
                     modifier = Modifier.testTag("tab_eoffice_disposisi"),
                     text = {
-                        BadgedBox(
-                            badge = {
-                                if (activeDispositionCount > 0) {
-                                    Badge(containerColor = EOfficeAccentCyan, contentColor = Color.Black) {
-                                        Text(activeDispositionCount.toString(), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = "Disposisi (${dispositionMails.size})",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        EOfficeTabLabelWithPill(
+                            label = "Disposisi",
+                            count = dispositionMails.size,
+                            highlight = activeDispositionCount > 0,
+                            highlightBg = EOfficeAccentCyan,
+                            highlightFg = Color.Black
+                        )
                     }
                 )
             }
@@ -837,14 +879,22 @@ private fun IncomingMailTabContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("Semua", EOfficeMailStatus.BARU, EOfficeMailStatus.DIDISPOSISI, EOfficeMailStatus.SELESAI).forEach { st ->
                 FilterChip(
                     selected = statusFilter == st,
                     onClick = { onStatusFilterChange(st) },
-                    label = { Text(st, fontSize = 10.5.sp) },
+                    label = {
+                        Text(
+                            text = st,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = EOfficeAccentCyan.copy(alpha = 0.25f),
                         selectedLabelColor = Color.White,
@@ -910,14 +960,22 @@ private fun OutgoingMailTabContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("Semua", EOfficeMailStatus.SELESAI, EOfficeMailStatus.BARU).forEach { st ->
                 FilterChip(
                     selected = statusFilter == st,
                     onClick = { onStatusFilterChange(st) },
-                    label = { Text(st, fontSize = 10.5.sp) },
+                    label = {
+                        Text(
+                            text = st,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = EOfficeAccentGreen.copy(alpha = 0.25f),
                         selectedLabelColor = Color.White,
@@ -961,14 +1019,22 @@ private fun DispositionTabContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("Semua", "Tugas Saya", EOfficeMailStatus.DIDISPOSISI, EOfficeMailStatus.SELESAI).forEach { f ->
                 FilterChip(
                     selected = filter == f,
                     onClick = { onFilterChange(f) },
-                    label = { Text(f, fontSize = 10.5.sp) },
+                    label = {
+                        Text(
+                            text = f,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = EOfficeAccentAmber.copy(alpha = 0.25f),
                         selectedLabelColor = Color.White,
@@ -1009,7 +1075,7 @@ private fun DispositionTabContent(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -1017,6 +1083,8 @@ private fun DispositionTabContent(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = EOfficeAccentCyan,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 EOfficeStatusBadge(status = mail.status)
@@ -1127,7 +1195,7 @@ private fun EOfficeMailCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -1172,13 +1240,16 @@ private fun EOfficeMailCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Tgl Surat: ${mail.tanggal}",
                     fontSize = 10.5.sp,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -1192,7 +1263,9 @@ private fun EOfficeMailCard(
                         text = if (mail.isPdfAttachment) "Scan PDF" else if (mail.hasAttachment) "Scan Foto" else "Tanpa File",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFCBD5E1)
+                        color = Color(0xFFCBD5E1),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -1319,6 +1392,115 @@ private fun EOfficeMailCard(
 }
 
 @Composable
+internal fun EOfficeTabLabelWithPill(
+    label: String,
+    count: Int,
+    highlight: Boolean,
+    highlightBg: Color,
+    highlightFg: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = if (highlight) highlightBg else Color(0xFF1E293B),
+            border = if (highlight) null else BorderStroke(1.dp, Color(0xFF334155))
+        ) {
+            Text(
+                text = if (count > 99) "99+" else count.toString(),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (highlight) highlightFg else Color(0xFFCBD5E1),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun EOfficeConfidentialAuthBanner(
+    isLoading: Boolean,
+    onConnectGoogleClick: () -> Unit
+) {
+    Surface(
+        color = Color(0xFF1E1B4B),
+        border = BorderStroke(1.dp, Color(0xFF818CF8)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag("banner_eoffice_require_google_auth")
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = "Keamanan Arsip Surat Rahasia",
+                    tint = Color(0xFFFDE68A),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Keamanan Arsip Rahasia (Wajib Login Google Petugas)",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
+            }
+            Text(
+                text = "Koleksi Surat Masuk, Surat Keluar, dan TTE dikunci dari akses publik. Hubungkan akun Google Petugas Anda untuk membuka & menyinkronkan arsip secara aman.",
+                fontSize = 10.5.sp,
+                color = Color(0xFFE0E7FF),
+                lineHeight = 14.5.sp
+            )
+            Button(
+                onClick = onConnectGoogleClick,
+                enabled = !isLoading,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_eoffice_google_signin")
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    text = if (isLoading) "Menghubungkan Akun Google..." else "Hubungkan Akun Google Petugas",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun EOfficeStatusBadge(status: String) {
     val (bg, fg) = when (EOfficeMailStatus.normalize(status)) {
         EOfficeMailStatus.DIDISPOSISI -> Color(0xFF0284C7).copy(alpha = 0.25f) to Color(0xFF7DD3FC)
@@ -1335,6 +1517,8 @@ internal fun EOfficeStatusBadge(status: String) {
             fontSize = 10.sp,
             fontWeight = FontWeight.ExtraBold,
             color = fg,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
