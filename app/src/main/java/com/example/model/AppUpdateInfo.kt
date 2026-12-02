@@ -27,21 +27,34 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.3.6",
+    version = "1.4.0",
     releaseDate = "2 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "E-Office Kesekretariatan, TTE QR Universal Terverifikasi Firebase & Penyempurnaan Tata Letak Tanda Tangan",
+    releaseName = "Rilis Stabil v1.4.0: Landing Page 3-Zona, TTE Internal BPBD & Pembatalan Dokumen (Revoke), Verifikasi Publik & Google Sign-In Petugas",
     highlights = listOf(
-        "Modul Kesekretariatan (E-Office) & Alur Persetujuan TTE QR Universal: Pengarsipan digital Surat Masuk, Disposisi Pimpinan, dan Surat Keluar yang terintegrasi Firestore & Firebase Storage dengan kompresi otomatis <= 2 MB serta alur persetujuan TTE 2FA (Biometrik/PIN Pejabat) pada seluruh 10 dokumen resmi BPBD.",
-        "Penempatan QR TTE Presisi di Tengah Kolom Tanda Tangan: Menghapus kotak 'TTE TERVERIFIKASI' serta menerapkan deteksi ruang kosong otomatis pada kolom tanda tangan agar QR TTE selalu terpasang tepat di tengah kolom tanda tangan tanpa menimpa atau ditimpa teks lain.",
-        "Verifikasi Otomatis QR TTE Langsung oleh Server Firebase Cloud Firestore: Pemindaian QR TTE (baik melalui pemindai kamera in-app maupun deep link sistem) kini otomatis memverifikasi keaslian dokumen langsung ke server live Firebase Cloud Firestore (koleksi digital_signatures) beserta pengakuan resmi sistem.",
-        "Penguatan Keamanan Surat Rahasia & Sesi Login Petugas: Isolasi ketat Firestore Security Rules untuk surat masuk/keluar & pengajuan TTE (hanya petugas terautentikasi), pembersihan otomatis cache rahasia saat logout, serta penyempurnaan tata letak bebas tabrakan teks."
+        "Pembaruan Landing Page 3-Zona Ramah End User: Tata letak lebih lega dengan identitas BPBD & badge status siaga di atas, ruang pandang foto pesisir & armada TRC di tengah, serta dock tombol ergonomis di bawah (akses utama Warga & baris terpadu Login Petugas + Biometrik).",
+        "Klasifikasi Hukum TTE Internal BPBD vs BSrE, Verifikasi QR Publik Tanpa Login & Pembatalan Dokumen (Revoke): Halaman verifikasi QR Code kini terbuka untuk publik/Kepolisian/BNPB tanpa login, dilengkapi tombol 'Batalkan Dokumen (Revoke)' khusus Manajer/Pimpinan yang mengubah status ke REVOKED (tanda silang merah 'DOKUMEN TELAH DIBATALKAN').",
+        "Perbaikan Tuntas Login Akun Google Petugas (Arsip Rahasia E-Office & TTE): Registrasi sertifikat SHA-1 pada Firebase, dukungan silent auto sign-in bagi petugas terotorisasi, penguatan ProGuard rilis, serta perbaikan teks tombol & dropdown bebas terpotong.",
+        "Penguatan Keamanan Firestore Rules & Stabilitas Menyeluruh: Seluruh pengujian keamanan Firestore (10/10 lulus) dan unit test operasional telah terverifikasi sehingga pembaruan ke depan cukup bersifat minor."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.3.6",
+        releaseDate = "2 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "E-Office Kesekretariatan, TTE QR Universal Terverifikasi Firebase & Penyempurnaan Tata Letak Tanda Tangan",
+        highlights = listOf(
+            "Modul Kesekretariatan (E-Office) & Alur Persetujuan TTE QR Universal: Pengarsipan digital Surat Masuk, Disposisi Pimpinan, dan Surat Keluar yang terintegrasi Firestore & Firebase Storage dengan kompresi otomatis <= 2 MB serta alur persetujuan TTE 2FA (Biometrik/PIN Pejabat) pada seluruh 10 dokumen resmi BPBD.",
+            "Penempatan QR TTE Presisi di Tengah Kolom Tanda Tangan: Menghapus kotak 'TTE TERVERIFIKASI' serta menerapkan deteksi ruang kosong otomatis pada kolom tanda tangan agar QR TTE selalu terpasang tepat di tengah kolom tanda tangan tanpa menimpa atau ditimpa teks lain.",
+            "Verifikasi Otomatis QR TTE Langsung oleh Server Firebase Cloud Firestore: Pemindaian QR TTE (baik melalui pemindai kamera in-app maupun deep link sistem) kini otomatis memverifikasi keaslian dokumen langsung ke server live Firebase Cloud Firestore (koleksi digital_signatures) beserta pengakuan resmi sistem.",
+            "Penguatan Keamanan Surat Rahasia & Sesi Login Petugas: Isolasi ketat Firestore Security Rules untuk surat masuk/keluar & pengajuan TTE (hanya petugas terautentikasi), pembersihan otomatis cache rahasia saat logout, serta penyempurnaan tata letak bebas tabrakan teks."
+        )
+    ),
     VersionChangelog(
         version = "1.3.5",
         releaseDate = "2 Desember 2026",
@@ -261,8 +274,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.3.6",
-    val latestVersion: String = "1.3.6",
+    val currentVersion: String = "1.4.0",
+    val latestVersion: String = "1.4.0",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -274,10 +287,10 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.3.6",
+    val lastCheckedVersion: String = "1.4.0",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.6 \"E-Office Kesekretariatan, TTE QR Universal Terverifikasi Firebase & Penyempurnaan Tata Letak Tanda Tangan\" terbaru secara permanen.",
-    val packageSizeMb: Float = 20.6f,
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.0 \"Landing Page 3-Zona, TTE Internal BPBD & Revoke, Verifikasi Publik & Google Sign-In Petugas\" terbaru secara permanen.",
+    val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
     val isSimulationActive: Boolean = false,

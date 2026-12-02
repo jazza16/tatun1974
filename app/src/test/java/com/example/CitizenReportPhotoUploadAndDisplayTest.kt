@@ -268,7 +268,7 @@ class CitizenReportPhotoUploadAndDisplayTest {
         val now = System.currentTimeMillis()
         // Simulate a stale local row marked isSyncedToCloud = false with slightly skewed clock
         val staleLocal = com.example.data.local.CitizenDisasterReportEntity(
-            id = "LAP-SERVER-SYNCED-1",
+            id = "LAP-SERVER-SYNCED-R1",
             disasterType = "Banjir",
             incidentTime = "19 Nov 2026 16:45 WIB",
             incidentLocation = "Desa Kates",
@@ -293,7 +293,7 @@ class CitizenReportPhotoUploadAndDisplayTest {
         db.weatherDao().insertCitizenDisasterReport(staleLocal)
 
         val serverReport = CitizenDisasterReport(
-            id = "LAP-SERVER-SYNCED-1",
+            id = "LAP-SERVER-SYNCED-R1",
             disasterType = "Banjir",
             incidentTime = "19 Nov 2026 16:45 WIB",
             incidentLocation = "Desa Kates",
@@ -354,7 +354,7 @@ class CitizenReportPhotoUploadAndDisplayTest {
     fun officerPushNotification_onlyFiresOnOfficerSession_andDeduplicatesSameReportId() {
         com.example.data.sync.OfficerPushNotificationHelper.clearNotificationHistoryForTesting(context)
         val newReport = CitizenDisasterReport(
-            id = "LAP-MMK-20261119-991",
+            id = "LAP-MMK-20261119-171000-R991",
             disasterType = "Banjir Bandang",
             incidentTime = "19 Nov 2026 17:10 WIB",
             incidentLocation = "Jembatan Sungai Selagan",
@@ -364,7 +364,7 @@ class CitizenReportPhotoUploadAndDisplayTest {
             longitude = 101.123,
             gpsAccuracyMeters = 5f,
             isGpsVerified = true,
-            photoUri = "https://firebasestorage.googleapis.com/v0/b/jazzakallah.firebasestorage.app/o/citizen_reports%2FLAP-MMK-20261119-991.jpg?alt=media",
+            photoUri = "https://firebasestorage.googleapis.com/v0/b/jazzakallah.firebasestorage.app/o/citizen_reports%2FLAP-MMK-20261119-171000-R991.jpg?alt=media",
             reporterName = "Warga Siaga",
             reporterPhone = "081299998888",
             additionalNotes = "Debit air naik cepat",

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.widget.Toast
 import androidx.biometric.BiometricManager
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -13,15 +14,16 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -46,9 +49,11 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +77,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -261,7 +267,7 @@ fun StartupSplashWallpaperScreen(
                 .fillMaxSize()
                 .testTag("startup_splash_wallpaper_screen")
         ) {
-            // 1. High-Resolution Wallpaper Photo Background (BoxFit.cover / ContentScale.Crop + Alignment.TopCenter)
+            // 1. High-Resolution Wallpaper Photo Background
             Image(
                 painter = painterResource(id = R.drawable.img_mukomuko_wallpaper),
                 contentDescription = "Foto Lanskap Alam & Mitigasi Bencana Mukomuko",
@@ -270,78 +276,81 @@ fun StartupSplashWallpaperScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Scrim Overlay to maintain perfect contrast and readability
+            // 2. Cinematic 3-Zone Scrim: readable top & bottom, lighter breathing window in the middle
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.52f),
-                                Color(0xFF0F172A).copy(alpha = 0.78f),
-                                Color(0xFF0F172A).copy(alpha = 0.94f)
+                            colorStops = arrayOf(
+                                0.00f to Color(0xFF0B1120).copy(alpha = 0.72f),
+                                0.30f to Color(0xFF0F172A).copy(alpha = 0.48f),
+                                0.54f to Color(0xFF0F172A).copy(alpha = 0.28f),
+                                0.74f to Color(0xFF0B1120).copy(alpha = 0.80f),
+                                1.00f to Color(0xFF0B1120).copy(alpha = 0.96f)
                             )
                         )
                     )
             )
 
-            // Main Center Content: Safe Area + Top-Aligned Logo & Responsive Scroll
-            Box(
+            // 3. 3-Zone Safe-Area Responsive Layout (Top Identity • Open Middle • Bottom Thumb Dock)
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(
-                                start = 24.dp,
-                                end = 24.dp,
-                                top = 28.dp,
-                                bottom = 104.dp
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                val minViewportHeight = maxHeight
+                val isCompactWidth = maxWidth < 340.dp
+                val isSystemReady = progress.value >= 0.96f
 
-                    // Middle Section: Logo with Pulsing Halo and App Branding
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = minViewportHeight)
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // =========================================================================
+                    // ZONA 1 (ATAS): Logo BPBD, Identitas Ringkas 3-Tingkat & Status Pill Halus
+                    // =========================================================================
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 400.dp)
+                            .padding(top = 6.dp)
                     ) {
-                        // Pulsing Glow & Logo Container
+                        // Pulsing Glow & Official Logo Container
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(116.dp)
+                            modifier = Modifier.size(102.dp)
                         ) {
-                            // Outer Pulsing Glow Circle
                             Box(
                                 modifier = Modifier
-                                    .size(110.dp)
+                                    .size(96.dp)
                                     .scale(glowScale)
                                     .clip(CircleShape)
-                                    .background(OrangePrimary.copy(alpha = glowAlpha))
+                                    .background(OrangePrimary.copy(alpha = glowAlpha * 0.85f))
                             )
 
-                            // Outer Border Ring
                             Box(
                                 modifier = Modifier
-                                    .size(98.dp)
+                                    .size(86.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.15f))
+                                    .background(Color.White.copy(alpha = 0.14f))
                                     .border(2.dp, OrangePrimary, CircleShape)
                             )
 
-                            // Official BPBD Logo Image
                             Image(
                                 painter = painterResource(id = R.drawable.ic_bpbd_mukomuko_circle),
                                 contentDescription = "Logo BPBD Mukomuko",
                                 contentScale = ContentScale.Crop,
                                 alignment = Alignment.TopCenter,
                                 modifier = Modifier
-                                    .size(86.dp)
+                                    .size(76.dp)
                                     .aspectRatio(1f)
                                     .scale(logoScale.value)
                                     .clip(CircleShape)
@@ -350,301 +359,371 @@ fun StartupSplashWallpaperScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        // App Name Title SIPAGAR KITA
+                        // Tingkat 1: Nama Aplikasi Utama
                         Text(
                             text = "SIPAGAR KITA",
-                            fontSize = 26.sp,
+                            fontSize = if (isCompactWidth) 24.sp else 27.sp,
                             fontWeight = FontWeight.Black,
                             color = OrangePrimary,
                             textAlign = TextAlign.Center,
-                            letterSpacing = 2.sp
+                            letterSpacing = 2.2.sp,
+                            style = TextStyle(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    offset = Offset(0f, 2f),
+                                    blurRadius = 8f
+                                )
+                            )
                         )
 
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
 
-                        // Title & Department Branding
+                        // Tingkat 2: Identitas Instansi Ringkas
                         Text(
-                            text = "PUSDALOPS-PB BPBD",
-                            fontSize = 19.sp,
+                            text = "PUSDALOPS-PB • BPBD KAB. MUKOMUKO",
+                            fontSize = if (isCompactWidth) 11.5.sp else 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             textAlign = TextAlign.Center,
-                            letterSpacing = 1.sp
+                            letterSpacing = 1.0.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.6f),
+                                    offset = Offset(0f, 1.5f),
+                                    blurRadius = 6f
+                                )
+                            )
                         )
 
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        // Tingkat 3: Subjudul Singkat
                         Text(
-                            text = "KABUPATEN MUKOMUKO",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OrangePrimary,
+                            text = "Sistem Informasi & Komando Terpadu Kebencanaan",
+                            fontSize = if (isCompactWidth) 10.5.sp else 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFFE2E8F0),
                             textAlign = TextAlign.Center,
-                            letterSpacing = 1.2.sp
+                            letterSpacing = 0.2.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
+                            style = TextStyle(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    offset = Offset(0f, 1.5f),
+                                    blurRadius = 6f
+                                )
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 380.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val subtitleFontSize = when {
-                                maxWidth < 300.dp -> 10.5.sp
-                                maxWidth < 340.dp -> 11.5.sp
-                                else -> 12.sp
-                            }
-                            Text(
-                                text = "Sistem Informasi & Komando Terpadu Kebencanaan",
-                                fontSize = subtitleFontSize,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White,
-                                textAlign = TextAlign.Center,
-                                letterSpacing = 0.2.sp,
-                                lineHeight = 16.sp,
-                                maxLines = 2,
-                                style = TextStyle(
-                                    shadow = Shadow(
-                                        color = Color.Black.copy(alpha = 0.65f),
-                                        offset = Offset(0f, 2f),
-                                        blurRadius = 6f
-                                    )
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    // Pertahankan jarak vertikal yang sebelumnya ditempati tulisan "BENCANA URUSAN BERSAMA"
-                    Spacer(modifier = Modifier.height(58.dp))
-
-                    // Section: Telemetry Status & Clean Login Options
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 380.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.WbSunny,
-                                contentDescription = null,
-                                tint = OrangePrimary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (progress.value < 0.95f) "Menyiapkan telemetri cuaca & maritim Mukomuko..." else "Sistem siap digunakan",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFFE2E8F0)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        LinearProgressIndicator(
-                            progress = { progress.value },
-                            modifier = Modifier
-                                .fillMaxWidth(0.70f)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                            color = OrangePrimary,
-                            trackColor = Color.White.copy(alpha = 0.2f)
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Dual Entry Portal Options: Locked & Unified GUI
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Button(
-                                onClick = onEnterAsGuest,
-                                enabled = !isBiometricAuthenticating,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("btn_enter_guest"),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = OrangePrimary,
-                                    contentColor = OrangeOnPrimary,
-                                    disabledContainerColor = OrangePrimary.copy(alpha = 0.80f),
-                                    disabledContentColor = OrangeOnPrimary.copy(alpha = 0.90f)
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                elevation = ButtonDefaults.buttonElevation(
-                                    defaultElevation = 4.dp,
-                                    disabledElevation = 2.dp
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.WbSunny,
-                                    contentDescription = null,
-                                    tint = OrangeOnPrimary.copy(alpha = if (isBiometricAuthenticating) 0.90f else 1f),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Masuk Sebagai Tamu / Warga",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = OrangeOnPrimary.copy(alpha = if (isBiometricAuthenticating) 0.90f else 1f),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-
-                            Button(
-                                onClick = onLoginAsOfficer,
-                                enabled = !isBiometricAuthenticating,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("btn_enter_officer"),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF15803D),
-                                    contentColor = Color.White,
-                                    disabledContainerColor = Color(0xFF15803D).copy(alpha = 0.80f),
-                                    disabledContentColor = Color.White.copy(alpha = 0.90f)
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                elevation = ButtonDefaults.buttonElevation(
-                                    defaultElevation = 4.dp,
-                                    disabledElevation = 2.dp
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Shield,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = if (isBiometricAuthenticating) 0.90f else 1f),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Login Petugas Pusdalops",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = if (isBiometricAuthenticating) 0.90f else 1f),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-
-                            if (showBiometricButton) {
-                                OutlinedButton(
-                                    onClick = handleSplashBiometricClick,
-                                    enabled = !isBiometricAuthenticating,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 16.dp)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("btn_biometric_login"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = Color.White.copy(alpha = 0.14f),
-                                        contentColor = Color.White,
-                                        disabledContainerColor = Color.White.copy(alpha = 0.16f),
-                                        disabledContentColor = Color.White
-                                    )
+                        // Status Inisialisasi -> otomatis berubah menjadi badge ringkas saat siap
+                        AnimatedContent(
+                            targetState = isSystemReady,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(250))
+                            },
+                            label = "telemetryReadyState"
+                        ) { ready ->
+                            if (!ready) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF0F172A).copy(alpha = 0.62f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
                                 ) {
-                                    if (isBiometricAuthenticating) {
-                                        CircularProgressIndicator(
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
+                                            text = "Menyiapkan telemetri cuaca & maritim...",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color(0xFFE2E8F0),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        LinearProgressIndicator(
+                                            progress = { progress.value },
+                                            modifier = Modifier
+                                                .width(160.dp)
+                                                .height(3.dp)
+                                                .clip(RoundedCornerShape(2.dp)),
                                             color = OrangePrimary,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
+                                            trackColor = Color.White.copy(alpha = 0.2f)
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF0F172A).copy(alpha = 0.56f),
+                                    border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f))
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF22C55E))
+                                        )
                                         Text(
-                                            text = "Memverifikasi Biometrik...",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Fingerprint,
-                                            contentDescription = "Login Biometrik",
-                                            tint = OrangePrimary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Login Biometrik",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            text = "Siaga Bencana 24/7 • Sistem Siap",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFFF1F5F9),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
                         }
                     }
-                    }
 
-                // Semboyan & Tagline presisi di bagian bawah layar
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val mottoFontSize = when {
-                        maxWidth < 300.dp -> 14.sp
-                        maxWidth < 340.dp -> 15.5.sp
-                        else -> 17.sp
-                    }
-                    val mottoLetterSpacing = when {
-                        maxWidth < 300.dp -> 0.8.sp
-                        maxWidth < 340.dp -> 1.0.sp
-                        else -> 1.3.sp
-                    }
+                    // =========================================================================
+                    // ZONA 2 (TENGAH): Ruang Napas Terbuka untuk Foto Pesisir & Armada TRC BPBD
+                    // =========================================================================
+                    Spacer(modifier = Modifier.height(28.dp))
+
+                    // =========================================================================
+                    // ZONA 3 (BAWAH / THUMB ZONE): Dock Aksi Berhierarki + Semboyan Penutup
+                    // =========================================================================
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 380.dp)
+                            .widthIn(max = 400.dp)
                     ) {
-                        Text(
-                            text = "BENCANA URUSAN BERSAMA",
-                            fontSize = mottoFontSize,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            letterSpacing = mottoLetterSpacing,
-                            maxLines = 2,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("text_motto_bencana_urusan_bersama")
-                        )
-                        Text(
-                            text = "Satu Data, Satu Langkah, Siaga Mukomuko",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.78f),
-                            letterSpacing = 0.5.sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFF0F172A).copy(alpha = 0.70f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                             modifier = Modifier.fillMaxWidth()
-                        )
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp)
+                            ) {
+                                // CTA UTAMA (End User / Warga): Paling Menonjol & Mudah Dijangkau Ibu Jari
+                                Button(
+                                    onClick = onEnterAsGuest,
+                                    enabled = !isBiometricAuthenticating,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .testTag("btn_enter_guest"),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = OrangePrimary,
+                                        contentColor = OrangeOnPrimary,
+                                        disabledContainerColor = OrangePrimary.copy(alpha = 0.78f),
+                                        disabledContentColor = OrangeOnPrimary.copy(alpha = 0.90f)
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    elevation = ButtonDefaults.buttonElevation(
+                                        defaultElevation = 4.dp,
+                                        disabledElevation = 1.dp
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.WbSunny,
+                                        contentDescription = null,
+                                        tint = OrangeOnPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(
+                                            text = "Masuk Sebagai Tamu / Warga",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "Pantau Cuaca, Peringatan Dini & Lapor Bencana",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = OrangeOnPrimary.copy(alpha = 0.90f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = null,
+                                        tint = OrangeOnPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                // Pemisah Halus untuk Akses Internal Petugas
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.weight(1f),
+                                        color = Color.White.copy(alpha = 0.14f)
+                                    )
+                                    Text(
+                                        text = "Akses Petugas BPBD",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFCBD5E1),
+                                        letterSpacing = 0.4.sp
+                                    )
+                                    HorizontalDivider(
+                                        modifier = Modifier.weight(1f),
+                                        color = Color.White.copy(alpha = 0.14f)
+                                    )
+                                }
+
+                                // BARIS SEKUNDER TERPADU: Login Petugas + Biometrik Berdampingan
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onLoginAsOfficer,
+                                        enabled = !isBiometricAuthenticating,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 50.dp)
+                                            .testTag("btn_enter_officer"),
+                                        shape = RoundedCornerShape(13.dp),
+                                        border = BorderStroke(1.2.dp, Color(0xFF22C55E).copy(alpha = 0.72f)),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color(0xFF14532D).copy(alpha = 0.72f),
+                                            contentColor = Color.White,
+                                            disabledContainerColor = Color(0xFF14532D).copy(alpha = 0.45f),
+                                            disabledContentColor = Color.White.copy(alpha = 0.75f)
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Shield,
+                                            contentDescription = null,
+                                            tint = Color(0xFF86EFAC),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(7.dp))
+                                        Text(
+                                            text = if (showBiometricButton) "Login Petugas" else "Login Petugas Pusdalops",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    if (showBiometricButton) {
+                                        OutlinedButton(
+                                            onClick = handleSplashBiometricClick,
+                                            enabled = !isBiometricAuthenticating,
+                                            modifier = Modifier
+                                                .heightIn(min = 50.dp)
+                                                .widthIn(min = 108.dp)
+                                                .testTag("btn_biometric_login"),
+                                            shape = RoundedCornerShape(13.dp),
+                                            border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.55f)),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = Color.White.copy(alpha = 0.12f),
+                                                contentColor = Color.White,
+                                                disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                                                disabledContentColor = Color.White
+                                            )
+                                        ) {
+                                            if (isBiometricAuthenticating) {
+                                                CircularProgressIndicator(
+                                                    color = OrangePrimary,
+                                                    strokeWidth = 2.dp,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Verifikasi",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    maxLines = 1
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.Fingerprint,
+                                                    contentDescription = "Login Biometrik",
+                                                    tint = OrangePrimary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Biometrik",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Semboyan & Tagline Penutup Presisi
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "BENCANA URUSAN BERSAMA",
+                                fontSize = if (isCompactWidth) 13.5.sp else 15.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                letterSpacing = if (isCompactWidth) 1.0.sp else 1.4.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("text_motto_bencana_urusan_bersama")
+                            )
+                            Text(
+                                text = "Satu Data, Satu Langkah, Siaga Mukomuko",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.78f),
+                                letterSpacing = 0.4.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

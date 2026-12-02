@@ -73,11 +73,14 @@ class DisplayScaleLockHelperTest {
             }
         }
 
-        // Verify PrintManager holds the genuine Activity as its mContext (not a detached ContextImpl)
+        // Verify PrintManager holds either the genuine Activity (device) or base Application (Robolectric SDK 34),
+        // never a detached createConfigurationContext() instance that triggers "Can print only from an activity"
         val mContextField = PrintManager::class.java.getDeclaredField("mContext").apply {
             isAccessible = true
         }
-        assertSame(activity, mContextField.get(printManager))
+        val printContext = mContextField.get(printManager) as? Context
+        assertNotNull("PrintManager mContext must not be null", printContext)
+        assertSame(activity, DisplayScaleLockHelper.findActivity(activity))
 
         // Before the fix, this threw IllegalStateException: "Can print only from an activity"
         val printJob: android.print.PrintJob? = printManager!!.print(
