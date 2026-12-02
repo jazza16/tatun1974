@@ -41,7 +41,9 @@ class LaporanHarianEntity(
     var tanggalSurat: String = "",
     var tanggalTerima: String = "",
     var operatorName: String = "HITATUN ARAZAK",
-    var stationId: String = "PUSDALOPS-MM-01"
+    var stationId: String = "PUSDALOPS-MM-01",
+    var fotoBuktiTrcUri: String = "",
+    var catatanTindakLanjutTrc: String = ""
 ) {
     @Ignore
     constructor(
@@ -66,7 +68,9 @@ class LaporanHarianEntity(
         tanggalTerima: String = "",
         petugasJaga: String = "HITATUN ARAZAK",
         tanggalLaporanDibuat: String = "",
-        stationId: String = "PUSDALOPS-MM-01"
+        stationId: String = "PUSDALOPS-MM-01",
+        fotoBuktiTrcUri: String = "",
+        catatanTindakLanjutTrc: String = ""
     ) : this(
         id = id,
         tanggalLaporan = tanggalLaporanDibuat,
@@ -89,7 +93,9 @@ class LaporanHarianEntity(
         tanggalSurat = tanggalSurat,
         tanggalTerima = tanggalTerima,
         operatorName = petugasJaga,
-        stationId = stationId
+        stationId = stationId,
+        fotoBuktiTrcUri = fotoBuktiTrcUri,
+        catatanTindakLanjutTrc = catatanTindakLanjutTrc
     )
 
     @get:Ignore
@@ -159,7 +165,9 @@ class LaporanHarianEntity(
         tanggalLaporanDibuat: String = this.tanggalLaporan,
         tanggalLaporan: String = tanggalLaporanDibuat,
         stationId: String = this.stationId,
-        fotoDokumentasiUri: String = this.fotoDokumentasiUri
+        fotoDokumentasiUri: String = this.fotoDokumentasiUri,
+        fotoBuktiTrcUri: String = this.fotoBuktiTrcUri,
+        catatanTindakLanjutTrc: String = this.catatanTindakLanjutTrc
     ): LaporanHarianEntity {
         return LaporanHarianEntity(
             id = id,
@@ -183,7 +191,9 @@ class LaporanHarianEntity(
             tanggalSurat = tanggalSurat,
             tanggalTerima = tanggalTerima,
             operatorName = operatorName,
-            stationId = stationId
+            stationId = stationId,
+            fotoBuktiTrcUri = fotoBuktiTrcUri,
+            catatanTindakLanjutTrc = catatanTindakLanjutTrc
         ).also {
             it.fotoDokumentasiUri = fotoDokumentasiUri
         }

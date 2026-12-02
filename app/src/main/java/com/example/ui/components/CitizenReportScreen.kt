@@ -4145,6 +4145,10 @@ fun CitizenReportScreen(
     // Enlarged Fullscreen Photo Dialog (with interactive pinch-to-zoom & +/- zoom controls)
     if (previewPhotoUri != null && previewPhotoReport != null) {
         val activeRep = previewPhotoReport!!
+        val isViewingTrcProofPhoto = !activeRep.proofPhotoUri.isNullOrBlank() &&
+            previewPhotoUri == activeRep.proofPhotoUri &&
+            previewPhotoUri != activeRep.photoUri
+        val hasBothPhotos = !activeRep.photoUri.isNullOrBlank() && !activeRep.proofPhotoUri.isNullOrBlank()
         var zoomScale by remember(previewPhotoUri) { mutableStateOf(1f) }
         var panOffset by remember(previewPhotoUri) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         val photoAdaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -4182,7 +4186,11 @@ fun CitizenReportScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                text = "Foto Kejadian Bencana Lapangan",
+                                text = if (isViewingTrcProofPhoto) {
+                                    "2. Foto Bukti Tindak Lanjut TRC (Work of Proof)"
+                                } else {
+                                    "1. Foto Bukti Kejadian dari Warga (GPS)"
+                                },
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
@@ -4248,6 +4256,55 @@ fun CitizenReportScreen(
                         }
                     }
 
+                    if (hasBothPhotos) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (!isViewingTrcProofPhoto) Color(0xFF15803D) else Color(0xFF1E293B),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (!isViewingTrcProofPhoto) Color(0xFF4ADE80) else Color(0xFF475569)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { previewPhotoUri = activeRep.photoUri }
+                            ) {
+                                Text(
+                                    text = "1. Foto Laporan Warga",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isViewingTrcProofPhoto) Color(0xFF047857) else Color(0xFF1E293B),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isViewingTrcProofPhoto) Color(0xFF34D399) else Color(0xFF475569)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { previewPhotoUri = activeRep.proofPhotoUri }
+                            ) {
+                                Text(
+                                    text = "2. Foto Bukti TRC",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Full Photo Container
@@ -4274,7 +4331,8 @@ fun CitizenReportScreen(
                         val fullPhotoModel = remember(previewPhotoUri) {
                             decodeCitizenPhotoModel(previewPhotoUri)
                         }
-                        val fallbackFullBitmap = rememberCitizenReportPhotoBitmap(previewPhotoUri, activeRep.id)
+                        val cacheKeyForZoom = if (isViewingTrcProofPhoto) "${activeRep.id}_TRC_PROOF" else activeRep.id
+                        val fallbackFullBitmap = rememberCitizenReportPhotoBitmap(previewPhotoUri, cacheKeyForZoom)
                         var isZoomPhotoError by remember(previewPhotoUri) {
                             mutableStateOf(fullPhotoModel == null && fallbackFullBitmap == null)
                         }
@@ -4361,7 +4419,11 @@ fun CitizenReportScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "STEMPEL DIGITAL BPBD MUKOMUKO (KAMERA SATELLITE GPS)",
+                                        text = if (isViewingTrcProofPhoto) {
+                                            "FOTO 2 • BUKTI TINDAK LANJUT TRC BPBD MUKOMUKO (WORK OF PROOF)"
+                                        } else {
+                                            "FOTO 1 • BUKTI KEJADIAN WARGA (KAMERA SATELLITE GPS)"
+                                        },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFF86EFAC)
@@ -4375,7 +4437,11 @@ fun CitizenReportScreen(
                                     color = Color(0xFFFBBF24)
                                 )
                                 Text(
-                                    text = "🕒 Waktu Kejadian: ${activeRep.incidentTime} • Pelapor: ${activeRep.reporterName}",
+                                    text = if (isViewingTrcProofPhoto && activeRep.handledByOfficerName.isNotBlank()) {
+                                        "🛡️ Petugas Penangan: ${activeRep.handledByOfficerName} • Pelapor: ${activeRep.reporterName}"
+                                    } else {
+                                        "🕒 Waktu Kejadian: ${activeRep.incidentTime} • Pelapor: ${activeRep.reporterName}"
+                                    },
                                     fontSize = 11.sp,
                                     color = Color.White
                                 )

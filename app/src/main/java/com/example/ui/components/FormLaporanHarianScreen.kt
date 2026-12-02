@@ -101,6 +101,14 @@ import com.example.data.local.OfficialAsnBpbdPersonnel
 import com.example.data.repository.WeatherRepository
 import com.example.model.MukomukoDistricts
 import com.example.model.WeatherCodeHelper
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.activity.result.PickVisualMediaRequest
+import com.example.R
+import com.example.ui.form.CitizenReportPhotoThumbnail
 import com.example.util.PdfGenerator
 import com.example.util.SessionManager
 import com.example.ui.form.CitizenIncomingReportsModalBottomSheet
@@ -211,10 +219,12 @@ fun FormLaporanHarianScreen(
     var kerusakan by remember { mutableStateOf("Nihil korban jiwa. Retak rambut pada 1 pos ronda dan 2 perahu katir terseret ombak.") }
     var penyebab by remember { mutableStateOf("Aktivitas subduksi megathrust lempeng tektonik Samudra Hindia dan pasang purnama laut") }
 
-    // --- State Step 3: Upaya & Kondisi ---
+    // --- State Step 3: Upaya & Kondisi + Bukti Tindak Lanjut TRC (Proof of Work) ---
     var upayaDilakukan by remember { mutableStateOf("Tim Reaksi Cepat (TRC) Pusdalops BPBD Mukomuko melakukan kaji cepat (rapid assessment), monitoring pesisir Muara Manjunto, dan koordinasi dengan pos ronda desa.") }
     var kondisiMutakhir by remember { mutableStateOf("Situasi kondusif, air pasang telah surut, warga kembali beraktivitas melaut dengan waspada.") }
     var sumberInformasi by remember { mutableStateOf("BMKG Stasiun Geofisika Kepahiang & Laporan Camat Kota Mukomuko") }
+    var fotoBuktiTrcUri by remember { mutableStateOf("") }
+    var catatanTindakLanjutTrc by remember { mutableStateOf("") }
 
     // --- State Step 4: Administrasi & Log Komunikasi ---
     val context = LocalContext.current
@@ -304,6 +314,33 @@ fun FormLaporanHarianScreen(
         pendingPdfBytesToSave = null
     }
 
+    val pickTrcProofPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        if (pickedUri != null) {
+            scope.launch(Dispatchers.IO) {
+                val persisted = runCatching {
+                    val bmp = com.example.util.ImageUtils.decodePhotoSourceToBitmap(pickedUri.toString(), context)
+                    if (bmp != null) {
+                        com.example.util.ImageUtils.saveBitmapToPersistentReportFile(
+                            context = context,
+                            bitmap = bmp
+                        )
+                    } else null
+                }.getOrNull() ?: pickedUri.toString()
+                withContext(Dispatchers.Main) {
+                    fotoBuktiTrcUri = persisted
+                    com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = persisted
+                    Toast.makeText(
+                        context,
+                        "Foto Bukti Tindak Lanjut TRC berhasil dilampirkan untuk PDF Halaman 2.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
     fun buildCurrentLaporan(): LaporanHarian {
         // Ambil namaOperator dan idStasiun langsung dari user yang terverifikasi di token/sesi (bukan dari state input UI)
         val verifiedUser = session.authenticateToken()
@@ -330,7 +367,9 @@ fun FormLaporanHarianScreen(
             tanggalSurat = tanggalSurat,
             tanggalTerima = tanggalTerima,
             operatorName = verifiedUser.name,
-            stationId = verifiedUser.stationId
+            stationId = verifiedUser.stationId,
+            fotoBuktiTrcUri = fotoBuktiTrcUri,
+            catatanTindakLanjutTrc = catatanTindakLanjutTrc
         ).also {
             it.fotoDokumentasiUri = attachedCitizenReport?.photoUrl.orEmpty()
         }
@@ -501,7 +540,9 @@ fun FormLaporanHarianScreen(
                                         tanggalSurat = tanggalSurat,
                                         tanggalTerima = tanggalTerima,
                                         operatorName = namaOperator,
-                                        stationId = idStasiun
+                                        stationId = idStasiun,
+                                        fotoBuktiTrcUri = fotoBuktiTrcUri,
+                                        catatanTindakLanjutTrc = catatanTindakLanjutTrc
                                     ).also {
                                         it.fotoDokumentasiUri = attachedCitizenReport?.photoUrl.orEmpty()
                                     }
@@ -639,6 +680,10 @@ fun FormLaporanHarianScreen(
                         unreadCitizenCount = unreadCitizenCount,
                         attachedCitizenReport = attachedCitizenReport,
                         onClearAttachedCitizenReport = {
+                            if (attachedCitizenReport?.proofPhotoUrl == fotoBuktiTrcUri) {
+                                fotoBuktiTrcUri = ""
+                                com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = null
+                            }
                             attachedCitizenReport = null
                             com.example.util.ImageUtils.lastSelectedCitizenReportPhotoUri = null
                         },
@@ -674,6 +719,13 @@ fun FormLaporanHarianScreen(
                                         kerusakan = laporanKemarin.kerusakan.ifBlank { kerusakan }
                                         penyebab = laporanKemarin.penyebab.ifBlank { penyebab }
                                         sumberInformasi = laporanKemarin.sumberInformasi.ifBlank { sumberInformasi }
+                                        if (laporanKemarin.fotoBuktiTrcUri.isNotBlank()) {
+                                            fotoBuktiTrcUri = laporanKemarin.fotoBuktiTrcUri
+                                            com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = laporanKemarin.fotoBuktiTrcUri
+                                        }
+                                        if (laporanKemarin.catatanTindakLanjutTrc.isNotBlank()) {
+                                            catatanTindakLanjutTrc = laporanKemarin.catatanTindakLanjutTrc
+                                        }
                                         val matchedDist = MukomukoDistricts.list.firstOrNull {
                                             laporanKemarin.lokasiBencana.contains(it.name, ignoreCase = true)
                                         }
@@ -751,7 +803,19 @@ fun FormLaporanHarianScreen(
                         kondisiMutakhir = kondisiMutakhir,
                         onKondisiMutakhirChange = { kondisiMutakhir = it },
                         sumberInformasi = sumberInformasi,
-                        onSumberInformasiChange = { sumberInformasi = it }
+                        onSumberInformasiChange = { sumberInformasi = it },
+                        fotoBuktiTrcUri = fotoBuktiTrcUri,
+                        onPickTrcProofPhoto = {
+                            pickTrcProofPhotoLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onClearTrcProofPhoto = {
+                            fotoBuktiTrcUri = ""
+                            com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = null
+                        },
+                        catatanTindakLanjutTrc = catatanTindakLanjutTrc,
+                        onCatatanTindakLanjutTrcChange = { catatanTindakLanjutTrc = it }
                     )
                     3 -> Step4AdministrasiDanKomunikasi(
                         tanggalSurat = tanggalSurat,
@@ -820,6 +884,13 @@ fun FormLaporanHarianScreen(
                     status = "Sudah Dipakai"
                 )
                 com.example.util.ImageUtils.lastSelectedCitizenReportPhotoUri = selectedItem.photoUrl
+                com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = selectedItem.proofPhotoUrl
+                if (!selectedItem.proofPhotoUrl.isNullOrBlank()) {
+                    fotoBuktiTrcUri = selectedItem.proofPhotoUrl
+                }
+                if (selectedItem.trcFollowUpNotes.isNotBlank()) {
+                    catatanTindakLanjutTrc = selectedItem.trcFollowUpNotes
+                }
 
                 // Autofill Kolom-kolom di "Informasi Dasar Kejadian" & Dampak
                 jenisBencana = selectedItem.disasterType
@@ -1455,9 +1526,16 @@ private fun Step3UpayaDanKondisi(
     kondisiMutakhir: String,
     onKondisiMutakhirChange: (String) -> Unit,
     sumberInformasi: String,
-    onSumberInformasiChange: (String) -> Unit
+    onSumberInformasiChange: (String) -> Unit,
+    fotoBuktiTrcUri: String = "",
+    onPickTrcProofPhoto: () -> Unit = {},
+    onClearTrcProofPhoto: () -> Unit = {},
+    catatanTindakLanjutTrc: String = "",
+    onCatatanTindakLanjutTrcChange: (String) -> Unit = {}
 ) {
     val keyboardActions = rememberFormKeyboardActions()
+    var showZoomProofDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1501,13 +1579,284 @@ private fun Step3UpayaDanKondisi(
                     value = sumberInformasi,
                     onValueChange = onSumberInformasiChange,
                     label = { Text("Sumber Informasi Awal") },
-                    keyboardOptions = formDoneKeyboardOptions(),
+                    keyboardOptions = formNextKeyboardOptions(),
                     keyboardActions = keyboardActions,
                     modifier = Modifier
                         .fillMaxWidth()
                         .formScrollPadding(),
                     singleLine = true
                 )
+            }
+        }
+
+        // Kolom Khusus: Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work) & Catatan Lapangan
+        // Tercetak pada kolom terpisah di PDF Halaman 2 agar Foto Satelit & Foto GPS Warga di Hal. 1 tetap utuh & tidak tergencet
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("card_trc_proof_of_work_section")
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Verified,
+                        contentDescription = null,
+                        tint = Color(0xFF0F766E),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Bukti Tindak Lanjut Petugas TRC (Proof of Work)",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F766E)
+                        )
+                        Text(
+                            text = "Dicetak pada blok kolom tersendiri di PDF Halaman 2 agar Foto Satelit & Foto GPS Warga di Halaman 1 tetap proporsional.",
+                            fontSize = 11.sp,
+                            color = Color(0xFF475569),
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+
+                if (fotoBuktiTrcUri.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(196.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.5.dp, Color(0xFF14B8A6), RoundedCornerShape(10.dp))
+                            .clickable { showZoomProofDialog = true }
+                            .testTag("preview_trc_proof_photo")
+                    ) {
+                        CitizenReportPhotoThumbnail(
+                            photoUrl = fotoBuktiTrcUri,
+                            fallbackDrawableRes = R.drawable.img_mukomuko_disaster_wallpaper,
+                            contentDescription = "Foto bukti tindak lanjut petugas TRC",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Surface(
+                            color = Color(0xFF0F766E).copy(alpha = 0.88f),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp)
+                        ) {
+                            Text(
+                                text = "Foto Proof of Work TRC (PDF Hal. 2)",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            color = Color.Black.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ZoomIn,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Perbesar",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onPickTrcProofPhoto,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .testTag("btn_ganti_foto_proof_trc"),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Image,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Ganti Foto", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = onClearTrcProofPhoto,
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .testTag("btn_hapus_foto_proof_trc"),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Hapus foto bukti TRC",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Hapus", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+                } else {
+                    Surface(
+                        color = Color(0xFFF0FDFA),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Image,
+                                contentDescription = null,
+                                tint = Color(0xFF0F766E),
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = "Belum ada Foto Proof of Work TRC terlampir",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF134E4A)
+                            )
+                            Text(
+                                text = "Otomatis terisi saat memilih laporan warga yang sudah ditindaklanjuti TRC, atau pilih foto bukti penanganan lapangan secara manual.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF475569),
+                                lineHeight = 15.sp
+                            )
+                            Button(
+                                onClick = onPickTrcProofPhoto,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .testTag("btn_pilih_foto_proof_trc")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Image,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Pilih Foto Bukti TRC",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = catatanTindakLanjutTrc,
+                    onValueChange = onCatatanTindakLanjutTrcChange,
+                    label = { Text("Catatan Tindak Lanjut Petugas di Lapangan (TRC)") },
+                    placeholder = {
+                        Text(
+                            "Tuliskan hasil verifikasi lapangan, penanganan darurat, evakuasi, atau rekomendasi lanjutan dari personel TRC...",
+                            fontSize = 12.sp
+                        )
+                    },
+                    keyboardOptions = formDoneKeyboardOptions(),
+                    keyboardActions = keyboardActions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .formScrollPadding()
+                        .testTag("input_catatan_tindak_lanjut_trc"),
+                    minLines = 3
+                )
+            }
+        }
+    }
+
+    if (showZoomProofDialog && fotoBuktiTrcUri.isNotBlank()) {
+        BalancedModalDialog(
+            onDismissRequest = { showZoomProofDialog = false },
+            horizontalMargin = 16.dp,
+            extraVerticalMargin = 14.dp
+        ) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Foto Bukti Tindak Lanjut TRC",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F766E)
+                        )
+                        IconButton(onClick = { showZoomProofDialog = false }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup Pratinjau Foto TRC"
+                            )
+                        }
+                    }
+                    CitizenReportPhotoThumbnail(
+                        photoUrl = fotoBuktiTrcUri,
+                        fallbackDrawableRes = R.drawable.img_mukomuko_disaster_wallpaper,
+                        contentDescription = "Foto penuh bukti tindak lanjut TRC",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                    if (catatanTindakLanjutTrc.isNotBlank()) {
+                        Text(
+                            text = catatanTindakLanjutTrc,
+                            fontSize = 12.sp,
+                            color = Color(0xFF334155),
+                            lineHeight = 17.sp
+                        )
+                    }
+                }
             }
         }
     }

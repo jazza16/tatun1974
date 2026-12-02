@@ -103,7 +103,7 @@ interface WeatherDao {
 
     @Query(
         "UPDATE citizen_disaster_reports SET status = :newStatus, additionalNotes = :newNotes, " +
-            "photoUri = CASE WHEN :newPhotoUri != '' THEN :newPhotoUri ELSE photoUri END, " +
+            "proofPhotoUri = CASE WHEN :newPhotoUri != '' THEN :newPhotoUri ELSE proofPhotoUri END, " +
             "updatedAt = :updatedAt, " +
             "handledByOfficerName = CASE WHEN :officerName != '' THEN :officerName ELSE handledByOfficerName END, " +
             "handledByOfficerNip = CASE WHEN :officerNip != '' THEN :officerNip ELSE handledByOfficerNip END, " +

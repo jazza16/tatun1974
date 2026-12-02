@@ -483,6 +483,7 @@ class SyncController(
                             photoUri = doc.getString("fotoUrl")?.trim()?.takeIf { it.isNotBlank() }
                                 ?: doc.getString("fotoLampiran")?.trim()?.takeIf { it.isNotBlank() }
                                 ?: doc.getString("photoUri")?.trim()?.takeIf { it.isNotBlank() },
+                            proofPhotoUri = doc.getString("proofPhotoUri")?.trim()?.takeIf { it.isNotBlank() },
                             reporterName = doc.getString("reporterName") ?: "Warga",
                             reporterPhone = doc.getString("reporterPhone") ?: "",
                             additionalNotes = doc.getString("additionalNotes") ?: "",
@@ -523,6 +524,7 @@ class SyncController(
                                 casualtiesInjured = resolved.casualtiesInjured,
                                 casualtiesMissing = resolved.casualtiesMissing,
                                 photoUri = resolved.photoUri,
+                                proofPhotoUri = resolved.proofPhotoUri,
                                 reporterName = resolved.reporterName,
                                 reporterPhone = resolved.reporterPhone,
                                 additionalNotes = resolved.additionalNotes,
@@ -641,6 +643,7 @@ class SyncController(
                         casualtiesInjured = r.casualtiesInjured,
                         casualtiesMissing = r.casualtiesMissing,
                         photoUri = portablePhotoUri,
+                        proofPhotoUri = r.proofPhotoUri,
                         reporterName = r.reporterName,
                         reporterPhone = r.reporterPhone,
                         additionalNotes = r.additionalNotes,

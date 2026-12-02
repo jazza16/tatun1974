@@ -562,6 +562,13 @@ internal fun OfficerIncidentReportCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "1. Foto Bukti Kejadian dari Warga (GPS):",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFCBD5E1),
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
             if (!report.photoUri.isNullOrBlank()) {
                 val thumbContext = LocalContext.current
                 val resolvedPhotoModel = remember(report.photoUri) {
@@ -640,12 +647,12 @@ internal fun OfficerIncidentReportCard(
                             }
 
                             Surface(
-                                color = Color.Black.copy(alpha = 0.72f),
+                                color = Color.Black.copy(alpha = 0.75f),
                                 shape = RoundedCornerShape(topStart = 8.dp),
                                 modifier = Modifier.align(Alignment.BottomEnd)
                             ) {
                                 Text(
-                                    text = "🔍 Ketuk untuk layar penuh",
+                                    text = "🛡️ Foto 1 (Warga GPS) • Ketuk layar penuh",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF86EFAC),
@@ -668,7 +675,7 @@ internal fun OfficerIncidentReportCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ZoomIn,
-                                        contentDescription = "Perbesar Foto Layar Penuh",
+                                        contentDescription = "Perbesar Foto Warga Layar Penuh",
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -710,17 +717,152 @@ internal fun OfficerIncidentReportCard(
                 }
             }
 
+            if (!report.proofPhotoUri.isNullOrBlank()) {
+                val proofUri = report.proofPhotoUri
+                val proofCacheKey = "${report.id}_TRC_PROOF"
+                val thumbContext = LocalContext.current
+                val resolvedProofModel = remember(proofUri) {
+                    decodeCitizenPhotoModel(proofUri)
+                }
+                val fallbackProofBitmap = rememberCitizenReportPhotoBitmap(proofUri, proofCacheKey)
+                var isProofError by remember(proofUri) {
+                    mutableStateOf(resolvedProofModel == null && fallbackProofBitmap == null)
+                }
+                if (fallbackProofBitmap != null && isProofError) {
+                    isProofError = false
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "2. Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work):",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4ADE80),
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isProofError && fallbackProofBitmap == null) Color(0xFFE5E7EB) else Color(0xFF0F172A),
+                    border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .testTag("officer_report_trc_proof_thumbnail")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(enabled = !isProofError || fallbackProofBitmap != null) { onViewPhoto(proofUri) }
+                    ) {
+                        if (isProofError && fallbackProofBitmap == null) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xFFE5E7EB))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BrokenImage,
+                                    contentDescription = "Foto bukti TRC tidak dapat dimuat",
+                                    tint = Color(0xFF6B7280),
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Foto bukti TRC tidak dapat dimuat",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF374151)
+                                )
+                            }
+                        } else {
+                            val activeProofBitmap = fallbackProofBitmap ?: (resolvedProofModel as? android.graphics.Bitmap)
+                            if (activeProofBitmap != null) {
+                                Image(
+                                    bitmap = activeProofBitmap.asImageBitmap(),
+                                    contentDescription = "Foto Bukti Tindak Lanjut Petugas TRC",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = coil.request.ImageRequest.Builder(thumbContext)
+                                        .data(resolvedProofModel)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = "Foto Bukti Tindak Lanjut Petugas TRC",
+                                    onSuccess = { isProofError = false },
+                                    onError = {
+                                        if (fallbackProofBitmap == null) {
+                                            isProofError = true
+                                        }
+                                    },
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            Surface(
+                                color = Color(0xFF064E3B).copy(alpha = 0.88f),
+                                shape = RoundedCornerShape(topStart = 8.dp),
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            ) {
+                                Text(
+                                    text = "✅ Foto 2 (Bukti TRC) • Ketuk layar penuh",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFA7F3D0),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { onViewPhoto(proofUri) },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(48.dp)
+                                    .testTag("officer_btn_zoom_trc_proof_photo")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .background(Color.Black.copy(alpha = 0.68f), CircleShape)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ZoomIn,
+                                        contentDescription = "Perbesar Foto Bukti TRC Layar Penuh",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val hasCitizenPhoto = !report.photoUri.isNullOrBlank()
+                val hasProofPhoto = !report.proofPhotoUri.isNullOrBlank()
+                val photoSummaryLabel = when {
+                    hasCitizenPhoto && hasProofPhoto -> "📷 2 Foto Tersedia (1. Warga GPS & 2. Bukti TRC)"
+                    hasCitizenPhoto -> "📷 Foto 1 (Bukti Warga GPS) tersedia"
+                    hasProofPhoto -> "📷 Foto 2 (Bukti Tindak Lanjut TRC) tersedia"
+                    else -> "Tanpa lampiran foto"
+                }
                 Text(
-                    text = if (!report.photoUri.isNullOrBlank()) "📷 Lampiran foto bukti tersedia" else "Tanpa lampiran foto",
+                    text = photoSummaryLabel,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (!report.photoUri.isNullOrBlank()) Color(0xFF4ADE80) else Color(0xFF94A3B8),
+                    color = if (hasCitizenPhoto || hasProofPhoto) Color(0xFF4ADE80) else Color(0xFF94A3B8),
                     modifier = Modifier.align(Alignment.CenterVertically)
                 )
 
@@ -818,7 +960,8 @@ internal fun OfficerIncidentReportCard(
 
             val hasTrcProofPhoto = com.example.util.ImageUtils.hasVerifiedTrcProofPhoto(
                 photoUri = report.photoUri,
-                additionalNotes = report.additionalNotes
+                additionalNotes = report.additionalNotes,
+                proofPhotoUri = report.proofPhotoUri
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -974,6 +1117,76 @@ internal fun OfficerIncidentReportCard(
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(text = "Hapus Laporan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+
+                Button(
+                    onClick = {
+                        val officerRole = com.example.data.local.OfficerAuthManager(context).getOfficerRole()
+                        if (!com.example.security.UserRole.canGenerateTrcAssignmentOrder(officerRole)) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Akses Ditolak: Hanya Pejabat Tier 1 & Tier 2 yang berwenang menerbitkan SPT TRC.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                            return@Button
+                        }
+                        val trcRepo = com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
+                        val roster = trcRepo.loadAllAsnTrcRoster()
+                        val defaultTeam = roster.filter {
+                            it.authorityGroup == "Pimpinan" || it.authorityGroup == "Kaji Cepat" || it.authorityGroup == "TRC Lapangan"
+                        }.take(4).ifEmpty { roster.take(4) }
+                        val (kalaksaName, kalaksaNip) = com.example.util.TrcAssignmentPdfGenerator.resolveKalaksaIdentity(context)
+                        val todayStr = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date())
+                        val nowWib = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date()) + " WIB"
+                        val coordText = String.format(java.util.Locale.US, "%.4f, %.4f", report.latitude, report.longitude)
+                        val incidentRef = "WARGA-${report.id.takeLast(7)}"
+                        val order = com.example.data.repository.TrcAssignmentOrder(
+                            orderId = "SPT-${System.currentTimeMillis().toString().takeLast(6)}",
+                            letterNumber = com.example.util.TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                                sequenceTail = report.id,
+                                assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                            ),
+                            incidentCode = incidentRef,
+                            disasterTitle = report.disasterType,
+                            locationDistrict = report.district,
+                            locationDetail = "${report.incidentLocation.ifBlank { "Desa ${report.village}" }}, Desa ${report.village} (GPS: $coordText)",
+                            startDate = todayStr,
+                            endDate = "$todayStr (s.d. selesai)",
+                            missionSummary = "Tindak Lanjut & Verifikasi Laporan Warga #${report.id.takeLast(7)} (Pelapor: ${report.reporterName.ifBlank { "Warga" }}) di Desa ${report.village}, Kec. ${report.district}. ${report.additionalNotes}",
+                            alertLevel = report.status,
+                            assignedPersonnel = defaultTeam,
+                            kalaksaName = kalaksaName,
+                            kalaksaNip = kalaksaNip,
+                            issuedAtWib = nowWib,
+                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                        )
+                        trcRepo.issueAssignmentOrderAuthorized(officerRole, order)
+                        com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
+                            context = context,
+                            order = order,
+                            launchShareIntent = true
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .testTag("btn_print_citizen_spt_${report.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Assignment,
+                        contentDescription = "Cetak SPT Tindak Lanjut Laporan Warga",
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Cetak SPT TRC",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
                 }
 
                 Button(

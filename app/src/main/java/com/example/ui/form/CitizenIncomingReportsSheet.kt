@@ -123,7 +123,11 @@ data class IncomingCitizenReportItem(
     val status: String = "Baru Masuk",
     val isGpsVerified: Boolean = true,
     val isUnreadOrUnprocessed: Boolean = true,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val proofPhotoUrl: String? = null,
+    val trcFollowUpNotes: String = "",
+    val handledByOfficerName: String = "",
+    val handledByOfficerNip: String = ""
 ) {
     fun fullFormattedLocation(): String {
         val parts = mutableListOf<String>()
@@ -232,6 +236,7 @@ object CitizenIncomingReportsProvider {
                     casualtiesInjured = existingEntity.casualtiesInjured,
                     casualtiesMissing = existingEntity.casualtiesMissing,
                     photoUri = existingEntity.photoUri,
+                    proofPhotoUri = existingEntity.proofPhotoUri,
                     reporterName = existingEntity.reporterName,
                     reporterPhone = existingEntity.reporterPhone,
                     additionalNotes = existingEntity.additionalNotes,
@@ -301,6 +306,14 @@ object CitizenIncomingReportsProvider {
                     val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(report.status)
                     val isAlreadyResolved = com.example.model.CitizenReportStatusHelper.isResolved(normalizedStatus)
 
+                    val resolvedProofPhoto = report.proofPhotoUri?.takeIf { it.isNotBlank() }
+                    val resolvedTrcNotes = buildTrcFollowUpNotes(
+                        rawNotes = report.additionalNotes,
+                        officerName = report.handledByOfficerName,
+                        officerNip = report.handledByOfficerNip,
+                        hasProofPhoto = !resolvedProofPhoto.isNullOrBlank()
+                    )
+
                     IncomingCitizenReportItem(
                         id = report.id,
                         reporterName = report.reporterName.ifBlank { "Warga Simulasi Mukomuko" },
@@ -322,7 +335,11 @@ object CitizenIncomingReportsProvider {
                         status = "[LATIHAN] $normalizedStatus",
                         isGpsVerified = report.isGpsVerified,
                         isUnreadOrUnprocessed = !isAlreadyResolved,
-                        timestampMillis = report.effectiveUpdatedAt()
+                        timestampMillis = report.effectiveUpdatedAt(),
+                        proofPhotoUrl = resolvedProofPhoto,
+                        trcFollowUpNotes = resolvedTrcNotes,
+                        handledByOfficerName = report.handledByOfficerName,
+                        handledByOfficerNip = report.handledByOfficerNip
                     )
                 }
         }
@@ -341,10 +358,13 @@ object CitizenIncomingReportsProvider {
                     val remoteUpdatedAt = remote.effectiveUpdatedAt()
                     val remoteBringsPhoto = com.example.util.ImageUtils.isCloudPortablePhotoUri(remote.photoUri) &&
                         !com.example.util.ImageUtils.isCloudPortablePhotoUri(existing?.photoUri)
+                    val remoteBringsProofPhoto = com.example.util.ImageUtils.isCloudPortablePhotoUri(remote.proofPhotoUri) &&
+                        !com.example.util.ImageUtils.isCloudPortablePhotoUri(existing?.proofPhotoUri)
                     val shouldUpsert = existing == null ||
                         !existing.isSyncedToCloud ||
                         remoteUpdatedAt >= localUpdatedAt ||
-                        remoteBringsPhoto
+                        remoteBringsPhoto ||
+                        remoteBringsProofPhoto
                     if (shouldUpsert) {
                         database.weatherDao().insertCitizenDisasterReport(
                             CitizenDisasterReportEntity(
@@ -362,6 +382,7 @@ object CitizenIncomingReportsProvider {
                                 casualtiesInjured = remote.casualtiesInjured,
                                 casualtiesMissing = remote.casualtiesMissing,
                                 photoUri = com.example.util.ImageUtils.selectBestPhotoUri(remote.photoUri, existing?.photoUri),
+                                proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(remote.proofPhotoUri, existing?.proofPhotoUri),
                                 reporterName = remote.reporterName,
                                 reporterPhone = remote.reporterPhone,
                                 additionalNotes = remote.additionalNotes,
@@ -406,6 +427,15 @@ object CitizenIncomingReportsProvider {
             val isAlreadyProcessed = entity.id in processedIds ||
                 com.example.model.CitizenReportStatusHelper.isResolved(normalizedStatus)
 
+            val resolvedProofPhoto = entity.proofPhotoUri?.takeIf { it.isNotBlank() }
+                ?: com.example.util.ImageUtils.getInlineDataUriForReport("${entity.id}_TRC_PROOF")
+            val resolvedTrcNotes = buildTrcFollowUpNotes(
+                rawNotes = entity.additionalNotes,
+                officerName = entity.handledByOfficerName,
+                officerNip = entity.handledByOfficerNip,
+                hasProofPhoto = !resolvedProofPhoto.isNullOrBlank()
+            )
+
             combined[entity.id] = IncomingCitizenReportItem(
                 id = entity.id,
                 reporterName = entity.reporterName.ifBlank { "Warga Kab. Mukomuko" },
@@ -427,7 +457,11 @@ object CitizenIncomingReportsProvider {
                 status = if (entity.id in processedIds) "Sudah Dipakai ($normalizedStatus)" else normalizedStatus,
                 isGpsVerified = entity.isGpsVerified,
                 isUnreadOrUnprocessed = !isAlreadyProcessed,
-                timestampMillis = entity.effectiveUpdatedAt()
+                timestampMillis = entity.effectiveUpdatedAt(),
+                proofPhotoUrl = resolvedProofPhoto,
+                trcFollowUpNotes = resolvedTrcNotes,
+                handledByOfficerName = entity.handledByOfficerName,
+                handledByOfficerNip = entity.handledByOfficerNip
             )
         }
 
@@ -495,6 +529,51 @@ object CitizenIncomingReportsProvider {
         } else {
             Pair(raw.trim(), "08:30 WIB")
         }
+    }
+
+    private fun buildTrcFollowUpNotes(
+        rawNotes: String,
+        officerName: String,
+        officerNip: String,
+        hasProofPhoto: Boolean
+    ): String {
+        val cleanNotes = rawNotes.trim()
+        val officerHeader = buildString {
+            if (officerName.isNotBlank()) {
+                append("Petugas Penangan: ")
+                append(officerName.trim())
+                if (officerNip.isNotBlank() && officerNip.trim() != "-") {
+                    append(" (NIP. ")
+                    append(officerNip.trim())
+                    append(")")
+                }
+            }
+        }
+        val proofMarkerIndex = cleanNotes.indexOf("[Bukti Penanganan", ignoreCase = true)
+            .takeIf { it >= 0 }
+            ?: cleanNotes.indexOf("Tindak Lanjut TRC", ignoreCase = true).takeIf { it >= 0 }
+        if (proofMarkerIndex != null) {
+            val trcSegment = cleanNotes.substring(proofMarkerIndex).trim()
+            return if (officerHeader.isNotBlank() && !trcSegment.contains(officerName.trim(), ignoreCase = true)) {
+                "$officerHeader\n$trcSegment"
+            } else {
+                trcSegment
+            }
+        }
+        if (hasProofPhoto || officerHeader.isNotBlank()) {
+            return buildString {
+                if (officerHeader.isNotBlank()) {
+                    append(officerHeader)
+                    append("\n")
+                }
+                if (cleanNotes.isNotBlank()) {
+                    append(cleanNotes)
+                } else {
+                    append("Tim Reaksi Cepat (TRC) BPBD Kab. Mukomuko telah melakukan verifikasi dan penanganan langsung di lokasi kejadian.")
+                }
+            }.trim()
+        }
+        return ""
     }
 }
 
@@ -772,6 +851,36 @@ fun DariWargaHeaderCard(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                }
+                            }
+
+                            if (!attachedCitizenReport.proofPhotoUrl.isNullOrBlank()) {
+                                Surface(
+                                    color = Color(0xFFCCFBF1),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF5EEAD4)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showFullPhotoDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Verified,
+                                            contentDescription = null,
+                                            tint = Color(0xFF0F766E),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "Foto 2 (Bukti TRC / Proof of Work) & Catatan Lapangan otomatis terlampir di Tab 3 & PDF Hal. 2",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF115E59)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1222,6 +1331,35 @@ private fun CitizenReportListItemCard(
                         }
                     }
                 }
+
+                if (!item.proofPhotoUrl.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFF0F766E).copy(alpha = 0.90f),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF99F6E4),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "+ Bukti TRC (Proof of Work)",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
 
             // Informasi Nama Pelapor & Waktu Kejadian
@@ -1557,15 +1695,64 @@ fun CitizenReportFullPhotoDialog(
                     }
                 }
 
+                Text(
+                    text = "1. Foto Bukti Laporan Warga (GPS)",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
                 CitizenReportPhotoThumbnail(
                     photoUrl = report.photoUrl,
                     fallbackDrawableRes = report.fallbackDrawableRes,
                     contentDescription = "Foto penuh laporan warga",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
+                        .height(240.dp)
                         .clip(RoundedCornerShape(12.dp))
                 )
+
+                if (!report.proofPhotoUrl.isNullOrBlank()) {
+                    HorizontalDivider(color = Color(0xFFE2E8F0))
+                    Text(
+                        text = "2. Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F766E)
+                    )
+                    CitizenReportPhotoThumbnail(
+                        photoUrl = report.proofPhotoUrl,
+                        fallbackDrawableRes = report.fallbackDrawableRes,
+                        contentDescription = "Foto bukti tindak lanjut TRC",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.5.dp, Color(0xFF14B8A6), RoundedCornerShape(12.dp))
+                    )
+                    if (report.trcFollowUpNotes.isNotBlank()) {
+                        Surface(
+                            color = Color(0xFFF0FDFA),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "Catatan Tindak Lanjut Petugas di Lapangan:",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F766E)
+                                )
+                                Text(
+                                    text = report.trcFollowUpNotes,
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF134E4A),
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Text(
                     text = report.fullFormattedLocation(),

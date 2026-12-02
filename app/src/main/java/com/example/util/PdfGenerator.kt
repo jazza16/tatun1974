@@ -344,6 +344,7 @@ object PdfGenerator {
                 lokasiLabel = laporan.lokasiBencana.ifBlank { "Wilayah Kabupaten Mukomuko" }
             )
         val evidencePhotoBitmap = resolveCitizenReportPhotoForPdf(context, laporan)
+        val trcProofPhotoBitmap = resolveTrcProofPhotoForPdf(context, laporan)
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         val (monthlyData, pieSlices) = ReportExporter.buildDefaultMonthlyAnalyticsForAttachment(
             context = context,
@@ -357,6 +358,7 @@ object PdfGenerator {
             listLogistik = listLogistik,
             mapBitmap = mapBitmap,
             evidencePhotoBitmap = evidencePhotoBitmap,
+            trcProofPhotoBitmap = trcProofPhotoBitmap,
             monthlyData = monthlyData,
             pieSlices = pieSlices,
             selectedYear = currentYear,
@@ -456,6 +458,73 @@ object PdfGenerator {
                 if (decoded != null && !decoded.isRecycled && decoded.width > 1 && decoded.height > 1) {
                     return@withContext decoded
                 }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Mencari dan mendekode Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work) secara terpisah
+     * dari Foto Laporan Warga (Halaman 1), untuk ditampilkan pada kolom khusus Bagian V Halaman 2.
+     */
+    private suspend fun resolveTrcProofPhotoForPdf(
+        context: Context,
+        laporan: LaporanHarianEntity
+    ): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val candidates = LinkedHashSet<String>()
+
+            laporan.fotoBuktiTrcUri.trim().takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+            ImageUtils.lastSelectedTrcProofPhotoUri?.trim()?.takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+
+            val sumberLower = laporan.sumberInformasi.trim().lowercase()
+            val lokasiLower = laporan.lokasiBencana.trim().lowercase()
+            val jenisLower = laporan.jenisBencana.trim().lowercase()
+
+            if (com.example.training.SandboxTrainingManager.isSandboxModeActive()) {
+                val sandboxList = com.example.training.SandboxTrainingManager.sandboxReports.value
+                sandboxList.filter { r ->
+                    !r.proofPhotoUri.isNullOrBlank() && (
+                        (sumberLower.isNotBlank() && r.reporterName.isNotBlank() && sumberLower.contains(r.reporterName.lowercase())) ||
+                            (lokasiLower.isNotBlank() && r.village.isNotBlank() && lokasiLower.contains(r.village.lowercase())) ||
+                            (jenisLower.isNotBlank() && r.disasterType.equals(laporan.jenisBencana, ignoreCase = true))
+                        )
+                }.forEach { r ->
+                    r.proofPhotoUri?.trim()?.takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+                }
+            }
+
+            if (candidates.isEmpty()) {
+                val db = runCatching { com.example.data.local.AppDatabase.getInstance(context) }.getOrNull()
+                val allCitizenReports = runCatching {
+                    db?.weatherDao()?.getAllCitizenDisasterReportsSync().orEmpty()
+                }.getOrDefault(emptyList())
+
+                allCitizenReports.filter { r ->
+                    val reporterMatch = sumberLower.isNotBlank() && r.reporterName.isNotBlank() &&
+                        sumberLower.contains(r.reporterName.trim().lowercase())
+                    val phoneMatch = sumberLower.isNotBlank() && r.reporterPhone.isNotBlank() &&
+                        sumberLower.contains(r.reporterPhone.trim().lowercase())
+                    val villageMatch = lokasiLower.isNotBlank() && r.village.isNotBlank() &&
+                        lokasiLower.contains(r.village.trim().lowercase())
+                    val districtMatch = lokasiLower.isNotBlank() && r.district.isNotBlank() &&
+                        lokasiLower.contains(r.district.trim().lowercase())
+                    val typeMatch = jenisLower.isNotBlank() && r.disasterType.isNotBlank() &&
+                        (r.disasterType.equals(laporan.jenisBencana, ignoreCase = true) ||
+                            jenisLower.contains(r.disasterType.trim().lowercase()) ||
+                            r.disasterType.trim().lowercase().contains(jenisLower))
+                    reporterMatch || phoneMatch || villageMatch || (districtMatch && typeMatch)
+                }.forEach { r ->
+                    r.proofPhotoUri?.trim()?.takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+                    ImageUtils.getInlineDataUriForReport("${r.id}_TRC_PROOF")?.trim()?.takeIf { it.isNotBlank() }?.let { candidates.add(it) }
+                }
+            }
+
+            for (candidate in candidates) {
+                val bmp = loadPhotoBitmapFromAnySource(context, candidate)
+                if (bmp != null) return@withContext bmp
             }
             null
         } catch (_: Exception) {
@@ -633,6 +702,7 @@ object PdfGenerator {
         listLogistik: List<DistribusiLogistikEntity>,
         mapBitmap: Bitmap?,
         evidencePhotoBitmap: Bitmap? = null,
+        trcProofPhotoBitmap: Bitmap? = null,
         monthlyData: List<MonthlyDisasterSummary> = emptyList(),
         pieSlices: List<PieSliceData> = emptyList(),
         selectedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
@@ -645,6 +715,7 @@ object PdfGenerator {
             try {
                 var pageNum = 1
                 // ==================== HALAMAN 1 (DENGAN KOP SURAT) ====================
+                // Foto Capture Koordinat Satelit (kiri) & Foto Bukti GPS Laporan Warga (kanan) tetap utuh & tidak tergencet
                 val page1Info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
                 val page1 = pdfDocument.startPage(page1Info)
                 activePage = page1
@@ -652,13 +723,47 @@ object PdfGenerator {
                 pdfDocument.finishPage(page1)
                 activePage = null
 
-                // ==================== HALAMAN 2 (TANPA KOP SURAT) ====================
+                // ==================== HALAMAN 2 (TANPA KOP SURAT: LOGISTIK + PROOF OF WORK TRC + TTD) ====================
                 val page2Info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
                 val page2 = pdfDocument.startPage(page2Info)
                 activePage = page2
-                drawPage2(context, page2.canvas, listLogistik, settings)
+                val signatureDrawnOnPage2 = drawPage2(
+                    context = context,
+                    canvas = page2.canvas,
+                    laporan = laporan,
+                    listLogistik = listLogistik,
+                    trcProofPhotoBitmap = trcProofPhotoBitmap,
+                    settings = settings
+                )
                 pdfDocument.finishPage(page2)
                 activePage = null
+
+                // Jika tabel logistik sangat panjang sehingga blok tanda tangan tidak muat rapi di bawah Bagian V,
+                // buat halaman lanjutan khusus blok tanda tangan agar tidak pernah bertumpuk atau tergencet.
+                if (!signatureDrawnOnPage2) {
+                    val sigPageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
+                    val sigPage = pdfDocument.startPage(sigPageInfo)
+                    activePage = sigPage
+                    val sigTopY = ReportExporter.drawKopSuratResmi(
+                        context = context,
+                        canvas = sigPage.canvas,
+                        pageWidth = PAGE_WIDTH,
+                        margin = PAGE_MARGIN,
+                        pageNumber = 2,
+                        documentSettings = settings
+                    ) + 28f
+                    drawBlokTandaTanganPiramidaTerbalik(
+                        context = context,
+                        canvas = sigPage.canvas,
+                        pageWidth = PAGE_WIDTH,
+                        startY = sigTopY,
+                        margin = PAGE_MARGIN,
+                        settings = settings
+                    )
+                    drawPageFooter(sigPage.canvas, settings)
+                    pdfDocument.finishPage(sigPage)
+                    activePage = null
+                }
 
                 // ==================== HALAMAN 3 (LAMPIRAN STATISTIK BENCANA BULANAN) ====================
                 if (monthlyData.isNotEmpty()) {
@@ -1258,9 +1363,11 @@ object PdfGenerator {
     private fun drawPage2(
         context: Context,
         canvas: Canvas,
+        laporan: LaporanHarianEntity,
         listLogistik: List<DistribusiLogistikEntity>,
+        trcProofPhotoBitmap: Bitmap?,
         settings: DocumentSettings
-    ) {
+    ): Boolean {
         val margin = PAGE_MARGIN
         val contentWidth = PAGE_WIDTH - (margin * 2f)
 
@@ -1419,11 +1526,214 @@ object PdfGenerator {
             }
         }
 
+        // ==================== BAGIAN V: KOLOM KHUSUS PROOF OF WORK TRC & CATATAN LAPANGAN ====================
+        // Ditempatkan terpisah di Halaman 2 agar Foto Capture Koordinat Satelit & Foto GPS Warga di Halaman 1
+        // tidak tergencet atau mengecil, serta memberikan ruang proporsional bagi dokumentasi penanganan TRC.
+        y += 18f
+        PdfTextAutoShrinkHelper.drawPdfText(
+            canvas,
+            "V. Dokumentasi Bukti Tindak Lanjut Lapangan (Proof of Work TRC) & Catatan Petugas",
+            margin,
+            y,
+            sectionTitlePaint
+        )
+        y += 13f
+        PdfTextAutoShrinkHelper.drawPdfText(
+            canvas,
+            "Dokumentasi penanganan lapangan Tim Reaksi Cepat (TRC) BPBD Kab. Mukomuko beserta catatan tindak lanjut petugas:",
+            margin,
+            y,
+            subtitlePaint
+        )
+        y += 9f
+
+        val proofColW = contentWidth * 0.48f
+        val notesColW = contentWidth - proofColW
+        val proofHeaderH = 18f
+        val proofBodyH = 166f
+        val proofBoxTop = y
+        val proofBoxBottom = proofBoxTop + proofHeaderH + proofBodyH
+
+        // Header Kolom Kiri (Foto Proof of Work TRC)
+        val proofLeftHeaderBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(209, 250, 229)
+            style = Paint.Style.FILL
+        }
+        val proofLeftHeaderText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(6, 95, 70)
+            textSize = 7.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawRect(margin, proofBoxTop, margin + proofColW, proofBoxTop + proofHeaderH, proofLeftHeaderBg)
+        canvas.drawRect(margin, proofBoxTop, margin + proofColW, proofBoxTop + proofHeaderH, borderPaint)
+        PdfTextAutoShrinkHelper.drawPdfText(
+            canvas,
+            "FOTO BUKTI TINDAK LANJUT TRC (PROOF OF WORK)",
+            margin + proofColW / 2f,
+            proofBoxTop + 12f,
+            proofLeftHeaderText
+        )
+
+        // Header Kolom Kanan (Catatan Tindak Lanjut Petugas di Lapangan)
+        canvas.drawRect(margin + proofColW, proofBoxTop, margin + contentWidth, proofBoxTop + proofHeaderH, tableHeaderBgPaint)
+        canvas.drawRect(margin + proofColW, proofBoxTop, margin + contentWidth, proofBoxTop + proofHeaderH, borderPaint)
+        PdfTextAutoShrinkHelper.drawPdfText(
+            canvas,
+            "CATATAN TINDAK LANJUT PETUGAS DI LAPANGAN",
+            margin + proofColW + notesColW / 2f,
+            proofBoxTop + 12f,
+            tableHeaderTextPaint
+        )
+
+        // Kotak Isi Kiri: Foto Proof of Work (fit-center agar rasio foto & watermark GPS TRC tetap utuh)
+        val bodyTop = proofBoxTop + proofHeaderH
+        canvas.drawRect(margin, bodyTop, margin + proofColW, proofBoxBottom, borderPaint)
+        val photoPad = 6f
+        val photoCaptionH = 15f
+        val photoTargetRect = RectF(
+            margin + photoPad,
+            bodyTop + photoPad,
+            margin + proofColW - photoPad,
+            proofBoxBottom - photoCaptionH
+        )
+        if (trcProofPhotoBitmap != null) {
+            val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            drawBitmapFitCenter(canvas, trcProofPhotoBitmap, photoTargetRect, bitmapPaint)
+            canvas.drawRect(photoTargetRect, borderPaint)
+        } else {
+            val placeholderBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(248, 250, 252)
+                style = Paint.Style.FILL
+            }
+            val placeholderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(100, 116, 139)
+                textSize = 8.0f
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawRect(photoTargetRect, placeholderBg)
+            canvas.drawRect(photoTargetRect, borderPaint)
+            PdfTextAutoShrinkHelper.drawPdfText(
+                canvas,
+                "Belum ada foto Proof of Work TRC terlampir",
+                photoTargetRect.centerX(),
+                photoTargetRect.centerY() + 3f,
+                placeholderTextPaint
+            )
+        }
+        val proofCaptionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(51, 65, 85)
+            textSize = 7.2f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+            textAlign = Paint.Align.CENTER
+        }
+        PdfTextAutoShrinkHelper.drawPdfText(
+            canvas,
+            "Bukti Penanganan Lapangan TRC BPBD Kab. Mukomuko",
+            margin + proofColW / 2f,
+            proofBoxBottom - 4.5f,
+            proofCaptionPaint
+        )
+
+        // Kotak Isi Kanan: Catatan Tindak Lanjut Petugas di Lapangan + Metadata Verifikasi
+        val notesLeft = margin + proofColW
+        canvas.drawRect(notesLeft, bodyTop, margin + contentWidth, proofBoxBottom, borderPaint)
+
+        val metaFooterH = 28f
+        val notesTextAreaHeight = proofBodyH - metaFooterH - 12f
+        val rawFollowUpNotes = laporan.catatanTindakLanjutTrc.trim().ifBlank {
+            if (trcProofPhotoBitmap != null) {
+                "Tim Reaksi Cepat (TRC) BPBD Kab. Mukomuko telah melaksanakan tindak lanjut dan dokumentasi bukti penanganan langsung di lokasi kejadian."
+            } else {
+                "Belum ada catatan tindak lanjut khusus dari petugas di lapangan."
+            }
+        }
+        val normalizedFollowUpNotes = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rawFollowUpNotes)
+        val notesBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 8.4f
+            },
+            letterSpacingEm = 0.02f
+        )
+        val notesLayout = StaticLayout.Builder
+            .obtain(
+                normalizedFollowUpNotes,
+                0,
+                normalizedFollowUpNotes.length,
+                notesBodyPaint,
+                (notesColW - 14f).toInt().coerceAtLeast(60)
+            )
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(2.0f, 1.0f)
+            .setIncludePad(false)
+            .setMaxLines(10)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+
+        canvas.save()
+        canvas.clipRect(notesLeft + 6f, bodyTop + 6f, margin + contentWidth - 6f, bodyTop + 6f + notesTextAreaHeight)
+        canvas.translate(notesLeft + 7f, bodyTop + 7f)
+        notesLayout.draw(canvas)
+        canvas.restore()
+
+        // Strip Metadata Bawah di Kolom Catatan Tindak Lanjut
+        val metaTopY = proofBoxBottom - metaFooterH
+        val metaBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(248, 250, 252)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(notesLeft + 0.5f, metaTopY, margin + contentWidth - 0.5f, proofBoxBottom - 0.5f, metaBgPaint)
+        canvas.drawLine(notesLeft, metaTopY, margin + contentWidth, metaTopY, borderPaint)
+
+        val resolvedOp = DocumentSettingsRepository.resolveOfficerIdentity(
+            context = context,
+            rawName = laporan.operatorName,
+            settings = settings
+        )
+        val metaLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 41, 59)
+            textSize = 7.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val metaSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(71, 85, 105)
+            textSize = 7.2f
+        }
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Dicatat Operator: ${resolvedOp.formattedName} (${resolvedOp.nipLine})",
+            x = notesLeft + 7f,
+            y = metaTopY + 11f,
+            maxWidth = notesColW - 14f,
+            basePaint = metaLabelPaint,
+            initialFontSize = 7.4f,
+            minFontSize = 6.2f
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Titik Kejadian: ${laporan.koordinat.ifBlank { "-" }} • Status: Terdokumentasi",
+            x = notesLeft + 7f,
+            y = metaTopY + 22f,
+            maxWidth = notesColW - 14f,
+            basePaint = metaSubPaint,
+            initialFontSize = 7.2f,
+            minFontSize = 6.0f
+        )
+
+        y = proofBoxBottom
+
         // Blok Tanda Tangan Pejabat (Tata Naskah Dinas — Piramida Terbalik 3 Kolom, Data-Driven + Auto-Shrink)
-        val sigStartY = max(y + 36f, 230f)
-        drawBlokTandaTanganPiramidaTerbalik(context, canvas, PAGE_WIDTH, sigStartY, margin, settings)
+        // Tinggi blok tanda tangan ~184 pt; hanya digambar di Halaman 2 jika masih menyisakan ruang aman di atas footer.
+        val sigStartY = y + 26f
+        val estimatedSigBottomY = sigStartY + 184f
+        val canFitSignatureOnPage2 = estimatedSigBottomY <= PAGE_HEIGHT - 28f
+        if (canFitSignatureOnPage2) {
+            drawBlokTandaTanganPiramidaTerbalik(context, canvas, PAGE_WIDTH, sigStartY, margin, settings)
+        }
 
         drawPageFooter(canvas, settings)
+        return canFitSignatureOnPage2
     }
 
     /**

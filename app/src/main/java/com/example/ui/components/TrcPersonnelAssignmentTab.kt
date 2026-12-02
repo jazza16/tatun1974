@@ -57,12 +57,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import com.example.data.local.AppDatabase
+import com.example.data.local.CitizenDisasterReportEntity
 import com.example.data.repository.TrcAsnMember
 import com.example.data.repository.TrcAssignmentOrder
 import com.example.data.repository.TrcRapidAssessmentState
 import com.example.data.repository.TrcStandards
 import com.example.security.UserRole
 import com.example.util.TrcAssignmentPdfGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -120,12 +125,44 @@ fun TrcPersonnelAssignmentTab(
     }
 
     var selectedSptType by rememberSaveable { mutableStateOf(TrcStandards.SPT_TYPE_TRC) }
+    var citizenReports by remember { mutableStateOf<List<CitizenDisasterReportEntity>>(emptyList()) }
+    var selectedCitizenReportId by rememberSaveable { mutableStateOf("") }
 
-    fun defaultMissionForType(sptType: String): String = when (sptType) {
+    LaunchedEffect(context) {
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                AppDatabase.getInstance(context)
+                    .weatherDao()
+                    .getAllCitizenDisasterReportsSync()
+                    .sortedByDescending { it.effectiveUpdatedAt() }
+            }.getOrDefault(emptyList())
+        }
+        citizenReports = loaded
+        if (selectedCitizenReportId.isBlank() && loaded.isNotEmpty()) {
+            selectedCitizenReportId = loaded.first().id
+        }
+    }
+
+    val activeCitizenReport = remember(citizenReports, selectedCitizenReportId) {
+        citizenReports.firstOrNull { it.id == selectedCitizenReportId } ?: citizenReports.firstOrNull()
+    }
+
+    fun defaultMissionForType(
+        sptType: String,
+        citizenRep: CitizenDisasterReportEntity? = activeCitizenReport
+    ): String = when (sptType) {
         TrcStandards.SPT_TYPE_DALA ->
             "Melaksanakan Pengkajian Kerusakan, Kerugian, dan Kebutuhan Pasca Bencana (Pelaksanaan DALA / Jitupasna) meliputi pendataan kerusakan fisik, perhitungan kerugian ekonomi, dampak korban/pengungsi, dan kebutuhan pemulihan pada ${assessment.disasterType} di Kec. ${assessment.district}."
         TrcStandards.SPT_TYPE_TRC_AND_DALA ->
             "Melaksanakan Kaji Cepat TRC (Rapid Assessment) sekaligus Pengkajian Kerusakan & Kerugian Pasca Bencana (Pelaksanaan DALA), aktivasi Posko Lapangan, serta penanganan awal pada ${assessment.disasterType} di Kec. ${assessment.district}."
+        TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP -> {
+            if (citizenRep != null) {
+                val coordText = String.format(Locale.US, "%.4f, %.4f", citizenRep.latitude, citizenRep.longitude)
+                "Melaksanakan Tindak Lanjut Lapangan, Verifikasi Faktual, dan Penanganan Darurat atas Laporan Warga #${citizenRep.id.takeLast(7)} (Pelapor: ${citizenRep.reporterName.ifBlank { "Warga" }}) terkait kejadian ${citizenRep.disasterType} di Desa ${citizenRep.village}, Kec. ${citizenRep.district} (Koordinat GPS: $coordText), serta mengunggah Foto Bukti Tindak Lanjut (Proof of Work TRC)."
+            } else {
+                "Melaksanakan Tindak Lanjut Lapangan, Verifikasi Faktual, dan Penanganan Darurat atas Laporan Warga pada ${assessment.disasterType} di Kec. ${assessment.district}, serta mengunggah Foto Bukti Tindak Lanjut (Proof of Work TRC)."
+            }
+        }
         else ->
             "Melaksanakan Kaji Cepat (Rapid Assessment), Penilaian Dampak/DALA, Aktivasi Posko Lapangan, serta Penanganan Awal pada ${assessment.disasterType} di Kec. ${assessment.district}."
     }
@@ -330,6 +367,7 @@ fun TrcPersonnelAssignmentTab(
                                     val optionAccent = when (typeKey) {
                                         TrcStandards.SPT_TYPE_DALA -> TrcCyan
                                         TrcStandards.SPT_TYPE_TRC_AND_DALA -> TrcGreen
+                                        TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP -> TrcAmber
                                         else -> TrcOrange
                                     }
                                     val optionSubText = when (typeKey) {
@@ -337,6 +375,8 @@ fun TrcPersonnelAssignmentTab(
                                             "Waktu: Transisi Darurat ke Pemulihan • Data Final & Terverifikasi (By Name By Address) • Tim Lintas OPD/Ahli"
                                         TrcStandards.SPT_TYPE_TRC_AND_DALA ->
                                             "Penugasan Terpadu Kaji Cepat TRC Lapangan (1x24 Jam) sekaligus Persiapan Verifikasi DaLA"
+                                        TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP ->
+                                            "Tindak Lanjut & Verifikasi Faktual Laporan Warga ke Titik GPS • Dokumentasi Proof of Work TRC"
                                         else ->
                                             "Waktu: Segera 1x24 Jam Tanggap Darurat • Data Estimasi Awal & Dinamis • Pengamatan Visual/Drone TRC BPBD"
                                     }
@@ -351,11 +391,16 @@ fun TrcPersonnelAssignmentTab(
                                             .fillMaxWidth()
                                             .clickable {
                                                 selectedSptType = typeKey
+                                                val seqRef = if (typeKey == TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP) {
+                                                    activeCitizenReport?.id ?: assessment.incidentCode
+                                                } else {
+                                                    assessment.incidentCode
+                                                }
                                                 letterNumberInput = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
-                                                    sequenceTail = assessment.incidentCode,
+                                                    sequenceTail = seqRef,
                                                     assignmentType = typeKey
                                                 )
-                                                missionNoteInput = defaultMissionForType(typeKey)
+                                                missionNoteInput = defaultMissionForType(typeKey, activeCitizenReport)
                                             }
                                             .testTag("option_spt_type_$typeKey")
                                     ) {
@@ -389,10 +434,86 @@ fun TrcPersonnelAssignmentTab(
                                     }
                                 }
 
+                                // Jika memilih SPT Tindak Lanjut Laporan Warga, tampilkan pemilih Tiket Laporan Warga Masuk
+                                if (selectedSptType == TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFF0F172A),
+                                        border = BorderStroke(1.dp, TrcAmber.copy(alpha = 0.7f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("box_spt_citizen_report_picker")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "PILIH TIKET LAPORAN WARGA YANG DITINDAKLANJUTI (${citizenReports.size} TIKET):",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = TrcAmber
+                                            )
+                                            if (citizenReports.isEmpty()) {
+                                                Text(
+                                                    text = "Menggunakan lokasi & jenis bencana dari draf Kaji Cepat TRC saat ini (${assessment.disasterType} • Kec. ${assessment.district}).",
+                                                    fontSize = 10.5.sp,
+                                                    color = Color(0xFFCBD5E1)
+                                                )
+                                            } else {
+                                                citizenReports.take(6).forEach { rep ->
+                                                    val isRepSelected = activeCitizenReport?.id == rep.id
+                                                    Surface(
+                                                        shape = RoundedCornerShape(7.dp),
+                                                        color = if (isRepSelected) Color(0xFF451A03) else TrcCardBg,
+                                                        border = BorderStroke(
+                                                            width = if (isRepSelected) 1.4.dp else 0.8.dp,
+                                                            color = if (isRepSelected) TrcAmber else TrcBorder
+                                                        ),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                selectedCitizenReportId = rep.id
+                                                                letterNumberInput = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                                                                    sequenceTail = rep.id,
+                                                                    assignmentType = TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                                                                )
+                                                                missionNoteInput = defaultMissionForType(
+                                                                    TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                                                                    rep
+                                                                )
+                                                            }
+                                                            .testTag("chip_spt_citizen_ticket_${rep.id}")
+                                                    ) {
+                                                        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
+                                                            Text(
+                                                                text = "#${rep.id.takeLast(7)} • ${rep.disasterType} • Kec. ${rep.district}",
+                                                                fontSize = 11.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = if (isRepSelected) TrcAmber else Color.White,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                text = "Pelapor: ${rep.reporterName.ifBlank { "Warga" }} • Desa ${rep.village} • Status: ${rep.status}",
+                                                                fontSize = 10.sp,
+                                                                color = Color(0xFFCBD5E1),
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // Ringkasan Mandat 4 Aspek Pedoman BNPB Sesuai Pilihan SPT Aktif
                                 val activeMandateTitle = when (selectedSptType) {
                                     TrcStandards.SPT_TYPE_DALA -> "ACUAN KEBIJAKAN PENUGASAN: KAJI MENDALAM / DaLA (JITUPASNA)"
                                     TrcStandards.SPT_TYPE_TRC_AND_DALA -> "ACUAN KEBIJAKAN PENUGASAN: TERPADU TRC & PELAKSANAAN DaLA"
+                                    TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP -> "ACUAN KEBIJAKAN PENUGASAN: TINDAK LANJUT & VERIFIKASI LAPORAN WARGA"
                                     else -> "ACUAN KEBIJAKAN PENUGASAN: KAJI CEPAT TIM REAKSI CEPAT (TRC)"
                                 }
                                 Surface(
@@ -470,6 +591,7 @@ fun TrcPersonnelAssignmentTab(
                                     when (selectedSptType) {
                                         TrcStandards.SPT_TYPE_DALA -> "Instruksi / Fokus Tugas Pelaksanaan DALA"
                                         TrcStandards.SPT_TYPE_TRC_AND_DALA -> "Instruksi / Fokus Tugas Gabungan TRC & DALA"
+                                        TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP -> "Instruksi / Fokus Tindak Lanjut Laporan Warga"
                                         else -> "Instruksi / Fokus Tugas Komando TRC"
                                     }
                                 )
@@ -485,6 +607,8 @@ fun TrcPersonnelAssignmentTab(
                                 "GENERATE & CETAK SPT PELAKSANAAN DALA (${selectedMembers.size} ASN)"
                             TrcStandards.SPT_TYPE_TRC_AND_DALA ->
                                 "GENERATE & CETAK SPT TRC & DALA (${selectedMembers.size} ASN)"
+                            TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP ->
+                                "GENERATE & CETAK SPT TINDAK LANJUT LAPORAN WARGA (${selectedMembers.size} ASN)"
                             else ->
                                 "GENERATE & CETAK SPT KAJI CEPAT TRC (${selectedMembers.size} ASN)"
                         }
@@ -511,22 +635,32 @@ fun TrcPersonnelAssignmentTab(
                                     timeZone = TimeZone.getTimeZone("Asia/Jakarta")
                                 }.format(Date()) + " WIB"
 
+                                val isCitizenType = selectedSptType == TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                                val chosenCitizen = if (isCitizenType) activeCitizenReport else null
+                                val effectiveIncidentCode = chosenCitizen?.let { "WARGA-${it.id.takeLast(7)}" } ?: assessment.incidentCode
+                                val effectiveDisasterTitle = chosenCitizen?.disasterType?.ifBlank { assessment.disasterType } ?: assessment.disasterType
+                                val effectiveDistrict = chosenCitizen?.district?.ifBlank { assessment.district } ?: assessment.district
+                                val effectiveLocationDetail = chosenCitizen?.let {
+                                    val coord = String.format(Locale.US, "%.4f, %.4f", it.latitude, it.longitude)
+                                    "${it.incidentLocation.ifBlank { "Desa ${it.village}" }}, Desa ${it.village} (GPS: $coord)"
+                                } ?: assessment.villageLocation
+
                                 val order = TrcAssignmentOrder(
                                     orderId = "SPT-${System.currentTimeMillis().toString().takeLast(6)}",
                                     letterNumber = letterNumberInput.trim().ifBlank {
                                         TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
-                                            sequenceTail = assessment.incidentCode,
+                                            sequenceTail = effectiveIncidentCode,
                                             assignmentType = selectedSptType
                                         )
                                     },
-                                    incidentCode = assessment.incidentCode,
-                                    disasterTitle = assessment.disasterType,
-                                    locationDistrict = assessment.district,
-                                    locationDetail = assessment.villageLocation,
+                                    incidentCode = effectiveIncidentCode,
+                                    disasterTitle = effectiveDisasterTitle,
+                                    locationDistrict = effectiveDistrict,
+                                    locationDetail = effectiveLocationDetail,
                                     startDate = startDateInput.trim().ifBlank { todayFormatted },
                                     endDate = endDateInput.trim().ifBlank { todayFormatted },
                                     missionSummary = missionNoteInput.trim(),
-                                    alertLevel = assessment.alertLevel,
+                                    alertLevel = chosenCitizen?.status?.ifBlank { assessment.alertLevel } ?: assessment.alertLevel,
                                     assignedPersonnel = selectedMembers,
                                     kalaksaName = kalaksaName,
                                     kalaksaNip = kalaksaNip,

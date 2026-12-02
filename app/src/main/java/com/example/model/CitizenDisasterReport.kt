@@ -21,7 +21,8 @@ data class CitizenDisasterReport(
     val casualtiesDead: Int = 0, // Korban Meninggal Dunia
     val casualtiesInjured: Int = 0, // Korban Luka
     val casualtiesMissing: Int = 0, // Korban Hilang
-    val photoUri: String? = null, // URI atau Path Foto Bukti Kejadian
+    val photoUri: String? = null, // URI atau Path Foto Bukti Kejadian dari Warga
+    val proofPhotoUri: String? = null, // URI atau Path Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work)
     val reporterName: String = "Warga Mukomuko",
     val reporterPhone: String = "",
     val additionalNotes: String = "",

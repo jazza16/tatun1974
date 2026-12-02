@@ -36,6 +36,7 @@ data class CitizenDisasterReportEntity(
     val casualtiesInjured: Int,
     val casualtiesMissing: Int,
     val photoUri: String?,
+    val proofPhotoUri: String? = null,
     val reporterName: String,
     val reporterPhone: String,
     val additionalNotes: String,

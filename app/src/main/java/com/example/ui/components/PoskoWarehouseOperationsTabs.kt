@@ -363,20 +363,29 @@ fun WarehouseMovementAndSupplyChainTab(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.LocalShipping,
-                                contentDescription = null,
-                                tint = WmsAmber,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "TINDAK LANJUT REKOMENDASI TRC (OTORITAS GUDANG)",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = WmsAmber
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocalShipping,
+                                    contentDescription = null,
+                                    tint = WmsAmber,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "TINDAK LANJUT REKOMENDASI TRC (OTORITAS GUDANG)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = WmsAmber
+                                )
+                            }
                         }
                         Text(
                             text = "Daftar rekomendasi kebutuhan mendesak dari Kaji Cepat TRC. Hanya Petugas Logistik/Gudang yang memiliki otoritas mengeksekusi droping & menerbitkan Surat Jalan.",
@@ -384,6 +393,40 @@ fun WarehouseMovementAndSupplyChainTab(
                             color = Color(0xFFCBD5E1),
                             lineHeight = 15.sp
                         )
+
+                        // Tombol Cetak SPT Petugas & Surat Jalan Distribusi Gabungan (Seluruh Daftar Barang)
+                        Button(
+                            onClick = {
+                                val activeOfficer = com.example.data.local.OfficerAuthManager(context).getOfficerName()
+                                com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
+                                    context = context,
+                                    requests = trcFollowUpRequests,
+                                    officerName = activeOfficer,
+                                    launchShareIntent = true
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                            shape = RoundedCornerShape(9.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp)
+                                .testTag("btn_print_combined_waybill_spt_pdf")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalShipping,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Cetak SPT Petugas & Surat Jalan Distribusi (${trcFollowUpRequests.size} Barang)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
 
                         trcFollowUpRequests.forEach { req ->
                             val isPending = req.isPending
@@ -393,86 +436,122 @@ fun WarehouseMovementAndSupplyChainTab(
                                 border = BorderStroke(1.dp, if (isPending) WmsAmber else WmsGreen),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${req.itemName} • ${req.requestedQuantity} ${req.unit}",
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = "Tujuan: ${req.poskoName} (Kec. ${req.district})",
-                                            fontSize = 11.sp,
-                                            color = WmsCyan
-                                        )
-                                        if (req.notes.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = req.notes,
-                                                fontSize = 10.5.sp,
-                                                color = Color(0xFF94A3B8)
-                                            )
-                                        }
-                                        if (!isPending && req.fulfilledRefDocNo.isNotBlank()) {
-                                            Text(
-                                                text = "Terkirim • Surat Jalan: ${req.fulfilledRefDocNo}",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF86EFAC)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    if (isPending) {
-                                        Button(
-                                            onClick = {
-                                                val res = onFulfillTrcRequest(req.requestId)
-                                                res.onSuccess { mov ->
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Droping Gudang ${mov.referenceDocNo} ke ${req.poskoName} berhasil dieksekusi!",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }.onFailure { err ->
-                                                    Toast.makeText(
-                                                        context,
-                                                        err.message ?: "Gagal eksekusi droping",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = WmsOrange),
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                            modifier = Modifier.heightIn(min = 42.dp)
-                                        ) {
-                                            Text(
-                                                text = "Proses Droping",
-                                                fontSize = 10.5.sp,
+                                                text = "${req.itemName} • ${req.requestedQuantity} ${req.unit}",
+                                                fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color.White
                                             )
-                                        }
-                                    } else {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = Color(0xFF052E16),
-                                            border = BorderStroke(1.dp, WmsGreen)
-                                        ) {
                                             Text(
-                                                text = "SELESAI",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = Color(0xFF86EFAC),
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                text = "Tujuan: ${req.poskoName} (Kec. ${req.district})",
+                                                fontSize = 11.sp,
+                                                color = WmsCyan
                                             )
+                                            if (req.notes.isNotBlank()) {
+                                                Text(
+                                                    text = req.notes,
+                                                    fontSize = 10.5.sp,
+                                                    color = Color(0xFF94A3B8)
+                                                )
+                                            }
+                                            if (!isPending && req.fulfilledRefDocNo.isNotBlank()) {
+                                                Text(
+                                                    text = "Terkirim • Surat Jalan: ${req.fulfilledRefDocNo}",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF86EFAC)
+                                                )
+                                            }
                                         }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        if (isPending) {
+                                            Button(
+                                                onClick = {
+                                                    val res = onFulfillTrcRequest(req.requestId)
+                                                    res.onSuccess { mov ->
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Droping Gudang ${mov.referenceDocNo} ke ${req.poskoName} berhasil dieksekusi!",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }.onFailure { err ->
+                                                        Toast.makeText(
+                                                            context,
+                                                            err.message ?: "Gagal eksekusi droping",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(containerColor = WmsOrange),
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                modifier = Modifier.heightIn(min = 42.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Proses Droping",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        } else {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = Color(0xFF052E16),
+                                                border = BorderStroke(1.dp, WmsGreen)
+                                            ) {
+                                                Text(
+                                                    text = "SELESAI",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color(0xFF86EFAC),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Tombol Cetak SPT & Surat Jalan per Item / Posko Tujuan
+                                    OutlinedButton(
+                                        onClick = {
+                                            val activeOfficer = com.example.data.local.OfficerAuthManager(context).getOfficerName()
+                                            com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadLogisticsWaybillPdf(
+                                                context = context,
+                                                requests = listOf(req),
+                                                officerName = activeOfficer,
+                                                launchShareIntent = true
+                                            )
+                                        },
+                                        border = BorderStroke(1.dp, WmsCyan.copy(alpha = 0.7f)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 36.dp)
+                                            .testTag("btn_print_waybill_item_${req.requestId}")
+                                    ) {
+                                        Text(
+                                            text = if (isPending) {
+                                                "Cetak Draft SPT & Surat Jalan (${req.itemName})"
+                                            } else {
+                                                "Cetak SPT & Surat Jalan Droping (${req.fulfilledRefDocNo.ifBlank { req.itemName }})"
+                                            },
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = WmsCyan
+                                        )
                                     }
                                 }
                             }

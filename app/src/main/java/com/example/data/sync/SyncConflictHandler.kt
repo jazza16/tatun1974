@@ -68,6 +68,7 @@ class SyncConflictHandler(
         ) {
             return@withContext normalizedRemote.copy(
                 photoUri = com.example.util.ImageUtils.selectBestPhotoUri(normalizedRemote.photoUri, local.photoUri),
+                proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(normalizedRemote.proofPhotoUri, local.proofPhotoUri),
                 updatedAt = maxOf(localEffectiveTime, remoteEffectiveTime),
                 isSyncedToCloud = true
             )
@@ -77,6 +78,7 @@ class SyncConflictHandler(
         if (remoteEffectiveTime > localEffectiveTime) {
             val resolvedReport = normalizedRemote.copy(
                 photoUri = com.example.util.ImageUtils.selectBestPhotoUri(normalizedRemote.photoUri, local.photoUri),
+                proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(normalizedRemote.proofPhotoUri, local.proofPhotoUri),
                 handledByOfficerName = normalizedRemote.handledByOfficerName.ifBlank { local.handledByOfficerName },
                 handledByOfficerNip = normalizedRemote.handledByOfficerNip.ifBlank { local.handledByOfficerNip },
                 handledByOfficerRole = normalizedRemote.handledByOfficerRole.ifBlank { local.handledByOfficerRole },
@@ -115,6 +117,7 @@ class SyncConflictHandler(
                 casualtiesInjured = local.casualtiesInjured,
                 casualtiesMissing = local.casualtiesMissing,
                 photoUri = com.example.util.ImageUtils.selectBestPhotoUri(local.photoUri, normalizedRemote.photoUri),
+                proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(local.proofPhotoUri, normalizedRemote.proofPhotoUri),
                 reporterName = local.reporterName,
                 reporterPhone = local.reporterPhone,
                 additionalNotes = local.additionalNotes,
@@ -147,6 +150,7 @@ class SyncConflictHandler(
         val resolvedReport = normalizedRemote.copy(
             status = resolvedStatus,
             photoUri = com.example.util.ImageUtils.selectBestPhotoUri(normalizedRemote.photoUri, local.photoUri),
+            proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(normalizedRemote.proofPhotoUri, local.proofPhotoUri),
             additionalNotes = if (useRemoteNotes) normalizedRemote.additionalNotes else local.additionalNotes,
             handledByOfficerName = normalizedRemote.handledByOfficerName.ifBlank { local.handledByOfficerName },
             handledByOfficerNip = normalizedRemote.handledByOfficerNip.ifBlank { local.handledByOfficerNip },

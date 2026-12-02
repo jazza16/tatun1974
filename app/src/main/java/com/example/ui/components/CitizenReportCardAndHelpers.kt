@@ -396,6 +396,13 @@ internal fun CitizenReportItemCard(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "1. Foto Bukti Kejadian dari Warga (GPS):",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF1E293B),
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
             if (!report.photoUri.isNullOrBlank()) {
                 val cardContext = LocalContext.current
                 val resolvedPhotoModel = remember(report.photoUri) {
@@ -452,7 +459,7 @@ internal fun CitizenReportItemCard(
                             if (activeBitmap != null) {
                                 Image(
                                     bitmap = activeBitmap.asImageBitmap(),
-                                    contentDescription = "Foto Bukti Laporan Bencana",
+                                    contentDescription = "Foto Bukti Laporan Bencana dari Warga",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -462,7 +469,7 @@ internal fun CitizenReportItemCard(
                                         .data(resolvedPhotoModel)
                                         .crossfade(true)
                                         .build(),
-                                    contentDescription = "Foto Bukti Laporan Bencana",
+                                    contentDescription = "Foto Bukti Laporan Bencana dari Warga",
                                     onSuccess = { isPhotoLoadError = false },
                                     onError = {
                                         if (fallbackCardBitmap == null) {
@@ -487,7 +494,7 @@ internal fun CitizenReportItemCard(
                                         color = Color(0xFFFBBF24)
                                     )
                                     Text(
-                                        text = "🛡️ FOTO ASLI BPBD MUKOMUKO",
+                                        text = "🛡️ FOTO 1 • BUKTI LAPORAN WARGA (GPS)",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFF86EFAC)
@@ -511,7 +518,7 @@ internal fun CitizenReportItemCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ZoomIn,
-                                        contentDescription = "Perbesar Foto Layar Penuh",
+                                        contentDescription = "Perbesar Foto Warga Layar Penuh",
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -522,7 +529,7 @@ internal fun CitizenReportItemCard(
                 }
                 if (!isPhotoLoadError) {
                     Text(
-                        text = "🔍 Sentuh foto atau ikon kaca pembesar untuk mode layar penuh",
+                        text = "🔍 Sentuh foto warga atau ikon kaca pembesar untuk mode layar penuh",
                         fontSize = 11.sp,
                         color = Color(0xFF6B7280),
                         modifier = Modifier.padding(top = 3.dp)
@@ -557,6 +564,145 @@ internal fun CitizenReportItemCard(
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFF475569)
                         )
+                    }
+                }
+            }
+
+            if (!report.proofPhotoUri.isNullOrBlank()) {
+                val proofUri = report.proofPhotoUri
+                val proofCacheKey = "${report.id}_TRC_PROOF"
+                val cardContext = LocalContext.current
+                val resolvedProofModel = remember(proofUri) {
+                    decodeCitizenPhotoModel(proofUri)
+                }
+                val fallbackProofBitmap = rememberCitizenReportPhotoBitmap(proofUri, proofCacheKey)
+                var isProofLoadError by remember(proofUri) {
+                    mutableStateOf(resolvedProofModel == null && fallbackProofBitmap == null)
+                }
+                if (fallbackProofBitmap != null && isProofLoadError) {
+                    isProofLoadError = false
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "2. Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work):",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF065F46),
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+                    color = if (isProofLoadError && fallbackProofBitmap == null) Color(0xFFE5E7EB) else Color(0xFF0F172A),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                        .testTag("citizen_report_trc_proof_photo_thumbnail")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(enabled = !isProofLoadError || fallbackProofBitmap != null) { onViewPhoto(proofUri) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isProofLoadError && fallbackProofBitmap == null) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xFFE5E7EB))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BrokenImage,
+                                    contentDescription = "Foto bukti tindak lanjut tidak dapat dimuat",
+                                    tint = Color(0xFF6B7280),
+                                    modifier = Modifier.size(38.dp)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Foto bukti tindak lanjut tidak dapat dimuat",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF374151)
+                                )
+                            }
+                        } else {
+                            val activeProofBitmap = fallbackProofBitmap ?: (resolvedProofModel as? Bitmap)
+                            if (activeProofBitmap != null) {
+                                Image(
+                                    bitmap = activeProofBitmap.asImageBitmap(),
+                                    contentDescription = "Foto Bukti Tindak Lanjut Petugas TRC",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = coil.request.ImageRequest.Builder(cardContext)
+                                        .data(resolvedProofModel)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = "Foto Bukti Tindak Lanjut Petugas TRC",
+                                    onSuccess = { isProofLoadError = false },
+                                    onError = {
+                                        if (fallbackProofBitmap == null) {
+                                            isProofLoadError = true
+                                        }
+                                    },
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            Surface(
+                                color = Color(0xFF064E3B).copy(alpha = 0.88f),
+                                shape = RoundedCornerShape(topStart = 8.dp),
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text(
+                                        text = "✅ WORK OF PROOF • TIM TRC BPBD",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFFA7F3D0)
+                                    )
+                                    if (report.handledByOfficerName.isNotBlank()) {
+                                        Text(
+                                            text = "Petugas: ${report.handledByOfficerName}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { onViewPhoto(proofUri) },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(48.dp)
+                                    .testTag("btn_zoom_trc_proof_photo")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .background(Color.Black.copy(alpha = 0.68f), CircleShape)
+                                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ZoomIn,
+                                        contentDescription = "Perbesar Foto Bukti TRC Layar Penuh",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

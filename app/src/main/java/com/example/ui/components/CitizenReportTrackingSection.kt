@@ -940,22 +940,54 @@ fun CitizenReportStatusTrackerCard(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (!effectiveReport.photoUri.isNullOrBlank() && onViewPhoto != null) {
-                                OutlinedButton(
-                                    onClick = {
-                                        onViewPhoto(effectiveReport.photoUri, effectiveReport)
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.heightIn(min = 34.dp)
+                            if (onViewPhoto != null && (!effectiveReport.photoUri.isNullOrBlank() || !effectiveReport.proofPhotoUri.isNullOrBlank())) {
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ZoomIn,
-                                        contentDescription = "Lihat Foto Bukti",
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Foto Bukti", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    if (!effectiveReport.photoUri.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                onViewPhoto(effectiveReport.photoUri, effectiveReport)
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.heightIn(min = 32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ZoomIn,
+                                                contentDescription = "Lihat Foto Bukti Warga",
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("1. Foto Warga", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    if (!effectiveReport.proofPhotoUri.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                onViewPhoto(effectiveReport.proofPhotoUri, effectiveReport)
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, Color(0xFF059669)),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.heightIn(min = 32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ZoomIn,
+                                                contentDescription = "Lihat Foto Bukti Tindak Lanjut TRC",
+                                                tint = Color(0xFF059669),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "2. Bukti TRC",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF059669)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

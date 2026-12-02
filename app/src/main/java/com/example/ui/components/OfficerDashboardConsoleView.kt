@@ -5371,14 +5371,16 @@ fun OfficerDashboardConsoleView(
 
         val hasVerifiedProofInDialog = remember(
             activeRep.photoUri,
+            activeRep.proofPhotoUri,
             activeRep.additionalNotes,
             followUpNoteText,
             uploadedProofPhotoUrl
         ) {
             com.example.util.ImageUtils.hasVerifiedTrcProofPhoto(
-                photoUri = uploadedProofPhotoUrl ?: activeRep.photoUri,
+                photoUri = activeRep.photoUri,
                 additionalNotes = followUpNoteText.ifBlank { activeRep.additionalNotes },
-                sessionUploadedUri = uploadedProofPhotoUrl
+                sessionUploadedUri = uploadedProofPhotoUrl,
+                proofPhotoUri = activeRep.proofPhotoUri
             )
         }
 
@@ -5551,7 +5553,7 @@ fun OfficerDashboardConsoleView(
                             }
 
                             Text(
-                                text = "Wajib memotret kondisi penanganan lapangan dengan Watermark otomatis (Koordinat GPS, Waktu, dan Nama Petugas) lalu menekan 'Upload'. Tombol 'Selesai' hanya aktif setelah foto bukti ter-upload.",
+                                text = "Foto 1 (Bukti GPS dari Warga) tetap tersimpan utuh. Foto Bukti Penanganan TRC di bawah ini disimpan terpisah sebagai Foto ke-2 (Work of Proof) ber-Watermark GPS, Waktu & Nama Petugas.",
                                 fontSize = 10.sp,
                                 lineHeight = 13.5.sp,
                                 color = Color(0xFF334155)

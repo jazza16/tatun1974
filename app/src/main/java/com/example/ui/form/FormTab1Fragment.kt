@@ -722,13 +722,16 @@ class FormTab1Fragment : Fragment() {
             etUpayaDilakukan.setText("Tim Reaksi Cepat (TRC) Pusdalops BPBD Mukomuko melakukan verifikasi lapangan dan kaji cepat atas laporan warga.")
         }
 
-        // Sinkronisasi ke ViewModel (termasuk jumlah korban & bukti foto dokumentasi dari warga)
+        // Sinkronisasi ke ViewModel (termasuk jumlah korban, foto warga, & bukti tindak lanjut TRC)
         com.example.util.ImageUtils.lastSelectedCitizenReportPhotoUri = selectedItem.photoUrl
+        com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = selectedItem.proofPhotoUrl
         simpanDataKeViewModel()
         sharedViewModel.laporanSementara = sharedViewModel.laporanSementara.copy(
             korbanMeninggal = selectedItem.casualtiesDead,
             korbanLuka = selectedItem.casualtiesInjured,
-            fotoDokumentasiUri = selectedItem.photoUrl.orEmpty()
+            fotoDokumentasiUri = selectedItem.photoUrl.orEmpty(),
+            fotoBuktiTrcUri = selectedItem.proofPhotoUrl.orEmpty(),
+            catatanTindakLanjutTrc = selectedItem.trcFollowUpNotes
         )
 
         // 2. Tampilkan preview foto & ringkasan laporan warga yang dipakai di bawah tombol

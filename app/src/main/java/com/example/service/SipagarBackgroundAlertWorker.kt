@@ -246,6 +246,7 @@ object SipagarBackgroundAlertEngine {
             casualtiesInjured = casualtiesInjured,
             casualtiesMissing = casualtiesMissing,
             photoUri = photoUri,
+            proofPhotoUri = proofPhotoUri,
             reporterName = reporterName,
             reporterPhone = reporterPhone,
             additionalNotes = additionalNotes,

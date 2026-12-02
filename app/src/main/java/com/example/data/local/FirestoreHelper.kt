@@ -724,6 +724,12 @@ object FirestoreHelper {
         val handledByOfficerName = if (isPreResetDummyModification) "" else (doc.getString("handledByOfficerName") ?: "")
         val handledByOfficerNip = if (isPreResetDummyModification) "" else (doc.getString("handledByOfficerNip") ?: "")
         val handledByOfficerRole = if (isPreResetDummyModification) "" else (doc.getString("handledByOfficerRole") ?: "")
+        val proofPhotoUri = if (isPreResetDummyModification) {
+            null
+        } else {
+            doc.getString("proofPhotoUri")?.trim()?.takeIf { it.isNotBlank() }
+                ?: com.example.util.ImageUtils.getInlineDataUriForReport("${id}_TRC_PROOF")
+        }
         val effectiveUpdated = if (isPreResetDummyModification) timestamp else maxOf(rawUpdatedAt, timestamp)
 
         return CitizenDisasterReport(
@@ -741,6 +747,7 @@ object FirestoreHelper {
             casualtiesInjured = injured,
             casualtiesMissing = missing,
             photoUri = photoUri,
+            proofPhotoUri = proofPhotoUri,
             reporterName = reporterName,
             reporterPhone = reporterPhone,
             additionalNotes = notes,
@@ -854,6 +861,9 @@ object FirestoreHelper {
                 map["fotoLampiran"] = safePhoto
             }
         }
+        sanitizeCloudPhotoUri(report.proofPhotoUri)?.let { safeProofPhoto ->
+            map["proofPhotoUri"] = safeProofPhoto
+        }
         return map
     }
 
@@ -866,7 +876,13 @@ object FirestoreHelper {
 
     private fun recordAndBroadcastInMemoryReport(report: CitizenDisasterReport) {
         val safeId = sanitizeCitizenReportId(report.id)
-        val syncedCopy = report.copy(id = safeId, isSyncedToCloud = true)
+        val prev = inMemoryLatestReportsById[safeId]
+        val syncedCopy = report.copy(
+            id = safeId,
+            photoUri = com.example.util.ImageUtils.selectBestPhotoUri(report.photoUri, prev?.photoUri),
+            proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(report.proofPhotoUri, prev?.proofPhotoUri),
+            isSyncedToCloud = true
+        )
         inMemoryLatestReportsById[safeId] = syncedCopy
         realtimeDocumentStreamListeners[safeId]?.forEach { cb ->
             runCatching { cb(syncedCopy) }
@@ -1283,7 +1299,8 @@ object FirestoreHelper {
                     id = safeId,
                     status = normalizedStatus,
                     additionalNotes = notes ?: existingMem.additionalNotes,
-                    photoUri = sanitizedProofPhoto ?: existingMem.photoUri,
+                    photoUri = existingMem.photoUri,
+                    proofPhotoUri = sanitizedProofPhoto ?: existingMem.proofPhotoUri,
                     updatedAt = updatedAt,
                     handledByOfficerName = officerName.ifBlank { existingMem.handledByOfficerName },
                     handledByOfficerNip = officerNip.ifBlank { existingMem.handledByOfficerNip },
@@ -1307,11 +1324,7 @@ object FirestoreHelper {
             updateMap["additionalNotes"] = notes.trim().take(2000)
         }
         if (sanitizedProofPhoto != null) {
-            updateMap["photoUri"] = sanitizedProofPhoto
-            updateMap["fotoUrl"] = sanitizedProofPhoto
-            if (sanitizedProofPhoto.startsWith("https://", ignoreCase = true)) {
-                updateMap["fotoLampiran"] = sanitizedProofPhoto
-            }
+            updateMap["proofPhotoUri"] = sanitizedProofPhoto
         }
         if (officerName.isNotBlank()) {
             updateMap["handledByOfficerName"] = officerName.trim().take(150)
@@ -1350,7 +1363,8 @@ object FirestoreHelper {
                 id = safeId,
                 status = normalizedStatus,
                 additionalNotes = notes ?: fallbackReport.additionalNotes,
-                photoUri = sanitizedProofPhoto ?: fallbackReport.photoUri,
+                photoUri = fallbackReport.photoUri,
+                proofPhotoUri = sanitizedProofPhoto ?: fallbackReport.proofPhotoUri,
                 updatedAt = updatedAt,
                 handledByOfficerName = officerName.ifBlank { fallbackReport.handledByOfficerName },
                 handledByOfficerNip = officerNip.ifBlank { fallbackReport.handledByOfficerNip },
@@ -1389,11 +1403,7 @@ object FirestoreHelper {
                 updateMap["additionalNotes"] = notes.trim().take(2000)
             }
             if (sanitizedProofPhoto != null) {
-                updateMap["photoUri"] = sanitizedProofPhoto
-                updateMap["fotoUrl"] = sanitizedProofPhoto
-                if (sanitizedProofPhoto.startsWith("https://", ignoreCase = true)) {
-                    updateMap["fotoLampiran"] = sanitizedProofPhoto
-                }
+                updateMap["proofPhotoUri"] = sanitizedProofPhoto
             }
             if (officerName.isNotBlank()) updateMap["handledByOfficerName"] = officerName.trim().take(150)
             if (officerNip.isNotBlank()) updateMap["handledByOfficerNip"] = officerNip.trim().take(64)
@@ -1659,6 +1669,7 @@ object FirestoreHelper {
                             val injured = (map["casualtiesInjured"] as? Number)?.toInt() ?: 0
                             val missing = (map["casualtiesMissing"] as? Number)?.toInt() ?: 0
                             val photoUri = map["photoUri"] as? String
+                            val proofPhotoUri = map["proofPhotoUri"] as? String
                             val repName = map["reporterName"] as? String ?: "Warga"
                             val repPhone = map["reporterPhone"] as? String ?: ""
                             val notes = map["additionalNotes"] as? String ?: ""
@@ -1680,6 +1691,7 @@ object FirestoreHelper {
                                 casualtiesInjured = injured,
                                 casualtiesMissing = missing,
                                 photoUri = photoUri,
+                                proofPhotoUri = proofPhotoUri,
                                 reporterName = repName,
                                 reporterPhone = repPhone,
                                 additionalNotes = notes,

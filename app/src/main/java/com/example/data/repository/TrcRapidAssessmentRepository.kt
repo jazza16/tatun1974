@@ -51,11 +51,13 @@ object TrcStandards {
     const val SPT_TYPE_TRC = "SPT_TRC"
     const val SPT_TYPE_DALA = "SPT_DALA"
     const val SPT_TYPE_TRC_AND_DALA = "SPT_TRC_DALA"
+    const val SPT_TYPE_CITIZEN_FOLLOWUP = "SPT_WARGA"
 
     val SPT_TYPE_OPTIONS = listOf(
         SPT_TYPE_TRC to "SPT Kaji Cepat TRC (Perka BNPB 9/2008 — Estimasi Awal Tanggap Darurat)",
         SPT_TYPE_DALA to "SPT Pelaksanaan Kaji Mendalam / DaLA (Perka BNPB 15/2011 — Verifikasi Final Pemulihan)",
-        SPT_TYPE_TRC_AND_DALA to "SPT Gabungan Kaji Cepat TRC & Pelaksanaan DaLA (Transisi Darurat)"
+        SPT_TYPE_TRC_AND_DALA to "SPT Gabungan Kaji Cepat TRC & Pelaksanaan DaLA (Transisi Darurat)",
+        SPT_TYPE_CITIZEN_FOLLOWUP to "SPT Tindak Lanjut & Verifikasi Penanganan Laporan Warga (Respon Cepat TRC)"
     )
 
     val TRC_VS_DALA_COMPARISON_MATRIX = listOf(
@@ -88,6 +90,7 @@ object TrcStandards {
     fun sptTypeShortBadge(assignmentType: String): String = when (assignmentType) {
         SPT_TYPE_DALA -> "SPT PELAKSANAAN DALA"
         SPT_TYPE_TRC_AND_DALA -> "SPT TRC & DALA"
+        SPT_TYPE_CITIZEN_FOLLOWUP -> "SPT TINDAK LANJUT LAPORAN WARGA"
         else -> "SPT KAJI CEPAT TRC"
     }
 

@@ -87,6 +87,7 @@ service cloud.firestore {
           && (!('casualtiesInjured' in data) || (data.casualtiesInjured is int && data.casualtiesInjured >= 0 && data.casualtiesInjured <= 100000))
           && (!('casualtiesMissing' in data) || (data.casualtiesMissing is int && data.casualtiesMissing >= 0 && data.casualtiesMissing <= 100000))
           && (!('photoUri' in data) || isSafeMediaUri(data.photoUri))
+          && (!('proofPhotoUri' in data) || isSafeMediaUri(data.proofPhotoUri))
           && (!('fotoUrl' in data) || isSafeMediaUri(data.fotoUrl))
           && (!('fotoLampiran' in data) || isSafeMediaUri(data.fotoLampiran))
           && (!('reporterName' in data) || (data.reporterName is string && data.reporterName.size() <= 120))
@@ -384,7 +385,7 @@ service cloud.firestore {
                          'id', 'authorUid', 'disasterType', 'incidentTime', 'incidentLocation',
                          'district', 'village', 'latitude', 'longitude', 'gpsAccuracyMeters',
                          'isGpsVerified', 'casualtiesDead', 'casualtiesInjured', 'casualtiesMissing',
-                         'photoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'additionalNotes',
+                         'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'additionalNotes',
                          'timestamp', 'updatedAt', 'status',
                          'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                        ])
@@ -398,7 +399,7 @@ service cloud.firestore {
                       (
                         incoming().diff(existing()).affectedKeys().hasOnly([
                           'status', 'additionalNotes', 'updatedAt',
-                          'photoUri', 'fotoUrl', 'fotoLampiran',
+                          'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran',
                           'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                         ])
                         && incoming().status is string
@@ -406,6 +407,7 @@ service cloud.firestore {
                         && (!('additionalNotes' in incoming()) || (incoming().additionalNotes is string && incoming().additionalNotes.size() <= 2000))
                         && (!('updatedAt' in incoming()) || incoming().updatedAt is int)
                         && (!('photoUri' in incoming()) || isSafeMediaUri(incoming().photoUri))
+                        && (!('proofPhotoUri' in incoming()) || isSafeMediaUri(incoming().proofPhotoUri))
                         && (!('fotoUrl' in incoming()) || isSafeMediaUri(incoming().fotoUrl))
                         && (!('fotoLampiran' in incoming()) || isSafeMediaUri(incoming().fotoLampiran))
                         && (!('handledByOfficerName' in incoming()) || (incoming().handledByOfficerName is string && incoming().handledByOfficerName.size() <= 150))
@@ -420,7 +422,7 @@ service cloud.firestore {
                              'disasterType', 'incidentTime', 'incidentLocation', 'district', 'village',
                              'latitude', 'longitude', 'gpsAccuracyMeters', 'isGpsVerified',
                              'casualtiesDead', 'casualtiesInjured', 'casualtiesMissing',
-                             'photoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'additionalNotes',
+                             'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'additionalNotes',
                              'timestamp', 'updatedAt', 'status',
                              'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                            ])

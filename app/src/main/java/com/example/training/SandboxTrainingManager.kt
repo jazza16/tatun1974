@@ -385,11 +385,12 @@ object SandboxTrainingManager {
                 } else {
                     existing.additionalNotes
                 }
-                val mergedPhoto = proofPhotoUri?.trim()?.takeIf { it.isNotBlank() } ?: existing.photoUri
+                val mergedProofPhoto = proofPhotoUri?.trim()?.takeIf { it.isNotBlank() } ?: existing.proofPhotoUri
                 val modified = existing.copy(
                     status = canonicalStatus,
                     additionalNotes = mergedNotes,
-                    photoUri = mergedPhoto,
+                    photoUri = existing.photoUri,
+                    proofPhotoUri = mergedProofPhoto,
                     updatedAt = now,
                     handledByOfficerName = officerName.ifBlank { existing.handledByOfficerName.ifBlank { "Petugas Latihan" } },
                     handledByOfficerNip = officerNip.ifBlank { existing.handledByOfficerNip },

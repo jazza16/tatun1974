@@ -55,6 +55,9 @@ object ImageUtils {
     @Volatile
     var lastSelectedCitizenReportPhotoUri: String? = null
 
+    @Volatile
+    var lastSelectedTrcProofPhotoUri: String? = null
+
     fun rememberInlineDataUriForReport(reportId: String?, dataUri: String?) {
         val id = reportId?.trim()?.takeIf { it.isNotBlank() } ?: return
         val uri = dataUri?.trim()?.takeIf { it.startsWith("data:image", ignoreCase = true) } ?: return
@@ -877,9 +880,11 @@ object ImageUtils {
     fun hasVerifiedTrcProofPhoto(
         photoUri: String?,
         additionalNotes: String?,
-        sessionUploadedUri: String? = null
+        sessionUploadedUri: String? = null,
+        proofPhotoUri: String? = null
     ): Boolean {
         if (!sessionUploadedUri.isNullOrBlank()) return true
+        if (!proofPhotoUri.isNullOrBlank()) return true
         val hasPhoto = !photoUri.isNullOrBlank()
         val hasMarker = additionalNotes?.contains(TRC_PROOF_NOTE_MARKER, ignoreCase = true) == true
         return hasPhoto && hasMarker
@@ -924,15 +929,16 @@ object ImageUtils {
             officerNip = officerNip,
             locationLabel = locationLabel
         )
+        val proofCacheKey = "${reportId}_TRC_PROOF"
         val localFileUri = saveBitmapToPersistentReportFile(context, watermarked)
         val inlineUri = encodeBitmapToCloudDataUri(watermarked, MAX_CLOUD_PHOTO_DATA_URI_CHARS)
         if (!inlineUri.isNullOrBlank()) {
-            rememberInlineDataUriForReport(reportId, inlineUri)
+            rememberInlineDataUriForReport(proofCacheKey, inlineUri)
         }
 
         val resolution = resolveCloudPhotoForUpload(
             rawPhotoUri = localFileUri ?: inlineUri,
-            reportId = reportId,
+            reportId = proofCacheKey,
             context = context
         )
 

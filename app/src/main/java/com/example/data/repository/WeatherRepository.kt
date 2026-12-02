@@ -174,6 +174,7 @@ class WeatherRepository(
             casualtiesInjured = entity.casualtiesInjured,
             casualtiesMissing = entity.casualtiesMissing,
             photoUri = entity.photoUri,
+            proofPhotoUri = entity.proofPhotoUri,
             reporterName = entity.reporterName,
             reporterPhone = entity.reporterPhone,
             additionalNotes = entity.additionalNotes,
@@ -206,6 +207,7 @@ class WeatherRepository(
             casualtiesInjured = report.casualtiesInjured,
             casualtiesMissing = report.casualtiesMissing,
             photoUri = report.photoUri,
+            proofPhotoUri = report.proofPhotoUri,
             reporterName = report.reporterName,
             reporterPhone = report.reporterPhone,
             additionalNotes = report.additionalNotes,
@@ -831,6 +833,7 @@ class WeatherRepository(
             if (shouldAcceptRemoteCitizenReport(existing, remote)) {
                 val mergedReport = remote.copy(
                     photoUri = com.example.util.ImageUtils.selectBestPhotoUri(remote.photoUri, existing?.photoUri),
+                    proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(remote.proofPhotoUri, existing?.proofPhotoUri),
                     handledByOfficerName = remote.handledByOfficerName.ifBlank { existing?.handledByOfficerName.orEmpty() },
                     handledByOfficerNip = remote.handledByOfficerNip.ifBlank { existing?.handledByOfficerNip.orEmpty() },
                     handledByOfficerRole = remote.handledByOfficerRole.ifBlank { existing?.handledByOfficerRole.orEmpty() },
@@ -931,6 +934,7 @@ class WeatherRepository(
             if (shouldAcceptRemoteCitizenReport(existing, remote)) {
                 val mergedReport = remote.copy(
                     photoUri = com.example.util.ImageUtils.selectBestPhotoUri(remote.photoUri, existing?.photoUri),
+                    proofPhotoUri = com.example.util.ImageUtils.selectBestPhotoUri(remote.proofPhotoUri, existing?.proofPhotoUri),
                     handledByOfficerName = remote.handledByOfficerName.ifBlank { existing?.handledByOfficerName.orEmpty() },
                     handledByOfficerNip = remote.handledByOfficerNip.ifBlank { existing?.handledByOfficerNip.orEmpty() },
                     handledByOfficerRole = remote.handledByOfficerRole.ifBlank { existing?.handledByOfficerRole.orEmpty() },
