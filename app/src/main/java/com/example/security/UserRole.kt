@@ -300,6 +300,13 @@ enum class UserRole(
          * Operator, Koord. Administrasi, TRC, Logistik, Relawan, dan Warga tidak berhak menandatangani TTE.
          */
         fun canSignTte(role: String?): Boolean = canIssueEOfficeDisposition(role)
+
+        /**
+         * Hak membatalkan/menarik dokumen resmi bertanda tangan QR TTE (status `digital_signatures` -> `REVOKED`):
+         * HANYA untuk Manajer / Kalak / Sekretaris / Pengawas / Kepala Pusdalops.
+         * Operator, Koord. Administrasi, TRC, Logistik, Relawan, dan Warga dilarang membatalkan dokumen.
+         */
+        fun canRevokeDocument(role: String?): Boolean = canIssueEOfficeDisposition(role)
     }
 }
 

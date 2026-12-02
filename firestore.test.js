@@ -1188,8 +1188,8 @@ test("E-Office incoming_mails and outgoing_mails enforce schema, Disposisi RBAC,
   await assertFails(unauth.collection("outgoing_mails").doc("OUT_TEST_001").delete());
 });
 
-// 10. Tanda Tangan Elektronik (TTE) QR Code (`digital_signatures`): authenticated VALID create, public read, tampering & delete block, leadership revocation
-test("Digital signatures require auth for writes and allow public QR verification while blocking tampering and deletion", async () => {
+// 10. Tanda Tangan Elektronik (TTE) QR Code (`digital_signatures`): authenticated VALID create, public single-doc get (no login), blocked unauth list, tampering & delete block, Manager-only revocation
+test("Digital signatures require auth for writes, allow public single-doc QR verification without login, block unauth list, and restrict REVOKED to Managers", async () => {
   const unauth = testEnv.unauthenticatedContext().firestore();
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const createdTs = new Date(Date.now() - 5000);
@@ -1201,6 +1201,7 @@ test("Digital signatures require auth for writes and allow public QR verificatio
     jabatan: "Kepala Pelaksana BPBD Kabupaten Mukomuko",
     tanggal_ttd: "02 Des 2026, 13:00 WIB",
     status: "VALID",
+    tte_level: "TTE_INTERNAL_BPBD_MUKOMUKO",
     nip_pejabat: "197906072006041011",
     nomor_surat: "360/001/BPBD-MMK/XII/2026",
     jenis_dokumen: "Surat Keluar",
@@ -1239,41 +1240,78 @@ test("Digital signatures require auth for writes and allow public QR verificatio
     alice.collection("digital_signatures").doc(docId).set(validSignature)
   );
 
-  // Anyone scanning the QR code (public) can verify the signature document
+  // Anyone scanning the QR code (Polisi / BNPB / publik tanpa login) can verify the exact doc_id
   await assertSucceeds(
     unauth.collection("digital_signatures").doc(docId).get()
   );
+  // Bulk unauthenticated collection listing MUST fail to prevent scraping
+  await assertFails(
+    unauth.collection("digital_signatures").get()
+  );
+  // Authenticated officer can list digital_signatures
+  await assertSucceeds(
+    alice.collection("digital_signatures").get()
+  );
 
-  // Operator cannot revoke or alter signature metadata
+  // Operator CANNOT revoke or alter signature metadata
   await assertFails(
     alice.collection("digital_signatures").doc(docId).update({
       status: "REVOKED",
-      created_by_role: "Operator Pusdalops-PB",
+      revoked_by: "YUDHA SOFRIANTO (NIP. 199807202025061002)",
+      revoked_by_nip: "199807202025061002",
+      revoked_by_role: "Operator Pusdalops-PB",
+      revoked_reason: "Coba batalkan dari akun operator",
+      revoked_at: Date.now(),
+    })
+  );
+  // Revoking without valid reason (< 3 chars) or altering immutable fields MUST fail
+  await assertFails(
+    alice.collection("digital_signatures").doc(docId).update({
+      status: "REVOKED",
+      revoked_by: "HITATUN ARAZAK",
+      revoked_by_role: "Manajer Pusdalops-PB",
+      revoked_reason: "x",
+      revoked_at: Date.now(),
     })
   );
   await assertFails(
     alice.collection("digital_signatures").doc(docId).update({
       nama_pejabat: "Pejabat Palsu",
       status: "REVOKED",
-      created_by_role: "Manajer Pusdalops-PB",
+      revoked_by: "HITATUN ARAZAK",
+      revoked_by_role: "Manajer Pusdalops-PB",
+      revoked_reason: "Revisi nomor surat",
+      revoked_at: Date.now(),
     })
   );
 
-  // Authenticated Manajer / Kalak can revoke an existing VALID signature without altering signer identity
+  // Authenticated Manajer / Kalak CAN revoke an existing VALID signature while preserving immutable signer & creator fields
   await assertSucceeds(
     alice.collection("digital_signatures").doc(docId).update({
       status: "REVOKED",
-      created_by_role: "Manajer Pusdalops-PB",
+      revoked_by: "HITATUN ARAZAK (NIP. 197401282006041006)",
+      revoked_by_nip: "197401282006041006",
+      revoked_by_role: "Manajer Pusdalops-PB",
+      revoked_reason: "Surat ditarik karena ada revisi nomor dan lampiran.",
+      revoked_at: Date.now(),
     })
   );
+
+  // Public QR scan still succeeds after revocation so verifiers see RED "DOKUMEN TELAH DIBATALKAN"
+  const revokedSnap = await assertSucceeds(
+    unauth.collection("digital_signatures").doc(docId).get()
+  );
+  if (revokedSnap.data().status !== "REVOKED") {
+    throw new Error("Expected public get to return REVOKED status");
+  }
 
   // Nobody can delete a digital signature audit record
   await assertFails(alice.collection("digital_signatures").doc(docId).delete());
   await assertFails(unauth.collection("digital_signatures").doc(docId).delete());
 });
 
-// 11. TTE Approval Workflow (`signature_requests` & `outgoing_mails` tte_status transitions — authenticated-only)
-test("Signature requests enforce auth-only access, PENDING creation, signatory role gating, 2FA proof on APPROVED, reason on REJECTED, and no deletes", async () => {
+// 11. TTE Approval Workflow (`signature_requests` & `outgoing_mails` tte_status transitions — authenticated-only, including Manager-only REVOKED)
+test("Signature requests enforce auth-only access, PENDING creation, signatory role gating, 2FA proof on APPROVED, reason on REJECTED, Manager-only REVOKED, and no deletes", async () => {
   const unauth = testEnv.unauthenticatedContext().firestore();
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const createdTs = new Date(Date.now() - 5000);
@@ -1423,13 +1461,53 @@ test("Signature requests enforce auth-only access, PENDING creation, signatory r
     })
   );
 
-  // Re-mutating an already APPROVED request MUST fail
+  // Re-mutating an already APPROVED request to REJECTED MUST fail
   await assertFails(
     alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
       status: "REJECTED",
       rejection_reason: "Coba ubah setelah disetujui",
       rejected_at: Date.now(),
       timestamp: Date.now(),
+    })
+  );
+
+  // Operator CANNOT revoke an APPROVED signature_request or outgoing_mail
+  await assertFails(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
+      status: "REVOKED",
+      revoked_by: "YUDHA SOFRIANTO",
+      revoked_by_role: "Operator Pusdalops-PB",
+      revoked_reason: "Coba revoke oleh operator",
+      revoked_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+  await assertFails(
+    alice.collection("outgoing_mails").doc("OUT_DRAFT_001").update({
+      tte_status: "REVOKED",
+      tte_rejection_reason: "Coba revoke oleh operator",
+      updated_at: Date.now(),
+      updated_by_role: "Operator Pusdalops-PB",
+    })
+  );
+
+  // Manajer CAN revoke an APPROVED signature_request and sync outgoing_mail tte_status -> REVOKED
+  await assertSucceeds(
+    alice.collection("signature_requests").doc("TTE_REQ_TEST_001").update({
+      status: "REVOKED",
+      revoked_by: "HITATUN ARAZAK (NIP. 197401282006041006)",
+      revoked_by_role: "Manajer Pusdalops-PB",
+      revoked_reason: "Surat ditarik resmi oleh pimpinan karena revisi substansi.",
+      revoked_at: Date.now(),
+      timestamp: Date.now(),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("outgoing_mails").doc("OUT_DRAFT_001").update({
+      tte_status: "REVOKED",
+      tte_rejection_reason: "Surat ditarik resmi oleh pimpinan karena revisi substansi.",
+      updated_at: Date.now(),
+      updated_by_role: "Manajer Pusdalops-PB",
     })
   );
 
@@ -1461,5 +1539,6 @@ test("Signature requests enforce auth-only access, PENDING creation, signatory r
   await assertFails(alice.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
   await assertFails(unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
 });
+
 
 

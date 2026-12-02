@@ -501,6 +501,7 @@ fun WeatherAppScreen(
             viewModel.runAutomatedCleanup90Days()
             com.example.data.sync.IntegrityCheckWorker.performCheck(context, database)
             com.example.service.WeatherReportAggregator.schedulePeriodic(context)
+            com.example.service.TteSlaReminderWorker.schedulePeriodic(context)
             com.example.data.sync.DatabaseMaintenanceWorker.schedule(context)
             com.example.data.local.DatabaseIndexManager.ensureIndexes(database)
         } catch (e: Throwable) {
@@ -1565,7 +1566,8 @@ fun WeatherAppScreen(
             onOpenDisasterWallpaper = { viewModel.setDisasterWallpaperDialogOpen(true) },
             onOpenDisclaimer = { legalDocumentsModalTab = 0 },
             onOpenPrivacyPolicy = { legalDocumentsModalTab = 1 },
-            onOpenLegalLiteracy = { isLegalLiteracyDialogOpen = true }
+            onOpenLegalLiteracy = { isLegalLiteracyDialogOpen = true },
+            onOpenPublicVerifyTte = { verifyTteSignatureUri = "" }
         )
     }
 

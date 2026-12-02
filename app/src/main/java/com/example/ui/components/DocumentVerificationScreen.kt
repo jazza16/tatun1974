@@ -24,9 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
@@ -40,6 +43,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -62,11 +66,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.DigitalSignatureRepository
+import com.example.data.repository.TteApprovalRepository
 import com.example.model.DigitalSignatureRecord
 import com.example.model.SignatureVerificationResult
+import com.example.model.TteLegalClassification
+import com.example.security.UserRole
 import com.example.util.QrCodeGenerator
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -74,9 +83,14 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
 /**
- * Halaman Verifikasi Keaslian Dokumen (Tanda Tangan Elektronik / TTE berbasis QR Code).
- * Menangani tautan `https://sipagar-kita.web.app/verify/[doc_id]`, `sipagarkita://verify/[doc_id]`,
- * maupun verifikasi manual ID dokumen dari Firestore koleksi `digital_signatures`.
+ * Halaman Verifikasi Keaslian Dokumen Publik (TANPA LOGIN) untuk TTE Internal BPBD berbasis QR Code.
+ *
+ * - Dapat dibuka langsung oleh Kepolisian, BNPB, instansi mitra, maupun masyarakat tanpa akun aplikasi
+ *   melalui tautan `https://sipagar-kita.web.app/verify/[doc_id]`, `sipagarkita://verify/[doc_id]`,
+ *   pemindai QR kamera in-app, atau input manual ID Dokumen.
+ * - Membedakan secara eksplisit **TTE Internal BPBD Kabupaten Mukomuko** vs **TTE Tersertifikasi BSrE**.
+ * - Jika dokumen dibatalkan oleh Manajer (`status == REVOKED`), langsung menampilkan tanda silang merah
+ *   besar dengan judul **"DOKUMEN TELAH DIBATALKAN"**.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +101,11 @@ fun DocumentVerificationScreen(
     BackHandler { onClose() }
     val context = LocalContext.current
     val repo = remember(context) { DigitalSignatureRepository.getInstance(context) }
+    val tteRepo = remember(context) { TteApprovalRepository.getInstance(context) }
+    val officerAuth = remember(context) { OfficerAuthManager(context) }
+    val canRevokeAsManager = remember(context) {
+        officerAuth.isOfficerLoggedIn() && UserRole.canRevokeDocument(officerAuth.getOfficerRole())
+    }
     val scope = rememberCoroutineScope()
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
 
@@ -94,6 +113,8 @@ fun DocumentVerificationScreen(
         mutableStateOf(initialDocIdOrUrl?.trim().orEmpty())
     }
     var isLoading by remember { mutableStateOf(false) }
+    var isRevoking by remember { mutableStateOf(false) }
+    var revokeTargetRecord by remember { mutableStateOf<DigitalSignatureRecord?>(null) }
     var result by remember { mutableStateOf<SignatureVerificationResult?>(null) }
 
     fun runVerify(query: String) {
@@ -112,11 +133,12 @@ fun DocumentVerificationScreen(
     }
 
     val isVerifiedValid = result is SignatureVerificationResult.Valid
+    val isRevokedOrInvalid = result is SignatureVerificationResult.Revoked ||
+        result is SignatureVerificationResult.NotFound ||
+        result is SignatureVerificationResult.InvalidFormat
     val bgColor = when {
         isVerifiedValid -> Color(0xFF064E3B)
-        result is SignatureVerificationResult.NotFound ||
-            result is SignatureVerificationResult.Revoked ||
-            result is SignatureVerificationResult.InvalidFormat -> Color(0xFF450A0A)
+        isRevokedOrInvalid -> Color(0xFF450A0A)
         else -> Color(0xFF0F172A)
     }
 
@@ -136,7 +158,11 @@ fun DocumentVerificationScreen(
             TopAppBar(
                 windowInsets = WindowInsets(top = adaptiveInsets.topBarInset),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (isVerifiedValid) Color(0xFF065F46) else Color(0xFF0B1120),
+                    containerColor = when {
+                        isVerifiedValid -> Color(0xFF065F46)
+                        isRevokedOrInvalid -> Color(0xFF7F1D1D)
+                        else -> Color(0xFF0B1120)
+                    },
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
                 ),
@@ -161,9 +187,11 @@ fun DocumentVerificationScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Verifikasi TTE QR Dokumen",
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            text = "Verifikasi TTE Internal BPBD",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -179,9 +207,46 @@ fun DocumentVerificationScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Kotak Input Manual URL / doc_id
+            // Indikator Akses Publik Tanpa Login (Kepolisian, BNPB, Instansi Mitra, Masyarakat)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF0C4A6E).copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("banner_public_verify_no_login")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Public,
+                        contentDescription = "Akses Publik Tanpa Login",
+                        tint = Color(0xFF7DD3FC),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "AKSES PUBLIK • TANPA LOGIN",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFBAE6FD)
+                        )
+                        Text(
+                            text = "Kepolisian, BNPB, instansi mitra & masyarakat dapat langsung memindai QR Code tanpa akun aplikasi.",
+                            fontSize = 10.5.sp,
+                            color = Color(0xFFE0F2FE),
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
+            }
+
+            // Kotak Scan QR & Input Manual URL / doc_id
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B).copy(alpha = 0.85f)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B).copy(alpha = 0.88f)),
                 border = BorderStroke(1.dp, Color(0xFF334155)),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -191,7 +256,7 @@ fun DocumentVerificationScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Scan QR TTE / Cek Keaslian Dokumen Resmi BPBD",
+                        text = "Scan QR TTE / Cek Keaslian Dokumen BPBD Mukomuko",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFCBD5E1)
@@ -315,13 +380,14 @@ fun DocumentVerificationScreen(
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Masukkan ID Dokumen (UUID) atau buka tautan https://sipagar-kita.web.app/verify/[doc_id] dari QR Code PDF untuk memverifikasi Tanda Tangan Elektronik.",
+                                text = "Masukkan ID Dokumen (UUID) atau buka tautan https://sipagar-kita.web.app/verify/[doc_id] dari QR Code PDF untuk memverifikasi TTE Internal BPBD.",
                                 fontSize = 12.sp,
                                 color = Color(0xFF94A3B8),
                                 textAlign = TextAlign.Center
                             )
                         }
                     }
+                    TteLegalClassificationCard()
                 }
 
                 is SignatureVerificationResult.Valid -> {
@@ -329,16 +395,22 @@ fun DocumentVerificationScreen(
                         record = current.record,
                         verifiedByFirebaseServer = current.verifiedByFirebaseServer,
                         verifiedAtWib = current.verifiedAtWib,
-                        firestoreProjectId = current.firestoreProjectId
+                        firestoreProjectId = current.firestoreProjectId,
+                        canRevokeAsManager = canRevokeAsManager,
+                        isRevoking = isRevoking,
+                        onRevokeClick = { revokeTargetRecord = current.record }
                     )
+                    TteLegalClassificationCard()
                 }
 
                 is SignatureVerificationResult.Revoked -> {
-                    InvalidSignatureAlertCard(
-                        headline = "TANDA TANGAN DICABUT / TIDAK BERLAKU",
-                        detail = "Dokumen ${current.record.nomorSurat.ifBlank { current.record.docId }} berstatus ${current.record.status} dan tidak lagi sah.",
-                        isCritical = true
+                    RevokedSignatureRedPanel(
+                        record = current.record,
+                        verifiedByFirebaseServer = current.verifiedByFirebaseServer,
+                        verifiedAtWib = current.verifiedAtWib,
+                        firestoreProjectId = current.firestoreProjectId
                     )
+                    TteLegalClassificationCard()
                 }
 
                 is SignatureVerificationResult.NotFound -> {
@@ -369,6 +441,96 @@ fun DocumentVerificationScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+
+    // Dialog Pembatalan Dokumen (Revoke) khusus Manajer / Kalak / Sekretaris / Pengawas
+    revokeTargetRecord?.let { target ->
+        TteRevokeDocumentDialog(
+            documentTitle = target.nomorSurat.ifBlank { target.jenisDokumen.ifBlank { target.docId } },
+            docId = target.docId,
+            isSubmitting = isRevoking,
+            onDismiss = { if (!isRevoking) revokeTargetRecord = null },
+            onConfirmRevoke = { reason ->
+                isRevoking = true
+                scope.launch {
+                    val res = tteRepo.revokeApprovedDocument(
+                        docId = target.docId,
+                        reason = reason,
+                        actorName = officerAuth.getOfficerName(),
+                        actorNip = officerAuth.getOfficerBadgeId(),
+                        actorRole = officerAuth.getOfficerRole(),
+                        mailId = target.mailId
+                    )
+                    isRevoking = false
+                    res.onSuccess { revokedRecord ->
+                        revokeTargetRecord = null
+                        result = SignatureVerificationResult.Revoked(
+                            record = revokedRecord,
+                            verifiedByFirebaseServer = true,
+                            verifiedAtWib = DigitalSignatureRecord.formatSignatureDateWib()
+                        )
+                        Toast.makeText(
+                            context,
+                            "Dokumen telah DIBATALKAN (REVOKED). QR Code kini menampilkan tanda silang merah.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            context,
+                            err.localizedMessage ?: "Gagal membatalkan dokumen.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TteLegalClassificationCard() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B).copy(alpha = 0.92f)),
+        border = BorderStroke(1.dp, Color(0xFF475569)),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_tte_internal_vs_bsre_note")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Gavel,
+                    contentDescription = "Klasifikasi Hukum TTE",
+                    tint = Color(0xFFFBBF24),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Klasifikasi Hukum: TTE Internal vs TTE Tersertifikasi BSrE",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFFFDE68A)
+                )
+            }
+            Text(
+                text = "• ${TteLegalClassification.INTERNAL_BPBD_SCOPE}",
+                fontSize = 11.sp,
+                color = Color(0xFFE2E8F0),
+                lineHeight = 15.sp
+            )
+            Text(
+                text = "• ${TteLegalClassification.BSRE_DISTINCTION_NOTE}",
+                fontSize = 10.8.sp,
+                color = Color(0xFFCBD5E1),
+                lineHeight = 15.sp
+            )
+        }
+    }
 }
 
 @Composable
@@ -376,7 +538,10 @@ private fun ValidSignatureGreenPanel(
     record: DigitalSignatureRecord,
     verifiedByFirebaseServer: Boolean = true,
     verifiedAtWib: String = DigitalSignatureRecord.formatSignatureDateWib(),
-    firestoreProjectId: String = "jazzakallah"
+    firestoreProjectId: String = "jazzakallah",
+    canRevokeAsManager: Boolean = false,
+    isRevoking: Boolean = false,
+    onRevokeClick: () -> Unit = {}
 ) {
     val qrBitmap = remember(record.effectiveVerifyUrl) {
         runCatching { QrCodeGenerator.generateBitmap(record.effectiveVerifyUrl, sizePx = 280) }.getOrNull()
@@ -422,6 +587,21 @@ private fun ValidSignatureGreenPanel(
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF14532D),
+                border = BorderStroke(1.dp, Color(0xFF86EFAC))
+            ) {
+                Text(
+                    text = TteLegalClassification.INTERNAL_BPBD_BADGE,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF064E3B)
             ) {
                 Row(
@@ -459,6 +639,10 @@ private fun ValidSignatureGreenPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     VerifyFieldRow(
+                        "Jenis & Klasifikasi TTE",
+                        "${record.effectiveTteLevel} (Verifikasi internal & lintas instansi Kab. Mukomuko)"
+                    )
+                    VerifyFieldRow(
                         "Otoritas Verifikasi Sistem",
                         if (verifiedByFirebaseServer) {
                             "Firebase Cloud Firestore Live Server (Project: $firestoreProjectId)"
@@ -483,7 +667,7 @@ private fun ValidSignatureGreenPanel(
                         VerifyFieldRow("Perihal", record.perihal)
                     }
                     VerifyFieldRow("ID Dokumen (doc_id)", record.docId)
-                    VerifyFieldRow("Tautan Verifikasi", record.effectiveVerifyUrl)
+                    VerifyFieldRow("Tautan Verifikasi Publik", record.effectiveVerifyUrl)
                 }
             }
 
@@ -511,6 +695,167 @@ private fun ValidSignatureGreenPanel(
                             textAlign = TextAlign.Center
                         )
                     }
+                }
+            }
+
+            if (canRevokeAsManager) {
+                OutlinedButton(
+                    onClick = onRevokeClick,
+                    enabled = !isRevoking,
+                    border = BorderStroke(1.5.dp, Color(0xFFFECACA)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFF7F1D1D),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_verify_screen_revoke_document")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Block,
+                        contentDescription = "Batalkan Dokumen",
+                        tint = Color(0xFFFECACA),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Batalkan Dokumen (Revoke — Khusus Manajer)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Panel merah besar dengan tanda silang merah (X) saat dokumen telah dibatalkan (`status == REVOKED`).
+ */
+@Composable
+private fun RevokedSignatureRedPanel(
+    record: DigitalSignatureRecord,
+    verifiedByFirebaseServer: Boolean = true,
+    verifiedAtWib: String = DigitalSignatureRecord.formatSignatureDateWib(),
+    firestoreProjectId: String = "jazzakallah"
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFDC2626)),
+        border = BorderStroke(2.dp, Color(0xFFFCA5A5)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_signature_revoked")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Cancel,
+                    contentDescription = "Dokumen Telah Dibatalkan",
+                    tint = Color(0xFFDC2626),
+                    modifier = Modifier.size(82.dp)
+                )
+            }
+
+            Text(
+                text = "DOKUMEN TELAH DIBATALKAN",
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Black,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("txt_signature_revoked_headline")
+            )
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF7F1D1D),
+                border = BorderStroke(1.dp, Color(0xFFFCA5A5))
+            ) {
+                Text(
+                    text = if (verifiedByFirebaseServer) {
+                        "STATUS FIREBASE: REVOKED • DOKUMEN TIDAK BERLAKU"
+                    } else {
+                        "STATUS CACHE FIREBASE: REVOKED • TIDAK BERLAKU"
+                    },
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFFFEE2E2),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+
+            Text(
+                text = "Surat/dokumen ini telah resmi ditarik atau dibatalkan oleh Pimpinan BPBD Kabupaten Mukomuko dan tidak lagi sah digunakan.",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFFEF2F2),
+                textAlign = TextAlign.Center,
+                lineHeight = 16.sp
+            )
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    VerifyFieldRow("Status Dokumen di Firebase", "REVOKED (DIBATALKAN / DITARIK)")
+                    if (record.revokedReason.isNotBlank()) {
+                        VerifyFieldRow("Alasan Pembatalan", record.revokedReason)
+                    }
+                    if (record.revokedBy.isNotBlank()) {
+                        VerifyFieldRow(
+                            "Dibatalkan Oleh",
+                            buildString {
+                                append(record.revokedBy)
+                                if (record.revokedByRole.isNotBlank()) append(" • ${record.revokedByRole}")
+                            }
+                        )
+                    }
+                    if (record.revokedAtMillis > 0L) {
+                        VerifyFieldRow(
+                            "Waktu Pembatalan",
+                            DigitalSignatureRecord.formatSignatureDateWib(record.revokedAtMillis)
+                        )
+                    }
+                    if (record.nomorSurat.isNotBlank()) {
+                        VerifyFieldRow("Nomor Surat", record.nomorSurat)
+                    }
+                    if (record.jenisDokumen.isNotBlank()) {
+                        VerifyFieldRow("Jenis Dokumen", record.jenisDokumen)
+                    }
+                    if (record.perihal.isNotBlank()) {
+                        VerifyFieldRow("Perihal", record.perihal)
+                    }
+                    VerifyFieldRow("Pejabat Penandatangan Awal", record.namaPejabat)
+                    VerifyFieldRow("Jabatan", record.jabatan)
+                    VerifyFieldRow("ID Dokumen (doc_id)", record.docId)
+                    VerifyFieldRow(
+                        "Otoritas Verifikasi Sistem",
+                        if (verifiedByFirebaseServer) {
+                            "Firebase Cloud Firestore Live Server (Project: $firestoreProjectId) • $verifiedAtWib"
+                        } else {
+                            "Cache Tersinkron Firebase Firestore • $verifiedAtWib"
+                        }
+                    )
                 }
             }
         }

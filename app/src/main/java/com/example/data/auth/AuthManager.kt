@@ -192,11 +192,16 @@ class AuthManager(private val context: Context) {
 
     /**
      * Sign in to Firebase using Google via Jetpack Credential Manager (GetSignInWithGoogleOption).
+     * Uses a single credential option per request for responsive bottom sheet behavior on API 36.
      */
     suspend fun signInWithGoogle(activityContext: Context): Result<FirebaseUser> {
         return try {
             val credentialManager = androidx.credentials.CredentialManager.create(activityContext)
             val webClientId = activityContext.getString(com.example.R.string.default_web_client_id)
+            if (webClientId.isBlank()) {
+                android.util.Log.e("Auth", "default_web_client_id resource is blank; check google-services.json")
+                return Result.failure(IllegalStateException("Konfigurasi Web Client ID Firebase belum tersedia."))
+            }
             val googleIdOption = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(webClientId)
                 .build()
             val request = androidx.credentials.GetCredentialRequest.Builder()
@@ -207,8 +212,15 @@ class AuthManager(private val context: Context) {
                 request = request,
                 context = activityContext
             )
+            val credential = result.credential
+            if (credential !is androidx.credentials.CustomCredential ||
+                credential.type != com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+            ) {
+                android.util.Log.e("Auth", "Unexpected credential type returned: ${credential.type}")
+                return Result.failure(IllegalStateException("Tipe kredensial Google tidak valid."))
+            }
             val googleIdTokenCredential = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(
-                result.credential.data
+                credential.data
             )
             val firebaseCredential = com.google.firebase.auth.GoogleAuthProvider.getCredential(
                 googleIdTokenCredential.idToken,
@@ -221,11 +233,70 @@ class AuthManager(private val context: Context) {
             _currentUserEmail.value = user.email
             Result.success(user)
         } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
-            Result.failure(Exception("Masuk dengan Google dibatalkan pengguna.", e))
+            android.util.Log.w("Auth", "Google sign-in cancelled (or SHA-1/config rejected by Play Services)", e)
+            Result.failure(Exception("Login Google dibatalkan. Silakan pilih akun Google Petugas untuk melanjutkan.", e))
         } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+            android.util.Log.w("Auth", "No Google account available on device", e)
             Result.failure(Exception("Tidak ada akun Google yang tersedia di perangkat ini.", e))
         } catch (e: Exception) {
+            android.util.Log.e("Auth", "Google sign-in failed", e)
             Result.failure(Exception(e.localizedMessage ?: "Gagal autentikasi Google Firebase.", e))
+        }
+    }
+
+    /**
+     * Silent auto sign-in for previously authorized Google accounts via separate GetGoogleIdOption request.
+     */
+    suspend fun attemptAutoSignIn(activityContext: Context): Result<FirebaseUser> {
+        auth.currentUser?.let { existing ->
+            _currentUserEmail.value = existing.email
+            return Result.success(existing)
+        }
+        return try {
+            val webClientId = activityContext.getString(com.example.R.string.default_web_client_id)
+            if (webClientId.isBlank()) {
+                return Result.failure(IllegalStateException("Web Client ID kosong."))
+            }
+            val credentialManager = androidx.credentials.CredentialManager.create(activityContext)
+            val autoOption = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(true)
+                .setServerClientId(webClientId)
+                .setAutoSelectEnabled(true)
+                .build()
+            val request = androidx.credentials.GetCredentialRequest.Builder()
+                .addCredentialOption(autoOption)
+                .build()
+
+            val result = credentialManager.getCredential(
+                request = request,
+                context = activityContext
+            )
+            val credential = result.credential
+            if (credential !is androidx.credentials.CustomCredential ||
+                credential.type != com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+            ) {
+                return Result.failure(IllegalStateException("Tipe kredensial otomatis tidak valid."))
+            }
+            val googleIdTokenCredential = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(
+                credential.data
+            )
+            val firebaseCredential = com.google.firebase.auth.GoogleAuthProvider.getCredential(
+                googleIdTokenCredential.idToken,
+                null
+            )
+            val authResult = auth.signInWithCredential(firebaseCredential).await()
+            val user = authResult.user
+                ?: return Result.failure(IllegalStateException("Sesi Google tidak tersedia."))
+            _isAuthenticated.value = officerAuthManager.isOfficerLoggedIn()
+            _currentUserEmail.value = user.email
+            Result.success(user)
+        } catch (_: androidx.credentials.exceptions.NoCredentialException) {
+            Result.failure(Exception("Belum ada akun Google terotorisasi sebelumnya."))
+        } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+            Result.failure(Exception("Auto sign-in Google dibatalkan."))
+        } catch (e: Exception) {
+            android.util.Log.d("Auth", "Silent auto sign-in skipped: ${e.message}")
+            Result.failure(e)
         }
     }
 

@@ -1028,7 +1028,7 @@ service cloud.firestore {
           && (!('selesai_at' in data) || data.selesai_at is int)
           && (!('tte_doc_id' in data) || (data.tte_doc_id is string && data.tte_doc_id.size() <= 128))
           && (!('tte_verify_url' in data) || (data.tte_verify_url is string && data.tte_verify_url.size() <= 300))
-          && (!('tte_status' in data) || (data.tte_status is string && data.tte_status in ['NONE', 'PENDING', 'APPROVED', 'REJECTED']))
+          && (!('tte_status' in data) || (data.tte_status is string && data.tte_status in ['NONE', 'PENDING', 'APPROVED', 'REJECTED', 'REVOKED']))
           && (!('tte_request_id' in data) || (data.tte_request_id is string && data.tte_request_id.size() <= 128))
           && (!('tte_target_signatory' in data) || (data.tte_target_signatory is string && data.tte_target_signatory.size() <= 64))
           && (!('tte_target_signatory_name' in data) || (data.tte_target_signatory_name is string && data.tte_target_signatory_name.size() <= 150))
@@ -1133,6 +1133,7 @@ service cloud.firestore {
                          (
                            incoming().status == 'Selesai'
                            && isEOfficeOfficerRole(incoming().selesai_by_role)
+                           && (!('tte_status' in incoming()) || incoming().tte_status != 'REVOKED')
                          )
                          || (
                            incoming().status in ['Baru', 'Selesai']
@@ -1140,12 +1141,18 @@ service cloud.firestore {
                            && incoming().tte_status in ['PENDING', 'REJECTED', 'APPROVED']
                            && isEOfficeOfficerRole(incoming().updated_by_role)
                          )
+                         || (
+                           incoming().status in ['Baru', 'Selesai']
+                           && ('tte_status' in incoming())
+                           && incoming().tte_status == 'REVOKED'
+                           && isEOfficeDisposisiAuthorityRole(incoming().updated_by_role)
+                         )
                        );
       // Immutable official archive: Koord. Administrasi / Operator & callers cannot delete records
       allow delete: if false;
     }
 
-    // 17. Tanda Tangan Elektronik (TTE) berbasis QR Code (digital_signatures)
+    // 17. Tanda Tangan Elektronik (TTE) Internal BPBD berbasis QR Code (digital_signatures)
     function isValidDigitalSignature(data) {
       return data.doc_id is string && data.doc_id.size() >= 4 && data.doc_id.size() <= 128
           && data.nama_pejabat is string && data.nama_pejabat.size() >= 1 && data.nama_pejabat.size() <= 150
@@ -1159,13 +1166,21 @@ service cloud.firestore {
           && (!('perihal' in data) || (data.perihal is string && data.perihal.size() <= 500))
           && (!('mail_id' in data) || (data.mail_id is string && data.mail_id.size() <= 128))
           && (!('verify_url' in data) || (data.verify_url is string && data.verify_url.size() <= 300 && (data.verify_url == '' || data.verify_url.matches('^https://.*'))))
+          && (!('tte_level' in data) || (data.tte_level is string && data.tte_level.size() <= 120))
           && (!('created_by' in data) || (data.created_by is string && data.created_by.size() <= 150))
-          && (!('created_by_role' in data) || isEOfficeOfficerRole(data.created_by_role));
+          && (!('created_by_role' in data) || isEOfficeOfficerRole(data.created_by_role))
+          && (!('revoked_by' in data) || (data.revoked_by is string && data.revoked_by.size() <= 150))
+          && (!('revoked_by_nip' in data) || (data.revoked_by_nip is string && data.revoked_by_nip.size() <= 64))
+          && (!('revoked_by_role' in data) || (data.revoked_by_role is string && data.revoked_by_role.size() <= 80))
+          && (!('revoked_reason' in data) || (data.revoked_reason is string && data.revoked_reason.size() <= 500))
+          && (!('revoked_at' in data) || (data.revoked_at is int && data.revoked_at >= 0));
     }
 
     match /digital_signatures/{docId} {
-      // Public QR scanner / deep link verification read allowed; only signed-in officers may issue/revoke
-      allow read: if true;
+      // Public QR verification (tanpa login) untuk Kepolisian, BNPB, instansi mitra & masyarakat via exact doc_id;
+      // bulk list tetap dikunci hanya untuk petugas yang login agar arsip tidak bisa di-scrape publik.
+      allow get: if isValidId(docId);
+      allow list: if isSignedIn();
       allow create: if isSignedIn()
                     && isValidId(docId)
                     && incoming().doc_id == docId
@@ -1177,33 +1192,29 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'doc_id', 'nama_pejabat', 'jabatan', 'tanggal_ttd', 'status',
                          'nip_pejabat', 'nomor_surat', 'jenis_dokumen', 'perihal',
-                         'mail_id', 'verify_url', 'created_by', 'created_by_role', 'created_at'
+                         'mail_id', 'verify_url', 'tte_level', 'created_by', 'created_by_role', 'created_at'
                        ])
                     && isValidDigitalSignature(incoming());
-      // Only leadership (Manajer / Sekretaris / Kalak) can revoke a VALID signature; core identity fields are immutable
+      // Only leadership (Manajer / Sekretaris / Kalak / Pengawas) can revoke a VALID signature; core identity fields are strictly immutable
       allow update: if isSignedIn()
                     && isValidId(docId)
-                    && incoming().doc_id == docId
-                    && incoming().doc_id == existing().doc_id
-                    && incoming().created_at == existing().created_at
-                    && incoming().nama_pejabat == existing().nama_pejabat
-                    && incoming().jabatan == existing().jabatan
-                    && incoming().tanggal_ttd == existing().tanggal_ttd
                     && existing().status == 'VALID'
                     && incoming().status == 'REVOKED'
-                    && isEOfficeDisposisiAuthorityRole(incoming().created_by_role)
-                    && incoming().keys().hasOnly([
-                         'doc_id', 'nama_pejabat', 'jabatan', 'tanggal_ttd', 'status',
-                         'nip_pejabat', 'nomor_surat', 'jenis_dokumen', 'perihal',
-                         'mail_id', 'verify_url', 'created_by', 'created_by_role', 'created_at'
+                    && incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'revoked_by', 'revoked_by_nip', 'revoked_by_role', 'revoked_reason', 'revoked_at'
                        ])
-                    && isValidDigitalSignature(incoming());
+                    && ('revoked_by_role' in incoming()) && isEOfficeDisposisiAuthorityRole(incoming().revoked_by_role)
+                    && ('revoked_by' in incoming()) && incoming().revoked_by is string && incoming().revoked_by.size() >= 1 && incoming().revoked_by.size() <= 150
+                    && (!('revoked_by_nip' in incoming()) || (incoming().revoked_by_nip is string && incoming().revoked_by_nip.size() <= 64))
+                    && ('revoked_reason' in incoming()) && incoming().revoked_reason is string && incoming().revoked_reason.size() >= 3 && incoming().revoked_reason.size() <= 500
+                    && ('revoked_at' in incoming()) && incoming().revoked_at is int && incoming().revoked_at > 0;
       allow delete: if false;
     }
 
     // 18. Alur Persetujuan Tanda Tangan Elektronik (TTE) QR Code (signature_requests)
     // TTE tidak boleh otomatis menempel: Operator mengajukan PENDING ke target_signatory (Pejabat),
     // lalu Pejabat menandatangani (APPROVED + 2FA + signed_pdf_url) atau menolak (REJECTED + reason).
+    // Dokumen APPROVED dapat ditarik/dibatalkan (REVOKED) oleh Manajer/Pimpinan dengan alasan resmi.
     function isValidSignatureRequest(data) {
       return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
           && data.doc_id is string && data.doc_id.size() >= 4 && data.doc_id.size() <= 128
@@ -1211,7 +1222,7 @@ service cloud.firestore {
           && data.pdf_url is string && data.pdf_url.matches('^https://.*') && data.pdf_url.size() <= 4000
           && data.requested_by is string && data.requested_by.size() >= 1 && data.requested_by.size() <= 64
           && data.target_signatory is string && data.target_signatory.size() >= 1 && data.target_signatory.size() <= 64
-          && data.status is string && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+          && data.status is string && data.status in ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED']
           && data.timestamp is int
           && data.created_at is timestamp && data.created_at <= request.time
           && data.requested_by_role is string && isEOfficeOfficerRole(data.requested_by_role)
@@ -1230,7 +1241,11 @@ service cloud.firestore {
           && (!('rejection_reason' in data) || (data.rejection_reason is string && data.rejection_reason.size() <= 500))
           && (!('auth_factor' in data) || (data.auth_factor is string && data.auth_factor in ['', 'BIOMETRIC', 'PIN']))
           && (!('approved_at' in data) || data.approved_at is int)
-          && (!('rejected_at' in data) || data.rejected_at is int);
+          && (!('rejected_at' in data) || data.rejected_at is int)
+          && (!('revoked_by' in data) || (data.revoked_by is string && data.revoked_by.size() <= 150))
+          && (!('revoked_by_role' in data) || (data.revoked_by_role is string && data.revoked_by_role.size() <= 80))
+          && (!('revoked_reason' in data) || (data.revoked_reason is string && data.revoked_reason.size() <= 500))
+          && (!('revoked_at' in data) || (data.revoked_at is int && data.revoked_at >= 0));
     }
 
     match /signature_requests/{requestId} {
@@ -1255,41 +1270,47 @@ service cloud.firestore {
                          'approved_at', 'rejected_at', 'created_at'
                        ])
                     && isValidSignatureRequest(incoming());
+      // Per-transition affectedKeys().hasOnly() keeps all immutable metadata locked & expression count low
       allow update: if isSignedIn()
                     && isValidId(requestId)
-                    && incoming().id == requestId
-                    && incoming().id == existing().id
-                    && incoming().doc_id == existing().doc_id
-                    && incoming().pdf_url == existing().pdf_url
-                    && incoming().requested_by == existing().requested_by
-                    && incoming().target_signatory == existing().target_signatory
-                    && incoming().created_at == existing().created_at
-                    && existing().status == 'PENDING'
-                    && incoming().keys().hasOnly([
-                         'id', 'doc_id', 'doc_title', 'pdf_url', 'requested_by',
-                         'target_signatory', 'status', 'timestamp',
-                         'mail_id', 'mail_type', 'nomor_surat', 'perihal', 'pengirim_tujuan', 'tanggal',
-                         'requested_by_name', 'requested_by_role',
-                         'target_signatory_name', 'target_signatory_jabatan', 'target_signatory_role',
-                         'signed_pdf_url', 'verify_url', 'rejection_reason', 'auth_factor',
-                         'approved_at', 'rejected_at', 'created_at'
-                       ])
-                    && isValidSignatureRequest(incoming())
+                    && incoming().timestamp is int
                     && (
                          (
-                           incoming().status == 'APPROVED'
+                           existing().status == 'PENDING'
+                           && incoming().status == 'APPROVED'
+                           && incoming().diff(existing()).affectedKeys().hasOnly([
+                                'status', 'signed_pdf_url', 'verify_url', 'auth_factor', 'approved_at', 'timestamp'
+                              ])
                            && incoming().signed_pdf_url is string
                            && incoming().signed_pdf_url.matches('^https://.*')
+                           && incoming().signed_pdf_url.size() <= 4000
+                           && (!('verify_url' in incoming()) || (incoming().verify_url is string && incoming().verify_url.size() <= 300))
                            && incoming().auth_factor in ['BIOMETRIC', 'PIN']
                            && incoming().approved_at is int
                            && incoming().approved_at > 0
                          )
                          || (
-                           incoming().status == 'REJECTED'
+                           existing().status == 'PENDING'
+                           && incoming().status == 'REJECTED'
+                           && incoming().diff(existing()).affectedKeys().hasOnly([
+                                'status', 'rejection_reason', 'rejected_at', 'timestamp'
+                              ])
                            && incoming().rejection_reason is string
                            && incoming().rejection_reason.size() >= 3
+                           && incoming().rejection_reason.size() <= 500
                            && incoming().rejected_at is int
                            && incoming().rejected_at > 0
+                         )
+                         || (
+                           existing().status == 'APPROVED'
+                           && incoming().status == 'REVOKED'
+                           && incoming().diff(existing()).affectedKeys().hasOnly([
+                                'status', 'revoked_by', 'revoked_by_role', 'revoked_reason', 'revoked_at', 'timestamp'
+                              ])
+                           && ('revoked_by_role' in incoming()) && isEOfficeDisposisiAuthorityRole(incoming().revoked_by_role)
+                           && ('revoked_by' in incoming()) && incoming().revoked_by is string && incoming().revoked_by.size() >= 1 && incoming().revoked_by.size() <= 150
+                           && ('revoked_reason' in incoming()) && incoming().revoked_reason is string && incoming().revoked_reason.size() >= 3 && incoming().revoked_reason.size() <= 500
+                           && ('revoked_at' in incoming()) && incoming().revoked_at is int && incoming().revoked_at > 0
                          )
                        );
       allow delete: if false;

@@ -383,6 +383,46 @@ class EOfficeViewModel(
             _isSubmitting.value = false
         }
     }
+
+    fun revokeOutgoingDocument(
+        mail: EOfficeMailRecord,
+        reason: String,
+        actorName: String,
+        actorNip: String,
+        actorRole: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (_isSubmitting.value) return
+        val docId = mail.tteDocId.trim()
+        if (docId.isBlank()) {
+            _isFeedbackError.value = true
+            _feedbackMessage.value = "Dokumen ini belum memiliki ID TTE QR untuk dibatalkan."
+            return
+        }
+        _isSubmitting.value = true
+        viewModelScope.launch {
+            val res = tteRepository.revokeApprovedDocument(
+                docId = docId,
+                reason = reason,
+                actorName = actorName,
+                actorNip = actorNip,
+                actorRole = actorRole,
+                requestId = mail.tteRequestId,
+                mailId = mail.id,
+                mailType = mail.mailType.name
+            )
+            res.onSuccess {
+                _isFeedbackError.value = false
+                _feedbackMessage.value =
+                    "Dokumen ${mail.nomorSurat} telah DIBATALKAN (REVOKED). QR Code kini menampilkan status tidak berlaku."
+                onSuccess()
+            }.onFailure { err ->
+                _isFeedbackError.value = true
+                _feedbackMessage.value = err.localizedMessage ?: "Gagal membatalkan dokumen TTE."
+            }
+            _isSubmitting.value = false
+        }
+    }
 }
 
 class EOfficeViewModelFactory(private val context: Context) : ViewModelProvider.Factory {

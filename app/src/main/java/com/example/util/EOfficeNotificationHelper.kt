@@ -255,4 +255,108 @@ object EOfficeNotificationHelper {
         } catch (_: SecurityException) {
         }
     }
+
+    private const val KEY_NOTIFIED_TTE_SLA_REMINDER_KEYS = "notified_tte_sla_reminder_keys"
+
+    private fun todayDateTag(nowMillis: Long = System.currentTimeMillis()): String {
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        return sdf.format(java.util.Date(nowMillis))
+    }
+
+    fun wasTteSlaReminderSentToday(
+        context: Context,
+        signatoryNip: String,
+        requestId: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existing = prefs.getStringSet(KEY_NOTIFIED_TTE_SLA_REMINDER_KEYS, emptySet()) ?: emptySet()
+        val key = "${signatoryNip.trim().lowercase()}|${requestId.trim()}|${todayDateTag(nowMillis)}"
+        return existing.contains(key)
+    }
+
+    fun markTteSlaReminderSentToday(
+        context: Context,
+        signatoryNip: String,
+        requestId: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existing = prefs.getStringSet(KEY_NOTIFIED_TTE_SLA_REMINDER_KEYS, emptySet())?.toMutableSet()
+            ?: mutableSetOf()
+        val key = "${signatoryNip.trim().lowercase()}|${requestId.trim()}|${todayDateTag(nowMillis)}"
+        existing.add(key)
+        val trimmed = if (existing.size > 200) existing.toList().takeLast(200).toSet() else existing
+        prefs.edit().putStringSet(KEY_NOTIFIED_TTE_SLA_REMINDER_KEYS, trimmed).apply()
+    }
+
+    /**
+     * Mengirim pengingat (reminder) otomatis kepada ASN/Pejabat penandatangan jika terdapat dokumen
+     * yang belum ditandatangani (PENDING) melebihi batas SLA 24 jam.
+     */
+    fun sendTteSlaOverdueReminderNotification(
+        context: Context,
+        overdueRequests: List<com.example.model.SignatureRequestRecord>,
+        signatoryNip: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (overdueRequests.isEmpty() || signatoryNip.isBlank()) return false
+        val unreminded = overdueRequests.filter { req ->
+            !wasTteSlaReminderSentToday(context, signatoryNip, req.id, nowMillis)
+        }
+        if (unreminded.isEmpty()) return false
+
+        unreminded.forEach { req ->
+            markTteSlaReminderSentToday(context, signatoryNip, req.id, nowMillis)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        initNotificationChannel(context)
+
+        val oldest = unreminded.minByOrNull { it.submittedAtMillis } ?: unreminded.first()
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("EXTRA_NAVIGATE_TAB", 4)
+            putExtra("EXTRA_OPEN_TTE_INBOX", true)
+        }
+        val notifId = 9750 + ((signatoryNip.hashCode() and 0x7FFF) % 50)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notifId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val count = overdueRequests.size
+        val headline = "Pengingat SLA (> 24 Jam): $count dokumen belum di-TTE."
+        val detail = buildString {
+            appendLine(headline)
+            appendLine("Dokumen terlama: ${oldest.docTitle}")
+            appendLine("Status waktu: ${oldest.formatRelativeSubmittedTime(nowMillis)} (${oldest.formatSlaStatusLabel(nowMillis)})")
+            append("Buka Kotak Masuk TTE & selesaikan verifikasi Biometrik/PIN untuk menandatangani.")
+        }
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Pengingat TTE Melewati Batas 24 Jam")
+            .setContentText(headline)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
 }
+

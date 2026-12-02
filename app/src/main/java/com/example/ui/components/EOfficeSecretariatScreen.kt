@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -160,6 +161,7 @@ fun EOfficeSecretariatScreen(
     val canIssueDisposition = remember(officerRole) { UserRole.canIssueEOfficeDisposition(officerRole) }
     val canCompleteMail = remember(officerRole) { UserRole.canCompleteEOfficeMail(officerRole) }
     val canCreateMail = remember(officerRole) { UserRole.canCreateEOfficeMail(officerRole) }
+    val canRevokeDocument = remember(officerRole) { UserRole.canRevokeDocument(officerRole) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     var searchQuery by remember { mutableStateOf("") }
@@ -173,6 +175,7 @@ fun EOfficeSecretariatScreen(
     var dispositionTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
     var completeTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
     var tteRequestTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
+    var revokeTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
     var showTteInboxDialog by remember { mutableStateOf(false) }
     var verifySignatureQuery by remember { mutableStateOf<String?>(null) }
 
@@ -180,6 +183,16 @@ fun EOfficeSecretariatScreen(
         feedbackMessage?.let { msg ->
             Toast.makeText(context, msg, if (isFeedbackError) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
             viewModel.clearFeedback()
+        }
+    }
+
+    LaunchedEffect(requiresFirebaseAuth) {
+        if (requiresFirebaseAuth) {
+            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@LaunchedEffect
+            val autoRes = AuthManager.getInstance(context).attemptAutoSignIn(activity)
+            if (autoRes.isSuccess) {
+                viewModel.onFirebaseAuthConnected()
+            }
         }
     }
 
@@ -718,6 +731,7 @@ fun EOfficeSecretariatScreen(
             canIssueDisposition = canIssueDisposition,
             canCompleteMail = canCompleteMail,
             canRequestTte = canCreateMail,
+            canRevokeDocument = canRevokeDocument,
             latestTteRequest = latestTteRequest,
             onOpenAttachment = { openAttachmentUrl(freshMail) },
             onRequestTte = {
@@ -727,6 +741,10 @@ fun EOfficeSecretariatScreen(
             onVerifyTte = { verifyUrlOrId ->
                 selectedMailDetail = null
                 verifySignatureQuery = verifyUrlOrId
+            },
+            onRevokeDocument = {
+                selectedMailDetail = null
+                revokeTargetMail = freshMail
             },
             onDownloadOutgoingPdf = { targetMail ->
                 SuratKeluarPdfGenerator.generateAndDownloadPdf(
@@ -750,6 +768,26 @@ fun EOfficeSecretariatScreen(
                 completeTargetMail = freshMail
             },
             onDismiss = { selectedMailDetail = null }
+        )
+    }
+
+    // DIALOG PEMBATALAN DOKUMEN (REVOKE — KHUSUS MANAJER)
+    revokeTargetMail?.let { targetMail ->
+        TteRevokeDocumentDialog(
+            documentTitle = "${targetMail.nomorSurat} • ${targetMail.perihal}",
+            docId = targetMail.tteDocId,
+            isSubmitting = isSubmitting,
+            onDismiss = { if (!isSubmitting) revokeTargetMail = null },
+            onConfirmRevoke = { reason ->
+                viewModel.revokeOutgoingDocument(
+                    mail = targetMail,
+                    reason = reason,
+                    actorName = officerName,
+                    actorNip = officerNip,
+                    actorRole = officerRole,
+                    onSuccess = { revokeTargetMail = null }
+                )
+            }
         )
     }
 
@@ -1432,7 +1470,8 @@ internal fun EOfficeTabLabelWithPill(
 @Composable
 internal fun EOfficeConfidentialAuthBanner(
     isLoading: Boolean,
-    onConnectGoogleClick: () -> Unit
+    onConnectGoogleClick: () -> Unit,
+    inDialog: Boolean = false
 ) {
     Surface(
         color = Color(0xFF1E1B4B),
@@ -1440,7 +1479,10 @@ internal fun EOfficeConfidentialAuthBanner(
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(
+                horizontal = if (inDialog) 0.dp else 12.dp,
+                vertical = if (inDialog) 2.dp else 6.dp
+            )
             .testTag("banner_eoffice_require_google_auth")
     ) {
         Column(
@@ -1461,7 +1503,8 @@ internal fun EOfficeConfidentialAuthBanner(
                     text = "Keamanan Arsip Rahasia (Wajib Login Google Petugas)",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    color = Color.White,
+                    lineHeight = 15.sp
                 )
             }
             Text(
@@ -1474,6 +1517,7 @@ internal fun EOfficeConfidentialAuthBanner(
                 onClick = onConnectGoogleClick,
                 enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -1488,11 +1532,12 @@ internal fun EOfficeConfidentialAuthBanner(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = if (isLoading) "Menghubungkan Akun Google..." else "Hubungkan Akun Google Petugas",
+                    text = if (isLoading) "Menghubungkan Akun Google..." else "Login Akun Google Petugas",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

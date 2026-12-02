@@ -35,12 +35,14 @@ object TteWorkflowStatus {
     const val PENDING = "PENDING"
     const val APPROVED = "APPROVED"
     const val REJECTED = "REJECTED"
+    const val REVOKED = "REVOKED"
 
     fun normalize(raw: String?): String {
         return when (raw?.trim()?.uppercase(Locale.ROOT)) {
             PENDING -> PENDING
             APPROVED -> APPROVED
             REJECTED -> REJECTED
+            REVOKED, "DIBATALKAN", "DICABUT" -> REVOKED
             else -> NONE
         }
     }
@@ -107,6 +109,9 @@ data class EOfficeMailRecord(
 
     val isTteRejected: Boolean
         get() = TteWorkflowStatus.normalize(tteStatus) == TteWorkflowStatus.REJECTED
+
+    val isTteRevoked: Boolean
+        get() = TteWorkflowStatus.normalize(tteStatus) == TteWorkflowStatus.REVOKED
 
     fun toCreateFirestoreMap(): Map<String, Any> {
         val base = linkedMapOf<String, Any>(

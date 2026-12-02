@@ -672,10 +672,12 @@ internal fun MailDetailDialog(
     canIssueDisposition: Boolean,
     canCompleteMail: Boolean,
     canRequestTte: Boolean,
+    canRevokeDocument: Boolean = false,
     latestTteRequest: SignatureRequestRecord? = null,
     onOpenAttachment: () -> Unit,
     onRequestTte: () -> Unit,
     onVerifyTte: (String) -> Unit,
+    onRevokeDocument: () -> Unit = {},
     onDownloadOutgoingPdf: (EOfficeMailRecord) -> Unit,
     onPrintOutgoingPdf: (EOfficeMailRecord) -> Unit,
     onGiveDisposition: () -> Unit,
@@ -716,11 +718,83 @@ internal fun MailDetailDialog(
                 DetailRow("Waktu Input", formatEOfficeTimestamp(mail.createdAtMillis))
 
                 if (mail.mailType == EOfficeMailType.OUTGOING) {
-                    val effectiveApproved = mail.isTteApproved || (latestTteRequest?.isApproved == true)
-                    val effectivePending = !effectiveApproved && (mail.isTtePending || (latestTteRequest?.isPending == true))
-                    val effectiveRejected = !effectiveApproved && !effectivePending && (mail.isTteRejected || (latestTteRequest?.isRejected == true))
+                    val effectiveRevoked = mail.isTteRevoked || (latestTteRequest?.isRevoked == true)
+                    val effectiveApproved = !effectiveRevoked && (mail.isTteApproved || (latestTteRequest?.isApproved == true))
+                    val effectivePending = !effectiveRevoked && !effectiveApproved && (mail.isTtePending || (latestTteRequest?.isPending == true))
+                    val effectiveRejected = !effectiveRevoked && !effectiveApproved && !effectivePending && (mail.isTteRejected || (latestTteRequest?.isRejected == true))
 
-                    if (effectiveApproved && mail.tteDocId.isNotBlank()) {
+                    if (effectiveRevoked) {
+                        val effectiveDocId = mail.tteDocId.ifBlank { latestTteRequest?.docId.orEmpty() }
+                        val effectiveUrl = mail.tteVerifyUrl.ifBlank {
+                            if (effectiveDocId.isNotBlank()) QrCodeGenerator.buildVerifyUrl(effectiveDocId) else ""
+                        }
+                        val revokeReason = latestTteRequest?.revokedReason?.ifBlank { mail.tteRejectionReason }
+                            ?: mail.tteRejectionReason
+                        val revokedBy = latestTteRequest?.revokedBy.orEmpty()
+                        Surface(
+                            color = Color(0xFFFEF2F2),
+                            border = BorderStroke(1.5.dp, Color(0xFFDC2626)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("card_outgoing_tte_revoked")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "DOKUMEN TELAH DIBATALKAN (REVOKED)",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF991B1B)
+                                    )
+                                }
+                                if (revokeReason.isNotBlank()) {
+                                    Text(
+                                        text = "Alasan Pembatalan: $revokeReason",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF7F1D1D)
+                                    )
+                                }
+                                if (revokedBy.isNotBlank()) {
+                                    Text(
+                                        text = "Dibatalkan oleh: $revokedBy",
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF991B1B)
+                                    )
+                                }
+                                Text(
+                                    text = "Pemindaian QR publik otomatis menampilkan tanda silang merah \"DOKUMEN TELAH DIBATALKAN\".",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF7F1D1D)
+                                )
+                                if (effectiveUrl.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { onVerifyTte(effectiveUrl) },
+                                        border = BorderStroke(1.dp, Color(0xFFDC2626)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_verify_revoked_outgoing_tte")
+                                    ) {
+                                        Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color(0xFFB91C1C), modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Cek Status Verifikasi Publik (REVOKED)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFB91C1C)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else if (effectiveApproved && mail.tteDocId.isNotBlank()) {
                         val effectiveDocId = mail.tteDocId
                         val effectiveUrl = mail.tteVerifyUrl.ifBlank { QrCodeGenerator.buildVerifyUrl(effectiveDocId) }
                         val qrBmp = remember(effectiveUrl) {
@@ -740,7 +814,7 @@ internal fun MailDetailDialog(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF065F46), modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Tanda Tangan Elektronik (TTE) QR Sah", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF065F46))
+                                    Text("TTE Internal BPBD Kab. Mukomuko • Sah", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF065F46))
                                 }
                                 if (qrBmp != null) {
                                     Image(
@@ -750,7 +824,7 @@ internal fun MailDetailDialog(
                                     )
                                 }
                                 Text(
-                                    text = "Scan untuk verifikasi keaslian dokumen",
+                                    text = "Scan publik (tanpa login) untuk verifikasi keaslian • Non-BSrE",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF047857)
@@ -827,6 +901,28 @@ internal fun MailDetailDialog(
                                             )
                                         }
                                     }
+                                    if (canRevokeDocument) {
+                                        OutlinedButton(
+                                            onClick = onRevokeDocument,
+                                            border = BorderStroke(1.2.dp, Color(0xFFDC2626)),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("btn_revoke_outgoing_tte")
+                                        ) {
+                                            Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Batalkan Dokumen (Revoke)",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFDC2626),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -863,6 +959,15 @@ internal fun MailDetailDialog(
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF78350F)
                                 )
+                                latestTteRequest?.let { pendingReq ->
+                                    val overdue = pendingReq.isSlaOverdue()
+                                    Text(
+                                        text = "${pendingReq.formatRelativeSubmittedTime()} • ${pendingReq.formatSlaStatusLabel()}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (overdue) Color(0xFFB91C1C) else Color(0xFF92400E)
+                                    )
+                                }
                                 Text(
                                     text = "QR Code TTE akan otomatis menempel setelah Pejabat melakukan verifikasi Biometrik/PIN di Kotak Masuk TTE.",
                                     fontSize = 10.5.sp,
@@ -887,10 +992,10 @@ internal fun MailDetailDialog(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pengajuan TTE Ditolak Pejabat", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF991B1B))
+                                        Text("Status TTE: DITOLAK Pejabat", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF991B1B))
                                     }
                                     if (reason.isNotBlank()) {
-                                        Text("Alasan: $reason", fontSize = 11.sp, color = Color(0xFF7F1D1D))
+                                        Text("Catatan Pejabat: $reason", fontSize = 11.sp, color = Color(0xFF7F1D1D))
                                     }
                                 }
                             }

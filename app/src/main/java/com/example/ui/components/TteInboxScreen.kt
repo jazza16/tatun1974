@@ -142,11 +142,24 @@ fun TteInboxScreen(
     val historyRequests by tteRepo.historyForCurrentSignatory.collectAsStateWithLifecycle()
     val requiresFirebaseAuth by tteRepo.requiresFirebaseAuth.collectAsStateWithLifecycle()
     val canSign = remember(officerRole) { UserRole.canSignTte(officerRole) }
+    val canRevoke = remember(officerRole) { UserRole.canRevokeDocument(officerRole) }
+
+    LaunchedEffect(requiresFirebaseAuth) {
+        if (requiresFirebaseAuth) {
+            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@LaunchedEffect
+            val autoRes = AuthManager.getInstance(context).attemptAutoSignIn(activity)
+            if (autoRes.isSuccess) {
+                tteRepo.startRealtimeListener()
+                tteRepo.refreshForActiveOfficer()
+            }
+        }
+    }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedRequest by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var showSecondFactorDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var showRejectDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
+    var showRevokeDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var verifySignatureUrl by remember { mutableStateOf<String?>(null) }
     var isProcessingAction by remember { mutableStateOf(false) }
     var isLinkingGoogleAuth by remember { mutableStateOf(false) }
@@ -373,12 +386,14 @@ fun TteInboxScreen(
             TteRequestDetailAndPdfPreview(
                 request = freshReq,
                 canSign = canSign,
+                canRevoke = canRevoke,
                 isProcessing = isProcessingAction,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
                 onRejectClick = { showRejectDialogFor = freshReq },
                 onApproveAndSignClick = { showSecondFactorDialogFor = freshReq },
+                onRevokeClick = { showRevokeDialogFor = freshReq },
                 onVerifyQrClick = { url -> verifySignatureUrl = url }
             )
         }
@@ -459,6 +474,53 @@ fun TteInboxScreen(
         )
     }
 
+    // REVOKE DOCUMENT DIALOG (KHUSUS MANAJER / PIMPINAN)
+    showRevokeDialogFor?.let { targetReq ->
+        TteRevokeDocumentDialog(
+            documentTitle = targetReq.docTitle,
+            docId = targetReq.docId,
+            isSubmitting = isProcessingAction,
+            onDismiss = { if (!isProcessingAction) showRevokeDialogFor = null },
+            onConfirmRevoke = { reason ->
+                isProcessingAction = true
+                scope.launch {
+                    val res = tteRepo.revokeApprovedDocument(
+                        docId = targetReq.docId,
+                        reason = reason,
+                        actorName = officerName,
+                        actorNip = officerNip,
+                        actorRole = officerRole,
+                        requestId = targetReq.id,
+                        mailId = targetReq.mailId,
+                        mailType = targetReq.mailType
+                    )
+                    isProcessingAction = false
+                    res.onSuccess { revokedSig ->
+                        showRevokeDialogFor = null
+                        selectedRequest = targetReq.copy(
+                            status = com.example.model.SignatureRequestStatus.REVOKED,
+                            revokedBy = revokedSig.revokedBy,
+                            revokedByRole = revokedSig.revokedByRole,
+                            revokedReason = revokedSig.revokedReason,
+                            revokedAtMillis = revokedSig.revokedAtMillis
+                        )
+                        Toast.makeText(
+                            context,
+                            "Dokumen dibatalkan (REVOKED). QR Code kini menampilkan tanda silang merah.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            context,
+                            err.localizedMessage ?: "Gagal membatalkan dokumen.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
+    }
+
     verifySignatureUrl?.let { url ->
         Dialog(
             onDismissRequest = { verifySignatureUrl = null },
@@ -477,15 +539,28 @@ private fun TteRequestListCard(
     request: SignatureRequestRecord,
     onClick: () -> Unit
 ) {
+    val isOverdue = request.isSlaOverdue()
+    val relativeTimeLabel = remember(request.id, request.submittedAtMillis) {
+        request.formatRelativeSubmittedTime()
+    }
     val (statusLabel, badgeBg, badgeFg) = when {
+        request.isRevoked -> Triple("DIBATALKAN (REVOKED)", Color(0xFFDC2626).copy(alpha = 0.30f), Color(0xFFFCA5A5))
         request.isApproved -> Triple("DISETUJUI • TTE SAH", Color(0xFF16A34A).copy(alpha = 0.25f), Color(0xFF86EFAC))
         request.isRejected -> Triple("DITOLAK", Color(0xFFDC2626).copy(alpha = 0.25f), Color(0xFFFCA5A5))
+        isOverdue -> Triple("LEWAT SLA > 24 JAM", Color(0xFFDC2626).copy(alpha = 0.30f), Color(0xFFFCA5A5))
         else -> Triple("MENUNGGU TTE", Color(0xFFD97706).copy(alpha = 0.25f), Color(0xFFFDE68A))
     }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = EOfficeCardDark),
-        border = BorderStroke(1.dp, if (request.isPending) EOfficeAccentAmber.copy(alpha = 0.7f) else EOfficeBorderDark),
+        border = BorderStroke(
+            1.dp,
+            when {
+                isOverdue -> Color(0xFFEF4444).copy(alpha = 0.85f)
+                request.isPending -> EOfficeAccentAmber.copy(alpha = 0.7f)
+                else -> EOfficeBorderDark
+            }
+        ),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -550,9 +625,10 @@ private fun TteRequestListCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Diajukan: ${formatEOfficeTimestamp(request.timestampMillis)}",
+                    text = "$relativeTimeLabel • ${formatEOfficeTimestamp(request.submittedAtMillis)}",
                     fontSize = 10.sp,
-                    color = Color(0xFF94A3B8),
+                    fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isOverdue) Color(0xFFFCA5A5) else Color(0xFF94A3B8),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -574,10 +650,12 @@ private fun TteRequestListCard(
 private fun TteRequestDetailAndPdfPreview(
     request: SignatureRequestRecord,
     canSign: Boolean,
+    canRevoke: Boolean,
     isProcessing: Boolean,
     modifier: Modifier = Modifier,
     onRejectClick: () -> Unit,
     onApproveAndSignClick: () -> Unit,
+    onRevokeClick: () -> Unit,
     onVerifyQrClick: (String) -> Unit
 ) {
     val activePdfUrl = remember(request) {
@@ -619,10 +697,34 @@ private fun TteRequestDetailAndPdfPreview(
                     color = EOfficeAccentCyan
                 )
                 Text(
-                    text = "Waktu Pengajuan: ${formatEOfficeTimestamp(request.createdAtMillis.takeIf { it > 0 } ?: request.timestampMillis)}",
+                    text = "Waktu Pengajuan: ${request.formatRelativeSubmittedTime()} (${formatEOfficeTimestamp(request.submittedAtMillis)})",
                     fontSize = 10.5.sp,
-                    color = Color(0xFF94A3B8)
+                    color = if (request.isSlaOverdue()) Color(0xFFFCA5A5) else Color(0xFF94A3B8),
+                    fontWeight = if (request.isSlaOverdue()) FontWeight.Bold else FontWeight.Normal
                 )
+                if (request.isPending) {
+                    val overdue = request.isSlaOverdue()
+                    Surface(
+                        color = if (overdue) Color(0xFF450A0A) else Color(0xFF1E293B),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, if (overdue) Color(0xFFEF4444) else Color(0xFFF59E0B)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 3.dp)
+                    ) {
+                        Text(
+                            text = if (overdue) {
+                                "PERINGATAN SLA: ${request.formatSlaStatusLabel()} — Mohon segera tinjau & proses TTE."
+                            } else {
+                                "SLA Persetujuan: ${request.formatSlaStatusLabel()}"
+                            },
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (overdue) Color(0xFFFCA5A5) else Color(0xFFFDE68A),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
 
                 if (request.isApproved) {
                     Surface(
@@ -635,16 +737,16 @@ private fun TteRequestDetailAndPdfPreview(
                     ) {
                         Column(
                             modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "TTE Disetujui & QR Code Tertempel (${request.authFactor.ifBlank { "2FA" }})",
+                                text = "TTE Internal BPBD Sah (${request.authFactor.ifBlank { "2FA" }})",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color(0xFF6EE7B7)
                             )
                             Text(
-                                text = "ID Verifikasi: ${request.docId}",
+                                text = "ID Verifikasi: ${request.docId} • Verifikasi publik tanpa login aktif.",
                                 fontSize = 10.sp,
                                 color = Color(0xFFD1FAE5)
                             )
@@ -659,6 +761,69 @@ private fun TteRequestDetailAndPdfPreview(
                                 Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Lihat Sertifikat Keaslian TTE", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                            if (canRevoke) {
+                                OutlinedButton(
+                                    onClick = onRevokeClick,
+                                    enabled = !isProcessing,
+                                    border = BorderStroke(1.2.dp, Color(0xFFEF4444)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF450A0A),
+                                        contentColor = Color(0xFFFCA5A5)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("btn_tte_inbox_revoke_document")
+                                ) {
+                                    Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Batalkan Dokumen (Revoke)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
+                } else if (request.isRevoked) {
+                    Surface(
+                        color = Color(0xFF450A0A),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFFDC2626)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = "DOKUMEN TELAH DIBATALKAN (REVOKED)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFFCA5A5)
+                            )
+                            if (request.revokedReason.isNotBlank()) {
+                                Text(
+                                    text = "Alasan: ${request.revokedReason}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFFEE2E2)
+                                )
+                            }
+                            if (request.revokedBy.isNotBlank()) {
+                                Text(
+                                    text = "Dibatalkan oleh: ${request.revokedBy}",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFFFCA5A5)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { onVerifyQrClick(request.effectiveVerifyUrl) },
+                                border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text("Lihat Status Pembatalan di Verifikasi QR", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1037,7 +1202,7 @@ private fun TteRejectReasonDialog(
                     label = { Text("Alasan Penolakan *", fontSize = 12.sp) },
                     placeholder = {
                         Text(
-                            "Contoh: Redaksi lampiran perlu diperbaiki atau nomor surat belum sesuai.",
+                            "Contoh: Perbaiki dulu lampirannya atau nomor surat belum sesuai.",
                             fontSize = 11.sp
                         )
                     },

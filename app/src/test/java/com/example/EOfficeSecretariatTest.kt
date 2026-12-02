@@ -366,7 +366,101 @@ class EOfficeSecretariatTest {
         assertEquals("1.3.6", BuildConfig.VERSION_NAME)
         assertEquals("1.3.6", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
     }
+
+    @Test
+    fun tteSla24HourMonitor_formatsRelativeTimeAndDetectsOverdue() {
+        val now = 1_765_000_000_000L
+        val twoHoursAgo = now - (2L * 3_600_000L)
+        val twentySixHoursAgo = now - (26L * 3_600_000L)
+
+        val freshPending = SignatureRequestRecord(
+            id = "REQ_FRESH",
+            docId = "DOC_FRESH_1234",
+            status = SignatureRequestStatus.PENDING,
+            createdAtMillis = twoHoursAgo,
+            timestampMillis = twoHoursAgo
+        )
+        assertFalse(freshPending.isSlaOverdue(now))
+        assertEquals("Diajukan 2 jam yang lalu", freshPending.formatRelativeSubmittedTime(now))
+        assertTrue(freshPending.formatSlaStatusLabel(now).contains("22 jam"))
+
+        val overduePending = SignatureRequestRecord(
+            id = "REQ_OVERDUE",
+            docId = "DOC_OVERDUE_1234",
+            status = SignatureRequestStatus.PENDING,
+            createdAtMillis = twentySixHoursAgo,
+            timestampMillis = twentySixHoursAgo
+        )
+        assertTrue(overduePending.isSlaOverdue(now))
+        assertEquals("Diajukan 1 hari 2 jam yang lalu", overduePending.formatRelativeSubmittedTime(now))
+        assertTrue(overduePending.formatSlaStatusLabel(now).contains("Lewat SLA 24 jam"))
+
+        val rejectedWithNote = overduePending.copy(
+            status = SignatureRequestStatus.REJECTED,
+            rejectionReason = "Perbaiki dulu lampirannya"
+        )
+        assertFalse(rejectedWithNote.isSlaOverdue(now))
+        assertEquals("DITOLAK Pejabat", SignatureRequestStatus.toOperatorDisplayLabel(rejectedWithNote.status))
+        assertEquals("Perbaiki dulu lampirannya", rejectedWithNote.rejectionReason)
+    }
+
+    @Test
+    fun tteLegalClassificationAndManagerRevoke_enforcesPolicyAndSerialization() {
+        // 1. Pembedaan TTE Internal BPBD Mukomuko vs TTE Tersertifikasi BSrE (BSSN)
+        assertTrue(com.example.model.TteLegalClassification.INTERNAL_BPBD_LABEL.contains("TTE Internal BPBD"))
+        assertTrue(com.example.model.TteLegalClassification.INTERNAL_BPBD_SCOPE.contains("Mukomuko"))
+        assertTrue(com.example.model.TteLegalClassification.BSRE_DISTINCTION_NOTE.contains("BSrE"))
+
+        // 2. RBAC Pembatalan Dokumen (Revoke): Hanya Manajer / Kalak / Sekretaris / Pengawas
+        assertTrue(UserRole.canRevokeDocument("Manajer Pusdalops-PB"))
+        assertTrue(UserRole.canRevokeDocument("Kalak BPBD"))
+        assertTrue(UserRole.canRevokeDocument("Sekretaris BPBD"))
+        assertTrue(UserRole.canRevokeDocument("Pengawas BPBD"))
+        assertFalse(UserRole.canRevokeDocument("Operator Pusdalops-PB"))
+        assertFalse(UserRole.canRevokeDocument("Koord. Administrasi"))
+        assertFalse(UserRole.canRevokeDocument("Tim Reaksi Cepat (TRC)"))
+        assertFalse(UserRole.canRevokeDocument("Warga"))
+
+        // 3. Serialisasi & parsing status REVOKED pada digital_signatures, signature_requests, & outgoing_mails
+        val docId = "990e8400-e29b-41d4-a716-446655440777"
+        val revokedSig = DigitalSignatureRecord(
+            docId = docId,
+            namaPejabat = "RURI IRWANDI, ST, MT",
+            jabatan = "Kepala Pelaksana BPBD Kabupaten Mukomuko",
+            tanggalTtd = "02 Des 2026, 15:00 WIB",
+            status = DigitalSignatureStatus.REVOKED,
+            revokedBy = "HITATUN ARAZAK (NIP. 197401282006041006)",
+            revokedByNip = "197401282006041006",
+            revokedByRole = "Manajer Pusdalops-PB",
+            revokedReason = "Surat ditarik karena revisi redaksi.",
+            revokedAtMillis = 1764660000000L
+        )
+        val parsedSig = DigitalSignatureRecord.fromMap(docId, revokedSig.toLocalCacheMap())
+        assertTrue(parsedSig.isRevokedStatus)
+        assertFalse(parsedSig.isValidStatus)
+        assertEquals("Surat ditarik karena revisi redaksi.", parsedSig.revokedReason)
+        assertEquals("HITATUN ARAZAK (NIP. 197401282006041006)", parsedSig.revokedBy)
+
+        val revokedReq = SignatureRequestRecord(
+            id = "TTE_REQ_REVOKED",
+            docId = docId,
+            status = SignatureRequestStatus.REVOKED,
+            revokedBy = "HITATUN ARAZAK",
+            revokedByRole = "Manajer Pusdalops-PB",
+            revokedReason = "Surat ditarik karena revisi redaksi.",
+            revokedAtMillis = 1764660000000L
+        )
+        val parsedReq = SignatureRequestRecord.fromMap("TTE_REQ_REVOKED", revokedReq.toLocalCacheMap())
+        assertTrue(parsedReq.isRevoked)
+        assertEquals("DOKUMEN DIBATALKAN (REVOKED)", SignatureRequestStatus.toOperatorDisplayLabel(parsedReq.status))
+        assertEquals("Surat ditarik karena revisi redaksi.", parsedReq.revokedReason)
+
+        val revokedMail = EOfficeMailRecord(
+            id = "OUT_REVOKED",
+            mailType = EOfficeMailType.OUTGOING,
+            tteStatus = TteWorkflowStatus.REVOKED
+        )
+        assertTrue(revokedMail.isTteRevoked)
+        assertFalse(revokedMail.isTteApproved)
+    }
 }
-
-
-

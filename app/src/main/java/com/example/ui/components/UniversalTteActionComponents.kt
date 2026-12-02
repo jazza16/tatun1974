@@ -107,6 +107,12 @@ fun UniversalTteActionBar(
 
     var showSubmitDialog by remember { mutableStateOf(false) }
     var verifyDocId by remember { mutableStateOf<String?>(null) }
+    var revokeTargetRequest by remember { mutableStateOf<SignatureRequestRecord?>(null) }
+    var isRevoking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val canRevoke = remember(officerAuth.getOfficerRole()) {
+        UserRole.canRevokeDocument(officerAuth.getOfficerRole())
+    }
 
     val openSignedPdf: (String) -> Unit = { url ->
         if (url.isBlank()) {
@@ -169,10 +175,16 @@ fun UniversalTteActionBar(
             }
 
             latestRequest.isPending -> {
+                val isOverdue = latestRequest.isSlaOverdue()
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (darkSurface) Color(0xFF451A03) else Color(0xFFFFFBEB),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                    color = when {
+                        isOverdue && darkSurface -> Color(0xFF450A0A)
+                        isOverdue -> Color(0xFFFEF2F2)
+                        darkSurface -> Color(0xFF451A03)
+                        else -> Color(0xFFFFFBEB)
+                    },
+                    border = BorderStroke(1.dp, if (isOverdue) Color(0xFFEF4444) else Color(0xFFF59E0B)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -185,25 +197,54 @@ fun UniversalTteActionBar(
                         Icon(
                             imageVector = Icons.Default.HourglassTop,
                             contentDescription = "Menunggu Persetujuan TTE",
-                            tint = if (darkSurface) Color(0xFFFDE68A) else Color(0xFFB45309),
+                            tint = when {
+                                isOverdue && darkSurface -> Color(0xFFFCA5A5)
+                                isOverdue -> Color(0xFFDC2626)
+                                darkSurface -> Color(0xFFFDE68A)
+                                else -> Color(0xFFB45309)
+                            },
                             modifier = Modifier.size(18.dp)
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Menunggu Persetujuan TTE Pejabat",
+                                text = if (isOverdue) {
+                                    "Menunggu TTE • Lewat SLA > 24 Jam"
+                                } else {
+                                    "Menunggu Persetujuan TTE Pejabat"
+                                },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (darkSurface) Color(0xFFFDE68A) else Color(0xFF92400E),
+                                color = when {
+                                    isOverdue && darkSurface -> Color(0xFFFCA5A5)
+                                    isOverdue -> Color(0xFF991B1B)
+                                    darkSurface -> Color(0xFFFDE68A)
+                                    else -> Color(0xFF92400E)
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Tujuan: ${latestRequest.targetSignatoryName.ifBlank { latestRequest.targetSignatory }} • ${latestRequest.nomorSurat.ifBlank { spec.nomorSurat }}",
+                                text = "Tujuan: ${latestRequest.targetSignatoryName.ifBlank { latestRequest.targetSignatory }} • ${latestRequest.formatRelativeSubmittedTime()}",
                                 fontSize = 10.5.sp,
-                                color = if (darkSurface) Color(0xFFFEF3C7) else Color(0xFF78350F),
+                                color = when {
+                                    isOverdue && darkSurface -> Color(0xFFFECACA)
+                                    isOverdue -> Color(0xFF7F1D1D)
+                                    darkSurface -> Color(0xFFFEF3C7)
+                                    else -> Color(0xFF78350F)
+                                },
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (isOverdue) {
+                                Text(
+                                    text = "Pengingat otomatis (reminder) SLA > 24 jam aktif untuk Pejabat terkait.",
+                                    fontSize = 9.8.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -229,13 +270,13 @@ fun UniversalTteActionBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.VerifiedUser,
-                                contentDescription = "TTE QR Sah",
+                                contentDescription = "TTE Internal BPBD Sah",
                                 tint = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF15803D),
                                 modifier = Modifier.size(18.dp)
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Disetujui & TTE QR Sah",
+                                    text = "Disetujui • TTE Internal BPBD Sah",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF166534),
@@ -307,6 +348,122 @@ fun UniversalTteActionBar(
                                 )
                             }
                         }
+
+                        if (canRevoke) {
+                            OutlinedButton(
+                                onClick = { revokeTargetRequest = latestRequest },
+                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (darkSurface) Color(0xFF450A0A) else Color(0xFFFEF2F2),
+                                    contentColor = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_revoke_tte_${spec.category.lowercase()}")
+                            ) {
+                                Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Batalkan Dokumen (Revoke)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            latestRequest.isRevoked -> {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (darkSurface) Color(0xFF450A0A) else Color(0xFFFEF2F2),
+                    border = BorderStroke(1.5.dp, Color(0xFFDC2626)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Cancel,
+                                contentDescription = "Dokumen Telah Dibatalkan",
+                                tint = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFDC2626),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "DOKUMEN TELAH DIBATALKAN (REVOKED)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFF991B1B),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (latestRequest.revokedReason.isNotBlank()) {
+                                    Text(
+                                        text = "Alasan: ${latestRequest.revokedReason}",
+                                        fontSize = 10.5.sp,
+                                        color = if (darkSurface) Color(0xFFFECACA) else Color(0xFF7F1D1D),
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { verifyDocId = latestRequest.docId },
+                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    text = "Cek Status QR",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Button(
+                                onClick = { showSubmitDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFD97706),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    text = "Ajukan Ulang TTE",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -337,7 +494,7 @@ fun UniversalTteActionBar(
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Pengajuan TTE Ditolak (${latestRequest.targetSignatoryName})",
+                                    text = "Status: DITOLAK (${latestRequest.targetSignatoryName})",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFF991B1B),
@@ -345,7 +502,7 @@ fun UniversalTteActionBar(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Alasan: ${latestRequest.rejectionReason.ifBlank { "Perlu perbaikan dokumen" }}",
+                                    text = "Catatan Pejabat: ${latestRequest.rejectionReason.ifBlank { "Perlu perbaikan dokumen" }}",
                                     fontSize = 10.5.sp,
                                     color = if (darkSurface) Color(0xFFFECACA) else Color(0xFF7F1D1D),
                                     maxLines = 3,
@@ -407,6 +564,45 @@ fun UniversalTteActionBar(
         )
     }
 
+    revokeTargetRequest?.let { reqToRevoke ->
+        TteRevokeDocumentDialog(
+            documentTitle = reqToRevoke.docTitle.ifBlank { spec.docTitle },
+            docId = reqToRevoke.docId,
+            isSubmitting = isRevoking,
+            onDismiss = { if (!isRevoking) revokeTargetRequest = null },
+            onConfirmRevoke = { reason ->
+                isRevoking = true
+                scope.launch {
+                    val res = tteRepo.revokeApprovedDocument(
+                        docId = reqToRevoke.docId,
+                        reason = reason,
+                        actorName = officerAuth.getOfficerName(),
+                        actorNip = officerAuth.getOfficerBadgeId(),
+                        actorRole = officerAuth.getOfficerRole(),
+                        requestId = reqToRevoke.id,
+                        mailId = reqToRevoke.mailId,
+                        mailType = reqToRevoke.mailType
+                    )
+                    isRevoking = false
+                    res.onSuccess {
+                        revokeTargetRequest = null
+                        Toast.makeText(
+                            context,
+                            "Dokumen telah DIBATALKAN (REVOKED). QR Code tidak lagi berlaku.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            context,
+                            err.localizedMessage ?: "Gagal membatalkan dokumen.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
+    }
+
     verifyDocId?.let { docId ->
         Dialog(
             onDismissRequest = { verifyDocId = null },
@@ -418,6 +614,158 @@ fun UniversalTteActionBar(
             )
         }
     }
+}
+
+/**
+ * Dialog Pembatalan Dokumen Resmi (Revoke) — KHUSUS Manajer / Kalak / Sekretaris / Pengawas.
+ * Mengubah status di Cloud Firestore `digital_signatures` menjadi `REVOKED` agar saat QR dipindai
+ * langsung menampilkan tanda silang merah "DOKUMEN TELAH DIBATALKAN".
+ */
+@Composable
+fun TteRevokeDocumentDialog(
+    documentTitle: String,
+    docId: String,
+    isSubmitting: Boolean,
+    onDismiss: () -> Unit,
+    onConfirmRevoke: (reason: String) -> Unit
+) {
+    var reason by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        containerColor = Color(0xFF1F0A0A),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFFEE2E2),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Cancel,
+                    contentDescription = null,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = "Batalkan Dokumen (Revoke)",
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Dokumen: $documentTitle",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFECACA),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "ID TTE: $docId",
+                    fontSize = 10.sp,
+                    color = Color(0xFFFCA5A5),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF450A0A),
+                    border = BorderStroke(1.dp, Color(0xFFEF4444))
+                ) {
+                    Text(
+                        text = "Tindakan ini mengubah status di Firebase digital_signatures menjadi REVOKED. Saat QR Code dipindai oleh siapapun (termasuk Kepolisian/BNPB), halaman verifikasi akan menampilkan tanda silang merah: \"DOKUMEN TELAH DIBATALKAN\".",
+                        fontSize = 10.5.sp,
+                        color = Color(0xFFFEE2E2),
+                        lineHeight = 14.5.sp,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = {
+                        reason = it
+                        errorMsg = null
+                    },
+                    label = { Text("Alasan Pembatalan Dokumen (Wajib)", fontSize = 11.5.sp) },
+                    placeholder = {
+                        Text(
+                            "Contoh: Surat ditarik karena terdapat perbaikan isi/nomor surat.",
+                            fontSize = 11.sp
+                        )
+                    },
+                    minLines = 3,
+                    maxLines = 5,
+                    enabled = !isSubmitting,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFFEF4444),
+                        unfocusedBorderColor = Color(0xFF991B1B),
+                        focusedLabelColor = Color(0xFFFCA5A5),
+                        unfocusedLabelColor = Color(0xFFFCA5A5)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("input_tte_revoke_reason")
+                )
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(
+                        text = errorMsg.orEmpty(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFCA5A5)
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isSubmitting,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Tutup", color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val clean = reason.trim()
+                    if (clean.length < 3) {
+                        errorMsg = "Harap tulis alasan pembatalan minimal 3 karakter."
+                        return@Button
+                    }
+                    onConfirmRevoke(clean)
+                },
+                enabled = !isSubmitting,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFDC2626),
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_confirm_revoke_document")
+            ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Membatalkan...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Text("Ya, Batalkan Dokumen", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    )
 }
 
 /**
@@ -469,6 +817,18 @@ fun UniversalTteSubmissionDialog(
     var isSubmitting by remember { mutableStateOf(false) }
     var isLinkingGoogle by remember { mutableStateOf(false) }
     var inlineError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(requiresFirebaseAuth) {
+        if (requiresFirebaseAuth) {
+            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@LaunchedEffect
+            val autoRes = AuthManager.getInstance(context).attemptAutoSignIn(activity)
+            if (autoRes.isSuccess) {
+                tteRepo.startRealtimeListener()
+                eOfficeRepo.startRealtimeListeners()
+                inlineError = null
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
@@ -559,17 +919,15 @@ fun UniversalTteSubmissionDialog(
                 if (requiresFirebaseAuth) {
                     EOfficeConfidentialAuthBanner(
                         isLoading = isLinkingGoogle,
+                        inDialog = true,
                         onConnectGoogleClick = {
                             val activity = DisplayScaleLockHelper.findActivity(context)
                             if (activity == null) {
-                                Toast.makeText(
-                                    context,
-                                    "Konteks Activity tidak tersedia untuk membuka Google Sign-In.",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                inlineError = "Konteks Activity tidak tersedia untuk membuka Google Sign-In."
                                 return@EOfficeConfidentialAuthBanner
                             }
                             isLinkingGoogle = true
+                            inlineError = null
                             scope.launch {
                                 val res = AuthManager.getInstance(context).signInWithGoogle(activity)
                                 isLinkingGoogle = false
@@ -607,7 +965,13 @@ fun UniversalTteSubmissionDialog(
                             ?: "Belum ada pejabat berwenang",
                         onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        singleLine = false,
+                        maxLines = 2,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 17.sp
+                        ),
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
                         },

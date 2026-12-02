@@ -12,11 +12,13 @@ object SignatureRequestStatus {
     const val PENDING = "PENDING"
     const val APPROVED = "APPROVED"
     const val REJECTED = "REJECTED"
+    const val REVOKED = "REVOKED"
 
     fun normalize(raw: String?): String {
         return when (raw?.trim()?.uppercase(Locale.ROOT)) {
             APPROVED, "DISETUJUI", "SIGNED" -> APPROVED
             REJECTED, "DITOLAK" -> REJECTED
+            REVOKED, "DIBATALKAN", "DICABUT" -> REVOKED
             else -> PENDING
         }
     }
@@ -24,7 +26,8 @@ object SignatureRequestStatus {
     fun toOperatorDisplayLabel(raw: String?): String {
         return when (normalize(raw)) {
             APPROVED -> "Disetujui & TTE Sah"
-            REJECTED -> "Ditolak Pejabat"
+            REJECTED -> "DITOLAK Pejabat"
+            REVOKED -> "DOKUMEN DIBATALKAN (REVOKED)"
             else -> "Menunggu Persetujuan"
         }
     }
@@ -66,7 +69,12 @@ data class SignatureRequestRecord(
     val authFactor: String = "",
     val approvedAtMillis: Long = 0L,
     val rejectedAtMillis: Long = 0L,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    // Audit pembatalan dokumen (Revoke oleh Manajer / Pimpinan)
+    val revokedBy: String = "",
+    val revokedByRole: String = "",
+    val revokedReason: String = "",
+    val revokedAtMillis: Long = 0L
 ) {
     val isPending: Boolean
         get() = SignatureRequestStatus.normalize(status) == SignatureRequestStatus.PENDING
@@ -77,11 +85,55 @@ data class SignatureRequestRecord(
     val isRejected: Boolean
         get() = SignatureRequestStatus.normalize(status) == SignatureRequestStatus.REJECTED
 
+    val isRevoked: Boolean
+        get() = SignatureRequestStatus.normalize(status) == SignatureRequestStatus.REVOKED
+
     val effectivePreviewPdfUrl: String
-        get() = if (isApproved && signedPdfUrl.isNotBlank()) signedPdfUrl else pdfUrl
+        get() = if ((isApproved || isRevoked) && signedPdfUrl.isNotBlank()) signedPdfUrl else pdfUrl
 
     val effectiveVerifyUrl: String
         get() = verifyUrl.ifBlank { QrCodeGenerator.buildVerifyUrl(docId) }
+
+    val submittedAtMillis: Long
+        get() = createdAtMillis.takeIf { it > 0L } ?: timestampMillis
+
+    fun elapsedPendingMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+        val base = submittedAtMillis
+        if (base <= 0L) return 0L
+        return (nowMillis - base).coerceAtLeast(0L)
+    }
+
+    fun isSlaOverdue(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        return isPending && elapsedPendingMillis(nowMillis) >= SLA_OVERDUE_THRESHOLD_MS
+    }
+
+    fun formatRelativeSubmittedTime(nowMillis: Long = System.currentTimeMillis()): String {
+        val elapsedMs = elapsedPendingMillis(nowMillis)
+        val totalMinutes = elapsedMs / 60_000L
+        val totalHours = totalMinutes / 60L
+        val days = totalHours / 24L
+        val remHours = totalHours % 24L
+        return when {
+            totalMinutes < 1L -> "Baru saja diajukan"
+            totalMinutes < 60L -> "Diajukan $totalMinutes menit yang lalu"
+            totalHours < 24L -> "Diajukan $totalHours jam yang lalu"
+            remHours == 0L -> "Diajukan $days hari yang lalu"
+            else -> "Diajukan $days hari $remHours jam yang lalu"
+        }
+    }
+
+    fun formatSlaStatusLabel(nowMillis: Long = System.currentTimeMillis()): String {
+        if (!isPending) return ""
+        val elapsedMs = elapsedPendingMillis(nowMillis)
+        return if (elapsedMs >= SLA_OVERDUE_THRESHOLD_MS) {
+            val overdueHours = ((elapsedMs - SLA_OVERDUE_THRESHOLD_MS) / 3_600_000L).coerceAtLeast(1L)
+            "Lewat SLA 24 jam (+$overdueHours jam)"
+        } else {
+            val remainingMs = (SLA_OVERDUE_THRESHOLD_MS - elapsedMs).coerceAtLeast(0L)
+            val remainingHours = remainingMs / 3_600_000L
+            if (remainingHours >= 1L) "Batas SLA: $remainingHours jam tersisa" else "Batas SLA: < 1 jam tersisa"
+        }
+    }
 
     fun toCreateFirestoreMap(): Map<String, Any> {
         val cleanDocId = docId.trim().take(128)
@@ -142,12 +194,17 @@ data class SignatureRequestRecord(
             "auth_factor" to authFactor,
             "approved_at" to approvedAtMillis,
             "rejected_at" to rejectedAtMillis,
-            "created_at" to createdAtMillis
+            "created_at" to createdAtMillis,
+            "revoked_by" to revokedBy,
+            "revoked_by_role" to revokedByRole,
+            "revoked_reason" to revokedReason,
+            "revoked_at" to revokedAtMillis
         )
     }
 
     companion object {
         const val COLLECTION_SIGNATURE_REQUESTS = "signature_requests"
+        const val SLA_OVERDUE_THRESHOLD_MS: Long = 24L * 60L * 60L * 1000L
 
         private fun parseMillis(raw: Any?): Long {
             return when (raw) {
@@ -195,7 +252,11 @@ data class SignatureRequestRecord(
                 authFactor = (data["auth_factor"] as? String).orEmpty(),
                 approvedAtMillis = parseMillis(data["approved_at"]),
                 rejectedAtMillis = parseMillis(data["rejected_at"]),
-                createdAtMillis = createdAt
+                createdAtMillis = createdAt,
+                revokedBy = (data["revoked_by"] as? String).orEmpty(),
+                revokedByRole = (data["revoked_by_role"] as? String).orEmpty(),
+                revokedReason = (data["revoked_reason"] as? String).orEmpty(),
+                revokedAtMillis = parseMillis(data["revoked_at"])
             )
         }
     }

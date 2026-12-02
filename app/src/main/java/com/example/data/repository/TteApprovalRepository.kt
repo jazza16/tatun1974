@@ -735,6 +735,131 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         }
     }
 
+    /**
+     * Pembatalan Dokumen Resmi (Revoke) oleh Manajer / Pimpinan:
+     * 1. Memperbarui status di `digital_signatures/{doc_id}` -> `REVOKED` (sehingga saat QR dipindai
+     *    halaman verifikasi publik menampilkan tanda silang merah "DOKUMEN TELAH DIBATALKAN").
+     * 2. Menyinkronkan status `REVOKED` pada `signature_requests` dan `outgoing_mails` (jika terkait).
+     */
+    suspend fun revokeApprovedDocument(
+        docId: String,
+        reason: String,
+        actorName: String,
+        actorNip: String,
+        actorRole: String,
+        requestId: String = "",
+        mailId: String = "",
+        mailType: String = ""
+    ): Result<DigitalSignatureRecord> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk membatalkan dokumen.")
+            )
+        }
+        if (!UserRole.canRevokeDocument(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Hanya Manajer / Kalak / Sekretaris / Pengawas yang dapat membatalkan dokumen.")
+            )
+        }
+        val cleanReason = reason.trim()
+        if (cleanReason.length < 3) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Harap isi alasan pembatalan dokumen minimal 3 karakter.")
+            )
+        }
+
+        val revokeRes = DigitalSignatureRepository.getInstance(appContext).revokeSignature(
+            docId = docId,
+            reason = cleanReason,
+            actorName = actorName,
+            actorNip = actorNip,
+            actorRole = actorRole
+        )
+        val revokedSig = revokeRes.getOrElse { err ->
+            return@withContext Result.failure(err)
+        }
+
+        val now = revokedSig.revokedAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+        val actorRoleClean = actorRole.trim().ifBlank { "Manajer Pusdalops-PB" }.take(80)
+        val actorDisplay = revokedSig.revokedBy.ifBlank { actorName.trim() }.take(150)
+
+        val matchedRequest = _allRequests.value.firstOrNull { req ->
+            (requestId.isNotBlank() && req.id == requestId) ||
+                req.docId.equals(revokedSig.docId, ignoreCase = true)
+        }
+        val resolvedRequestId = requestId.ifBlank { matchedRequest?.id.orEmpty() }
+        val resolvedMailId = mailId.ifBlank { matchedRequest?.mailId.orEmpty() }.ifBlank { revokedSig.mailId }
+        val resolvedMailType = mailType.ifBlank { matchedRequest?.mailType.orEmpty() }
+
+        runCatching {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            if (resolvedRequestId.isNotBlank() && (matchedRequest == null || matchedRequest.isApproved)) {
+                val reqUpdate = mapOf(
+                    "status" to SignatureRequestStatus.REVOKED,
+                    "revoked_by" to actorDisplay,
+                    "revoked_by_role" to actorRoleClean,
+                    "revoked_reason" to cleanReason.take(500),
+                    "revoked_at" to now,
+                    "timestamp" to now
+                )
+                db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                    .document(resolvedRequestId)
+                    .set(reqUpdate, SetOptions.merge())
+                    .await()
+            }
+
+            if (resolvedMailId.isNotBlank() &&
+                (resolvedMailType.equals(EOfficeMailType.OUTGOING.name, ignoreCase = true) ||
+                    EOfficeRepository.getInstance(appContext).outgoingMails.value.any { it.id == resolvedMailId })
+            ) {
+                val mailUpdate = mapOf(
+                    "tte_status" to TteWorkflowStatus.REVOKED,
+                    "tte_rejection_reason" to "Dibatalkan oleh $actorDisplay: $cleanReason".take(500),
+                    "updated_at" to now,
+                    "updated_by_role" to actorRoleClean
+                )
+                db.collection(EOfficeMailType.OUTGOING.collectionName)
+                    .document(resolvedMailId)
+                    .set(mailUpdate, SetOptions.merge())
+                    .await()
+
+                EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(resolvedMailId, EOfficeMailType.OUTGOING) {
+                    it.copy(
+                        tteStatus = TteWorkflowStatus.REVOKED,
+                        tteRejectionReason = "Dibatalkan oleh $actorDisplay: $cleanReason".take(500),
+                        updatedAtMillis = now,
+                        updatedByRole = actorRoleClean
+                    )
+                }
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Sinkronisasi sekunder REVOKED pada signature_requests/outgoing_mails: ${err.message}")
+        }
+
+        if (resolvedRequestId.isNotBlank()) {
+            val updatedList = _allRequests.value.map { item ->
+                if (item.id == resolvedRequestId || item.docId.equals(revokedSig.docId, ignoreCase = true)) {
+                    item.copy(
+                        status = SignatureRequestStatus.REVOKED,
+                        revokedBy = actorDisplay,
+                        revokedByRole = actorRoleClean,
+                        revokedReason = cleanReason.take(500),
+                        revokedAtMillis = now,
+                        timestampMillis = now
+                    )
+                } else {
+                    item
+                }
+            }.sortedByDescending { it.timestampMillis }
+            _allRequests.value = updatedList
+            saveLocalCache(updatedList)
+            recomputeForActiveOfficer(updatedList)
+        }
+
+        Result.success(revokedSig)
+    }
+
     private fun recomputeForActiveOfficer(list: List<SignatureRequestRecord>) {
         val auth = OfficerAuthManager(appContext)
         val activeNip = SignatureRequestRecord.normalizeNip(auth.getOfficerBadgeId())
@@ -783,6 +908,16 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                     context = appContext,
                     pendingCount = myPending.size,
                     latestRequest = latestPending,
+                    signatoryNip = activeNip
+                )
+            }
+
+            // Pengingat SLA otomatis jika ada dokumen menunggu TTE lebih dari 24 jam
+            val overduePending = myPending.filter { it.isSlaOverdue() }
+            if (overduePending.isNotEmpty()) {
+                EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(
+                    context = appContext,
+                    overdueRequests = overduePending,
                     signatoryNip = activeNip
                 )
             }

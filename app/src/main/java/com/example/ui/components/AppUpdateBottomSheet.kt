@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsBrightness
@@ -111,7 +112,8 @@ fun AppUpdateBottomSheet(
     onOpenDisasterWallpaper: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit = {},
-    onOpenLegalLiteracy: () -> Unit = {}
+    onOpenLegalLiteracy: () -> Unit = {},
+    onOpenPublicVerifyTte: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val systemInDark = isSystemInDarkTheme()
@@ -324,6 +326,33 @@ fun AppUpdateBottomSheet(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = OrangePrimary
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                onOpenPublicVerifyTte()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_open_public_verify_tte"),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCodeScanner,
+                                contentDescription = "Verifikasi QR TTE Dokumen BPBD",
+                                modifier = Modifier.size(18.dp),
+                                tint = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Verifikasi QR TTE Dokumen (Publik / Tanpa Login)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
                         }
                     }
