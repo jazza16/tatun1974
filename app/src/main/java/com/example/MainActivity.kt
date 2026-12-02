@@ -1524,7 +1524,7 @@ fun WeatherAppScreen(
                     context
                 )
             },
-            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.3.4", context) },
+            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.3.5", context) },
             onResetLatestRelease = { viewModel.resetToLatestReleaseState() },
             onOpenOnboarding = { viewModel.setOnboardingOpen(true) },
             onOpenCompass = { viewModel.setCompassSheetOpen(true) },

@@ -27,20 +27,32 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.3.4",
-    releaseDate = "1 Desember 2026",
+    version = "1.3.5",
+    releaseDate = "2 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "SOP Resmi 5 Bab, Bukti Penanganan TRC, Pemulihan Permanen Direktori ASN & Standarisasi Tampilan",
+    releaseName = "Dokumentasi Proof of Work Laporan Harian, SPT Respon Cepat Warga & Surat Jalan Distribusi Logistik",
     highlights = listOf(
-        "Pemulihan & Penyimpanan Permanen Direktori Akun ASN (Lokal & Cloud Firestore): Perbaikan tuntas pemulihan daftar 34 ASN resmi BPBD Kabupaten Mukomuko dengan penghapusan otomatis tombstone (isDeleted: false) di Cloud Firestore, panel Arsip ASN Terhapus (Pulihkan Semua / Pulihkan & Edit per personil), serta tombol Simpan Permanen & Sinkronkan Daftar.",
-        "Bukti Penanganan Lapangan TRC (Proof of Work) Ber-Watermark & Validasi Keras 'Selesai': Kamera in-app dengan watermark otomatis (BPBD MUKOMUKO • BUKTI PENANGANAN TRC, Koordinat GPS, Waktu, dan Nama/NIP Petugas), sinkronisasi URL foto ke koleksi citizen_disaster_reports, serta penguncian status 'Selesai' hingga foto bukti penanganan terverifikasi.",
-        "Dokumen Resmi SOP Operasional & Troubleshooting 5 Bab (PDF) Tersinkron Teknis & Keynote: Dokumen Nomor SOP/001/PUSDALOPS-PB/BPBD-MMK/2026 di Sesi Admin, serta penguncian ukuran huruf/display standar (fontScale = 1.0f) agar tata letak kartu info dan antarmuka konsisten di seluruh ukuran layar perangkat."
+        "Pemisahan & Tampilan Ganda Foto GPS Warga vs Foto Bukti Penanganan TRC (Proof of Work): Perbaikan tampilan foto bukti kejadian GPS asli dari warga yang kini tetap utuh dan berdampingan dengan Foto ke-2 (Bukti Tindak Lanjut Petugas TRC ber-watermark) di kartu laporan, dialog pratinjau penuh, maupun pemilih DARI WARGA.",
+        "Integrasi Bukti Tindak Lanjut TRC & Catatan Lapangan ke Form & PDF Laporan Harian Pusdalops: Penambahan kolom Foto Bukti Tindak Lanjut Petugas TRC (Proof of Work) dan Catatan Tindak Lanjut Petugas di Lapangan pada Tab 3 Form Laporan Harian (otomatis terisi saat memilih laporan DARI WARGA) serta tercetak pada Bagian V Halaman 2 PDF Laporan Harian tanpa mengecilkan Peta Satelit & Foto GPS Pelapor di Halaman 1.",
+        "SPT Tindak Lanjut Laporan Warga & Surat Jalan Distribusi Logistik (PDF): Penggabungan opsi ke-4 'SPT Tindak Lanjut & Verifikasi Penanganan Laporan Warga (Respon Cepat TRC)' pada tombol cetak SPT terpadu dan kartu laporan warga, serta fitur Cetak SPT Petugas & Surat Jalan Distribusi Logistik langsung pada kartu Tindak Lanjut Rekomendasi TRC (Otoritas Gudang)."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.3.4",
+        releaseDate = "1 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "SOP Resmi 5 Bab, Bukti Penanganan TRC, Pemulihan Permanen Direktori ASN & Standarisasi Tampilan",
+        highlights = listOf(
+            "Pemulihan & Penyimpanan Permanen Direktori Akun ASN (Lokal & Cloud Firestore): Perbaikan tuntas pemulihan daftar 34 ASN resmi BPBD Kabupaten Mukomuko dengan penghapusan otomatis tombstone (isDeleted: false) di Cloud Firestore, panel Arsip ASN Terhapus (Pulihkan Semua / Pulihkan & Edit per personil), serta tombol Simpan Permanen & Sinkronkan Daftar.",
+            "Bukti Penanganan Lapangan TRC (Proof of Work) Ber-Watermark & Validasi Keras 'Selesai': Kamera in-app dengan watermark otomatis (BPBD MUKOMUKO • BUKTI PENANGANAN TRC, Koordinat GPS, Waktu, dan Nama/NIP Petugas), sinkronisasi URL foto ke koleksi citizen_disaster_reports, serta penguncian status 'Selesai' hingga foto bukti penanganan terverifikasi.",
+            "Dokumen Resmi SOP Operasional & Troubleshooting 5 Bab (PDF) Tersinkron Teknis & Keynote: Dokumen Nomor SOP/001/PUSDALOPS-PB/BPBD-MMK/2026 di Sesi Admin, serta penguncian ukuran huruf/display standar (fontScale = 1.0f) agar tata letak kartu info dan antarmuka konsisten di seluruh ukuran layar perangkat."
+        )
+    ),
     VersionChangelog(
         version = "1.3.3",
         releaseDate = "30 November 2026",
@@ -235,8 +247,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.3.4",
-    val latestVersion: String = "1.3.4",
+    val currentVersion: String = "1.3.5",
+    val latestVersion: String = "1.3.5",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -248,9 +260,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.3.4",
+    val lastCheckedVersion: String = "1.3.5",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.4 \"SOP Resmi 5 Bab, Bukti Penanganan TRC, Pemulihan Permanen Direktori ASN & Standarisasi Tampilan\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Resmi v1.3.5 \"Dokumentasi Proof of Work Laporan Harian, SPT Respon Cepat Warga & Surat Jalan Distribusi Logistik\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.6f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

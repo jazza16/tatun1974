@@ -155,6 +155,13 @@ object AdminPrdChecklistStore {
             note = "Dokumen SOP/001/PUSDALOPS-PB/BPBD-MMK/2026 (Operasional, Troubleshooting, Backup & Rilis) tersinkron dengan Teknis & Alur serta Keynote.",
             defaultCompleted = true
         ),
+        PrdChecklistItem(
+            id = "prd_spt_warga_waybill_pow",
+            title = "Dokumentasi Proof of Work Laporan Harian, SPT Respon Cepat Warga & Surat Jalan Distribusi Logistik",
+            category = "v1.3.5 • Operasional & Logistik",
+            note = "Tampilan ganda Foto GPS Warga + Foto Bukti TRC, Bagian V PDF Laporan Harian, SPT Tindak Lanjut Laporan Warga, & Cetak SPT/Surat Jalan Distribusi Gudang.",
+            defaultCompleted = true
+        ),
 
         // --- BELUM SELESAI / DITUNDA / PRA-PLAY STORE ---
         PrdChecklistItem(
