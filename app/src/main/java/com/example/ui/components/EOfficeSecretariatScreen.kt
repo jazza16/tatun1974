@@ -401,6 +401,36 @@ fun EOfficeSecretariatScreen(
                                 ).show()
                             }
                         }
+                    },
+                    onConnectBrowserGoogleClick = {
+                        val activity = DisplayScaleLockHelper.findActivity(context)
+                        if (activity == null) {
+                            Toast.makeText(
+                                context,
+                                "Tidak dapat membuka login Google Browser pada konteks ini.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@EOfficeConfidentialAuthBanner
+                        }
+                        isLinkingGoogleAuth = true
+                        coroutineScope.launch {
+                            val res = AuthManager.getInstance(context).signInWithGoogleOAuthBrowser(activity)
+                            isLinkingGoogleAuth = false
+                            res.onSuccess {
+                                viewModel.onFirebaseAuthConnected()
+                                Toast.makeText(
+                                    context,
+                                    "Akun Google Petugas terhubung via Browser. Arsip rahasia tersinkron aman.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    context,
+                                    err.localizedMessage ?: "Gagal menghubungkan Akun Google via Browser.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }
                 )
             }
@@ -1471,7 +1501,8 @@ internal fun EOfficeTabLabelWithPill(
 internal fun EOfficeConfidentialAuthBanner(
     isLoading: Boolean,
     onConnectGoogleClick: () -> Unit,
-    inDialog: Boolean = false
+    inDialog: Boolean = false,
+    onConnectBrowserGoogleClick: (() -> Unit)? = null
 ) {
     Surface(
         color = Color(0xFF1E1B4B),
@@ -1540,6 +1571,28 @@ internal fun EOfficeConfidentialAuthBanner(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (onConnectBrowserGoogleClick != null) {
+                OutlinedButton(
+                    onClick = onConnectBrowserGoogleClick,
+                    enabled = !isLoading,
+                    border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.75f)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .testTag("btn_eoffice_google_browser_signin")
+                ) {
+                    Text(
+                        text = "Alternatif: Login Google via Browser",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE0E7FF),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

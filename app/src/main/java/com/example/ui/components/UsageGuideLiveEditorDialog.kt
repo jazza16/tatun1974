@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -261,6 +262,42 @@ fun UsageGuideLiveEditorDialog(
                                     text = if (isSigningInGoogle) "Menghubungkan Google..." else "Masuk dengan Google Admin",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val activity = context.findActivityOrNull()
+                                    if (activity == null) {
+                                        isError = true
+                                        feedbackMessage = "Konteks layar tidak mendukung login Google Browser."
+                                        return@TextButton
+                                    }
+                                    isSigningInGoogle = true
+                                    feedbackMessage = null
+                                    coroutineScope.launch {
+                                        val res = authManager.signInWithGoogleOAuthBrowser(activity)
+                                        isSigningInGoogle = false
+                                        res.onSuccess { user ->
+                                            isFirebaseSignedIn = true
+                                            firebaseUserEmail = user.email
+                                            isError = false
+                                            feedbackMessage = "Akun Google Admin terhubung via Browser. Siap menerbitkan ke Cloud."
+                                        }.onFailure { err ->
+                                            isError = true
+                                            feedbackMessage = err.localizedMessage ?: "Gagal masuk Google Admin via Browser."
+                                        }
+                                    }
+                                },
+                                enabled = !isSigningInGoogle,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp)
+                                    .testTag("btn_admin_google_browser_signin_guide")
+                            ) {
+                                Text(
+                                    text = "Alternatif: Login Google via Browser",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }

@@ -1268,6 +1268,31 @@ fun UniversalTteSubmissionDialog(
                                     inlineError = err.message ?: "Gagal menghubungkan Akun Google Petugas."
                                 }
                             }
+                        },
+                        onConnectBrowserGoogleClick = {
+                            val activity = DisplayScaleLockHelper.findActivity(context)
+                            if (activity == null) {
+                                inlineError = "Konteks Activity tidak tersedia untuk membuka login Google via Browser."
+                                return@EOfficeConfidentialAuthBanner
+                            }
+                            isLinkingGoogle = true
+                            inlineError = null
+                            scope.launch {
+                                val res = AuthManager.getInstance(context).signInWithGoogleOAuthBrowser(activity)
+                                isLinkingGoogle = false
+                                res.onSuccess {
+                                    tteRepo.startRealtimeListener()
+                                    eOfficeRepo.startRealtimeListeners()
+                                    inlineError = null
+                                    Toast.makeText(
+                                        context,
+                                        "Akun Google Petugas terhubung via Browser. Silakan lanjutkan pengajuan TTE.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }.onFailure { err ->
+                                    inlineError = err.message ?: "Gagal menghubungkan Akun Google via Browser."
+                                }
+                            }
                         }
                     )
                 }

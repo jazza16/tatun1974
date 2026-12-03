@@ -274,6 +274,37 @@ fun TteInboxScreen(
                                     ).show()
                                 }
                             }
+                        },
+                        onConnectBrowserGoogleClick = {
+                            val activity = DisplayScaleLockHelper.findActivity(context)
+                            if (activity == null) {
+                                Toast.makeText(
+                                    context,
+                                    "Tidak dapat membuka login Google Browser pada konteks ini.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                return@EOfficeConfidentialAuthBanner
+                            }
+                            isLinkingGoogleAuth = true
+                            scope.launch {
+                                val res = AuthManager.getInstance(context).signInWithGoogleOAuthBrowser(activity)
+                                isLinkingGoogleAuth = false
+                                res.onSuccess {
+                                    tteRepo.startRealtimeListener()
+                                    tteRepo.refreshForActiveOfficer()
+                                    Toast.makeText(
+                                        context,
+                                        "Akun Google Petugas terhubung via Browser. Kotak Masuk TTE tersinkron aman.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.localizedMessage ?: "Gagal menghubungkan Akun Google via Browser.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     )
                 }
