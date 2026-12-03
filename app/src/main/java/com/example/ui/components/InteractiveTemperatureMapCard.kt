@@ -307,6 +307,46 @@ fun InteractiveTemperatureMapCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(6.dp))
+
+            val weatherMapTteSpec = com.example.model.TteDocumentDraftSpec(
+                documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
+                    "PETA_CUACA_${selectedMode.label}_${thermalDataList.size}"
+                ),
+                category = com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
+                nomorSurat = "360/PETA-CUACA/BPBD-MMK/2026",
+                docTitle = "Buletin Peta Cuaca 15 Kecamatan (${selectedMode.label})",
+                perihal = "Buletin Peta Cuaca & Peringatan Dini 15 Kecamatan Kabupaten Mukomuko — Mode ${selectedMode.label}",
+                pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Publik",
+                generateDraftPdfFile = {
+                    val exportItems = thermalDataList.map { item: DistrictThermalData ->
+                        ReportExporter.DistrictWeatherExportItem(
+                            districtName = item.district.name,
+                            category = item.district.category,
+                            temperature = item.temperature,
+                            feelsLike = item.feelsLike,
+                            humidity = item.humidity,
+                            windSpeed = item.windSpeed,
+                            windDirection = item.windDirection,
+                            precipitation = item.precipitation,
+                            weatherDesc = item.weatherDesc
+                        )
+                    }
+                    ReportExporter.exportWeatherMapToPdf(
+                        context = context,
+                        items = exportItems,
+                        activeLayerName = selectedMode.label,
+                        shareAfterExport = false
+                    )
+                }
+            )
+            UniversalTteActionBar(
+                spec = weatherMapTteSpec,
+                darkSurface = false,
+                compact = true
+            )
+
             // Quick Stats Metric Bar (Max, Min, Average)
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -295,11 +295,12 @@ enum class UserRole(
         }
 
         /**
-         * Hak menyetujui & menandatangani dokumen secara elektronik (TTE QR Code):
-         * HANYA untuk ASN Pejabat berwenang (Manajer, Kalak/Kalaksa, Pengawas, Sekretaris, Kabid, Supervisor).
-         * Operator, Koord. Administrasi, TRC, Logistik, Relawan, dan Warga tidak berhak menandatangani TTE.
+         * Hak menyetujui & menandatangani dokumen secara elektronik (TTE QR Code) pada kolom tanda tangan yang ditugaskan:
+         * Tersedia untuk seluruh ASN / Petugas resmi BPBD (Manajer, Kalak/Kalaksa, Pengawas, Sekretaris, Kabid,
+         * Supervisor, Koord. Administrasi, Operator Pusdalops-PB, TRC, dan Petugas Posko/Logistik) ketika NIP akunnya
+         * menjadi `target_signatory` pada dokumen terkait. Relawan dan Warga tidak berhak menandatangani TTE.
          */
-        fun canSignTte(role: String?): Boolean = canIssueEOfficeDisposition(role)
+        fun canSignTte(role: String?): Boolean = canAccessEOffice(role)
 
         /**
          * Hak membatalkan/menarik dokumen resmi bertanda tangan QR TTE (status `digital_signatures` -> `REVOKED`):

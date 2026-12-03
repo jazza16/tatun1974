@@ -376,6 +376,7 @@ data class DocumentSettings(
         const val SOURCE_CACHE = "CACHE"
         const val SOURCE_DEFAULT = "DEFAULT"
 
+        const val SLOT_OPERATOR = "operator_pusdalops"
         const val SLOT_KOORD_ADMIN = "koord_admin"
         const val SLOT_MANAJER_PUSDALOPS = "manajer_pusdalops"
         const val SLOT_PENGAWAS = "pengawas"

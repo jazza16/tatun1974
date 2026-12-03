@@ -176,11 +176,187 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         return _allRequests.value.firstOrNull { it.mailId.equals(key, ignoreCase = true) }
     }
 
+    fun findAllRequestsForDocument(documentKey: String): List<SignatureRequestRecord> {
+        val key = documentKey.trim()
+        if (key.isBlank()) return emptyList()
+        return _allRequests.value.filter { it.mailId.equals(key, ignoreCase = true) }
+    }
+
     fun findApprovedRequestForDocument(documentKey: String): SignatureRequestRecord? {
         val key = documentKey.trim()
         if (key.isBlank()) return null
         return _allRequests.value.firstOrNull {
             it.mailId.equals(key, ignoreCase = true) && it.isApproved
+        }
+    }
+
+    /**
+     * Mengajukan dokumen dengan 2, 3, 4 atau lebih Penandatangan sekaligus (Auto-Request Sekaligus)
+     * kepada masing-masing akun ASN terkait (`target_signatory` = NIP 18 digit ASN bersangkutan).
+     * Draf PDF dibuat & diunggah 1 kali ke Firebase Storage, lalu setiap slot penandatangan
+     * dibuatkan dokumen `signature_requests` (`status = PENDING`) secara simultan agar notifikasi
+     * permintaan TTE langsung muncul HANYA pada akun ASN yang bersangkutan.
+     */
+    suspend fun submitMultiSignatoryDocumentForTteApproval(
+        spec: TteDocumentDraftSpec,
+        signatoryAssignments: List<Pair<com.example.model.TteSignatoryTarget, EOfficeOfficerOption>>,
+        actorName: String,
+        actorNip: String,
+        actorRole: String
+    ): Result<List<SignatureRequestRecord>> = withContext(Dispatchers.IO) {
+        if (!isFirebaseSignedIn()) {
+            _requiresFirebaseAuth.value = true
+            return@withContext Result.failure(
+                SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
+            )
+        }
+        if (!UserRole.canCreateEOfficeMail(actorRole)) {
+            return@withContext Result.failure(
+                SecurityException("Akses ditolak: Role Anda tidak memiliki hak mengajukan TTE dokumen.")
+            )
+        }
+        if (signatoryAssignments.isEmpty()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Daftar penandatangan dokumen tidak boleh kosong.")
+            )
+        }
+        val cleanDocKey = spec.documentKey.trim().take(128)
+        if (cleanDocKey.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Identitas dokumen TTE tidak valid."))
+        }
+
+        signatoryAssignments.forEach { (slot, officer) ->
+            if (!UserRole.canSignTte(officer.role)) {
+                return@withContext Result.failure(
+                    IllegalArgumentException("Akun tujuan (${officer.fullName} - ${slot.roleLabel}) tidak berwenang menandatangani TTE.")
+                )
+            }
+            val cleanNip = SignatureRequestRecord.normalizeNip(officer.nip)
+            if (cleanNip.isBlank()) {
+                return@withContext Result.failure(
+                    IllegalArgumentException("NIP ASN penandatangan untuk ${slot.roleLabel} wajib valid.")
+                )
+            }
+        }
+
+        // Saring hanya slot penandatangan yang belum PENDING dan belum APPROVED pada dokumen ini
+        val existingForDoc = _allRequests.value.filter { it.mailId.equals(cleanDocKey, ignoreCase = true) }
+        val slotsToSubmit = signatoryAssignments.filter { (slot, officer) ->
+            val targetNip = SignatureRequestRecord.normalizeNip(officer.nip)
+            val slotTag = "[SLOT:${slot.slotKey.uppercase()}]"
+            val alreadyActive = existingForDoc.any { req ->
+                (req.isPending || req.isApproved) && (
+                    req.targetSignatoryJabatan.contains(slotTag, ignoreCase = true) ||
+                        (SignatureRequestRecord.normalizeNip(req.targetSignatory).equals(targetNip, ignoreCase = true) &&
+                            req.targetSignatoryJabatan.contains(slot.roleLabel.take(18), ignoreCase = true))
+                    )
+            }
+            !alreadyActive
+        }
+
+        if (slotsToSubmit.isEmpty()) {
+            return@withContext Result.failure(
+                IllegalStateException("Seluruh penandatangan pada dokumen ini sudah diajukan (Menunggu Persetujuan / Disetujui).")
+            )
+        }
+
+        // Gunakan URL PDF terbaru jika sebagian pejabat sudah menyetujui, atau buat & unggah draf baru sekali
+        val existingPdfUrl = existingForDoc
+            .filter { it.isApproved && it.signedPdfUrl.isNotBlank() }
+            .maxByOrNull { it.approvedAtMillis }
+            ?.signedPdfUrl
+            ?: existingForDoc.firstOrNull { it.pdfUrl.isNotBlank() }?.pdfUrl
+
+        val draftDownloadUrl = if (!existingPdfUrl.isNullOrBlank()) {
+            existingPdfUrl
+        } else {
+            val draftFile = try {
+                spec.generateDraftPdfFile()
+            } catch (t: Throwable) {
+                return@withContext Result.failure(
+                    IllegalStateException("Gagal menyusun draf PDF dokumen untuk TTE: ${t.localizedMessage ?: "Kesalahan PDF"}", t)
+                )
+            }
+            if (!draftFile.exists() || draftFile.length() <= 0L) {
+                return@withContext Result.failure(IllegalStateException("Berkas draf PDF kosong dan tidak dapat diajukan TTE."))
+            }
+            val uploadRes = FirebaseStorageEOfficeUploader.uploadMailAttachment(
+                context = appContext,
+                uri = Uri.fromFile(draftFile),
+                mailType = EOfficeMailType.OUTGOING,
+                mailId = cleanDocKey.take(64)
+            )
+            uploadRes.getOrElse { err ->
+                return@withContext Result.failure(err)
+            }.downloadUrl
+        }
+
+        val baseNow = System.currentTimeMillis()
+        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
+            .ifBlank { "OP_${actorName.trim().take(16)}" }
+        val safeCategory = spec.category.trim().uppercase().take(32).ifBlank { TteDocumentCategory.OUTGOING_MAIL }
+        val totalSlotsCount = signatoryAssignments.size
+
+        return@withContext try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+            val createdRecords = mutableListOf<SignatureRequestRecord>()
+
+            slotsToSubmit.forEachIndexed { idx, (slot, officer) ->
+                val ts = baseNow + idx
+                val requestId = "TTE_REQ_${ts}_${UUID.randomUUID().toString().take(6)}"
+                val tteDocId = UUID.randomUUID().toString()
+                val cleanTargetNip = SignatureRequestRecord.normalizeNip(officer.nip)
+                val slotOrder = signatoryAssignments.indexOfFirst { it.first.slotKey == slot.slotKey } + 1
+                val jabatanWithSlot = "${slot.roleLabel.trim()} [SLOT:${slot.slotKey.uppercase()}]".take(150)
+                val titleWithSlot = if (totalSlotsCount > 1) {
+                    "${spec.docTitle.trim()} • TTD #$slotOrder/${totalSlotsCount} (${slot.roleLabel.trim()})".take(240)
+                } else {
+                    spec.docTitle.trim().ifBlank { "${TteDocumentCategory.toDisplayLabel(safeCategory)} • ${spec.nomorSurat}" }.take(240)
+                }
+
+                val record = SignatureRequestRecord(
+                    id = requestId,
+                    docId = tteDocId,
+                    docTitle = titleWithSlot,
+                    pdfUrl = draftDownloadUrl,
+                    requestedBy = cleanOperatorNip,
+                    targetSignatory = cleanTargetNip,
+                    status = SignatureRequestStatus.PENDING,
+                    timestampMillis = ts,
+                    mailId = cleanDocKey,
+                    mailType = safeCategory,
+                    nomorSurat = spec.nomorSurat.trim().take(120),
+                    perihal = spec.perihal.trim().take(500),
+                    pengirimTujuan = spec.pengirimTujuan.trim().take(200),
+                    tanggal = spec.tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate(baseNow) }.take(40),
+                    requestedByName = actorName.trim().ifBlank { "Petugas Pusdalops-PB" }.take(150),
+                    requestedByRole = actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80),
+                    targetSignatoryName = officer.fullName.trim().take(150),
+                    targetSignatoryJabatan = jabatanWithSlot,
+                    targetSignatoryRole = officer.role.trim().ifBlank { slot.role.ifBlank { "Pengawas" } }.take(80),
+                    verifyUrl = QrCodeGenerator.buildVerifyUrl(tteDocId),
+                    createdAtMillis = ts
+                )
+
+                db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
+                    .document(requestId)
+                    .set(record.toCreateFirestoreMap())
+                    .await()
+                createdRecords.add(record)
+            }
+
+            val createdIds = createdRecords.map { it.id }.toSet()
+            val updatedList = (createdRecords + _allRequests.value.filterNot { it.id in createdIds })
+                .sortedByDescending { it.timestampMillis }
+            _allRequests.value = updatedList
+            saveLocalCache(updatedList)
+            recomputeForActiveOfficer(updatedList)
+            Result.success(createdRecords)
+        } catch (t: Throwable) {
+            Log.e(TAG, "submitMultiSignatoryDocumentForTteApproval failed: ${t.message}", t)
+            Result.failure(
+                IllegalStateException("Gagal mengirim pengajuan TTE simultan ke Firestore: ${t.localizedMessage ?: "Kesalahan jaringan"}", t)
+            )
         }
     }
 
@@ -222,7 +398,9 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             return@withContext Result.failure(IllegalArgumentException("NIP Pejabat penandatangan wajib valid."))
         }
         val existingPending = _allRequests.value.firstOrNull {
-            it.mailId.equals(cleanDocKey, ignoreCase = true) && it.isPending
+            it.mailId.equals(cleanDocKey, ignoreCase = true) &&
+                it.isPending &&
+                SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(cleanTargetNip, ignoreCase = true)
         }
         if (existingPending != null) {
             return@withContext Result.failure(
@@ -496,21 +674,65 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         )
 
         // 1. Tempel QR Code tepat di tengah kolom tanda tangan Pejabat pada PDF asli
-        val preferredStampColumn = if (request.mailType.equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)) {
-            val signerMeta = listOf(signerName, signerJabatan, actorRole, request.targetSignatoryRole)
-                .joinToString(" ")
-                .lowercase()
-            when {
-                signerMeta.contains("koord") || signerMeta.contains("administrasi") || signerMeta.contains("fitradinata") -> "LEFT"
-                signerMeta.contains("manajer") || signerMeta.contains("hitatun") -> "RIGHT"
+        // Jika dokumen memiliki beberapa penandatangan (2, 3, 4 penandatangan), gunakan signedPdfUrl terbaru dari
+        // penandatangan sebelumnya pada mailId yang sama agar seluruh QR Code terkumpul pada 1 dokumen PDF utuh.
+        val latestSignedSiblingUrl = if (request.mailId.isNotBlank()) {
+            _allRequests.value
+                .filter {
+                    it.id != request.id &&
+                        it.mailId.equals(request.mailId, ignoreCase = true) &&
+                        it.isApproved &&
+                        it.signedPdfUrl.isNotBlank()
+                }
+                .maxByOrNull { it.approvedAtMillis }
+                ?.signedPdfUrl
+        } else {
+            null
+        }
+        val effectiveSourcePdfUrl = latestSignedSiblingUrl?.takeIf { it.isNotBlank() } ?: request.pdfUrl
+
+        val signerMeta = listOf(signerJabatan, request.targetSignatoryRole, signerName, actorRole)
+            .joinToString(" ")
+            .lowercase()
+        val preferredStampColumn = when {
+            request.mailType.equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true) -> when {
+                signerMeta.contains("[slot:operator_pusdalops]") ||
+                    request.targetSignatoryJabatan.contains("operator", ignoreCase = true) ||
+                    request.targetSignatoryRole.equals("Operator Pusdalops-PB", ignoreCase = true) -> "PAGE1_OPERATOR"
+                signerMeta.contains("[slot:koord_admin]") ||
+                    signerMeta.contains("koord") ||
+                    signerMeta.contains("administrasi") ||
+                    signerMeta.contains("fitradinata") -> "LEFT"
+                signerMeta.contains("[slot:manajer_pusdalops]") ||
+                    signerMeta.contains("manajer") ||
+                    signerMeta.contains("hitatun") -> "RIGHT"
                 else -> "CENTER"
             }
-        } else {
-            ""
+
+            request.mailType.equals(TteDocumentCategory.LAPORAN_DALA, ignoreCase = true) ||
+                request.mailType.equals(TteDocumentCategory.REKAP_LAPORAN_BENCANA, ignoreCase = true) -> when {
+                signerMeta.contains("[slot:koord_admin]") || signerMeta.contains("koord") || signerMeta.contains("administrasi") -> "LEFT"
+                signerMeta.contains("[slot:manajer_pusdalops]") || signerMeta.contains("manajer") -> "RIGHT"
+                else -> "CENTER"
+            }
+
+            request.mailType.equals(TteDocumentCategory.SURAT_JALAN_LOGISTIK, ignoreCase = true) -> when {
+                signerMeta.contains("[slot:otoritas_gudang]") || signerMeta.contains("gudang") -> "LEFT"
+                signerMeta.contains("[slot:kurir_trc]") || signerMeta.contains("penyalur") || signerMeta.contains("trc") -> "MID"
+                signerMeta.contains("[slot:koordinator_posko]") || signerMeta.contains("posko") -> "RIGHT"
+                else -> "CENTER"
+            }
+
+            request.mailType.equals(TteDocumentCategory.BERITA_ACARA_OPNAME, ignoreCase = true) -> when {
+                signerMeta.contains("[slot:pengawas]") || signerMeta.contains("kepala pelaksana") || signerMeta.contains("kalak") -> "LEFT"
+                else -> "RIGHT"
+            }
+
+            else -> ""
         }
         val stampedFileRes = SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave(
             context = appContext,
-            sourcePdfUrl = request.pdfUrl,
+            sourcePdfUrl = effectiveSourcePdfUrl,
             tteDocId = effectiveDocId,
             signerName = signerName,
             signerJabatan = signerJabatan,
@@ -908,25 +1130,37 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         _mySubmittedRequests.value = mySubmitted
 
         if (isLoggedIn && activeNip.isNotBlank()) {
-            val latestPending = myPending.firstOrNull()
-            if (latestPending != null &&
+            // Notifikasi Permintaan TTE HANYA dimunculkan secara dinamis pada akun ASN yang NIP-nya cocok
+            // dengan `target_signatory` (tidak ada hardcode notifikasi).
+            val unnotifiedPendingForActiveAsn = myPending.filter { req ->
                 !EOfficeNotificationHelper.wasTteEventNotified(
                     appContext,
                     activeNip,
-                    latestPending.id,
-                    latestPending.status,
-                    latestPending.timestampMillis
+                    req.id,
+                    req.status,
+                    req.timestampMillis
                 )
-            ) {
+            }
+            if (unnotifiedPendingForActiveAsn.isNotEmpty()) {
+                val latestPending = unnotifiedPendingForActiveAsn.first()
                 EOfficeNotificationHelper.sendTtePendingNotification(
                     context = appContext,
                     pendingCount = myPending.size,
                     latestRequest = latestPending,
                     signatoryNip = activeNip
                 )
+                // Tandai setiap permintaan baru untuk NIP aktif ini agar tidak terlewat jika ada multi-pengajuan
+                unnotifiedPendingForActiveAsn.drop(1).forEach { extraReq ->
+                    EOfficeNotificationHelper.sendTtePendingNotification(
+                        context = appContext,
+                        pendingCount = myPending.size,
+                        latestRequest = extraReq,
+                        signatoryNip = activeNip
+                    )
+                }
             }
 
-            // Pengingat SLA otomatis jika ada dokumen menunggu TTE lebih dari 24 jam
+            // Pengingat SLA otomatis jika ada dokumen menunggu TTE lebih dari 24 jam khusus ASN bersangkutan
             val overduePending = myPending.filter { it.isSlaOverdue() }
             if (overduePending.isNotEmpty()) {
                 EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(

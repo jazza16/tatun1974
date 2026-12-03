@@ -198,17 +198,18 @@ class EOfficeSecretariatTest {
     }
 
     @Test
-    fun tteSignatoryRbac_onlyAllowsAuthorizedLeadershipRoles() {
+    fun tteSignatoryRbac_allowsAllOfficialBpbdOfficerRolesAndBlocksNonOfficers() {
         assertTrue(UserRole.canSignTte("Manajer Pusdalops-PB"))
         assertTrue(UserRole.canSignTte("Kalak BPBD"))
         assertTrue(UserRole.canSignTte("Kepala Pelaksana BPBD"))
         assertTrue(UserRole.canSignTte("Pengawas BPBD"))
         assertTrue(UserRole.canSignTte("Sekretaris BPBD"))
         assertTrue(UserRole.canSignTte("Supervisor BPBD"))
+        assertTrue(UserRole.canSignTte("Operator Pusdalops-PB"))
+        assertTrue(UserRole.canSignTte("Koord. Administrasi"))
+        assertTrue(UserRole.canSignTte("Tim Reaksi Cepat (TRC)"))
+        assertTrue(UserRole.canSignTte("Petugas Posko & Logistik"))
 
-        assertFalse(UserRole.canSignTte("Operator Pusdalops-PB"))
-        assertFalse(UserRole.canSignTte("Koord. Administrasi"))
-        assertFalse(UserRole.canSignTte("Tim Reaksi Cepat (TRC)"))
         assertFalse(UserRole.canSignTte("Relawan BPBD"))
         assertFalse(UserRole.canSignTte("Warga"))
     }
@@ -491,6 +492,25 @@ class EOfficeSecretariatTest {
         assertEquals(com.example.model.TteDocumentCategory.LAPORAN_HARIAN, draftSpec.category)
         assertTrue(draftSpec.docTitle.contains("Kota Mukomuko"))
 
+        assertEquals(4, draftSpec.signatoryTargets.size)
+        assertEquals(
+            listOf(
+                com.example.model.DocumentSettings.SLOT_OPERATOR,
+                com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
+                com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS,
+                com.example.model.DocumentSettings.SLOT_PENGAWAS
+            ),
+            draftSpec.signatoryTargets.map { it.slotKey }
+        )
+
+        val operatorSig = com.example.model.ResolvedSignatory(
+            slotKey = com.example.model.DocumentSettings.SLOT_OPERATOR,
+            roleLine1 = "Operator Pusdalops",
+            roleLine2 = "",
+            formattedName = "YUDHA SOFRIANTO",
+            nip = "199807202025061002",
+            nipLine = "NIP. 199807202025061002"
+        )
         val koordSig = com.example.model.ResolvedSignatory(
             slotKey = com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
             roleLine1 = "Koord. Administrasi",
@@ -516,6 +536,15 @@ class EOfficeSecretariatTest {
             nipLine = "NIP. 197906072006041011"
         )
 
+        val approvedOperator = SignatureRequestRecord(
+            id = "REQ_OP",
+            docId = "doc-operator",
+            targetSignatory = "199807202025061002",
+            targetSignatoryName = "YUDHA SOFRIANTO",
+            targetSignatoryJabatan = "[SLOT:operator_pusdalops] Operator Pusdalops",
+            targetSignatoryRole = "Operator Pusdalops-PB",
+            status = SignatureRequestStatus.APPROVED
+        )
         val approvedKoord = SignatureRequestRecord(
             id = "REQ_K",
             docId = "doc-koord",
@@ -542,16 +571,67 @@ class EOfficeSecretariatTest {
         )
 
         assertEquals(
+            com.example.model.DocumentSettings.SLOT_OPERATOR,
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(
+                approvedOperator,
+                koordSig,
+                manajerSig,
+                pengawasSig,
+                operatorSig.nip
+            )
+        )
+        assertEquals(
             com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
-            com.example.util.PdfGenerator.resolveSignatorySlotForTte(approvedKoord, koordSig, manajerSig, pengawasSig)
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(
+                approvedKoord,
+                koordSig,
+                manajerSig,
+                pengawasSig,
+                operatorSig.nip
+            )
         )
         assertEquals(
             com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS,
-            com.example.util.PdfGenerator.resolveSignatorySlotForTte(approvedManajer, koordSig, manajerSig, pengawasSig)
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(
+                approvedManajer,
+                koordSig,
+                manajerSig,
+                pengawasSig,
+                operatorSig.nip
+            )
         )
         assertEquals(
             com.example.model.DocumentSettings.SLOT_PENGAWAS,
-            com.example.util.PdfGenerator.resolveSignatorySlotForTte(approvedKalaksa, koordSig, manajerSig, pengawasSig)
+            com.example.util.PdfGenerator.resolveSignatorySlotForTte(
+                approvedKalaksa,
+                koordSig,
+                manajerSig,
+                pengawasSig,
+                operatorSig.nip
+            )
         )
+
+        // Verifikasi filter notifikasi dinamis: setiap permohonan PENDING hanya cocok dengan NIP ASN bersangkutan
+        val pendingMultiRequests = draftSpec.signatoryTargets.mapIndexed { idx, target ->
+            SignatureRequestRecord(
+                id = "REQ_MULTI_$idx",
+                docId = "doc-multi-$idx",
+                targetSignatory = SignatureRequestRecord.normalizeNip(target.nip),
+                targetSignatoryName = target.fullName,
+                targetSignatoryJabatan = "[SLOT:${target.slotKey}] ${target.roleLabel}",
+                targetSignatoryRole = target.role,
+                status = SignatureRequestStatus.PENDING
+            )
+        }
+        val koordTarget = draftSpec.signatoryTargets.first {
+            it.slotKey == com.example.model.DocumentSettings.SLOT_KOORD_ADMIN
+        }
+        val koordNip = SignatureRequestRecord.normalizeNip(koordTarget.nip)
+        assertTrue(koordNip.isNotBlank())
+        val onlyForKoord = pendingMultiRequests.filter {
+            it.isPending && SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(koordNip, ignoreCase = true)
+        }
+        assertEquals(1, onlyForKoord.size)
+        assertEquals(koordTarget.fullName, onlyForKoord.first().targetSignatoryName)
     }
 }

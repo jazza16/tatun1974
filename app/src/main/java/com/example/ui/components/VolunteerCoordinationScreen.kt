@@ -2609,6 +2609,39 @@ private fun VolunteerDirectoryCard(
                                 softWrap = false
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val cardContext = androidx.compose.ui.platform.LocalContext.current
+                        val cardLetterNo = volunteer.suratTugasNumber.ifBlank {
+                            com.example.util.VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
+                        }
+                        val cardSuratTugasSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                                "${volunteer.nik}_$cardLetterNo"
+                            ),
+                            category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                            nomorSurat = cardLetterNo,
+                            docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
+                            perihal = "Penugasan Relawan ${volunteer.fullName} (NIK ${volunteer.nik}) di ${volunteer.effectivePoskoName()}",
+                            pengirimTujuan = "${volunteer.fullName} (${volunteer.organization.ifBlank { "Relawan TRC BPBD" }})",
+                            generateDraftPdfFile = {
+                                com.example.util.VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
+                                    context = cardContext,
+                                    volunteer = volunteer,
+                                    assignedDistrict = volunteer.effectivePoskoDistrict(),
+                                    assignedPoskoName = volunteer.effectivePoskoName(),
+                                    assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
+                                    letterNumber = cardLetterNo,
+                                    officerName = "Petugas Pusdalops-PB"
+                                )
+                            }
+                        )
+                        UniversalTteActionBar(
+                            spec = cardSuratTugasSpec,
+                            darkSurface = false,
+                            compact = true
+                        )
                     }
                 }
             }
@@ -3874,6 +3907,41 @@ private fun VolunteerVerificationTabContent(
                                 softWrap = false
                             )
                         }
+                    }
+
+                    if (statusEnum == VolunteerStatus.ASSIGNED || volunteer.suratTugasNumber.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val verifyCardContext = androidx.compose.ui.platform.LocalContext.current
+                        val verifyLetterNo = volunteer.suratTugasNumber.ifBlank {
+                            com.example.util.VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
+                        }
+                        val verifySuratTugasSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                                "${volunteer.nik}_$verifyLetterNo"
+                            ),
+                            category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                            nomorSurat = verifyLetterNo,
+                            docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
+                            perihal = "Penugasan Relawan ${volunteer.fullName} (NIK ${volunteer.nik}) di ${volunteer.effectivePoskoName()}",
+                            pengirimTujuan = "${volunteer.fullName} (${volunteer.organization.ifBlank { "Relawan TRC BPBD" }})",
+                            generateDraftPdfFile = {
+                                com.example.util.VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
+                                    context = verifyCardContext,
+                                    volunteer = volunteer,
+                                    assignedDistrict = volunteer.effectivePoskoDistrict(),
+                                    assignedPoskoName = volunteer.effectivePoskoName(),
+                                    assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
+                                    letterNumber = verifyLetterNo,
+                                    officerName = "Petugas Pusdalops-PB"
+                                )
+                            }
+                        )
+                        UniversalTteActionBar(
+                            spec = verifySuratTugasSpec,
+                            darkSurface = false,
+                            compact = true
+                        )
                     }
                 }
             }

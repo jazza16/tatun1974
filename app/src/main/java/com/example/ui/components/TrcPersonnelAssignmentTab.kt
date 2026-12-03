@@ -822,6 +822,91 @@ fun TrcPersonnelAssignmentTab(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+
+                        // Fitur Ajukan TTE QR Pejabat langsung di bawah tombol GENERATE & CETAK SPT
+                        val isCitizenTypeForSpec = selectedSptType == TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                        val chosenCitizenForSpec = if (isCitizenTypeForSpec) activeCitizenReport else null
+                        val effectiveIncidentCodeForSpec = chosenCitizenForSpec?.let { "WARGA-${it.id.takeLast(7)}" } ?: assessment.incidentCode
+                        val effectiveDisasterTitleForSpec = chosenCitizenForSpec?.disasterType?.ifBlank { assessment.disasterType } ?: assessment.disasterType
+                        val effectiveDistrictForSpec = chosenCitizenForSpec?.district?.ifBlank { assessment.district } ?: assessment.district
+                        val effectiveLocationDetailForSpec = chosenCitizenForSpec?.let {
+                            val coord = String.format(Locale.US, "%.4f, %.4f", it.latitude, it.longitude)
+                            "${it.incidentLocation.ifBlank { "Desa ${it.village}" }}, Desa ${it.village} (GPS: $coord)"
+                        } ?: assessment.villageLocation
+                        val effectiveLetterNumberForSpec = letterNumberInput.trim().ifBlank {
+                            TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                                sequenceTail = effectiveIncidentCodeForSpec,
+                                assignmentType = selectedSptType
+                            )
+                        }
+                        val matchedIssuedOrder = issuedOrders.firstOrNull {
+                            it.letterNumber.equals(effectiveLetterNumberForSpec, ignoreCase = true)
+                        }
+                        val activeGeneratorSptKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.SPT_TRC,
+                            matchedIssuedOrder?.orderId?.ifBlank { effectiveLetterNumberForSpec } ?: effectiveLetterNumberForSpec
+                        )
+                        val activeGeneratorSptSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = activeGeneratorSptKey,
+                            category = com.example.model.TteDocumentCategory.SPT_TRC,
+                            nomorSurat = effectiveLetterNumberForSpec,
+                            docTitle = "SPT ${TrcStandards.sptTypeShortBadge(selectedSptType)} • $effectiveLetterNumberForSpec",
+                            perihal = "Penugasan ${selectedMembers.size} ASN${if (selectedAppointedVolunteers.isNotEmpty()) " + ${selectedAppointedVolunteers.size} Relawan" else ""} — $effectiveDisasterTitleForSpec di Kec. $effectiveDistrictForSpec",
+                            pengirimTujuan = "Tim Reaksi Cepat (TRC) BPBD Kab. Mukomuko",
+                            generateDraftPdfFile = {
+                                val basisTextForSpec = buildString {
+                                    append("Komposisi ${selectedMembers.size} ASN disinkronkan berdasarkan kewenangan ${TrcStandards.sptTypeShortBadge(selectedSptType)}")
+                                    if (initialRecommendation.requiredSkills.isNotEmpty()) {
+                                        append(" • Keahlian Acuan: ${initialRecommendation.requiredSkills.joinToString(", ")}")
+                                    }
+                                    if (selectedAppointedVolunteers.isNotEmpty()) {
+                                        append(" • Menunjuk ${selectedAppointedVolunteers.size} Relawan (")
+                                        append(selectedAppointedVolunteers.joinToString("; ") { "${it.fullName} [${it.volunteerId}]" })
+                                        append(")")
+                                    }
+                                }
+                                val nowWibForSpec = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")).apply {
+                                    timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+                                }.format(Date()) + " WIB"
+                                val draftOrder = matchedIssuedOrder ?: TrcAssignmentOrder(
+                                    orderId = "SPT-${effectiveIncidentCodeForSpec.takeLast(6)}",
+                                    letterNumber = effectiveLetterNumberForSpec,
+                                    incidentCode = effectiveIncidentCodeForSpec,
+                                    disasterTitle = effectiveDisasterTitleForSpec,
+                                    locationDistrict = effectiveDistrictForSpec,
+                                    locationDetail = effectiveLocationDetailForSpec,
+                                    startDate = startDateInput.trim().ifBlank { todayFormatted },
+                                    endDate = endDateInput.trim().ifBlank { todayFormatted },
+                                    missionSummary = missionNoteInput.trim(),
+                                    alertLevel = chosenCitizenForSpec?.status?.ifBlank { assessment.alertLevel } ?: assessment.alertLevel,
+                                    assignedPersonnel = selectedMembers,
+                                    kalaksaName = kalaksaName,
+                                    kalaksaNip = kalaksaNip,
+                                    issuedAtWib = nowWibForSpec,
+                                    assignmentType = selectedSptType,
+                                    assignedVolunteers = selectedAppointedVolunteers,
+                                    assignmentBasisSummary = basisTextForSpec,
+                                    tteDocId = UUID.randomUUID().toString()
+                                )
+                                if (matchedIssuedOrder == null && selectedMembers.isNotEmpty()) {
+                                    onOrderIssued(draftOrder)
+                                }
+                                val bytes = TrcAssignmentPdfGenerator.buildAssignmentPdfBytes(
+                                    context = context,
+                                    order = draftOrder
+                                )
+                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_SPT_TRC_${draftOrder.orderId}.pdf",
+                                    pdfBytes = bytes
+                                )
+                            }
+                        )
+                        UniversalTteActionBar(
+                            spec = activeGeneratorSptSpec,
+                            darkSurface = true,
+                            compact = false
+                        )
                     }
                 }
             }

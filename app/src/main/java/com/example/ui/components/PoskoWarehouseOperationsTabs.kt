@@ -695,6 +695,67 @@ fun WarehouseMovementAndSupplyChainTab(
                         val waybillRef = firstReq?.fulfilledRefDocNo?.ifBlank {
                             "SJ-TRC-${firstReq.trcReportId.ifBlank { "MMK" }}"
                         } ?: "SJ-TRC-MMK"
+                        val resolvedTeamForTteSpec = remember(
+                            effectiveTrcRequests,
+                            activeOfficerName,
+                            volunteers,
+                            overrideWarehouseNip,
+                            overrideCourierNip,
+                            overrideCourierVolunteerId,
+                            overridePoskoCoordNip,
+                            overridePoskoCoordVolunteerId,
+                            includeSkilledVolunteers,
+                            manualVolunteerIds
+                        ) {
+                            PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
+                                context = context,
+                                requests = effectiveTrcRequests,
+                                rawOfficerName = activeOfficerName,
+                                volunteersOverride = volunteers,
+                                overrideWarehouseNip = overrideWarehouseNip,
+                                overrideCourierNip = overrideCourierNip,
+                                overrideCourierVolunteerId = overrideCourierVolunteerId,
+                                overridePoskoCoordNip = overridePoskoCoordNip,
+                                overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
+                                includeSkilledVolunteers = includeSkilledVolunteers,
+                                manualVolunteerIds = manualVolunteerIds
+                            )
+                        }
+                        val waybillSignatoryTargets = remember(resolvedTeamForTteSpec) {
+                            val settings = com.example.data.repository.DocumentSettingsRepository.getCachedOrDefaultSettings(context)
+                            val pengawas = com.example.data.repository.DocumentSettingsRepository.resolveSignatories(context, settings)[com.example.model.DocumentSettings.SLOT_PENGAWAS]
+                            listOf(
+                                com.example.model.TteSignatoryTarget(
+                                    slotKey = "otoritas_gudang",
+                                    roleLabel = "Otoritas Gudang BPBD (Yang Menyerahkan)",
+                                    fullName = resolvedTeamForTteSpec.warehouseOfficer.fullName,
+                                    nip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedTeamForTteSpec.warehouseOfficer.nip),
+                                    role = resolvedTeamForTteSpec.warehouseOfficer.officialRole.ifBlank { "Koord. Administrasi" }
+                                ),
+                                com.example.model.TteSignatoryTarget(
+                                    slotKey = "kurir_trc",
+                                    roleLabel = "Tim Reaksi Cepat / Petugas Penyalur",
+                                    fullName = resolvedTeamForTteSpec.trcDeliveryOfficer.fullName,
+                                    nip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedTeamForTteSpec.trcDeliveryOfficer.nip),
+                                    role = resolvedTeamForTteSpec.trcDeliveryOfficer.officialRole.ifBlank { "Tim Reaksi Cepat (TRC)" }
+                                ),
+                                com.example.model.TteSignatoryTarget(
+                                    slotKey = "koordinator_posko",
+                                    roleLabel = "Koordinator Posko Penerima",
+                                    fullName = resolvedTeamForTteSpec.poskoCoordinator.fullName,
+                                    nip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedTeamForTteSpec.poskoCoordinator.nip),
+                                    role = resolvedTeamForTteSpec.poskoCoordinator.officialRole.ifBlank { "Petugas Posko & Logistik" }
+                                ),
+                                com.example.model.TteSignatoryTarget(
+                                    slotKey = com.example.model.DocumentSettings.SLOT_PENGAWAS,
+                                    roleLabel = "Kepala Pelaksana BPBD Kabupaten Mukomuko",
+                                    fullName = pengawas?.formattedName ?: "RURI IRWANDI, ST, MT",
+                                    nip = com.example.model.SignatureRequestRecord.normalizeNip(pengawas?.nipLine.orEmpty())
+                                        .ifBlank { "197906072006041011" },
+                                    role = "Pengawas"
+                                )
+                            )
+                        }
                         val waybillTteSpec = com.example.model.TteDocumentDraftSpec(
                             documentKey = com.example.model.TteDocumentCategory.buildStableKey(
                                 com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
@@ -705,25 +766,13 @@ fun WarehouseMovementAndSupplyChainTab(
                             docTitle = "SPT & Surat Jalan Logistik ($waybillRef)",
                             perihal = "Distribusi ${effectiveTrcRequests.size} item logistik ke ${firstReq?.poskoName ?: "Posko Lapangan"} (Kec. ${firstReq?.district ?: "Mukomuko"})",
                             pengirimTujuan = firstReq?.poskoName ?: "Posko Penerima BPBD Mukomuko",
+                            signatoryTargets = waybillSignatoryTargets,
                             generateDraftPdfFile = {
-                                val resolvedForTte = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
-                                    context = context,
-                                    requests = effectiveTrcRequests,
-                                    rawOfficerName = activeOfficerName,
-                                    volunteersOverride = volunteers,
-                                    overrideWarehouseNip = overrideWarehouseNip,
-                                    overrideCourierNip = overrideCourierNip,
-                                    overrideCourierVolunteerId = overrideCourierVolunteerId,
-                                    overridePoskoCoordNip = overridePoskoCoordNip,
-                                    overridePoskoCoordVolunteerId = overridePoskoCoordVolunteerId,
-                                    includeSkilledVolunteers = includeSkilledVolunteers,
-                                    manualVolunteerIds = manualVolunteerIds
-                                )
                                 val bytes = TrcAssignmentPdfGenerator.buildLogisticsWaybillPdfBytes(
                                     context = context,
                                     requests = effectiveTrcRequests,
                                     officerName = activeOfficerName,
-                                    resolvedTeam = resolvedForTte
+                                    resolvedTeam = resolvedTeamForTteSpec
                                 )
                                 com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
                                     context = context,
@@ -895,6 +944,7 @@ fun WarehouseMovementAndSupplyChainTab(
                                         docTitle = "SPT & Surat Jalan Droping (${req.itemName})",
                                         perihal = "SPT & Surat Jalan Droping Logistik: ${req.itemName} (${req.requestedQuantity} ${req.unit}) -> ${req.poskoName}",
                                         pengirimTujuan = req.poskoName.ifBlank { "Posko Penerima BPBD Mukomuko" },
+                                        signatoryTargets = waybillSignatoryTargets,
                                         generateDraftPdfFile = {
                                             val resolvedItemTeam = PersonnelAutoSyncResolver.resolveLogisticsTeamFromContext(
                                                 context = context,

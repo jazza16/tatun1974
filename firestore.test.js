@@ -1376,7 +1376,7 @@ test("Signature requests enforce auth-only access, PENDING creation, signatory r
     unauth.collection("signature_requests").get()
   );
 
-  // Creating with APPROVED directly or targeting non-authority signatory ('Operator') must FAIL
+  // Creating with APPROVED directly or targeting non-officer ('Warga') must FAIL
   await assertFails(
     alice.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
       ...validRequest,
@@ -1386,7 +1386,7 @@ test("Signature requests enforce auth-only access, PENDING creation, signatory r
   await assertFails(
     alice.collection("signature_requests").doc("TTE_REQ_TEST_001").set({
       ...validRequest,
-      target_signatory_role: "Operator Pusdalops-PB",
+      target_signatory_role: "Warga",
     })
   );
 

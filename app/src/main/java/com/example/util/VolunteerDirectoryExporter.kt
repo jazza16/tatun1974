@@ -445,6 +445,43 @@ object VolunteerDirectoryExporter {
         return csvFile
     }
 
+    private fun buildWrappedCellLayout(
+        text: String,
+        maxWidthPx: Int,
+        paint: TextPaint,
+        maxLines: Int = Int.MAX_VALUE
+    ): StaticLayout {
+        val rawSafeText = text.trim().ifEmpty { "-" }
+        val safeText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rawSafeText)
+        val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
+        val width = maxWidthPx.coerceAtLeast(24)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val builder = StaticLayout.Builder.obtain(safeText, 0, safeText.length, configuredPaint, width)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(1.5f, 1.15f)
+                .setIncludePad(false)
+            if (maxLines < Int.MAX_VALUE) {
+                builder.setMaxLines(maxLines)
+            }
+            builder.build()
+        } else {
+            @Suppress("DEPRECATION")
+            StaticLayout(safeText, configuredPaint, width, Layout.Alignment.ALIGN_NORMAL, 1.15f, 1.5f, false)
+        }
+    }
+
+    private fun drawCellLayout(
+        canvas: android.graphics.Canvas,
+        layout: StaticLayout,
+        x: Float,
+        topY: Float
+    ) {
+        canvas.save()
+        canvas.translate(x, topY)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
     private fun drawWrappedCellText(
         canvas: android.graphics.Canvas,
         text: String,
@@ -452,27 +489,10 @@ object VolunteerDirectoryExporter {
         topY: Float,
         maxWidthPx: Int,
         paint: TextPaint,
-        maxLines: Int = 4
+        maxLines: Int = Int.MAX_VALUE
     ): Float {
-        val rawSafeText = text.trim().ifEmpty { "-" }
-        val safeText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rawSafeText)
-        val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(TextPaint(paint), letterSpacingEm = 0.03f)
-        val width = maxWidthPx.coerceAtLeast(24)
-        val layout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            StaticLayout.Builder.obtain(safeText, 0, safeText.length, configuredPaint, width)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(1.5f, 1.15f)
-                .setIncludePad(false)
-                .setMaxLines(maxLines)
-                .build()
-        } else {
-            @Suppress("DEPRECATION")
-            StaticLayout(safeText, configuredPaint, width, Layout.Alignment.ALIGN_NORMAL, 1.15f, 1.5f, false)
-        }
-        canvas.save()
-        canvas.translate(x, topY)
-        layout.draw(canvas)
-        canvas.restore()
+        val layout = buildWrappedCellLayout(text, maxWidthPx, paint, maxLines)
+        drawCellLayout(canvas, layout, x, topY)
         return layout.height.toFloat()
     }
 
@@ -719,7 +739,9 @@ object VolunteerDirectoryExporter {
                     }
 
                     y = drawTableHeader(canvas, y)
+                    var currentPageTableTopY = y
                     val maxBottomY = A4_HEIGHT - 56f
+                    val cellPadTop = 4f
 
                     sortedVolunteers.forEachIndexed { idx, v ->
                         val namaNikText = "${v.fullName}\nNIK: ${v.nik}\nID: ${v.id}"
@@ -732,9 +754,18 @@ object VolunteerDirectoryExporter {
                         val statusText = "${v.statusEnum().displayLabel}\n$attendanceLine" +
                             if (v.needsAssistance) "\n[DARURAT]" else ""
 
-                        // Estimasi tinggi baris sebelum menggambar agar tidak memotong halaman
-                        val estimatedRowHeight = 38f
-                        if (y + estimatedRowHeight > maxBottomY) {
+                        val l1 = buildWrappedCellLayout(namaNikText, (colWidth(1) - 8f).toInt(), cellBoldPaint)
+                        val l2 = buildWrappedCellLayout(orgHpText, (colWidth(2) - 8f).toInt(), cellTextPaint)
+                        val l3 = buildWrappedCellLayout(skillText, (colWidth(3) - 8f).toInt(), cellTextPaint)
+                        val l4 = buildWrappedCellLayout(poskoText, (colWidth(4) - 8f).toInt(), cellTextPaint)
+                        val l5 = buildWrappedCellLayout(statusText, (colWidth(5) - 8f).toInt(), cellBoldPaint)
+
+                        val rowHeight = max(
+                            max(l1.height.toFloat(), l2.height.toFloat()),
+                            max(max(l3.height.toFloat(), l4.height.toFloat()), l5.height.toFloat())
+                        ).coerceAtLeast(18f) + (cellPadTop * 2f)
+
+                        if (y > currentPageTableTopY && y + rowHeight > maxBottomY) {
                             drawFooterPage(canvas, currentPageNumber, currentDateTimeStr, settings)
                             pdfDoc.finishPage(currentPage)
                             activePage = null
@@ -748,22 +779,21 @@ object VolunteerDirectoryExporter {
 
                             y = MARGIN
                             y = drawTableHeader(canvas, y)
+                            currentPageTableTopY = y
                         }
 
                         val rowStartY = y
+                        val rowEndY = rowStartY + rowHeight
                         if (idx % 2 == 1) {
-                            canvas.drawRect(MARGIN, rowStartY, A4_WIDTH - MARGIN, rowStartY + 34f, zebraBgPaint)
+                            canvas.drawRect(MARGIN, rowStartY, A4_WIDTH - MARGIN, rowEndY, zebraBgPaint)
                         }
 
-                        val cellPadTop = 3f
-                        val h1 = drawWrappedCellText(canvas, namaNikText, colStart(1) + 4f, rowStartY + cellPadTop, (colWidth(1) - 8f).toInt(), cellBoldPaint, maxLines = 4)
-                        val h2 = drawWrappedCellText(canvas, orgHpText, colStart(2) + 4f, rowStartY + cellPadTop, (colWidth(2) - 8f).toInt(), cellTextPaint, maxLines = 4)
-                        val h3 = drawWrappedCellText(canvas, skillText, colStart(3) + 4f, rowStartY + cellPadTop, (colWidth(3) - 8f).toInt(), cellTextPaint, maxLines = 4)
-                        val h4 = drawWrappedCellText(canvas, poskoText, colStart(4) + 4f, rowStartY + cellPadTop, (colWidth(4) - 8f).toInt(), cellTextPaint, maxLines = 4)
-                        val h5 = drawWrappedCellText(canvas, statusText, colStart(5) + 4f, rowStartY + cellPadTop, (colWidth(5) - 8f).toInt(), cellBoldPaint, maxLines = 4)
+                        drawCellLayout(canvas, l1, colStart(1) + 4f, rowStartY + cellPadTop)
+                        drawCellLayout(canvas, l2, colStart(2) + 4f, rowStartY + cellPadTop)
+                        drawCellLayout(canvas, l3, colStart(3) + 4f, rowStartY + cellPadTop)
+                        drawCellLayout(canvas, l4, colStart(4) + 4f, rowStartY + cellPadTop)
+                        drawCellLayout(canvas, l5, colStart(5) + 4f, rowStartY + cellPadTop)
 
-                        val rowHeight = max(max(h1, h2), max(max(h3, h4), h5)).coerceAtLeast(18f) + (cellPadTop * 2f)
-                        val rowEndY = rowStartY + rowHeight
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = "${idx + 1}",
@@ -821,7 +851,14 @@ object VolunteerDirectoryExporter {
 
                     val noteBoxW = contentW * 0.52f
                     val signColW = contentW * 0.44f
-                    val noteBoxRect = RectF(MARGIN, y, MARGIN + noteBoxW, y + 98f)
+                    val archiveNoteLayout = buildWrappedCellLayout(
+                        text = "1. Dokumen ini merupakan arsip resmi daftar seluruh relawan terdaftar dan ditugaskan pada Pusdalops-PB BPBD Kabupaten Mukomuko.\n" +
+                            "2. Digunakan sebagai lampiran pelaporan berjenjang kepada Pimpinan/Instansi berwenang serta bukti dokumentasi personel pada pengakhiran waktu penanggulangan bencana.",
+                        maxWidthPx = (noteBoxW - 16f).toInt(),
+                        paint = cellTextPaint
+                    )
+                    val noteBoxH = max(98f, archiveNoteLayout.height + 28f)
+                    val noteBoxRect = RectF(MARGIN, y, MARGIN + noteBoxW, y + noteBoxH)
                     canvas.drawRoundRect(noteBoxRect, 6f, 6f, summaryFill)
                     canvas.drawRoundRect(noteBoxRect, 6f, 6f, summaryBorder)
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -834,16 +871,7 @@ object VolunteerDirectoryExporter {
                         initialFontSize = 7.8f,
                         minFontSize = 6.2f
                     )
-                    drawWrappedCellText(
-                        canvas = canvas,
-                        text = "1. Dokumen ini merupakan arsip resmi daftar seluruh relawan terdaftar dan ditugaskan pada Pusdalops-PB BPBD Kabupaten Mukomuko.\n" +
-                            "2. Digunakan sebagai lampiran pelaporan berjenjang kepada Pimpinan/Instansi berwenang serta bukti dokumentasi personel pada pengakhiran waktu penanggulangan bencana.",
-                        x = MARGIN + 8f,
-                        topY = y + 20f,
-                        maxWidthPx = (noteBoxW - 16f).toInt(),
-                        paint = cellTextPaint,
-                        maxLines = 6
-                    )
+                    drawCellLayout(canvas, archiveNoteLayout, MARGIN + 8f, y + 20f)
 
                     val signCenterX = A4_WIDTH - MARGIN - (signColW / 2f)
                     val signPaint = Paint(metaPaint).apply { textAlign = Paint.Align.CENTER }

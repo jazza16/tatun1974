@@ -101,8 +101,25 @@ fun UniversalTteActionBar(
         tteRepo.startRealtimeListener()
     }
 
-    val latestRequest: SignatureRequestRecord? = remember(allRequests, spec.documentKey) {
-        allRequests.firstOrNull { it.mailId.equals(spec.documentKey, ignoreCase = true) }
+    val documentRequests: List<SignatureRequestRecord> = remember(allRequests, spec.documentKey) {
+        allRequests.filter { it.mailId.equals(spec.documentKey, ignoreCase = true) }
+    }
+    val resolvedMultiSignatories = remember(spec, context) {
+        TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
+    }
+    val isMultiSignatoryDoc = resolvedMultiSignatories.size >= 2
+
+    val latestRequest: SignatureRequestRecord? = remember(documentRequests) {
+        documentRequests.firstOrNull()
+    }
+    val approvedRequests: List<SignatureRequestRecord> = remember(documentRequests) {
+        documentRequests.filter { it.isApproved }
+    }
+    val pendingRequests: List<SignatureRequestRecord> = remember(documentRequests) {
+        documentRequests.filter { it.isPending }
+    }
+    val latestApprovedPdfRequest: SignatureRequestRecord? = remember(approvedRequests) {
+        approvedRequests.maxByOrNull { it.approvedAtMillis }
     }
 
     var showSubmitDialog by remember { mutableStateOf(false) }
@@ -144,6 +161,266 @@ fun UniversalTteActionBar(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         when {
+            documentRequests.isEmpty() -> {
+                Button(
+                    onClick = { showSubmitDialog = true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF15803D),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Draw,
+                        contentDescription = "Ajukan TTE Pejabat",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val btnLabel = when {
+                        isMultiSignatoryDoc && compact ->
+                            "Ajukan TTE QR Pejabat (${resolvedMultiSignatories.size} Penandatangan Sekaligus)"
+                        isMultiSignatoryDoc ->
+                            "Ajukan TTE QR Pejabat • Auto-Request ${resolvedMultiSignatories.size} Penandatangan (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                        compact ->
+                            "Ajukan TTE QR Pejabat"
+                        else ->
+                            "Ajukan TTE QR Pejabat (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                    }
+                    Text(
+                        text = btnLabel,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            isMultiSignatoryDoc -> {
+                val totalSlots = resolvedMultiSignatories.size
+                val approvedCount = approvedRequests.size.coerceAtMost(totalSlots)
+                val pendingCount = pendingRequests.size
+                val allApproved = approvedCount >= totalSlots && pendingCount == 0
+                val hasOverdue = pendingRequests.any { it.isSlaOverdue() }
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = when {
+                        allApproved && darkSurface -> Color(0xFF052E16)
+                        allApproved -> Color(0xFFECFDF5)
+                        hasOverdue && darkSurface -> Color(0xFF450A0A)
+                        hasOverdue -> Color(0xFFFEF2F2)
+                        darkSurface -> Color(0xFF1E293B)
+                        else -> Color(0xFFFFFBEB)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            allApproved -> Color(0xFF22C55E)
+                            hasOverdue -> Color(0xFFEF4444)
+                            else -> Color(0xFFF59E0B)
+                        }
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (allApproved) Icons.Default.VerifiedUser else Icons.Default.HourglassTop,
+                                contentDescription = "Status Multi-Penandatangan TTE",
+                                tint = when {
+                                    allApproved && darkSurface -> Color(0xFF86EFAC)
+                                    allApproved -> Color(0xFF15803D)
+                                    hasOverdue -> Color(0xFFEF4444)
+                                    darkSurface -> Color(0xFFFDE68A)
+                                    else -> Color(0xFFB45309)
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (allApproved) {
+                                        "TTE Sah Lengkap ($approvedCount/$totalSlots Penandatangan)"
+                                    } else {
+                                        "Status TTE Multi-Penandatangan ($approvedCount/$totalSlots Disetujui • $pendingCount Menunggu)"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = when {
+                                        allApproved && darkSurface -> Color(0xFF86EFAC)
+                                        allApproved -> Color(0xFF166534)
+                                        darkSurface -> Color(0xFFFDE68A)
+                                        else -> Color(0xFF92400E)
+                                    },
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Notifikasi TTE terkirim otomatis (auto-request) hanya kepada akun ASN bersangkutan.",
+                                    fontSize = 9.8.sp,
+                                    color = if (darkSurface) Color(0xFFCBD5E1) else Color(0xFF475569),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        // Daftar ringkas status tiap kolom penandatangan (1..N)
+                        resolvedMultiSignatories.forEachIndexed { idx, slotTarget ->
+                            val slotTag = "[SLOT:${slotTarget.slotKey.uppercase()}]"
+                            val matchedReq = documentRequests.firstOrNull { req ->
+                                req.targetSignatoryJabatan.contains(slotTag, ignoreCase = true)
+                            } ?: documentRequests.firstOrNull { req ->
+                                val reqNip = SignatureRequestRecord.normalizeNip(req.targetSignatory)
+                                val slotNip = SignatureRequestRecord.normalizeNip(slotTarget.nip)
+                                (reqNip.isNotBlank() && reqNip == slotNip &&
+                                    req.targetSignatoryJabatan.contains(slotTarget.roleLabel.take(12), ignoreCase = true))
+                            }
+
+                            val statusLabel = when {
+                                matchedReq == null -> "Belum Diajukan"
+                                matchedReq.isApproved -> "Disetujui ✓"
+                                matchedReq.isRejected -> "Ditolak"
+                                matchedReq.isRevoked -> "Dibatalkan"
+                                else -> "Menunggu TTE"
+                            }
+                            val statusColor = when {
+                                matchedReq?.isApproved == true -> if (darkSurface) Color(0xFF86EFAC) else Color(0xFF15803D)
+                                matchedReq?.isRejected == true || matchedReq?.isRevoked == true -> Color(0xFFFCA5A5)
+                                matchedReq?.isPending == true -> if (darkSurface) Color(0xFFFDE68A) else Color(0xFFB45309)
+                                else -> textSecondary
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${idx + 1}. ${slotTarget.roleLabel}: ${matchedReq?.targetSignatoryName?.ifBlank { slotTarget.fullName } ?: slotTarget.fullName}",
+                                    fontSize = 10.2.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = statusLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = statusColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        if (latestApprovedPdfRequest != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        openSignedPdf(
+                                            latestApprovedPdfRequest.signedPdfUrl.ifBlank { latestApprovedPdfRequest.pdfUrl }
+                                        )
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF15803D),
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("btn_open_signed_tte_${spec.category.lowercase()}")
+                                ) {
+                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Buka PDF TTE",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = { verifyDocId = latestApprovedPdfRequest.docId },
+                                    border = BorderStroke(1.dp, Color(0xFF22C55E)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("btn_verify_signed_tte_${spec.category.lowercase()}")
+                                ) {
+                                    Icon(
+                                        Icons.Default.QrCode2,
+                                        contentDescription = null,
+                                        tint = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Verifikasi TTE",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!allApproved) {
+                            OutlinedButton(
+                                onClick = { showSubmitDialog = true },
+                                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Draw,
+                                    contentDescription = null,
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Konfigurasi / Ajukan Penandatangan Belum TTE",
+                                    fontSize = 10.8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (darkSurface) Color(0xFFBAE6FD) else Color(0xFF0369A1),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             latestRequest == null -> {
                 Button(
                     onClick = { showSubmitDialog = true },
@@ -770,6 +1047,12 @@ fun TteRevokeDocumentDialog(
 
 /**
  * Dialog Universal Pengajuan TTE Pejabat untuk seluruh dokumen resmi BPBD.
+ * Mendukung:
+ * - Dokumen 1 Penandatangan (mis. SPT TRC, Surat Keluar, Surat Tugas Relawan).
+ * - Dokumen Multi-Penandatangan (2, 3, 4 atau lebih Penandatangan, seperti Laporan Harian Pusdalops 4 Penandatangan,
+ *   SPT & Surat Jalan Logistik 4 Penandatangan, Laporan DaLA 3 Penandatangan, Berita Acara Stock Opname 2 Penandatangan):
+ *   Konfigurasi pengajuan diatur sekaligus (Auto-Request Sekaligus) ke akun ASN terkait berdasarkan NIP
+ *   sehingga notifikasi permintaan TTE langsung muncul HANYA pada akun ASN bersangkutan.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -788,21 +1071,58 @@ fun UniversalTteSubmissionDialog(
     val requiresFirebaseAuth by tteRepo.requiresFirebaseAuth.collectAsStateWithLifecycle()
 
     val authorizedSignatories = remember(allOfficers) {
-        allOfficers.filter { UserRole.canSignTte(it.role) }
-            .ifEmpty {
-                officerAuth.getOfficerRoster()
-                    .filter { UserRole.canSignTte(it.role) }
-                    .map {
-                        EOfficeOfficerOption(
-                            id = it.id,
-                            nip = it.nip,
-                            fullName = it.fullName,
-                            role = it.role,
-                            unit = it.unit
-                        )
-                    }
+        val fromRepo = allOfficers.filter { UserRole.canSignTte(it.role) }
+        val fromRoster = officerAuth.getOfficerRoster()
+            .filter { UserRole.canSignTte(it.role) }
+            .map {
+                EOfficeOfficerOption(
+                    id = it.id,
+                    nip = it.nip,
+                    fullName = it.fullName,
+                    role = it.role,
+                    unit = it.unit
+                )
             }
+        (fromRepo + fromRoster)
+            .distinctBy { SignatureRequestRecord.normalizeNip(it.nip).ifBlank { it.fullName } }
     }
+
+    val multiSignatoryTargets = remember(spec, context) {
+        TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
+    }
+    val isMultiSignatory = multiSignatoryTargets.size >= 2
+
+    fun resolveOfficerOptionForTarget(target: com.example.model.TteSignatoryTarget): EOfficeOfficerOption {
+        val cleanTargetNip = SignatureRequestRecord.normalizeNip(target.nip)
+        if (cleanTargetNip.isNotBlank()) {
+            authorizedSignatories.firstOrNull {
+                SignatureRequestRecord.normalizeNip(it.nip).equals(cleanTargetNip, ignoreCase = true)
+            }?.let { return it }
+        }
+        val cleanTargetCoreName = target.fullName.substringBefore(",").trim()
+        if (cleanTargetCoreName.length >= 4) {
+            authorizedSignatories.firstOrNull {
+                it.fullName.contains(cleanTargetCoreName, ignoreCase = true)
+            }?.let { return it }
+        }
+        val fallbackNip = cleanTargetNip.ifBlank { "197906072006041011" }
+        return EOfficeOfficerOption(
+            id = "SLOT_${target.slotKey}",
+            nip = fallbackNip,
+            fullName = target.fullName.ifBlank { target.roleLabel },
+            role = target.role.ifBlank { "Pengawas" },
+            unit = target.roleLabel
+        )
+    }
+
+    var multiSlotSelections by remember(multiSignatoryTargets, authorizedSignatories) {
+        mutableStateOf(
+            multiSignatoryTargets.map { slot ->
+                slot to resolveOfficerOptionForTarget(slot)
+            }
+        )
+    }
+    var expandedSlotKey by remember { mutableStateOf<String?>(null) }
 
     var selectedSignatory by remember(authorizedSignatories) {
         mutableStateOf(
@@ -847,8 +1167,12 @@ fun UniversalTteSubmissionDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "Ajukan TTE QR Pejabat",
-                    fontSize = 15.5.sp,
+                    text = if (isMultiSignatory) {
+                        "Auto-Request TTE (${multiSlotSelections.size} Penandatangan)"
+                    } else {
+                        "Ajukan TTE QR Pejabat"
+                    },
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
                     maxLines = 1,
@@ -948,76 +1272,181 @@ fun UniversalTteSubmissionDialog(
                     )
                 }
 
-                Text(
-                    text = "Pilih ASN / Pejabat Penandatangan (Manajer / Kalak / Pengawas / Sekretaris):",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFCBD5E1)
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = dropdownExpanded,
-                    onExpandedChange = { if (!isSubmitting) dropdownExpanded = !dropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedSignatory?.let { "${it.fullName} (${it.role})" }
-                            ?: "Belum ada pejabat berwenang",
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = false,
-                        maxLines = 2,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 17.sp
-                        ),
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF38BDF8),
-                            unfocusedBorderColor = Color(0xFF334155),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedContainerColor = Color(0xFF162032),
-                            unfocusedContainerColor = Color(0xFF162032)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = !isSubmitting)
-                            .testTag("dropdown_universal_tte_signatory")
+                if (isMultiSignatory) {
+                    Text(
+                        text = "Konfigurasi Auto-Request Sekaligus (${multiSlotSelections.size} Kolom Tanda Tangan):",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF38BDF8)
+                    )
+                    Text(
+                        text = "Sistem otomatis memetakan setiap kolom tanda tangan ke akun ASN terkait berdasarkan NIP. Anda dapat menyesuaikan akun ASN per kolom jika diperlukan:",
+                        fontSize = 10.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 13.5.sp
                     )
 
-                    ExposedDropdownMenu(
-                        expanded = dropdownExpanded,
-                        onDismissRequest = { dropdownExpanded = false }
-                    ) {
-                        authorizedSignatories.forEach { officer ->
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = officer.fullName,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${officer.role} • NIP. ${officer.nip}",
-                                            fontSize = 10.sp,
-                                            color = Color(0xFF64748B),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                    multiSlotSelections.forEachIndexed { index, (slotTarget, assignedOfficer) ->
+                        val isSlotExpanded = expandedSlotKey == slotTarget.slotKey
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "${index + 1}. ${slotTarget.roleLabel}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF86EFAC)
+                            )
+                            ExposedDropdownMenuBox(
+                                expanded = isSlotExpanded,
+                                onExpandedChange = {
+                                    if (!isSubmitting) {
+                                        expandedSlotKey = if (isSlotExpanded) null else slotTarget.slotKey
                                     }
                                 },
-                                onClick = {
-                                    selectedSignatory = officer
-                                    dropdownExpanded = false
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = "${assignedOfficer.fullName} (NIP. ${assignedOfficer.nip})",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = false,
+                                    maxLines = 2,
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        lineHeight = 15.sp
+                                    ),
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = isSlotExpanded)
+                                    },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color(0xFF38BDF8),
+                                        unfocusedBorderColor = Color(0xFF334155),
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedContainerColor = Color(0xFF162032),
+                                        unfocusedContainerColor = Color(0xFF162032)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = !isSubmitting)
+                                        .testTag("dropdown_multi_tte_slot_${slotTarget.slotKey}")
+                                )
+
+                                ExposedDropdownMenu(
+                                    expanded = isSlotExpanded,
+                                    onDismissRequest = { expandedSlotKey = null }
+                                ) {
+                                    authorizedSignatories.forEach { officer ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(
+                                                        text = officer.fullName,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = "${officer.role} • NIP. ${officer.nip}",
+                                                        fontSize = 10.sp,
+                                                        color = Color(0xFF64748B),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                multiSlotSelections = multiSlotSelections.map { pair ->
+                                                    if (pair.first.slotKey == slotTarget.slotKey) {
+                                                        pair.first to officer
+                                                    } else {
+                                                        pair
+                                                    }
+                                                }
+                                                expandedSlotKey = null
+                                            }
+                                        )
+                                    }
                                 }
-                            )
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Pilih ASN / Pejabat Penandatangan:",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFCBD5E1)
+                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = dropdownExpanded,
+                        onExpandedChange = { if (!isSubmitting) dropdownExpanded = !dropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedSignatory?.let { "${it.fullName} (${it.role})" }
+                                ?: "Belum ada pejabat berwenang",
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = false,
+                            maxLines = 2,
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 17.sp
+                            ),
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF38BDF8),
+                                unfocusedBorderColor = Color(0xFF334155),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedContainerColor = Color(0xFF162032),
+                                unfocusedContainerColor = Color(0xFF162032)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = !isSubmitting)
+                                .testTag("dropdown_universal_tte_signatory")
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = dropdownExpanded,
+                            onDismissRequest = { dropdownExpanded = false }
+                        ) {
+                            authorizedSignatories.forEach { officer ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = officer.fullName,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${officer.role} • NIP. ${officer.nip}",
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF64748B),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedSignatory = officer
+                                        dropdownExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -1029,7 +1458,11 @@ fun UniversalTteSubmissionDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Draf PDF akan dikompresi otomatis (maks. 2 MB) dan dikirim ke Kotak Masuk TTE Pejabat. QR Code TTE baru ditempel setelah Pejabat menyetujui via Biometrik/PIN pribadi.",
+                        text = if (isMultiSignatory) {
+                            "Permintaan TTE dikirim sekaligus (Auto-Request) ke ${multiSlotSelections.size} akun ASN terkait. Notifikasi permintaan TTE hanya muncul pada sesi login masing-masing ASN bersangkutan."
+                        } else {
+                            "Draf PDF akan dikompresi otomatis (maks. 2 MB) dan dikirim ke Kotak Masuk TTE Pejabat. QR Code TTE baru ditempel setelah Pejabat menyetujui via Biometrik/PIN pribadi."
+                        },
                         fontSize = 10.sp,
                         color = Color(0xFFBAE6FD),
                         lineHeight = 14.sp,
@@ -1066,35 +1499,61 @@ fun UniversalTteSubmissionDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val target = selectedSignatory
-                    if (target == null) {
-                        inlineError = "Harap pilih ASN/Pejabat penandatangan terlebih dahulu."
-                        return@Button
-                    }
-                    isSubmitting = true
-                    inlineError = null
-                    scope.launch {
-                        val res = tteRepo.submitDocumentForTteApproval(
-                            spec = spec,
-                            targetSignatory = target,
-                            actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
-                            actorNip = officerAuth.getOfficerBadgeId(),
-                            actorRole = officerAuth.getOfficerRole()
-                        )
-                        isSubmitting = false
-                        res.onSuccess { created ->
-                            Toast.makeText(
-                                context,
-                                "Pengajuan TTE terkirim ke ${target.fullName} (Menunggu Persetujuan).",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            onSubmittedSuccess(created)
-                        }.onFailure { err ->
-                            inlineError = err.message ?: "Gagal mengirim pengajuan TTE."
+                    if (isMultiSignatory) {
+                        isSubmitting = true
+                        inlineError = null
+                        scope.launch {
+                            val res = tteRepo.submitMultiSignatoryDocumentForTteApproval(
+                                spec = spec,
+                                signatoryAssignments = multiSlotSelections,
+                                actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
+                                actorNip = officerAuth.getOfficerBadgeId(),
+                                actorRole = officerAuth.getOfficerRole()
+                            )
+                            isSubmitting = false
+                            res.onSuccess { createdList ->
+                                val namesSummary = createdList.joinToString(", ") { it.targetSignatoryName }
+                                Toast.makeText(
+                                    context,
+                                    "Auto-Request TTE terkirim sekaligus ke ${createdList.size} penandatangan: $namesSummary.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                createdList.firstOrNull()?.let { onSubmittedSuccess(it) }
+                            }.onFailure { err ->
+                                inlineError = err.message ?: "Gagal mengirim pengajuan TTE simultan."
+                            }
+                        }
+                    } else {
+                        val target = selectedSignatory
+                        if (target == null) {
+                            inlineError = "Harap pilih ASN/Pejabat penandatangan terlebih dahulu."
+                            return@Button
+                        }
+                        isSubmitting = true
+                        inlineError = null
+                        scope.launch {
+                            val res = tteRepo.submitDocumentForTteApproval(
+                                spec = spec,
+                                targetSignatory = target,
+                                actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
+                                actorNip = officerAuth.getOfficerBadgeId(),
+                                actorRole = officerAuth.getOfficerRole()
+                            )
+                            isSubmitting = false
+                            res.onSuccess { created ->
+                                Toast.makeText(
+                                    context,
+                                    "Pengajuan TTE terkirim ke ${target.fullName} (Menunggu Persetujuan).",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                onSubmittedSuccess(created)
+                            }.onFailure { err ->
+                                inlineError = err.message ?: "Gagal mengirim pengajuan TTE."
+                            }
                         }
                     }
                 },
-                enabled = !isSubmitting && selectedSignatory != null,
+                enabled = !isSubmitting && (isMultiSignatory || selectedSignatory != null),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF15803D),
                     contentColor = Color.White
@@ -1115,7 +1574,15 @@ fun UniversalTteSubmissionDialog(
                 } else {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Kirim Pengajuan TTE", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    Text(
+                        text = if (isMultiSignatory) {
+                            "Ajukan Sekaligus (${multiSlotSelections.size} ASN)"
+                        } else {
+                            "Kirim Pengajuan TTE"
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }

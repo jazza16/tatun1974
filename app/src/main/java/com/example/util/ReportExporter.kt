@@ -576,56 +576,74 @@ object ReportExporter {
         resolvedTteList.forEach { rec ->
             if (rec.isApproved && rec.docId.isNotBlank()) {
                 val slot = PdfGenerator.resolveSignatorySlotForTte(rec, koordSig, manajerSig, pengawasSig)
-                approvedBySlot.putIfAbsent(slot, rec)
+                if (slot != DocumentSettings.SLOT_OPERATOR) {
+                    approvedBySlot.putIfAbsent(slot, rec)
+                }
             }
         }
 
         val usableWidth = pageWidth - (margin * 2f)
         val colWidth = usableWidth / 3f
-        val sideBoxMaxW = (colWidth - 8f).coerceAtLeast(60f)
-        val centerBoxMaxW = (usableWidth * 0.56f).coerceAtLeast(sideBoxMaxW)
+        val sideBoxMaxW = (colWidth + 24f).coerceIn(180f, 214f)
+        val centerBoxMaxW = 216f.coerceAtMost(usableWidth * 0.58f)
 
-        // Titik tengah masing-masing kolom (3 kolom: Kiri, Tengah, Kanan)
-        val leftColCenterX = margin + (colWidth * 0.5f)
+        // Titik tengah masing-masing kolom (disamakan dengan proporsi kolom SPT Tindak Lanjut Laporan Warga)
+        val leftColCenterX = margin + (colWidth * 0.55f)
         val centerColCenterX = pageWidth / 2f
-        val rightColCenterX = pageWidth - margin - (colWidth * 0.5f)
+        val rightColCenterX = pageWidth - margin - (colWidth * 0.55f)
 
-        val roleFontSize = (settings.fontSize - 0.5f).coerceAtLeast(settings.minFontSize)
-        val nameFontSize = settings.fontSize
-        val nipFontSize = (settings.fontSize - 0.8f).coerceAtLeast(settings.minFontSize)
+        val roleFontSize = 9.0f
+        val nameFontSize = 9.4f
+        val nipFontSize = 8.8f
 
-        val rolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
-            textSize = roleFontSize
-            textAlign = Paint.Align.CENTER
-        }
-        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = nameFontSize
-            isFakeBoldText = true
-            isUnderlineText = true
-            textAlign = Paint.Align.CENTER
-        }
-        val nipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
-            textSize = nipFontSize
-            textAlign = Paint.Align.CENTER
-        }
+        val rolePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
+                textSize = roleFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val roleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+                textSize = roleFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val namePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+                textSize = nameFontSize
+                isUnderlineText = true
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val nipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
+                textSize = nipFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
         val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(6, 95, 70)
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
-                textSize = 5.6f
+                textSize = 6.8f
             }
         )
 
         fun drawQrInColumn(centerX: Float, topAfterRoleY: Float, maxW: Float, tte: com.example.model.SignatureRequestRecord?) {
             if (tte == null || !tte.isApproved || tte.docId.isBlank()) return
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 40f
+            val qrSizePt = 56f
             val qrLeft = centerX - (qrSizePt / 2f)
-            val qrTop = topAfterRoleY + 4f
+            val qrTop = topAfterRoleY + 6f
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = verifyUrl,
@@ -637,29 +655,29 @@ object ReportExporter {
                 canvas = canvas,
                 text = "Scan untuk verifikasi keaslian dokumen",
                 x = centerX,
-                y = qrTop + qrSizePt + 6.5f,
+                y = qrTop + qrSizePt + 9.0f,
                 maxWidth = maxW + 6f,
                 basePaint = qrCaptionPaint,
-                initialFontSize = 5.6f,
-                minFontSize = 4.5f
+                initialFontSize = 6.8f,
+                minFontSize = 5.4f
             )
         }
 
         // --- BARIS 1: Kiri (Koord. Administrasi) & Kanan (Manajer Pusdalops PB) ---
         var yRow1 = startY
         koordSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine1, leftColCenterX, yRow1, sideBoxMaxW, rolePaint, roleFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine1, leftColCenterX, yRow1, sideBoxMaxW, roleBoldPaint, roleFontSize, 6.8f)
         }
         manajerSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine1, rightColCenterX, yRow1, sideBoxMaxW, rolePaint, roleFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine1, rightColCenterX, yRow1, sideBoxMaxW, roleBoldPaint, roleFontSize, 6.8f)
         }
 
-        yRow1 += 11f
+        yRow1 += 12.5f
         koordSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine2, leftColCenterX, yRow1, sideBoxMaxW, rolePaint, roleFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine2, leftColCenterX, yRow1, sideBoxMaxW, rolePaint, roleFontSize, 6.8f)
         }
         manajerSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine2, rightColCenterX, yRow1, sideBoxMaxW, rolePaint, roleFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine2, rightColCenterX, yRow1, sideBoxMaxW, rolePaint, roleFontSize, 6.8f)
         }
 
         val leftTte = approvedBySlot[DocumentSettings.SLOT_KOORD_ADMIN]
@@ -667,44 +685,44 @@ object ReportExporter {
         drawQrInColumn(leftColCenterX, yRow1, sideBoxMaxW, leftTte)
         drawQrInColumn(rightColCenterX, yRow1, sideBoxMaxW, rightTte)
 
-        // Ruang tanda tangan basah / QR TTE
-        yRow1 += if (leftTte != null || rightTte != null) 60f else 38f
+        // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (85 pt dari baris jabatan ke nama pejabat)
+        yRow1 += 85f
         koordSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, leftColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, leftColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
         }
         manajerSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, rightColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, rightColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
         }
 
-        yRow1 += 11f
+        yRow1 += 12.5f
         koordSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, leftColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, leftColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
         }
         manajerSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, rightColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, rightColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
         }
 
-        // --- BARIS 2 (Merge 3 Kolom - Bawah Tengah): Pengawas ---
-        var yRow2 = yRow1 + 20f
+        // --- BARIS 2 (Merge 3 Kolom - Bawah Tengah): Pengawas / Kepala Pelaksana BPBD ---
+        var yRow2 = yRow1 + 16f
         pengawasSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine1, centerColCenterX, yRow2, centerBoxMaxW, rolePaint, roleFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine1, centerColCenterX, yRow2, centerBoxMaxW, roleBoldPaint, roleFontSize, 6.8f)
         }
-        yRow2 += 11f
+        yRow2 += 12.5f
         pengawasSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine2, centerColCenterX, yRow2, centerBoxMaxW, rolePaint, roleFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.roleLine2, centerColCenterX, yRow2, centerBoxMaxW, rolePaint, roleFontSize, 6.8f)
         }
 
         val centerTte = approvedBySlot[DocumentSettings.SLOT_PENGAWAS]
         drawQrInColumn(centerColCenterX, yRow2, centerBoxMaxW, centerTte)
 
-        // Ruang tanda tangan Pengawas / QR TTE
-        yRow2 += if (centerTte != null) 60f else 38f
+        // Ruang tanda tangan Pengawas / QR TTE proporsional SPT
+        yRow2 += 85f
         pengawasSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, centerColCenterX, yRow2, centerBoxMaxW, namePaint, nameFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, centerColCenterX, yRow2, centerBoxMaxW, namePaint, nameFontSize, 6.8f)
         }
-        yRow2 += 11f
+        yRow2 += 12.5f
         pengawasSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, centerColCenterX, yRow2, centerBoxMaxW, nipPaint, nipFontSize, settings.minFontSize)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, centerColCenterX, yRow2, centerBoxMaxW, nipPaint, nipFontSize, 6.5f)
         }
 
         return yRow2 + 8f
@@ -739,6 +757,42 @@ object ReportExporter {
         canvas.restore()
 
         return staticLayout.height.toFloat()
+    }
+
+    private fun buildFullWrappedTextLayout(
+        text: String,
+        maxWidth: Int,
+        paint: Paint,
+        lineSpacingExtra: Float = 1.6f,
+        lineSpacingMultiplier: Float = 1.15f
+    ): StaticLayout {
+        val rawSafe = text.replace("\r\n", "\n").replace("\r", "\n").trim().ifEmpty { "-" }
+        val safeText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rawSafe)
+        val safeWidth = maxWidth.coerceAtLeast(24)
+        val tp = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(paint).apply {
+                isAntiAlias = true
+            },
+            letterSpacingEm = 0.032f
+        )
+        return StaticLayout.Builder
+            .obtain(safeText, 0, safeText.length, tp, safeWidth)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(lineSpacingExtra, lineSpacingMultiplier)
+            .setIncludePad(false)
+            .build()
+    }
+
+    private fun drawStaticLayout(
+        canvas: Canvas,
+        layout: StaticLayout,
+        x: Float,
+        topY: Float
+    ) {
+        canvas.save()
+        canvas.translate(x, topY)
+        layout.draw(canvas)
+        canvas.restore()
     }
 
     /**
@@ -777,14 +831,16 @@ object ReportExporter {
             val longestLineWidth = (0 until fullLayout.lineCount).maxOfOrNull { fullLayout.getLineWidth(it) } ?: 0f
             val fitsLinesAndWidth = fullLayout.lineCount <= maxLines && longestLineWidth <= safeWidth + 0.5f
             if (fitsLinesAndWidth || currentSize <= minTextSize) {
-                layout = StaticLayout.Builder
+                val builder = StaticLayout.Builder
                     .obtain(safeText, 0, safeText.length, tp, safeWidth)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setLineSpacing(lineSpacingExtra, lineSpacingMultiplier)
                     .setIncludePad(false)
-                    .setMaxLines(maxLines)
-                    .setEllipsize(TextUtils.TruncateAt.END)
-                    .build()
+                if (maxLines < Int.MAX_VALUE) {
+                    builder.setMaxLines(maxLines)
+                    builder.setEllipsize(TextUtils.TruncateAt.END)
+                }
+                layout = builder.build()
                 break
             }
             currentSize = (currentSize - 0.35f).coerceAtLeast(minTextSize)
@@ -949,7 +1005,7 @@ object ReportExporter {
             y += 34f
 
             // Proporsi Kolom Tabel Presisi A4 (Total = 100% dari contentWidth = 523pt)
-            val colWeights = floatArrayOf(0.055f, 0.145f, 0.17f, 0.24f, 0.14f, 0.25f)
+            val colWeights = floatArrayOf(0.055f, 0.125f, 0.16f, 0.255f, 0.125f, 0.28f)
             val colBounds = FloatArray(colWeights.size + 1)
             colBounds[0] = tableLeft
             for (i in colWeights.indices) {
@@ -964,6 +1020,8 @@ object ReportExporter {
             val headerLeftPaint = Paint(boldPaint).apply { textAlign = Paint.Align.LEFT; textSize = 8.0f }
             val cellCenterPaint = Paint(textPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.0f }
             val cellCenterBoldPaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 8.0f }
+            val cellWrapPaint = Paint(textPaint).apply { textSize = 8.0f }
+            val zebraPaint = Paint().apply { color = Color.rgb(248, 250, 252) }
             val gridBorderPaint = Paint(linePaint).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f }
 
             fun drawReportTableHeader(targetCanvas: Canvas, topY: Float): Float {
@@ -984,15 +1042,46 @@ object ReportExporter {
             }
 
             y = drawReportTableHeader(canvas, y)
+            var currentPageTableTopY = y
 
             var currentPageNumber = 1
             var currentPage = page
             var currentCanvas = canvas
 
-            // Render Rows dengan word-wrap otomatis & multi-halaman (Halaman 2+ tanpa kop surat)
+            // Render Rows dengan word-wrap penuh (tanpa pemotongan teks) & pengukuran tinggi sebelum cek pindah halaman
             val maxRowBottomY = pageHeight - 52f
+            val cellTopPad = 5f
             reports.forEachIndexed { idx, rep ->
-                if (y > maxRowBottomY - 40f) {
+                val wilayahText = buildString {
+                    append("${rep.village}, ${rep.district}")
+                    if (rep.incidentLocation.isNotBlank()) {
+                        append(" (${rep.incidentLocation})")
+                    }
+                }
+                val noteText = rep.additionalNotes.ifBlank { "-" }
+
+                val bencanaLayout = buildFullWrappedTextLayout(
+                    text = rep.disasterType,
+                    maxWidth = (colWidth(2) - 10f).toInt(),
+                    paint = cellWrapPaint
+                )
+                val wilayahLayout = buildFullWrappedTextLayout(
+                    text = wilayahText,
+                    maxWidth = (colWidth(3) - 10f).toInt(),
+                    paint = cellWrapPaint
+                )
+                val noteLayout = buildFullWrappedTextLayout(
+                    text = noteText,
+                    maxWidth = (colWidth(5) - 10f).toInt(),
+                    paint = cellWrapPaint
+                )
+
+                val rowHeight = max(
+                    max(bencanaLayout.height.toFloat(), wilayahLayout.height.toFloat()),
+                    noteLayout.height.toFloat()
+                ).coerceAtLeast(15f) + (cellTopPad * 2f)
+
+                if (y > currentPageTableTopY && y + rowHeight > maxRowBottomY) {
                     drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = margin, documentSettings = settings)
                     pdfDoc.finishPage(currentPage)
 
@@ -1003,54 +1092,25 @@ object ReportExporter {
 
                     y = drawKopSuratResmi(context, currentCanvas, pageWidth, margin = margin, pageNumber = currentPageNumber, documentSettings = settings)
                     y = drawReportTableHeader(currentCanvas, y)
+                    currentPageTableTopY = y
                 }
 
                 val rowTopY = y
-                val cellTopPad = 4f
-                val wilayahText = buildString {
-                    append("${rep.village}, ${rep.district}")
-                    if (rep.incidentLocation.isNotBlank()) {
-                        append(" (${rep.incidentLocation})")
-                    }
+                val rowBottomY = rowTopY + rowHeight
+                if (idx % 2 == 1) {
+                    currentCanvas.drawRect(tableLeft, rowTopY, tableRight, rowBottomY, zebraPaint)
                 }
-                val noteText = settings.truncateIfNeeded(rep.additionalNotes.ifBlank { "-" })
 
-                val hBencana = drawWrappedText(
-                    canvas = currentCanvas,
-                    text = rep.disasterType,
-                    x = colStart(2) + 5f,
-                    topY = rowTopY + cellTopPad,
-                    maxWidth = (colWidth(2) - 10f).toInt(),
-                    paint = textPaint,
-                    maxLines = 3
-                )
-                val hWilayah = drawWrappedText(
-                    canvas = currentCanvas,
-                    text = wilayahText,
-                    x = colStart(3) + 5f,
-                    topY = rowTopY + cellTopPad,
-                    maxWidth = (colWidth(3) - 10f).toInt(),
-                    paint = textPaint,
-                    maxLines = 3
-                )
-                val hNote = drawWrappedText(
-                    canvas = currentCanvas,
-                    text = noteText,
-                    x = colStart(5) + 5f,
-                    topY = rowTopY + cellTopPad,
-                    maxWidth = (colWidth(5) - 10f).toInt(),
-                    paint = textPaint,
-                    maxLines = 4
-                )
+                drawStaticLayout(currentCanvas, bencanaLayout, colStart(2) + 5f, rowTopY + cellTopPad)
+                drawStaticLayout(currentCanvas, wilayahLayout, colStart(3) + 5f, rowTopY + cellTopPad)
+                drawStaticLayout(currentCanvas, noteLayout, colStart(5) + 5f, rowTopY + cellTopPad)
 
-                val rowHeight = max(max(hBencana, hWilayah), hNote).coerceAtLeast(13f) + (cellTopPad * 2f)
                 val centerBaseline = rowTopY + (rowHeight / 2f) + 2.5f
 
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(currentCanvas, "${idx + 1}", colCenter(0), centerBaseline, colWidth(0) - 4f, cellCenterPaint, 8.0f, 6.0f)
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(currentCanvas, "#${rep.id.takeLast(7)}", colCenter(1), centerBaseline, colWidth(1) - 6f, cellCenterBoldPaint, 8.0f, 6.0f)
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(currentCanvas, rep.status, colCenter(4), centerBaseline, colWidth(4) - 6f, cellCenterBoldPaint, 7.8f, 5.8f)
 
-                val rowBottomY = rowTopY + rowHeight
                 currentCanvas.drawRect(tableLeft, rowTopY, tableRight, rowBottomY, gridBorderPaint)
                 for (i in 1 until colWeights.size) {
                     currentCanvas.drawLine(colBounds[i], rowTopY, colBounds[i], rowBottomY, gridBorderPaint)
@@ -1335,7 +1395,8 @@ object ReportExporter {
     fun exportWeatherMapToPdf(
         context: Context,
         items: List<DistrictWeatherExportItem>,
-        activeLayerName: String
+        activeLayerName: String,
+        shareAfterExport: Boolean = true
     ): File {
         val pdfDoc = PdfDocument()
         val outputFile = File(getExportCacheDir(context), "Peta_Cuaca_15_Kecamatan_Mukomuko_${System.currentTimeMillis()}.pdf")
@@ -1591,22 +1652,22 @@ object ReportExporter {
                 text = "${index + 1}. ${item.districtName}",
                 maxWidth = (colWidth(0) - 8f).toInt(),
                 paint = cellBoldLeftPaint,
-                maxLines = 2,
-                minTextSize = 5.8f
+                maxLines = 3,
+                minTextSize = 5.6f
             )
             val katLayout = buildAutoFitStaticLayout(
                 text = item.category,
                 maxWidth = (colWidth(1) - 8f).toInt(),
                 paint = cellTextLeftPaint,
-                maxLines = 2,
-                minTextSize = 5.8f
+                maxLines = 3,
+                minTextSize = 5.6f
             )
             val kondisiLayout = buildAutoFitStaticLayout(
                 text = item.weatherDesc,
                 maxWidth = (colWidth(7) - 8f).toInt(),
                 paint = cellTextLeftPaint,
-                maxLines = 2,
-                minTextSize = 5.8f
+                maxLines = 3,
+                minTextSize = 5.6f
             )
 
             val maxTextHeight = max(kecLayout.height, max(katLayout.height, kondisiLayout.height)).toFloat()
@@ -1700,18 +1761,119 @@ object ReportExporter {
 
         y += noteBoxHeight + 10f
 
-        // Sumber Informasi di bagian bawah konten laporan (di-wrap agar aman dalam margin A4)
+        // Sumber Informasi & Blok Pengesahan Pejabat / Petugas (beserta QR TTE di tengah apabila disetujui)
+        val approvedWeatherMapTte = try {
+            val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+            val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
+                "PETA_CUACA_${activeLayerName}_${items.size}"
+            )
+            repo.allRequests.value.firstOrNull { rec ->
+                rec.isApproved &&
+                    rec.docId.isNotBlank() &&
+                    (rec.mailId.equals(canonicalKey, ignoreCase = true) ||
+                        rec.mailType.equals(com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN, ignoreCase = true))
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val leftInfoW = tableWidth * 0.58f
+        val rightSigW = tableWidth - leftInfoW - 8f
+        val rightSigLeft = tableLeft + leftInfoW + 8f
+        val sigBoxH = if (approvedWeatherMapTte != null) 88f else 56f
+
         drawWrappedText(
             canvas = canvas,
-            text = "Sumber Data & Informasi: Stasiun Meteorologi BMKG Fatmawati Bengkulu & Jaringan Sensor Telemetri BPBD Mukomuko",
+            text = "Sumber Data & Informasi: Stasiun Meteorologi BMKG Fatmawati Bengkulu & Jaringan Sensor Telemetri BPBD Mukomuko.\nDokumen diseminasi peringatan dini cuaca & iklim 15 Kecamatan Kabupaten Mukomuko.",
             x = tableLeft,
-            topY = y,
-            maxWidth = tableWidth.toInt(),
-            paint = Paint(textPaint).apply { color = Color.rgb(100, 116, 139); textSize = 7.4f; textAlign = Paint.Align.LEFT },
-            maxLines = 2
+            topY = y + 4f,
+            maxWidth = leftInfoW.toInt(),
+            paint = Paint(textPaint).apply { color = Color.rgb(100, 116, 139); textSize = 7.2f; textAlign = Paint.Align.LEFT },
+            maxLines = Int.MAX_VALUE
         )
 
-        // Tanpa blok tanda tangan pejabat (khusus Peta Cuaca 15 Kecamatan)
+        val sigBox = RectF(rightSigLeft, y, tableRight, y + sigBoxH)
+        canvas.drawRoundRect(sigBox, 5f, 5f, Paint().apply { color = Color.rgb(248, 250, 252) })
+        canvas.drawRoundRect(sigBox, 5f, 5f, Paint().apply { color = Color.rgb(203, 213, 225); style = Paint.Style.STROKE; strokeWidth = 0.8f })
+        val sigCenterX = sigBox.centerX()
+        val sigInnerMaxW = (rightSigW - 10f).coerceAtLeast(80f)
+        val sigRoleText = if (approvedWeatherMapTte != null) {
+            approvedWeatherMapTte.targetSignatoryJabatan.ifBlank {
+                approvedWeatherMapTte.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB BPBD Mukomuko" }
+            }
+        } else {
+            "Petugas / Manajer Pusdalops-PB"
+        }
+        val sigNameText = if (approvedWeatherMapTte != null && approvedWeatherMapTte.targetSignatoryName.isNotBlank()) {
+            approvedWeatherMapTte.targetSignatoryName
+        } else {
+            resolvedOfficer.formattedName
+        }
+        val sigNipText = if (approvedWeatherMapTte != null && approvedWeatherMapTte.targetSignatory.isNotBlank()) {
+            "NIP. ${approvedWeatherMapTte.targetSignatory}"
+        } else {
+            resolvedOfficer.nipLine
+        }
+
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Disahkan Oleh: $sigRoleText",
+            x = sigCenterX,
+            y = sigBox.top + 10.5f,
+            maxWidth = sigInnerMaxW,
+            basePaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.8f },
+            initialFontSize = 6.8f,
+            minFontSize = 5.4f
+        )
+
+        if (approvedWeatherMapTte != null) {
+            val qrSize = 32f
+            QrCodeGenerator.drawQrVectorOnCanvas(
+                canvas = canvas,
+                content = approvedWeatherMapTte.effectiveVerifyUrl,
+                left = sigCenterX - (qrSize / 2f),
+                top = sigBox.top + 14f,
+                sizePt = qrSize
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Scan untuk verifikasi keaslian dokumen",
+                x = sigCenterX,
+                y = sigBox.top + 53f,
+                maxWidth = sigInnerMaxW,
+                basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(71, 85, 105)
+                    textSize = 4.8f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+                    textAlign = Paint.Align.CENTER
+                },
+                initialFontSize = 4.8f,
+                minFontSize = 4.2f
+            )
+        }
+
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = sigNameText,
+            x = sigCenterX,
+            y = sigBox.bottom - 13f,
+            maxWidth = sigInnerMaxW,
+            basePaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER; isUnderlineText = true; textSize = 6.8f },
+            initialFontSize = 6.8f,
+            minFontSize = 5.4f
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = sigNipText,
+            x = sigCenterX,
+            y = sigBox.bottom - 5f,
+            maxWidth = sigInnerMaxW,
+            basePaint = Paint(textPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.2f },
+            initialFontSize = 6.2f,
+            minFontSize = 5.0f
+        )
+
         drawFooterAtribusiResmi(canvas, pageWidth, pageHeight, margin, documentSettings = settings)
 
         pdfDoc.finishPage(page)
@@ -1725,22 +1887,24 @@ object ReportExporter {
             } catch (_: Exception) {}
         }
 
-        try {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outputFile)
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Peta Cuaca 15 Kecamatan Mukomuko")
-                putExtra(Intent.EXTRA_TEXT, "Terlampir dokumen PDF Buletin Peta Cuaca & Radar BMKG 15 Kecamatan Kabupaten Mukomuko.")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan Peta Cuaca PDF").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(chooser)
-            Toast.makeText(context, "Dokumen PDF Peta Cuaca berhasil diterbitkan!", Toast.LENGTH_SHORT).show()
-        } catch (_: Exception) {}
+        if (shareAfterExport) {
+            try {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outputFile)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Peta Cuaca 15 Kecamatan Mukomuko")
+                    putExtra(Intent.EXTRA_TEXT, "Terlampir dokumen PDF Buletin Peta Cuaca & Radar BMKG 15 Kecamatan Kabupaten Mukomuko.")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan Peta Cuaca PDF").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
+                Toast.makeText(context, "Dokumen PDF Peta Cuaca berhasil diterbitkan!", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {}
+        }
 
         return outputFile
     }
@@ -2811,7 +2975,8 @@ object ReportExporter {
      */
     fun exportBmkgForecastToPdf(
         context: Context,
-        allDistrictsSummary: List<WeatherFullReport>
+        allDistrictsSummary: List<WeatherFullReport>,
+        shareAfterExport: Boolean = true
     ): File? {
         return try {
             val fileName = "Prakiraan_Cuaca_BMKG_15_Kecamatan_Mukomuko_${System.currentTimeMillis()}.pdf"
@@ -2837,6 +3002,10 @@ object ReportExporter {
                 try {
                     pdfDoc.close()
                 } catch (_: Exception) {}
+            }
+
+            if (!shareAfterExport) {
+                return cachePdfFile
             }
 
             var savedToDownloads = false
@@ -2890,7 +3059,9 @@ object ReportExporter {
             Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
             cachePdfFile
         } catch (e: Exception) {
-            Toast.makeText(context, "Gagal mengunduh PDF Prakiraan: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            if (shareAfterExport) {
+                Toast.makeText(context, "Gagal mengunduh PDF Prakiraan: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
             null
         }
     }
@@ -3169,25 +3340,47 @@ object ReportExporter {
 
         y += 12f
 
-        // Kotak Catatan Kesiapsiagaan Hidrometeorologi BMKG (Spasi antar-kata dipertegas & kalimat lebih jelas)
-        val notePaddingH = 12f
-        val notePaddingV = 10f
-        val noteHeaderH = 12f
-        val noteGap = 6f
+        // Kotak Catatan Kesiapsiagaan Hidrometeorologi BMKG & Blok Pengesahan Pejabat / Petugas (beserta QR TTE di tengah apabila disetujui)
+        val approvedBmkgTte = try {
+            val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+            val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
+                "BMKG_15_KECAMATAN"
+            )
+            repo.allRequests.value.firstOrNull { rec ->
+                rec.isApproved &&
+                    rec.docId.isNotBlank() &&
+                    (rec.mailId.equals(canonicalKey, ignoreCase = true) ||
+                        rec.mailType.equals(com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG, ignoreCase = true))
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val leftNoteW = tableWidth * 0.58f
+        val rightSigW = tableWidth - leftNoteW - 8f
+        val rightSigLeft = tableLeft + leftNoteW + 8f
+
+        val notePaddingH = 10f
+        val notePaddingV = 8f
+        val noteHeaderH = 11f
+        val noteGap = 4f
         val noteBodyLayout = buildAutoFitStaticLayout(
             text = "Prakiraan cuaca harian 15 Kecamatan Kabupaten Mukomuko ini digunakan sebagai acuan kesiapsiagaan personil TRC Pusdalops-PB BPBD terhadap potensi hujan lebat, angin kencang pesisir Samudra Hindia, serta kenaikan muka air sungai.",
-            maxWidth = (tableWidth - notePaddingH * 2).toInt(),
+            maxWidth = (leftNoteW - notePaddingH * 2).toInt(),
             paint = Paint(cellTextPaint).apply {
                 color = Color.rgb(30, 41, 59)
-                textSize = 7.4f
+                textSize = 7.0f
             },
-            maxLines = 4,
-            minTextSize = 6.8f,
-            lineSpacingExtra = 3.2f,
-            lineSpacingMultiplier = 1.32f
+            maxLines = 5,
+            minTextSize = 6.2f,
+            lineSpacingExtra = 2.0f,
+            lineSpacingMultiplier = 1.2f
         )
-        val noteBoxH = notePaddingV + noteHeaderH + noteGap + noteBodyLayout.height + notePaddingV
-        val noteRect = RectF(tableLeft, y, tableRight, y + noteBoxH)
+        val rawNoteBoxH = notePaddingV + noteHeaderH + noteGap + noteBodyLayout.height + notePaddingV
+        val bottomBoxH = if (approvedBmkgTte != null) max(rawNoteBoxH, 86f) else max(rawNoteBoxH, 58f)
+
+        val noteRect = RectF(tableLeft, y, tableLeft + leftNoteW, y + bottomBoxH)
         canvas.drawRoundRect(noteRect, 6f, 6f, Paint().apply { color = Color.rgb(239, 246, 255) })
         canvas.drawRoundRect(noteRect, 6f, 6f, Paint().apply {
             color = Color.rgb(96, 165, 250)
@@ -3196,18 +3389,101 @@ object ReportExporter {
         })
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "CATATAN LAMPIRAN PRAKIRAAN CUACA HARIAN BMKG - PUSDALOPS BPBD MUKOMUKO:",
+            text = "CATATAN LAMPIRAN PRAKIRAAN CUACA HARIAN BMKG:",
             x = tableLeft + notePaddingH,
-            y = y + notePaddingV + 8.5f,
-            maxWidth = tableWidth - notePaddingH * 2,
-            basePaint = Paint(cellBoldPaint).apply { color = Color.rgb(30, 64, 175); textSize = 7.6f },
-            initialFontSize = 7.6f,
-            minFontSize = 6.6f
+            y = y + notePaddingV + 8.0f,
+            maxWidth = leftNoteW - notePaddingH * 2,
+            basePaint = Paint(cellBoldPaint).apply { color = Color.rgb(30, 64, 175); textSize = 7.2f },
+            initialFontSize = 7.2f,
+            minFontSize = 6.0f
         )
         canvas.save()
         canvas.translate(tableLeft + notePaddingH, y + notePaddingV + noteHeaderH + noteGap)
         noteBodyLayout.draw(canvas)
         canvas.restore()
+
+        val sigBox = RectF(rightSigLeft, y, tableRight, y + bottomBoxH)
+        canvas.drawRoundRect(sigBox, 6f, 6f, Paint().apply { color = Color.rgb(248, 250, 252) })
+        canvas.drawRoundRect(sigBox, 6f, 6f, Paint().apply {
+            color = Color.rgb(203, 213, 225)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        })
+        val sigCenterX = sigBox.centerX()
+        val sigInnerMaxW = (rightSigW - 10f).coerceAtLeast(80f)
+        val sigRoleText = if (approvedBmkgTte != null) {
+            approvedBmkgTte.targetSignatoryJabatan.ifBlank {
+                approvedBmkgTte.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB BPBD Mukomuko" }
+            }
+        } else {
+            "Petugas / Manajer Pusdalops-PB"
+        }
+        val sigNameText = if (approvedBmkgTte != null && approvedBmkgTte.targetSignatoryName.isNotBlank()) {
+            approvedBmkgTte.targetSignatoryName
+        } else {
+            resolvedOfficer.formattedName
+        }
+        val sigNipText = if (approvedBmkgTte != null && approvedBmkgTte.targetSignatory.isNotBlank()) {
+            "NIP. ${approvedBmkgTte.targetSignatory}"
+        } else {
+            resolvedOfficer.nipLine
+        }
+
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Disahkan Oleh: $sigRoleText",
+            x = sigCenterX,
+            y = sigBox.top + 10.5f,
+            maxWidth = sigInnerMaxW,
+            basePaint = Paint(cellBoldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.8f },
+            initialFontSize = 6.8f,
+            minFontSize = 5.4f
+        )
+        if (approvedBmkgTte != null) {
+            val qrSize = 32f
+            QrCodeGenerator.drawQrVectorOnCanvas(
+                canvas = canvas,
+                content = approvedBmkgTte.effectiveVerifyUrl,
+                left = sigCenterX - (qrSize / 2f),
+                top = sigBox.top + 14f,
+                sizePt = qrSize
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Scan untuk verifikasi keaslian dokumen",
+                x = sigCenterX,
+                y = sigBox.top + 53f,
+                maxWidth = sigInnerMaxW,
+                basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(71, 85, 105)
+                    textSize = 4.8f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+                    textAlign = Paint.Align.CENTER
+                },
+                initialFontSize = 4.8f,
+                minFontSize = 4.2f
+            )
+        }
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = sigNameText,
+            x = sigCenterX,
+            y = sigBox.bottom - 13f,
+            maxWidth = sigInnerMaxW,
+            basePaint = Paint(cellBoldPaint).apply { textAlign = Paint.Align.CENTER; isUnderlineText = true; textSize = 6.8f },
+            initialFontSize = 6.8f,
+            minFontSize = 5.4f
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = sigNipText,
+            x = sigCenterX,
+            y = sigBox.bottom - 5f,
+            maxWidth = sigInnerMaxW,
+            basePaint = Paint(cellSubPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.2f },
+            initialFontSize = 6.2f,
+            minFontSize = 5.0f
+        )
 
         drawFooterAtribusiResmi(canvas, pageWidth, pageHeight, margin, documentSettings = settings)
     }

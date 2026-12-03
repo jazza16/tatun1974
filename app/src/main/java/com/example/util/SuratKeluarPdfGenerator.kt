@@ -643,9 +643,14 @@ object SuratKeluarPdfGenerator {
             return bestBracketed to bestOpenBottom
         }
 
-        // Jika kolom tanda tangan spesifik ditetapkan (misal blok piramida 3 kolom Laporan Harian),
+        // Jika kolom tanda tangan spesifik ditetapkan (misal blok piramida 3 kolom Laporan Harian atau Operator Hal. 1),
         // prioritaskan band kolom Pejabat penyetuju terlebih dahulu.
         when (preferredColumn.trim().uppercase(Locale.ROOT)) {
+            "PAGE1_OPERATOR" -> {
+                val (opBracketed, opOpen) = scanBand(0.54f, 0.93f, 0.74f)
+                if (opBracketed != null) return opBracketed
+                if (opOpen != null) return opOpen
+            }
             "LEFT" -> {
                 val (leftBracketed, _) = scanBand(0.05f, 0.39f, 0.21f)
                 if (leftBracketed != null) return leftBracketed
@@ -654,7 +659,7 @@ object SuratKeluarPdfGenerator {
                 val (rightTightBracketed, _) = scanBand(0.61f, 0.95f, 0.79f)
                 if (rightTightBracketed != null) return rightTightBracketed
             }
-            "CENTER" -> {
+            "CENTER", "MID" -> {
                 val (centerTightBracketed, _) = scanBand(0.24f, 0.76f, 0.50f)
                 if (centerTightBracketed != null) return centerTightBracketed
             }

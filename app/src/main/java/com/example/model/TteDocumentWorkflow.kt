@@ -24,6 +24,9 @@ object TteDocumentCategory {
     const val ANALISIS_TREN_BENCANA = "TREN_BENCANA"
     const val DIREKTORI_RELAWAN = "DIREKTORI_RELAWAN"
     const val SOP_OPERASIONAL = "SOP_OPERASIONAL"
+    const val BULETIN_CUACA_BMKG = "PRAKIRAAN_BMKG"
+    const val PETA_CUACA_15_KECAMATAN = "PETA_CUACA"
+    const val DOKUMEN_TEKNIS_LITERASI = "DOK_TEKNIS"
 
     fun toDisplayLabel(code: String?): String = when (code?.trim()?.uppercase(Locale.ROOT)) {
         OUTGOING_MAIL -> "Surat Keluar"
@@ -38,6 +41,9 @@ object TteDocumentCategory {
         ANALISIS_TREN_BENCANA -> "Laporan Tren Bencana Bulanan"
         DIREKTORI_RELAWAN -> "Direktori Relawan Kebencanaan"
         SOP_OPERASIONAL -> "SOP Operasional SIPAGAR KITA"
+        BULETIN_CUACA_BMKG -> "Tabel Prakiraan Cuaca BMKG 15 Kecamatan"
+        PETA_CUACA_15_KECAMATAN -> "Buletin Peta Cuaca 15 Kecamatan"
+        DOKUMEN_TEKNIS_LITERASI -> "Dokumen Teknis & Alur Ruang Kerja"
         else -> "Dokumen Resmi BPBD"
     }
 
@@ -70,7 +76,157 @@ object TteDocumentCategory {
         }
         return outFile
     }
+
+    /**
+     *Menyelesaikan konfigurasi daftar penandatangan resmi (1, 2, 3, 4 atau lebih penandatangan)
+     * untuk sebuah dokumen sehingga pengajuan TTE dapat dikirim sekaligus (auto-request)
+     * ke masing-masing akun ASN terkait berdasarkan NIP.
+     */
+    fun resolveDefaultSignatoryTargets(
+        context: Context,
+        spec: TteDocumentDraftSpec
+    ): List<TteSignatoryTarget> {
+        if (spec.signatoryTargets.isNotEmpty()) {
+            return spec.signatoryTargets
+        }
+        val settings = com.example.data.repository.DocumentSettingsRepository.getCachedOrDefaultSettings(context)
+        val signatories = com.example.data.repository.DocumentSettingsRepository.resolveSignatories(context, settings)
+        val koord = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
+        val manajer = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+        val pengawas = signatories[DocumentSettings.SLOT_PENGAWAS]
+
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        val activeName = officerAuth.getOfficerName().ifBlank { "HITATUN ARAZAK" }
+        val resolvedOp = com.example.data.repository.DocumentSettingsRepository.resolveOfficerIdentity(
+            context = context,
+            rawName = activeName,
+            settings = settings
+        )
+        val opNip = SignatureRequestRecord.normalizeNip(resolvedOp.nipLine)
+            .ifBlank { SignatureRequestRecord.normalizeNip(officerAuth.getOfficerBadgeId()) }
+
+        fun toTarget(
+            slotKey: String,
+            defaultLabel: String,
+            sig: ResolvedSignatory?,
+            defaultRole: String,
+            fallbackName: String,
+            fallbackNip: String
+        ): TteSignatoryTarget {
+            val cleanNip = SignatureRequestRecord.normalizeNip(sig?.nipLine.orEmpty()).ifBlank { fallbackNip }
+            val label = listOfNotNull(
+                sig?.roleLine1?.takeIf { it.isNotBlank() },
+                sig?.roleLine2?.takeIf { it.isNotBlank() }
+            ).joinToString(" ").ifBlank { defaultLabel }
+            val candidateName = sig?.formattedName?.trim().orEmpty()
+            val finalName = if (candidateName.isBlank() || candidateName == "-") fallbackName else candidateName
+            return TteSignatoryTarget(
+                slotKey = slotKey,
+                roleLabel = label,
+                fullName = finalName,
+                nip = cleanNip,
+                role = defaultRole
+            )
+        }
+
+        return when (spec.category.trim().uppercase(Locale.ROOT)) {
+            LAPORAN_HARIAN -> listOf(
+                TteSignatoryTarget(
+                    slotKey = DocumentSettings.SLOT_OPERATOR,
+                    roleLabel = "Operator Pusdalops-PB",
+                    fullName = resolvedOp.formattedName,
+                    nip = opNip,
+                    role = "Operator Pusdalops-PB"
+                ),
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_KOORD_ADMIN,
+                    defaultLabel = "Koord. Administrasi Pusdalops-PB",
+                    sig = koord,
+                    defaultRole = "Koord. Administrasi",
+                    fallbackName = "AAN FITRADINATA, SE",
+                    fallbackNip = "197903122006041007"
+                ),
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_MANAJER_PUSDALOPS,
+                    defaultLabel = "Manajer Pusdalops PB BPBD Mukomuko",
+                    sig = manajer,
+                    defaultRole = "Manajer Pusdalops-PB",
+                    fallbackName = "HITATUN ARAZAK",
+                    fallbackNip = "197401282006041006"
+                ),
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_PENGAWAS,
+                    defaultLabel = "Pengawas Kepala Pelaksana BPBD Mukomuko",
+                    sig = pengawas,
+                    defaultRole = "Pengawas",
+                    fallbackName = "RURI IRWANDI, ST, MT",
+                    fallbackNip = "197906072006041011"
+                )
+            )
+
+            LAPORAN_DALA,
+            REKAP_LAPORAN_BENCANA -> listOf(
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_KOORD_ADMIN,
+                    defaultLabel = "Koord. Administrasi Pusdalops-PB",
+                    sig = koord,
+                    defaultRole = "Koord. Administrasi",
+                    fallbackName = "AAN FITRADINATA, SE",
+                    fallbackNip = "197903122006041007"
+                ),
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_MANAJER_PUSDALOPS,
+                    defaultLabel = "Manajer Pusdalops PB BPBD Mukomuko",
+                    sig = manajer,
+                    defaultRole = "Manajer Pusdalops-PB",
+                    fallbackName = "HITATUN ARAZAK",
+                    fallbackNip = "197401282006041006"
+                ),
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_PENGAWAS,
+                    defaultLabel = "Pengawas Kepala Pelaksana BPBD Mukomuko",
+                    sig = pengawas,
+                    defaultRole = "Pengawas",
+                    fallbackName = "RURI IRWANDI, ST, MT",
+                    fallbackNip = "197906072006041011"
+                )
+            )
+
+            BERITA_ACARA_OPNAME -> listOf(
+                TteSignatoryTarget(
+                    slotKey = "petugas_opname",
+                    roleLabel = "Petugas Logistik / Posko Pembuat Berita Acara",
+                    fullName = resolvedOp.formattedName.takeIf { it.isNotBlank() && it != "-" } ?: "HITATUN ARAZAK",
+                    nip = opNip.ifBlank { "197401282006041006" },
+                    role = officerAuth.getOfficerRole().ifBlank { "Operator Pusdalops-PB" }
+                ),
+                toTarget(
+                    slotKey = DocumentSettings.SLOT_PENGAWAS,
+                    defaultLabel = "Kepala Pelaksana BPBD Kabupaten Mukomuko",
+                    sig = pengawas,
+                    defaultRole = "Pengawas",
+                    fallbackName = "RURI IRWANDI, ST, MT",
+                    fallbackNip = "197906072006041011"
+                )
+            )
+
+            else -> emptyList()
+        }
+    }
 }
+
+/**
+ * Definisi slot penandatangan dalam satu dokumen (mendukung 1, 2, 3, 4 atau lebih penandatangan).
+ * `slotKey` disimpan sebagai tag terstruktur pada `target_signatory_jabatan` agar setiap kolom
+ * tanda tangan memiliki permintaan TTE dan QR Code tersendiri.
+ */
+data class TteSignatoryTarget(
+    val slotKey: String,
+    val roleLabel: String,
+    val fullName: String = "",
+    val nip: String = "",
+    val role: String = "Pengawas"
+)
 
 /**
  * Spesifikasi dokumen draf yang akan diajukan oleh Operator/Petugas ke Pejabat Penandatangan
@@ -84,5 +240,7 @@ data class TteDocumentDraftSpec(
     val perihal: String,
     val pengirimTujuan: String,
     val tanggal: String = EOfficeMailRecord.todayIsoDate(),
+    val signatoryTargets: List<TteSignatoryTarget> = emptyList(),
     val generateDraftPdfFile: suspend () -> File
 )
+

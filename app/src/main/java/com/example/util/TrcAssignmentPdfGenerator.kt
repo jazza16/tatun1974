@@ -246,11 +246,20 @@ object TrcAssignmentPdfGenerator {
             com.example.model.TteDocumentCategory.SPT_TRC,
             order.orderId.ifBlank { order.letterNumber }
         )
+        val sptLetterDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.SPT_TRC,
+            order.letterNumber.ifBlank { order.orderId }
+        )
         val approvedTte = if (context != null) {
             runCatching {
-                com.example.data.repository.TteApprovalRepository
-                    .getInstance(context)
-                    .findApprovedRequestForDocument(sptDocKey)
+                val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                repo.findApprovedRequestForDocument(sptDocKey)
+                    ?: repo.findApprovedRequestForDocument(sptLetterDocKey)
+                    ?: repo.allRequests.value.firstOrNull { rec ->
+                        rec.isApproved &&
+                            rec.docId.isNotBlank() &&
+                            rec.nomorSurat.equals(order.letterNumber, ignoreCase = true)
+                    }
             }.getOrNull()
         } else {
             null
@@ -1304,7 +1313,7 @@ object TrcAssignmentPdfGenerator {
 
                 val l1 = buildWaybillLayout(itemText, cellBoldPaint, (w1 - 10f).toInt().coerceAtLeast(30))
                 val l3 = buildWaybillLayout(destText, cellPaint, (w3 - 10f).toInt().coerceAtLeast(30))
-                val l4 = buildWaybillLayout(refNoteText, cellPaint, (w4 - 10f).toInt().coerceAtLeast(30), maxLines = 4)
+                val l4 = buildWaybillLayout(refNoteText, cellPaint, (w4 - 10f).toInt().coerceAtLeast(30))
 
                 val rowH = maxOf(l1.height, l3.height, l4.height, 18) + 10f
                 if (y + rowH > safeBottomY) {
@@ -1514,56 +1523,51 @@ object TrcAssignmentPdfGenerator {
                     color = Color.rgb(6, 95, 70)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
-                    textSize = 5.4f
+                    textSize = 6.2f
                 }
             )
 
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menyerahkan,", c1, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Petugas Penyalur / Pengantar,", c2, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menerima di Lokasi,", c3, y, colSigMaxW, sigSubPaint, 7.8f, 6.0f)
-            y += 11f
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "OTORITAS GUDANG BPBD", c1, y, colSigMaxW, sigRolePaint, 8.4f, 6.0f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TIM REAKSI CEPAT (TRC)", c2, y, colSigMaxW, sigRolePaint, 8.4f, 6.0f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KOORDINATOR POSKO PENERIMA", c3, y, colSigMaxW, sigRolePaint, 8.4f, 5.8f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menyerahkan,", c1, y, colSigMaxW, sigSubPaint, 8.0f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Petugas Penyalur / Pengantar,", c2, y, colSigMaxW, sigSubPaint, 8.0f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Yang Menerima di Lokasi,", c3, y, colSigMaxW, sigSubPaint, 8.0f, 6.2f)
+            y += 11.5f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "OTORITAS GUDANG BPBD", c1, y, colSigMaxW, sigRolePaint, 8.6f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TIM REAKSI CEPAT (TRC)", c2, y, colSigMaxW, sigRolePaint, 8.6f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KOORDINATOR POSKO PENERIMA", c3, y, colSigMaxW, sigRolePaint, 8.6f, 6.0f)
 
-            val hasRow1Qr = whApprovedTte != null || trcApprovedTte != null || poskoApprovedTte != null
-            if (hasRow1Qr) {
-                val qrSizePt = 36f
-                val qrTop = y + 4f
-                listOf(c1 to whApprovedTte, c2 to trcApprovedTte, c3 to poskoApprovedTte).forEach { (colCenterX, tteRec) ->
-                    if (tteRec != null) {
-                        val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                        QrCodeGenerator.drawQrVectorOnCanvas(
-                            canvas = canvas,
-                            content = verifyUrl,
-                            left = colCenterX - (qrSizePt / 2f),
-                            top = qrTop,
-                            sizePt = qrSizePt
-                        )
-                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                            canvas = canvas,
-                            text = "Scan untuk verifikasi keaslian dokumen",
-                            x = colCenterX,
-                            y = qrTop + qrSizePt + 6f,
-                            maxWidth = colSigMaxW + 4f,
-                            basePaint = qrCaptionPaint,
-                            initialFontSize = 5.4f,
-                            minFontSize = 4.5f
-                        )
-                    }
+            val row1QrSizePt = 48f
+            val row1QrTop = y + 5.5f
+            listOf(c1 to whApprovedTte, c2 to trcApprovedTte, c3 to poskoApprovedTte).forEach { (colCenterX, tteRec) ->
+                if (tteRec != null) {
+                    val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
+                    QrCodeGenerator.drawQrVectorOnCanvas(
+                        canvas = canvas,
+                        content = verifyUrl,
+                        left = colCenterX - (row1QrSizePt / 2f),
+                        top = row1QrTop,
+                        sizePt = row1QrSizePt
+                    )
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = "Scan untuk verifikasi keaslian dokumen",
+                        x = colCenterX,
+                        y = row1QrTop + row1QrSizePt + 7.5f,
+                        maxWidth = colSigMaxW + 4f,
+                        basePaint = qrCaptionPaint,
+                        initialFontSize = 6.2f,
+                        minFontSize = 4.8f
+                    )
                 }
-                y += 56f
-            } else {
-                y += 44f
             }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.fullName.uppercase(Locale.getDefault()), c1, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.fullName.uppercase(Locale.getDefault()), c2, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.fullName.uppercase(Locale.getDefault()), c3, y, colSigMaxW, sigNamePaint, 8.4f, 5.6f)
+            y += 72f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.fullName.uppercase(Locale.getDefault()), c1, y, colSigMaxW, sigNamePaint, 8.8f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.fullName.uppercase(Locale.getDefault()), c2, y, colSigMaxW, sigNamePaint, 8.8f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.fullName.uppercase(Locale.getDefault()), c3, y, colSigMaxW, sigNamePaint, 8.8f, 6.0f)
 
-            y += 10.5f
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.formattedIdLine(), c1, y, colSigMaxW, sigSubPaint, 7.6f, 5.4f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.formattedIdLine(), c2, y, colSigMaxW, sigSubPaint, 7.6f, 5.4f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.formattedIdLine(), c3, y, colSigMaxW, sigSubPaint, 7.6f, 5.4f)
+            y += 11f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.formattedIdLine(), c1, y, colSigMaxW, sigSubPaint, 8.0f, 5.8f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.trcDeliveryOfficer.formattedIdLine(), c2, y, colSigMaxW, sigSubPaint, 8.0f, 5.8f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.poskoCoordinator.formattedIdLine(), c3, y, colSigMaxW, sigSubPaint, 8.0f, 5.8f)
 
             y += 9.5f
             val leftNote = team.warehouseOfficer.officialRole.ifBlank { "Administrasi & Gudang" }
@@ -1573,20 +1577,20 @@ object TrcAssignmentPdfGenerator {
             val rightNote = team.poskoCoordinator.companionText.ifBlank {
                 "${primary.poskoCode} • Kec. ${primary.district}"
             }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, leftNote, c1, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, midNote, c2, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, rightNote, c3, y, colSigMaxW, sigSmallNotePaint, 6.9f, 5.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, leftNote, c1, y, colSigMaxW, sigSmallNotePaint, 7.0f, 5.4f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, midNote, c2, y, colSigMaxW, sigSmallNotePaint, 7.0f, 5.4f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, rightNote, c3, y, colSigMaxW, sigSmallNotePaint, 7.0f, 5.4f)
 
-            val kalaksaSigMaxW = (contentWidth * 0.68f).coerceAtLeast(180f)
-            val kalaksaGapPt = if (kalakApprovedTte != null) 64f else if (y + 116f <= A4_HEIGHT - MARGIN - 24f) 64f else 54f
-            y += 16f
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Mengetahui / Mengesahkan Penugasan:", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
-            y += 11f
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.4f, 6.2f)
+            val kalaksaSigMaxW = (contentWidth * 0.68f).coerceAtLeast(216f)
+            val kalaksaGapPt = 76f
+            y += 14f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Mengetahui / Mengesahkan Penugasan:", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.4f, 6.4f)
+            y += 11.5f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.8f, 6.4f)
             kalakApprovedTte?.let { tteRec ->
                 val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                val qrSizePt = 40f
-                val qrTop = y + 4.5f
+                val qrSizePt = 52f
+                val qrTop = y + 5.5f
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
                     content = verifyUrl,
@@ -1598,11 +1602,11 @@ object TrcAssignmentPdfGenerator {
                     canvas = canvas,
                     text = "Scan untuk verifikasi keaslian dokumen",
                     x = centerX,
-                    y = qrTop + qrSizePt + 6.5f,
+                    y = qrTop + qrSizePt + 8.0f,
                     maxWidth = kalaksaSigMaxW,
                     basePaint = qrCaptionPaint,
-                    initialFontSize = 5.6f,
-                    minFontSize = 4.6f
+                    initialFontSize = 6.6f,
+                    minFontSize = 5.2f
                 )
             }
             y += kalaksaGapPt
@@ -1610,9 +1614,9 @@ object TrcAssignmentPdfGenerator {
             val finalKalaksaNip = kalakApprovedTte?.targetSignatory
                 ?.let { com.example.model.SignatureRequestRecord.normalizeNip(it) }
                 ?.takeIf { it.isNotBlank() } ?: kalaksaNip
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, finalKalaksaName.uppercase(Locale.getDefault()), centerX, y, kalaksaSigMaxW, sigNamePaint, 8.6f, 6.2f)
-            y += 11f
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $finalKalaksaNip", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.0f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, finalKalaksaName.uppercase(Locale.getDefault()), centerX, y, kalaksaSigMaxW, sigNamePaint, 9.2f, 6.6f)
+            y += 11.5f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $finalKalaksaNip", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.6f, 6.4f)
 
             ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
             pdfDocument.finishPage(page)

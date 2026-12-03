@@ -964,11 +964,23 @@ fun FormLaporanHarianScreen(
                 }
             },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Laporan harian berhasil disimpan ke Room Database lokal Pusdalops dengan ID #$savedId, beserta ${logsList.size} log komunikasi dan ${logistikList.size} item distribusi logistik.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                    )
+                    val savedLaporanSpec = PdfGenerator.buildLaporanTteDraftSpec(
+                        context = context,
+                        laporan = buildCurrentLaporan(),
+                        listLog = logsList.toList(),
+                        listLogistik = logistikList.toList(),
+                        explicitDistrict = selectedKecamatan
+                    )
+                    UniversalTteActionBar(
+                        spec = savedLaporanSpec,
+                        darkSurface = false,
+                        compact = true
                     )
                 }
             },

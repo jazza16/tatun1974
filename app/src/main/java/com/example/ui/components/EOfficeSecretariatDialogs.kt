@@ -1012,7 +1012,7 @@ internal fun MailDetailDialog(
                                 Icon(Icons.Default.Draw, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (effectiveRejected) "Ajukan TTE Ulang ke Pejabat" else "Ajukan TTE",
+                                    text = if (effectiveRejected) "Ajukan Ulang TTE QR Pejabat" else "Ajukan TTE QR Pejabat",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White

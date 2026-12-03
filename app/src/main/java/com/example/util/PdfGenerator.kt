@@ -112,6 +112,64 @@ object PdfGenerator {
         val incidentDateLabel = laporan.tanggalKejadian.trim().ifBlank { dateLabel }
         val docKey = buildLaporanTteDocumentKey(laporan, explicitDistrict)
 
+        val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context)
+        val signatories = DocumentSettingsRepository.resolveSignatories(context, settings)
+        val koordSig = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
+        val manajerSig = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+        val pengawasSig = signatories[DocumentSettings.SLOT_PENGAWAS]
+        val resolvedOperator = DocumentSettingsRepository.resolveOfficerIdentity(
+            context = context,
+            rawName = laporan.operatorName.ifBlank {
+                com.example.data.local.OfficerAuthManager(context).getOfficerName().ifBlank { "HITATUN ARAZAK" }
+            },
+            settings = settings
+        )
+        val operatorNip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedOperator.nipLine)
+            .ifBlank {
+                com.example.model.SignatureRequestRecord.normalizeNip(
+                    com.example.data.local.OfficerAuthManager(context).getOfficerBadgeId()
+                )
+            }
+
+        fun validSignatoryName(raw: String?, fallback: String): String {
+            val clean = raw?.trim().orEmpty()
+            return if (clean.isBlank() || clean == "-") fallback else clean
+        }
+
+        val autoSignatories = listOf(
+            com.example.model.TteSignatoryTarget(
+                slotKey = DocumentSettings.SLOT_OPERATOR,
+                roleLabel = "Operator Pusdalops-PB",
+                fullName = validSignatoryName(resolvedOperator.formattedName, "HITATUN ARAZAK"),
+                nip = operatorNip.ifBlank { "197401282006041006" },
+                role = "Operator Pusdalops-PB"
+            ),
+            com.example.model.TteSignatoryTarget(
+                slotKey = DocumentSettings.SLOT_KOORD_ADMIN,
+                roleLabel = "Koord. Administrasi Pusdalops-PB",
+                fullName = validSignatoryName(koordSig?.formattedName, "AAN FITRADINATA, SE"),
+                nip = com.example.model.SignatureRequestRecord.normalizeNip(koordSig?.nipLine.orEmpty())
+                    .ifBlank { "197903122006041007" },
+                role = "Koord. Administrasi"
+            ),
+            com.example.model.TteSignatoryTarget(
+                slotKey = DocumentSettings.SLOT_MANAJER_PUSDALOPS,
+                roleLabel = "Manajer Pusdalops PB BPBD Mukomuko",
+                fullName = validSignatoryName(manajerSig?.formattedName, "HITATUN ARAZAK"),
+                nip = com.example.model.SignatureRequestRecord.normalizeNip(manajerSig?.nipLine.orEmpty())
+                    .ifBlank { "197401282006041006" },
+                role = "Manajer Pusdalops-PB"
+            ),
+            com.example.model.TteSignatoryTarget(
+                slotKey = DocumentSettings.SLOT_PENGAWAS,
+                roleLabel = "Pengawas Kepala Pelaksana BPBD Mukomuko",
+                fullName = validSignatoryName(pengawasSig?.formattedName, "RURI IRWANDI, ST, MT"),
+                nip = com.example.model.SignatureRequestRecord.normalizeNip(pengawasSig?.nipLine.orEmpty())
+                    .ifBlank { "197906072006041011" },
+                role = "Pengawas"
+            )
+        )
+
         return com.example.model.TteDocumentDraftSpec(
             documentKey = docKey,
             category = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
@@ -120,6 +178,7 @@ object PdfGenerator {
             perihal = "Laporan Harian Pusdalops-PB Kejadian $disasterLabel di $locationLabel ($incidentDateLabel)",
             pengirimTujuan = "Kepala Pelaksana BPBD & Pimpinan Daerah Kab. Mukomuko",
             tanggal = dateLabel,
+            signatoryTargets = autoSignatories,
             generateDraftPdfFile = {
                 val pdfBytes = generateLaporanPdfBytes(
                     context = context,
@@ -174,23 +233,53 @@ object PdfGenerator {
         record: com.example.model.SignatureRequestRecord,
         koordAdmin: com.example.model.ResolvedSignatory?,
         manajerPusdalops: com.example.model.ResolvedSignatory?,
-        pengawasKalaksa: com.example.model.ResolvedSignatory?
+        pengawasKalaksa: com.example.model.ResolvedSignatory?,
+        operatorNip: String? = null
     ): String {
+        val combinedMeta = listOf(
+            record.targetSignatoryJabatan,
+            record.targetSignatoryRole,
+            record.perihal,
+            record.targetSignatoryName
+        ).joinToString(" ").lowercase(java.util.Locale.ROOT)
+
+        // Prioritas 1: Tag slot eksplisit atau kata kunci jabatan spesifik pada pengajuan multi-penandatangan
+        when {
+            combinedMeta.contains("[slot:${DocumentSettings.SLOT_OPERATOR}]") ||
+                record.targetSignatoryJabatan.contains("operator", ignoreCase = true) ||
+                record.targetSignatoryRole.equals("Operator Pusdalops-PB", ignoreCase = true) ->
+                return DocumentSettings.SLOT_OPERATOR
+
+            combinedMeta.contains("[slot:${DocumentSettings.SLOT_KOORD_ADMIN}]") ||
+                record.targetSignatoryJabatan.contains("koord", ignoreCase = true) ||
+                record.targetSignatoryJabatan.contains("administrasi", ignoreCase = true) ||
+                record.targetSignatoryRole.contains("koord", ignoreCase = true) ->
+                return DocumentSettings.SLOT_KOORD_ADMIN
+
+            combinedMeta.contains("[slot:${DocumentSettings.SLOT_MANAJER_PUSDALOPS}]") ||
+                record.targetSignatoryJabatan.contains("manajer", ignoreCase = true) ||
+                record.targetSignatoryRole.contains("manajer", ignoreCase = true) ->
+                return DocumentSettings.SLOT_MANAJER_PUSDALOPS
+
+            combinedMeta.contains("[slot:${DocumentSettings.SLOT_PENGAWAS}]") ||
+                record.targetSignatoryJabatan.contains("kepala pelaksana", ignoreCase = true) ||
+                record.targetSignatoryJabatan.contains("pengawas", ignoreCase = true) ||
+                record.targetSignatoryJabatan.contains("kalak", ignoreCase = true) ->
+                return DocumentSettings.SLOT_PENGAWAS
+        }
+
+        // Prioritas 2: Cocokkan NIP pejabat
         val targetNip = com.example.model.SignatureRequestRecord.normalizeNip(record.targetSignatory)
         fun slotNip(sig: com.example.model.ResolvedSignatory?): String {
             return com.example.model.SignatureRequestRecord.normalizeNip(sig?.nipLine.orEmpty())
         }
+        val opNip = com.example.model.SignatureRequestRecord.normalizeNip(operatorNip.orEmpty())
         if (targetNip.isNotBlank()) {
             if (slotNip(koordAdmin) == targetNip) return DocumentSettings.SLOT_KOORD_ADMIN
             if (slotNip(manajerPusdalops) == targetNip) return DocumentSettings.SLOT_MANAJER_PUSDALOPS
             if (slotNip(pengawasKalaksa) == targetNip) return DocumentSettings.SLOT_PENGAWAS
+            if (opNip.isNotBlank() && opNip == targetNip) return DocumentSettings.SLOT_OPERATOR
         }
-
-        val combinedMeta = listOf(
-            record.targetSignatoryName,
-            record.targetSignatoryJabatan,
-            record.targetSignatoryRole
-        ).joinToString(" ").lowercase(java.util.Locale.ROOT)
 
         fun matchesName(sig: com.example.model.ResolvedSignatory?): Boolean {
             val cleanSigName = sig?.formattedName.orEmpty()
@@ -1222,13 +1311,11 @@ object PdfGenerator {
                     fallbackLokasi = lokasiTampil
                 )
                 val blockLayouts = structuredLines.map { lineText ->
-                    val safeLine = settings.truncateIfNeeded(lineText, overrideMaxLength = 420)
+                    val safeLine = lineText.trim().ifEmpty { "-" }
                     StaticLayout.Builder
                         .obtain(safeLine, 0, safeLine.length, valuePaint, valueInnerWidth)
                         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                         .setLineSpacing(0.8f, 1.04f)
-                        .setMaxLines(5)
-                        .setEllipsize(TextUtils.TruncateAt.END)
                         .setIncludePad(false)
                         .build()
                 }
@@ -1252,22 +1339,30 @@ object PdfGenerator {
 
                 y += rowHeight
             } else {
+                val cleanValue = rawValue.replace("\r\n", " ").replace("\r", " ").replace("\n", " ").trim().ifEmpty { "-" }
                 val allowExtendedLines = label == "Lokasi Kejadian" ||
                     label == "Upaya Dilakukan" ||
                     label == "Kondisi Mutakhir" ||
-                    label == "Kerusakan"
-                val cleanValue = settings.truncateIfNeeded(
-                    rawText = rawValue,
-                    overrideMaxLength = if (allowExtendedLines) 360 else null
-                )
-                val valLayout = StaticLayout.Builder
-                    .obtain(cleanValue, 0, cleanValue.length, valuePaint, valueInnerWidth)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setLineSpacing(0.5f, 1.03f)
-                    .setMaxLines(if (allowExtendedLines) 4 else 2)
-                    .setEllipsize(TextUtils.TruncateAt.END)
-                    .setIncludePad(false)
-                    .build()
+                    label == "Kerusakan" ||
+                    label == "Penyebab" ||
+                    label == "Sumber Informasi"
+                val maxAllowedLines = if (allowExtendedLines) 5 else 3
+                var fittedFontSize = valuePaint.textSize
+                val minTableFont = settings.minFontSize.coerceAtLeast(6.0f)
+                var valLayout: StaticLayout
+                while (true) {
+                    val trialPaint = TextPaint(valuePaint).apply { textSize = fittedFontSize }
+                    valLayout = StaticLayout.Builder
+                        .obtain(cleanValue, 0, cleanValue.length, trialPaint, valueInnerWidth)
+                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setLineSpacing(0.5f, 1.03f)
+                        .setIncludePad(false)
+                        .build()
+                    if (valLayout.lineCount <= maxAllowedLines || fittedFontSize <= minTableFont) {
+                        break
+                    }
+                    fittedFontSize = (fittedFontSize - 0.35f).coerceAtLeast(minTableFont)
+                }
                 val rowHeight = max(14.5f, valLayout.height + 6f)
 
                 canvas.drawRect(margin, y, margin + labelColWidth, y + rowHeight, borderPaint)
@@ -1295,10 +1390,10 @@ object PdfGenerator {
         )
         y += 11f
 
-        // Jaga keseimbangan vertikal Halaman 1 agar Bagian III & Tanda Tangan Operator selalu muat rapi di A4
-        val reservedForSection3AndFooter = 166f
+        // Jaga keseimbangan vertikal Halaman 1 agar Bagian III & Tanda Tangan Operator (ukuran proporsional SPT) selalu muat rapi di A4
+        val reservedForSection3AndFooter = 212f
         val availableForMapContainer = (PAGE_HEIGHT - reservedForSection3AndFooter - y)
-        val mapContainerHeight = availableForMapContainer.coerceIn(106f, 140f)
+        val mapContainerHeight = availableForMapContainer.coerceIn(106f, 136f)
         val mapContainerRect = RectF(margin, y, margin + contentWidth, y + mapContainerHeight)
         val mapContainerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(248, 250, 252)
@@ -1462,7 +1557,7 @@ object PdfGenerator {
         }
         y += logHeaderHeight
 
-        val desiredOperatorRowH = 78f
+        val desiredOperatorRowH = 122f
         val maxLogBottomY = PAGE_HEIGHT - 32f - desiredOperatorRowH - 2f
 
         if (listLog.isEmpty()) {
@@ -1490,8 +1585,6 @@ object PdfGenerator {
                         .obtain(cells[i], 0, cells[i].length, valuePaint, (colW - 8f).toInt().coerceAtLeast(24))
                         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                         .setIncludePad(false)
-                        .setMaxLines(2)
-                        .setEllipsize(TextUtils.TruncateAt.END)
                         .build()
                 }
                 val rowH = max(15.5f, (cellLayouts.maxOfOrNull { it.height } ?: 10) + 5f)
@@ -1511,9 +1604,9 @@ object PdfGenerator {
         }
 
         // Baris Paling Bawah Bagian III: Kolom Identitas & Tanda Tangan Operator Pusdalops
-        // Diperlebar (48% lebar tabel) dan ditinggikan (78 pt) agar menyediakan ruang tanda tangan presisi & proporsional
+        // Ukuran & proporsi kolom tanda tangan disamakan persis dengan SPT Tindak Lanjut Laporan Warga (tinggi 122 pt, QR 54 pt)
         val availableSigH = PAGE_HEIGHT - 30f - y
-        val operatorRowH = minOf(desiredOperatorRowH, availableSigH).coerceAtLeast(56f)
+        val operatorRowH = minOf(desiredOperatorRowH, availableSigH).coerceAtLeast(96f)
         if (y + operatorRowH <= PAGE_HEIGHT - 26f) {
             val leftInfoW = contentWidth * 0.52f
             val rightSigW = contentWidth - leftInfoW
@@ -1527,11 +1620,13 @@ object PdfGenerator {
             )
             val resolvedStation = laporan.stationId.ifBlank { "PUSDALOPS-MM-01" }
 
-            val infoLineStep = (operatorRowH - 16f) / 3f
-            val line1Y = y + 15f
+            val infoTopPad = 20f
+            val infoBottomPad = 14f
+            val infoLineStep = ((operatorRowH - infoTopPad - infoBottomPad) / 3f).coerceIn(18f, 26f)
+            val line1Y = y + infoTopPad
             val line2Y = line1Y + infoLineStep
             val line3Y = line2Y + infoLineStep
-            val line4Y = y + operatorRowH - 9f
+            val line4Y = (line3Y + infoLineStep).coerceAtMost(y + operatorRowH - 10f)
 
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
@@ -1574,53 +1669,117 @@ object PdfGenerator {
                 minFontSize = settings.minFontSize
             )
 
+            // Kolom Tanda Tangan Operator Pusdalops dengan proporsi standar SPT Tindak Lanjut Laporan Warga
             val sigCenterX = margin + leftInfoW + (rightSigW / 2f)
-            val sigMaxTextW = (rightSigW - 14f).coerceAtLeast(60f)
-            val opHeaderPaint = Paint(labelPaint).apply { textAlign = Paint.Align.CENTER }
-            val opNamePaint = Paint(labelPaint).apply {
-                textAlign = Paint.Align.CENTER
-                isUnderlineText = true
-            }
-            val opNipPaint = Paint(valuePaint).apply {
-                textAlign = Paint.Align.CENTER
-                textSize = (settings.bodyFontSize - 0.4f).coerceAtLeast(settings.minFontSize)
-            }
+            val sigMaxTextW = (rightSigW - 16f).coerceAtLeast(120f)
+            val sptRoleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 9.0f
+                }
+            )
+            val sptRoleSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 8.6f
+                }
+            )
+            val sptNamePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    isUnderlineText = true
+                    textAlign = Paint.Align.CENTER
+                    textSize = 9.4f
+                }
+            )
+            val sptNipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(30, 41, 59)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 8.8f
+                }
+            )
+            val sptQrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(6, 95, 70)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                    textSize = 6.8f
+                }
+            )
+
+            val role1Y = y + 14f
+            val role2Y = y + 25.5f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = "Operator Pusdalops",
                 x = sigCenterX,
-                y = y + 13f,
+                y = role1Y,
                 maxWidth = sigMaxTextW,
-                basePaint = opHeaderPaint,
-                initialFontSize = settings.bodyFontSize,
-                minFontSize = settings.minFontSize
+                basePaint = sptRoleBoldPaint,
+                initialFontSize = 9.0f,
+                minFontSize = 6.8f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Pusdalops-PB BPBD Mukomuko",
+                x = sigCenterX,
+                y = role2Y,
+                maxWidth = sigMaxTextW,
+                basePaint = sptRoleSubPaint,
+                initialFontSize = 8.6f,
+                minFontSize = 6.5f
             )
 
-            // Apabila dokumen Laporan Harian telah disetujui TTE QR Pejabat, tampilkan QR Code TTE
-            // tepat di tengah ruang kosong kolom tanda tangan Operator Pusdalops tanpa menimpa teks atas/bawah.
+            val signatoriesForPage1 = DocumentSettingsRepository.resolveSignatories(context, settings)
+            val koordSig = signatoriesForPage1[DocumentSettings.SLOT_KOORD_ADMIN]
+            val manajerSig = signatoriesForPage1[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+            val pengawasSig = signatoriesForPage1[DocumentSettings.SLOT_PENGAWAS]
             val cleanOpNip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedOperator.nipLine)
             val approvedOpTte = approvedTteRecords.firstOrNull { rec ->
+                rec.isApproved && rec.docId.isNotBlank() &&
+                    resolveSignatorySlotForTte(rec, koordSig, manajerSig, pengawasSig, resolvedOperator.nipLine) == DocumentSettings.SLOT_OPERATOR
+            } ?: approvedTteRecords.firstOrNull { rec ->
                 rec.isApproved && rec.docId.isNotBlank() && (
                     (cleanOpNip.isNotBlank() &&
-                        com.example.model.SignatureRequestRecord.normalizeNip(rec.targetSignatory) == cleanOpNip) ||
-                        rec.targetSignatoryName.contains(resolvedOperator.formattedName.substringBefore(",").trim(), ignoreCase = true)
+                        com.example.model.SignatureRequestRecord.normalizeNip(rec.targetSignatory) == cleanOpNip &&
+                        !rec.targetSignatoryJabatan.contains("manajer", ignoreCase = true) &&
+                        !rec.targetSignatoryJabatan.contains("koord", ignoreCase = true) &&
+                        !rec.targetSignatoryJabatan.contains("kepala pelaksana", ignoreCase = true))
                     )
-            } ?: approvedTteRecords.firstOrNull { it.isApproved && it.docId.isNotBlank() }
+            }
 
-            val nameBaselineY = y + operatorRowH - 16f
+            val nipBaselineY = y + operatorRowH - 6.5f
+            val nameBaselineY = nipBaselineY - 12.0f
             if (approvedOpTte != null) {
-                val topBound = y + 16f
-                val bottomBound = nameBaselineY - 9f
-                val availQrSpace = (bottomBound - topBound).coerceAtLeast(20f)
-                val qrSize = (availQrSpace - 4f).coerceIn(22f, 34f)
-                val qrTop = topBound + ((availQrSpace - qrSize) / 2f)
-                val qrPayload = approvedOpTte.effectiveVerifyUrl
+                val topBound = role2Y + 4f
+                val bottomBound = nameBaselineY - 18f
+                val availQrH = (bottomBound - topBound).coerceAtLeast(36f)
+                val qrSize = availQrH.coerceIn(44f, 54f)
+                val qrTop = role2Y + 4.5f
+                val qrPayload = QrCodeGenerator.buildVerifyUrl(approvedOpTte.docId)
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
                     content = qrPayload,
                     left = sigCenterX - (qrSize / 2f),
                     top = qrTop,
                     sizePt = qrSize
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Scan untuk verifikasi keaslian dokumen",
+                    x = sigCenterX,
+                    y = (qrTop + qrSize + 8.5f).coerceAtMost(nameBaselineY - 10.5f),
+                    maxWidth = sigMaxTextW + 6f,
+                    basePaint = sptQrCaptionPaint,
+                    initialFontSize = 6.8f,
+                    minFontSize = 5.4f
                 )
             }
 
@@ -1630,19 +1789,19 @@ object PdfGenerator {
                 x = sigCenterX,
                 y = nameBaselineY,
                 maxWidth = sigMaxTextW,
-                basePaint = opNamePaint,
-                initialFontSize = settings.fontSize,
-                minFontSize = settings.minFontSize
+                basePaint = sptNamePaint,
+                initialFontSize = 9.4f,
+                minFontSize = 6.8f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = resolvedOperator.nipLine,
                 x = sigCenterX,
-                y = y + operatorRowH - 6f,
+                y = nipBaselineY,
                 maxWidth = sigMaxTextW,
-                basePaint = opNipPaint,
-                initialFontSize = (settings.fontSize - 0.8f).coerceAtLeast(settings.minFontSize),
-                minFontSize = settings.minFontSize
+                basePaint = sptNipPaint,
+                initialFontSize = 8.8f,
+                minFontSize = 6.5f
             )
             y += operatorRowH
         }
@@ -1768,15 +1927,11 @@ object PdfGenerator {
                     .obtain(nama, 0, nama.length, cellTextPaint, (w1 - 10f).toInt().coerceAtLeast(30))
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setIncludePad(false)
-                    .setMaxLines(2)
-                    .setEllipsize(TextUtils.TruncateAt.END)
                     .build()
                 val ketLayout = StaticLayout.Builder
                     .obtain(ket, 0, ket.length, cellTextPaint, (w4 - 10f).toInt().coerceAtLeast(30))
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setIncludePad(false)
-                    .setMaxLines(2)
-                    .setEllipsize(TextUtils.TruncateAt.END)
                     .build()
                 val rowH = max(19f, max(namaLayout.height, ketLayout.height) + 6f)
                 if (y + rowH > PAGE_HEIGHT - 240f) return@forEachIndexed
@@ -1940,27 +2095,34 @@ object PdfGenerator {
             }
         }
         val normalizedFollowUpNotes = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rawFollowUpNotes)
-        val notesBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
-                textSize = 8.4f
-            },
-            letterSpacingEm = 0.02f
-        )
-        val notesLayout = StaticLayout.Builder
-            .obtain(
-                normalizedFollowUpNotes,
-                0,
-                normalizedFollowUpNotes.length,
-                notesBodyPaint,
-                (notesColW - 14f).toInt().coerceAtLeast(60)
+        val notesAvailWidth = (notesColW - 14f).toInt().coerceAtLeast(60)
+        var notesFontSize = 8.4f
+        var notesLayout: StaticLayout
+        while (true) {
+            val notesBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = notesFontSize
+                },
+                letterSpacingEm = 0.02f
             )
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setLineSpacing(2.0f, 1.0f)
-            .setIncludePad(false)
-            .setMaxLines(10)
-            .setEllipsize(TextUtils.TruncateAt.END)
-            .build()
+            notesLayout = StaticLayout.Builder
+                .obtain(
+                    normalizedFollowUpNotes,
+                    0,
+                    normalizedFollowUpNotes.length,
+                    notesBodyPaint,
+                    notesAvailWidth
+                )
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(2.0f, 1.0f)
+                .setIncludePad(false)
+                .build()
+            if (notesLayout.height <= notesTextAreaHeight || notesFontSize <= 5.6f) {
+                break
+            }
+            notesFontSize = (notesFontSize - 0.35f).coerceAtLeast(5.6f)
+        }
 
         canvas.save()
         canvas.clipRect(notesLeft + 6f, bodyTop + 6f, margin + contentWidth - 6f, bodyTop + 6f + notesTextAreaHeight)
@@ -2015,10 +2177,9 @@ object PdfGenerator {
         y = proofBoxBottom
 
         // Blok Tanda Tangan Pejabat (Tata Naskah Dinas — Piramida Terbalik 3 Kolom, Data-Driven + Auto-Shrink)
-        // Tinggi blok tanda tangan ~198 pt (memberi ruang lega untuk QR TTE di tengah kolom tanda tangan tanpa tumpang tindih);
-        // hanya digambar di Halaman 2 jika masih menyisakan ruang aman di atas footer.
-        val sigStartY = y + 22f
-        val estimatedSigBottomY = sigStartY + 198f
+        // Ukuran & proporsi kolom tanda tangan disamakan persis dengan SPT Tindak Lanjut Laporan Warga (~242 pt total tinggi blok).
+        val sigStartY = y + 20f
+        val estimatedSigBottomY = sigStartY + 242f
         val canFitSignatureOnPage2 = estimatedSigBottomY <= PAGE_HEIGHT - 28f
         if (canFitSignatureOnPage2) {
             drawBlokTandaTanganPiramidaTerbalik(
@@ -2038,12 +2199,8 @@ object PdfGenerator {
 
     /**
      * Menggambar Blok Tanda Tangan Pejabat sesuai Tata Naskah Dinas (Piramida Terbalik 3 Kolom)
-     * secara 100% Data-Driven berdasarkan konfigurasi server (`GET /document-settings` & `GET /officers`)
-     * dengan Auto-Shrink Text agar nama & gelar sepanjang apapun tetap rapi di dalam lebar kotak.
-     *
-     * Apabila Laporan Harian ini telah disetujui resmi oleh Pejabat via 2FA (Kotak Masuk TTE),
-     * QR Code TTE digambar tepat di tengah kolom tanda tangan Pejabat penyetuju tanpa kotak
-     * "TTE TERVERIFIKASI" dan tanpa menimpa teks di atas maupun di bawahnya.
+     * dengan ukuran kolom, tipografi, dan ruang tanda tangan/QR Code (56 pt + caption hijau 6.8 pt)
+     * yang disamakan dengan SPT Tindak Lanjut Laporan Warga (`TrcAssignmentPdfGenerator.buildAssignmentPdfBytes`).
      */
     private fun drawBlokTandaTanganPiramidaTerbalik(
         context: Context,
@@ -2063,46 +2220,65 @@ object PdfGenerator {
         approvedTteRecords.forEach { rec ->
             if (rec.isApproved && rec.docId.isNotBlank()) {
                 val slot = resolveSignatorySlotForTte(rec, koordAdmin, manajerPusdalops, pengawasKalaksa)
-                approvedBySlot.putIfAbsent(slot, rec)
+                if (slot != DocumentSettings.SLOT_OPERATOR) {
+                    approvedBySlot.putIfAbsent(slot, rec)
+                }
             }
         }
 
         val contentWidth = pageWidth - (margin * 2f)
         val colWidth = contentWidth / 3f
-        val sideBoxMaxW = (colWidth - 8f).coerceAtLeast(60f)
-        val centerBoxMaxW = (contentWidth * 0.56f).coerceAtLeast(sideBoxMaxW)
+        // Karena kolom tengah pada Baris 1 kosong, lebar efektif tiap kolom tanda tangan disamakan dengan kolom SPT (~204-216 pt)
+        val sideBoxMaxW = (colWidth + 24f).coerceIn(180f, 214f)
+        val centerBoxMaxW = 216f.coerceAtMost(contentWidth * 0.58f)
 
-        val leftColCenterX = margin + (colWidth * 0.5f)
+        val leftColCenterX = margin + (colWidth * 0.55f)
         val centerColCenterX = margin + (colWidth * 1.5f)
-        val rightColCenterX = margin + (colWidth * 2.5f)
+        val rightColCenterX = pageWidth - margin - (colWidth * 0.55f)
 
-        val roleFontSize = (settings.fontSize - 0.2f).coerceAtLeast(settings.minFontSize)
-        val nameFontSize = settings.fontSize
-        val nipFontSize = (settings.fontSize - 0.6f).coerceAtLeast(settings.minFontSize)
+        val roleFontSize = 9.0f
+        val nameFontSize = 9.4f
+        val nipFontSize = 8.8f
 
-        val rolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = roleFontSize
-            textAlign = Paint.Align.CENTER
-        }
-        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
-            textSize = nameFontSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            isUnderlineText = true
-            textAlign = Paint.Align.CENTER
-        }
-        val nipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
-            textSize = nipFontSize
-            textAlign = Paint.Align.CENTER
-        }
+        val rolePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textSize = roleFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val roleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textSize = roleFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val namePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = nameFontSize
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                isUnderlineText = true
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val nipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textSize = nipFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
         val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(6, 95, 70)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
-                textSize = 5.8f
+                textSize = 6.8f
             }
         )
 
@@ -2120,28 +2296,27 @@ object PdfGenerator {
                 x = centerX,
                 y = topY,
                 maxWidth = maxWidth,
-                basePaint = rolePaint,
+                basePaint = roleBoldPaint,
                 initialFontSize = roleFontSize,
-                minFontSize = settings.minFontSize
+                minFontSize = 6.8f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = sig.roleLine2,
                 x = centerX,
-                y = topY + 11.5f,
+                y = topY + 12.5f,
                 maxWidth = maxWidth,
                 basePaint = rolePaint,
                 initialFontSize = roleFontSize,
-                minFontSize = settings.minFontSize
+                minFontSize = 6.8f
             )
 
-            // Ruang tanda tangan bersih (topY + 17f s.d. topY + 67f):
-            // Hanya menempel QR TTE jika dokumen telah disetujui resmi oleh Pejabat via 2FA.
+            // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (QR 56 pt + caption 6.8 pt, jarak ke nama tetap 98 pt)
             if (approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
                 val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTte.docId)
-                val qrSizePt = 42f
+                val qrSizePt = 56f
                 val qrLeft = centerX - (qrSizePt / 2f)
-                val qrTop = topY + 16.5f
+                val qrTop = topY + 18.5f
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
                     content = verifyUrl,
@@ -2153,11 +2328,11 @@ object PdfGenerator {
                     canvas = canvas,
                     text = "Scan untuk verifikasi keaslian dokumen",
                     x = centerX,
-                    y = qrTop + qrSizePt + 7.5f,
+                    y = qrTop + qrSizePt + 9.0f,
                     maxWidth = maxWidth + 6f,
                     basePaint = qrCaptionPaint,
-                    initialFontSize = 5.8f,
-                    minFontSize = 4.6f
+                    initialFontSize = 6.8f,
+                    minFontSize = 5.4f
                 )
             }
 
@@ -2165,21 +2340,21 @@ object PdfGenerator {
                 canvas = canvas,
                 text = sig.formattedName,
                 x = centerX,
-                y = topY + 75.5f,
+                y = topY + 97.5f,
                 maxWidth = maxWidth,
                 basePaint = namePaint,
                 initialFontSize = nameFontSize,
-                minFontSize = settings.minFontSize
+                minFontSize = 6.8f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = sig.nipLine,
                 x = centerX,
-                y = topY + 86.5f,
+                y = topY + 110.0f,
                 maxWidth = maxWidth,
                 basePaint = nipPaint,
                 initialFontSize = nipFontSize,
-                minFontSize = settings.minFontSize
+                minFontSize = 6.5f
             )
         }
 
@@ -2201,7 +2376,7 @@ object PdfGenerator {
         )
 
         // Baris 2: Bawah Tengah (Pengawas / Kepala Pelaksana BPBD Mukomuko)
-        val row2TopY = row1TopY + 108f
+        val row2TopY = row1TopY + 126f
         drawSignatoryColumn(
             sig = pengawasKalaksa,
             centerX = centerColCenterX,

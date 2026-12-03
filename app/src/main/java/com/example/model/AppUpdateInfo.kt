@@ -31,10 +31,10 @@ val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     releaseDate = "2 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v1.4.0: Landing Page 3-Zona, TTE Internal BPBD & Pembatalan Dokumen (Revoke), Verifikasi Publik & Google Sign-In Petugas",
+    releaseName = "Rilis Stabil v1.4.0: Landing Page 3-Zona, TTE Internal BPBD Berjenjang, Verifikasi Publik & Google Sign-In Petugas",
     highlights = listOf(
         "Pembaruan Landing Page 3-Zona Ramah End User: Tata letak lebih lega dengan identitas BPBD & badge status siaga di atas, ruang pandang foto pesisir & armada TRC di tengah, serta dock tombol ergonomis di bawah (akses utama Warga & baris terpadu Login Petugas + Biometrik).",
-        "Klasifikasi Hukum TTE Internal BPBD vs BSrE, Verifikasi QR Publik Tanpa Login & Pembatalan Dokumen (Revoke): Halaman verifikasi QR Code kini terbuka untuk publik/Kepolisian/BNPB tanpa login, dilengkapi tombol 'Batalkan Dokumen (Revoke)' khusus Manajer/Pimpinan yang mengubah status ke REVOKED (tanda silang merah 'DOKUMEN TELAH DIBATALKAN').",
+        "Penerapan TTE Internal BPBD pada Semua Dokumen Pengesahan Secara Berjenjang: Pengajuan Tanda Tangan Elektronik (TTE) QR Code terintegrasi pada seluruh dokumen pengesahan BPBD dengan konfigurasi otomatis multi-penandatangan berjenjang (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa) yang mengirim permohonan sekaligus ke akun ASN terkait sesuai NIP, ukuran kolom tanda tangan seragam standar SPT, serta halaman verifikasi QR Code terbuka untuk publik tanpa login.",
         "Perbaikan Tuntas Login Akun Google Petugas (Arsip Rahasia E-Office & TTE): Registrasi sertifikat SHA-1 pada Firebase, dukungan silent auto sign-in bagi petugas terotorisasi, penguatan ProGuard rilis, serta perbaikan teks tombol & dropdown bebas terpotong.",
         "Penguatan Keamanan Firestore Rules & Stabilitas Menyeluruh: Seluruh pengujian keamanan Firestore (10/10 lulus) dan unit test operasional telah terverifikasi sehingga pembaruan ke depan cukup bersifat minor."
     )
@@ -289,7 +289,7 @@ data class AppUpdateState(
     val isPermanentlyInstalled: Boolean = true,
     val lastCheckedVersion: String = "1.4.0",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.0 \"Landing Page 3-Zona, TTE Internal BPBD & Revoke, Verifikasi Publik & Google Sign-In Petugas\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.0 \"Landing Page 3-Zona, TTE Internal BPBD Berjenjang, Verifikasi Publik & Google Sign-In Petugas\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

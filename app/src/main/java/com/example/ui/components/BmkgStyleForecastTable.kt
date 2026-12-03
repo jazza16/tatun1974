@@ -290,7 +290,33 @@ fun BmkgStyleForecastTable(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val bmkgTteSpec = com.example.model.TteDocumentDraftSpec(
+                documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
+                    "BMKG_15_KECAMATAN"
+                ),
+                category = com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
+                nomorSurat = "360/BMKG-CUACA/BPBD-MMK/2026",
+                docTitle = "Tabel Prakiraan Cuaca BMKG 15 Kecamatan",
+                perihal = "Prakiraan Cuaca Harian 15 Kecamatan Kabupaten Mukomuko (Pagi, Siang, Malam, Dini Hari, Suhu & Angin)",
+                pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Publik",
+                generateDraftPdfFile = {
+                    ReportExporter.exportBmkgForecastToPdf(
+                        context = context,
+                        allDistrictsSummary = allDistrictsSummary,
+                        shareAfterExport = false
+                    ) ?: java.io.File(context.cacheDir, "Draft_BMKG_15_Kecamatan.pdf")
+                }
+            )
+            UniversalTteActionBar(
+                spec = bmkgTteSpec,
+                darkSurface = false,
+                compact = true
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Tabel BMKG Scrollable Horizontal
             Box(

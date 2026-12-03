@@ -168,6 +168,12 @@ object TechnicalArchitecturePdfExporter {
             title = "Standarisasi UI/UX Multi-Perangkat (Kunci Skala Huruf Standar & Adaptif Tablet) & SOP 5 Bab",
             body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
             accentRgb = Color.rgb(217, 119, 6)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 10",
+            title = "Penerapan TTE Internal BPBD Berjenjang pada Semua Dokumen Pengesahan, Landing Page 3-Zona & Google Sign-In",
+            body = "Seluruh dokumen pengesahan BPBD (Surat Keluar, SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Logistik, Laporan Harian Pusdalops 4 penandatangan, Rekap Bencana, Laporan DaLA, hingga Berita Acara Stock Opname) menerapkan TTE Internal BPBD QR Code secara berjenjang. Dokumen dengan 2, 3, 4 atau lebih penandatangan otomatis mengirim permohonan TTE sekaligus ke masing-masing akun ASN terkait sesuai NIP (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa) dengan notifikasi dinamis khusus ASN tertuju, ukuran kolom tanda tangan seragam standar SPT, serta halaman verifikasi QR Code terbuka untuk publik tanpa login. Didukung pembaruan Landing Page 3-Zona ramah pengguna dan Google Sign-In Petugas.",
+            accentRgb = Color.rgb(30, 64, 175)
         )
     )
 
@@ -175,8 +181,9 @@ object TechnicalArchitecturePdfExporter {
         context: Context,
         officerName: String = "HITATUN ARAZAK, S.Kom",
         officerNip: String = "197401162006041004",
-        preferDirectView: Boolean = true
-    ) {
+        preferDirectView: Boolean = true,
+        shareAfterExport: Boolean = true
+    ): File? {
         val pdfDoc = PdfDocument()
         try {
             val pageWidth = ReportExporter.A4_PAGE_WIDTH
@@ -456,6 +463,120 @@ object TechnicalArchitecturePdfExporter {
                 )
             }
 
+            // Blok Pengesahan Pejabat / Administrator (beserta QR Code TTE di tengah apabila disetujui)
+            val approvedTechTte = try {
+                val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                    "DOK_TEKNIS_ALUR_SIPAGAR"
+                )
+                repo.allRequests.value.firstOrNull { rec ->
+                    rec.isApproved &&
+                        rec.docId.isNotBlank() &&
+                        (rec.mailId.equals(canonicalKey, ignoreCase = true) ||
+                            rec.mailType.equals(com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI, ignoreCase = true))
+                }
+            } catch (_: Exception) {
+                null
+            }
+
+            val sigBoxH = if (approvedTechTte != null) 92f else 58f
+            startNewPageIfNeeded(sigBoxH + 16f)
+            y += 6f
+            val rightSigW = contentWidth * 0.44f
+            val sigBox = RectF(pageWidth - margin - rightSigW, y, pageWidth - margin, y + sigBoxH)
+            canvas.drawRoundRect(sigBox, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(248, 250, 252) })
+            canvas.drawRoundRect(sigBox, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(203, 213, 225)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            })
+            val sigCenterX = sigBox.centerX()
+            val sigInnerMaxW = (rightSigW - 12f).coerceAtLeast(80f)
+            val sigRoleText = if (approvedTechTte != null) {
+                approvedTechTte.targetSignatoryJabatan.ifBlank {
+                    approvedTechTte.targetSignatoryRole.ifBlank { "Administrator / Pejabat BPBD" }
+                }
+            } else {
+                "Pejabat / Administrator Pusdalops-PB"
+            }
+            val sigNameText = if (approvedTechTte != null && approvedTechTte.targetSignatoryName.isNotBlank()) {
+                approvedTechTte.targetSignatoryName
+            } else {
+                resolvedOfficer.formattedName
+            }
+            val sigNipText = if (approvedTechTte != null && approvedTechTte.targetSignatory.isNotBlank()) {
+                "NIP. ${approvedTechTte.targetSignatory}"
+            } else {
+                resolvedOfficer.nipLine
+            }
+            val sigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 7.2f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val sigSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 6.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Disahkan Oleh: $sigRoleText",
+                x = sigCenterX,
+                y = sigBox.top + 11f,
+                maxWidth = sigInnerMaxW,
+                basePaint = sigBoldCenter,
+                initialFontSize = 7.0f,
+                minFontSize = 5.4f
+            )
+            if (approvedTechTte != null) {
+                val qrSize = 34f
+                QrCodeGenerator.drawQrVectorOnCanvas(
+                    canvas = canvas,
+                    content = approvedTechTte.effectiveVerifyUrl,
+                    left = sigCenterX - (qrSize / 2f),
+                    top = sigBox.top + 15f,
+                    sizePt = qrSize
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Scan untuk verifikasi keaslian dokumen",
+                    x = sigCenterX,
+                    y = sigBox.top + 56f,
+                    maxWidth = sigInnerMaxW,
+                    basePaint = Paint(sigSubCenter).apply {
+                        textSize = 4.9f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+                    },
+                    initialFontSize = 4.9f,
+                    minFontSize = 4.2f
+                )
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = sigNameText,
+                x = sigCenterX,
+                y = sigBox.bottom - 14f,
+                maxWidth = sigInnerMaxW,
+                basePaint = Paint(sigBoldCenter).apply { isUnderlineText = true },
+                initialFontSize = 7.2f,
+                minFontSize = 5.5f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = sigNipText,
+                x = sigCenterX,
+                y = sigBox.bottom - 5.5f,
+                maxWidth = sigInnerMaxW,
+                basePaint = sigSubCenter,
+                initialFontSize = 6.5f,
+                minFontSize = 5.0f
+            )
+
             drawPlainTechFooter(currentPageNumber)
             pdfDoc.finishPage(currentPage)
 
@@ -466,6 +587,10 @@ object TechnicalArchitecturePdfExporter {
             val pdfFile = File(exportDir, fileName)
             FileOutputStream(pdfFile).use { out ->
                 pdfDoc.writeTo(out)
+            }
+
+            if (!shareAfterExport) {
+                return pdfFile
             }
 
             savePdfToPublicDownloads(context, pdfFile, fileName)
@@ -484,7 +609,7 @@ object TechnicalArchitecturePdfExporter {
                         "Berhasil! PDF disimpan di folder Downloads/$fileName & dibuka.",
                         Toast.LENGTH_LONG
                     ).show()
-                    return
+                    return pdfFile
                 } catch (_: Exception) {
                     // Fallback ke Share Chooser jika tidak ada aplikasi pembaca PDF default
                 }
@@ -513,12 +638,16 @@ object TechnicalArchitecturePdfExporter {
                 "PDF Dokumen Teknis berhasil disimpan di folder Downloads/$fileName!",
                 Toast.LENGTH_LONG
             ).show()
+            return pdfFile
         } catch (e: Exception) {
-            Toast.makeText(
-                context,
-                "Gagal membuat PDF Dokumen Teknis: ${e.localizedMessage}",
-                Toast.LENGTH_LONG
-            ).show()
+            if (shareAfterExport) {
+                Toast.makeText(
+                    context,
+                    "Gagal membuat PDF Dokumen Teknis: ${e.localizedMessage}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            return null
         } finally {
             try {
                 pdfDoc.close()
@@ -677,6 +806,39 @@ object TechnicalArchitecturePdfExporter {
                                 color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
                             )
                         }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Color(0xFF181C24))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        val techTteSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                                "DOK_TEKNIS_ALUR_SIPAGAR"
+                            ),
+                            category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                            nomorSurat = "360/DOK-TEKNIS/BPBD-MMK/2026",
+                            docTitle = "Dokumen Teknis & Alur Ruang Kerja SIPAGAR KITA",
+                            perihal = "Dokumen Teknis Alur Pelaporan Warga & Panduan Ruang Kerja / Tactical Command Center SIPAGAR KITA",
+                            pengirimTujuan = "Kepala Pelaksana & Administrator Pusdalops-PB BPBD Kab. Mukomuko",
+                            generateDraftPdfFile = {
+                                exportTechnicalGuideToPdf(
+                                    context = context,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    preferDirectView = false,
+                                    shareAfterExport = false
+                                ) ?: File(context.cacheDir, "Draft_Dokumen_Teknis_SIPAGAR_KITA.pdf")
+                            }
+                        )
+                        com.example.ui.components.UniversalTteActionBar(
+                            spec = techTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
                     }
 
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
@@ -1225,7 +1387,7 @@ object TechnicalArchitecturePdfExporter {
     }
 
     // =========================================================================================
-    // DOKUMEN 2: NASKAH KEYNOTE SPEAKER & CEO — GRAND LAUNCHING RILIS PERDANA SIPAGAR KITA
+    // DOKUMEN 2: NASKAH KEYNOTE SPEAKER & CEO — RILIS PERDANA SIPAGAR KITA
     // (POLOS TANPA KOP SURAT — LANGSUNG JUDUL PRESENTASI, NON-TEKNIS, PADAT & MENGESANKAN AUDIENS)
     // =========================================================================================
     val keynoteLaunchingItems: List<DocSectionItem> = listOf(
@@ -1272,6 +1434,12 @@ object TechnicalArchitecturePdfExporter {
             accentRgb = Color.rgb(5, 150, 105)
         ),
         DocSectionItem(
+            badgeCode = "KEUNGGULAN 7",
+            title = "Penerapan TTE Internal BPBD pada Semua Dokumen Pengesahan Secara Berjenjang & Landing Page 3-Zona",
+            body = "Seluruh dokumen pengesahan BPBD Kabupaten Mukomuko — mulai dari Surat Keluar, SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Logistik, Laporan Harian Pusdalops-PB hingga Berita Acara Stock Opname — kini menerapkan TTE Internal BPBD QR Code secara berjenjang (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa). Permohonan TTE otomatis terkirim sekaligus ke masing-masing akun ASN terkait sesuai NIP, notifikasi hanya muncul pada ASN tertuju, ukuran kolom tanda tangan seragam standar SPT, dan halaman verifikasi QR Code terbuka untuk publik tanpa login. Tampilan awal juga diperbarui dengan Landing Page 3-Zona ramah pengguna serta Google Sign-In Petugas terotorisasi.",
+            accentRgb = Color.rgb(30, 64, 175)
+        ),
+        DocSectionItem(
             badgeCode = "PENUTUP & RILIS",
             title = "Pernyataan Rilis Perdana: Satu Komitmen agar Tak Ada Warga yang Sendirian",
             body = "Hadirin yang kami muliakan, kehebatan terbesar SIPAGAR KITA bukanlah pada barisan teknologinya, melainkan pada satu janji kemanusiaan: memastikan tidak ada satu pun warga Kabupaten Mukomuko yang merasa sendirian saat bencana melanda. Dari desa terjauh hingga meja komando pimpinan daerah, hari ini kita berdiri dalam satu barisan yang sama — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama. Dengan penuh rasa syukur, aplikasi SIPAGAR KITA resmi kami nyatakan RILIS untuk seluruh masyarakat Kabupaten Mukomuko!",
@@ -1294,8 +1462,9 @@ object TechnicalArchitecturePdfExporter {
      */
     fun exportKeynoteLaunchingToPdf(
         context: Context,
-        preferDirectView: Boolean = true
-    ) {
+        preferDirectView: Boolean = true,
+        shareAfterExport: Boolean = true
+    ): File? {
         val pdfDoc = PdfDocument()
         try {
             val pageWidth = ReportExporter.A4_PAGE_WIDTH
@@ -1427,7 +1596,7 @@ object TechnicalArchitecturePdfExporter {
             // HEADER PRESENTASI POLOS (TANPA KOP SURAT — LANGSUNG JUDUL PRESENTASI)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "KEYNOTE PRESENTATION • GRAND LAUNCHING & RILIS PERDANA",
+                text = "KEYNOTE PRESENTATION • PAPARAN UTAMA & RILIS PERDANA",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
@@ -1590,6 +1759,10 @@ object TechnicalArchitecturePdfExporter {
 
             savePdfToPublicDownloads(context, pdfFile, fileName)
 
+            if (!shareAfterExport) {
+                return pdfFile
+            }
+
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
             if (preferDirectView) {
                 val viewIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -1604,7 +1777,7 @@ object TechnicalArchitecturePdfExporter {
                         "Berhasil! PDF Keynote Launching disimpan di Downloads/$fileName & dibuka.",
                         Toast.LENGTH_LONG
                     ).show()
-                    return
+                    return pdfFile
                 } catch (_: Exception) {
                 }
             }
@@ -1632,12 +1805,16 @@ object TechnicalArchitecturePdfExporter {
                 "PDF Keynote Launching disimpan di folder Downloads/$fileName!",
                 Toast.LENGTH_LONG
             ).show()
+            return pdfFile
         } catch (e: Exception) {
-            Toast.makeText(
-                context,
-                "Gagal membuat PDF Keynote Launching: ${e.localizedMessage}",
-                Toast.LENGTH_LONG
-            ).show()
+            if (shareAfterExport) {
+                Toast.makeText(
+                    context,
+                    "Gagal membuat PDF Keynote Launching: ${e.localizedMessage}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            return null
         } finally {
             try {
                 pdfDoc.close()
@@ -1675,7 +1852,7 @@ object TechnicalArchitecturePdfExporter {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "KEYNOTE SPEAKER • GRAND LAUNCHING",
+                                text = "KEYNOTE SPEAKER • PAPARAN UTAMA & RILIS",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = androidx.compose.ui.graphics.Color(0xFF38BDF8)
@@ -1764,6 +1941,37 @@ object TechnicalArchitecturePdfExporter {
                                 color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
                             )
                         }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Color(0xFF181C24))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        val keynoteTteSpec = com.example.model.TteDocumentDraftSpec(
+                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                                "KEYNOTE_LAUNCHING_SIPAGAR"
+                            ),
+                            category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                            nomorSurat = "360/KEYNOTE-SIPAGAR/BPBD-MMK/2026",
+                            docTitle = "Naskah Keynote Launching SIPAGAR KITA",
+                            perihal = "Naskah Paparan Utama Keynote Speaker pada Acara Rilis Perdana Aplikasi SIPAGAR KITA",
+                            pengirimTujuan = "Kepala Pelaksana & Pimpinan Daerah Kab. Mukomuko",
+                            generateDraftPdfFile = {
+                                exportKeynoteLaunchingToPdf(
+                                    context = context,
+                                    preferDirectView = false,
+                                    shareAfterExport = false
+                                ) ?: File(context.cacheDir, "Draft_Keynote_SIPAGAR_KITA.pdf")
+                            }
+                        )
+                        com.example.ui.components.UniversalTteActionBar(
+                            spec = keynoteTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
                     }
 
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))

@@ -1226,7 +1226,7 @@ service cloud.firestore {
           && data.timestamp is int
           && data.created_at is timestamp && data.created_at <= request.time
           && data.requested_by_role is string && isEOfficeOfficerRole(data.requested_by_role)
-          && data.target_signatory_role is string && isEOfficeDisposisiAuthorityRole(data.target_signatory_role)
+          && data.target_signatory_role is string && isEOfficeOfficerRole(data.target_signatory_role)
           && (!('mail_id' in data) || (data.mail_id is string && data.mail_id.size() <= 128))
           && (!('mail_type' in data) || (data.mail_type is string && data.mail_type.size() <= 32))
           && (!('nomor_surat' in data) || (data.nomor_surat is string && data.nomor_surat.size() <= 120))

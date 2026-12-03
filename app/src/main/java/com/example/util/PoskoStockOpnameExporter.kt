@@ -1048,9 +1048,8 @@ object PoskoStockOpnameExporter {
             }
         }
 
-        val hasAnyApprovedQr = leftApprovedTte != null || rightApprovedTte != null
-        val nameOffsetY = if (hasAnyApprovedQr) 76.5f else 54.5f
-        val nipOffsetY = if (hasAnyApprovedQr) 87f else 65f
+        val nameOffsetY = 98.5f
+        val nipOffsetY = 110.5f
 
         // Kolom Kiri Atas: Mengetahui / Mengesahkan Pejabat Penatausahaan BMN/BMD / Kalak BPBD
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -1060,28 +1059,28 @@ object PoskoStockOpnameExporter {
             y = sigBlockY,
             maxWidth = sigColMaxW,
             basePaint = sigRolePaint,
-            initialFontSize = 7.8f,
-            minFontSize = 6.2f
+            initialFontSize = 8.6f,
+            minFontSize = 6.5f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = "Kepala Pelaksana BPBD Kab. Mukomuko",
             x = leftColCenterX,
-            y = sigBlockY + 10.5f,
+            y = sigBlockY + 11.5f,
             maxWidth = sigColMaxW,
             basePaint = sigRoleBoldPaint,
-            initialFontSize = 8.0f,
-            minFontSize = 6.2f
+            initialFontSize = 9.0f,
+            minFontSize = 6.8f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = "Selaku Pejabat Penatausahaan BMN/BMD",
             x = leftColCenterX,
-            y = sigBlockY + 20.5f,
+            y = sigBlockY + 22.5f,
             maxWidth = sigColMaxW,
             basePaint = sigRolePaint,
-            initialFontSize = 7.6f,
-            minFontSize = 6.0f
+            initialFontSize = 8.4f,
+            minFontSize = 6.4f
         )
 
         // Kolom Kanan Atas: Tanggal, Jabatan Resmi (mis. Manajer Pusdalops-PB) & Peran Pelaksana
@@ -1093,28 +1092,28 @@ object PoskoStockOpnameExporter {
             y = sigBlockY,
             maxWidth = sigColMaxW,
             basePaint = sigRolePaint,
-            initialFontSize = 7.8f,
-            minFontSize = 6.2f
+            initialFontSize = 8.6f,
+            minFontSize = 6.5f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = safeRole,
             x = rightColCenterX,
-            y = sigBlockY + 10.5f,
+            y = sigBlockY + 11.5f,
             maxWidth = sigColMaxW,
             basePaint = sigRoleBoldPaint,
-            initialFontSize = 8.0f,
-            minFontSize = 6.2f
+            initialFontSize = 9.0f,
+            minFontSize = 6.8f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = "Selaku ${docSpec.executorTitle}",
             x = rightColCenterX,
-            y = sigBlockY + 20.5f,
+            y = sigBlockY + 22.5f,
             maxWidth = sigColMaxW,
             basePaint = sigRolePaint,
-            initialFontSize = 7.6f,
-            minFontSize = 6.0f
+            initialFontSize = 8.4f,
+            minFontSize = 6.4f
         )
 
         val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
@@ -1122,15 +1121,15 @@ object PoskoStockOpnameExporter {
                 color = Color.rgb(6, 95, 70)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
-                textSize = 5.6f
+                textSize = 6.6f
             }
         )
 
         leftApprovedTte?.let { tte ->
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 38f
+            val qrSizePt = 52f
             val qrLeft = leftColCenterX - (qrSizePt / 2f)
-            val qrTop = sigBlockY + 24.5f
+            val qrTop = sigBlockY + 28f
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = verifyUrl,
@@ -1142,19 +1141,19 @@ object PoskoStockOpnameExporter {
                 canvas = canvas,
                 text = "Scan untuk verifikasi keaslian dokumen",
                 x = leftColCenterX,
-                y = qrTop + qrSizePt + 6.5f,
+                y = qrTop + qrSizePt + 8.5f,
                 maxWidth = sigColMaxW,
                 basePaint = qrCaptionPaint,
-                initialFontSize = 5.6f,
-                minFontSize = 4.6f
+                initialFontSize = 6.6f,
+                minFontSize = 5.2f
             )
         }
 
         rightApprovedTte?.let { tte ->
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 38f
+            val qrSizePt = 52f
             val qrLeft = rightColCenterX - (qrSizePt / 2f)
-            val qrTop = sigBlockY + 24.5f
+            val qrTop = sigBlockY + 28f
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = verifyUrl,
@@ -1166,11 +1165,11 @@ object PoskoStockOpnameExporter {
                 canvas = canvas,
                 text = "Scan untuk verifikasi keaslian dokumen",
                 x = rightColCenterX,
-                y = qrTop + qrSizePt + 6.5f,
+                y = qrTop + qrSizePt + 8.5f,
                 maxWidth = sigColMaxW,
                 basePaint = qrCaptionPaint,
-                initialFontSize = 5.6f,
-                minFontSize = 4.6f
+                initialFontSize = 6.6f,
+                minFontSize = 5.2f
             )
         }
 
@@ -1182,8 +1181,8 @@ object PoskoStockOpnameExporter {
             y = sigBlockY + nameOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNamePaint,
-            initialFontSize = 8.2f,
-            minFontSize = 6.5f
+            initialFontSize = 9.2f,
+            minFontSize = 6.8f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
@@ -1192,8 +1191,8 @@ object PoskoStockOpnameExporter {
             y = sigBlockY + nipOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNipPaint,
-            initialFontSize = 7.6f,
-            minFontSize = 6.2f
+            initialFontSize = 8.6f,
+            minFontSize = 6.5f
         )
 
         // Kolom Kanan Bawah: Nama & NIP Petugas (atau Pejabat Penyetuju TTE di kolom kanan)
@@ -1212,8 +1211,8 @@ object PoskoStockOpnameExporter {
             y = sigBlockY + nameOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNamePaint,
-            initialFontSize = 8.2f,
-            minFontSize = 6.5f
+            initialFontSize = 9.2f,
+            minFontSize = 6.8f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
@@ -1222,8 +1221,8 @@ object PoskoStockOpnameExporter {
             y = sigBlockY + nipOffsetY,
             maxWidth = sigColMaxW,
             basePaint = sigNipPaint,
-            initialFontSize = 7.6f,
-            minFontSize = 6.2f
+            initialFontSize = 8.6f,
+            minFontSize = 6.5f
         )
 
         // 8. FOOTER ATRIBUSI RESMI (DISAMAKAN DENGAN LAPORAN HARIAN PUSDALOPS & DOKUMEN RESMI LAINNYA)
