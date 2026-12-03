@@ -372,6 +372,15 @@ fun EOfficeSecretariatScreen(
                 }
             }
 
+            OperationalLegalBasisBadge(
+                moduleCode = "MODUL E-OFFICE",
+                isDark = true,
+                onNavigateToTab = onOpenKrbRtrwTab?.let { openKrb ->
+                    { _ -> openKrb() }
+                },
+                modifier = Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp)
+            )
+
             // Banner Keamanan Surat Rahasia (Wajib Autentikasi Google Petugas untuk baca/tulis Firestore)
             if (requiresFirebaseAuth) {
                 EOfficeConfidentialAuthBanner(
@@ -600,19 +609,6 @@ fun EOfficeSecretariatScreen(
                     .testTag("input_eoffice_search")
             )
 
-            val alignmentCard: @Composable () -> Unit = {
-                KrbRtrwModuleContextBanner(
-                    currentDistrict = currentDistrict,
-                    moduleTag = "eoffice",
-                    moduleTitle = "Kesekretariatan (E-Office) & Kearsipan Digital",
-                    krbAlignmentNote = "Kajian Kearsipan Vital Daerah: Arsip surat masuk, keluar, dan disposisi komando dikaitkan dengan profil 12 ancaman KRB 2026–2030 agar bukti administrasi kebencanaan tetap aman tersimpan di Cloud meski terjadi kerusakan fisik posko.",
-                    rpbAlignmentNote = "Selaras RPB 2025–2029 & SPBE (Perpres 95/2018): Penerapan Kearsipan Digital (UU No. 43/2009, ANRI No. 4/2021, Permendagri No. 1/2023) melalui kompresi arsip ≤ 2 MB, penomoran otomatis, dan disposisi real-time.",
-                    rtrwRegulationNote = "Korespondensi kedinasan dan rekomendasi teknis kebencanaan memperhatikan ketentuan Kawasan Rawan Bencana (Pasal 92) serta Sempadan Pantai/Sungai (Pasal 93) Perda RTRW No. 12 Tahun 2025.",
-                    isDark = true,
-                    onOpenKrbRtrwTab = onOpenKrbRtrwTab
-                )
-            }
-
             when (selectedTab) {
                 0 -> {
                     val filtered = remember(incomingMails, searchQuery, incomingStatusFilter) {
@@ -636,8 +632,7 @@ fun EOfficeSecretariatScreen(
                             viewModel.clearAttachmentState()
                             showAddIncomingDialog = true
                         },
-                        onMailClick = { selectedMailDetail = it },
-                        alignmentCard = alignmentCard
+                        onMailClick = { selectedMailDetail = it }
                     )
                 }
 
@@ -663,8 +658,7 @@ fun EOfficeSecretariatScreen(
                             viewModel.clearAttachmentState()
                             showAddOutgoingDialog = true
                         },
-                        onMailClick = { selectedMailDetail = it },
-                        alignmentCard = alignmentCard
+                        onMailClick = { selectedMailDetail = it }
                     )
                 }
 
@@ -697,8 +691,7 @@ fun EOfficeSecretariatScreen(
                         canCompleteMail = canCompleteMail,
                         onViewDetail = { selectedMailDetail = it },
                         onEditDisposition = { dispositionTargetMail = it },
-                        onMarkCompleted = { completeTargetMail = it },
-                        alignmentCard = alignmentCard
+                        onMarkCompleted = { completeTargetMail = it }
                     )
                 }
             }
@@ -944,8 +937,7 @@ private fun IncomingMailTabContent(
     onStatusFilterChange: (String) -> Unit,
     canCreateMail: Boolean,
     onAddIncomingClick: () -> Unit,
-    onMailClick: (EOfficeMailRecord) -> Unit,
-    alignmentCard: @Composable () -> Unit
+    onMailClick: (EOfficeMailRecord) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (canCreateMail) {
@@ -1005,9 +997,6 @@ private fun IncomingMailTabContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            item(key = "incoming_alignment_card") {
-                alignmentCard()
-            }
             if (mails.isEmpty()) {
                 item(key = "incoming_empty_state") {
                     EOfficeEmptyState(
@@ -1031,8 +1020,7 @@ private fun OutgoingMailTabContent(
     onStatusFilterChange: (String) -> Unit,
     canCreateMail: Boolean,
     onAddOutgoingClick: () -> Unit,
-    onMailClick: (EOfficeMailRecord) -> Unit,
-    alignmentCard: @Composable () -> Unit
+    onMailClick: (EOfficeMailRecord) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (canCreateMail) {
@@ -1092,9 +1080,6 @@ private fun OutgoingMailTabContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            item(key = "outgoing_alignment_card") {
-                alignmentCard()
-            }
             if (mails.isEmpty()) {
                 item(key = "outgoing_empty_state") {
                     EOfficeEmptyState(
@@ -1120,8 +1105,7 @@ private fun DispositionTabContent(
     canCompleteMail: Boolean,
     onViewDetail: (EOfficeMailRecord) -> Unit,
     onEditDisposition: (EOfficeMailRecord) -> Unit,
-    onMarkCompleted: (EOfficeMailRecord) -> Unit,
-    alignmentCard: @Composable () -> Unit
+    onMarkCompleted: (EOfficeMailRecord) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -1157,9 +1141,6 @@ private fun DispositionTabContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            item(key = "disposition_alignment_card") {
-                alignmentCard()
-            }
             if (dispositions.isEmpty()) {
                 item(key = "disposition_empty_state") {
                     EOfficeEmptyState(

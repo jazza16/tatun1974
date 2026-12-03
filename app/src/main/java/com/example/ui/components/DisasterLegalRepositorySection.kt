@@ -1239,7 +1239,7 @@ fun DisasterLegalRepositoryDialog(
                                 color = Color.White
                             )
                             Text(
-                                text = "UU No. 24 Tahun 2007 & Peraturan Kepala BNPB",
+                                text = "UU 24/2007, Perka BNPB, Kearsipan Digital & SPBE",
                                 fontSize = 11.sp,
                                 color = Color(0xFFBFDBFE)
                             )
@@ -1263,7 +1263,7 @@ fun DisasterLegalRepositoryDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f),
-                    contentPadding = PaddingValues(14.dp)
+                    contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 28.dp)
                 ) {
                     item {
                         DisasterLegalRepositorySection(
@@ -1530,10 +1530,17 @@ fun OperationalLegalBasisBadge(
     val compactSummary = remember(mapping) {
         val shortUu = mapping.uu24Articles
             .replace("UU No. 24 Tahun 2007", "UU 24/2007")
+        val shortExtra = mapping.additionalLegalRefs
+            .substringBefore("•")
+            .trim()
         val shortPerka = mapping.perkaBnpbRefs
             .substringBefore("(")
             .trim()
-        "$shortUu • $shortPerka"
+        if (shortExtra.isNotBlank()) {
+            "$shortUu • $shortExtra • $shortPerka"
+        } else {
+            "$shortUu • $shortPerka"
+        }
     }
 
     Surface(

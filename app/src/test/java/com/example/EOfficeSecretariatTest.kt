@@ -26,6 +26,7 @@ import com.example.model.DisasterRegulationCatalog
 import com.example.model.MukomukoDistricts
 import com.example.ui.components.DisasterLegalRepositorySection
 import com.example.ui.components.KrbRtrwModuleContextBanner
+import com.example.ui.components.OperationalLegalBasisBadge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -40,7 +41,7 @@ import java.util.Calendar
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h915dp")
 class EOfficeSecretariatTest {
 
     @get:Rule
@@ -380,10 +381,10 @@ class EOfficeSecretariatTest {
         )
         assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl(docId))
 
-        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.4.0 / versionCode 20)
-        assertEquals(20, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.0", BuildConfig.VERSION_NAME)
-        assertEquals("1.4.0", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
+        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.4.1 / versionCode 21)
+        assertEquals(21, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
+        assertEquals("1.4.1", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
     }
 
     @Test
@@ -752,6 +753,54 @@ class EOfficeSecretariatTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Kajian Ketahanan Arsip Vital Daerah", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun minimalistOperationalLegalBadges_renderForEOfficeAndTteInboxAndOpenArchivingDetail() {
+        composeRule.setContent {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                OperationalLegalBasisBadge(
+                    moduleCode = "MODUL E-OFFICE",
+                    isDark = true
+                )
+                OperationalLegalBasisBadge(
+                    moduleCode = "MODUL TTE",
+                    isDark = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("badge_legal_modul_e-office").assertIsDisplayed()
+        composeRule.onNodeWithTag("badge_legal_modul_tte").assertIsDisplayed()
+        composeRule.onNodeWithText("UU No. 43/2009", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("badge_legal_modul_e-office").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("KEARSIPAN DIGITAL, SPBE, ITE & TATA NASKAH DINAS")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Kajian Kearsipan Digital", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun disasterLegalRepositorySection_includesModulEOfficeAndModulTteInFeatureMappingTab() {
+        composeRule.setContent {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                DisasterLegalRepositorySection(isDark = true)
+            }
+        }
+
+        composeRule.onNodeWithText("MODUL E-OFFICE")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("MODUL TTE")
             .performScrollTo()
             .assertIsDisplayed()
     }

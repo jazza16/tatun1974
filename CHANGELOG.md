@@ -6,6 +6,24 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [1.4.1] — "Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase" (3 Desember 2026 • Build 21)
+
+### ✨ Penambahan Fitur & Peningkatan UI
+- **Literasi & Dasar Hukum Kearsipan Digital, SPBE, Tata Naskah Dinas & TTE**: Penambahan tab filter baru **"Kearsipan Digital & SPBE (6)"** pada menu **Dasar Hukum**, pemetaan lengkap `MODUL E-OFFICE` dan `MODUL TTE` beserta kajian ketahanan arsip vital & keabsahan elektronik (`UU No. 43/2009`, `PP No. 28/2012`, `UU ITE & PP No. 71/2019`, `Perpres No. 95/2018 SPBE`, `Kepmenpan RB No. 679/2020 SRIKANDI`, `Peraturan ANRI No. 4 & 5/2021`, `Permendagri No. 1/2023`, `Peraturan BNPB No. 3/2022`), serta sinkronisasi **Bagian IV** pada ekspor PDF Literasi Dasar Hukum.
+- **Bilah Keselarasan Minimalis Satu Baris (`Aturan ↗`) pada E-Office & Kotak Masuk TTE**: Menyeragamkan penunjuk dasar hukum satu baris di bagian atas layar **Kesekretariatan (E-Office)** dan **Kotak Masuk TTE** (seragam seperti Manajemen Posko & Logistik) lengkap dengan dialog rincian aturan Kearsipan Digital & SPBE.
+- **Pembaruan Kredensial Firebase & Kelancaran Google Sign-In Petugas ASN**: Sinkronisasi `google-services.json` serta verifikasi sertifikat SHA-1/SHA-256 untuk kelancaran login akun Google ASN BPBD pada arsip rahasia E-Office, Kotak Masuk TTE, dan Sunting Panduan Live Cloud.
+
+---
+
+## [1.4.0] — "Landing Page 3-Zona, TTE Internal BPBD Berjenjang, Verifikasi Publik & Google Sign-In Petugas" (2 Desember 2026 • Build 20)
+
+### ✨ Penambahan Fitur & Fungsi Baru
+- **Pembaruan Landing Page 3-Zona Ramah End User**: Tata letak lebih lega dengan identitas BPBD & badge status siaga di atas, ruang pandang foto pesisir & armada TRC di tengah, serta dock tombol ergonomis di bawah.
+- **Penerapan TTE Internal BPBD pada Semua Dokumen Pengesahan Secara Berjenjang**: Pengajuan Tanda Tangan Elektronik (TTE) QR Code terintegrasi dengan konfigurasi otomatis multi-penandatangan berjenjang (`Operator Pusdalops`, `Koord. Administrasi`, `Manajer Pusdalops-PB`, hingga `Pengawas/Kalaksa`) dan halaman verifikasi QR Code publik tanpa login.
+- **Perbaikan Login Akun Google Petugas & Penguatan Keamanan Firestore Rules**: Registrasi SHA-1 pada Firebase, dukungan silent auto sign-in petugas, penguatan ProGuard rilis, serta verifikasi Firestore Security Rules.
+
+---
+
 ## [1.3.0] — "Trilogi Kebijakan Kebencanaan Daerah" (27 November 2026 • Build 14)
 
 ### ✨ Penambahan Fitur & Fungsi Baru

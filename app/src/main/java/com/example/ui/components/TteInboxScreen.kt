@@ -246,6 +246,15 @@ fun TteInboxScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                OperationalLegalBasisBadge(
+                    moduleCode = "MODUL TTE",
+                    isDark = true,
+                    onNavigateToTab = onOpenKrbRtrwTab?.let { openKrb ->
+                        { _ -> openKrb() }
+                    },
+                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 4.dp)
+                )
+
                 if (requiresFirebaseAuth) {
                     EOfficeConfidentialAuthBanner(
                         isLoading = isLinkingGoogleAuth,
@@ -374,19 +383,6 @@ fun TteInboxScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    item(key = "tte_inbox_alignment_card") {
-                        KrbRtrwModuleContextBanner(
-                            currentDistrict = currentDistrict,
-                            moduleTag = "tte_inbox",
-                            moduleTitle = "Kotak Masuk TTE & Verifikasi QR",
-                            krbAlignmentNote = "Kajian Respon Komando & KRB 2026–2030: Otorisasi dokumen tanggap darurat via TTE QR mempercepat keabsahan surat tugas & perintah komando di 15 Kecamatan tanpa menunggu tanda tangan fisik.",
-                            rpbAlignmentNote = "Selaras RPB 2025–2029 & Keabsahan Elektronik (UU ITE No. 11/2008 jo. 1/2024, PP 71/2019, UU Kearsipan No. 43/2009): Verifikasi 2FA Biometrik/PIN, stempel QR anti-pemalsuan, dan mekanisme Revoke.",
-                            rtrwRegulationNote = "Penetapan surat perintah lapangan, disposisi kedaruratan, dan naskah tata ruang diselaraskan dengan zonasi Kawasan Rawan Bencana (Pasal 92) & Sempadan (Pasal 93) Perda RTRW No. 12 Tahun 2025.",
-                            isDark = true,
-                            onOpenKrbRtrwTab = onOpenKrbRtrwTab
-                        )
-                    }
-
                     if (listToShow.isEmpty()) {
                         item(key = "tte_inbox_empty_state") {
                             Box(

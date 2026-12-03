@@ -27,21 +27,33 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.4.0",
-    releaseDate = "2 Desember 2026",
+    version = "1.4.1",
+    releaseDate = "3 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v1.4.0: Landing Page 3-Zona, TTE Internal BPBD Berjenjang, Verifikasi Publik & Google Sign-In Petugas",
+    releaseName = "Rilis v1.4.1: Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase",
     highlights = listOf(
-        "Pembaruan Landing Page 3-Zona Ramah End User: Tata letak lebih lega dengan identitas BPBD & badge status siaga di atas, ruang pandang foto pesisir & armada TRC di tengah, serta dock tombol ergonomis di bawah (akses utama Warga & baris terpadu Login Petugas + Biometrik).",
-        "Penerapan TTE Internal BPBD pada Semua Dokumen Pengesahan Secara Berjenjang: Pengajuan Tanda Tangan Elektronik (TTE) QR Code terintegrasi pada seluruh dokumen pengesahan BPBD dengan konfigurasi otomatis multi-penandatangan berjenjang (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa) yang mengirim permohonan sekaligus ke akun ASN terkait sesuai NIP, ukuran kolom tanda tangan seragam standar SPT, serta halaman verifikasi QR Code terbuka untuk publik tanpa login.",
-        "Perbaikan Tuntas Login Akun Google Petugas (Arsip Rahasia E-Office & TTE): Registrasi sertifikat SHA-1 pada Firebase, dukungan silent auto sign-in bagi petugas terotorisasi, penguatan ProGuard rilis, serta perbaikan teks tombol & dropdown bebas terpotong.",
-        "Penguatan Keamanan Firestore Rules & Stabilitas Menyeluruh: Seluruh pengujian keamanan Firestore (10/10 lulus) dan unit test operasional telah terverifikasi sehingga pembaruan ke depan cukup bersifat minor."
+        "Literasi & Dasar Hukum Kearsipan Digital, SPBE, Tata Naskah Dinas & TTE: Penambahan tab filter baru 'Kearsipan Digital & SPBE (6)' pada menu Dasar Hukum, pemetaan lengkap MODUL E-OFFICE dan MODUL TTE beserta kajian ketahanan arsip vital & keabsahan elektronik (UU No. 43/2009, PP No. 28/2012, UU ITE & PP No. 71/2019, Perpres No. 95/2018 SPBE, Kepmenpan RB No. 679/2020 SRIKANDI, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Peraturan BNPB No. 3/2022), serta Bagian IV pada ekspor PDF Literasi Dasar Hukum.",
+        "Bilah Keselarasan Minimalis Satu Baris (Aturan ↗) pada E-Office & Kotak Masuk TTE: Menyeragamkan penunjuk dasar hukum satu baris di bagian atas layar Kesekretariatan (E-Office) dan Kotak Masuk TTE seperti Manajemen Posko & Logistik agar daftar surat dan persetujuan TTE tetap lapang, lengkap dengan jendela rincian aturan.",
+        "Pembaruan Kredensial Firebase & Kelancaran Google Sign-In Petugas ASN: Sinkronisasi konfigurasi google-services.json serta verifikasi sidik jari SHA-1/SHA-256 untuk kelancaran autentikasi Google ASN BPBD pada arsip rahasia E-Office, Kotak Masuk TTE, dan Sunting Panduan Live Cloud."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.4.0",
+        releaseDate = "2 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Stabil v1.4.0: Landing Page 3-Zona, TTE Internal BPBD Berjenjang, Verifikasi Publik & Google Sign-In Petugas",
+        highlights = listOf(
+            "Pembaruan Landing Page 3-Zona Ramah End User: Tata letak lebih lega dengan identitas BPBD & badge status siaga di atas, ruang pandang foto pesisir & armada TRC di tengah, serta dock tombol ergonomis di bawah (akses utama Warga & baris terpadu Login Petugas + Biometrik).",
+            "Penerapan TTE Internal BPBD pada Semua Dokumen Pengesahan Secara Berjenjang: Pengajuan Tanda Tangan Elektronik (TTE) QR Code terintegrasi pada seluruh dokumen pengesahan BPBD dengan konfigurasi otomatis multi-penandatangan berjenjang (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa) yang mengirim permohonan sekaligus ke akun ASN terkait sesuai NIP, ukuran kolom tanda tangan seragam standar SPT, serta halaman verifikasi QR Code terbuka untuk publik tanpa login.",
+            "Perbaikan Tuntas Login Akun Google Petugas (Arsip Rahasia E-Office & TTE): Registrasi sertifikat SHA-1 pada Firebase, dukungan silent auto sign-in bagi petugas terotorisasi, penguatan ProGuard rilis, serta perbaikan teks tombol & dropdown bebas terpotong.",
+            "Penguatan Keamanan Firestore Rules & Stabilitas Menyeluruh: Seluruh pengujian keamanan Firestore (10/10 lulus) dan unit test operasional telah terverifikasi sehingga pembaruan ke depan cukup bersifat minor."
+        )
+    ),
     VersionChangelog(
         version = "1.3.6",
         releaseDate = "2 Desember 2026",
@@ -274,8 +286,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.4.0",
-    val latestVersion: String = "1.4.0",
+    val currentVersion: String = "1.4.1",
+    val latestVersion: String = "1.4.1",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -287,9 +299,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.4.0",
+    val lastCheckedVersion: String = "1.4.1",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.0 \"Landing Page 3-Zona, TTE Internal BPBD Berjenjang, Verifikasi Publik & Google Sign-In Petugas\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.1 \"Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
