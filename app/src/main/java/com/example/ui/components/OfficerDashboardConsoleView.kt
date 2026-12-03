@@ -202,6 +202,7 @@ fun OfficerDashboardConsoleView(
     onDeleteReport: ((String) -> Unit)? = null,
     onViewPhoto: (String, CitizenDisasterReport) -> Unit,
     onSyncReports: (((Int) -> Unit) -> Unit)? = null,
+    onOpenKrbRtrwTab: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -5487,6 +5488,13 @@ fun OfficerDashboardConsoleView(
                 officerName = officerName,
                 officerNip = officerBadgeId,
                 officerRole = officerRole,
+                currentDistrict = currentDistrict,
+                onOpenKrbRtrwTab = onOpenKrbRtrwTab?.let { openTab ->
+                    {
+                        showEOfficeModule = false
+                        openTab()
+                    }
+                },
                 onClose = { showEOfficeModule = false }
             )
         }
@@ -5505,6 +5513,13 @@ fun OfficerDashboardConsoleView(
                 officerName = officerName,
                 officerNip = officerBadgeId,
                 officerRole = officerRole,
+                currentDistrict = currentDistrict,
+                onOpenKrbRtrwTab = onOpenKrbRtrwTab?.let { openTab ->
+                    {
+                        showTteInboxModule = false
+                        openTab()
+                    }
+                },
                 onClose = { showTteInboxModule = false }
             )
         }

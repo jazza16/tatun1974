@@ -83,6 +83,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,6 +94,8 @@ import coil.compose.AsyncImage
 import com.example.data.auth.AuthManager
 import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.TteApprovalRepository
+import com.example.model.District
+import com.example.model.MukomukoDistricts
 import com.example.model.SignatureRequestRecord
 import com.example.security.UserRole
 import com.example.util.DisplayScaleLockHelper
@@ -118,6 +121,8 @@ fun TteInboxScreen(
     officerName: String,
     officerNip: String,
     officerRole: String,
+    currentDistrict: District = MukomukoDistricts.defaultDistrict,
+    onOpenKrbRtrwTab: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -364,45 +369,62 @@ fun TteInboxScreen(
                 }
 
                 val listToShow = if (selectedTab == 0) pendingRequests else historyRequests
-                if (listToShow.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Default.VerifiedUser,
-                                contentDescription = null,
-                                tint = Color(0xFF475569),
-                                modifier = Modifier.size(52.dp)
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (selectedTab == 0) {
-                                    "Tidak ada dokumen yang menunggu TTE Anda"
-                                } else {
-                                    "Belum ada riwayat persetujuan atau penolakan TTE"
-                                },
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFCBD5E1)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Permintaan TTE dari Operator E-Office akan muncul di sini secara real-time.",
-                                fontSize = 11.5.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
+                LazyColumn(
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    item(key = "tte_inbox_alignment_card") {
+                        KrbRtrwModuleContextBanner(
+                            currentDistrict = currentDistrict,
+                            moduleTag = "tte_inbox",
+                            moduleTitle = "Kotak Masuk TTE & Verifikasi QR",
+                            krbAlignmentNote = "Kajian Respon Komando & KRB 2026–2030: Otorisasi dokumen tanggap darurat via TTE QR mempercepat keabsahan surat tugas & perintah komando di 15 Kecamatan tanpa menunggu tanda tangan fisik.",
+                            rpbAlignmentNote = "Selaras RPB 2025–2029 & Keabsahan Elektronik (UU ITE No. 11/2008 jo. 1/2024, PP 71/2019, UU Kearsipan No. 43/2009): Verifikasi 2FA Biometrik/PIN, stempel QR anti-pemalsuan, dan mekanisme Revoke.",
+                            rtrwRegulationNote = "Penetapan surat perintah lapangan, disposisi kedaruratan, dan naskah tata ruang diselaraskan dengan zonasi Kawasan Rawan Bencana (Pasal 92) & Sempadan (Pasal 93) Perda RTRW No. 12 Tahun 2025.",
+                            isDark = true,
+                            onOpenKrbRtrwTab = onOpenKrbRtrwTab
+                        )
                     }
-                } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
+
+                    if (listToShow.isEmpty()) {
+                        item(key = "tte_inbox_empty_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        imageVector = Icons.Default.VerifiedUser,
+                                        contentDescription = null,
+                                        tint = Color(0xFF475569),
+                                        modifier = Modifier.size(52.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = if (selectedTab == 0) {
+                                            "Tidak ada dokumen yang menunggu TTE Anda"
+                                        } else {
+                                            "Belum ada riwayat persetujuan atau penolakan TTE"
+                                        },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFCBD5E1),
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Permintaan TTE dari Operator E-Office akan muncul di sini secara real-time.",
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFF94A3B8),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    } else {
                         items(listToShow, key = { it.id }) { req ->
                             TteRequestListCard(
                                 request = req,

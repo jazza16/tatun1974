@@ -3001,7 +3001,8 @@ fun CitizenReportScreen(
                                     previewPhotoReport = rep
                                 },
                                 onSyncReports = onSyncReports,
-                                onDeleteReport = onDeleteReport
+                                onDeleteReport = onDeleteReport,
+                                onOpenKrbRtrwTab = onOpenKrbRtrwTab
                             )
                         }
                     } else {

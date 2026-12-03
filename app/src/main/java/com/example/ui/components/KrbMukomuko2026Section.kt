@@ -2558,7 +2558,7 @@ fun KrbRtrwModuleContextBanner(
     krbAlignmentNote: String,
     rtrwRegulationNote: String,
     isDark: Boolean,
-    onOpenKrbRtrwTab: () -> Unit,
+    onOpenKrbRtrwTab: (() -> Unit)? = null,
     rpbAlignmentNote: String = "",
     initiallyExpanded: Boolean = false,
     modifier: Modifier = Modifier
@@ -2787,6 +2787,20 @@ fun KrbRtrwModuleContextBanner(
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
+                                    if (legalMapping.additionalLegalRefs.isNotBlank()) {
+                                        Surface(
+                                            color = accentTeal.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(5.dp)
+                                        ) {
+                                            Text(
+                                                text = legalMapping.additionalLegalRefs,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = accentTeal,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 Text(
                                     text = legalMapping.literacyNote,
@@ -2846,23 +2860,25 @@ fun KrbRtrwModuleContextBanner(
                             }
                         }
 
-                        Surface(
-                            color = accentOrange,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onOpenKrbRtrwTab() }
-                                .testTag("btn_open_krb_rtrw_from_$moduleTag")
-                        ) {
-                            Text(
-                                text = "Tab Khusus KRB, RPB & RTRW ↗",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                        if (onOpenKrbRtrwTab != null) {
+                            Surface(
+                                color = accentOrange,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onOpenKrbRtrwTab() }
+                                    .testTag("btn_open_krb_rtrw_from_$moduleTag")
+                            ) {
+                                Text(
+                                    text = "Tab Khusus KRB, RPB & RTRW ↗",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -2884,7 +2900,7 @@ fun KrbRtrwModuleContextBanner(
             isDark = isDark,
             onNavigateToTab = { _ ->
                 showFullLegalRepoDialog = false
-                onOpenKrbRtrwTab()
+                onOpenKrbRtrwTab?.invoke()
             },
             onDismiss = { showFullLegalRepoDialog = false }
         )

@@ -75,6 +75,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.OfficerAuthManager
 import com.example.model.BnpbRegulationRule
+import com.example.model.DigitalArchivingRegulationRule
 import com.example.model.DisasterRegulationCatalog
 import com.example.model.FeatureLegalMapping
 import com.example.model.Uu24ArticleRule
@@ -131,6 +132,7 @@ fun DisasterLegalRepositorySection(
                     it.functionSummary.lowercase().contains(q) ||
                     it.uu24Articles.lowercase().contains(q) ||
                     it.perkaBnpbRefs.lowercase().contains(q) ||
+                    it.additionalLegalRefs.lowercase().contains(q) ||
                     it.literacyNote.lowercase().contains(q)
             }
         }
@@ -159,6 +161,21 @@ fun DisasterLegalRepositorySection(
                     it.categoryTag.lowercase().contains(q) ||
                     it.title.lowercase().contains(q) ||
                     it.scopeSummary.lowercase().contains(q) ||
+                    it.appliedModules.lowercase().contains(q)
+            }
+        }
+    }
+
+    val filteredArchivingRules = remember(q) {
+        if (q.isBlank()) {
+            DisasterRegulationCatalog.digitalArchivingRegulations
+        } else {
+            DisasterRegulationCatalog.digitalArchivingRegulations.filter {
+                it.regulationNumber.lowercase().contains(q) ||
+                    it.categoryTag.lowercase().contains(q) ||
+                    it.title.lowercase().contains(q) ||
+                    it.scopeSummary.lowercase().contains(q) ||
+                    it.studyAndRationale.lowercase().contains(q) ||
                     it.appliedModules.lowercase().contains(q)
             }
         }
@@ -207,7 +224,7 @@ fun DisasterLegalRepositorySection(
                             lineHeight = 18.sp
                         )
                         Text(
-                            text = "${DisasterRegulationCatalog.PRIMARY_STATUTE} • ${DisasterRegulationCatalog.IMPLEMENTING_REGULATION} • Peraturan Kepala BNPB",
+                            text = "${DisasterRegulationCatalog.PRIMARY_STATUTE} • Peraturan Kepala BNPB • UU 43/2009 (Kearsipan), UU ITE & SPBE",
                             fontSize = 10.5.sp,
                             color = mutedTextColor,
                             lineHeight = 14.sp
@@ -231,6 +248,10 @@ fun DisasterLegalRepositorySection(
                     LegalStatBadge(
                         text = "${DisasterRegulationCatalog.bnpbRegulations.size} Perka / Peraturan BNPB",
                         color = accentGreen
+                    )
+                    LegalStatBadge(
+                        text = "${DisasterRegulationCatalog.digitalArchivingRegulations.size} Regulasi Kearsipan & SPBE",
+                        color = accentAmber
                     )
                 }
 
@@ -314,7 +335,7 @@ fun DisasterLegalRepositorySection(
             onValueChange = { searchQuery = it },
             placeholder = {
                 Text(
-                    text = "Cari pasal UU 24/2007, nomor Perka BNPB, atau nama tab...",
+                    text = "Cari UU 24/2007, Perka BNPB, Kearsipan Digital, SPBE, atau TTE...",
                     fontSize = 12.sp,
                     color = mutedTextColor
                 )
@@ -432,6 +453,30 @@ fun DisasterLegalRepositorySection(
                 ),
                 modifier = Modifier.testTag("chip_legal_perka_bnpb")
             )
+            FilterChip(
+                selected = selectedView == 3,
+                onClick = { selectedView = 3 },
+                label = {
+                    Text(
+                        text = "Kearsipan Digital & SPBE (${filteredArchivingRules.size})",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = cardBg,
+                    labelColor = secondaryTextColor,
+                    selectedContainerColor = if (isDark) Color(0xFF78350F) else accentAmber.copy(alpha = 0.16f),
+                    selectedLabelColor = accentAmber
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedView == 3,
+                    borderColor = cardBorder,
+                    selectedBorderColor = accentAmber
+                ),
+                modifier = Modifier.testTag("chip_legal_kearsipan_digital")
+            )
         }
 
         // Daftar Konten Berdasarkan Filter
@@ -494,7 +539,7 @@ fun DisasterLegalRepositorySection(
                 }
             }
 
-            else -> {
+            2 -> {
                 if (filteredBnpbRules.isEmpty()) {
                     EmptyLegalSearchCard(
                         cardBg = cardBg,
@@ -513,6 +558,33 @@ fun DisasterLegalRepositorySection(
                             cardBorder = cardBorder,
                             accentGreen = accentGreen,
                             accentAmber = accentAmber,
+                            primaryTextColor = primaryTextColor,
+                            secondaryTextColor = secondaryTextColor,
+                            noteBoxBg = noteBoxBg
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                if (filteredArchivingRules.isEmpty()) {
+                    EmptyLegalSearchCard(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        textColor = secondaryTextColor
+                    )
+                } else {
+                    filteredArchivingRules.forEach { rule ->
+                        val itemKey = "ARSIP_${rule.regulationNumber}"
+                        val isExpanded = expandedKey == itemKey || q.isNotBlank()
+                        DigitalArchivingRegulationCard(
+                            rule = rule,
+                            isExpanded = isExpanded,
+                            onToggle = { expandedKey = if (expandedKey == itemKey) "" else itemKey },
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            accentAmber = accentAmber,
+                            accentNavy = accentNavy,
                             primaryTextColor = primaryTextColor,
                             secondaryTextColor = secondaryTextColor,
                             noteBoxBg = noteBoxBg
@@ -692,6 +764,14 @@ private fun FeatureLegalMappingCard(
                         fontWeight = FontWeight.SemiBold,
                         color = accentGreen
                     )
+                    if (item.additionalLegalRefs.isNotBlank()) {
+                        Text(
+                            text = "• Regulasi Kearsipan, SPBE & TTE: ${item.additionalLegalRefs}",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentNavy
+                        )
+                    }
                     Surface(
                         color = noteBoxBg,
                         shape = RoundedCornerShape(8.dp),
@@ -975,6 +1055,134 @@ private fun BnpbRegulationCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DigitalArchivingRegulationCard(
+    rule: DigitalArchivingRegulationRule,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    cardBg: Color,
+    cardBorder: Color,
+    accentAmber: Color,
+    accentNavy: Color,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    noteBoxBg: Color
+) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(if (isExpanded) 1.4.dp else 1.dp, if (isExpanded) accentAmber else cardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onToggle() }
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Surface(
+                            color = accentAmber.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = rule.regulationNumber,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = accentAmber,
+                                lineHeight = 14.sp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                        Surface(
+                            color = accentNavy.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = rule.categoryTag,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentNavy,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = rule.title,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 17.sp,
+                        color = primaryTextColor
+                    )
+                }
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (isExpanded) "Tutup regulasi kearsipan" else "Buka regulasi kearsipan",
+                    tint = accentAmber
+                )
+            }
+
+            AnimatedVisibility(visible = isExpanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    HorizontalDivider(color = cardBorder)
+                    Text(
+                        text = "Pokok Pengaturan: ${rule.scopeSummary}",
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = secondaryTextColor
+                    )
+                    Surface(
+                        color = noteBoxBg,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, accentAmber.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = rule.studyAndRationale,
+                            fontSize = 11.sp,
+                            lineHeight = 15.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = primaryTextColor,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                    Text(
+                        text = "• Diterapkan pada Fitur: ${rule.appliedModules}",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentNavy
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
  * Dialog Modal Penuh untuk membaca & mengunduh Perbendaharaan Aturan Penanggulangan Bencana
  * (UU No. 24 Tahun 2007 & Peraturan Kepala BNPB) dari Menu Info Aplikasi (`i`).
@@ -1204,6 +1412,33 @@ fun FeatureLegalDetailDialog(
                             fontWeight = FontWeight.Bold,
                             color = primaryTextColor
                         )
+                    }
+                }
+
+                if (mapping.additionalLegalRefs.isNotBlank()) {
+                    Surface(
+                        color = if (isDark) Color(0xFF2B2112) else Color(0xFFFFFBEB),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "KEARSIPAN DIGITAL, SPBE, ITE & TATA NASKAH DINAS",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+                            )
+                            Text(
+                                text = mapping.additionalLegalRefs,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryTextColor
+                            )
+                        }
                     }
                 }
 

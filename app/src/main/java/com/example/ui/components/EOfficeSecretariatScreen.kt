@@ -91,9 +91,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.auth.AuthManager
 import com.example.data.local.OfficerAuthManager
+import com.example.model.District
 import com.example.model.EOfficeMailRecord
 import com.example.model.EOfficeMailStatus
 import com.example.model.EOfficeMailType
+import com.example.model.MukomukoDistricts
 import com.example.security.UserRole
 import com.example.ui.viewmodel.EOfficeViewModel
 import com.example.ui.viewmodel.EOfficeViewModelFactory
@@ -125,6 +127,8 @@ fun EOfficeSecretariatScreen(
     officerNip: String,
     officerRole: String,
     initialTab: Int = 0,
+    currentDistrict: District = MukomukoDistricts.defaultDistrict,
+    onOpenKrbRtrwTab: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -596,6 +600,19 @@ fun EOfficeSecretariatScreen(
                     .testTag("input_eoffice_search")
             )
 
+            val alignmentCard: @Composable () -> Unit = {
+                KrbRtrwModuleContextBanner(
+                    currentDistrict = currentDistrict,
+                    moduleTag = "eoffice",
+                    moduleTitle = "Kesekretariatan (E-Office) & Kearsipan Digital",
+                    krbAlignmentNote = "Kajian Kearsipan Vital Daerah: Arsip surat masuk, keluar, dan disposisi komando dikaitkan dengan profil 12 ancaman KRB 2026–2030 agar bukti administrasi kebencanaan tetap aman tersimpan di Cloud meski terjadi kerusakan fisik posko.",
+                    rpbAlignmentNote = "Selaras RPB 2025–2029 & SPBE (Perpres 95/2018): Penerapan Kearsipan Digital (UU No. 43/2009, ANRI No. 4/2021, Permendagri No. 1/2023) melalui kompresi arsip ≤ 2 MB, penomoran otomatis, dan disposisi real-time.",
+                    rtrwRegulationNote = "Korespondensi kedinasan dan rekomendasi teknis kebencanaan memperhatikan ketentuan Kawasan Rawan Bencana (Pasal 92) serta Sempadan Pantai/Sungai (Pasal 93) Perda RTRW No. 12 Tahun 2025.",
+                    isDark = true,
+                    onOpenKrbRtrwTab = onOpenKrbRtrwTab
+                )
+            }
+
             when (selectedTab) {
                 0 -> {
                     val filtered = remember(incomingMails, searchQuery, incomingStatusFilter) {
@@ -619,7 +636,8 @@ fun EOfficeSecretariatScreen(
                             viewModel.clearAttachmentState()
                             showAddIncomingDialog = true
                         },
-                        onMailClick = { selectedMailDetail = it }
+                        onMailClick = { selectedMailDetail = it },
+                        alignmentCard = alignmentCard
                     )
                 }
 
@@ -645,7 +663,8 @@ fun EOfficeSecretariatScreen(
                             viewModel.clearAttachmentState()
                             showAddOutgoingDialog = true
                         },
-                        onMailClick = { selectedMailDetail = it }
+                        onMailClick = { selectedMailDetail = it },
+                        alignmentCard = alignmentCard
                     )
                 }
 
@@ -678,7 +697,8 @@ fun EOfficeSecretariatScreen(
                         canCompleteMail = canCompleteMail,
                         onViewDetail = { selectedMailDetail = it },
                         onEditDisposition = { dispositionTargetMail = it },
-                        onMarkCompleted = { completeTargetMail = it }
+                        onMarkCompleted = { completeTargetMail = it },
+                        alignmentCard = alignmentCard
                     )
                 }
             }
@@ -891,6 +911,13 @@ fun EOfficeSecretariatScreen(
                 officerName = officerName,
                 officerNip = officerNip,
                 officerRole = officerRole,
+                currentDistrict = currentDistrict,
+                onOpenKrbRtrwTab = onOpenKrbRtrwTab?.let { openTab ->
+                    {
+                        showTteInboxDialog = false
+                        openTab()
+                    }
+                },
                 onClose = { showTteInboxDialog = false }
             )
         }
@@ -917,7 +944,8 @@ private fun IncomingMailTabContent(
     onStatusFilterChange: (String) -> Unit,
     canCreateMail: Boolean,
     onAddIncomingClick: () -> Unit,
-    onMailClick: (EOfficeMailRecord) -> Unit
+    onMailClick: (EOfficeMailRecord) -> Unit,
+    alignmentCard: @Composable () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (canCreateMail) {
@@ -972,17 +1000,22 @@ private fun IncomingMailTabContent(
             }
         }
 
-        if (mails.isEmpty()) {
-            EOfficeEmptyState(
-                title = "Belum ada arsip Surat Masuk",
-                subtitle = "Tekan \"+ Tambah Surat Masuk\" untuk mengunggah scan PDF atau Foto surat masuk."
-            )
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
+        LazyColumn(
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "incoming_alignment_card") {
+                alignmentCard()
+            }
+            if (mails.isEmpty()) {
+                item(key = "incoming_empty_state") {
+                    EOfficeEmptyState(
+                        title = "Belum ada arsip Surat Masuk",
+                        subtitle = "Tekan \"+ Tambah Surat Masuk\" untuk mengunggah scan PDF atau Foto surat masuk."
+                    )
+                }
+            } else {
                 items(mails, key = { it.id }) { mail ->
                     EOfficeMailCard(mail = mail, onClick = { onMailClick(mail) })
                 }
@@ -998,7 +1031,8 @@ private fun OutgoingMailTabContent(
     onStatusFilterChange: (String) -> Unit,
     canCreateMail: Boolean,
     onAddOutgoingClick: () -> Unit,
-    onMailClick: (EOfficeMailRecord) -> Unit
+    onMailClick: (EOfficeMailRecord) -> Unit,
+    alignmentCard: @Composable () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (canCreateMail) {
@@ -1053,17 +1087,22 @@ private fun OutgoingMailTabContent(
             }
         }
 
-        if (mails.isEmpty()) {
-            EOfficeEmptyState(
-                title = "Belum ada arsip Surat Keluar",
-                subtitle = "Catat nomor surat otomatis/manual beserta unggahan scan surat yang sudah ditandatangani."
-            )
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
+        LazyColumn(
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "outgoing_alignment_card") {
+                alignmentCard()
+            }
+            if (mails.isEmpty()) {
+                item(key = "outgoing_empty_state") {
+                    EOfficeEmptyState(
+                        title = "Belum ada arsip Surat Keluar",
+                        subtitle = "Catat nomor surat otomatis/manual beserta unggahan scan surat yang sudah ditandatangani."
+                    )
+                }
+            } else {
                 items(mails, key = { it.id }) { mail ->
                     EOfficeMailCard(mail = mail, onClick = { onMailClick(mail) })
                 }
@@ -1081,7 +1120,8 @@ private fun DispositionTabContent(
     canCompleteMail: Boolean,
     onViewDetail: (EOfficeMailRecord) -> Unit,
     onEditDisposition: (EOfficeMailRecord) -> Unit,
-    onMarkCompleted: (EOfficeMailRecord) -> Unit
+    onMarkCompleted: (EOfficeMailRecord) -> Unit,
+    alignmentCard: @Composable () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -1112,17 +1152,22 @@ private fun DispositionTabContent(
             }
         }
 
-        if (dispositions.isEmpty()) {
-            EOfficeEmptyState(
-                title = "Belum ada data Disposisi",
-                subtitle = "Manajer / Sekretaris / Kalak dapat membuka detail Surat Masuk lalu menekan tombol \"Beri Disposisi\"."
-            )
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
+        LazyColumn(
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "disposition_alignment_card") {
+                alignmentCard()
+            }
+            if (dispositions.isEmpty()) {
+                item(key = "disposition_empty_state") {
+                    EOfficeEmptyState(
+                        title = "Belum ada data Disposisi",
+                        subtitle = "Manajer / Sekretaris / Kalak dapat membuka detail Surat Masuk lalu menekan tombol \"Beri Disposisi\"."
+                    )
+                }
+            } else {
                 items(dispositions, key = { it.id }) { mail ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = EOfficeCardDark),
@@ -1626,8 +1671,8 @@ internal fun EOfficeStatusBadge(status: String) {
 private fun EOfficeEmptyState(title: String, subtitle: String) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 44.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1642,13 +1687,15 @@ private fun EOfficeEmptyState(title: String, subtitle: String) {
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFCBD5E1)
+                color = Color(0xFFCBD5E1),
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 fontSize = 11.5.sp,
-                color = Color(0xFF94A3B8)
+                color = Color(0xFF94A3B8),
+                textAlign = TextAlign.Center
             )
         }
     }

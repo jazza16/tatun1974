@@ -12,11 +12,26 @@ import com.example.model.TteWorkflowStatus
 import com.example.security.UserRole
 import com.example.util.QrCodeGenerator
 import com.google.firebase.firestore.FieldValue
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.example.model.DisasterRegulationCatalog
+import com.example.model.MukomukoDistricts
+import com.example.ui.components.DisasterLegalRepositorySection
+import com.example.ui.components.KrbRtrwModuleContextBanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,6 +42,9 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class EOfficeSecretariatTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
 
     @Test
     fun rbac_dispositionAndDeletePermissionsMatchPolicy() {
@@ -633,5 +651,108 @@ class EOfficeSecretariatTest {
         }
         assertEquals(1, onlyForKoord.size)
         assertEquals(koordTarget.fullName, onlyForKoord.first().targetSignatoryName)
+    }
+
+    @Test
+    fun disasterRegulationCatalog_mapsEOfficeAndTteInboxModules() {
+        val eOfficeMapping = DisasterRegulationCatalog.findMappingByModuleTag("eoffice")
+        assertNotNull(eOfficeMapping)
+        assertEquals("MODUL E-OFFICE", eOfficeMapping!!.code)
+        assertTrue(eOfficeMapping.uu24Articles.contains("UU No. 24 Tahun 2007"))
+
+        val tteMapping = DisasterRegulationCatalog.findMappingByModuleTag("tte_inbox")
+        assertNotNull(tteMapping)
+        assertEquals("MODUL TTE", tteMapping!!.code)
+        assertTrue(tteMapping.perkaBnpbRefs.contains("Perka BNPB"))
+    }
+
+    @Test
+    fun alignmentBanner_rendersInDarkModeForEOfficeAndTteInboxAndNavigates() {
+        var openedKrbCount = 0
+        composeRule.setContent {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                KrbRtrwModuleContextBanner(
+                    currentDistrict = MukomukoDistricts.defaultDistrict,
+                    moduleTag = "eoffice",
+                    moduleTitle = "Kesekretariatan (E-Office) & Disposisi",
+                    krbAlignmentNote = "Selaras KRB 2026-2030.",
+                    rpbAlignmentNote = "Selaras RPB 2025-2029.",
+                    rtrwRegulationNote = "Selaras RTRW 12/2025.",
+                    isDark = true,
+                    onOpenKrbRtrwTab = { openedKrbCount++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("krb_rtrw_context_banner_eoffice").assertIsDisplayed()
+        composeRule.onNodeWithText("Keselarasan: UU 24/2007, BNPB & KRB/RPB/RTRW").assertIsDisplayed()
+
+        // Ketuk card untuk membuka rincian kajian keselarasan & landasan hukum
+        composeRule.onNodeWithTag("krb_rtrw_context_banner_eoffice").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("UU No. 43/2009", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_read_legal_detail_from_eoffice")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_open_krb_rtrw_from_eoffice")
+            .performScrollTo()
+            .performClick()
+        assertEquals(1, openedKrbCount)
+    }
+
+    @Test
+    fun digitalArchivingRegulations_coversStatutorySpbeAnriAndTteLiteracy() {
+        val rules = DisasterRegulationCatalog.digitalArchivingRegulations
+        assertEquals(6, rules.size)
+
+        val allNumbers = rules.joinToString(" | ") { it.regulationNumber }
+        assertTrue(allNumbers.contains("UU No. 43 Tahun 2009"))
+        assertTrue(allNumbers.contains("UU ITE"))
+        assertTrue(allNumbers.contains("Perpres No. 95 Tahun 2018"))
+        assertTrue(allNumbers.contains("Peraturan ANRI No. 4 & No. 5 Tahun 2021"))
+        assertTrue(allNumbers.contains("Permendagri No. 1 Tahun 2023"))
+        assertTrue(allNumbers.contains("Perka BNPB No. 15 Tahun 2012"))
+        assertTrue(rules.all { it.studyAndRationale.isNotBlank() && it.appliedModules.isNotBlank() })
+
+        val eOfficeMapping = DisasterRegulationCatalog.findMappingByModuleTag("eoffice")!!
+        assertTrue(eOfficeMapping.additionalLegalRefs.contains("UU No. 43/2009"))
+        assertTrue(eOfficeMapping.additionalLegalRefs.contains("Perpres No. 95/2018"))
+        assertTrue(eOfficeMapping.literacyNote.contains("Kajian Kearsipan Digital"))
+
+        val tteMapping = DisasterRegulationCatalog.findMappingByModuleTag("tte_inbox")!!
+        assertTrue(tteMapping.additionalLegalRefs.contains("UU ITE"))
+        assertTrue(tteMapping.additionalLegalRefs.contains("PP No. 71/2019"))
+        assertTrue(tteMapping.literacyNote.contains("Kajian Keabsahan TTE"))
+    }
+
+    @Test
+    fun disasterLegalRepositorySection_displaysKearsipanDigitalFilterAndStudies() {
+        composeRule.setContent {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                DisasterLegalRepositorySection(isDark = true)
+            }
+        }
+
+        composeRule.onNodeWithTag("chip_legal_kearsipan_digital")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Undang-Undang Kearsipan & Pelaksanaan Pengelolaan Arsip Dinamis")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Kajian Ketahanan Arsip Vital Daerah", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }

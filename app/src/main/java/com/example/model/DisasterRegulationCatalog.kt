@@ -29,6 +29,17 @@ data class BnpbRegulationRule(
 )
 
 @Keep
+data class DigitalArchivingRegulationRule(
+    val regulationNumber: String,
+    val year: Int,
+    val categoryTag: String,
+    val title: String,
+    val scopeSummary: String,
+    val studyAndRationale: String,
+    val appliedModules: String
+)
+
+@Keep
 data class FeatureLegalMapping(
     val code: String,
     val categoryGroup: String,
@@ -37,7 +48,8 @@ data class FeatureLegalMapping(
     val functionSummary: String,
     val uu24Articles: String,
     val perkaBnpbRefs: String,
-    val literacyNote: String
+    val literacyNote: String,
+    val additionalLegalRefs: String = ""
 )
 
 object DisasterRegulationCatalog {
@@ -236,6 +248,63 @@ object DisasterRegulationCatalog {
             title = "Pedoman Relawan Penanggulangan Bencana & Desa/Kelurahan Tangguh Bencana (Destana)",
             scopeSummary = "Mengatur registrasi, kode etik, kompetensi, penugasan, perlindungan relawan PB, serta penguatan kapasitas kesiapsiagaan partisipatif berbasis desa dan kelurahan.",
             appliedModules = "Modul Koordinasi Relawan (Registrasi NIK 16 Digit, Keahlian, Check-in Posko, Cetak Surat Tugas Relawan), Tab 1 (Partisipasi Pelaporan Warga)"
+        )
+    )
+
+    val digitalArchivingRegulations: List<DigitalArchivingRegulationRule> = listOf(
+        DigitalArchivingRegulationRule(
+            regulationNumber = "UU No. 43 Tahun 2009 & PP No. 28 Tahun 2012",
+            year = 2009,
+            categoryTag = "Arsip Vital & Autentik",
+            title = "Undang-Undang Kearsipan & Pelaksanaan Pengelolaan Arsip Dinamis",
+            scopeSummary = "Pasal 40–42 mewajibkan instansi pemerintah menjamin penciptaan, keautentikan, keutuhan, keamanan, dan ketersediaan arsip dinamis (aktif, inaktif, serta arsip vital) dalam sistem kearsipan yang andal.",
+            studyAndRationale = "Kajian Ketahanan Arsip Vital Daerah: Dokumen kebencanaan (surat tugas, disposisi darurat, data korban/logistik) rentan rusak atau hilang bila hanya disimpan fisik di posko saat bencana terjadi. Pengarsipan digital berbasis Cloud menjamin keberlangsungan memori kelembagaan dan jejak audit.",
+            appliedModules = "Kesekretariatan (E-Office): Arsip Surat Masuk, Surat Keluar, Disposisi Pimpinan & Kunci Anti-Hapus Operator"
+        ),
+        DigitalArchivingRegulationRule(
+            regulationNumber = "UU ITE (UU 11/2008 jo. UU 1/2024) & PP No. 71 Tahun 2019",
+            year = 2024,
+            categoryTag = "Keabsahan Elektronik & TTE",
+            title = "Informasi, Dokumen Elektronik, Tanda Tangan Elektronik & PSTE",
+            scopeSummary = "Pasal 5–6 dan Pasal 11 UU ITE serta PP 71/2019 menetapkan bahwa dokumen elektronik dan Tanda Tangan Elektronik (TTE) sah sebagai alat bukti hukum sepanjang integritas, identitas penanda tangan, dan anti-penyangkalan (non-repudiation) terjamin.",
+            studyAndRationale = "Kajian Keabsahan Digital: Menerapkan verifikasi 2FA (Biometrik/PIN Pejabat), stempel QR verifikasi publik real-time, timestamp server, dan fitur pembatalan resmi (Revoke) agar naskah dinas elektronik BPBD memiliki kekuatan pembuktian yang terverifikasi.",
+            appliedModules = "Kotak Masuk TTE (Persetujuan 2FA Biometrik/PIN), Stempel QR PDF Resmi & Portal Verifikasi Dokumen"
+        ),
+        DigitalArchivingRegulationRule(
+            regulationNumber = "Perpres No. 95 Tahun 2018 & Kepmenpan RB No. 679 Tahun 2020",
+            year = 2018,
+            categoryTag = "SPBE & SRIKANDI",
+            title = "Sistem Pemerintahan Berbasis Elektronik (SPBE) & Arsip Dinamis Terintegrasi",
+            scopeSummary = "Mengamanatkan transformasi tata kelola pemerintahan elektronik yang terpadu, efisien, transparan, dan minim kertas (paperless), termasuk penerapan sistem kearsipan dinamis terpadu antar-unit kerja.",
+            studyAndRationale = "Kajian Efisiensi Respon Birokrasi: Pada fase tanggap darurat 1×24 jam, alur disposisi dan surat perintah tidak dapat menunggu tanda tangan fisik meja ke meja. Digitalisasi SPBE memangkas waktu disposisi dari hitungan hari menjadi hitungan menit serta menghemat biaya arsip fisik.",
+            appliedModules = "E-Office (Alur Disposisi Real-Time & Notifikasi Push), Penomoran Surat Keluar Otomatis & Kompresi Arsip <= 2 MB"
+        ),
+        DigitalArchivingRegulationRule(
+            regulationNumber = "Peraturan ANRI No. 4 & No. 5 Tahun 2021",
+            year = 2021,
+            categoryTag = "Standar Kearsipan Digital",
+            title = "Pedoman Penerapan Aplikasi Kearsipan Dinamis & Perlindungan Keamanan Arsip",
+            scopeSummary = "Mengatur standar metadata naskah dinas (nomor, tanggal, asal/tujuan, perihal, klasifikasi status), pembatasan hak akses berbasis peran (RBAC), enkripsi transmisi, dan pelestarian arsip elektronik jangka panjang.",
+            studyAndRationale = "Kajian Tata Kelola Akses: Mencegah kebocoran arsip rahasia melalui isolasi autentikasi Google Petugas pada Cloud Firestore/Storage, pemisahan hak akses 3 Tier (Manajer disposisi vs Operator pencatat), serta standarisasi metadata pencarian cepat.",
+            appliedModules = "Firestore Security Rules Surat Rahasia, RBAC 3-Tier E-Office & Pencarian Metadata Naskah Dinas"
+        ),
+        DigitalArchivingRegulationRule(
+            regulationNumber = "Permendagri No. 1 Tahun 2023 & Peraturan BNPB No. 3 Tahun 2022",
+            year = 2023,
+            categoryTag = "Tata Naskah Dinas",
+            title = "Tata Naskah Dinas di Lingkungan Pemda & Tata Naskah Dinas BNPB",
+            scopeSummary = "Menyeragamkan format kop surat resmi Pemda/BPBD, struktur penomoran kode klasifikasi kronologis, susunan pejabat penanda tangan, paraf/verifikasi berjenjang, dan pencantuman TTE berbasis QR Code.",
+            studyAndRationale = "Kajian Keseragaman Naskah Dinas: Memastikan setiap keluaran PDF SIPAGAR KITA (Surat Keluar, SPT TRC, Surat Jalan Logistik, Laporan Harian, Laporan DaLA, Surat Tugas Relawan) patuh pada standar tata naskah resmi Pemerintah Kabupaten Mukomuko.",
+            appliedModules = "Generator PDF Resmi BPBD (Surat Keluar, SPT TRC, Laporan Harian, Surat Jalan Logistik, DaLA & Relawan)"
+        ),
+        DigitalArchivingRegulationRule(
+            regulationNumber = "Perka BNPB No. 15 Tahun 2012 & Peraturan BNPB No. 8 Tahun 2019",
+            year = 2019,
+            categoryTag = "Arsip Pusdalops & Satu Data",
+            title = "Integrasi Kearsipan Digital Pusdalops-PB dengan Standar Satu Data Bencana",
+            scopeSummary = "Mewajibkan Pusdalops-PB merekam, memverifikasi, mengarsipkan, dan melaporkan setiap kejadian, instruksi komando, serta tindak lanjut lintas instansi secara kontinu 24/7.",
+            studyAndRationale = "Kajian Akuntabilitas Siklus Bencana: Mengaitkan korespondensi kesekretariatan dan SK komando dengan peta risiko KRB 2026–2030 serta target penurunan IRBI dalam RPB 2025–2029 untuk mendukung audit BPK/Inspektorat dan evaluasi R3P.",
+            appliedModules = "Sinkronisasi E-Office, Kotak Masuk TTE, Laporan Harian Pusdalops-PB & Ekspor Arsip Terverifikasi"
         )
     )
 
@@ -452,6 +521,28 @@ object DisasterRegulationCatalog {
             uu24Articles = "UU No. 24 Tahun 2007 Pasal 26 ayat (1), Pasal 44 & Pasal 49",
             perkaBnpbRefs = "Perka BNPB No. 13 Tahun 2010 (Evakuasi) & Perka BNPB No. 14 Tahun 2014 (Aksesibilitas Disabilitas)",
             literacyNote = "Memberdayakan kesiapsiagaan keluarga dan penyandang disabilitas agar tetap dapat membaca atau mendengarkan instruksi keselamatan meski jaringan internet padam."
+        ),
+        FeatureLegalMapping(
+            code = "MODUL E-OFFICE",
+            categoryGroup = "Ruang Kerja & Komando (Petugas)",
+            targetTabIndex = 1,
+            featureName = "Kesekretariatan (E-Office) • Kearsipan Digital, Surat & Disposisi",
+            functionSummary = "Pengarsipan digital Surat Masuk, Disposisi Pimpinan (Manajer/Sekretaris/Kalaksa), serta penerbitan dan pencatatan Surat Keluar terintegrasi Cloud dengan kompresi PDF/Foto <= 2 MB, metadata standar ANRI, dan jejak audit NIP.",
+            uu24Articles = "UU No. 24 Tahun 2007 Pasal 18–21, Pasal 48 & Pasal 75",
+            perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012 (Pusdalops-PB), Peraturan BNPB No. 8 Tahun 2019 (Satu Data) & Peraturan BNPB No. 3 Tahun 2022",
+            literacyNote = "Kajian Kearsipan Digital: Surat dan disposisi kebencanaan merupakan arsip vital daerah yang wajib dilindungi keautentikan, keamanan akses (RBAC), dan ketersediaannya secara berkesinambungan meski terjadi bencana fisik di kantor posko.",
+            additionalLegalRefs = "UU No. 43/2009 (Kearsipan) & PP No. 28/2012 • Perpres No. 95/2018 (SPBE) & Kepmenpan RB No. 679/2020 • Peraturan ANRI No. 4/2021 • Permendagri No. 1/2023 (Tata Naskah Dinas)"
+        ),
+        FeatureLegalMapping(
+            code = "MODUL TTE",
+            categoryGroup = "Ruang Kerja & Komando (Petugas)",
+            targetTabIndex = 1,
+            featureName = "Kotak Masuk TTE (Persetujuan Dokumen Elektronik & QR Verifikasi)",
+            functionSummary = "Alur persetujuan dan penolakan naskah dinas & surat tugas BPBD dengan verifikasi 2FA (Biometrik/PIN Pejabat), penempelan stempel QR Code verifikasi publik ke PDF resmi, serta mekanisme pembatalan (Revoke).",
+            uu24Articles = "UU No. 24 Tahun 2007 Pasal 21, Pasal 50 & Pasal 75",
+            perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012, Perka BNPB No. 3 Tahun 2016 (SKPDB) & Peraturan BNPB No. 3 Tahun 2022",
+            literacyNote = "Kajian Keabsahan TTE & Non-Repudiation: Penandatanganan elektronik ber-2FA menjamin integritas isi dokumen, identitas penanda tangan berbasis NIP, dan percepatan otorisasi komando tanggap darurat secara sah menurut hukum.",
+            additionalLegalRefs = "UU ITE (UU No. 11/2008 jo. UU No. 1/2024 Pasal 5–6 & 11) • PP No. 71/2019 (PSTE) • UU No. 43/2009 (Kearsipan) • Perpres No. 95/2018 (SPBE) • Permendagri No. 1/2023"
         )
     )
 
@@ -483,6 +574,8 @@ object DisasterRegulationCatalog {
             "relawan" -> "MODUL RELAWAN"
             "sirene" -> "MODUL SIRENE"
             "evakuasi" -> "MODUL EVAKUASI"
+            "eoffice" -> "MODUL E-OFFICE"
+            "tte_inbox" -> "MODUL TTE"
             else -> return null
         }
         return findMappingByCode(code)

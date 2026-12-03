@@ -1263,13 +1263,13 @@ object TechnicalArchitecturePdfExporter {
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Sumber Referensi : UU No. 24/2007, PP No. 21/2008 & Peraturan Kepala BNPB | Pencetak: $officerName",
+                text = "Sumber Referensi : UU No. 24/2007, PP No. 21/2008, Perka BNPB, UU No. 43/2009 (Kearsipan), UU ITE & SPBE | Pencetak: $officerName",
                 x = margin + 10f,
                 y = y + 24.5f,
                 maxWidth = legalMetaMaxW,
                 basePaint = metaTextPaint,
                 initialFontSize = 8.0f,
-                minFontSize = 5.6f
+                minFontSize = 5.4f
             )
             y += 40f
 
@@ -1278,10 +1278,15 @@ object TechnicalArchitecturePdfExporter {
                 bgColor = Color.rgb(30, 64, 175)
             )
             com.example.model.DisasterRegulationCatalog.featureLegalMappings.forEach { item ->
+                val extraLegalLine = if (item.additionalLegalRefs.isNotBlank()) {
+                    "\nKearsipan, SPBE & TTE: ${item.additionalLegalRefs}"
+                } else {
+                    ""
+                }
                 drawLegalCard(
                     badge = item.code,
                     title = item.featureName,
-                    body = "Fungsi: ${item.functionSummary}\nUU 24/2007: ${item.uu24Articles}\nPerka BNPB: ${item.perkaBnpbRefs}\nLiterasi PB: ${item.literacyNote}",
+                    body = "Fungsi: ${item.functionSummary}\nUU 24/2007: ${item.uu24Articles}\nPerka BNPB: ${item.perkaBnpbRefs}$extraLegalLine\nLiterasi & Kajian: ${item.literacyNote}",
                     accentRgb = if (item.targetTabIndex != null && item.code.startsWith("TAB")) {
                         Color.rgb(2, 132, 199)
                     } else {
@@ -1315,6 +1320,20 @@ object TechnicalArchitecturePdfExporter {
                     title = "${reg.regulationNumber} — ${reg.title}",
                     body = "Ruang Lingkup: ${reg.scopeSummary}\nPenerapan Fitur: ${reg.appliedModules}",
                     accentRgb = Color.rgb(217, 119, 6)
+                )
+            }
+
+            y += 4f
+            drawSectionBanner(
+                title = "BAGIAN IV — LITERASI & DASAR HUKUM KEARSIPAN DIGITAL, SPBE, TATA NASKAH DINAS & TTE",
+                bgColor = Color.rgb(180, 83, 9)
+            )
+            com.example.model.DisasterRegulationCatalog.digitalArchivingRegulations.forEach { reg ->
+                drawLegalCard(
+                    badge = reg.categoryTag,
+                    title = "${reg.regulationNumber} — ${reg.title}",
+                    body = "Pokok Pengaturan: ${reg.scopeSummary}\nKajian & Rasional: ${reg.studyAndRationale}\nPenerapan Fitur: ${reg.appliedModules}",
+                    accentRgb = Color.rgb(13, 148, 136)
                 )
             }
 
