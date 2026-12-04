@@ -950,7 +950,7 @@ class DisasterTriageNotificationManagerTest {
             )
         )
         val citizenIncomingReport = CitizenDisasterReport(
-            id = "LAP-MMK-WARGA-NO-LOGIN-01",
+            id = "LAP-MMK-20261127-163000-R101",
             disasterType = "Banjir & Luapan Sungai",
             incidentTime = "27 Nov 2026 16:30 WIB",
             incidentLocation = "Jembatan Sungai Manjunto",
@@ -972,8 +972,14 @@ class DisasterTriageNotificationManagerTest {
         )
         val citizenNotif = Shadows.shadowOf(notificationManager).getNotification(citizenIncomingReport.id.hashCode())
         assertNotNull(citizenNotif)
+        val citizenTitle = citizenNotif.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
         val citizenBigText = citizenNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        assertTrue(citizenBigText.contains("PORSI MODE WARGA"))
+        assertTrue(citizenTitle.contains("PORSI WARGA"))
+        assertTrue(citizenBigText.contains("Panduan Keselamatan Warga"))
+        org.junit.Assert.assertFalse(
+            "Baris 'Porsi Notifikasi:' tidak boleh ditampilkan",
+            citizenBigText.contains("Porsi Notifikasi:")
+        )
         org.junit.Assert.assertFalse(
             "Porsi Mode Warga wajib melindungi nomor telepon pribadi pelapor",
             citizenBigText.contains("081234567890")
@@ -987,7 +993,7 @@ class DisasterTriageNotificationManagerTest {
                 rolePortion = NotificationRolePortion.OFFICER_OPERATIONAL
             )
         )
-        val officerIncomingReport = citizenIncomingReport.copy(id = "LAP-MMK-TRC-NO-LOGIN-02")
+        val officerIncomingReport = citizenIncomingReport.copy(id = "LAP-MMK-20261127-163500-R102")
         assertTrue(
             "Laporan warga baru wajib memicu notifikasi pada Mode Petugas/TRC meskipun belum membuka sesi login",
             com.example.data.sync.OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
@@ -997,8 +1003,14 @@ class DisasterTriageNotificationManagerTest {
         )
         val officerNotif = Shadows.shadowOf(notificationManager).getNotification(officerIncomingReport.id.hashCode())
         assertNotNull(officerNotif)
+        val officerTitle = officerNotif.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
         val officerBigText = officerNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        assertTrue(officerBigText.contains("PORSI MODE PETUGAS / TRC"))
+        assertTrue(officerTitle.contains("PORSI PETUGAS/TRC"))
+        assertTrue(officerBigText.contains("Instruksi Operasional Petugas / TRC"))
+        org.junit.Assert.assertFalse(
+            "Baris 'Porsi Notifikasi:' tidak boleh ditampilkan",
+            officerBigText.contains("Porsi Notifikasi:")
+        )
         assertTrue("Porsi Petugas wajib memuat nomor kontak pelapor & instruksi TRC", officerBigText.contains("081234567890"))
 
         // 3. Evaluasi 1 laporan aktif menghasilkan sinyal KUNING_WASPADA (bukan HIJAU_AMAN) dan menampilkan instruksi TRC
@@ -1016,7 +1028,65 @@ class DisasterTriageNotificationManagerTest {
         )
         assertNotNull(triageNotif)
         val triageBigText = triageNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        assertTrue(triageBigText.contains("PORSI PETUGAS BPBD"))
+        assertTrue(triageBigText.contains("Instruksi Operasional Petugas / TRC BPBD"))
+        org.junit.Assert.assertFalse(
+            "Notifikasi triase tidak boleh menampilkan 'Porsi Notifikasi:'",
+            triageBigText.contains("Porsi Notifikasi:")
+        )
+    }
+
+    @Test
+    fun earlyWarningTriage_omitsPorsiHeaderAndBerlakuWord_keepsNumericMetric() {
+        DisasterTriageNotificationManager.saveSettings(
+            context,
+            TriageNotificationSettings(
+                minimumLevel = DisasterTriageLevel.KUNING_WASPADA,
+                rolePortion = NotificationRolePortion.OFFICER_OPERATIONAL
+            )
+        )
+        val marineWarning = DetailedEarlyWarning(
+            id = "warn_marine_1",
+            title = "Peringatan Dini Gelombang Tinggi Samudra Hindia Barat Bengkulu",
+            severity = "SIAGA",
+            category = "Gelombang Tinggi Pesisir",
+            affectedDistricts = listOf("Kota Mukomuko", "Ipuh"),
+            validUntil = "Tanggal 04 Des 2026 • Durasi Aktif 1–2 Jam (16:41 – 18:41 WIB)",
+            description = "Prakiraan BMKG Maritim: Tinggi gelombang laut mencapai 2.5 hingga 4.0 meter di perairan Samudra Hindia sebelah barat Bengkulu dan Mukomuko, dipicu pola sirkulasi angin siklonik.",
+            safetyInstructions = listOf("Perahu Nelayan diimbau tidak melaut.")
+        )
+
+        val signal = DisasterTriageNotificationManager.evaluateEarlyWarnings(
+            warnings = listOf(marineWarning),
+            districtName = "Kota Mukomuko",
+            onlySelectedDistrict = true
+        )
+        org.junit.Assert.assertFalse(
+            "Indikator Tercatat tidak boleh mengulang kata 'Berlaku'",
+            signal.metricSummary.contains("Berlaku", ignoreCase = true)
+        )
+        assertTrue(signal.metricSummary.contains("Gelombang Tinggi Pesisir"))
+        assertTrue(
+            "Indikator Tercatat harus memuat angka / penjelasan ringkas gelombang",
+            signal.metricSummary.contains("2.5") && signal.metricSummary.contains("4.0")
+        )
+
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, signal, forceBypassCooldown = true)
+        )
+        val notif = Shadows.shadowOf(notificationManager).getNotification(
+            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.PERINGATAN_CUACA)
+        )
+        assertNotNull(notif)
+        val bigText = notif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        org.junit.Assert.assertFalse(bigText.contains("Porsi Notifikasi:", ignoreCase = true))
+        org.junit.Assert.assertFalse(bigText.contains("RESPON LAPANGAN"))
+        val indicatorSection = bigText.substringAfter("Indikator Tercatat:\n").substringBefore("\n\n")
+        org.junit.Assert.assertFalse(
+            "Bagian Indikator Tercatat tidak boleh mengandung kata 'Berlaku'",
+            indicatorSection.contains("Berlaku", ignoreCase = true)
+        )
+        assertTrue(indicatorSection.contains("2.5 hingga 4.0 meter"))
     }
 }
 

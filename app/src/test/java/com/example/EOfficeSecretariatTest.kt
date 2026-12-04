@@ -382,10 +382,11 @@ class EOfficeSecretariatTest {
         )
         assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl(docId))
 
-        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.4.1 / versionCode 21)
-        assertEquals(21, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
-        assertEquals("1.4.1", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
+        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.4.2 / versionCode 22)
+        assertEquals(22, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
+        assertEquals("1.4.2", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
+        assertEquals("1.4.2", com.example.model.LATEST_RELEASE_CHANGELOG.version)
     }
 
     @Test
@@ -848,5 +849,159 @@ class EOfficeSecretariatTest {
 
         composeRule.onNodeWithText("jazzakallah@gmail", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("takajuikgue", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("developer_admin_regional_replication_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun regionalReplicationNotePdf_generatesValidPdfAndContainsSixChapters() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val chapters = com.example.util.RegionalReplicationNotePdfExporter.buildReplicationNoteChapters()
+        assertEquals(6, chapters.size)
+        val combinedText = chapters.flatMap { ch ->
+            listOf(ch.chapterTitle) + ch.sections.flatMap { listOf(it.title, it.summary) + it.points }
+        }.joinToString("\n")
+        assertTrue(combinedText.contains("White-Label", ignoreCase = true))
+        assertTrue(combinedText.contains("RegionalConfig"))
+        assertTrue(combinedText.contains("Firebase"))
+        assertTrue(combinedText.contains("BMKG"))
+
+        val pdfBytes = com.example.util.RegionalReplicationNotePdfExporter.generateNotePdfBytes(
+            context = context,
+            officerName = "Admin Uji",
+            officerNip = "197401282006041006"
+        )
+        assertTrue(pdfBytes.size > 1500)
+        val header = String(pdfBytes.copyOfRange(0, 4), Charsets.US_ASCII)
+        assertEquals("%PDF", header)
+    }
+
+    @Test
+    fun developerInfoCard_showsRegionalReplicationCardOnlyForAdminSession() {
+        composeRule.setContent {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                DeveloperInfoCard(
+                    isDark = false,
+                    isAdministratorSession = true
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("developer_admin_regional_replication_card")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_admin_preview_regional_note")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("dialog_admin_regional_replication_pdf_preview")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("CATATAN REPLIKASI REGIONAL", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_export_download_regional_note_pdf")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun ttePendingNotification_targetsTab1AndPassesRequestId() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val appShadow = org.robolectric.Shadows.shadowOf(context)
+        appShadow.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+        val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+        nm.cancelAll()
+
+        val req = SignatureRequestRecord(
+            id = "TTE_REQ_ROUTE_001",
+            docId = "doc-uuid-route-001",
+            docTitle = "SPT Siaga Bencana Pantai",
+            pdfUrl = "https://example.com/draft.pdf",
+            requestedBy = "199807202025061002",
+            requestedByName = "YUDHA SOFRIANTO",
+            targetSignatory = "197401282006041006",
+            targetSignatoryName = "HITATUN ARAZAK",
+            nomorSurat = "800/015/BPBD-MMK/XII/2026",
+            status = SignatureRequestStatus.PENDING,
+            timestampMillis = System.currentTimeMillis()
+        )
+
+        com.example.util.EOfficeNotificationHelper.sendTtePendingNotification(
+            context = context,
+            pendingCount = 1,
+            latestRequest = req,
+            signatoryNip = "197401282006041006"
+        )
+
+        val posted = shadowNm.allNotifications.lastOrNull()
+        assertNotNull("Notifikasi Permintaan Persetujuan TTE harus terkirim", posted)
+        val pendingIntent = posted!!.contentIntent
+        assertNotNull(pendingIntent)
+        val savedIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+        assertEquals(1, savedIntent.getIntExtra("EXTRA_NAVIGATE_TAB", -1))
+        assertTrue(savedIntent.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false))
+        assertEquals("TTE_REQ_ROUTE_001", savedIntent.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID"))
+    }
+
+    @Test
+    fun tteInboxScreen_withInitialRequestId_opensTargetDocumentDetailDirectly() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+            com.google.firebase.FirebaseApp.initializeApp(context)
+        }
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        officerAuth.loginOfficerDirectly(
+            name = "HITATUN ARAZAK",
+            badgeId = "197401282006041006",
+            shift = "Reguler",
+            role = "Manajer Pusdalops-PB"
+        )
+
+        val req = SignatureRequestRecord(
+            id = "TTE_DIRECT_OPEN_99",
+            docId = "doc-uuid-direct-99",
+            docTitle = "Surat Tugas Patroli Pesisir",
+            pdfUrl = "",
+            requestedBy = "199807202025061002",
+            requestedByName = "YUDHA SOFRIANTO",
+            targetSignatory = "197401282006041006",
+            targetSignatoryName = "HITATUN ARAZAK",
+            nomorSurat = "800/099/BPBD-MMK/XII/2026",
+            status = SignatureRequestStatus.PENDING,
+            timestampMillis = System.currentTimeMillis()
+        )
+        val tteRepo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+        try {
+            val allRequestsField = tteRepo.javaClass.getDeclaredField("_allRequests")
+            allRequestsField.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            val flow = allRequestsField.get(tteRepo) as kotlinx.coroutines.flow.MutableStateFlow<List<SignatureRequestRecord>>
+            flow.value = listOf(req)
+
+            val pendingField = tteRepo.javaClass.getDeclaredField("_pendingForCurrentSignatory")
+            pendingField.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            val pendingFlow = pendingField.get(tteRepo) as kotlinx.coroutines.flow.MutableStateFlow<List<SignatureRequestRecord>>
+            pendingFlow.value = listOf(req)
+
+            composeRule.setContent {
+                com.example.ui.components.TteInboxScreen(
+                    officerName = "HITATUN ARAZAK",
+                    officerNip = "197401282006041006",
+                    officerRole = "Manajer Pusdalops-PB",
+                    initialRequestId = "TTE_DIRECT_OPEN_99",
+                    onClose = {}
+                )
+            }
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("Pratinjau & Persetujuan TTE").assertIsDisplayed()
+            composeRule.onNodeWithText("Surat Tugas Patroli Pesisir", substring = true).assertIsDisplayed()
+        } finally {
+            tteRepo.clearConfidentialCache()
+            officerAuth.logoutOfficer()
+        }
     }
 }

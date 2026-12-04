@@ -496,12 +496,47 @@ object DisasterTriageNotificationManager {
             level = level,
             districtOrLocation = scopeLocation,
             headline = prioritized.title,
-            metricSummary = "${prioritized.category} • Berlaku: ${prioritized.validUntil}",
+            metricSummary = buildEarlyWarningIndicatorSummary(prioritized),
             safetyAdvice = advice,
             signatureKey = "${prioritized.id}|${level.code}|$scopeLocation|$onlySelectedDistrict",
             eventDateTimeLabel = eventWindowLabel,
             timeoutAfterMillis = DEFAULT_ALERT_DISPLAY_TIMEOUT_MS
         )
+    }
+
+    private fun buildEarlyWarningIndicatorSummary(warning: DetailedEarlyWarning): String {
+        val cleanedDesc = warning.description
+            .trim()
+            .replace(Regex("^(?i)Prakiraan\\s+BMKG(?:\\s+Maritim)?\\s*:\\s*"), "")
+            .replace(Regex("(?i)\\bberlaku\\b[^•\\n]*"), "")
+            .trim()
+            .trimEnd('.', '•', ' ')
+        val firstSentence = cleanedDesc
+            .split(Regex("(?<!\\d)\\.(?!\\d)\\s+"))
+            .firstOrNull { it.isNotBlank() }
+            ?.trim()
+            ?: ""
+        val candidate = if (firstSentence.isNotBlank()) {
+            firstSentence
+        } else {
+            warning.safetyInstructions
+                .firstOrNull { it.isNotBlank() }
+                ?.trim()
+                ?.trimEnd('.')
+                ?: "${warning.affectedDistricts.size.coerceAtLeast(1)} kecamatan terdampak"
+        }
+        val compactExplanation = if (candidate.length > 135) {
+            val cut = candidate.take(132)
+            val lastSpace = cut.lastIndexOf(' ')
+            if (lastSpace > 40) cut.substring(0, lastSpace).trimEnd(',', ';', ' ') else cut
+        } else {
+            candidate
+        }
+        return if (compactExplanation.isNotBlank()) {
+            "${warning.category} • $compactExplanation"
+        } else {
+            warning.category
+        }
     }
 
     fun evaluateWeatherTelemetry(report: WeatherFullReport): DisasterTriageSignal {
@@ -768,7 +803,7 @@ object DisasterTriageNotificationManager {
             level = level,
             districtOrLocation = earthquake.region,
             headline = headline,
-            metricSummary = "Tanggal: $eventDateTimeText (Durasi Aktif 1–2 Jam) • M ${earthquake.magnitude} • Kedalaman ${earthquake.depth} • Jarak ~${earthquake.distanceKmToMukomuko} km$feltSuffix",
+            metricSummary = "Tanggal: $eventDateTimeText • M ${earthquake.magnitude} • Kedalaman ${earthquake.depth} • Jarak ~${earthquake.distanceKmToMukomuko} km$feltSuffix",
             safetyAdvice = advice,
             signatureKey = "${eventIdentity}_${level.code}",
             targetTabOverride = targetTab,
@@ -1257,7 +1292,6 @@ object DisasterTriageNotificationManager {
             append(" • ${signal.districtOrLocation}")
         }
         val detailedText = buildString {
-            append("Porsi Notifikasi: ${effectivePortion.badgeHeader}\n")
             append("Status Triase: ${signal.level.badgeLabel}\n")
             append("Fitur Sumber: ${signal.source.displayName}\n")
             if (!signal.eventDateTimeLabel.isNullOrBlank()) {

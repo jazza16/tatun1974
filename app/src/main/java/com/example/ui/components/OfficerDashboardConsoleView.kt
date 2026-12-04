@@ -203,6 +203,9 @@ fun OfficerDashboardConsoleView(
     onViewPhoto: (String, CitizenDisasterReport) -> Unit,
     onSyncReports: (((Int) -> Unit) -> Unit)? = null,
     onOpenKrbRtrwTab: (() -> Unit)? = null,
+    openTteInboxRequestId: Int = 0,
+    initialTteRequestId: String? = null,
+    onTteInboxRouteConsumed: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -444,20 +447,28 @@ fun OfficerDashboardConsoleView(
     var showFourEyesSirenModule by remember { mutableStateOf(false) }
     var showEOfficeModule by remember { mutableStateOf(false) }
     var showTteInboxModule by remember { mutableStateOf(false) }
+    var pendingAutoOpenTteRequestId by remember { mutableStateOf<String?>(null) }
     var dismissedTtePopupSession by remember { mutableStateOf(false) }
     var showDownloadVolunteerArchiveDialog by remember { mutableStateOf(false) }
 
     val tteApprovalRepo = remember(context) { com.example.data.repository.TteApprovalRepository.getInstance(context) }
     val pendingTteRequests by tteApprovalRepo.pendingForCurrentSignatory.collectAsStateWithLifecycle()
     val hostDashboardActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
-    LaunchedEffect(hasVerifiedOfficerSession, officerBadgeId) {
+    LaunchedEffect(hasVerifiedOfficerSession, officerBadgeId, openTteInboxRequestId, initialTteRequestId) {
         if (hasVerifiedOfficerSession) {
             com.example.data.repository.EOfficeRepository.getInstance(context).startRealtimeListeners()
             tteApprovalRepo.startRealtimeListener()
             tteApprovalRepo.refreshForActiveOfficer()
-            if (hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true) {
-                hostDashboardActivity.intent?.removeExtra("EXTRA_OPEN_TTE_INBOX")
+            val hasHostIntentExtra = hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true
+            val hostRequestId = hostDashboardActivity?.intent?.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")
+                ?.takeIf { it.isNotBlank() }
+            if (openTteInboxRequestId > 0 || hasHostIntentExtra || !initialTteRequestId.isNullOrBlank()) {
+                hostDashboardActivity?.intent?.removeExtra("EXTRA_OPEN_TTE_INBOX")
+                hostDashboardActivity?.intent?.removeExtra("EXTRA_OPEN_TTE_REQUEST_ID")
+                pendingAutoOpenTteRequestId = initialTteRequestId ?: hostRequestId
+                dismissedTtePopupSession = true
                 showTteInboxModule = true
+                onTteInboxRouteConsumed?.invoke()
             }
         }
     }
@@ -864,6 +875,7 @@ fun OfficerDashboardConsoleView(
             var showTechnicalDocDialog by remember { mutableStateOf(false) }
             var showKeynoteDocDialog by remember { mutableStateOf(false) }
             var showSopOperasionalDialog by remember { mutableStateOf(false) }
+            var showRegionalReplicationDialog by remember { mutableStateOf(false) }
             val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
             val canAccessTechnicalDoc = isOfficerLoggedIn &&
                 UserRole.canAccessTechnicalArchitectureDoc(officerRole)
@@ -896,6 +908,14 @@ fun OfficerDashboardConsoleView(
                     officerName = officerName,
                     officerNip = officerBadgeId,
                     onDismiss = { showSopOperasionalDialog = false }
+                )
+            }
+
+            if (showRegionalReplicationDialog && isAdminSessionForSop) {
+                com.example.util.RegionalReplicationNotePdfExporter.RegionalReplicationPreviewDialog(
+                    officerName = officerName,
+                    officerNip = officerBadgeId,
+                    onDismiss = { showRegionalReplicationDialog = false }
                 )
             }
 
@@ -1133,6 +1153,29 @@ fun OfficerDashboardConsoleView(
                                                         showSopOperasionalDialog = true
                                                     },
                                                     modifier = Modifier.testTag("menu_item_export_sop_operasional_pdf")
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "4. Catatan Replikasi Regional (PDF Admin)",
+                                                            fontSize = 12.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color(0xFF5EEAD4)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            imageVector = Icons.Default.PictureAsPdf,
+                                                            contentDescription = "4. Catatan Arsitektur & Replikasi Kabupaten/Kota Lain (PDF Khusus Admin)",
+                                                            tint = Color(0xFF5EEAD4),
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showOverflowMenu = false
+                                                        showRegionalReplicationDialog = true
+                                                    },
+                                                    modifier = Modifier.testTag("menu_item_export_regional_replication_pdf")
                                                 )
                                             }
                                             HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
@@ -2053,6 +2096,35 @@ fun OfficerDashboardConsoleView(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFE2E8F0)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        OutlinedButton(
+                                            onClick = { showRegionalReplicationDialog = true },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = Color(0xFF0E2220),
+                                                contentColor = Color(0xFF99F6E4)
+                                            ),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF14B8A6)),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 40.dp)
+                                                .testTag("btn_open_regional_replication_pdf_dialog")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "4. Catatan Arsitektur Replikasi Kab/Kota Lain (PDF Khusus Admin)",
+                                                tint = Color(0xFF5EEAD4),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "4. Catatan Replikasi Kab/Kota Lain (PDF)",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFE2E8F0)
@@ -5503,7 +5575,10 @@ fun OfficerDashboardConsoleView(
     // FULL SCREEN DIALOG KOTAK MASUK TTE (PEJABAT PENANDATANGAN)
     if (hasVerifiedOfficerSession && showTteInboxModule) {
         Dialog(
-            onDismissRequest = { showTteInboxModule = false },
+            onDismissRequest = {
+                showTteInboxModule = false
+                pendingAutoOpenTteRequestId = null
+            },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 decorFitsSystemWindows = false
@@ -5514,13 +5589,18 @@ fun OfficerDashboardConsoleView(
                 officerNip = officerBadgeId,
                 officerRole = officerRole,
                 currentDistrict = currentDistrict,
+                initialRequestId = pendingAutoOpenTteRequestId,
                 onOpenKrbRtrwTab = onOpenKrbRtrwTab?.let { openTab ->
                     {
                         showTteInboxModule = false
+                        pendingAutoOpenTteRequestId = null
                         openTab()
                     }
                 },
-                onClose = { showTteInboxModule = false }
+                onClose = {
+                    showTteInboxModule = false
+                    pendingAutoOpenTteRequestId = null
+                }
             )
         }
     }

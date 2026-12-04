@@ -27,20 +27,32 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.4.1",
-    releaseDate = "3 Desember 2026",
+    version = "1.4.2",
+    releaseDate = "4 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v1.4.1: Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase",
+    releaseName = "Rilis v1.4.2: Privasi Data ASN & Kontak Pengembang",
     highlights = listOf(
-        "Literasi & Dasar Hukum Kearsipan Digital, SPBE, Tata Naskah Dinas & TTE: Penambahan tab filter baru 'Kearsipan Digital & SPBE (6)' pada menu Dasar Hukum, pemetaan lengkap MODUL E-OFFICE dan MODUL TTE beserta kajian ketahanan arsip vital & keabsahan elektronik (UU No. 43/2009, PP No. 28/2012, UU ITE & PP No. 71/2019, Perpres No. 95/2018 SPBE, Kepmenpan RB No. 679/2020 SRIKANDI, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Peraturan BNPB No. 3/2022), serta Bagian IV pada ekspor PDF Literasi Dasar Hukum.",
-        "Bilah Keselarasan Minimalis Satu Baris (Aturan ↗) pada E-Office & Kotak Masuk TTE: Menyeragamkan penunjuk dasar hukum satu baris di bagian atas layar Kesekretariatan (E-Office) dan Kotak Masuk TTE seperti Manajemen Posko & Logistik agar daftar surat dan persetujuan TTE tetap lapang, lengkap dengan jendela rincian aturan.",
-        "Pembaruan Kredensial Firebase & Kelancaran Google Sign-In Petugas ASN: Sinkronisasi konfigurasi google-services.json serta verifikasi sidik jari SHA-1/SHA-256 untuk kelancaran autentikasi Google ASN BPBD pada arsip rahasia E-Office, Kotak Masuk TTE, dan Sunting Panduan Live Cloud."
+        "Masking 8 Digit Terakhir NIP ASN di Ruang Publik: Penyamaran otomatis 8 digit terakhir NIP ASN pada layar Verifikasi TTE Internal BPBD (baik dokumen valid maupun yang dibatalkan) serta kartu pelacakan laporan warga di Ruang Publik demi perlindungan data pribadi ASN.",
+        "Privasi Kontak Resmi Pengembang Berbasis Logo (Logo-Only): Kartu Informasi Pengembang kini menyembunyikan teks alamat email dan nickname Telegram di balik tombol logo interaktif Email & Telegram tanpa menampilkan kredensial teks di layar, namun tetap mengarahkan ke alamat tujuan resmi saat diketuk.",
+        "Pembaruan Langsung In-Place (Build 22): Meningkatkan versionCode menjadi 22 agar perangkat v1.4.0, v1.4.1, maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.4.1",
+        releaseDate = "3 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis v1.4.1: Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase",
+        highlights = listOf(
+            "Literasi & Dasar Hukum Kearsipan Digital, SPBE, Tata Naskah Dinas & TTE: Penambahan tab filter baru 'Kearsipan Digital & SPBE (6)' pada menu Dasar Hukum, pemetaan lengkap MODUL E-OFFICE dan MODUL TTE beserta kajian ketahanan arsip vital & keabsahan elektronik (UU No. 43/2009, PP No. 28/2012, UU ITE & PP No. 71/2019, Perpres No. 95/2018 SPBE, Kepmenpan RB No. 679/2020 SRIKANDI, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Peraturan BNPB No. 3/2022), serta Bagian IV pada ekspor PDF Literasi Dasar Hukum.",
+            "Bilah Keselarasan Minimalis Satu Baris (Aturan ↗) pada E-Office & Kotak Masuk TTE: Menyeragamkan penunjuk dasar hukum satu baris di bagian atas layar Kesekretariatan (E-Office) dan Kotak Masuk TTE seperti Manajemen Posko & Logistik agar daftar surat dan persetujuan TTE tetap lapang, lengkap dengan jendela rincian aturan.",
+            "Pembaruan Kredensial Firebase & Kelancaran Google Sign-In Petugas ASN: Sinkronisasi konfigurasi google-services.json serta verifikasi sidik jari SHA-1/SHA-256 untuk kelancaran autentikasi Google ASN BPBD pada arsip rahasia E-Office, Kotak Masuk TTE, dan Sunting Panduan Live Cloud."
+        )
+    ),
     VersionChangelog(
         version = "1.4.0",
         releaseDate = "2 Desember 2026",
@@ -286,8 +298,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.4.1",
-    val latestVersion: String = "1.4.1",
+    val currentVersion: String = "1.4.2",
+    val latestVersion: String = "1.4.2",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -299,9 +311,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.4.1",
+    val lastCheckedVersion: String = "1.4.2",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.1 \"Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.2 \"Privasi Data ASN & Kontak Pengembang\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

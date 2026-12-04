@@ -382,6 +382,10 @@ fun WeatherAppScreen(
     var verifyTteSignatureUri by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf<String?>(null)
     }
+    var officerLoginRequestId by remember { mutableStateOf(0) }
+    var openRuangKerjaRequestId by remember { mutableStateOf(0) }
+    var openTteInboxRequestId by remember { mutableStateOf(0) }
+    var targetTteRequestIdFromNotif by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(pendingNotificationIntent) {
         val notifIntent = pendingNotificationIntent ?: return@LaunchedEffect
@@ -402,7 +406,11 @@ fun WeatherAppScreen(
         val explicitNavTab = notifIntent.getIntExtra("EXTRA_NAVIGATE_TAB", -1)
         val openReportId = notifIntent.getStringExtra("extra_open_report_id")
         val openOfficerReports = notifIntent.getBooleanExtra("extra_open_officer_reports", false)
+        val openTteInbox = notifIntent.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false)
+        val openTteRequestId = notifIntent.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")?.takeIf { it.isNotBlank() }
+        val openEOfficeMailId = notifIntent.getStringExtra("EXTRA_OPEN_EOFFICE_MAIL_ID")?.takeIf { it.isNotBlank() }
         val navTab = when {
+            openTteInbox || openTteRequestId != null || openEOfficeMailId != null -> 1
             explicitNavTab >= 0 -> explicitNavTab
             !openReportId.isNullOrBlank() || openOfficerReports -> 1
             else -> -1
@@ -418,6 +426,16 @@ fun WeatherAppScreen(
             notifIntent.removeExtra("EXTRA_NAVIGATE_TAB")
             notifIntent.removeExtra("extra_open_report_id")
             notifIntent.removeExtra("extra_open_officer_reports")
+        }
+        if (openTteInbox || openTteRequestId != null) {
+            targetTteRequestIdFromNotif = openTteRequestId
+            openRuangKerjaRequestId += 1
+            openTteInboxRequestId += 1
+            notifIntent.removeExtra("EXTRA_OPEN_TTE_INBOX")
+            notifIntent.removeExtra("EXTRA_OPEN_TTE_REQUEST_ID")
+        } else if (openEOfficeMailId != null || openOfficerReports) {
+            openRuangKerjaRequestId += 1
+            notifIntent.removeExtra("EXTRA_OPEN_EOFFICE_MAIL_ID")
         }
         if (openUpdate) {
             notifIntent.removeExtra("EXTRA_OPEN_UPDATE_SHEET")
@@ -439,8 +457,6 @@ fun WeatherAppScreen(
     var isSipagarKitaDismissed by remember { mutableStateOf(false) }
     var isPanduanEvakuasiOpen by remember { mutableStateOf(false) }
     var isVolunteerModuleDialogOpen by remember { mutableStateOf(false) }
-    var officerLoginRequestId by remember { mutableStateOf(0) }
-    var openRuangKerjaRequestId by remember { mutableStateOf(0) }
     val disclaimerConsentManager = remember { com.example.data.local.DisclaimerConsentManager(context) }
     var isDisclaimerAccepted by remember {
         mutableStateOf(disclaimerConsentManager.hasAcceptedCurrentDisclaimer())
@@ -971,10 +987,18 @@ fun WeatherAppScreen(
                                 onOfficerLogoutToLanding = {
                                     officerLoginRequestId = 0
                                     openRuangKerjaRequestId = 0
+                                    openTteInboxRequestId = 0
+                                    targetTteRequestIdFromNotif = null
                                     viewModel.showStartupWallpaper()
                                 },
                                 onOpenKrbRtrwTab = {
                                     viewModel.selectTab(2)
+                                },
+                                openTteInboxRequestId = openTteInboxRequestId,
+                                initialTteRequestId = targetTteRequestIdFromNotif,
+                                onTteInboxRouteConsumed = {
+                                    openTteInboxRequestId = 0
+                                    targetTteRequestIdFromNotif = null
                                 },
                                 onBackClick = {
                                     viewModel.selectTab(0)
@@ -1558,7 +1582,7 @@ fun WeatherAppScreen(
                     context
                 )
             },
-            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.4.1", context) },
+            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.4.2", context) },
             onResetLatestRelease = { viewModel.resetToLatestReleaseState() },
             onOpenOnboarding = { viewModel.setOnboardingOpen(true) },
             onOpenCompass = { viewModel.setCompassSheetOpen(true) },

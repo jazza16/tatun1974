@@ -6,6 +6,15 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [1.4.2] — "Privasi Data ASN & Kontak Pengembang" (4 Desember 2026 • Build 22)
+
+### 🔒 Privasi & Perlindungan Data Publik
+- **Masking 8 Digit Terakhir NIP ASN di Ruang Publik**: Penyamaran otomatis 8 digit terakhir NIP ASN (`1974012820********`) pada layar **Verifikasi TTE Internal BPBD** (dokumen valid maupun dibatalkan) serta kartu pelacakan laporan di Ruang Publik demi perlindungan data pribadi ASN.
+- **Privasi Kontak Pengembang Berbasis Logo (*Logo-Only*)**: Kartu Informasi Pengembang kini menyembunyikan teks alamat email dan nickname Telegram di balik tombol logo interaktif Email & Telegram yang tetap mengarah ke alamat tujuan resmi saat diketuk.
+- **Pembaruan Versi *In-Place* (Build 22)**: Peningkatan ke `v1.4.2` (`versionCode = 22`) agar pembaruan dari `v1.4.0` maupun `v1.4.1` berjalan mulus tanpa konflik maupun penghapusan data lokal.
+
+---
+
 ## [1.4.1] — "Kearsipan Digital & SPBE, Bilah Minimalis E-Office/TTE & Kredensial Firebase" (3 Desember 2026 • Build 21)
 
 ### ✨ Penambahan Fitur & Peningkatan UI

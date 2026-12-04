@@ -362,7 +362,6 @@ object OfficerPushNotificationHelper {
         val title = "📢 [PORSI WARGA] Laporan Kejadian ${report.disasterType} • Kec. ${report.district}"
         val shortBody = "Desa ${report.village.ifBlank { "-" }}, Kec. ${report.district} (${report.incidentLocation}) • Hindari titik rawan & tetap waspada."
         val detailedBody = buildString {
-            appendLine("Porsi Notifikasi: PORSI MODE WARGA (KEWASPADAAN & EVAKUASI PUBLIK)")
             appendLine("Jenis Kejadian: ${report.disasterType} ($gpsBadge)")
             appendLine("Wilayah Terdampak: Desa ${report.village.ifBlank { "-" }}, Kec. ${report.district}")
             appendLine("Titik Lokasi: ${report.incidentLocation}")
@@ -449,13 +448,6 @@ object OfficerPushNotificationHelper {
         val title = "$prefix LAPORAN DARURAT: ${report.disasterType.uppercase()}"
         val shortBody = "[${report.id}] Desa ${report.village.ifBlank { "-" }}, Kec. ${report.district} • $casualtySummary • $hasPhotoLabel"
         val detailedBody = buildString {
-            appendLine(
-                if (includeCitizenSection) {
-                    "Porsi Notifikasi: GABUNGAN (OPERASIONAL PETUGAS/TRC + KEWASPADAAN WARGA)"
-                } else {
-                    "Porsi Notifikasi: PORSI MODE PETUGAS / TRC BPBD (SIAGA TANPA LOGIN)"
-                }
-            )
             appendLine("ID Tiket: ${report.id} • Status: ${report.status}")
             appendLine("Wilayah: Desa ${report.village.ifBlank { "-" }}, Kec. ${report.district}")
             appendLine("Titik Lokasi: ${report.incidentLocation} (GPS: $coordsText)")

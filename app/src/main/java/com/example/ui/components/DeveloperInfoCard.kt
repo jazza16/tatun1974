@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Terrain
@@ -99,6 +100,7 @@ fun DeveloperInfoCard(
     var showTechnicalDocDialog by remember { mutableStateOf(false) }
     var showKeynoteDocDialog by remember { mutableStateOf(false) }
     var showSopOperasionalDialog by remember { mutableStateOf(false) }
+    var showRegionalReplicationDialog by remember { mutableStateOf(false) }
 
     if (showTechnicalDocDialog && isAdminActive) {
         val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
@@ -121,6 +123,15 @@ fun DeveloperInfoCard(
             officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
             officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
             onDismiss = { showSopOperasionalDialog = false }
+        )
+    }
+
+    if (showRegionalReplicationDialog && isAdminActive) {
+        val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
+        com.example.util.RegionalReplicationNotePdfExporter.RegionalReplicationPreviewDialog(
+            officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+            officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+            onDismiss = { showRegionalReplicationDialog = false }
         )
     }
 
@@ -787,6 +798,131 @@ fun DeveloperInfoCard(
                             darkSurface = isDark,
                             compact = true
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Catatan Arsitektur & Blueprint Replikasi Regional (Kab/Kota Lain) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
+                Surface(
+                    color = if (isDark) Color(0xFF0E2220) else Color(0xFFF0FDFA),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.2.dp,
+                        if (isDark) Color(0xFF14B8A6) else Color(0xFF0D9488)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .testTag("developer_admin_regional_replication_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Public,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Catatan Arsitektur Replikasi Regional (Kab/Kota Lain • Khusus Admin)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59)
+                                )
+                                Text(
+                                    text = "${com.example.util.RegionalReplicationNotePdfExporter.DOCUMENT_NUMBER} • Blueprint White-Label & Kedaulatan Data Pemda",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Rangkuman kajian teknis untuk adopsi sistem SIPAGAR KITA di Kabupaten/Kota lain: pemetaan komponen universal vs spesifik daerah (>170 titik referensi), cetak biru konfigurasi White-Label (RegionalConfig & flag non-pesisir), kewajiban pemisahan Cloud Firebase/SPBE per Pemda, serta roadmap 6 tahap replikasi.",
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showRegionalReplicationDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0F766E)
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("btn_admin_preview_regional_note")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "Baca Catatan Replikasi Regional PDF",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "4. Baca Catatan Replikasi",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val auth = com.example.data.local.OfficerAuthManager(context)
+                                    com.example.util.RegionalReplicationNotePdfExporter.exportNoteToPdf(
+                                        context = context,
+                                        officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+                                        officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+                                        preferDirectView = true
+                                    )
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("btn_admin_direct_download_regional_note")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Unduh Langsung PDF Catatan Replikasi",
+                                    tint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Unduh PDF Catatan",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
 

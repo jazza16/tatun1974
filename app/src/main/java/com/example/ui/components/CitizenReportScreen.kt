@@ -304,6 +304,9 @@ fun CitizenReportScreen(
     onOfficerLoginDismissed: (() -> Unit)? = null,
     onOfficerLogoutToLanding: (() -> Unit)? = null,
     onOpenKrbRtrwTab: (() -> Unit)? = null,
+    openTteInboxRequestId: Int = 0,
+    initialTteRequestId: String? = null,
+    onTteInboxRouteConsumed: (() -> Unit)? = null,
     hasSpecialAssignment: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -878,6 +881,7 @@ fun CitizenReportScreen(
                     var showAppBarTechnicalDocDialog by remember { mutableStateOf(false) }
                     var showAppBarKeynoteDocDialog by remember { mutableStateOf(false) }
                     var showAppBarSopDocDialog by remember { mutableStateOf(false) }
+                    var showAppBarRegionalNoteDialog by remember { mutableStateOf(false) }
                     val isSandboxActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
                     val canExportFromAppBar = isSandboxActive || com.example.security.UserRole.canExportReports(officerRole)
                     val canAccessTechnicalDoc = com.example.security.UserRole.canAccessTechnicalArchitectureDoc(officerRole)
@@ -902,6 +906,14 @@ fun CitizenReportScreen(
                             officerName = officerName.ifBlank { authManager.getDisplayName() },
                             officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
                             onDismiss = { showAppBarSopDocDialog = false }
+                        )
+                    }
+
+                    if (showAppBarRegionalNoteDialog && isAdminSessionForSop) {
+                        com.example.util.RegionalReplicationNotePdfExporter.RegionalReplicationPreviewDialog(
+                            officerName = officerName.ifBlank { authManager.getDisplayName() },
+                            officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
+                            onDismiss = { showAppBarRegionalNoteDialog = false }
                         )
                     }
 
@@ -989,6 +1001,28 @@ fun CitizenReportScreen(
                                         onClick = {
                                             showAppBarOverflow = false
                                             showAppBarSopDocDialog = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "4. Catatan Replikasi Regional (PDF Admin)",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF5EEAD4)
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "4. Catatan Arsitektur & Replikasi Kabupaten/Kota Lain (PDF Khusus Admin)",
+                                                tint = Color(0xFF5EEAD4),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showAppBarOverflow = false
+                                            showAppBarRegionalNoteDialog = true
                                         }
                                     )
                                 }
@@ -3002,7 +3036,10 @@ fun CitizenReportScreen(
                                 },
                                 onSyncReports = onSyncReports,
                                 onDeleteReport = onDeleteReport,
-                                onOpenKrbRtrwTab = onOpenKrbRtrwTab
+                                onOpenKrbRtrwTab = onOpenKrbRtrwTab,
+                                openTteInboxRequestId = openTteInboxRequestId,
+                                initialTteRequestId = initialTteRequestId,
+                                onTteInboxRouteConsumed = onTteInboxRouteConsumed
                             )
                         }
                     } else {
@@ -3704,6 +3741,7 @@ fun CitizenReportScreen(
                 if (!isSubmitting && !isSyncingCloud) {
                     showOfficerLoginDialog = false
                     onOfficerLoginDismissed?.invoke()
+                    onTteInboxRouteConsumed?.invoke()
                     pendingStatusReportId = null
                     pendingStatusTarget = null
                 }

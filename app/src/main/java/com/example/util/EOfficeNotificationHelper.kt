@@ -77,7 +77,7 @@ object EOfficeNotificationHelper {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TAB", 4)
+            putExtra("EXTRA_NAVIGATE_TAB", 1)
             putExtra("EXTRA_OPEN_EOFFICE_MAIL_ID", mail.id)
         }
 
@@ -163,8 +163,9 @@ object EOfficeNotificationHelper {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TAB", 4)
+            putExtra("EXTRA_NAVIGATE_TAB", 1)
             putExtra("EXTRA_OPEN_TTE_INBOX", true)
+            putExtra("EXTRA_OPEN_TTE_REQUEST_ID", latestRequest.id)
         }
         val notifId = 9800 + ((latestRequest.id.hashCode() and 0x7FFF) % 400)
         val pendingIntent = PendingIntent.getActivity(
@@ -216,7 +217,7 @@ object EOfficeNotificationHelper {
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TAB", 4)
+            putExtra("EXTRA_NAVIGATE_TAB", 1)
             putExtra("EXTRA_OPEN_EOFFICE_MAIL_ID", request.mailId)
         }
         val notifId = 9900 + ((request.id.hashCode() and 0x7FFF) % 400)
@@ -320,8 +321,9 @@ object EOfficeNotificationHelper {
         val oldest = unreminded.minByOrNull { it.submittedAtMillis } ?: unreminded.first()
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAVIGATE_TAB", 4)
+            putExtra("EXTRA_NAVIGATE_TAB", 1)
             putExtra("EXTRA_OPEN_TTE_INBOX", true)
+            putExtra("EXTRA_OPEN_TTE_REQUEST_ID", oldest.id)
         }
         val notifId = 9750 + ((signatoryNip.hashCode() and 0x7FFF) % 50)
         val pendingIntent = PendingIntent.getActivity(

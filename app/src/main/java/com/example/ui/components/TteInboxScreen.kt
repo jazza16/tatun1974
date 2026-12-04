@@ -122,6 +122,7 @@ fun TteInboxScreen(
     officerNip: String,
     officerRole: String,
     currentDistrict: District = MukomukoDistricts.defaultDistrict,
+    initialRequestId: String? = null,
     onOpenKrbRtrwTab: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
@@ -162,6 +163,23 @@ fun TteInboxScreen(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedRequest by remember { mutableStateOf<SignatureRequestRecord?>(null) }
+    var autoOpenedInitialId by remember(initialRequestId) { mutableStateOf(false) }
+    LaunchedEffect(initialRequestId, pendingRequests, historyRequests) {
+        if (!initialRequestId.isNullOrBlank() && !autoOpenedInitialId) {
+            val pendingMatch = pendingRequests.firstOrNull { it.id == initialRequestId }
+            val historyMatch = if (pendingMatch == null) {
+                historyRequests.firstOrNull { it.id == initialRequestId }
+            } else {
+                null
+            }
+            val matched = pendingMatch ?: historyMatch
+            if (matched != null) {
+                selectedTab = if (historyMatch != null) 1 else 0
+                selectedRequest = matched
+                autoOpenedInitialId = true
+            }
+        }
+    }
     var showSecondFactorDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var showRejectDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var showRevokeDialogFor by remember { mutableStateOf<SignatureRequestRecord?>(null) }
