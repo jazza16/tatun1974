@@ -113,6 +113,34 @@ data class DigitalSignatureRecord(
     companion object {
         const val COLLECTION_DIGITAL_SIGNATURES = "digital_signatures"
 
+        /**
+         * Memasking 8 digit terakhir NIP ASN untuk perlindungan data pribadi di Ruang Publik.
+         * Contoh: "197401282006041006" -> "1974012820********"
+         */
+        fun maskPublicNipLast8(rawNip: String): String {
+            val cleaned = rawNip
+                .trim()
+                .replace(Regex("^NIP\\.?\\s*", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("[\\s\\-]+"), "")
+            if (cleaned.isBlank() || cleaned == "-") return "-"
+            return when {
+                cleaned.length > 8 -> cleaned.dropLast(8) + "********"
+                cleaned.length > 4 -> cleaned.take(2) + "*".repeat(cleaned.length - 2)
+                else -> "********"
+            }
+        }
+
+        /**
+         * Memasking NIP ASN 12-18 digit yang mungkin tertanam pada teks bebas (mis. field revokedBy).
+         */
+        fun maskEmbeddedNipsLast8(rawText: String): String {
+            if (rawText.isBlank()) return rawText
+            val nipRegex = Regex("\\b\\d{12,18}\\b")
+            return nipRegex.replace(rawText) { match ->
+                maskPublicNipLast8(match.value)
+            }
+        }
+
         fun formatSignatureDateWib(nowMillis: Long = System.currentTimeMillis()): String {
             return try {
                 SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).apply {

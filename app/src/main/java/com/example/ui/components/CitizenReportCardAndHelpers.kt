@@ -798,7 +798,7 @@ internal fun CitizenReportItemCard(
                                 append(" (${report.handledByOfficerRole})")
                             }
                             if (report.handledByOfficerNip.isNotBlank()) {
-                                append(" • NIP ${maskNipLast6(report.handledByOfficerNip)}")
+                                append(" • NIP ${com.example.model.DigitalSignatureRecord.maskPublicNipLast8(report.handledByOfficerNip)}")
                             }
                         }
                         Text(

@@ -415,50 +415,126 @@ fun DeveloperInfoCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Contact Pills: Email and Telegram
-            Text(
-                text = "Kontak Resmi Pengembang:",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isDark) Color(0xFFFDBA74) else Color(0xFF9A3412),
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
+            // Contact Logos Only: Email and Telegram (alamat & nickname disembunyikan dari UI)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Kontak Resmi Pengembang:",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) Color(0xFFFDBA74) else Color(0xFF9A3412),
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+                Text(
+                    text = "Ketuk logo untuk menghubungi",
+                    fontSize = 10.sp,
+                    color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                TechPill(
-                    icon = Icons.Default.Email,
-                    label = developerEmail,
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:$developerEmail")
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isDark) Color(0xFF261911) else Color(0xFFFFFBEB),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isDark) Color(0xFF452B1E) else Color(0xFFFDE68A)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            try {
+                                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:$developerEmail")
+                                }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Tidak ditemukan aplikasi email pada perangkat ini.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Email: $developerEmail", Toast.LENGTH_SHORT).show()
+                        }
+                        .testTag("btn_dev_contact_email")
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEA4335)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Email,
+                                contentDescription = "Hubungi Pengembang via Email",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
-                )
-                TechPill(
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    label = "TG: $developerTelegram",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        try {
-                            val tgUser = developerTelegram.removePrefix("@")
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$tgUser"))
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Telegram: $developerTelegram", Toast.LENGTH_SHORT).show()
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isDark) Color(0xFF0F2238) else Color(0xFFF0F9FF),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isDark) Color(0xFF1E4068) else Color(0xFFBAE6FD)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            try {
+                                val tgUser = developerTelegram.removePrefix("@")
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$tgUser"))
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Tidak dapat membuka Telegram pada perangkat ini.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                        .testTag("btn_dev_contact_telegram")
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF229ED9)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Hubungi Pengembang via Telegram",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.model.DisasterRegulationCatalog
 import com.example.model.MukomukoDistricts
+import com.example.ui.components.DeveloperInfoCard
 import com.example.ui.components.DisasterLegalRepositorySection
 import com.example.ui.components.KrbRtrwModuleContextBanner
 import com.example.ui.components.OperationalLegalBasisBadge
@@ -803,5 +804,49 @@ class EOfficeSecretariatTest {
         composeRule.onNodeWithText("MODUL TTE")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun publicNipMasking_masksLast8DigitsForValidAndRevokedRecords() {
+        assertEquals(
+            "1974012820********",
+            DigitalSignatureRecord.maskPublicNipLast8("197401282006041006")
+        )
+        assertEquals(
+            "1979060720********",
+            DigitalSignatureRecord.maskPublicNipLast8("NIP. 19790607 200604 1 011")
+        )
+        assertEquals(
+            "-",
+            DigitalSignatureRecord.maskPublicNipLast8("")
+        )
+        assertEquals(
+            "HITATUN ARAZAK (NIP. 1974012820********)",
+            DigitalSignatureRecord.maskEmbeddedNipsLast8("HITATUN ARAZAK (NIP. 197401282006041006)")
+        )
+    }
+
+    @Test
+    fun developerInfoCard_hidesEmailAndTelegramTextBehindLogoButtons() {
+        composeRule.setContent {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                DeveloperInfoCard(
+                    isDark = false,
+                    isAdministratorSession = false
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("btn_dev_contact_email")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_dev_contact_telegram")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeRule.onNodeWithText("jazzakallah@gmail", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("takajuikgue", substring = true).assertDoesNotExist()
     }
 }

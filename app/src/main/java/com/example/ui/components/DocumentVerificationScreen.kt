@@ -654,7 +654,7 @@ private fun ValidSignatureGreenPanel(
                     VerifyFieldRow("Nama Pejabat Penandatangan", record.namaPejabat)
                     VerifyFieldRow("Jabatan", record.jabatan)
                     if (record.nipPejabat.isNotBlank() && record.nipPejabat != "-") {
-                        VerifyFieldRow("NIP", record.nipPejabat)
+                        VerifyFieldRow("NIP", DigitalSignatureRecord.maskPublicNipLast8(record.nipPejabat))
                     }
                     VerifyFieldRow("Tanggal Tanda Tangan", record.tanggalTtd)
                     if (record.jenisDokumen.isNotBlank()) {
@@ -825,7 +825,7 @@ private fun RevokedSignatureRedPanel(
                         VerifyFieldRow(
                             "Dibatalkan Oleh",
                             buildString {
-                                append(record.revokedBy)
+                                append(DigitalSignatureRecord.maskEmbeddedNipsLast8(record.revokedBy))
                                 if (record.revokedByRole.isNotBlank()) append(" • ${record.revokedByRole}")
                             }
                         )
