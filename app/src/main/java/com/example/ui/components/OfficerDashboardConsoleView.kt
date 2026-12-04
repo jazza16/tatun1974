@@ -461,6 +461,8 @@ fun OfficerDashboardConsoleView(
 
     val tteApprovalRepo = remember(context) { com.example.data.repository.TteApprovalRepository.getInstance(context) }
     val pendingTteRequests by tteApprovalRepo.pendingForCurrentSignatory.collectAsStateWithLifecycle()
+    val isAdminSessionForTteNotification = hasVerifiedOfficerSession &&
+        (activeAdminToken != null || officerAuthManager.isAdminTteNotificationExcludedSession())
     val hostDashboardActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
     LaunchedEffect(
         hasVerifiedOfficerSession,
@@ -858,8 +860,8 @@ fun OfficerDashboardConsoleView(
             }
         }
 
-        // 0b. BANNER REAL-TIME MENUNGGU TTE PEJABAT ("Anda memiliki [X] dokumen yang menunggu TTE.")
-        if (pendingTteRequests.isNotEmpty()) {
+        // 0b. BANNER REAL-TIME MENUNGGU TTE PEJABAT (Dikecualikan pada sesi login Admin)
+        if (!isAdminSessionForTteNotification && pendingTteRequests.isNotEmpty()) {
             item(key = "pending_tte_signatory_banner") {
                 val latestTte = pendingTteRequests.first()
                 Surface(
@@ -2058,7 +2060,8 @@ fun OfficerDashboardConsoleView(
                             }
 
                             // TOMBOL KOTAK MASUK TTE (Persetujuan TTE QR Pejabat)
-                            val tteInboxButtonLabel = if (pendingTteRequests.isNotEmpty()) {
+                            val showPendingTteNotice = !isAdminSessionForTteNotification && pendingTteRequests.isNotEmpty()
+                            val tteInboxButtonLabel = if (showPendingTteNotice) {
                                 "Kotak Masuk TTE • ${pendingTteRequests.size} Dokumen Menunggu"
                             } else {
                                 "Kotak Masuk TTE • Persetujuan & Riwayat"
@@ -2067,12 +2070,12 @@ fun OfficerDashboardConsoleView(
                                 onClick = { showTteInboxModule = true },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = if (pendingTteRequests.isNotEmpty()) Color(0xFF064E3B) else Color(0xFF181C20),
+                                    containerColor = if (showPendingTteNotice) Color(0xFF064E3B) else Color(0xFF181C20),
                                     contentColor = Color(0xFFD1FAE5)
                                 ),
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
-                                    if (pendingTteRequests.isNotEmpty()) Color(0xFF34D399) else Color(0xFF10B981).copy(alpha = 0.6f)
+                                    if (showPendingTteNotice) Color(0xFF34D399) else Color(0xFF10B981).copy(alpha = 0.6f)
                                 ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 modifier = Modifier
@@ -2083,7 +2086,7 @@ fun OfficerDashboardConsoleView(
                                 Icon(
                                     imageVector = Icons.Default.Draw,
                                     contentDescription = "Buka Kotak Masuk TTE",
-                                    tint = if (pendingTteRequests.isNotEmpty()) Color(0xFFFDE68A) else Color(0xFF6EE7B7),
+                                    tint = if (showPendingTteNotice) Color(0xFFFDE68A) else Color(0xFF6EE7B7),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -5766,8 +5769,9 @@ fun OfficerDashboardConsoleView(
         }
     }
 
-    // POP-UP NOTIFIKASI REAL-TIME PEJABAT: DOKUMEN MENUNGGU TTE
+    // POP-UP NOTIFIKASI REAL-TIME PEJABAT: DOKUMEN MENUNGGU TTE (Dikecualikan pada sesi login Admin)
     if (hasVerifiedOfficerSession &&
+        !isAdminSessionForTteNotification &&
         pendingTteRequests.isNotEmpty() &&
         !dismissedTtePopupSession &&
         !showTteInboxModule &&

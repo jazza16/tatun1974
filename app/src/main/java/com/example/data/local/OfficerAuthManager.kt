@@ -1295,6 +1295,19 @@ class OfficerAuthManager(private val context: Context) {
         return sharedPrefs.getBoolean(PREF_IS_ADMIN_LOGGED_IN, false)
     }
 
+    private fun isExplicitAdminRole(rawRole: String): Boolean {
+        val clean = rawRole.trim()
+        if (clean.isBlank()) return false
+        val compact = clean.replace(" ", "").replace("_", "").replace("-", "")
+        return clean.equals("Admin", ignoreCase = true) ||
+            clean.equals("Administrator", ignoreCase = true) ||
+            clean.startsWith("Admin ", ignoreCase = true) ||
+            clean.startsWith("Administrator", ignoreCase = true) ||
+            compact.equals(OfficerRoles.SUPER_ADMIN, ignoreCase = true) ||
+            clean.contains("Admin IT", ignoreCase = true) ||
+            clean.contains("Admin Sistem", ignoreCase = true)
+    }
+
     /**
      * Returns true ONLY when an active Administrator login session is verified:
      * - An officer is actively logged in (`isOfficerLoggedIn() == true`) with Tier 1 / Manajer / SuperAdmin / Admin authority, OR
@@ -1308,7 +1321,32 @@ class OfficerAuthManager(private val context: Context) {
         return com.example.security.UserRole.isManajer(currentRole) ||
             com.example.security.UserRole.canAccessSystemSettings(currentRole) ||
             isSuperAdmin() ||
-            currentRole.contains("Admin", ignoreCase = true)
+            isExplicitAdminRole(currentRole)
+    }
+
+    /**
+     * Mengembalikan true apabila sesi aktif saat ini merupakan sesi login Admin / Administrator
+     * (Master Admin, SuperAdmin, Admin Sistem, Manajer Tier-1, atau sesi yang sedang memegang
+     * Temporary Access Token Admin).
+     *
+     * Demi menjaga netralitas sisi Admin serta mencegah kesalahan dan penyalahgunaan, notifikasi
+     * permohonan ajuan TTE dikecualikan dari sesi Admin dan HANYA ditampilkan kepada ASN/Pejabat
+     * non-Admin yang bersangkutan (`target_signatory == activeNip`).
+     */
+    fun isAdminTteNotificationExcludedSession(): Boolean {
+        if (isAdminLoggedIn()) return true
+        if (!isOfficerLoggedIn()) return false
+        val currentRole = getOfficerRole().trim()
+        val activeNip = getOfficerBadgeId().trim()
+        if (activeNip.isNotBlank() &&
+            com.example.security.AdminAccessSecurityManager.getActiveTokenForOfficer(activeNip) != null
+        ) {
+            return true
+        }
+        return isSuperAdmin() ||
+            isExplicitAdminRole(currentRole) ||
+            com.example.security.UserRole.isManajer(currentRole) ||
+            com.example.security.UserRole.canAccessSystemSettings(currentRole)
     }
 
     /**

@@ -31,10 +31,12 @@ val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     releaseDate = "4 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v1.4.2: Privasi Data ASN & Kontak Pengembang",
+    releaseName = "Rilis v1.4.2: Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC",
     highlights = listOf(
         "Masking 8 Digit Terakhir NIP ASN di Ruang Publik: Penyamaran otomatis 8 digit terakhir NIP ASN pada layar Verifikasi TTE Internal BPBD (baik dokumen valid maupun yang dibatalkan) serta kartu pelacakan laporan warga di Ruang Publik demi perlindungan data pribadi ASN.",
         "Privasi Kontak Resmi Pengembang Berbasis Logo (Logo-Only): Kartu Informasi Pengembang kini menyembunyikan teks alamat email dan nickname Telegram di balik tombol logo interaktif Email & Telegram tanpa menampilkan kredensial teks di layar, namun tetap mengarahkan ke alamat tujuan resmi saat diketuk.",
+        "Kejelasan Tujuan Aksi Notifikasi Triase & Tautan Langsung Dokumen TTE: Mengganti tombol generik 'Respon & Tindak Lanjut' menjadi label aksi tujuan yang spesifik ('Buka Komando TRC', 'Cek Posko & Logistik', 'Buka Ruang Kerja', 'Peta & SOP Evakuasi') sesuai peran Warga vs Petugas serta mengarahkan ketukan notifikasi permohonan TTE langsung ke dokumen terkait.",
+        "Notifikasi Primer Komando Puncak IC (Priority Peak Alert): Menjadikan siaran instruksi Incident Commander ('SIARKAN INSTRUKSI IC KE TIMELINE KOMANDO') sebagai notifikasi puncak tertinggi lintas perangkat secara real-time melalui kanal darurat khusus, bunyi alarm/getar darurat, banner merah mencolok di Ruang Kerja, serta tautan langsung menuju modul Insiden Komando (IC).",
         "Pembaruan Langsung In-Place (Build 22): Meningkatkan versionCode menjadi 22 agar perangkat v1.4.0, v1.4.1, maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
     )
 )
@@ -313,7 +315,7 @@ data class AppUpdateState(
     val isPermanentlyInstalled: Boolean = true,
     val lastCheckedVersion: String = "1.4.2",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.2 \"Privasi Data ASN & Kontak Pengembang\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.2 \"Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

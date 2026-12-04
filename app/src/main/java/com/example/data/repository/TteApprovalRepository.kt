@@ -1100,11 +1100,12 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         val auth = OfficerAuthManager(appContext)
         val activeNip = SignatureRequestRecord.normalizeNip(auth.getOfficerBadgeId())
         val isLoggedIn = auth.isOfficerLoggedIn()
+        val isExcludedAdminSession = auth.isAdminTteNotificationExcludedSession()
 
         val myPending = if (activeNip.isNotBlank()) {
             list.filter {
-                it.isPending &&
-                    SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(activeNip, ignoreCase = true)
+                val targetNip = SignatureRequestRecord.normalizeNip(it.targetSignatory)
+                it.isPending && targetNip.isNotBlank() && targetNip.equals(activeNip, ignoreCase = true)
             }
         } else {
             emptyList()
@@ -1130,44 +1131,46 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         _mySubmittedRequests.value = mySubmitted
 
         if (isLoggedIn && activeNip.isNotBlank()) {
-            // Notifikasi Permintaan TTE HANYA dimunculkan secara dinamis pada akun ASN yang NIP-nya cocok
-            // dengan `target_signatory` (tidak ada hardcode notifikasi).
-            val unnotifiedPendingForActiveAsn = myPending.filter { req ->
-                !EOfficeNotificationHelper.wasTteEventNotified(
-                    appContext,
-                    activeNip,
-                    req.id,
-                    req.status,
-                    req.timestampMillis
-                )
-            }
-            if (unnotifiedPendingForActiveAsn.isNotEmpty()) {
-                val latestPending = unnotifiedPendingForActiveAsn.first()
-                EOfficeNotificationHelper.sendTtePendingNotification(
-                    context = appContext,
-                    pendingCount = myPending.size,
-                    latestRequest = latestPending,
-                    signatoryNip = activeNip
-                )
-                // Tandai setiap permintaan baru untuk NIP aktif ini agar tidak terlewat jika ada multi-pengajuan
-                unnotifiedPendingForActiveAsn.drop(1).forEach { extraReq ->
+            // Notifikasi Permintaan TTE HANYA dimunculkan secara dinamis pada akun ASN non-Admin
+            // yang NIP-nya cocok dengan `target_signatory` (dikecualikan pada sesi login Admin).
+            if (!isExcludedAdminSession) {
+                val unnotifiedPendingForActiveAsn = myPending.filter { req ->
+                    !EOfficeNotificationHelper.wasTteEventNotified(
+                        appContext,
+                        activeNip,
+                        req.id,
+                        req.status,
+                        req.timestampMillis
+                    )
+                }
+                if (unnotifiedPendingForActiveAsn.isNotEmpty()) {
+                    val latestPending = unnotifiedPendingForActiveAsn.first()
                     EOfficeNotificationHelper.sendTtePendingNotification(
                         context = appContext,
                         pendingCount = myPending.size,
-                        latestRequest = extraReq,
+                        latestRequest = latestPending,
+                        signatoryNip = activeNip
+                    )
+                    // Tandai setiap permintaan baru untuk NIP aktif ini agar tidak terlewat jika ada multi-pengajuan
+                    unnotifiedPendingForActiveAsn.drop(1).forEach { extraReq ->
+                        EOfficeNotificationHelper.sendTtePendingNotification(
+                            context = appContext,
+                            pendingCount = myPending.size,
+                            latestRequest = extraReq,
+                            signatoryNip = activeNip
+                        )
+                    }
+                }
+
+                // Pengingat SLA otomatis jika ada dokumen menunggu TTE lebih dari 24 jam khusus ASN bersangkutan
+                val overduePending = myPending.filter { it.isSlaOverdue() }
+                if (overduePending.isNotEmpty()) {
+                    EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(
+                        context = appContext,
+                        overdueRequests = overduePending,
                         signatoryNip = activeNip
                     )
                 }
-            }
-
-            // Pengingat SLA otomatis jika ada dokumen menunggu TTE lebih dari 24 jam khusus ASN bersangkutan
-            val overduePending = myPending.filter { it.isSlaOverdue() }
-            if (overduePending.isNotEmpty()) {
-                EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(
-                    context = appContext,
-                    overdueRequests = overduePending,
-                    signatoryNip = activeNip
-                )
             }
 
             mySubmitted.filter { !it.isPending }.forEach { req ->

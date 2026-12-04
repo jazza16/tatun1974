@@ -141,12 +141,33 @@ object EOfficeNotificationHelper {
         prefs.edit().putStringSet(KEY_NOTIFIED_TTE_KEYS, trimmed).apply()
     }
 
+    private fun shouldSuppressTteRequestNotification(context: Context, signatoryNip: String): Boolean {
+        val auth = com.example.data.local.OfficerAuthManager(context)
+        if (auth.isAdminTteNotificationExcludedSession()) {
+            return true
+        }
+        val normalizedTarget = com.example.model.SignatureRequestRecord.normalizeNip(signatoryNip)
+        if (normalizedTarget.isBlank()) {
+            return true
+        }
+        if (auth.isOfficerLoggedIn()) {
+            val activeNip = com.example.model.SignatureRequestRecord.normalizeNip(auth.getOfficerBadgeId())
+            if (activeNip.isNotBlank() && !activeNip.equals(normalizedTarget, ignoreCase = true)) {
+                return true
+            }
+        }
+        return false
+    }
+
     fun sendTtePendingNotification(
         context: Context,
         pendingCount: Int,
         latestRequest: com.example.model.SignatureRequestRecord,
         signatoryNip: String
     ) {
+        if (shouldSuppressTteRequestNotification(context, signatoryNip)) {
+            return
+        }
         markTteEventNotified(
             context,
             signatoryNip,
@@ -302,6 +323,7 @@ object EOfficeNotificationHelper {
         nowMillis: Long = System.currentTimeMillis()
     ): Boolean {
         if (overdueRequests.isEmpty() || signatoryNip.isBlank()) return false
+        if (shouldSuppressTteRequestNotification(context, signatoryNip)) return false
         val unreminded = overdueRequests.filter { req ->
             !wasTteSlaReminderSentToday(context, signatoryNip, req.id, nowMillis)
         }

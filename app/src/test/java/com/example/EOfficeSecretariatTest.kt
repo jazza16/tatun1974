@@ -1004,4 +1004,162 @@ class EOfficeSecretariatTest {
             officerAuth.logoutOfficer()
         }
     }
+
+    @Test
+    fun latestReleaseNotesV142_includeBothNotificationUpdates_andExcludeInternalOrAdminTtePolicy() {
+        val changelog = com.example.model.LATEST_RELEASE_CHANGELOG
+        assertEquals("1.4.2", changelog.version)
+        val joined = (listOf(changelog.releaseName) + changelog.highlights).joinToString("\n")
+        assertTrue(joined.contains("Notifikasi Triase", ignoreCase = true))
+        assertTrue(joined.contains("Notifikasi Primer Komando Puncak IC", ignoreCase = true))
+        assertFalse(joined.contains("Catatan Arsitektur", ignoreCase = true))
+        assertFalse(joined.contains("Blueprint", ignoreCase = true))
+        assertFalse(joined.contains("dikecualikan pada sesi login Admin", ignoreCase = true))
+        assertFalse(joined.contains("Netralitas", ignoreCase = true))
+    }
+
+    @Test
+    fun ttePendingNotification_excludedOnAdminSession_andShownOnlyToTargetSignatory() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+            com.google.firebase.FirebaseApp.initializeApp(context)
+        }
+        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val shadowNm = org.robolectric.Shadows.shadowOf(nm)
+
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        val tteRepo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+        val now = System.currentTimeMillis()
+        val overdueTs = now - (30L * 3_600_000L)
+
+        try {
+            // 1. Sesi Admin (SuperAdmin & Manajer Tier-1 & Master Admin flag) harus mengecualikan notif permohonan TTE
+            listOf(
+                Triple("ADMIN SISTEM", "197401282006041006", "SuperAdmin"),
+                Triple("HITATUN ARAZAK", "197401282006041006", "Manajer Pusdalops-PB"),
+                Triple("ADMIN BPBD", "197401282006041006", "Administrator")
+            ).forEach { (name, nip, role) ->
+                nm.cancelAll()
+                context.getSharedPreferences("bpbd_eoffice_notif_prefs", android.content.Context.MODE_PRIVATE)
+                    .edit().clear().commit()
+                officerAuth.loginOfficerDirectly(
+                    name = name,
+                    badgeId = nip,
+                    shift = "Shift Siaga 24 Jam",
+                    role = role
+                )
+                assertTrue(officerAuth.isAdminTteNotificationExcludedSession())
+
+                val reqForAdminNip = SignatureRequestRecord(
+                    id = "TTE_ADMIN_SUPPRESS_${role}",
+                    docId = "doc-admin-suppress-$role",
+                    docTitle = "SPT Siaga Darurat",
+                    pdfUrl = "https://example.com/draft.pdf",
+                    requestedBy = "199807202025061002",
+                    requestedByName = "YUDHA SOFRIANTO",
+                    targetSignatory = nip,
+                    targetSignatoryName = name,
+                    status = SignatureRequestStatus.PENDING,
+                    createdAtMillis = overdueTs,
+                    timestampMillis = overdueTs
+                )
+
+                com.example.util.EOfficeNotificationHelper.sendTtePendingNotification(
+                    context = context,
+                    pendingCount = 1,
+                    latestRequest = reqForAdminNip,
+                    signatoryNip = nip
+                )
+                assertTrue(
+                    "Notifikasi TTE tidak boleh tampil pada sesi Admin ($role)",
+                    shadowNm.allNotifications.isEmpty()
+                )
+                assertFalse(
+                    "Pengingat SLA TTE juga tidak boleh tampil pada sesi Admin ($role)",
+                    com.example.util.EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(
+                        context = context,
+                        overdueRequests = listOf(reqForAdminNip),
+                        signatoryNip = nip,
+                        nowMillis = now
+                    )
+                )
+                assertTrue(shadowNm.allNotifications.isEmpty())
+                officerAuth.logoutOfficer()
+            }
+
+            // 2. Sesi non-Admin yang bersangkutan (Pengawas & Koord. Administrasi):
+            //    HANYA menerima notifikasi jika targetSignatory == NIP akun aktif
+            listOf(
+                Triple("RURI IRWANDI, ST, MT", "197906072006041011", "Pengawas BPBD"),
+                Triple("AAN FITRADINATA, SE", "197903122006041007", "Koord. Administrasi")
+            ).forEach { (name, nip, role) ->
+                nm.cancelAll()
+                context.getSharedPreferences("bpbd_eoffice_notif_prefs", android.content.Context.MODE_PRIVATE)
+                    .edit().clear().commit()
+                officerAuth.loginOfficerDirectly(
+                    name = name,
+                    badgeId = nip,
+                    shift = "Reguler",
+                    role = role
+                )
+                assertFalse(
+                    "Pejabat non-Admin ($role) tetap berhak menerima notif TTE khusus miliknya",
+                    officerAuth.isAdminTteNotificationExcludedSession()
+                )
+
+                val reqForOtherAsn = SignatureRequestRecord(
+                    id = "TTE_OTHER_$role",
+                    docId = "doc-other-$role",
+                    docTitle = "Dokumen Pejabat Lain",
+                    pdfUrl = "https://example.com/other.pdf",
+                    requestedBy = "199807202025061002",
+                    requestedByName = "YUDHA SOFRIANTO",
+                    targetSignatory = "198812242010102001",
+                    targetSignatoryName = "DESTRI GANDALIA, S.STP, M.A.P",
+                    status = SignatureRequestStatus.PENDING,
+                    timestampMillis = now
+                )
+                com.example.util.EOfficeNotificationHelper.sendTtePendingNotification(
+                    context = context,
+                    pendingCount = 1,
+                    latestRequest = reqForOtherAsn,
+                    signatoryNip = "198812242010102001"
+                )
+                assertTrue(
+                    "Notifikasi TTE milik pejabat lain tidak boleh muncul di sesi $name",
+                    shadowNm.allNotifications.isEmpty()
+                )
+
+                val reqForSelf = SignatureRequestRecord(
+                    id = "TTE_SELF_$role",
+                    docId = "doc-self-$role",
+                    docTitle = "Dokumen Resmi Untuk $name",
+                    pdfUrl = "https://example.com/self.pdf",
+                    requestedBy = "199807202025061002",
+                    requestedByName = "YUDHA SOFRIANTO",
+                    targetSignatory = nip,
+                    targetSignatoryName = name,
+                    status = SignatureRequestStatus.PENDING,
+                    timestampMillis = now
+                )
+                com.example.util.EOfficeNotificationHelper.sendTtePendingNotification(
+                    context = context,
+                    pendingCount = 1,
+                    latestRequest = reqForSelf,
+                    signatoryNip = nip
+                )
+                assertEquals(
+                    "Notifikasi TTE harus tampil khusus kepada yang bersangkutan ($name)",
+                    1,
+                    shadowNm.allNotifications.size
+                )
+                officerAuth.logoutOfficer()
+            }
+        } finally {
+            nm.cancelAll()
+            tteRepo.clearConfidentialCache()
+            officerAuth.clearSavedOfficerIdentity()
+        }
+    }
 }

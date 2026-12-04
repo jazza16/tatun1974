@@ -6,11 +6,15 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
-## [1.4.2] — "Privasi Data ASN & Kontak Pengembang" (4 Desember 2026 • Build 22)
+## [1.4.2] — "Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC" (4 Desember 2026 • Build 22)
 
 ### 🔒 Privasi & Perlindungan Data Publik
 - **Masking 8 Digit Terakhir NIP ASN di Ruang Publik**: Penyamaran otomatis 8 digit terakhir NIP ASN (`1974012820********`) pada layar **Verifikasi TTE Internal BPBD** (dokumen valid maupun dibatalkan) serta kartu pelacakan laporan di Ruang Publik demi perlindungan data pribadi ASN.
 - **Privasi Kontak Pengembang Berbasis Logo (*Logo-Only*)**: Kartu Informasi Pengembang kini menyembunyikan teks alamat email dan nickname Telegram di balik tombol logo interaktif Email & Telegram yang tetap mengarah ke alamat tujuan resmi saat diketuk.
+
+### 🔔 Peningkatan Notifikasi Operasional & Komando Puncak IC
+- **Kejelasan Tujuan Aksi Notifikasi Triase & Tautan Langsung Dokumen TTE**: Mengganti tombol generik `"Respon & Tindak Lanjut"` menjadi tombol aksi dengan tujuan eksplisit (`"Buka Komando TRC"`, `"Cek Posko & Logistik"`, `"Buka Ruang Kerja"`, dan `"Peta & SOP Evakuasi"`) terpisah untuk Mode Warga vs Petugas, serta mengarahkan notifikasi permohonan TTE langsung ke dokumen target yang harus ditandatangani.
+- **Notifikasi Primer Komando Puncak IC (*Priority Peak Alert*)**: Menjadikan siaran instruksi Incident Commander (**"SIARKAN INSTRUKSI IC KE TIMELINE KOMANDO"**) sebagai notifikasi puncak prioritas tertinggi lintas perangkat secara *real-time* dengan kanal alarm darurat khusus, getaran/sirine siaga, banner merah mencolok di Ruang Kerja, dan *deep-link* langsung ke modul Insiden Komando (IC).
 - **Pembaruan Versi *In-Place* (Build 22)**: Peningkatan ke `v1.4.2` (`versionCode = 22`) agar pembaruan dari `v1.4.0` maupun `v1.4.1` berjalan mulus tanpa konflik maupun penghapusan data lokal.
 
 ---

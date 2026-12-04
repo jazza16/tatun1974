@@ -34,6 +34,7 @@ class TteSlaReminderWorker(
         return try {
             val auth = OfficerAuthManager(applicationContext)
             if (!auth.isOfficerLoggedIn()) return Result.success()
+            if (auth.isAdminTteNotificationExcludedSession()) return Result.success()
 
             val officerRole = auth.getOfficerRole()
             if (!UserRole.canSignTte(officerRole)) return Result.success()

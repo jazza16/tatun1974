@@ -151,6 +151,10 @@ fun EOfficeSecretariatScreen(
     val authorizedTteSignatories by viewModel.authorizedTteSignatories.collectAsStateWithLifecycle()
     val signatureRequests by viewModel.signatureRequests.collectAsStateWithLifecycle()
     val pendingTteForMe by viewModel.pendingTteForMe.collectAsStateWithLifecycle()
+    val isAdminSessionForTteNotification = remember(officerRole, officerNip) {
+        OfficerAuthManager(context).isAdminTteNotificationExcludedSession()
+    }
+    val showPendingTteNotice = !isAdminSessionForTteNotification && pendingTteForMe.isNotEmpty()
     val myPendingDispositions by viewModel.myPendingDispositions.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     val requiresFirebaseAuth by viewModel.requiresFirebaseAuth.collectAsStateWithLifecycle()
@@ -283,10 +287,10 @@ fun EOfficeSecretariatScreen(
                             Icon(
                                 imageVector = Icons.Default.Draw,
                                 contentDescription = "Kotak Masuk TTE",
-                                tint = if (pendingTteForMe.isNotEmpty()) Color(0xFFFDE68A) else Color(0xFF38BDF8),
+                                tint = if (showPendingTteNotice) Color(0xFFFDE68A) else Color(0xFF38BDF8),
                                 modifier = Modifier.size(22.dp)
                             )
-                            if (pendingTteForMe.isNotEmpty()) {
+                            if (showPendingTteNotice) {
                                 Surface(
                                     shape = CircleShape,
                                     color = Color(0xFFEF4444),
@@ -448,8 +452,8 @@ fun EOfficeSecretariatScreen(
                 )
             }
 
-            // Banner Kotak Masuk TTE untuk Pejabat Penandatangan Aktif
-            if (pendingTteForMe.isNotEmpty()) {
+            // Banner Kotak Masuk TTE untuk Pejabat Penandatangan Aktif (Dikecualikan pada sesi login Admin)
+            if (showPendingTteNotice) {
                 Surface(
                     color = Color(0xFF064E3B),
                     border = BorderStroke(1.dp, Color(0xFF34D399)),
