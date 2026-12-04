@@ -307,6 +307,12 @@ fun CitizenReportScreen(
     openTteInboxRequestId: Int = 0,
     initialTteRequestId: String? = null,
     onTteInboxRouteConsumed: (() -> Unit)? = null,
+    openTrcCommandRequestId: Int = 0,
+    initialTrcSubTab: Int = 0,
+    initialIcInstructionId: String? = null,
+    onTrcCommandRouteConsumed: (() -> Unit)? = null,
+    openPoskoLogisticsRequestId: Int = 0,
+    onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
     hasSpecialAssignment: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -322,7 +328,9 @@ fun CitizenReportScreen(
     var isOfficerLoggedIn by remember { mutableStateOf(officerAuthManager.isOfficerLoggedIn()) }
     var selectedTab by rememberSaveable {
         mutableIntStateOf(
-            if ((initialOpenRuangKerja || openRuangKerjaRequestId > 0) && officerAuthManager.isOfficerLoggedIn()) TAB_RUANG_KERJA else TAB_FORMULIR
+            if ((initialOpenRuangKerja || openRuangKerjaRequestId > 0 || openTrcCommandRequestId > 0 || openPoskoLogisticsRequestId > 0) &&
+                officerAuthManager.isOfficerLoggedIn()
+            ) TAB_RUANG_KERJA else TAB_FORMULIR
         )
     } // 0 = Formulir, 1 = Riwayat & Lacak, 2 = Kontak Penting, 3 = Ruang Kerja, 4 = Peta Sebaran, 5 = Tren Bulanan
     var officerName by remember { mutableStateOf(officerAuthManager.getOfficerName()) }
@@ -511,8 +519,8 @@ fun CitizenReportScreen(
         }
     }
 
-    LaunchedEffect(openRuangKerjaRequestId, initialOpenRuangKerja) {
-        if (openRuangKerjaRequestId > 0 || initialOpenRuangKerja) {
+    LaunchedEffect(openRuangKerjaRequestId, initialOpenRuangKerja, openTrcCommandRequestId, openPoskoLogisticsRequestId) {
+        if (openRuangKerjaRequestId > 0 || initialOpenRuangKerja || openTrcCommandRequestId > 0 || openPoskoLogisticsRequestId > 0) {
             val actualLoggedIn = officerAuthManager.isOfficerLoggedIn()
             if (actualLoggedIn) {
                 val resolvedNip = officerAuthManager.getOfficerBadgeId().trim()
@@ -3039,7 +3047,13 @@ fun CitizenReportScreen(
                                 onOpenKrbRtrwTab = onOpenKrbRtrwTab,
                                 openTteInboxRequestId = openTteInboxRequestId,
                                 initialTteRequestId = initialTteRequestId,
-                                onTteInboxRouteConsumed = onTteInboxRouteConsumed
+                                onTteInboxRouteConsumed = onTteInboxRouteConsumed,
+                                openTrcCommandRequestId = openTrcCommandRequestId,
+                                initialTrcSubTab = initialTrcSubTab,
+                                initialIcInstructionId = initialIcInstructionId,
+                                onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
+                                openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
+                                onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed
                             )
                         }
                     } else {

@@ -41,6 +41,52 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
         Log.i(TAG, "Pesan FCM diterima dari: ${message.from}, data=${message.data}")
 
         val data = message.data
+        val msgType = data["type"]?.trim().orEmpty()
+        val icInstructionId = data["icInstructionId"]?.trim().orEmpty()
+        val instructionText = data["instructionText"]?.trim().orEmpty()
+        val isIcCommandPush = msgType.equals("IC_COMMAND", ignoreCase = true) ||
+            msgType.equals("PRIMARY_IC_COMMAND", ignoreCase = true) ||
+            (icInstructionId.isNotBlank() && instructionText.isNotBlank())
+
+        if (isIcCommandPush) {
+            val isOfficerDevice = OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(applicationContext) ||
+                data["forcePublic"].equals("true", ignoreCase = true)
+            if (isOfficerDevice) {
+                val baseRecord = try {
+                    com.example.data.repository.IncidentCommandRepository.getInstance(applicationContext)
+                        .incidentCommand.value
+                } catch (_: Throwable) {
+                    com.example.data.repository.IncidentCommandRecord()
+                }
+                val entryId = icInstructionId.ifBlank { "IC-INS-${System.currentTimeMillis()}" }
+                val entry = com.example.data.repository.IcInstructionEntry(
+                    id = entryId,
+                    timestampWib = data["timestampWib"]?.takeIf { it.isNotBlank() } ?: "Baru saja WIB",
+                    icName = data["icName"]?.takeIf { it.isNotBlank() } ?: baseRecord.icName,
+                    icTitleAgency = data["icTitleAgency"]?.takeIf { it.isNotBlank() } ?: baseRecord.icTitleAgency,
+                    instructionText = instructionText.ifBlank {
+                        message.notification?.body ?: "Segera laksanakan instruksi Incident Commander (IC)."
+                    },
+                    priority = data["priority"]?.takeIf { it.isNotBlank() } ?: "KOMANDO UTAMA"
+                )
+                val pushRecord = baseRecord.copy(
+                    incidentName = data["incidentName"]?.takeIf { it.isNotBlank() } ?: baseRecord.incidentName,
+                    location = data["location"]?.takeIf { it.isNotBlank() } ?: baseRecord.location,
+                    status = data["status"]?.takeIf { it.isNotBlank() } ?: baseRecord.status,
+                    icName = entry.icName,
+                    icTitleAgency = entry.icTitleAgency,
+                    skNumber = data["skNumber"]?.takeIf { it.isNotBlank() } ?: baseRecord.skNumber
+                )
+                com.example.util.IcCommandNotificationHelper.postPrimaryIcCommandNotification(
+                    context = applicationContext,
+                    commandRecord = pushRecord,
+                    entry = entry,
+                    forceAlert = true
+                )
+            }
+            return
+        }
+
         val reportId = data["reportId"]
             ?: data["id"]
             ?: "LAP-MMK-FCM-${System.currentTimeMillis()}"

@@ -245,6 +245,11 @@ object DisasterTriageNotificationManager {
     const val EXTRA_NAVIGATE_TAB = "EXTRA_NAVIGATE_TAB"
     const val EXTRA_TRIAGE_LEVEL = "EXTRA_TRIAGE_LEVEL"
     const val EXTRA_TRIAGE_SOURCE = "EXTRA_TRIAGE_SOURCE"
+    const val EXTRA_OPEN_RUANG_KERJA = "EXTRA_OPEN_RUANG_KERJA"
+    const val EXTRA_OPEN_TRC_COMMAND = "EXTRA_OPEN_TRC_COMMAND"
+    const val EXTRA_OPEN_TRC_SUB_TAB = "EXTRA_OPEN_TRC_SUB_TAB"
+    const val EXTRA_OPEN_POSKO_LOGISTICS = "EXTRA_OPEN_POSKO_LOGISTICS"
+    const val EXTRA_OPEN_IC_INSTRUCTION_ID = "EXTRA_OPEN_IC_INSTRUCTION_ID"
 
     private const val PREFS_NAME = "sipagar_disaster_triage_notif_prefs"
     private const val KEY_ENABLED = "triage_enabled"
@@ -1273,7 +1278,12 @@ object DisasterTriageNotificationManager {
             if (effectivePortion == NotificationRolePortion.OFFICER_OPERATIONAL &&
                 signal.source == TriageFeatureSource.LAPORAN_DARURAT_WARGA
             ) {
+                putExtra(EXTRA_OPEN_RUANG_KERJA, true)
                 putExtra("extra_open_officer_reports", true)
+            } else if (signal.source == TriageFeatureSource.POSKO_LOGISTIK_KRITIS) {
+                putExtra(EXTRA_NAVIGATE_TAB, 1)
+                putExtra(EXTRA_OPEN_RUANG_KERJA, true)
+                putExtra(EXTRA_OPEN_POSKO_LOGISTICS, true)
             }
         }
         val openPendingIntent = PendingIntent.getActivity(
@@ -1335,10 +1345,45 @@ object DisasterTriageNotificationManager {
         }
 
         val primaryActionLabel = when (effectivePortion) {
-            NotificationRolePortion.OFFICER_OPERATIONAL -> "Respon & Tindak Lanjut"
-            NotificationRolePortion.CITIZEN_PUBLIC -> "Panduan & Peta Siaga"
-            else -> "Buka Modul"
+            NotificationRolePortion.CITIZEN_PUBLIC -> "Peta & SOP Evakuasi"
+            NotificationRolePortion.OFFICER_OPERATIONAL,
+            NotificationRolePortion.DUAL_COMBINED -> when (signal.source) {
+                TriageFeatureSource.POSKO_LOGISTIK_KRITIS -> "Cek Posko & Logistik"
+                TriageFeatureSource.LAPORAN_DARURAT_WARGA -> "Buka Ruang Kerja"
+                else -> "Buka Komando TRC"
+            }
+            else -> "Peta & SOP Evakuasi"
         }
+
+        val actionAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TRIAGE_LEVEL, signal.level.code)
+            putExtra(EXTRA_TRIAGE_SOURCE, signal.source.key)
+            if (effectivePortion == NotificationRolePortion.CITIZEN_PUBLIC) {
+                putExtra(EXTRA_NAVIGATE_TAB, 7)
+            } else {
+                putExtra(EXTRA_NAVIGATE_TAB, 1)
+                putExtra(EXTRA_OPEN_RUANG_KERJA, true)
+                when (signal.source) {
+                    TriageFeatureSource.POSKO_LOGISTIK_KRITIS -> {
+                        putExtra(EXTRA_OPEN_POSKO_LOGISTICS, true)
+                    }
+                    TriageFeatureSource.LAPORAN_DARURAT_WARGA -> {
+                        putExtra("extra_open_officer_reports", true)
+                    }
+                    else -> {
+                        putExtra(EXTRA_OPEN_TRC_COMMAND, true)
+                        putExtra(EXTRA_OPEN_TRC_SUB_TAB, 0)
+                    }
+                }
+            }
+        }
+        val actionPendingIntent = PendingIntent.getActivity(
+            context,
+            notifId + 100,
+            actionAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -1358,7 +1403,7 @@ object DisasterTriageNotificationManager {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openPendingIntent)
-            .addAction(android.R.drawable.ic_menu_view, primaryActionLabel, openPendingIntent)
+            .addAction(android.R.drawable.ic_menu_view, primaryActionLabel, actionPendingIntent)
             .setVibrate(vibration)
 
         signal.timeoutAfterMillis?.takeIf { it > 0L }?.let { timeoutMs ->

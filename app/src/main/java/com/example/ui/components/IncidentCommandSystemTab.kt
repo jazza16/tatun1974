@@ -125,7 +125,8 @@ fun IncidentCommandSystemTab(
     totalAsnCount: Int,
     officerName: String,
     officerNip: String,
-    officerRole: String
+    officerRole: String,
+    highlightIcInstructionId: String? = null
 ) {
     val context = LocalContext.current
     val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
@@ -946,12 +947,16 @@ fun IncidentCommandSystemTab(
                                 officerNip = officerNip,
                                 officerRole = officerRole
                             )
-                            res.onSuccess {
+                            res.onSuccess { entry ->
                                 newInstructionText = ""
+                                com.example.util.IcCommandNotificationHelper.acknowledgePrimaryInstruction(
+                                    context = context,
+                                    instructionId = entry.id
+                                )
                                 Toast.makeText(
                                     context,
-                                    "Instruksi IC berhasil disiarkan & disimpan ke koleksi incident_commands!",
-                                    Toast.LENGTH_SHORT
+                                    "⚡ Notifikasi Primer IC disiarkan ke seluruh jajaran & disimpan ke timeline komando!",
+                                    Toast.LENGTH_LONG
                                 ).show()
                             }.onFailure { err ->
                                 Toast.makeText(
@@ -986,7 +991,12 @@ fun IncidentCommandSystemTab(
 
         // Daftar Timeline Instruksi dari IC
         items(commandRecord.icInstructions, key = { it.id }) { entry ->
-            IcInstructionTimelineCard(entry = entry)
+            val isHighlightedPrimary = !highlightIcInstructionId.isNullOrBlank() &&
+                entry.id == highlightIcInstructionId
+            IcInstructionTimelineCard(
+                entry = entry,
+                isPrimaryHighlighted = isHighlightedPrimary
+            )
         }
     }
 }
@@ -1099,12 +1109,19 @@ private fun IcsStatusBoardTile(
 }
 
 @Composable
-private fun IcInstructionTimelineCard(entry: IcInstructionEntry) {
+private fun IcInstructionTimelineCard(
+    entry: IcInstructionEntry,
+    isPrimaryHighlighted: Boolean = false
+) {
+    val cardBg = if (isPrimaryHighlighted) Color(0xFF2B1218) else IcsCard
+    val cardBorder = if (isPrimaryHighlighted) IcsRed else IcsAmber.copy(alpha = 0.45f)
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = IcsCard),
-        border = BorderStroke(1.dp, IcsAmber.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth()
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(if (isPrimaryHighlighted) 2.dp else 1.dp, cardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ic_instruction_card_${entry.id}")
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -1115,18 +1132,23 @@ private fun IcInstructionTimelineCard(entry: IcInstructionEntry) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = IcsOrange.copy(alpha = 0.22f),
-                    border = BorderStroke(1.dp, IcsOrange)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = entry.priority,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = IcsAmber,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isPrimaryHighlighted) IcsRed.copy(alpha = 0.28f) else IcsOrange.copy(alpha = 0.22f),
+                        border = BorderStroke(1.dp, if (isPrimaryHighlighted) IcsRed else IcsOrange)
+                    ) {
+                        Text(
+                            text = if (isPrimaryHighlighted) "⚡ PRIMER • ${entry.priority}" else entry.priority,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isPrimaryHighlighted) Color(0xFFFCA5A5) else IcsAmber,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
                 Text(
                     text = entry.timestampWib,

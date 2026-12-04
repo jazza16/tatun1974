@@ -1088,5 +1088,63 @@ class DisasterTriageNotificationManagerTest {
         )
         assertTrue(indicatorSection.contains("2.5 hingga 4.0 meter"))
     }
+
+    @Test
+    fun triageNotificationActions_useExplicitLabelsAndDistinctTargetRoutes() {
+        // 1. Porsi Petugas untuk ancaman bahaya (mis. Maritim/Cuaca) -> Body buka modul pemantauan, tombol aksi buka Komando TRC
+        DisasterTriageNotificationManager.saveSettings(
+            context,
+            TriageNotificationSettings(
+                minimumLevel = DisasterTriageLevel.KUNING_WASPADA,
+                rolePortion = NotificationRolePortion.OFFICER_OPERATIONAL
+            )
+        )
+        val marineSignal = DisasterTriageNotificationManager.evaluateMarineWave(
+            MarineWeather(3.2, "Berawan", 12.0, "Pasang", "Gelombang Tinggi", "Siaga"),
+            "Kota Mukomuko"
+        )
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, marineSignal, forceBypassCooldown = true)
+        )
+        val marineNotif = Shadows.shadowOf(notificationManager).getNotification(
+            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.MARITIM_GELOMBANG)
+        )
+        assertNotNull(marineNotif)
+        val officerAction = marineNotif.actions.first()
+        assertEquals("Buka Komando TRC", officerAction.title.toString())
+        org.junit.Assert.assertFalse(
+            "Label ambigu 'Respon & Tindak Lanjut' harus diganti dengan tujuan eksplisit",
+            officerAction.title.toString().contains("Respon & Tindak Lanjut", ignoreCase = true)
+        )
+        val bodyIntent = Shadows.shadowOf(marineNotif.contentIntent).savedIntent
+        val actionIntent = Shadows.shadowOf(officerAction.actionIntent).savedIntent
+        assertEquals(10, bodyIntent.getIntExtra(DisasterTriageNotificationManager.EXTRA_NAVIGATE_TAB, -1))
+        assertEquals(1, actionIntent.getIntExtra(DisasterTriageNotificationManager.EXTRA_NAVIGATE_TAB, -1))
+        assertTrue(actionIntent.getBooleanExtra(DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA, false))
+        assertTrue(actionIntent.getBooleanExtra(DisasterTriageNotificationManager.EXTRA_OPEN_TRC_COMMAND, false))
+        assertEquals(0, actionIntent.getIntExtra(DisasterTriageNotificationManager.EXTRA_OPEN_TRC_SUB_TAB, -1))
+
+        // 2. Porsi Warga -> tombol aksi membuka Tab 7 (Peta & SOP Evakuasi)
+        DisasterTriageNotificationManager.saveSettings(
+            context,
+            TriageNotificationSettings(
+                minimumLevel = DisasterTriageLevel.KUNING_WASPADA,
+                rolePortion = NotificationRolePortion.CITIZEN_PUBLIC
+            )
+        )
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, marineSignal, forceBypassCooldown = true)
+        )
+        val citizenMarineNotif = Shadows.shadowOf(notificationManager).getNotification(
+            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.MARITIM_GELOMBANG)
+        )
+        assertNotNull(citizenMarineNotif)
+        val citizenAction = citizenMarineNotif.actions.first()
+        assertEquals("Peta & SOP Evakuasi", citizenAction.title.toString())
+        val citizenActionIntent = Shadows.shadowOf(citizenAction.actionIntent).savedIntent
+        assertEquals(7, citizenActionIntent.getIntExtra(DisasterTriageNotificationManager.EXTRA_NAVIGATE_TAB, -1))
+    }
 }
 

@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,8 @@ fun TrcCommandAndRapidAssessmentScreen(
     officerName: String,
     officerNip: String,
     officerRole: String,
+    initialSubTab: Int = 0,
+    highlightIcInstructionId: String? = null,
     onOpenDalaModule: () -> Unit = {},
     onOpenPoskoLogisticsModule: () -> Unit = {},
     onClose: () -> Unit
@@ -145,7 +148,12 @@ fun TrcCommandAndRapidAssessmentScreen(
         trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 4)) }
+    LaunchedEffect(initialSubTab, highlightIcInstructionId) {
+        if (highlightIcInstructionId != null || initialSubTab in 0..4) {
+            selectedTab = initialSubTab.coerceIn(0, 4)
+        }
+    }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
 
     Scaffold(
@@ -349,7 +357,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                     totalAsnCount = allAsnRoster.size,
                     officerName = officerName,
                     officerNip = officerNip,
-                    officerRole = officerRole
+                    officerRole = officerRole,
+                    highlightIcInstructionId = highlightIcInstructionId
                 )
                 1 -> TrcRapidAssessmentInputTab(
                     assessment = assessment,

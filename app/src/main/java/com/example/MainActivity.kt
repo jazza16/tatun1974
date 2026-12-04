@@ -293,6 +293,7 @@ class MainActivity : FragmentActivity() {
             com.example.util.WeatherNotificationHelper.initNotificationChannel(this)
             com.example.util.WeatherNotificationHelper.initAppUpdateNotificationChannel(this)
             com.example.util.EOfficeNotificationHelper.initNotificationChannel(this)
+            com.example.util.IcCommandNotificationHelper.initNotificationChannel(this)
             com.example.data.sync.OfficerPushNotificationHelper.registerAppContext(applicationContext)
             com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(applicationContext)
             com.example.data.sync.SyncController.getInstance(
@@ -386,6 +387,10 @@ fun WeatherAppScreen(
     var openRuangKerjaRequestId by remember { mutableStateOf(0) }
     var openTteInboxRequestId by remember { mutableStateOf(0) }
     var targetTteRequestIdFromNotif by remember { mutableStateOf<String?>(null) }
+    var openTrcCommandRequestId by remember { mutableStateOf(0) }
+    var targetTrcSubTabFromNotif by remember { mutableStateOf(0) }
+    var targetIcInstructionIdFromNotif by remember { mutableStateOf<String?>(null) }
+    var openPoskoLogisticsRequestId by remember { mutableStateOf(0) }
 
     LaunchedEffect(pendingNotificationIntent) {
         val notifIntent = pendingNotificationIntent ?: return@LaunchedEffect
@@ -406,11 +411,18 @@ fun WeatherAppScreen(
         val explicitNavTab = notifIntent.getIntExtra("EXTRA_NAVIGATE_TAB", -1)
         val openReportId = notifIntent.getStringExtra("extra_open_report_id")
         val openOfficerReports = notifIntent.getBooleanExtra("extra_open_officer_reports", false)
+        val openRuangKerjaExtra = notifIntent.getBooleanExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA, false)
+        val openTrcCommandExtra = notifIntent.getBooleanExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_COMMAND, false)
+        val openTrcSubTabExtra = notifIntent.getIntExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_SUB_TAB, 0)
+        val openIcInstructionIdExtra = notifIntent.getStringExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_IC_INSTRUCTION_ID)
+            ?.takeIf { it.isNotBlank() }
+        val openPoskoLogisticsExtra = notifIntent.getBooleanExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_POSKO_LOGISTICS, false)
         val openTteInbox = notifIntent.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false)
         val openTteRequestId = notifIntent.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")?.takeIf { it.isNotBlank() }
         val openEOfficeMailId = notifIntent.getStringExtra("EXTRA_OPEN_EOFFICE_MAIL_ID")?.takeIf { it.isNotBlank() }
         val navTab = when {
-            openTteInbox || openTteRequestId != null || openEOfficeMailId != null -> 1
+            openTteInbox || openTteRequestId != null || openEOfficeMailId != null ||
+                openRuangKerjaExtra || openTrcCommandExtra || openIcInstructionIdExtra != null || openPoskoLogisticsExtra -> 1
             explicitNavTab >= 0 -> explicitNavTab
             !openReportId.isNullOrBlank() || openOfficerReports -> 1
             else -> -1
@@ -433,9 +445,24 @@ fun WeatherAppScreen(
             openTteInboxRequestId += 1
             notifIntent.removeExtra("EXTRA_OPEN_TTE_INBOX")
             notifIntent.removeExtra("EXTRA_OPEN_TTE_REQUEST_ID")
-        } else if (openEOfficeMailId != null || openOfficerReports) {
+        } else if (openTrcCommandExtra || openIcInstructionIdExtra != null) {
+            targetTrcSubTabFromNotif = openTrcSubTabExtra.coerceIn(0, 4)
+            targetIcInstructionIdFromNotif = openIcInstructionIdExtra
+            openRuangKerjaRequestId += 1
+            openTrcCommandRequestId += 1
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_COMMAND)
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_SUB_TAB)
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_IC_INSTRUCTION_ID)
+        } else if (openPoskoLogisticsExtra) {
+            openRuangKerjaRequestId += 1
+            openPoskoLogisticsRequestId += 1
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_POSKO_LOGISTICS)
+        } else if (openEOfficeMailId != null || openOfficerReports || openRuangKerjaExtra) {
             openRuangKerjaRequestId += 1
             notifIntent.removeExtra("EXTRA_OPEN_EOFFICE_MAIL_ID")
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
         }
         if (openUpdate) {
             notifIntent.removeExtra("EXTRA_OPEN_UPDATE_SHEET")
@@ -989,6 +1016,10 @@ fun WeatherAppScreen(
                                     openRuangKerjaRequestId = 0
                                     openTteInboxRequestId = 0
                                     targetTteRequestIdFromNotif = null
+                                    openTrcCommandRequestId = 0
+                                    targetTrcSubTabFromNotif = 0
+                                    targetIcInstructionIdFromNotif = null
+                                    openPoskoLogisticsRequestId = 0
                                     viewModel.showStartupWallpaper()
                                 },
                                 onOpenKrbRtrwTab = {
@@ -999,6 +1030,18 @@ fun WeatherAppScreen(
                                 onTteInboxRouteConsumed = {
                                     openTteInboxRequestId = 0
                                     targetTteRequestIdFromNotif = null
+                                },
+                                openTrcCommandRequestId = openTrcCommandRequestId,
+                                initialTrcSubTab = targetTrcSubTabFromNotif,
+                                initialIcInstructionId = targetIcInstructionIdFromNotif,
+                                onTrcCommandRouteConsumed = {
+                                    openTrcCommandRequestId = 0
+                                    targetTrcSubTabFromNotif = 0
+                                    targetIcInstructionIdFromNotif = null
+                                },
+                                openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
+                                onPoskoLogisticsRouteConsumed = {
+                                    openPoskoLogisticsRequestId = 0
                                 },
                                 onBackClick = {
                                     viewModel.selectTab(0)

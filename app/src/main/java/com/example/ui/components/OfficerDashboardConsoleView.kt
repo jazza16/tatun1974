@@ -206,6 +206,12 @@ fun OfficerDashboardConsoleView(
     openTteInboxRequestId: Int = 0,
     initialTteRequestId: String? = null,
     onTteInboxRouteConsumed: (() -> Unit)? = null,
+    openTrcCommandRequestId: Int = 0,
+    initialTrcSubTab: Int = 0,
+    initialIcInstructionId: String? = null,
+    onTrcCommandRouteConsumed: (() -> Unit)? = null,
+    openPoskoLogisticsRequestId: Int = 0,
+    onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -443,6 +449,8 @@ fun OfficerDashboardConsoleView(
     var showDalaModule by remember { mutableStateOf(false) }
     var showVolunteerModule by remember { mutableStateOf(false) }
     var showTrcCommandModule by remember { mutableStateOf(false) }
+    var pendingTrcSubTab by remember { mutableStateOf(0) }
+    var pendingIcInstructionId by remember { mutableStateOf<String?>(null) }
     var showPoskoLogisticsModule by remember { mutableStateOf(false) }
     var showFourEyesSirenModule by remember { mutableStateOf(false) }
     var showEOfficeModule by remember { mutableStateOf(false) }
@@ -454,21 +462,61 @@ fun OfficerDashboardConsoleView(
     val tteApprovalRepo = remember(context) { com.example.data.repository.TteApprovalRepository.getInstance(context) }
     val pendingTteRequests by tteApprovalRepo.pendingForCurrentSignatory.collectAsStateWithLifecycle()
     val hostDashboardActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
-    LaunchedEffect(hasVerifiedOfficerSession, officerBadgeId, openTteInboxRequestId, initialTteRequestId) {
+    LaunchedEffect(
+        hasVerifiedOfficerSession,
+        officerBadgeId,
+        openTteInboxRequestId,
+        initialTteRequestId,
+        openTrcCommandRequestId,
+        initialTrcSubTab,
+        initialIcInstructionId,
+        openPoskoLogisticsRequestId
+    ) {
         if (hasVerifiedOfficerSession) {
             com.example.data.repository.EOfficeRepository.getInstance(context).startRealtimeListeners()
             tteApprovalRepo.startRealtimeListener()
             tteApprovalRepo.refreshForActiveOfficer()
-            val hasHostIntentExtra = hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true
-            val hostRequestId = hostDashboardActivity?.intent?.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")
+            val hasHostTteExtra = hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true
+            val hostTteRequestId = hostDashboardActivity?.intent?.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")
                 ?.takeIf { it.isNotBlank() }
-            if (openTteInboxRequestId > 0 || hasHostIntentExtra || !initialTteRequestId.isNullOrBlank()) {
+            if (openTteInboxRequestId > 0 || hasHostTteExtra || !initialTteRequestId.isNullOrBlank()) {
                 hostDashboardActivity?.intent?.removeExtra("EXTRA_OPEN_TTE_INBOX")
                 hostDashboardActivity?.intent?.removeExtra("EXTRA_OPEN_TTE_REQUEST_ID")
-                pendingAutoOpenTteRequestId = initialTteRequestId ?: hostRequestId
+                pendingAutoOpenTteRequestId = initialTteRequestId ?: hostTteRequestId
                 dismissedTtePopupSession = true
                 showTteInboxModule = true
                 onTteInboxRouteConsumed?.invoke()
+            }
+
+            val hasHostTrcExtra = hostDashboardActivity?.intent?.getBooleanExtra(
+                com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_COMMAND,
+                false
+            ) == true
+            val hostIcInstructionId = hostDashboardActivity?.intent?.getStringExtra(
+                com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_IC_INSTRUCTION_ID
+            )?.takeIf { it.isNotBlank() }
+            val hostTrcSubTab = hostDashboardActivity?.intent?.getIntExtra(
+                com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_SUB_TAB,
+                0
+            ) ?: 0
+            if (openTrcCommandRequestId > 0 || hasHostTrcExtra || !initialIcInstructionId.isNullOrBlank() || hostIcInstructionId != null) {
+                hostDashboardActivity?.intent?.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_COMMAND)
+                hostDashboardActivity?.intent?.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_TRC_SUB_TAB)
+                hostDashboardActivity?.intent?.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_IC_INSTRUCTION_ID)
+                pendingTrcSubTab = if (openTrcCommandRequestId > 0) initialTrcSubTab else hostTrcSubTab
+                pendingIcInstructionId = initialIcInstructionId ?: hostIcInstructionId
+                showTrcCommandModule = true
+                onTrcCommandRouteConsumed?.invoke()
+            }
+
+            val hasHostPoskoExtra = hostDashboardActivity?.intent?.getBooleanExtra(
+                com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_POSKO_LOGISTICS,
+                false
+            ) == true
+            if (openPoskoLogisticsRequestId > 0 || hasHostPoskoExtra) {
+                hostDashboardActivity?.intent?.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_POSKO_LOGISTICS)
+                showPoskoLogisticsModule = true
+                onPoskoLogisticsRouteConsumed?.invoke()
             }
         }
     }
@@ -1428,15 +1476,29 @@ fun OfficerDashboardConsoleView(
                         }
 
                         // =========================================================================
-                        // URUTAN PRIORITAS (2): BANNER INSIDEN KOMANDO (ICS)
-                        // Tepat di bawah info petugas jaga, sebelum metrik triage
+                        // URUTAN PRIORITAS (2): KOMANDO PUNCAK INSIDEN (ICS) & NOTIFIKASI PRIMER IC
+                        // Berkedudukan sebagai puncak di atas metrik & triase reguler
                         // =========================================================================
+                        val activePrimaryIcAlert by com.example.util.IcCommandNotificationHelper.activePrimaryAlert.collectAsStateWithLifecycle()
+                        val latestIcInstruction = commandRecord.icInstructions.firstOrNull()
+                        val hasUnackedPrimaryIc = activePrimaryIcAlert != null ||
+                            (latestIcInstruction != null &&
+                                !com.example.util.IcCommandNotificationHelper.isSeededDefaultId(latestIcInstruction.id) &&
+                                !com.example.util.IcCommandNotificationHelper.isInstructionAcknowledged(context, latestIcInstruction.id))
                         val isKondusif = commandRecord.status.equals(
                             com.example.data.repository.IncidentCommandRecord.STATUS_KONDUSIF,
                             ignoreCase = true
                         )
-                        val bannerBgColor = if (isKondusif) Color(0xFF11261B) else Color(0xFF2D1215)
-                        val bannerBorderColor = if (isKondusif) Color(0xFF00E676) else Color(0xFFFF5252)
+                        val bannerBgColor = when {
+                            hasUnackedPrimaryIc -> Color(0xFF3B0D14)
+                            isKondusif -> Color(0xFF11261B)
+                            else -> Color(0xFF2D1215)
+                        }
+                        val bannerBorderColor = when {
+                            hasUnackedPrimaryIc -> Color(0xFFFF3B30)
+                            isKondusif -> Color(0xFF00E676)
+                            else -> Color(0xFFFF5252)
+                        }
                         val bannerHeadlineText = if (isKondusif) {
                             "Status: Kondusif"
                         } else {
@@ -1446,7 +1508,10 @@ fun OfficerDashboardConsoleView(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = bannerBgColor,
-                            border = androidx.compose.foundation.BorderStroke(1.5.dp, bannerBorderColor),
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (hasUnackedPrimaryIc) 2.dp else 1.5.dp,
+                                color = bannerBorderColor
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("banner_insiden_komando_war_room")
@@ -1465,13 +1530,17 @@ fun OfficerDashboardConsoleView(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (isKondusif) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                            imageVector = if (isKondusif && !hasUnackedPrimaryIc) Icons.Default.CheckCircle else Icons.Default.Warning,
                                             contentDescription = null,
                                             tint = bannerBorderColor,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
-                                            text = "INSIDEN KOMANDO (ICS)",
+                                            text = if (hasUnackedPrimaryIc) {
+                                                "⚡ NOTIFIKASI PRIMER • KOMANDO PUNCAK IC"
+                                            } else {
+                                                "INSIDEN KOMANDO (ICS) • OTORITAS PUNCAK"
+                                            },
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = bannerBorderColor,
@@ -1530,8 +1599,94 @@ fun OfficerDashboardConsoleView(
                                     lineHeight = 15.sp
                                 )
 
+                                if (latestIcInstruction != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF140C10),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            if (hasUnackedPrimaryIc) Color(0xFFFF3B30) else Color(0xFFEA580C).copy(alpha = 0.7f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("banner_primary_ic_instruction_box")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = if (hasUnackedPrimaryIc) {
+                                                        "⚡ PERINTAH PRIMER IC SEGERA • ${latestIcInstruction.priority}"
+                                                    } else {
+                                                        "Mandat Terkini IC • ${latestIcInstruction.priority}"
+                                                    },
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (hasUnackedPrimaryIc) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
+                                                )
+                                                Text(
+                                                    text = latestIcInstruction.timestampWib,
+                                                    fontSize = 9.5.sp,
+                                                    color = Color(0xFF94A3B8)
+                                                )
+                                            }
+                                            Text(
+                                                text = "\"${latestIcInstruction.instructionText}\"",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White,
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis,
+                                                lineHeight = 16.sp
+                                            )
+                                            if (hasUnackedPrimaryIc) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Button(
+                                                        onClick = {
+                                                            com.example.util.IcCommandNotificationHelper.acknowledgePrimaryInstruction(
+                                                                context = context,
+                                                                instructionId = latestIcInstruction.id
+                                                            )
+                                                            pendingTrcSubTab = 0
+                                                            pendingIcInstructionId = latestIcInstruction.id
+                                                            showTrcCommandModule = true
+                                                        },
+                                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .heightIn(min = 40.dp)
+                                                            .testTag("btn_open_primary_ic_instruction")
+                                                    ) {
+                                                        Text(
+                                                            text = "Buka & Tindak Lanjuti IC",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color.White
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 OutlinedButton(
-                                    onClick = { showTrcCommandModule = true },
+                                    onClick = {
+                                        pendingTrcSubTab = 0
+                                        pendingIcInstructionId = latestIcInstruction?.id
+                                        showTrcCommandModule = true
+                                    },
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = Color(0xFF14181A),
@@ -1552,7 +1707,7 @@ fun OfficerDashboardConsoleView(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Kelola Insiden",
+                                        text = "Kelola Insiden & Komando IC",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFFF8FAFC)
@@ -5516,6 +5671,8 @@ fun OfficerDashboardConsoleView(
                 officerName = officerName,
                 officerNip = officerBadgeId,
                 officerRole = officerRole,
+                initialSubTab = pendingTrcSubTab,
+                highlightIcInstructionId = pendingIcInstructionId,
                 onOpenDalaModule = {
                     showTrcCommandModule = false
                     showDalaModule = true
@@ -5524,7 +5681,11 @@ fun OfficerDashboardConsoleView(
                     showTrcCommandModule = false
                     showPoskoLogisticsModule = true
                 },
-                onClose = { showTrcCommandModule = false }
+                onClose = {
+                    showTrcCommandModule = false
+                    pendingTrcSubTab = 0
+                    pendingIcInstructionId = null
+                }
             )
         }
     }

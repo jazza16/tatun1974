@@ -75,6 +75,7 @@ object SipagarBackgroundAlertEngine {
         OfficerPushNotificationHelper.ensureNotificationChannels(appCtx)
         EarthquakeNotificationHelper.initNotificationChannel(appCtx)
         WeatherNotificationHelper.initNotificationChannel(appCtx)
+        com.example.util.IcCommandNotificationHelper.initNotificationChannel(appCtx)
         OfficerPushNotificationHelper.registerAppContext(appCtx)
 
         val settings = DisasterTriageNotificationManager.getSettings(appCtx)

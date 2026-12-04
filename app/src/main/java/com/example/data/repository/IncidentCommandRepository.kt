@@ -233,7 +233,10 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                                         if (hadLegacyBupatiName) {
                                             syncToFirestoreAsync(cleanRecord)
                                         }
+                                        dispatchPrimaryNotificationIfIncoming(cleanRecord)
                                         _lastCloudSyncStatus.value = "Tersinkron real-time dari Firestore incident_commands"
+                                    } else {
+                                        dispatchPrimaryNotificationIfIncoming(parsed)
                                     }
                                 }
                             }
@@ -469,9 +472,10 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             return Result.failure(IllegalArgumentException("Isi instruksi Incident Commander tidak boleh kosong."))
         }
         val current = _incidentCommand.value
-        val nowWib = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale("id", "ID")).format(Date())
+        val nowMs = System.currentTimeMillis()
+        val nowWib = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale("id", "ID")).format(Date(nowMs))
         val newEntry = IcInstructionEntry(
-            id = "IC-INS-${System.currentTimeMillis().toString().takeLast(6)}",
+            id = "IC-INS-$nowMs",
             timestampWib = nowWib,
             icName = current.icName,
             icTitleAgency = current.icTitleAgency,
@@ -487,12 +491,59 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             updatedByName = officerName.trim().ifBlank { "Petugas Pusdalops" },
             updatedByNip = officerNip.trim(),
             updatedByRole = officerRole.trim().ifBlank { "Operator Pusdalops-PB" },
-            updatedAt = System.currentTimeMillis()
+            updatedAt = nowMs
         )
         _incidentCommand.value = updatedRecord
         persistLocalCommand(updatedRecord)
+        try {
+            com.example.util.IcCommandNotificationHelper.postPrimaryIcCommandNotification(
+                context = appContext,
+                commandRecord = updatedRecord,
+                entry = newEntry,
+                forceAlert = true
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Notifikasi primer IC gagal diposting saat siaran: ${t.message}")
+        }
         syncToFirestoreAsync(updatedRecord)
         return Result.success(newEntry)
+    }
+
+    private fun dispatchPrimaryNotificationIfIncoming(record: IncidentCommandRecord) {
+        try {
+            val isOfficerDevice = com.example.data.sync.OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(appContext) ||
+                OfficerAuthManager(appContext).isOfficerLoggedIn() ||
+                com.example.util.DisasterTriageNotificationManager.resolveEffectiveRolePortion(appContext) ==
+                com.example.util.NotificationRolePortion.OFFICER_OPERATIONAL
+            if (!isOfficerDevice) return
+
+            val allNonSeedIds = record.icInstructions
+                .map { it.id }
+                .filter { !com.example.util.IcCommandNotificationHelper.isSeededDefaultId(it) }
+
+            if (!com.example.util.IcCommandNotificationHelper.isBaselineInitialized(appContext)) {
+                val olderIds = record.icInstructions
+                    .filter { !com.example.util.IcCommandNotificationHelper.isFreshInstruction(it) }
+                    .map { it.id }
+                com.example.util.IcCommandNotificationHelper.markBaselineInitialized(appContext, olderIds)
+            }
+
+            val unseenEntry = record.icInstructions.firstOrNull { entry ->
+                !com.example.util.IcCommandNotificationHelper.isSeededDefaultId(entry.id) &&
+                    !com.example.util.IcCommandNotificationHelper.hasNotifiedInstruction(appContext, entry.id) &&
+                    (allNonSeedIds.size == 1 || com.example.util.IcCommandNotificationHelper.isFreshInstruction(entry) || entry == record.icInstructions.firstOrNull())
+            }
+            if (unseenEntry != null) {
+                com.example.util.IcCommandNotificationHelper.postPrimaryIcCommandNotification(
+                    context = appContext,
+                    commandRecord = record,
+                    entry = unseenEntry,
+                    forceAlert = false
+                )
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Evaluasi notifikasi primer IC listener dilewati: ${t.message}")
+        }
     }
 
     /**
