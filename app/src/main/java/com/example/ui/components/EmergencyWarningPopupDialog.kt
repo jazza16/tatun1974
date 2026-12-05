@@ -467,6 +467,8 @@ fun EmergencyWarningPopupDialog(
                             .formatEarthquakeDateAndDuration(eq, nowMillis)
                         val cleanTimeWib = EmergencyWarningPopupPolicy.normalizeTimeWib(eq.timeWib)
                         val cleanRegion = formatEarthquakeRegion(eq.region)
+                        val coordsLabel = BengkuluEarthquakeScope.formatCoordinatesLsBt(eq.latitude, eq.longitude)
+                        val coordsText = if (coordsLabel != "-") "Lok: $coordsLabel, " else ""
                         WarningCardItem(
                             icon = Icons.Default.Vibration,
                             iconTint = Color(0xFFDC2626),
@@ -474,7 +476,7 @@ fun EmergencyWarningPopupDialog(
                             headline = "M ${eq.magnitude} • Kedalaman ${eq.depth}",
                             eventDateText = eqDateLabel,
                             durationText = eqDurationLabel,
-                            detail = "$cleanRegion (${eq.date} • $cleanTimeWib). ${eq.potentialTsunami}",
+                            detail = "${coordsText}$cleanRegion (${eq.date} • $cleanTimeWib) ::BMKG.\n${eq.potentialTsunami}.\n\n${BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER}",
                             badgeText = if (eq.isNearMukomuko) "DEKAT MUKOMUKO" else "LOKAL BENGKULU",
                             isDark = isDark
                         )

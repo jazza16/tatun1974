@@ -132,7 +132,8 @@ data class DisasterTriageSignal(
     val targetTabOverride: Int? = null,
     val eventDateTimeLabel: String? = null,
     val eventUniqueKey: String? = null,
-    val timeoutAfterMillis: Long? = null
+    val timeoutAfterMillis: Long? = null,
+    val footerDisclaimer: String? = null
 ) {
     val resolvedTargetTab: Int
         get() = targetTabOverride ?: source.targetTabIndex
@@ -800,6 +801,12 @@ object DisasterTriageNotificationManager {
             ""
         }
 
+        val coordsLabel = com.example.model.BengkuluEarthquakeScope.formatCoordinatesLsBt(
+            earthquake.latitude,
+            earthquake.longitude
+        )
+        val coordsPart = if (coordsLabel != "-") " • Lok: $coordsLabel" else ""
+
         val eventIdentity = com.example.model.BengkuluEarthquakeScope.buildEarthquakeEventIdentity(earthquake)
         val displayTimeoutMs = com.example.model.BengkuluEarthquakeScope.computeNotificationDisplayTimeoutMs(earthquake, nowMillis)
 
@@ -808,13 +815,14 @@ object DisasterTriageNotificationManager {
             level = level,
             districtOrLocation = earthquake.region,
             headline = headline,
-            metricSummary = "Tanggal: $eventDateTimeText • M ${earthquake.magnitude} • Kedalaman ${earthquake.depth} • Jarak ~${earthquake.distanceKmToMukomuko} km$feltSuffix",
+            metricSummary = "Tanggal: $eventDateTimeText$coordsPart • M ${earthquake.magnitude} • Kedalaman ${earthquake.depth} • Jarak ~${earthquake.distanceKmToMukomuko} km$feltSuffix ::BMKG",
             safetyAdvice = advice,
             signatureKey = "${eventIdentity}_${level.code}",
             targetTabOverride = targetTab,
             eventDateTimeLabel = "$eventDateTimeText (Durasi Aktif 1–2 Jam)",
             eventUniqueKey = eventIdentity,
-            timeoutAfterMillis = displayTimeoutMs
+            timeoutAfterMillis = displayTimeoutMs,
+            footerDisclaimer = com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER
         )
     }
 
@@ -1328,6 +1336,9 @@ object DisasterTriageNotificationManager {
             }
             if (signal.level.priorityScore >= DisasterTriageLevel.ORANYE_SIAGA.priorityScore) {
                 append("\n\nCall Center Darurat BPBD Mukomuko (Bebas Pulsa): 117")
+            }
+            if (!signal.footerDisclaimer.isNullOrBlank()) {
+                append("\n\n${signal.footerDisclaimer}")
             }
         }
 

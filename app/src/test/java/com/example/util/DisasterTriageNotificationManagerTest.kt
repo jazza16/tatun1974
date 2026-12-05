@@ -754,6 +754,14 @@ class DisasterTriageNotificationManagerTest {
             signal.metricSummary.contains(freshEq.date)
         )
         assertTrue(
+            "Ringkasan metrik gempa harus mencantumkan koordinat Lok LS - BT",
+            signal.metricSummary.contains("Lok: 2.85 LS - 101.02 BT")
+        )
+        assertEquals(
+            com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER,
+            signal.footerDisclaimer
+        )
+        assertTrue(
             "Label tanggal & waktu event harus tersedia",
             signal.eventDateTimeLabel?.contains(freshEq.date) == true
         )
@@ -776,6 +784,10 @@ class DisasterTriageNotificationManagerTest {
         val bigText = postedNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
         assertTrue("BigText notifikasi gempa wajib mencantumkan tanggal kejadian", bigText.contains(freshEq.date))
         assertTrue(
+            "BigText notifikasi gempa wajib menyertakan Disclaimer resmi BMKG",
+            bigText.contains(com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER)
+        )
+        assertTrue(
             "Android notification timeoutAfter harus diset 1–2 jam",
             postedNotif.timeoutAfter in com.example.model.BengkuluEarthquakeScope.MIN_EARTHQUAKE_DISPLAY_TIMEOUT_MS..
                 com.example.model.BengkuluEarthquakeScope.MAX_EARTHQUAKE_NOTIFICATION_WINDOW_MS
@@ -791,8 +803,18 @@ class DisasterTriageNotificationManagerTest {
             DisasterTriageNotificationManager.evaluateAndNotify(context, signal, nowMillis = now + 75L * 60_000L)
         )
 
-        // Helper langsung juga tidak boleh mengulang event yang sama
+        // Helper langsung juga tidak boleh mengulang event yang sama dan harus memuat Disclaimer BMKG
         assertTrue(EarthquakeNotificationHelper.postEarthquakeNotification(context, freshEq, nowMillis = now))
+        val directNotif = Shadows.shadowOf(notificationManager).getNotification(
+            com.example.model.BengkuluEarthquakeScope.buildEarthquakeEventIdentity(freshEq).hashCode()
+        )
+        assertNotNull(directNotif)
+        val directBigText = directNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        assertTrue("BigText notifikasi langsung wajib mencantumkan Lok LS - BT", directBigText.contains("Lok: 2.85 LS - 101.02 BT"))
+        assertTrue(
+            "BigText notifikasi langsung wajib menyertakan Disclaimer resmi BMKG",
+            directBigText.contains(com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER)
+        )
         org.junit.Assert.assertFalse(
             EarthquakeNotificationHelper.postEarthquakeNotification(context, freshEq, nowMillis = now + 30L * 60_000L)
         )

@@ -431,4 +431,21 @@ object BengkuluEarthquakeScope {
             "eq_${earthquake.date.trim()}_${earthquake.timeWib.trim()}_$normalizedCoords"
         }
     }
+
+    const val BMKG_OFFICIAL_DISCLAIMER =
+        "Disclaimer: Informasi ini mengutamakan kecepatan, sehingga hasil pengolahan data belum stabil dan bisa berubah seiring kelengkapan data"
+
+    fun formatCoordinatesLsBt(latitude: Double, longitude: Double): String {
+        if (latitude == 0.0 && longitude == 0.0) return "-"
+        val latDir = if (latitude >= 0.0) "LU" else "LS"
+        val lonDir = if (longitude >= 0.0) "BT" else "BB"
+        return String.format(
+            Locale.US,
+            "%.2f %s - %.2f %s",
+            kotlin.math.abs(latitude),
+            latDir,
+            kotlin.math.abs(longitude),
+            lonDir
+        )
+    }
 }

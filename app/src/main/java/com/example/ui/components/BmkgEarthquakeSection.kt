@@ -851,7 +851,7 @@ private fun WrsParameterMatrixCard(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "Koordinat: ${String.format(Locale.US, "%.2f", earthquake.latitude)} LS, ${String.format(Locale.US, "%.2f", earthquake.longitude)} BT",
+                    text = "Lok: ${com.example.model.BengkuluEarthquakeScope.formatCoordinatesLsBt(earthquake.latitude, earthquake.longitude)} ::BMKG",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                 )
@@ -920,7 +920,7 @@ private fun WrsParameterMatrixCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Diseminasi Otomatis WRS BMKG: Pada beberapa menit pertama, parameter dapat diperbarui setelah dianalisis ulang seismolog.",
+                        text = com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER,
                         fontSize = 11.sp,
                         color = Color(0xFF475569),
                         lineHeight = 14.sp

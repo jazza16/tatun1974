@@ -134,17 +134,25 @@ object EarthquakeNotificationHelper {
 
         val title = "$urgencyEmoji Gempa M ${earthquake.magnitude} - BMKG"
         val subtitle = "$dateTimeLabel • ${earthquake.region} (Kedalaman ${earthquake.depth})"
+        val coordsLabel = com.example.model.BengkuluEarthquakeScope.formatCoordinatesLsBt(
+            earthquake.latitude,
+            earthquake.longitude
+        )
         val detailedContent = buildString {
-            append("Tanggal & Waktu Kejadian: ${earthquake.date} • ${earthquake.timeWib}\n")
-            append("Pusat: ${earthquake.region}\n")
-            append("Kedalaman: ${earthquake.depth} • Magnitudo: M ${earthquake.magnitude}\n")
-            append("Status: ${earthquake.potentialTsunami}\n")
+            append("Info Gempa Mag:${earthquake.magnitude}, $dateTimeLabel ::BMKG\n")
+            if (coordsLabel != "-") {
+                append("Lok: $coordsLabel, ${earthquake.region}\n")
+            } else {
+                append("Pusat: ${earthquake.region}\n")
+            }
+            append("Kedalaman: ${earthquake.depth} • Status: ${earthquake.potentialTsunami}\n")
             if (earthquake.distanceKmToMukomuko < 900) {
                 append("Jarak dari Mukomuko: ~${earthquake.distanceKmToMukomuko} km")
             }
             if (earthquake.feltDescription != "-") {
                 append("\nDirasakan: ${earthquake.feltDescription}")
             }
+            append("\n\n${com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER}")
         }
 
         val notificationColor = when (earthquake.urgencyLevel) {
@@ -238,16 +246,25 @@ object EarthquakeNotificationHelper {
 
         val title = "🚨 PERINGATAN DINI POTENSI TSUNAMI - BPBD MUKOMUKO"
         val subtitle = "${earthquake.date} • ${earthquake.timeWib} • Gempa M ${earthquake.magnitude} • Evakuasi Mandiri!"
+        val coordsLabel = com.example.model.BengkuluEarthquakeScope.formatCoordinatesLsBt(
+            earthquake.latitude,
+            earthquake.longitude
+        )
         val detailedContent = buildString {
-            append("PERINGATAN DINI TSUNAMI RESMI PUSDALOPS BPBD MUKOMUKO\n")
+            append("PERINGATAN DINI TSUNAMI RESMI PUSDALOPS BPBD MUKOMUKO ::BMKG\n")
             append("Tanggal & Waktu Kejadian: ${earthquake.date} • ${earthquake.timeWib}\n")
-            append("Kekuatan Gempa: M ${earthquake.magnitude} | Pusat: ${earthquake.region}\n")
-            append("Kedalaman: ${earthquake.depth}\n\n")
+            append("Kekuatan Gempa: M ${earthquake.magnitude} | Kedalaman: ${earthquake.depth}\n")
+            if (coordsLabel != "-") {
+                append("Lok: $coordsLabel | Pusat: ${earthquake.region}\n\n")
+            } else {
+                append("Pusat: ${earthquake.region}\n\n")
+            }
             append("SOP EVAKUASI MANDIRI PESISIR MUKOMUKO (RUMUS 20-20-20):\n")
             append("1. Jangan tunggu sirene atau air surut!\n")
             append("2. Lari mandiri menuju tempat berketinggian minimal 20 meter dpl atau minimal 2 km dari bibir pantai Samudera Hindia!\n")
             append("3. Jauhi muara sungai dan jembatan.\n")
-            append("4. Hubungi Call Center Darurat Bebas Pulsa: 117")
+            append("4. Hubungi Call Center Darurat Bebas Pulsa: 117\n\n")
+            append(com.example.model.BengkuluEarthquakeScope.BMKG_OFFICIAL_DISCLAIMER)
         }
 
         val displayTimeoutMs = if (allowOutsideBengkuluForManualTest) {
