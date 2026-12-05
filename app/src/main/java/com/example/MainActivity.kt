@@ -1141,6 +1141,21 @@ fun WeatherAppScreen(
                                         )
                                     }
 
+                                    // Monitor Anomali Perubahan Cuaca, Hujan Kumulatif Multi-Hari, API Kejenuhan Tanah, HTH & Aksi Lintas OPD
+                                    item {
+                                        com.example.ui.components.HydrometeorologyAnomalyMonitorCard(
+                                            currentDistrict = currentDistrict,
+                                            snapshot = uiState.hydroAnomalySnapshot,
+                                            isLoading = uiState.isLoadingHydroAnomaly,
+                                            onRefreshTelemetry = { viewModel.refreshBmkgCapAndHydroAnomaly(context, forceRefresh = true) },
+                                            onOpenKrbRpbTab = { viewModel.selectTab(2) },
+                                            onOpenOfficerWorkspace = {
+                                                openRuangKerjaRequestId += 1
+                                                viewModel.selectTab(1)
+                                            }
+                                        )
+                                    }
+
                                     // Tabel Prakiraan Cuaca 15 Kecamatan Bergaya BMKG + Unduh PDF
                                     item {
                                         com.example.ui.components.BmkgStyleForecastTable(
@@ -1212,6 +1227,32 @@ fun WeatherAppScreen(
                                         onToggleNotification = { viewModel.toggleEarthquakeNotifications(it) },
                                         onTestNotification = { viewModel.triggerTestEarthquakeNotification(it) },
                                         onRefreshEarthquake = { viewModel.refreshEarthquakeData(context) },
+                                        capSyncResult = uiState.bmkgCapSyncResult,
+                                        isLoadingCap = uiState.isLoadingBmkgCap,
+                                        hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
+                                        isLoadingHydroAnomaly = uiState.isLoadingHydroAnomaly,
+                                        tmaObservations = uiState.tmaObservations,
+                                        onRefreshCapAndAnomaly = { viewModel.refreshBmkgCapAndHydroAnomaly(context, forceRefresh = true) },
+                                        onRecordTmaObservation = { stId, lvlCm, gate, trend, upWeather, obsName, obsUnit, notes ->
+                                            viewModel.recordRealTmaObservation(
+                                                context = context,
+                                                stationId = stId,
+                                                waterLevelCm = lvlCm,
+                                                gateStatus = gate,
+                                                waterTrend = trend,
+                                                upstreamWeather = upWeather,
+                                                observerName = obsName,
+                                                observerUnitOrRole = obsUnit,
+                                                notes = notes
+                                            )
+                                        },
+                                        onDeleteTmaObservation = { recId ->
+                                            viewModel.deleteRealTmaObservation(context, recId)
+                                        },
+                                        onOpenOfficerWorkspace = {
+                                            openRuangKerjaRequestId += 1
+                                            viewModel.selectTab(1)
+                                        },
                                         onCall117 = { EmergencyDialer.dial(context, "117") },
                                         onOpenCallCenterInfo = { isCallCenter117SheetOpen = true },
                                         onOpenEvacuationGuide = { viewModel.selectTab(7) }

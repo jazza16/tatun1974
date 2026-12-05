@@ -545,7 +545,10 @@ object DisasterTriageNotificationManager {
         }
     }
 
-    fun evaluateWeatherTelemetry(report: WeatherFullReport): DisasterTriageSignal {
+    fun evaluateWeatherTelemetry(
+        report: WeatherFullReport,
+        anomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null
+    ): DisasterTriageSignal {
         val districtName = report.district.name
         val current = report.current
         val wind = current.windSpeed
@@ -554,6 +557,13 @@ object DisasterTriageNotificationManager {
         val conditionText = current.weatherInfo.conditionText
         val uv = report.daily.firstOrNull()?.uvIndexMax ?: 0.0
 
+        val syncedAnomaly = anomalySnapshot?.takeIf { it.isRealTelemetrySynced }
+        val soilLevel = syncedAnomaly?.soilSaturationLevel
+        val rain3d = syncedAnomaly?.rain3DaysCumulativeMm ?: 0.0
+        val rain7d = syncedAnomaly?.rain7DaysCumulativeMm ?: 0.0
+        val apiMm = syncedAnomaly?.apiSaturationIndexMm ?: 0.0
+        val hthDays = syncedAnomaly?.consecutiveDryDaysHth ?: 0
+
         val (level, headline, metric, advice) = when {
             wind >= 60.0 || precip >= 30.0 || code in setOf(96, 99) || (code >= 95 && wind >= 45.0) -> Quad(
                 DisasterTriageLevel.MERAH_AWAS,
@@ -561,17 +571,47 @@ object DisasterTriageNotificationManager {
                 "Angin ${wind.toInt()} km/jam • Hujan ${String.format(Locale.US, "%.1f", precip)} mm • $conditionText • ${current.temperature.toInt()}°C",
                 "Segera berlindung di dalam bangunan kokoh, jauhi pohon rindang, tiang listrik, dan papan reklame."
             )
+            soilLevel == com.example.data.api.SoilSaturationRiskLevel.AWAS_KRITIS -> Quad(
+                DisasterTriageLevel.MERAH_AWAS,
+                "Awas Kejenuhan Tanah Kritis & Hujan Kumulatif Tinggi",
+                "Hujan 3 Hari ${String.format(Locale.US, "%.1f", rain3d)} mm • 7 Hari ${String.format(Locale.US, "%.1f", rain7d)} mm • Indeks API ${String.format(Locale.US, "%.1f", apiMm)} mm",
+                "Waspadai banjir bandang & tanah longsor tebing meskipun hujan sesaat mereda; pantau TMA DAS."
+            )
             wind >= 40.0 || precip >= 15.0 || code in setOf(65, 82, 95) || uv >= 11.0 -> Quad(
                 DisasterTriageLevel.ORANYE_SIAGA,
                 "Siaga Hujan Lebat / Angin Kencang",
                 "Angin ${wind.toInt()} km/jam • Hujan ${String.format(Locale.US, "%.1f", precip)} mm • $conditionText",
                 "Waspadai genangan air, pohon tumbang, dan kurangi aktivitas luar ruangan serta pelayaran."
             )
+            soilLevel == com.example.data.api.SoilSaturationRiskLevel.SIAGA_JENUH -> Quad(
+                DisasterTriageLevel.ORANYE_SIAGA,
+                "Siaga Tanah Jenuh Air (Akumulasi Hujan Multi-Hari)",
+                "Hujan 3 Hari ${String.format(Locale.US, "%.1f", rain3d)} mm • 7 Hari ${String.format(Locale.US, "%.1f", rain7d)} mm • Indeks API ${String.format(Locale.US, "%.1f", apiMm)} mm",
+                "Tanah mulai jenuh air; pantau kenaikan Tinggi Muka Air (TMA) sungai dan lereng rawan longsor."
+            )
+            hthDays >= 21 -> Quad(
+                DisasterTriageLevel.ORANYE_SIAGA,
+                "Siaga Anomali Kering (HTH $hthDays Hari Berturut-turut)",
+                "Hari Tanpa Hujan: $hthDays Hari • ${syncedAnomaly?.bmkgRainfallNature?.label ?: "Bawah Normal"}",
+                "Larangan keras pembakaran lahan (Zero Burning) dan aktifkan gilir giring irigasi pertanian."
+            )
             wind >= 28.0 || precip >= 7.0 || code in setOf(63, 81) || uv >= 8.0 -> Quad(
                 DisasterTriageLevel.KUNING_WASPADA,
                 "Waspada Perubahan Cuaca Signifikan",
                 "Angin ${wind.toInt()} km/jam • $conditionText • UV ${String.format(Locale.US, "%.1f", uv)}",
                 "Siapkan perlengkapan pelindung hujan/panas dan pantau perkembangan cuaca kecamatan."
+            )
+            soilLevel == com.example.data.api.SoilSaturationRiskLevel.WASPADA_LEMBAB -> Quad(
+                DisasterTriageLevel.KUNING_WASPADA,
+                "Waspada Akumulasi Hujan & Kelembaban Tanah",
+                "Hujan 3 Hari ${String.format(Locale.US, "%.1f", rain3d)} mm • Indeks API ${String.format(Locale.US, "%.1f", apiMm)} mm • $conditionText",
+                "Periksa kelancaran saluran drainase permukiman dan pantau prakiraan hujan lanjutan."
+            )
+            hthDays in 11..20 -> Quad(
+                DisasterTriageLevel.KUNING_WASPADA,
+                "Waspada Hari Tanpa Hujan ($hthDays Hari Berturut-turut)",
+                "HTH $hthDays Hari • Kategori BMKG Menengah • $conditionText",
+                "Waspadai potensi kekeringan lahan pertanian dan kerawanan titik panas Karhutla."
             )
             else -> return safeSignal(
                 source = TriageFeatureSource.CUACA_EKSTREM,
@@ -588,7 +628,7 @@ object DisasterTriageNotificationManager {
             headline = headline,
             metricSummary = metric,
             safetyAdvice = advice,
-            signatureKey = "weather_${report.district.id}_${level.code}_$code",
+            signatureKey = "weather_${report.district.id}_${level.code}_${code}_${soilLevel?.code ?: "N"}_$hthDays",
             eventDateTimeLabel = eventWindowLabel,
             timeoutAfterMillis = DEFAULT_ALERT_DISPLAY_TIMEOUT_MS
         )

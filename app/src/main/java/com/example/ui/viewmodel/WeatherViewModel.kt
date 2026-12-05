@@ -47,8 +47,13 @@ data class WeatherUiState(
     val isLoadingHistorical: Boolean = false,
     // Community Reports
     val isReportDialogOpen: Boolean = false,
-    // Early Warnings
+    // Early Warnings (100% Real-Data-Driven: BMKG CAP XML + Real TMA + Real Cumulative Rain/Anomaly + Live Telemetry)
     val earlyWarnings: List<DetailedEarlyWarning> = emptyList(),
+    val bmkgCapSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
+    val isLoadingBmkgCap: Boolean = false,
+    val hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
+    val isLoadingHydroAnomaly: Boolean = false,
+    val tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
     // Unified Color-Triage Disaster Readiness Notifications
     val triageNotificationSettings: com.example.util.TriageNotificationSettings = com.example.util.TriageNotificationSettings(),
     val activeTriageSignals: List<com.example.util.DisasterTriageSignal> = emptyList(),
@@ -242,8 +247,27 @@ class WeatherViewModel(
         val isFirstAttach = (appContext == null)
         appContext = ctx
         val savedSettings = com.example.util.DisasterTriageNotificationManager.getSettings(ctx)
-        _uiState.value = _uiState.value.copy(triageNotificationSettings = savedSettings)
+        com.example.data.repository.TmaMonitoringRepository.ensureInitialized(ctx)
+        val cachedCap = com.example.data.api.BmkgNowcastingCapService.getCachedResult(ctx)
+        val cachedAnomaly = com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(
+            ctx,
+            _uiState.value.selectedDistrict
+        )
+        val initialTma = com.example.data.repository.TmaMonitoringRepository.getObservations(ctx)
+        _uiState.value = _uiState.value.copy(
+            triageNotificationSettings = savedSettings,
+            bmkgCapSyncResult = cachedCap,
+            hydroAnomalySnapshot = cachedAnomaly,
+            tmaObservations = initialTma
+        )
         if (isFirstAttach) {
+            viewModelScope.launch {
+                com.example.data.repository.TmaMonitoringRepository.observationsFlow.collect { records ->
+                    _uiState.value = _uiState.value.copy(tmaObservations = records)
+                    loadEarlyWarnings(_uiState.value.selectedDistrict, ctx)
+                }
+            }
+            refreshBmkgCapAndHydroAnomaly(ctx, forceRefresh = false)
             evaluateAllModuleTriageAndNotify(ctx)
         }
     }
@@ -289,7 +313,12 @@ class WeatherViewModel(
                 )
             )
             state.report?.let { report ->
-                add(com.example.util.DisasterTriageNotificationManager.evaluateWeatherTelemetry(report))
+                add(
+                    com.example.util.DisasterTriageNotificationManager.evaluateWeatherTelemetry(
+                        report = report,
+                        anomalySnapshot = state.hydroAnomalySnapshot
+                    )
+                )
                 add(com.example.util.DisasterTriageNotificationManager.evaluateMarineWave(report.marine, district.name))
                 add(com.example.util.DisasterTriageNotificationManager.evaluateAirQuality(report.airQuality, district.name))
             }
@@ -345,6 +374,10 @@ class WeatherViewModel(
         )
         appContext?.let { ctx ->
             com.example.util.DisasterTriageNotificationManager.saveSelectedDistrictForBackground(ctx, district.id)
+            _uiState.value = _uiState.value.copy(
+                hydroAnomalySnapshot = com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(ctx, district)
+            )
+            refreshBmkgCapAndHydroAnomaly(ctx, forceRefresh = false, districtOverride = district)
         }
         loadWeatherForDistrict(district)
         loadHistoricalWeather(district, _uiState.value.selectedHistoricalDate)
@@ -553,7 +586,7 @@ class WeatherViewModel(
                     isLoading = false,
                     errorMessage = null
                 )
-                evaluateAllModuleTriageAndNotify()
+                loadEarlyWarnings(district)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
@@ -582,9 +615,104 @@ class WeatherViewModel(
     }
 
     fun loadEarlyWarnings(district: District, context: Context? = null) {
-        val warnings = repository.getDetailedEarlyWarnings(district)
+        val resolvedCtx = context?.applicationContext ?: appContext
+        val state = _uiState.value
+        val warnings = repository.getDetailedEarlyWarnings(
+            currentDistrict = district,
+            context = resolvedCtx,
+            liveReport = state.report,
+            capSyncResult = state.bmkgCapSyncResult,
+            anomalySnapshot = state.hydroAnomalySnapshot
+        )
         _uiState.value = _uiState.value.copy(earlyWarnings = warnings)
-        evaluateAllModuleTriageAndNotify(context)
+        evaluateAllModuleTriageAndNotify(resolvedCtx)
+    }
+
+    /**
+     * Menyinkronkan umpan resmi Nowcasting CAP XML BMKG, deret 30 hari Hujan Kumulatif / Anomali Iklim,
+     * serta catatan nyata TMA sungai/bendung.
+     */
+    fun refreshBmkgCapAndHydroAnomaly(
+        context: Context? = null,
+        forceRefresh: Boolean = true,
+        districtOverride: District? = null
+    ) {
+        val ctx = context?.applicationContext ?: appContext ?: return
+        val targetDistrict = districtOverride ?: _uiState.value.selectedDistrict
+        _uiState.value = _uiState.value.copy(
+            isLoadingBmkgCap = true,
+            isLoadingHydroAnomaly = true
+        )
+        viewModelScope.launch {
+            try {
+                val capRes = com.example.data.api.BmkgNowcastingCapService.fetchLiveBmkgNowcastingCap(
+                    context = ctx,
+                    forceRefresh = forceRefresh
+                )
+                _uiState.value = _uiState.value.copy(
+                    bmkgCapSyncResult = capRes,
+                    isLoadingBmkgCap = false
+                )
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(isLoadingBmkgCap = false)
+            }
+
+            try {
+                val anomalySnap = com.example.data.api.HydrometeorologyAnomalyService.fetchLiveAnomalySnapshot(
+                    context = ctx,
+                    district = targetDistrict,
+                    forceRefresh = forceRefresh
+                )
+                _uiState.value = _uiState.value.copy(
+                    hydroAnomalySnapshot = anomalySnap,
+                    isLoadingHydroAnomaly = false
+                )
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(isLoadingHydroAnomaly = false)
+            }
+
+            try {
+                com.example.data.repository.TmaMonitoringRepository.syncRealTmaObservationsOnline(ctx)
+            } catch (_: Exception) {
+            }
+
+            loadEarlyWarnings(targetDistrict, ctx)
+        }
+    }
+
+    /**
+     * Mencatat pembacaan nyata Tinggi Muka Air (TMA / Peilschaal) oleh Juru Bendung / Petugas Posko / TRC.
+     */
+    fun recordRealTmaObservation(
+        context: Context,
+        stationId: String,
+        waterLevelCm: Double,
+        gateStatus: String,
+        waterTrend: String,
+        upstreamWeather: String,
+        observerName: String,
+        observerUnitOrRole: String,
+        notes: String
+    ) {
+        val ctx = context.applicationContext
+        com.example.data.repository.TmaMonitoringRepository.recordRealTmaObservation(
+            context = ctx,
+            stationId = stationId,
+            waterLevelCm = waterLevelCm,
+            gateStatus = gateStatus,
+            waterTrend = waterTrend,
+            upstreamWeather = upstreamWeather,
+            observerName = observerName,
+            observerUnitOrRole = observerUnitOrRole,
+            notes = notes
+        )
+        loadEarlyWarnings(_uiState.value.selectedDistrict, ctx)
+    }
+
+    fun deleteRealTmaObservation(context: Context, recordId: String) {
+        val ctx = context.applicationContext
+        com.example.data.repository.TmaMonitoringRepository.deleteTmaObservation(ctx, recordId)
+        loadEarlyWarnings(_uiState.value.selectedDistrict, ctx)
     }
 
     fun submitCommunityReport(

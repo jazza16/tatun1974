@@ -84,6 +84,15 @@ fun EarlyWarningSection(
     onToggleNotification: (Boolean) -> Unit = {},
     onTestNotification: (android.content.Context) -> Unit = {},
     onRefreshEarthquake: () -> Unit = {},
+    capSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
+    isLoadingCap: Boolean = false,
+    hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
+    isLoadingHydroAnomaly: Boolean = false,
+    tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
+    onRefreshCapAndAnomaly: () -> Unit = {},
+    onRecordTmaObservation: (String, Double, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    onDeleteTmaObservation: (String) -> Unit = {},
+    onOpenOfficerWorkspace: () -> Unit = {},
     onCall117: () -> Unit,
     onOpenCallCenterInfo: () -> Unit,
     onOpenEvacuationGuide: () -> Unit = {},
@@ -154,21 +163,88 @@ fun EarlyWarningSection(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Peringatan Dini Cuaca & Bencana",
+                        text = "Peringatan Dini Cuaca, Anomali & TMA Sungai",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF991B1B)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Prakiraan BMKG & Pusdalops BPBD Kabupaten Mukomuko",
+                        text = "Umpan Resmi CAP BMKG, Telemetri 30 Hari & Catatan Nyata TMA (Tanpa Dummy)",
                         fontSize = 11.sp,
-                        color = Color(0xFF7F1D1D)
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
                 }
             }
         }
 
-        // List of Warnings
+        // Integrasi Umpan Resmi Nowcasting BMKG (CAP XML) & Catatan Nyata TMA Bendung Manjunto / DAS Selagan
+        BmkgNowcastingCapAndTmaSection(
+            currentDistrict = currentDistrict,
+            capSyncResult = capSyncResult,
+            isLoadingCap = isLoadingCap,
+            tmaObservations = tmaObservations,
+            onRefreshCapAndTma = onRefreshCapAndAnomaly,
+            onRecordTmaObservation = onRecordTmaObservation,
+            onDeleteTmaObservation = onDeleteTmaObservation
+        )
+
+        // Monitor Anomali Perubahan Cuaca, Hujan Kumulatif Multi-Hari, API Kejenuhan Tanah, HTH & Aksi Lintas OPD
+        HydrometeorologyAnomalyMonitorCard(
+            currentDistrict = currentDistrict,
+            snapshot = hydroAnomalySnapshot,
+            isLoading = isLoadingHydroAnomaly,
+            onRefreshTelemetry = onRefreshCapAndAnomaly,
+            onOpenKrbRpbTab = { onNavigateToTab(2) },
+            onOpenOfficerWorkspace = onOpenOfficerWorkspace
+        )
+
+        if (warnings.isEmpty()) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("no_active_real_warnings_card"),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF16A34A).copy(alpha = 0.45f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color(0xFF16A34A).copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = "Status Kondusif",
+                            tint = Color(0xFF16A34A),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "TIDAK ADA PERINGATAN DINI AKTIF SAAT INI (DATA NYATA KONDUSIF)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF16A34A)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Seluruh kartu peringatan dini di bawah ini hanya muncul apabila terdapat rilis aktif Nowcasting CAP BMKG Provinsi Bengkulu, catatan TMA nyata berstatus Waspada/Siaga/Awas, anomali hujan kumulatif/kejenuhan tanah tinggi, atau cuaca ekstrem waktu nyata.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // List of Real Active Warnings
         warnings.forEach { warning ->
             val severityColor = when (warning.severity) {
                 "AWAS" -> Color(0xFFDC2626)

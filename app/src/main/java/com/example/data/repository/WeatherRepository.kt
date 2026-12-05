@@ -1251,63 +1251,120 @@ class WeatherRepository(
         return "$tempDesc • $rainDesc"
     }
 
-    // Detailed Early Warnings List
+    /**
+     * Menghasilkan daftar Peringatan Dini Rinci (`DetailedEarlyWarning`) 100% dari sumber data NYATA
+     * (TANPA DATA DUMMY):
+     * 1. Rilis resmi Nowcasting BMKG berbasis Common Alerting Protocol (CAP XML) Provinsi Bengkulu/Mukomuko.
+     * 2. Catatan nyata Tinggi Muka Air (TMA / Peilschaal / AWLR) Bendung Manjunto, DAS Selagan, Air Dikit, & Air Bantal
+     *    apabila terdapat input pengamatan nyata dalam 24 jam terakhir yang berstatus WASPADA / SIAGA / AWAS.
+     * 3. Deteksi nyata Akumulasi Curah Hujan Multi-Hari (3–7–30 hari) & Indeks Kejenuhan Tanah (API) serta
+     *    Hari Tanpa Hujan (HTH) dari telemetri observasi nyata.
+     * 4. Telemetri cuaca & gelombang maritim waktu nyata (`liveReport`) apabila melampaui ambang peringatan.
+     *
+     * Apabila seluruh indikator nyata dalam kondisi aman/normal, fungsi ini secara jujur mengembalikan
+     * `emptyList()` agar tidak menimbulkan salah pemahaman akibat peringatan statis/dummy.
+     */
     fun getDetailedEarlyWarnings(
         currentDistrict: District,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        context: android.content.Context? = null,
+        liveReport: WeatherFullReport? = null,
+        capSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
+        anomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null
     ): List<DetailedEarlyWarning> {
-        val dateStr = com.example.ui.components.EmergencyWarningPopupPolicy.formatWibDateOnly(nowMillis)
-        val startHm = com.example.ui.components.EmergencyWarningPopupPolicy.formatWibHourMinute(nowMillis)
-        val endHm = com.example.ui.components.EmergencyWarningPopupPolicy.formatWibHourMinute(
-            nowMillis + com.example.ui.components.EmergencyWarningPopupPolicy.ACTIVE_WARNING_WINDOW_MS
-        )
-        val activeWindowLabel = "Tanggal $dateStr • Durasi Aktif 1–2 Jam ($startHm – $endHm WIB)"
-        return listOf(
-            DetailedEarlyWarning(
-                id = "warn_marine_1",
-                title = "Peringatan Dini Gelombang Tinggi Samudra Hindia Barat Bengkulu",
-                severity = "SIAGA",
-                category = "Gelombang Tinggi Pesisir",
-                affectedDistricts = listOf("Kota Mukomuko", "Ipuh", "Teramang Jaya", "Air Dikit", "Pondok Suguh", "Air Rami", "Sungai Rumbai"),
-                validUntil = activeWindowLabel,
-                description = "Prakiraan BMKG Maritim: Tinggi gelombang laut mencapai 2.5 hingga 4.0 meter di perairan Samudra Hindia sebelah barat Bengkulu dan Mukomuko, dipicu pola sirkulasi angin siklonik.",
-                safetyInstructions = listOf(
-                    "Perahu Nelayan tradisional (kecepatan angin >15 knot & tinggi gelombang >1.25 m) diimbau tidak melaut.",
-                    "Kapal Tongkang (kecepatan angin >16 knot & tinggi gelombang >1.5 m) agar meningkatkan kewaspadaan.",
-                    "Masyarakat dan wisatawan di Pantai Abrasi, Pantai Muara Sebakul, dan Pantai Air Rami dilarang berenang di bibir pantai."
-                ),
-                bpbdContact = "Pusdalops BPBD Mukomuko: Call Center 117 / Call Center Darurat 112"
-            ),
-            DetailedEarlyWarning(
-                id = "warn_rain_2",
-                title = "Waspada Hujan Lebat Disertai Petir & Angin Kencang",
-                severity = "WASPADA",
-                category = "Cuaca Ekstrem Tropis",
-                affectedDistricts = listOf("Kota Mukomuko", "V Koto", "XIV Koto", "Lubuk Pinang", "Selagan Raya", "Penarik"),
-                validUntil = activeWindowLabel,
-                description = "Terpantau pertumbuhan awan Cumulonimbus (CB) intensif di sepanjang kaki Bukit Barisan dan aliran Sungai Manjunto serta Sungai Selagan.",
-                safetyInstructions = listOf(
-                    "Waspadai potensi pohon tumbang dan papan reklame roboh di sepanjang jalur lintas barat Sumatera.",
-                    "Masyarakat di bantaran sungai Manjunto & Selagan diimbau memantau kenaikan debit air permukaan.",
-                    "Cabut colokan listrik dan hindari berada di tempat terbuka saat terjadi petir petang hari."
-                ),
-                bpbdContact = "Tim Reaksi Cepat (TRC) BPBD Kabupaten Mukomuko"
-            ),
-            DetailedEarlyWarning(
-                id = "warn_river_3",
-                title = "Siaga Luapan Daerah Aliran Sungai (DAS) Manjunto",
-                severity = "WASPADA",
-                category = "Potensi Genangan & Luapan DAS",
-                affectedDistricts = listOf("Lubuk Pinang", "V Koto", "Air Manjunto", "XIV Koto"),
-                validUntil = activeWindowLabel,
-                description = "Tingginya curah hujan di hulu perbatasan Kerinci dan V Koto berpotensi meningkatkan volume air pada pintu intake Bendungan Air Manjunto.",
-                safetyInstructions = listOf(
-                    "Petani sawah irigasi teknis agar mengatur saluran pembuangan air tersier.",
-                    "Hindari memancing atau beraktivitas di dekat bantaran tanggul sungai yang rawan longsor."
-                ),
-                bpbdContact = "Balai Wilayah Sungai (BWS) & BPBD Mukomuko"
+        val realWarnings = mutableListOf<DetailedEarlyWarning>()
+
+        // 1. Umpan Resmi Nowcasting BMKG (CAP XML Provinsi Bengkulu / Kab. Mukomuko)
+        val resolvedCap = capSyncResult ?: context?.let {
+            com.example.data.api.BmkgNowcastingCapService.getCachedResult(it)
+        }
+        resolvedCap?.bengkuluAlerts?.forEach { capAlert ->
+            realWarnings.add(capAlert.toDetailedEarlyWarning())
+        }
+
+        // 2. Catatan Nyata Tinggi Muka Air (TMA / Peilschaal / AWLR) Sungai & Bendung (24 Jam Terakhir)
+        if (context != null) {
+            realWarnings.addAll(
+                TmaMonitoringRepository.getActiveTmaEarlyWarnings(
+                    context = context,
+                    nowMillis = nowMillis
+                )
             )
-        )
+        }
+
+        // 3. Deteksi Nyata Hujan Kumulatif / Kejenuhan Tanah (API) & HTH Kekeringan
+        val resolvedAnomaly = anomalySnapshot ?: context?.let {
+            com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(it, currentDistrict)
+        }
+        if (resolvedAnomaly != null && resolvedAnomaly.isRealTelemetrySynced) {
+            realWarnings.addAll(resolvedAnomaly.toDetailedEarlyWarnings())
+        }
+
+        // 4. Telemetri Cuaca & Gelombang Maritim Sesaat Nyata (Hanya bila melampaui ambang bahaya nyata)
+        if (liveReport != null && !liveReport.isFromCache) {
+            val dateStr = com.example.ui.components.EmergencyWarningPopupPolicy.formatWibDateOnly(nowMillis)
+            val startHm = com.example.ui.components.EmergencyWarningPopupPolicy.formatWibHourMinute(nowMillis)
+            val endHm = com.example.ui.components.EmergencyWarningPopupPolicy.formatWibHourMinute(
+                nowMillis + com.example.ui.components.EmergencyWarningPopupPolicy.ACTIVE_WARNING_WINDOW_MS
+            )
+            val activeWindowLabel = "Telemetri Nyata $dateStr • Pantauan Aktif ($startHm – $endHm WIB)"
+
+            val wind = liveReport.current.windSpeed
+            val precip = liveReport.current.precipitation
+            val wCode = liveReport.current.weatherCode
+            val wave = liveReport.marine.waveHeight
+
+            if (wind >= 28.0 || precip >= 7.0 || wCode in listOf(63, 65, 81, 82, 95, 96, 99)) {
+                val sev = when {
+                    wind >= 60.0 || precip >= 30.0 || wCode in listOf(96, 99) -> "AWAS"
+                    wind >= 40.0 || precip >= 15.0 || wCode in listOf(65, 82, 95) -> "SIAGA"
+                    else -> "WASPADA"
+                }
+                realWarnings.add(
+                    DetailedEarlyWarning(
+                        id = "real_live_weather_${currentDistrict.id}_${wCode}_${wind.toInt()}",
+                        title = "Peringatan Telemetri Cuaca Aktif: ${liveReport.current.weatherInfo.conditionText} di Kec. ${currentDistrict.name}",
+                        severity = sev,
+                        category = "Telemetri Meteorologi Waktu Nyata",
+                        affectedDistricts = listOf(currentDistrict.name),
+                        validUntil = activeWindowLabel,
+                        description = "Terukur curah hujan sesaat ${String.format(Locale.US, "%.1f", precip)} mm dengan kecepatan angin ${String.format(Locale.US, "%.1f", wind)} km/jam (${liveReport.current.weatherInfo.conditionText}) pada koordinat Kecamatan ${currentDistrict.name}.",
+                        safetyInstructions = listOf(
+                            "Waspadai potensi pohon tumbang dan jarak pandang terbatas di jalur lintas barat Sumatera.",
+                            "Hindari berteduh di bawah pohon rindang atau papan reklame saat terjadi angin kencang dan petir.",
+                            "Pantau kenaikan debit saluran drainase dan sungai di sekitar permukiman."
+                        ),
+                        bpbdContact = "Pusdalops BPBD Mukomuko: Call Center 117 / Call Center 112"
+                    )
+                )
+            }
+
+            if (wave >= 1.5) {
+                val waveSev = when {
+                    wave >= 4.0 -> "AWAS"
+                    wave >= 2.5 -> "SIAGA"
+                    else -> "WASPADA"
+                }
+                realWarnings.add(
+                    DetailedEarlyWarning(
+                        id = "real_live_marine_${currentDistrict.id}_${(wave * 10).toInt()}",
+                        title = "Peringatan Gelombang Pesisir (${String.format(Locale.US, "%.1f", wave)} m) — Perairan ${currentDistrict.name}",
+                        severity = waveSev,
+                        category = "Telemetri Maritim & Gelombang Pesisir Nyata",
+                        affectedDistricts = listOf(currentDistrict.name),
+                        validUntil = activeWindowLabel,
+                        description = "Terukur tinggi gelombang signifikan ${String.format(Locale.US, "%.1f", wave)} meter (${liveReport.marine.seaCondition}) dengan kecepatan angin laut ${String.format(Locale.US, "%.1f", liveReport.marine.windSpeedKnots)} knot.",
+                        safetyInstructions = listOf(
+                            liveReport.marine.fishermanAdvice,
+                            "Perahu nelayan tradisional diimbau mematuhi batas keselamatan tinggi gelombang dan angin."
+                        ),
+                        bpbdContact = "Pusdalops BPBD Mukomuko: Call Center 117 / Call Center 112"
+                    )
+                )
+            }
+        }
+
+        return realWarnings.distinctBy { it.id }
     }
 
     /**

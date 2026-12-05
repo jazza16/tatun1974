@@ -174,10 +174,40 @@ object SipagarBackgroundAlertEngine {
         }
 
         // =====================================================================
-        // 3. PEMANTAUAN POTENSI ANCAMAN (PERINGATAN DINI, CUACA EKSTREM, MARITIM, ROB, UDARA)
+        // 3. PEMANTAUAN POTENSI ANCAMAN (BMKG CAP, TMA NYATA, HUJAN KUMULATIF/ANOMALI, CUACA, MARITIM, ROB, UDARA)
         // =====================================================================
+        val liveWeatherReport = try {
+            repository.fetchWeatherReport(selectedDistrict)
+        } catch (e: Exception) {
+            Log.d(TAG, "Fetch telemetri cuaca latar belakang dilewati: ${e.message}")
+            null
+        }
+
+        val liveCapResult = try {
+            com.example.data.api.BmkgNowcastingCapService.fetchLiveBmkgNowcastingCap(appCtx, forceRefresh = false)
+        } catch (_: Exception) {
+            com.example.data.api.BmkgNowcastingCapService.getCachedResult(appCtx)
+        }
+
+        val liveAnomalySnap = try {
+            com.example.data.api.HydrometeorologyAnomalyService.fetchLiveAnomalySnapshot(appCtx, selectedDistrict, forceRefresh = false)
+        } catch (_: Exception) {
+            com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(appCtx, selectedDistrict)
+        }
+
         try {
-            val warnings = repository.getDetailedEarlyWarnings(selectedDistrict)
+            com.example.data.repository.TmaMonitoringRepository.syncRealTmaObservationsOnline(appCtx)
+        } catch (_: Exception) {
+        }
+
+        try {
+            val warnings = repository.getDetailedEarlyWarnings(
+                currentDistrict = selectedDistrict,
+                context = appCtx,
+                liveReport = liveWeatherReport,
+                capSyncResult = liveCapResult,
+                anomalySnapshot = liveAnomalySnap
+            )
             val warningSignal = DisasterTriageNotificationManager.evaluateEarlyWarnings(
                 warnings = warnings,
                 districtName = selectedDistrict.name,
@@ -190,19 +220,23 @@ object SipagarBackgroundAlertEngine {
             Log.d(TAG, "Evaluasi peringatan dini latar belakang dilewati: ${e.message}")
         }
 
-        try {
-            val weatherReport = repository.fetchWeatherReport(selectedDistrict)
-            val weatherSignal = DisasterTriageNotificationManager.evaluateWeatherTelemetry(weatherReport)
-            val marineSignal = DisasterTriageNotificationManager.evaluateMarineWave(weatherReport.marine, selectedDistrict.name)
-            val aqiSignal = DisasterTriageNotificationManager.evaluateAirQuality(weatherReport.airQuality, selectedDistrict.name)
+        if (liveWeatherReport != null) {
+            try {
+                val weatherSignal = DisasterTriageNotificationManager.evaluateWeatherTelemetry(
+                    report = liveWeatherReport,
+                    anomalySnapshot = liveAnomalySnap
+                )
+                val marineSignal = DisasterTriageNotificationManager.evaluateMarineWave(liveWeatherReport.marine, selectedDistrict.name)
+                val aqiSignal = DisasterTriageNotificationManager.evaluateAirQuality(liveWeatherReport.airQuality, selectedDistrict.name)
 
-            listOf(weatherSignal, marineSignal, aqiSignal).forEach { sig ->
-                if (DisasterTriageNotificationManager.evaluateAndNotify(appCtx, sig) == TriageDispatchResult.POSTED) {
-                    dispatchedNotifications++
+                listOf(weatherSignal, marineSignal, aqiSignal).forEach { sig ->
+                    if (DisasterTriageNotificationManager.evaluateAndNotify(appCtx, sig) == TriageDispatchResult.POSTED) {
+                        dispatchedNotifications++
+                    }
                 }
+            } catch (e: Exception) {
+                Log.d(TAG, "Evaluasi sinyal cuaca/maritim latar belakang dilewati: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.d(TAG, "Fetch telemetri cuaca latar belakang dilewati: ${e.message}")
         }
 
         try {
