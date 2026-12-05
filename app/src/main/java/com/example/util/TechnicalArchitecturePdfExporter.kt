@@ -166,7 +166,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 9",
             title = "Standarisasi UI/UX Multi-Perangkat (Kunci Skala Huruf Standar & Adaptif Tablet) & SOP 5 Bab",
-            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
+            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP 5 Bab (${SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
@@ -820,7 +820,10 @@ object TechnicalArchitecturePdfExporter {
                                 "DOK_TEKNIS_ALUR_SIPAGAR"
                             ),
                             category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                            nomorSurat = "360/DOK-TEKNIS/BPBD-MMK/2026",
+                            nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                                classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
+                                docTag = "DOK-TEKNIS"
+                            ),
                             docTitle = "Dokumen Teknis & Alur Ruang Kerja SIPAGAR KITA",
                             perihal = "Dokumen Teknis Alur Pelaporan Warga & Panduan Ruang Kerja / Tactical Command Center SIPAGAR KITA",
                             pengirimTujuan = "Kepala Pelaksana & Administrator Pusdalops-PB BPBD Kab. Mukomuko",
@@ -1449,7 +1452,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "KEUNGGULAN 6",
             title = "Tata Kelola Baku Berbasis SOP 5 Bab (Operasional, Troubleshooting & Pemulihan Bencana Data)",
-            body = "Agar keberlanjutan sistem terjaga lintas generasi kepemimpinan ASN, SIPAGAR KITA telah dilengkapi Dokumen Standar Operasional Prosedur (SOP) Resmi 5 Bab (SOP/001/PUSDALOPS-PB/BPBD-MMK/2026). SOP ini mengatur secara rinci prosedur kerja Warga, Petugas TRC, Operator Pusdalops, Manajer/Kalaksa, Petugas Logistik FEFO, prosedur Mode Latihan (Sandbox), penanganan gagal operasi (Troubleshooting Force Close, sinkronisasi data, unggah foto bukti TRC, & kalibrasi GPS), hingga pencadangan database berkala (Disaster Recovery).",
+            body = "Agar keberlanjutan sistem terjaga lintas generasi kepemimpinan ASN, SIPAGAR KITA telah dilengkapi Dokumen Standar Operasional Prosedur (SOP) Resmi 5 Bab (${SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}). SOP ini mengatur secara rinci prosedur kerja Warga, Petugas TRC, Operator Pusdalops, Manajer/Kalaksa, Petugas Logistik FEFO, prosedur Mode Latihan (Sandbox), penanganan gagal operasi (Troubleshooting Force Close, sinkronisasi data, unggah foto bukti TRC, & kalibrasi GPS), hingga pencadangan database berkala (Disaster Recovery).",
             accentRgb = Color.rgb(5, 150, 105)
         ),
         DocSectionItem(
@@ -1974,7 +1977,10 @@ object TechnicalArchitecturePdfExporter {
                                 "KEYNOTE_LAUNCHING_SIPAGAR"
                             ),
                             category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                            nomorSurat = "360/KEYNOTE-SIPAGAR/BPBD-MMK/2026",
+                            nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                                classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
+                                docTag = "KEYNOTE-SIPAGAR"
+                            ),
                             docTitle = "Naskah Keynote Launching SIPAGAR KITA",
                             perihal = "Naskah Paparan Utama Keynote Speaker pada Acara Rilis Perdana Aplikasi SIPAGAR KITA",
                             pengirimTujuan = "Kepala Pelaksana & Pimpinan Daerah Kab. Mukomuko",

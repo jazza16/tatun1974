@@ -52,7 +52,7 @@ class IcCommandPrimaryNotificationTest {
             status = IncidentCommandRecord.STATUS_TANGGAP_DARURAT,
             icName = "H. Choirul Huda, S.H.",
             icTitleAgency = "Bupati Mukomuko / Incident Commander (IC)",
-            skNumber = "188.45/312/KPTS/BUPATI-MMK/2026"
+            skNumber = com.example.model.OfficialDocumentNumbering.DEFAULT_IC_SK_NUMBER
         )
         val entry = IcInstructionEntry(
             id = "IC-INS-${System.currentTimeMillis()}",

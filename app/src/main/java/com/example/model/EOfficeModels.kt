@@ -213,14 +213,18 @@ data class EOfficeMailRecord(
             return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMillis))
         }
 
-        fun generateAutoOutgoingNumber(existingCount: Int, nowMillis: Long = System.currentTimeMillis()): String {
-            val seq = (existingCount + 1).coerceAtLeast(1)
-            val seqStr = seq.toString().padStart(3, '0')
-            val monthNum = SimpleDateFormat("MM", Locale.US).format(Date(nowMillis)).toIntOrNull() ?: 1
-            val year = SimpleDateFormat("yyyy", Locale.US).format(Date(nowMillis))
-            val romanMonths = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
-            val roman = romanMonths.getOrElse(monthNum - 1) { "XII" }
-            return "360/$seqStr/BPBD-MMK/$roman/$year"
+        fun generateAutoOutgoingNumber(
+            existingCount: Int,
+            nowMillis: Long = System.currentTimeMillis(),
+            classification: ArchiveClassification = ArchiveClassification.KEBENCANAAN_UMUM,
+            existingNumbers: List<String> = emptyList()
+        ): String {
+            return OfficialDocumentNumbering.buildOutgoingMailNumber(
+                existingCount = existingCount,
+                classification = classification,
+                nowMillis = nowMillis,
+                existingNumbers = existingNumbers
+            )
         }
 
         private fun parseTimestampMillis(raw: Any?): Long {

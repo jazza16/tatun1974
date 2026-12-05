@@ -586,8 +586,8 @@ fun IncidentCommandSystemTab(
                         value = skNumber,
                         onValueChange = { if (canEditIcAndSk) skNumber = it },
                         enabled = canEditIcAndSk,
-                        label = { Text("Nomor SK Penunjukan (Legalitas Dasar Penunjukan IC)") },
-                        placeholder = { Text("Contoh: 188.45/312/KPTS/BUPATI-MMK/2026") },
+                        label = { Text("Nomor SK Penunjukan (Legalitas Dasar Penunjukan IC • Klasifikasi 100.3.3)") },
+                        placeholder = { Text("Contoh: ${com.example.model.OfficialDocumentNumbering.DEFAULT_IC_SK_NUMBER}") },
                         minLines = 1,
                         maxLines = 2,
                         leadingIcon = {

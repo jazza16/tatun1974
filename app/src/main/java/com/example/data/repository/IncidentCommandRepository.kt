@@ -72,7 +72,7 @@ data class IncidentCommandRecord(
     // 2. Bagian Penunjukan Incident Commander (IC) - Input Manual & Legalitas SK
     val icName: String = DEFAULT_BUPATI_IC_NAME,
     val icTitleAgency: String = "Bupati Mukomuko / Incident Commander (IC)",
-    val skNumber: String = "188.45/312/KPTS/BUPATI-MMK/2026",
+    val skNumber: String = com.example.model.OfficialDocumentNumbering.DEFAULT_IC_SK_NUMBER,
     val skDate: String = "2026-11-29",
     // 3. Bagian Struktur Seksi (Kredensial Resmi Personil BPBD Kab. Mukomuko)
     val sectionOperationsOfficer: String = DEFAULT_SECTION_OPERATIONS_OFFICER,
@@ -775,7 +775,9 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             status = validStatus,
             icName = IncidentCommandRecord.normalizeLegacyBupatiIcName((map["icName"] as? String).orEmpty()),
             icTitleAgency = (map["icTitleAgency"] as? String).orEmpty().ifBlank { "Bupati Mukomuko / Incident Commander (IC)" },
-            skNumber = (map["skNumber"] as? String).orEmpty().ifBlank { "188.45/312/KPTS/BUPATI-MMK/2026" },
+            skNumber = com.example.model.OfficialDocumentNumbering.normalizeLegacyIcSkNumber(
+                (map["skNumber"] as? String).orEmpty()
+            ),
             skDate = (map["skDate"] as? String).orEmpty().ifBlank { "2026-11-29" },
             sectionOperationsOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
                 (map["sectionOperationsOfficer"] as? String).orEmpty(),
@@ -885,7 +887,9 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 },
                 icName = IncidentCommandRecord.normalizeLegacyBupatiIcName(obj.optString("icName", d.icName)),
                 icTitleAgency = obj.optString("icTitleAgency", d.icTitleAgency),
-                skNumber = obj.optString("skNumber", d.skNumber),
+                skNumber = com.example.model.OfficialDocumentNumbering.normalizeLegacyIcSkNumber(
+                    obj.optString("skNumber", d.skNumber)
+                ),
                 skDate = obj.optString("skDate", d.skDate),
                 sectionOperationsOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
                     obj.optString("sectionOperationsOfficer", d.sectionOperationsOfficer),

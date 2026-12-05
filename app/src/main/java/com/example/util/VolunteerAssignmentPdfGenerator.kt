@@ -40,9 +40,10 @@ object VolunteerAssignmentPdfGenerator {
     private const val MARGIN = ReportExporter.STANDARD_MARGIN
 
     fun buildLetterNumber(nik: String, timestampMs: Long = System.currentTimeMillis()): String {
-        val tail = nik.trim().takeLast(4).ifBlank { "0001" }
-        val monthYear = SimpleDateFormat("MM/yyyy", Locale("id", "ID")).format(Date(timestampMs))
-        return "800/ST-REL/BPBD-MMK/$monthYear/$tail"
+        return com.example.model.OfficialDocumentNumbering.buildVolunteerAssignmentNumber(
+            nikOrSeq = nik,
+            timestampMs = timestampMs
+        )
     }
 
     internal fun findApprovedTteForVolunteerAssignment(

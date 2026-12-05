@@ -314,7 +314,10 @@ fun InteractiveTemperatureMapCard(
                     "PETA_CUACA_${selectedMode.label}_${thermalDataList.size}"
                 ),
                 category = com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
-                nomorSurat = "360/PETA-CUACA/BPBD-MMK/2026",
+                nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                    classification = com.example.model.ArchiveClassification.PENCEGAHAN_KESIAPSIAGAAN,
+                    docTag = "PETA-CUACA"
+                ),
                 docTitle = "Buletin Peta Cuaca 15 Kecamatan (${selectedMode.label})",
                 perihal = "Buletin Peta Cuaca & Peringatan Dini 15 Kecamatan Kabupaten Mukomuko — Mode ${selectedMode.label}",
                 pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Publik",

@@ -73,14 +73,46 @@ class EOfficeSecretariatTest {
 
     @Test
     fun outgoingMailNumber_autoGeneratesSequentialRomanFormat() {
-        val cal = Calendar.getInstance().apply {
+        val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Jakarta")).apply {
             set(2026, Calendar.DECEMBER, 2, 10, 0, 0)
         }
         val num1 = EOfficeMailRecord.generateAutoOutgoingNumber(existingCount = 0, nowMillis = cal.timeInMillis)
         val num12 = EOfficeMailRecord.generateAutoOutgoingNumber(existingCount = 11, nowMillis = cal.timeInMillis)
 
-        assertEquals("360/001/BPBD-MMK/XII/2026", num1)
-        assertEquals("360/012/BPBD-MMK/XII/2026", num12)
+        assertEquals("300.2/001/BPBD-MMK/XII/2026", num1)
+        assertEquals("300.2/012/BPBD-MMK/XII/2026", num12)
+
+        // Verifikasi klasifikasi otomatis Permendagri No. 83/2022 dari Perihal
+        val sptClass = com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("Surat Perintah Tugas Evakuasi")
+        assertEquals(com.example.model.ArchiveClassification.SURAT_PERINTAH_TUGAS, sptClass)
+        assertEquals(
+            "800.1.11.1/001/BPBD-MMK/XII/2026",
+            EOfficeMailRecord.generateAutoOutgoingNumber(
+                existingCount = 0,
+                nowMillis = cal.timeInMillis,
+                classification = sptClass
+            )
+        )
+
+        val logClass = com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("Permintaan Logistik Sembako Posko")
+        assertEquals(com.example.model.ArchiveClassification.LOGISTIK_PERALATAN, logClass)
+
+        val daruratClass = com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("Penanganan Darurat Banjir")
+        assertEquals(com.example.model.ArchiveClassification.OPERASI_DARURAT, daruratClass)
+
+        // Verifikasi anti-duplikasi nomor urut tahun berjalan
+        val nextNum = EOfficeMailRecord.generateAutoOutgoingNumber(
+            existingCount = 2,
+            nowMillis = cal.timeInMillis,
+            existingNumbers = listOf("300.2/001/BPBD-MMK/XII/2026", "300.2/005/BPBD-MMK/XII/2026")
+        )
+        assertEquals("300.2/006/BPBD-MMK/XII/2026", nextNum)
+
+        // Verifikasi migrasi kode usang 188.45 (Permendagri 78/2012) ke 100.3.3 (Permendagri 83/2022)
+        assertEquals(
+            "100.3.3/312/KPTS/BUPATI-MMK/2026",
+            com.example.model.OfficialDocumentNumbering.normalizeLegacyIcSkNumber("188.45/312/KPTS/BUPATI-MMK/2026")
+        )
     }
 
     @Test
@@ -89,7 +121,7 @@ class EOfficeSecretariatTest {
         val record = EOfficeMailRecord(
             id = "OUT_TEST_001",
             mailType = EOfficeMailType.OUTGOING,
-            nomorSurat = "360/001/BPBD-MMK/XII/2026",
+            nomorSurat = "300.2/001/BPBD-MMK/XII/2026",
             tanggal = "2026-12-02",
             pengirimTujuan = "Bupati Mukomuko",
             perihal = "Laporan Kesiapsiagaan Bencana",
@@ -107,7 +139,7 @@ class EOfficeSecretariatTest {
 
         val map = record.toCreateFirestoreMap()
         assertEquals("OUT_TEST_001", map["id"])
-        assertEquals("360/001/BPBD-MMK/XII/2026", map["nomor_surat"])
+        assertEquals("300.2/001/BPBD-MMK/XII/2026", map["nomor_surat"])
         assertEquals("2026-12-02", map["tanggal"])
         assertEquals("Bupati Mukomuko", map["pengirim_tujuan"])
         assertEquals("Laporan Kesiapsiagaan Bencana", map["perihal"])
@@ -171,7 +203,7 @@ class EOfficeSecretariatTest {
             tanggalTtd = "02 Des 2026, 14:15 WIB",
             status = DigitalSignatureStatus.VALID,
             nipPejabat = "197906072006041011",
-            nomorSurat = "800/SPT-TRC/BPBD-MMK/12/2026/001",
+            nomorSurat = "800.1.11.1/SPT-TRC-001/BPBD-MMK/XII/2026",
             jenisDokumen = "Surat Tugas",
             perihal = "Penugasan Tim Reaksi Cepat",
             mailId = "SPT-2026-001",
@@ -198,7 +230,7 @@ class EOfficeSecretariatTest {
     fun trcAssignmentOrder_preservesTteDocIdThroughJsonSerialization() {
         val order = TrcAssignmentOrder(
             orderId = "SPT-TEST-01",
-            letterNumber = "800/SPT-TRC/BPBD-MMK/12/2026/009",
+            letterNumber = "800.1.11.1/SPT-TRC-009/BPBD-MMK/XII/2026",
             incidentCode = "INC-001",
             disasterTitle = "Banjir Luapan",
             locationDistrict = "Kota Mukomuko",
@@ -240,7 +272,7 @@ class EOfficeSecretariatTest {
         val req = SignatureRequestRecord(
             id = "TTE_REQ_100",
             docId = docUuid,
-            docTitle = "360/010/BPBD-MMK/XII/2026 • Surat Tugas",
+            docTitle = "800.1.11.1/010/BPBD-MMK/XII/2026 • Surat Tugas",
             pdfUrl = "https://firebasestorage.googleapis.com/v0/b/test/o/draft.pdf?alt=media",
             requestedBy = "199807202025061002",
             targetSignatory = "197401282006041006",
@@ -257,7 +289,7 @@ class EOfficeSecretariatTest {
         val map = req.toCreateFirestoreMap()
         assertEquals("TTE_REQ_100", map["id"])
         assertEquals(docUuid, map["doc_id"])
-        assertEquals("360/010/BPBD-MMK/XII/2026 • Surat Tugas", map["doc_title"])
+        assertEquals("800.1.11.1/010/BPBD-MMK/XII/2026 • Surat Tugas", map["doc_title"])
         assertEquals("https://firebasestorage.googleapis.com/v0/b/test/o/draft.pdf?alt=media", map["pdf_url"])
         assertEquals("199807202025061002", map["requested_by"])
         assertEquals("197401282006041006", map["target_signatory"])
@@ -287,7 +319,7 @@ class EOfficeSecretariatTest {
         val draft = EOfficeMailRecord(
             id = "OUT_DRAFT_99",
             mailType = EOfficeMailType.OUTGOING,
-            nomorSurat = "360/099/BPBD-MMK/XII/2026",
+            nomorSurat = "300.2/099/BPBD-MMK/XII/2026",
             tanggal = "2026-12-02",
             pengirimTujuan = "Camat Kota Mukomuko",
             perihal = "Draf Surat Pengajuan TTE",
@@ -718,6 +750,9 @@ class EOfficeSecretariatTest {
         assertTrue(allNumbers.contains("Perpres No. 95 Tahun 2018"))
         assertTrue(allNumbers.contains("Peraturan ANRI No. 4 & No. 5 Tahun 2021"))
         assertTrue(allNumbers.contains("Permendagri No. 1 Tahun 2023"))
+        assertTrue(allNumbers.contains("Permendagri No. 83/2022"))
+        assertTrue(allNumbers.contains("Peraturan BNPB No. 7 Tahun 2020"))
+        assertFalse("Peraturan BNPB No. 3 Tahun 2022 bukan Tata Naskah Dinas", allNumbers.contains("Peraturan BNPB No. 3 Tahun 2022"))
         assertTrue(allNumbers.contains("Perka BNPB No. 15 Tahun 2012"))
         assertTrue(rules.all { it.studyAndRationale.isNotBlank() && it.appliedModules.isNotBlank() })
 
@@ -923,7 +958,7 @@ class EOfficeSecretariatTest {
             requestedByName = "YUDHA SOFRIANTO",
             targetSignatory = "197401282006041006",
             targetSignatoryName = "HITATUN ARAZAK",
-            nomorSurat = "800/015/BPBD-MMK/XII/2026",
+            nomorSurat = "800.1.11.1/015/BPBD-MMK/XII/2026",
             status = SignatureRequestStatus.PENDING,
             timestampMillis = System.currentTimeMillis()
         )
@@ -968,7 +1003,7 @@ class EOfficeSecretariatTest {
             requestedByName = "YUDHA SOFRIANTO",
             targetSignatory = "197401282006041006",
             targetSignatoryName = "HITATUN ARAZAK",
-            nomorSurat = "800/099/BPBD-MMK/XII/2026",
+            nomorSurat = "800.1.11.1/099/BPBD-MMK/XII/2026",
             status = SignatureRequestStatus.PENDING,
             timestampMillis = System.currentTimeMillis()
         )
@@ -1012,6 +1047,11 @@ class EOfficeSecretariatTest {
         val joined = (listOf(changelog.releaseName) + changelog.highlights).joinToString("\n")
         assertTrue(joined.contains("Notifikasi Triase", ignoreCase = true))
         assertTrue(joined.contains("Notifikasi Primer Komando Puncak IC", ignoreCase = true))
+        assertTrue(
+            joined.contains(
+                "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar."
+            )
+        )
         assertFalse(joined.contains("Catatan Arsitektur", ignoreCase = true))
         assertFalse(joined.contains("Blueprint", ignoreCase = true))
         assertFalse(joined.contains("dikecualikan pada sesi login Admin", ignoreCase = true))

@@ -776,7 +776,7 @@ fun DeveloperInfoCard(
                                 "BPBD_MUKOMUKO_V1"
                             ),
                             category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
-                            nomorSurat = "360/SOP-SIPAGAR/BPBD-MMK/2026",
+                            nomorSurat = com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER,
                             docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
                             perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
                             pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",

@@ -199,7 +199,7 @@ object PdfGenerator {
         return com.example.model.TteDocumentDraftSpec(
             documentKey = docKey,
             category = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
-            nomorSurat = "360/LAP-HARIAN/BPBD-MMK/$cleanDateCode",
+            nomorSurat = com.example.model.OfficialDocumentNumbering.buildDailyReportNumber(cleanDateCode),
             docTitle = "Laporan Harian • $disasterLabel (Kec. $districtLabel)",
             perihal = "Laporan Harian Pusdalops-PB Kejadian $disasterLabel di $locationLabel ($incidentDateLabel)",
             pengirimTujuan = "Kepala Pelaksana BPBD & Pimpinan Daerah Kab. Mukomuko",

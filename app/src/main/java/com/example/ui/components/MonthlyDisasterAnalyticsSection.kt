@@ -573,7 +573,10 @@ fun MonthlyDisasterAnalyticsSection(
                         "${selectedYear}_${scopeLabelText}_${includeHistoricalBaseline}"
                     ),
                     category = com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
-                    nomorSurat = "360/STAT-$selectedYear/BPBD-MMK",
+                    nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                        classification = com.example.model.ArchiveClassification.LAPORAN_BULANAN,
+                        docTag = "STAT-$selectedYear"
+                    ),
                     docTitle = "Laporan Tren Bencana Bulanan ($selectedYear • $scopeLabelText)",
                     perihal = "Ringkasan Statistik & Evaluasi Tren Bencana Tahun $selectedYear ($scopeLabelText)",
                     pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Lampiran Laporan Harian",
@@ -1281,7 +1284,10 @@ fun MonthlyDisasterAnalyticsSection(
                         "${selectedYear}_${bottomScopeLabelText}_${includeHistoricalBaseline}"
                     ),
                     category = com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
-                    nomorSurat = "360/STAT-$selectedYear/BPBD-MMK",
+                    nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                        classification = com.example.model.ArchiveClassification.LAPORAN_BULANAN,
+                        docTag = "STAT-$selectedYear"
+                    ),
                     docTitle = "Laporan Tren Bencana Bulanan ($selectedYear • $bottomScopeLabelText)",
                     perihal = "Ringkasan Statistik & Evaluasi Tren Bencana Tahun $selectedYear ($bottomScopeLabelText)",
                     pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Lampiran Laporan Harian",

@@ -3161,7 +3161,10 @@ fun OfficerDashboardConsoleView(
                             val rekapTteSpec = com.example.model.TteDocumentDraftSpec(
                                 documentKey = rekapDocKey,
                                 category = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
-                                nomorSurat = "360/REKAP-WARGA-${exportTargetList.size}/BPBD-MMK/2026",
+                                nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                                    classification = com.example.model.ArchiveClassification.OPERASI_DARURAT,
+                                    docTag = "REKAP-WARGA-${exportTargetList.size}"
+                                ),
                                 docTitle = "Rekapitulasi Laporan Bencana Warga (${exportTargetList.size} Kejadian)",
                                 perihal = "Rekapitulasi Resmi Laporan Bencana Warga Tervalidasi (${exportTargetList.size} Kejadian)",
                                 pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Arsip Pusdalops-PB",

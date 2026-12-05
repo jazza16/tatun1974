@@ -58,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -111,10 +113,12 @@ fun CitizenEmergencyContactsView(
         }
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF8FAFC))
+            .background(if (isDark) Color(0xFF0E1217) else Color(0xFFF8FAFC))
             .testTag("citizen_emergency_contacts_view")
     ) {
         val columnCount = if (maxWidth >= 600.dp) 2 else 1
@@ -133,8 +137,11 @@ fun CitizenEmergencyContactsView(
             item(key = "header_emergency_banner") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Surface(
-                        color = Color(0xFFFFF7ED),
-                        border = BorderStroke(1.dp, Color(0xFFFED7AA)),
+                        color = if (isDark) Color(0xFF181E27) else Color(0xFFFFF7ED),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) Color(0xFFFB923C).copy(alpha = 0.45f) else Color(0xFFFED7AA)
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -169,12 +176,12 @@ fun CitizenEmergencyContactsView(
                                         text = "Kontak Darurat Publik 24 Jam",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF9A3412)
+                                        color = if (isDark) Color(0xFFF8FAFC) else Color(0xFF9A3412)
                                     )
                                     Text(
                                         text = "Tekan tombol Panggil untuk langsung membuka dialer ponsel.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF7C2D12),
+                                        color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF7C2D12),
                                         lineHeight = 16.sp
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -183,9 +190,9 @@ fun CitizenEmergencyContactsView(
                                             imageVector = Icons.Default.CloudDone,
                                             contentDescription = null,
                                             tint = if (loadResult.source == EmergencyContactsSource.REMOTE_API) {
-                                                Color(0xFF15803D)
+                                                if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
                                             } else {
-                                                Color(0xFFEA580C)
+                                                if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
                                             },
                                             modifier = Modifier.size(13.dp)
                                         )
@@ -194,7 +201,7 @@ fun CitizenEmergencyContactsView(
                                             text = loadResult.source.label,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF64748B)
+                                            color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B)
                                         )
                                     }
                                 }
@@ -225,7 +232,7 @@ fun CitizenEmergencyContactsView(
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = "Perbarui daftar kontak dari server",
-                                    tint = Color(0xFFEA580C)
+                                    tint = if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
                                 )
                             }
                         }
@@ -234,7 +241,7 @@ fun CitizenEmergencyContactsView(
                     if (isRefreshing) {
                         LinearProgressIndicator(
                             color = Color(0xFFEA580C),
-                            trackColor = Color(0xFFFED7AA),
+                            trackColor = if (isDark) Color(0xFF334155) else Color(0xFFFED7AA),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -251,10 +258,18 @@ fun CitizenEmergencyContactsView(
                         val isSelected = selectedCategory == category
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (isSelected) Color(0xFFEA580C) else Color.White,
+                            color = when {
+                                isSelected -> Color(0xFFEA580C)
+                                isDark -> Color(0xFF181E27)
+                                else -> Color.White
+                            },
                             border = BorderStroke(
                                 1.dp,
-                                if (isSelected) Color(0xFFEA580C) else Color(0xFFE2E8F0)
+                                when {
+                                    isSelected -> Color(0xFFEA580C)
+                                    isDark -> Color(0xFF334155)
+                                    else -> Color(0xFFE2E8F0)
+                                }
                             ),
                             modifier = Modifier
                                 .heightIn(min = 38.dp)
@@ -269,7 +284,11 @@ fun CitizenEmergencyContactsView(
                                     text = category,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else Color(0xFF334155),
+                                    color = when {
+                                        isSelected -> Color.White
+                                        isDark -> Color(0xFFE2E8F0)
+                                        else -> Color(0xFF334155)
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     softWrap = false
@@ -330,8 +349,13 @@ fun CitizenEmergencyContactsView(
                 item(key = "volunteer_registration_portal_card") {
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)),
-                        border = BorderStroke(1.dp, Color(0xFF86EFAC)),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isDark) Color(0xFF14241B) else Color(0xFFF0FDF4)
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) Color(0xFF34D399).copy(alpha = 0.65f) else Color(0xFF86EFAC)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -353,13 +377,13 @@ fun CitizenEmergencyContactsView(
                                     text = "Pendataan & Registrasi Relawan BPBD",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF14532D)
+                                    color = if (isDark) Color(0xFFECFDF5) else Color(0xFF14532D)
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Pendaftaran relawan kebencanaan (Individu & Organisasi/Komunitas terdaftar di BPBD Mukomuko).",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF166534),
+                                    color = if (isDark) Color(0xFFA7F3D0) else Color(0xFF166534),
                                     lineHeight = 15.sp
                                 )
                             }
@@ -393,14 +417,26 @@ private fun PublicEmergencyContactCard(
     onCallClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accentColor = remember(contact.accentHex) { parseSafeHexColor(contact.accentHex) }
+    val displayAccentColor = remember(accentColor, isDark) {
+        if (isDark) resolveReadableAccentOnDark(accentColor) else accentColor
+    }
     val agencyIcon = remember(contact.iconKey) { resolveAgencyIcon(contact.iconKey) }
+
+    val cardContainerColor = if (isDark) Color(0xFF14181F) else MaterialTheme.colorScheme.surface
+    val titleColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val subtitleColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF475569)
+    val addressColor = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B)
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f)),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp),
+        border = BorderStroke(
+            1.dp,
+            if (isDark) displayAccentColor.copy(alpha = 0.45f) else accentColor.copy(alpha = 0.22f)
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("card_emergency_contact_${contact.id}")
@@ -426,13 +462,16 @@ private fun PublicEmergencyContactCard(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
-                            .background(accentColor.copy(alpha = 0.12f), RoundedCornerShape(14.dp)),
+                            .background(
+                                displayAccentColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                                RoundedCornerShape(14.dp)
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = agencyIcon,
                             contentDescription = contact.agencyName,
-                            tint = accentColor,
+                            tint = displayAccentColor,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -445,7 +484,7 @@ private fun PublicEmergencyContactCard(
                             fontSize = 14.sp,
                             lineHeight = 18.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A),
+                            color = titleColor,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -460,7 +499,7 @@ private fun PublicEmergencyContactCard(
                                 text = contact.displayPhone,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = accentColor,
+                                color = displayAccentColor,
                                 letterSpacing = 0.4.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -469,13 +508,18 @@ private fun PublicEmergencyContactCard(
                             if (contact.isTollFree) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = accentColor.copy(alpha = 0.10f)
+                                    color = displayAccentColor.copy(alpha = if (isDark) 0.20f else 0.10f),
+                                    border = if (isDark) {
+                                        BorderStroke(0.6.dp, displayAccentColor.copy(alpha = 0.45f))
+                                    } else {
+                                        null
+                                    }
                                 ) {
                                     Text(
                                         text = "Bebas Pulsa",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = accentColor,
+                                        color = displayAccentColor,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         maxLines = 1
                                     )
@@ -515,7 +559,7 @@ private fun PublicEmergencyContactCard(
                 Text(
                     text = contact.subtitle,
                     fontSize = 12.sp,
-                    color = Color(0xFF475569),
+                    color = subtitleColor,
                     lineHeight = 17.sp
                 )
             }
@@ -541,7 +585,7 @@ private fun PublicEmergencyContactCard(
                     Icon(
                         imageVector = Icons.Default.LocationOn,
                         contentDescription = "Lihat lokasi ${contact.agencyName}",
-                        tint = Color(0xFF64748B),
+                        tint = addressColor,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -549,13 +593,21 @@ private fun PublicEmergencyContactCard(
                         text = contact.address,
                         fontSize = 11.sp,
                         lineHeight = 14.5.sp,
-                        color = Color(0xFF64748B),
+                        color = addressColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
+    }
+}
+
+private fun resolveReadableAccentOnDark(accentColor: Color): Color {
+    return if (accentColor.luminance() < 0.35f) {
+        lerp(accentColor, Color.White, 0.42f)
+    } else {
+        accentColor
     }
 }
 

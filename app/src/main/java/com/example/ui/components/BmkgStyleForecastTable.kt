@@ -296,7 +296,10 @@ fun BmkgStyleForecastTable(
                     "BMKG_15_KECAMATAN"
                 ),
                 category = com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
-                nomorSurat = "360/BMKG-CUACA/BPBD-MMK/2026",
+                nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                    classification = com.example.model.ArchiveClassification.PENCEGAHAN_KESIAPSIAGAAN,
+                    docTag = "BMKG-CUACA"
+                ),
                 docTitle = "Tabel Prakiraan Cuaca BMKG 15 Kecamatan",
                 perihal = "Prakiraan Cuaca Harian 15 Kecamatan Kabupaten Mukomuko (Pagi, Siang, Malam, Dini Hari, Suhu & Angin)",
                 pengirimTujuan = "Pimpinan BPBD Kab. Mukomuko & Publik",

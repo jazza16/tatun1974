@@ -74,10 +74,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.api.EOfficeUploadedFile
 import com.example.data.api.FirebaseStorageEOfficeUploader
+import com.example.model.ArchiveClassification
 import com.example.model.EOfficeMailRecord
 import com.example.model.EOfficeMailStatus
 import com.example.model.EOfficeMailType
 import com.example.model.EOfficeOfficerOption
+import com.example.model.OfficialDocumentNumbering
 import com.example.model.SignatureRequestRecord
 import com.example.util.QrCodeGenerator
 import com.example.util.TrcAssignmentPdfGenerator
@@ -265,6 +267,13 @@ internal fun AddOutgoingMailDialog(
         pejabatNip: String
     ) -> Unit,
     onDismiss: () -> Unit,
+    onSuggestAutoNumber: (ArchiveClassification, String) -> String = { cls, dateIso ->
+        OfficialDocumentNumbering.buildOutgoingMailNumber(
+            existingCount = 0,
+            classification = cls,
+            nowMillis = OfficialDocumentNumbering.parseIsoDateOrFallback(dateIso)
+        )
+    },
     onSubmit: (
         nomorSurat: String,
         isAuto: Boolean,
@@ -282,8 +291,10 @@ internal fun AddOutgoingMailDialog(
     }
 
     var useAutoNumber by remember { mutableStateOf(true) }
-    var nomorSurat by remember(suggestedAutoNumber) { mutableStateOf(suggestedAutoNumber) }
+    var selectedClassification by remember { mutableStateOf(ArchiveClassification.KEBENCANAAN_UMUM) }
+    var isManualClassificationPinned by remember { mutableStateOf(false) }
     var tanggal by remember { mutableStateOf(EOfficeMailRecord.todayIsoDate()) }
+    var nomorSurat by remember(suggestedAutoNumber) { mutableStateOf(suggestedAutoNumber) }
     var tujuan by remember { mutableStateOf("") }
     var perihal by remember { mutableStateOf("") }
     var ringkasanIsi by remember { mutableStateOf("") }
@@ -340,7 +351,7 @@ internal fun AddOutgoingMailDialog(
                     }
                 }
 
-                Text("Mode Penomoran Surat:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("Mode Penomoran Surat (Permendagri 1/2023 & 83/2022):", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -351,7 +362,7 @@ internal fun AddOutgoingMailDialog(
                         selected = useAutoNumber,
                         onClick = {
                             useAutoNumber = true
-                            nomorSurat = suggestedAutoNumber
+                            nomorSurat = onSuggestAutoNumber(selectedClassification, tanggal)
                         },
                         label = { Text("Nomor Otomatis", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
@@ -359,9 +370,46 @@ internal fun AddOutgoingMailDialog(
                         selected = !useAutoNumber,
                         onClick = {
                             useAutoNumber = false
-                            if (nomorSurat == suggestedAutoNumber) nomorSurat = ""
+                            if (nomorSurat == suggestedAutoNumber || nomorSurat == onSuggestAutoNumber(selectedClassification, tanggal)) {
+                                nomorSurat = ""
+                            }
                         },
                         label = { Text("Input Manual", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                    )
+                }
+
+                if (useAutoNumber) {
+                    Text(
+                        text = "Klasifikasi Arsip Resmi (otomatis menyesuaikan Perihal):",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF475569)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ArchiveClassification.OUTGOING_MAIL_OPTIONS.forEach { cls ->
+                            FilterChip(
+                                selected = selectedClassification == cls,
+                                onClick = {
+                                    isManualClassificationPinned = true
+                                    selectedClassification = cls
+                                    nomorSurat = onSuggestAutoNumber(cls, tanggal)
+                                },
+                                label = {
+                                    Text(cls.shortLabel, fontSize = 10.5.sp, maxLines = 1, softWrap = false)
+                                }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${selectedClassification.code}: ${selectedClassification.description}",
+                        fontSize = 10.sp,
+                        color = Color(0xFF0369A1),
+                        lineHeight = 13.sp
                     )
                 }
 
@@ -379,7 +427,12 @@ internal fun AddOutgoingMailDialog(
 
                 OutlinedTextField(
                     value = tanggal,
-                    onValueChange = { tanggal = it },
+                    onValueChange = { newDate ->
+                        tanggal = newDate
+                        if (useAutoNumber) {
+                            nomorSurat = onSuggestAutoNumber(selectedClassification, newDate)
+                        }
+                    },
                     label = { Text("Tanggal Surat *", fontSize = 12.sp) },
                     singleLine = true,
                     trailingIcon = {
@@ -406,7 +459,16 @@ internal fun AddOutgoingMailDialog(
 
                 OutlinedTextField(
                     value = perihal,
-                    onValueChange = { perihal = it },
+                    onValueChange = { newPerihal ->
+                        perihal = newPerihal
+                        if (useAutoNumber && !isManualClassificationPinned) {
+                            val detected = OfficialDocumentNumbering.suggestClassificationForPerihal(newPerihal)
+                            if (detected != selectedClassification) {
+                                selectedClassification = detected
+                                nomorSurat = onSuggestAutoNumber(detected, tanggal)
+                            }
+                        }
+                    },
                     label = { Text("Perihal *", fontSize = 12.sp) },
                     minLines = 2,
                     maxLines = 4,
@@ -556,7 +618,11 @@ internal fun AddOutgoingMailDialog(
                 TextButton(
                     onClick = {
                         dateState.selectedDateMillis?.let { millis ->
-                            tanggal = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+                            val newDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+                            tanggal = newDate
+                            if (useAutoNumber) {
+                                nomorSurat = onSuggestAutoNumber(selectedClassification, newDate)
+                            }
                         }
                         showDatePicker = false
                     }

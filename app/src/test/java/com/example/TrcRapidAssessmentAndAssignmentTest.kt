@@ -188,7 +188,7 @@ class TrcRapidAssessmentAndAssignmentTest {
         assertTrue("NIP Kalaksa wajib terselesaikan", kalaksaNip.isNotBlank())
 
         val letterNo = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(sequenceTail = "009")
-        assertTrue(letterNo.startsWith("800/SPT-TRC/BPBD-MMK/"))
+        assertTrue(letterNo.startsWith("800.1.11.1/SPT-TRC-009/BPBD-MMK/"))
 
         val order = TrcAssignmentOrder(
             orderId = "SPT-TEST-009",
@@ -270,13 +270,13 @@ class TrcRapidAssessmentAndAssignmentTest {
             sequenceTail = "011",
             assignmentType = TrcStandards.SPT_TYPE_DALA
         )
-        assertTrue("Nomor SPT Pelaksanaan DALA wajib berformat 800/SPT-DALA/BPBD-MMK/...", dalaLetterNo.startsWith("800/SPT-DALA/BPBD-MMK/"))
+        assertTrue("Nomor SPT Pelaksanaan DALA wajib berformat 800.1.11.1/SPT-DALA-...", dalaLetterNo.startsWith("800.1.11.1/SPT-DALA-011/BPBD-MMK/"))
 
         val combinedLetterNo = TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
             sequenceTail = "012",
             assignmentType = TrcStandards.SPT_TYPE_TRC_AND_DALA
         )
-        assertTrue("Nomor SPT Gabungan TRC & DALA wajib berformat 800/SPT-TRC-DALA/BPBD-MMK/...", combinedLetterNo.startsWith("800/SPT-TRC-DALA/BPBD-MMK/"))
+        assertTrue("Nomor SPT Gabungan TRC & DALA wajib berformat 800.1.11.1/SPT-TRC-DALA-...", combinedLetterNo.startsWith("800.1.11.1/SPT-TRC-DALA-012/BPBD-MMK/"))
 
         val dalaOrder = order.copy(
             orderId = "SPT-DALA-011",
@@ -352,7 +352,7 @@ class TrcRapidAssessmentAndAssignmentTest {
         val approvedByManajer = icsRepo.updateIncidentCommanderAndSk(
             icName = "AKBP Yana Supriatna, S.I.K., M.Si.",
             icTitleAgency = "Kapolres Mukomuko",
-            skNumber = "188.45/319/KPTS/BUPATI-MMK/2026",
+            skNumber = "100.3.3/319/KPTS/BUPATI-MMK/2026",
             skDate = "2026-11-30",
             officerName = "HITATUN ARAZAK",
             officerNip = "197401282006041006",
@@ -361,21 +361,21 @@ class TrcRapidAssessmentAndAssignmentTest {
         assertTrue("Manajer Pusdalops wajib diizinkan mengubah IC & Nomor SK", approvedByManajer.isSuccess)
         assertEquals("AKBP Yana Supriatna, S.I.K., M.Si.", icsRepo.incidentCommand.value.icName)
         assertEquals("Kapolres Mukomuko", icsRepo.incidentCommand.value.icTitleAgency)
-        assertEquals("188.45/319/KPTS/BUPATI-MMK/2026", icsRepo.incidentCommand.value.skNumber)
+        assertEquals("100.3.3/319/KPTS/BUPATI-MMK/2026", icsRepo.incidentCommand.value.skNumber)
         assertEquals("2026-11-30", icsRepo.incidentCommand.value.skDate)
 
         // 4. Pemegang akun Pusdalops (Operator Pusdalops) juga diizinkan mengedit data IC & Nomor SK
         val approvedByPusdalops = icsRepo.updateIncidentCommanderAndSk(
             icName = "H. Choirul Huda, S.H.",
             icTitleAgency = "Bupati Mukomuko",
-            skNumber = "188.45/325/KPTS/BUPATI-MMK/2026",
+            skNumber = "100.3.3/325/KPTS/BUPATI-MMK/2026",
             skDate = "2026-12-01",
             officerName = "YUDHA SOFRIANTO, S.A.P.",
             officerNip = "199807202025061002",
             officerRole = "Operator Pusdalops-PB"
         )
         assertTrue("Pemegang akun Pusdalops wajib diizinkan mengedit IC & Nomor SK", approvedByPusdalops.isSuccess)
-        assertEquals("188.45/325/KPTS/BUPATI-MMK/2026", icsRepo.incidentCommand.value.skNumber)
+        assertEquals("100.3.3/325/KPTS/BUPATI-MMK/2026", icsRepo.incidentCommand.value.skNumber)
 
         // 5. Verifikasi daftar petugas dari database officers untuk 4 Struktur Seksi
         val officersList = icsRepo.refreshOfficersDirectory()
@@ -418,7 +418,7 @@ class TrcRapidAssessmentAndAssignmentTest {
         assertEquals("Banjir Bandang & Longsor Air Dikit", firestoreMap["incidentName"])
         assertEquals("Pemulihan", firestoreMap["status"])
         assertEquals("H. Choirul Huda, S.H.", firestoreMap["icName"])
-        assertEquals("188.45/325/KPTS/BUPATI-MMK/2026", firestoreMap["skNumber"])
+        assertEquals("100.3.3/325/KPTS/BUPATI-MMK/2026", firestoreMap["skNumber"])
     }
 }
 

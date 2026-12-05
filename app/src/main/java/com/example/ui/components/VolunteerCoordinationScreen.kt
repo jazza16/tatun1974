@@ -980,7 +980,7 @@ private fun VolunteerDashboardTabContent(
                                 "${monthTag}_${volunteers.size}_$purposeSlug"
                             ),
                             category = com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
-                            nomorSurat = "360/DIR-REL/BPBD-MMK/$monthTag",
+                            nomorSurat = com.example.model.OfficialDocumentNumbering.buildVolunteerDirectoryNumber(),
                             docTitle = "Direktori Relawan BPBD (${volunteers.size} Personel)",
                             perihal = purpose,
                             pengirimTujuan = "Kepala Pelaksana BPBD Kab. Mukomuko & Pihak Berkompeten",
@@ -3435,7 +3435,7 @@ private fun VolunteerVerificationTabContent(
                                 "${monthTag}_${volunteers.size}_$purposeSlug"
                             ),
                             category = com.example.model.TteDocumentCategory.DIREKTORI_RELAWAN,
-                            nomorSurat = "360/DIR-REL/BPBD-MMK/$monthTag",
+                            nomorSurat = com.example.model.OfficialDocumentNumbering.buildVolunteerDirectoryNumber(),
                             docTitle = "Direktori Relawan BPBD (${volunteers.size} Personel)",
                             perihal = purpose,
                             pengirimTujuan = "Kepala Pelaksana BPBD Kab. Mukomuko & Pihak Berkompeten",

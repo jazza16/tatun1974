@@ -95,7 +95,10 @@ class EOfficeViewModel(
         _isFeedbackError.value = false
     }
 
-    fun suggestNextOutgoingNumber(): String = repository.generateNextOutgoingNumber()
+    fun suggestNextOutgoingNumber(
+        classification: com.example.model.ArchiveClassification = com.example.model.ArchiveClassification.KEBENCANAAN_UMUM,
+        dateIso: String = ""
+    ): String = repository.generateNextOutgoingNumber(classification = classification, dateIso = dateIso)
 
     fun uploadAttachment(uri: Uri, mailType: EOfficeMailType) {
         if (_isUploadingAttachment.value) return

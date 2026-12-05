@@ -699,8 +699,10 @@ fun WarehouseMovementAndSupplyChainTab(
 
                         val firstReq = effectiveTrcRequests.firstOrNull()
                         val waybillRef = firstReq?.fulfilledRefDocNo?.ifBlank {
-                            "SJ-TRC-${firstReq.trcReportId.ifBlank { "MMK" }}"
-                        } ?: "SJ-TRC-MMK"
+                            com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber(
+                                docTag = "SJ-TRC-${firstReq.trcReportId.ifBlank { "MMK" }}"
+                            )
+                        } ?: com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber("SJ-TRC-MMK")
                         val resolvedTeamForTteSpec = remember(
                             effectiveTrcRequests,
                             activeOfficerName,
@@ -939,7 +941,11 @@ fun WarehouseMovementAndSupplyChainTab(
                                         )
                                     }
 
-                                    val itemDocNo = req.fulfilledRefDocNo.ifBlank { "SJ-ITEM-${req.requestId.takeLast(6)}" }
+                                    val itemDocNo = req.fulfilledRefDocNo.ifBlank {
+                                        com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber(
+                                            docTag = "SJ-ITEM-${req.requestId.takeLast(6)}"
+                                        )
+                                    }
                                     val itemWaybillTteSpec = com.example.model.TteDocumentDraftSpec(
                                         documentKey = com.example.model.TteDocumentCategory.buildStableKey(
                                             com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,

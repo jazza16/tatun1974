@@ -245,8 +245,17 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         evaluateDispositionAlerts(_incomingMails.value)
     }
 
-    fun generateNextOutgoingNumber(): String {
-        return EOfficeMailRecord.generateAutoOutgoingNumber(_outgoingMails.value.size)
+    fun generateNextOutgoingNumber(
+        classification: com.example.model.ArchiveClassification = com.example.model.ArchiveClassification.KEBENCANAAN_UMUM,
+        dateIso: String = ""
+    ): String {
+        val targetMillis = com.example.model.OfficialDocumentNumbering.parseIsoDateOrFallback(dateIso)
+        return EOfficeMailRecord.generateAutoOutgoingNumber(
+            existingCount = _outgoingMails.value.size,
+            nowMillis = targetMillis,
+            classification = classification,
+            existingNumbers = _outgoingMails.value.map { it.nomorSurat }
+        )
     }
 
     suspend fun createIncomingMail(

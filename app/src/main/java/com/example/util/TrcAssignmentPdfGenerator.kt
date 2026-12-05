@@ -62,19 +62,17 @@ object TrcAssignmentPdfGenerator {
         timestampMs: Long = System.currentTimeMillis(),
         assignmentType: String = TrcStandards.SPT_TYPE_TRC
     ): String {
-        val monthYear = SimpleDateFormat("MM/yyyy", Locale.forLanguageTag("id-ID")).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Jakarta")
-        }.format(Date(timestampMs))
-        val seq = sequenceTail.filter { it.isDigit() }.takeLast(3).ifBlank {
-            (timestampMs % 1000L).toString().padStart(3, '0')
-        }
         val codePrefix = when (assignmentType) {
             TrcStandards.SPT_TYPE_DALA -> "SPT-DALA"
             TrcStandards.SPT_TYPE_TRC_AND_DALA -> "SPT-TRC-DALA"
             TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP -> "SPT-TRC-WARGA"
             else -> "SPT-TRC"
         }
-        return "800/$codePrefix/BPBD-MMK/$monthYear/$seq"
+        return com.example.model.OfficialDocumentNumbering.buildSptLetterNumber(
+            sptTag = codePrefix,
+            sequenceTail = sequenceTail,
+            timestampMs = timestampMs
+        )
     }
 
     /**
@@ -1051,12 +1049,17 @@ object TrcAssignmentPdfGenerator {
             timeZone = TimeZone.getTimeZone("Asia/Jakarta")
         }
         val todayStr = dateFormatter.format(Date())
-        val monthYear = SimpleDateFormat("MM/yyyy", Locale.forLanguageTag("id-ID")).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Jakarta")
-        }.format(Date())
         val primary = requests.first()
-        val waybillNo = primary.fulfilledRefDocNo.ifBlank { "SJ-LOG/${primary.trcReportId.ifBlank { "TRC" }}" }
-        val sptLetterNo = "800/SPT-LOG-DROPING/BPBD-MMK/$monthYear/${waybillNo.takeLast(4).filter { it.isLetterOrDigit() }.ifBlank { "01" }}"
+        val waybillNo = primary.fulfilledRefDocNo.ifBlank {
+            com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber(
+                docTag = "SJ-LOG-${primary.trcReportId.ifBlank { "TRC" }}"
+            )
+        }
+        val waybillTail = waybillNo.filter { it.isDigit() }.takeLast(3).ifBlank { "001" }
+        val sptLetterNo = com.example.model.OfficialDocumentNumbering.buildSptLetterNumber(
+            sptTag = "SPT-LOG-DROPING",
+            sequenceTail = waybillTail
+        )
 
         val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
         if (!isRobolectric) {

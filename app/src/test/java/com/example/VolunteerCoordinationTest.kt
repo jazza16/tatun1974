@@ -144,7 +144,8 @@ class VolunteerCoordinationTest {
         assertEquals(VolunteerStatus.ASSIGNED, fetchedAssigned!!.statusEnum())
         assertEquals("Ipuh", fetchedAssigned.assignedDistrict)
         assertEquals("Posko Taktis Pantai Pasar Ipuh", fetchedAssigned.assignedPoskoName)
-        assertTrue(fetchedAssigned.suratTugasNumber.contains("ST-REL/BPBD-MMK"))
+        assertTrue(fetchedAssigned.suratTugasNumber.startsWith("800.1.11.1/ST-REL-"))
+        assertTrue(fetchedAssigned.suratTugasNumber.contains("/BPBD-MMK/"))
         assertNotNull(fetchedAssigned.suratTugasPdfPath)
 
         // 4. Klik [ CHECK-IN POSKO ] -> Mencatat timestamp waktu_checkin & status kehadiran real-time

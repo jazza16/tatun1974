@@ -725,6 +725,9 @@ fun EOfficeSecretariatScreen(
             isSubmitting = isSubmitting,
             uploadedFile = uploadedAttachment,
             onPickAttachment = { uri -> viewModel.uploadAttachment(uri, EOfficeMailType.OUTGOING) },
+            onSuggestAutoNumber = { classification, dateIso ->
+                viewModel.suggestNextOutgoingNumber(classification = classification, dateIso = dateIso)
+            },
             onGenerateDraftPdf = { nomor, tanggal, tujuan, perihal, ringkasan, pNama, pJabatan, pNip ->
                 viewModel.generateAndUploadDraftOutgoingPdf(
                     nomorSurat = nomor,

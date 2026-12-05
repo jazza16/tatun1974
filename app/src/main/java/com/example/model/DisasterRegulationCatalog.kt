@@ -248,6 +248,14 @@ object DisasterRegulationCatalog {
             title = "Pedoman Relawan Penanggulangan Bencana & Desa/Kelurahan Tangguh Bencana (Destana)",
             scopeSummary = "Mengatur registrasi, kode etik, kompetensi, penugasan, perlindungan relawan PB, serta penguatan kapasitas kesiapsiagaan partisipatif berbasis desa dan kelurahan.",
             appliedModules = "Modul Koordinasi Relawan (Registrasi NIK 16 Digit, Keahlian, Check-in Posko, Cetak Surat Tugas Relawan), Tab 1 (Partisipasi Pelaporan Warga)"
+        ),
+        BnpbRegulationRule(
+            regulationNumber = "Peraturan BNPB No. 7 Tahun 2020",
+            year = 2020,
+            categoryTag = "Tata Naskah Dinas BNPB",
+            title = "Tata Naskah Dinas di Lingkungan Badan Nasional Penanggulangan Bencana",
+            scopeSummary = "Mencabut Perka BNPB No. 5 Tahun 2016 & No. 20 Tahun 2010 serta mengatur susunan, format, penomoran, penggunaan kop/cap dinas, dan tata persuratan naskah dinas kebencanaan yang diselaraskan dengan Permendagri No. 1 Tahun 2023 & Permendagri No. 83 Tahun 2022 di tingkat daerah.",
+            appliedModules = "Modul Kesekretariatan (E-Office), Kotak Masuk TTE, Generator PDF Resmi (SPT TRC/DaLA, Surat Tugas Relawan, Laporan Harian, Surat Jalan Logistik & BA Stock Opname)"
         )
     )
 
@@ -289,13 +297,13 @@ object DisasterRegulationCatalog {
             appliedModules = "Firestore Security Rules Surat Rahasia, RBAC 3-Tier E-Office & Pencarian Metadata Naskah Dinas"
         ),
         DigitalArchivingRegulationRule(
-            regulationNumber = "Permendagri No. 1 Tahun 2023 & Peraturan BNPB No. 3 Tahun 2022",
+            regulationNumber = "Permendagri No. 1 Tahun 2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7 Tahun 2020",
             year = 2023,
-            categoryTag = "Tata Naskah Dinas",
-            title = "Tata Naskah Dinas di Lingkungan Pemda & Tata Naskah Dinas BNPB",
-            scopeSummary = "Menyeragamkan format kop surat resmi Pemda/BPBD, struktur penomoran kode klasifikasi kronologis, susunan pejabat penanda tangan, paraf/verifikasi berjenjang, dan pencantuman TTE berbasis QR Code.",
-            studyAndRationale = "Kajian Keseragaman Naskah Dinas: Memastikan setiap keluaran PDF SIPAGAR KITA (Surat Keluar, SPT TRC, Surat Jalan Logistik, Laporan Harian, Laporan DaLA, Surat Tugas Relawan) patuh pada standar tata naskah resmi Pemerintah Kabupaten Mukomuko.",
-            appliedModules = "Generator PDF Resmi BPBD (Surat Keluar, SPT TRC, Laporan Harian, Surat Jalan Logistik, DaLA & Relawan)"
+            categoryTag = "Tata Naskah & Klasifikasi Arsip",
+            title = "Tata Naskah Dinas Pemda, Kode Klasifikasi Arsip & Tata Naskah Dinas BNPB",
+            scopeSummary = "Menyeragamkan format kop surat resmi Pemda/BPBD, kode klasifikasi arsip mutakhir Permendagri No. 83/2022 (300.2 penanggulangan bencana, 800.1.11.1 SPT/Surat Tugas, 100.3.3 SK Kepala Daerah menggantikan kode lama 360/800/188.45), struktur penomoran kronologis bulan Romawi, susunan pejabat penanda tangan, dan TTE berbasis QR Code.",
+            studyAndRationale = "Kajian Keseragaman Naskah Dinas & Tertib Administrasi: Memastikan seluruh keluaran PDF dan penomoran otomatis SIPAGAR KITA (Surat Keluar E-Office, SPT TRC/DaLA, Surat Jalan Logistik, BA Stock Opname, Laporan Harian, DaLA, Surat Tugas Relawan & SK IC) patuh penuh pada Permendagri No. 1/2023, Permendagri No. 83/2022, dan Peraturan BNPB No. 7/2020.",
+            appliedModules = "Generator PDF Resmi & Penomoran Otomatis BPBD (E-Office, SPT TRC/DaLA, Laporan Harian, Logistik/BMN, DaLA, Relawan & SK IC)"
         ),
         DigitalArchivingRegulationRule(
             regulationNumber = "Perka BNPB No. 15 Tahun 2012 & Peraturan BNPB No. 8 Tahun 2019",
@@ -529,9 +537,9 @@ object DisasterRegulationCatalog {
             featureName = "Kesekretariatan (E-Office) • Kearsipan Digital, Surat & Disposisi",
             functionSummary = "Pengarsipan digital Surat Masuk, Disposisi Pimpinan (Manajer/Sekretaris/Kalaksa), serta penerbitan dan pencatatan Surat Keluar terintegrasi Cloud dengan kompresi PDF/Foto <= 2 MB, metadata standar ANRI, dan jejak audit NIP.",
             uu24Articles = "UU No. 24 Tahun 2007 Pasal 18–21, Pasal 48 & Pasal 75",
-            perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012 (Pusdalops-PB), Peraturan BNPB No. 8 Tahun 2019 (Satu Data) & Peraturan BNPB No. 3 Tahun 2022",
-            literacyNote = "Kajian Kearsipan Digital: Surat dan disposisi kebencanaan merupakan arsip vital daerah yang wajib dilindungi keautentikan, keamanan akses (RBAC), dan ketersediaannya secara berkesinambungan meski terjadi bencana fisik di kantor posko.",
-            additionalLegalRefs = "UU No. 43/2009 (Kearsipan) & PP No. 28/2012 • Perpres No. 95/2018 (SPBE) & Kepmenpan RB No. 679/2020 • Peraturan ANRI No. 4/2021 • Permendagri No. 1/2023 (Tata Naskah Dinas)"
+            perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012 (Pusdalops-PB), Peraturan BNPB No. 8 Tahun 2019 (Satu Data) & Peraturan BNPB No. 7 Tahun 2020 (Tata Naskah Dinas)",
+            literacyNote = "Kajian Kearsipan Digital & Tertib Administrasi: Surat dan disposisi kebencanaan menggunakan kode klasifikasi resmi Permendagri No. 83/2022 (300.2 / 800.1.11.1 / 000.1) dan struktur Permendagri No. 1/2023, serta dilindungi keautentikan, RBAC, dan ketersediaannya secara berkesinambungan meski terjadi bencana fisik di posko.",
+            additionalLegalRefs = "UU No. 43/2009 (Kearsipan) & PP No. 28/2012 • Perpres No. 95/2018 (SPBE) & Kepmenpan RB No. 679/2020 • Peraturan ANRI No. 4/2021 • Permendagri No. 1/2023 & Permendagri No. 83/2022"
         ),
         FeatureLegalMapping(
             code = "MODUL TTE",
@@ -540,9 +548,9 @@ object DisasterRegulationCatalog {
             featureName = "Kotak Masuk TTE (Persetujuan Dokumen Elektronik & QR Verifikasi)",
             functionSummary = "Alur persetujuan dan penolakan naskah dinas & surat tugas BPBD dengan verifikasi 2FA (Biometrik/PIN Pejabat), penempelan stempel QR Code verifikasi publik ke PDF resmi, serta mekanisme pembatalan (Revoke).",
             uu24Articles = "UU No. 24 Tahun 2007 Pasal 21, Pasal 50 & Pasal 75",
-            perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012, Perka BNPB No. 3 Tahun 2016 (SKPDB) & Peraturan BNPB No. 3 Tahun 2022",
-            literacyNote = "Kajian Keabsahan TTE & Non-Repudiation: Penandatanganan elektronik ber-2FA menjamin integritas isi dokumen, identitas penanda tangan berbasis NIP, dan percepatan otorisasi komando tanggap darurat secara sah menurut hukum.",
-            additionalLegalRefs = "UU ITE (UU No. 11/2008 jo. UU No. 1/2024 Pasal 5–6 & 11) • PP No. 71/2019 (PSTE) • UU No. 43/2009 (Kearsipan) • Perpres No. 95/2018 (SPBE) • Permendagri No. 1/2023"
+            perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012, Perka BNPB No. 3 Tahun 2016 (SKPDB) & Peraturan BNPB No. 7 Tahun 2020 (Tata Naskah Dinas)",
+            literacyNote = "Kajian Keabsahan TTE & Non-Repudiation: Penandatanganan elektronik ber-2FA menjamin integritas isi dokumen, identitas penanda tangan berbasis NIP, kesesuaian penomoran Permendagri No. 1/2023 & No. 83/2022, dan percepatan otorisasi komando tanggap darurat secara sah menurut hukum.",
+            additionalLegalRefs = "UU ITE (UU No. 11/2008 jo. UU No. 1/2024 Pasal 5–6 & 11) • PP No. 71/2019 (PSTE) • UU No. 43/2009 (Kearsipan) • Perpres No. 95/2018 (SPBE) • Permendagri No. 1/2023 & No. 83/2022"
         )
     )
 

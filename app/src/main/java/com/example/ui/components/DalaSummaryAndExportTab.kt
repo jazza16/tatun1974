@@ -444,7 +444,10 @@ fun DalaSummaryTab(
                             state.assessmentId.ifBlank { "${state.disasterTitle}_${state.district}" }
                         ),
                         category = com.example.model.TteDocumentCategory.LAPORAN_DALA,
-                        nomorSurat = state.assessmentId.ifBlank { "DALA-BPBD-MMK" },
+                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                            classification = com.example.model.ArchiveClassification.EVALUASI_DALA,
+                            docTag = state.assessmentId.ifBlank { "LAP-DALA" }
+                        ),
                         docTitle = "Laporan DaLA • ${state.disasterTitle} (${state.district})",
                         perihal = "Pengkajian Kerusakan & Kerugian Pasca Bencana ${state.disasterTitle} di Kec. ${state.district}",
                         pengirimTujuan = "Kepala Pelaksana BPBD & Kepala Daerah Kab. Mukomuko",

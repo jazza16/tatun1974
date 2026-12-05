@@ -512,8 +512,7 @@ object VolunteerDirectoryExporter {
         }
         val currentDateStr = dateFormatter.format(Date())
         val currentDateTimeStr = "${dateTimeFormatter.format(Date())} WIB"
-        val docNumberMonth = SimpleDateFormat("MM/yyyy", Locale("id", "ID")).format(Date())
-        val docReferenceNumber = "800/ARSIP-REL/PUSDALOPS-BPBD/$docNumberMonth"
+        val docReferenceNumber = com.example.model.OfficialDocumentNumbering.buildVolunteerDirectoryNumber()
 
         val sortedVolunteers = volunteers.sortedWith(
             compareBy<VolunteerEntity> {

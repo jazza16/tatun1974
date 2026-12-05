@@ -712,7 +712,7 @@ fun PoskoLogisticsManagementScreen(
                             "${opnameMonthKey}_$opnamePurposeSlug"
                         ),
                         category = com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME,
-                        nomorSurat = "028/BA-OPNAME/BPBD-MMK/$opnameMonthKey",
+                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber("BA-OPNAME-028"),
                         docTitle = "Berita Acara Stock Opname Logistik ($opnameMonthKey)",
                         perihal = selectedPurpose,
                         pengirimTujuan = "Kepala Pelaksana BPBD & Pejabat Penatausahaan BMN/BMD Kab. Mukomuko",

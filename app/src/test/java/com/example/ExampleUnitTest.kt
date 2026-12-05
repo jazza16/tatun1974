@@ -102,4 +102,103 @@ class ExampleUnitTest {
       signal.footerDisclaimer
     )
   }
+
+  @Test
+  fun `verify OfficialDocumentNumbering complies with Permendagri 1 2023 and 83 2022`() {
+    val dec2026Millis = com.example.model.OfficialDocumentNumbering.parseIsoDateOrFallback("2026-12-04")
+    val feb2026Millis = com.example.model.OfficialDocumentNumbering.parseIsoDateOrFallback("2026-02-15")
+
+    assertEquals("XII" to "2026", com.example.model.OfficialDocumentNumbering.romanMonthAndYear(dec2026Millis))
+    assertEquals("II" to "2026", com.example.model.OfficialDocumentNumbering.romanMonthAndYear(feb2026Millis))
+
+    // SPT TRC, DaLA & Logistik -> 800.1.11.1/SPT-.../BPBD-MMK/<Romawi>/<Tahun>
+    assertEquals(
+      "800.1.11.1/SPT-TRC-009/BPBD-MMK/XII/2026",
+      com.example.model.OfficialDocumentNumbering.buildSptLetterNumber("SPT-TRC", "009", dec2026Millis)
+    )
+    assertEquals(
+      "800.1.11.1/SPT-DALA-012/BPBD-MMK/XII/2026",
+      com.example.model.OfficialDocumentNumbering.buildSptLetterNumber("SPT-DALA", "TRC-012", dec2026Millis)
+    )
+
+    // Surat Tugas Relawan & Direktori Relawan
+    assertEquals(
+      "800.1.11.1/ST-REL-0001/BPBD-MMK/XII/2026",
+      com.example.model.OfficialDocumentNumbering.buildVolunteerAssignmentNumber("1706010101900001", dec2026Millis)
+    )
+    assertEquals(
+      "300.2.11/DIR-REL/BPBD-MMK/XII/2026",
+      com.example.model.OfficialDocumentNumbering.buildVolunteerDirectoryNumber(dec2026Millis)
+    )
+
+    // Laporan Harian Pusdalops & Dokumen Logistik/Gudang
+    assertEquals(
+      "300.2.12.1/LAP-HARIAN-2026-12-04/BPBD-MMK/XII/2026",
+      com.example.model.OfficialDocumentNumbering.buildDailyReportNumber("2026-12-04", dec2026Millis)
+    )
+    assertEquals(
+      "300.2.9/BA-OPNAME-20261204/BPBD-MMK/XII/2026",
+      com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber("BA-OPNAME-20261204", dec2026Millis)
+    )
+
+    // SK Kepala Daerah / Incident Commander & migrasi kode lama 188.45 -> 100.3.3
+    assertEquals(
+      "100.3.3/312/KPTS/BUPATI-MMK/2026",
+      com.example.model.OfficialDocumentNumbering.buildIcSkNumber("312", "2026")
+    )
+    assertEquals(
+      "100.3.3/312/KPTS/BUPATI-MMK/2026",
+      com.example.model.OfficialDocumentNumbering.normalizeLegacyIcSkNumber("188.45/312/KPTS/BUPATI-MMK/2026")
+    )
+    assertEquals(
+      "100.3.3/045/KPTS/BUPATI-MMK/2026",
+      com.example.model.OfficialDocumentNumbering.normalizeLegacyIcSkNumber("188.45/045/KPTS/BUPATI-MMK/2026")
+    )
+
+    // Deteksi klasifikasi otomatis berdasarkan perihal surat keluar
+    assertEquals(
+      com.example.model.ArchiveClassification.SURAT_PERINTAH_TUGAS,
+      com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("SPT Tim Reaksi Cepat Banjir Bandang")
+    )
+    assertEquals(
+      com.example.model.ArchiveClassification.LOGISTIK_PERALATAN,
+      com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("Surat Jalan Droping Sembako Posko Penarik")
+    )
+    assertEquals(
+      com.example.model.ArchiveClassification.EVALUASI_DALA,
+      com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("Pengkajian DaLA Pascabencana Gempa")
+    )
+    assertEquals(
+      com.example.model.ArchiveClassification.KESEKRETARIATAN_UMUM,
+      com.example.model.OfficialDocumentNumbering.suggestClassificationForPerihal("Undangan Rapat Koordinasi Rutin Sekretariat")
+    )
+
+    // Anti-duplikasi penomoran surat keluar meski ada penghapusan item
+    val nextNumber = com.example.model.OfficialDocumentNumbering.buildOutgoingMailNumber(
+      existingCount = 2,
+      classification = com.example.model.ArchiveClassification.OPERASI_DARURAT,
+      nowMillis = dec2026Millis,
+      existingNumbers = listOf(
+        "300.2/001/BPBD-MMK/XII/2026",
+        "300.2.6/005/BPBD-MMK/XII/2026"
+      )
+    )
+    assertEquals("300.2.6/006/BPBD-MMK/XII/2026", nextNumber)
+  }
+
+  @Test
+  fun `verify DisasterRegulationCatalog cites official Permendagri and Peraturan BNPB 7 2020`() {
+    val bnpbRegs = com.example.model.DisasterRegulationCatalog.bnpbRegulations
+    assertTrue(bnpbRegs.any { it.regulationNumber.contains("Peraturan BNPB No. 7 Tahun 2020") })
+    assertFalse(bnpbRegs.any { it.regulationNumber.contains("No. 3 Tahun 2022") })
+
+    val archiveRegs = com.example.model.DisasterRegulationCatalog.digitalArchivingRegulations
+    val tataNaskahRule = archiveRegs.firstOrNull { it.categoryTag.contains("Tata Naskah") }
+    assertNotNull(tataNaskahRule)
+    assertTrue(tataNaskahRule!!.regulationNumber.contains("Permendagri No. 1 Tahun 2023"))
+    assertTrue(tataNaskahRule.regulationNumber.contains("83/2022"))
+    assertTrue(tataNaskahRule.regulationNumber.contains("Peraturan BNPB No. 7 Tahun 2020"))
+    assertFalse(tataNaskahRule.regulationNumber.contains("BNPB No. 3 Tahun 2022"))
+  }
 }
+

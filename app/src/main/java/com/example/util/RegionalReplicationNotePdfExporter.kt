@@ -90,7 +90,7 @@ object RegionalReplicationNotePdfExporter {
         "CATATAN ARSITEKTUR & BLUEPRINT REPLIKASI REGIONAL SIPAGAR KITA"
     const val DOCUMENT_SUBTITLE =
         "Kajian Kelayakan Teknis, Tata Kelola Data & Roadmap Adopsi untuk Kabupaten/Kota di Luar Mukomuko"
-    const val DOCUMENT_NUMBER = "NOTE/002/ARCH-REPLIKASI/PUSDALOPS-PB/BPBD-MMK/2026"
+    const val DOCUMENT_NUMBER = "300.2.10/NOTE-002-REPLIKASI/BPBD-MMK/XII/2026"
 
     data class NoteSubSection(
         val code: String,
@@ -156,7 +156,7 @@ object RegionalReplicationNotePdfExporter {
                         "• Mesin pelaporan warga offline-first (Room SQLite + antrean sinkronisasi otomatis + kamera watermark GPS) dan tombol SOS tahan 3 detik.",
                         "• Manajemen Posko pengungsi (anti-duplikasi NIK 16 digit), gudang logistik FEFO (alarm kedaluwarsa & stok kritis), serta modul DaLA/JITUPASNA.",
                         "• Sistem Sirene Peringatan Dini Four-Eyes Principle, E-Office tata naskah dinas, alur persetujuan TTE Internal QR + verifikasi publik dengan masking 8 digit akhir NIP ASN.",
-                        "• Literasi regulasi nasional (UU 24/2007, UU 43/2009 Kearsipan, UU ITE & PP 71/2019, Perpres 95/2018 SPBE, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023)."
+                        "• Literasi regulasi nasional (UU 24/2007, UU 43/2009 Kearsipan, UU ITE & PP 71/2019, Perpres 95/2018 SPBE, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7/2020)."
                     )
                 ),
                 NoteSubSection(

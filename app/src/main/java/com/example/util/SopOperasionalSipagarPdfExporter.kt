@@ -90,7 +90,7 @@ object SopOperasionalSipagarPdfExporter {
         "DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) APLIKASI SIPAGAR KITA"
     const val DOCUMENT_SUBTITLE =
         "Pedoman Operasional, Penanganan Gagal Operasi (Troubleshooting), Keamanan Data & Pemeliharaan Sistem"
-    const val DOCUMENT_NUMBER = "SOP/001/PUSDALOPS-PB/BPBD-MMK/2026"
+    const val DOCUMENT_NUMBER = "300.2.1/SOP-001/BPBD-MMK/XII/2026"
 
     data class SopSubSection(
         val code: String,
@@ -1241,7 +1241,7 @@ object SopOperasionalSipagarPdfExporter {
                                 "BPBD_MUKOMUKO_V1"
                             ),
                             category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
-                            nomorSurat = "360/SOP-SIPAGAR/BPBD-MMK/2026",
+                            nomorSurat = DOCUMENT_NUMBER,
                             docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
                             perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
                             pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",

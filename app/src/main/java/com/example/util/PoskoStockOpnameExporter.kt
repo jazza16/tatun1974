@@ -64,21 +64,21 @@ object PoskoStockOpnameExporter {
         return when {
             documentPurpose.contains("Mutasi", ignoreCase = true) -> OfficialDocumentSpec(
                 title = "LAPORAN PERTANGGUNGJAWABAN MUTASI PERSEDIAAN & DISTRIBUSI BANTUAN (BMN/BMD)",
-                numberPrefix = "LPJ-MUT/BPBD-MM",
+                numberPrefix = "LPJ-MUT",
                 closingDocumentName = "Laporan Pertanggungjawaban Mutasi Persediaan Logistik & Distribusi Bantuan (NIK 16 Digit)",
                 executorTitle = "Petugas Pelaksana Pertanggungjawaban Mutasi",
                 fileNamePrefix = "LPJ_Mutasi_Persediaan_BMN_Logistik_BPBD_Mukomuko"
             )
             documentPurpose.contains("Rekonsiliasi", ignoreCase = true) -> OfficialDocumentSpec(
                 title = "BERITA ACARA REKONSILIASI ASET KEBENCANAAN & TATA KELOLA BMN / BMD",
-                numberPrefix = "BA-REKON/BPBD-MM",
+                numberPrefix = "BA-REKON",
                 closingDocumentName = "Berita Acara Rekonsiliasi Aset Kebencanaan & Persediaan Logistik (BMN/BMD)",
                 executorTitle = "Petugas Pelaksana Rekonsiliasi Aset BMN/BMD",
                 fileNamePrefix = "BA_Rekonsiliasi_Aset_BMN_Logistik_BPBD_Mukomuko"
             )
             else -> OfficialDocumentSpec(
                 title = "BERITA ACARA STOCK OPNAME LOGISTIK & TATA KELOLA BARANG MILIK NEGARA / DAERAH (BMN/BMD)",
-                numberPrefix = "BA-SO/BPBD-MM",
+                numberPrefix = "BA-OPNAME",
                 closingDocumentName = "Berita Acara Stock Opname Persediaan Logistik & Aset Kebencanaan",
                 executorTitle = "Petugas Pelaksana Stock Opname",
                 fileNamePrefix = "BA_Stock_Opname_BMN_Logistik_BPBD_Mukomuko"
@@ -571,9 +571,12 @@ object PoskoStockOpnameExporter {
             minFontSize = 7.2f
         )
         y += 11.5f
+        val officialDocNo = com.example.model.OfficialDocumentNumbering.buildLogisticsDocumentNumber(
+            docTag = "${docSpec.numberPrefix}-$docNumberDate"
+        )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Nomor Dokumen: ${docSpec.numberPrefix}/$docNumberDate • Dicetak: $fullDateStr",
+            text = "Nomor Dokumen: $officialDocNo • Dicetak: $fullDateStr",
             x = centerX,
             y = y,
             maxWidth = contentWidth,

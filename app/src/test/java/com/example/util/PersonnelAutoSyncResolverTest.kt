@@ -41,7 +41,7 @@ class PersonnelAutoSyncResolverTest {
             TrcLogisticsFollowUpRequest(
                 requestId = "REQ-LOG-01",
                 trcReportId = "TRC-2026-006",
-                assignmentLetterNumber = "800/SPT-TRC/BPBD-MMK/12/2026/006",
+                assignmentLetterNumber = "800.1.11.1/SPT-TRC-006/BPBD-MMK/XII/2026",
                 poskoId = "POSKO-KOTA",
                 poskoCode = "TRC-006",
                 poskoName = "Balai Desa Tanah Rekah",
@@ -58,7 +58,7 @@ class PersonnelAutoSyncResolverTest {
             TrcLogisticsFollowUpRequest(
                 requestId = "REQ-LOG-02",
                 trcReportId = "TRC-2026-006",
-                assignmentLetterNumber = "800/SPT-TRC/BPBD-MMK/12/2026/006",
+                assignmentLetterNumber = "800.1.11.1/SPT-TRC-006/BPBD-MMK/XII/2026",
                 poskoId = "POSKO-KOTA",
                 poskoCode = "TRC-006",
                 poskoName = "Balai Desa Tanah Rekah",
@@ -211,7 +211,7 @@ class PersonnelAutoSyncResolverTest {
         val roster = PersonnelAutoSyncResolver.buildDefaultAsnRoster()
         val order = TrcAssignmentOrder(
             orderId = "SPT-2026-100",
-            letterNumber = "800/SPT-TRC/BPBD-MMK/12/2026/100",
+            letterNumber = "800.1.11.1/SPT-TRC-100/BPBD-MMK/XII/2026",
             incidentCode = "TRC-2026-100",
             disasterTitle = "Banjir Luapan Sungai",
             locationDistrict = "Penarik",
@@ -265,7 +265,7 @@ class PersonnelAutoSyncResolverTest {
             TrcLogisticsFollowUpRequest(
                 requestId = "REQ-LOG-PDF",
                 trcReportId = "TRC-2026-006",
-                assignmentLetterNumber = "800/SPT-TRC/BPBD-MMK/12/2026/006",
+                assignmentLetterNumber = "800.1.11.1/SPT-TRC-006/BPBD-MMK/XII/2026",
                 poskoId = "POSKO-KOTA",
                 poskoCode = "TRC-006",
                 poskoName = "Balai Desa Tanah Rekah",
@@ -309,7 +309,7 @@ class PersonnelAutoSyncResolverTest {
         )
         val sptOrder = TrcAssignmentOrder(
             orderId = "SPT-PDF-01",
-            letterNumber = "800/SPT-TRC/BPBD-MMK/12/2026/001",
+            letterNumber = "800.1.11.1/SPT-TRC-001/BPBD-MMK/XII/2026",
             incidentCode = "TRC-2026-001",
             disasterTitle = "Banjir Bandang",
             locationDistrict = "Penarik",
