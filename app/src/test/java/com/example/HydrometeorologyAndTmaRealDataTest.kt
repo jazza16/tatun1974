@@ -225,4 +225,153 @@ class HydrometeorologyAndTmaRealDataTest {
         )
         assertEquals(DisasterTriageLevel.HIJAU_AMAN, triageSignal.level)
     }
+
+    @Test
+    fun officialBpbdReleaseAndHierarchicalReport_blocksUnauthenticatedCitizen_andGeneratesRealDataPdfForOfficialOfficer() {
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        officerAuth.logoutOfficer()
+        assertFalse(com.example.util.OfficialBpbdReleaseReportPdfGenerator.isAuthorizedOfficialOfficer(context))
+
+        val district = MukomukoDistricts.list.first { it.id == "kota_mukomuko" }
+        val draftPayload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_2_MANAJER_KE_KALAKSA,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = emptyList(),
+            latestEarthquake = null
+        )
+
+        // 1. Pastikan warga / sesi tanpa login Petugas Resmi DITOLAK (SecurityException)
+        var blockedBySecurityGate = false
+        try {
+            com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildOfficialPdfBytes(context, draftPayload)
+        } catch (_: SecurityException) {
+            blockedBySecurityGate = true
+        }
+        assertTrue(
+            "Pembuatan PDF Kop Resmi BPBD wajib menolak akses apabila bukan Petugas Resmi yang login",
+            blockedBySecurityGate
+        )
+
+        // 2. Login sebagai Petugas Resmi Pusdalops BPBD
+        officerAuth.loginOfficerDirectly(
+            name = "HITATUN ARAZAK",
+            badgeId = "197401282006041006",
+            shift = "Shift Siaga 24 Jam",
+            role = com.example.data.local.OfficerRoles.MANAJER
+        )
+        assertTrue(com.example.util.OfficialBpbdReleaseReportPdfGenerator.isAuthorizedOfficialOfficer(context))
+
+        // Catat 1 pembacaan nyata TMA Bendung Manjunto (210 cm -> SIAGA)
+        val tmaRec = TmaMonitoringRepository.recordRealTmaObservation(
+            context = context,
+            stationId = "manjunto_weir",
+            waterLevelCm = 210.0,
+            gateStatus = "Buka Sebagian",
+            waterTrend = "Naik Cepat",
+            upstreamWeather = "Hujan Lebat di Hulu",
+            observerName = "Hitatun Arazak",
+            observerUnitOrRole = "Manajer Pusdalops-PB",
+            notes = "Pemantauan lapangan nyata"
+        )
+
+        val verifiedPayload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_2_MANAJER_KE_KALAKSA,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = listOf(tmaRec),
+            latestEarthquake = null
+        )
+
+        // Pastikan penomoran sesuai Permendagri No. 1/2023 & Permendagri No. 83/2022 (300.2.12.1/.../BPBD-MMK/...)
+        assertTrue(verifiedPayload.nomorSurat.startsWith("300.2.12.1/"))
+        assertTrue(verifiedPayload.nomorSurat.contains("/BPBD-MMK/"))
+        assertTrue(verifiedPayload.section2DataFaktualNyata.contains("210 cm"))
+        assertTrue(
+            "Pos TMA yang belum dicatat tetap harus jujur tertulis BELUM ADA CATATAN TMA NYATA",
+            verifiedPayload.section2DataFaktualNyata.contains("BELUM ADA CATATAN TMA NYATA")
+        )
+
+        val pdfBytes = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildOfficialPdfBytes(context, verifiedPayload)
+        assertTrue(pdfBytes.isNotEmpty())
+        val pdfText = String(pdfBytes, Charsets.UTF_8)
+        assertTrue("Header dokumen wajib berformat PDF valid (%PDF-)", pdfText.startsWith("%PDF-"))
+
+        officerAuth.logoutOfficer()
+    }
+
+    @Test
+    fun tmaButtonsAndEndpoint_lockedForNonAdmin_andUnlockedForAdminOrLocationAssignedRecorder() {
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        officerAuth.logoutOfficer()
+        TmaMonitoringRepository.clearAuthorizedTmaRecorders(context)
+
+        // 1. Default daftar Juru Catat TMA wajib kosong (0 dummy) & sesi warga terkunci penuh
+        assertTrue(TmaMonitoringRepository.getAuthorizedTmaRecorders(context).isEmpty())
+        assertFalse(TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context))
+        assertFalse(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, null))
+        assertFalse(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_dikit_awlr"))
+        assertFalse(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_bantal_awlr"))
+
+        // 2. Petugas non-Admin biasa yang belum terdaftar sebagai Juru Catat TMA lokasi pos juga tetap terkunci
+        officerAuth.loginOfficerDirectly(
+            name = "Operator Biasa",
+            badgeId = "199002022020121002",
+            shift = "Shift Siaga 24 Jam",
+            role = com.example.data.local.OfficerRoles.OPERATOR
+        )
+        assertFalse(TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context))
+        assertFalse(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, null))
+        assertFalse(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_dikit_awlr"))
+
+        // 3. Sesi Admin (SuperAdmin / Administrator) memiliki akses penuh ke seluruh pos & Endpoint BWS
+        officerAuth.loginOfficerDirectly(
+            name = "Admin Sistem BPBD",
+            badgeId = "197401282006041006",
+            shift = "Shift Siaga 24 Jam",
+            role = com.example.data.local.OfficerRoles.SUPER_ADMIN
+        )
+        assertTrue(TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context))
+        assertTrue(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, null))
+        assertTrue(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_dikit_awlr"))
+        assertTrue(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_bantal_awlr"))
+
+        // 4. Ketika nanti Admin mendaftarkan Petugas Resmi Pencatat TMA sesuai lokasi posnya (misal khusus Pos Air Dikit)
+        val registered = TmaMonitoringRepository.registerTmaRecorderForStation(
+            context = context,
+            officerNip = "198805052015031005",
+            officerName = "Petugas Juru Catat Air Dikit",
+            agencyUnit = "BWS Sumatera VII Bengkulu",
+            assignedStationId = "air_dikit_awlr"
+        )
+        assertTrue(registered)
+
+        // Login sebagai Petugas Juru Catat Pos Air Dikit (Role Operator):
+        // Hanya Pos Air Dikit yang terbuka, sedangkan pos lain & Endpoint BWS tetap terkunci
+        officerAuth.loginOfficerDirectly(
+            name = "Petugas Juru Catat Air Dikit",
+            badgeId = "198805052015031005",
+            shift = "Shift Siaga 24 Jam",
+            role = com.example.data.local.OfficerRoles.OPERATOR
+        )
+        assertFalse("Endpoint BWS tetap wajib dikunci khusus Admin", TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context))
+        assertTrue(TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, null))
+        assertTrue(
+            "Pos Air Dikit wajib terbuka untuk Juru Catat TMA yang ditugaskan di lokasi Air Dikit",
+            TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_dikit_awlr")
+        )
+        assertFalse(
+            "Pos lain (Air Bantal / Manjunto) tetap wajib terkunci bagi Juru Catat Air Dikit",
+            TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, "air_bantal_awlr")
+        )
+
+        TmaMonitoringRepository.clearAuthorizedTmaRecorders(context)
+        officerAuth.logoutOfficer()
+    }
 }

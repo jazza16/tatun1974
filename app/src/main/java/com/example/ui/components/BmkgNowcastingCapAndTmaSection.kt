@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SettingsInputAntenna
@@ -79,6 +80,8 @@ import java.util.Locale
  * 1. Umpan Resmi Nowcasting BMKG berbasis Common Alerting Protocol (CAP XML) Provinsi Bengkulu & 15 Kecamatan Mukomuko.
  * 2. Monitor & Pencatatan Resmi Tinggi Muka Air (TMA / Peilschaal / AWLR) Bendung Air Manjunto, DAS Selagan,
  *    Pos AWLR Air Dikit, dan Pos AWLR Air Bantal (100% Data Nyata, Tanpa Angka Dummy).
+ *    Sambil menunggu daftar resmi Petugas Juru Catat TMA dari dinas terkait, seluruh tombol "+Catat" dan "Endpoint BWS"
+ *    dikunci dan hanya dapat diakses oleh Admin (atau Sesi Login Petugas Resmi Pencatat TMA sesuai lokasi posnya).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,16 +102,53 @@ fun BmkgNowcastingCapAndTmaSection(
         notes: String
     ) -> Unit,
     onDeleteTmaObservation: (String) -> Unit,
+    onRequestOfficerLogin: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val officerAuth = remember { OfficerAuthManager(context) }
+    val isAdminAuthorized = TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context)
+    val canRecordAnyStation = TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, null)
 
     var showRecordTmaDialog by remember { mutableStateOf(false) }
     var selectedStationForInput by remember {
         mutableStateOf(TmaMonitoringRepository.OFFICIAL_STATIONS.first().stationId)
     }
     var showBwsEndpointDialog by remember { mutableStateOf(false) }
+
+    fun requireAdminOrStationRecorderAccess(
+        stationId: String?,
+        stationLabel: String,
+        onAllowed: () -> Unit
+    ) {
+        if (TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, stationId)) {
+            onAllowed()
+        } else {
+            Toast.makeText(
+                context,
+                "Akses Dikunci: Sambil menunggu daftar resmi Petugas Juru Catat TMA ($stationLabel) dari dinas terkait, fitur ini hanya dapat diakses oleh Admin.",
+                Toast.LENGTH_LONG
+            ).show()
+            if (!officerAuth.isOfficerLoggedIn() && !officerAuth.isAdminLoggedIn()) {
+                onRequestOfficerLogin()
+            }
+        }
+    }
+
+    fun requireStrictAdminAccess(actionDescription: String, onAllowed: () -> Unit) {
+        if (TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context)) {
+            onAllowed()
+        } else {
+            Toast.makeText(
+                context,
+                "Akses Dikunci (Khusus Admin): Fitur $actionDescription dikunci sementara agar tidak diakses pihak yang tidak berkompeten.",
+                Toast.LENGTH_LONG
+            ).show()
+            if (!officerAuth.isOfficerLoggedIn() && !officerAuth.isAdminLoggedIn()) {
+                onRequestOfficerLogin()
+            }
+        }
+    }
 
     val latestPerStation = remember(tmaObservations) {
         TmaMonitoringRepository.OFFICIAL_STATIONS.associate { st ->
@@ -422,12 +462,60 @@ fun BmkgNowcastingCapAndTmaSection(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Banner Status Penguncian Tombol +Catatan & Endpoint BWS (Khusus Admin / Juru Catat TMA Resmi per Lokasi)
+                val lockBannerColor = when {
+                    isAdminAuthorized -> Color(0xFF0D9488)
+                    canRecordAnyStation -> Color(0xFF0284C7)
+                    else -> Color(0xFFD97706)
+                }
+                Surface(
+                    color = lockBannerColor.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, lockBannerColor.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tma_access_lock_notice_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = if (canRecordAnyStation) Icons.Default.Verified else Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = lockBannerColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                isAdminAuthorized ->
+                                    "AKSES ADMIN AKTIF: Seluruh tombol '+ Catat Papan Duga', '+ Input TMA', dan 'Endpoint BWS' terbuka untuk Admin. Skenario login Juru Catat TMA per lokasi pos siap diaktifkan setelah daftar resmi dari dinas terkait diterima."
+                                canRecordAnyStation ->
+                                    "SESI PETUGAS PENCATAT TMA AKTIF: Akses pencatatan TMA terbuka sesuai lokasi pos hidrologi penugasan resmi Anda."
+                                else ->
+                                    "TOMBOL '+CATATAN & ENDPOINT' DIKUNCI SEMENTARA (KHUSUS ADMIN): Sambil menunggu daftar nama Petugas Juru Catat TMA dari dinas terkait (BWS Sumatera VII / Dinas PUPR), seluruh tombol '+ Catat Papan Duga', '+ Input TMA', dan 'Endpoint BWS' dikunci agar tidak diakses pihak yang tidak berkompeten. Akan dibuka kembali dengan Sesi Login Petugas Resmi Pencatat TMA sesuai lokasi posnya."
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Daftar 4 Pos Pemantauan Hidrologi Utama Mukomuko
                 TmaMonitoringRepository.OFFICIAL_STATIONS.forEach { station ->
                     val latestRec = latestPerStation[station.stationId]
                     val status = latestRec?.status ?: TmaAlertStatus.BELUM_TERCATAT
+                    val canRecordThisStation = TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(
+                        context = context,
+                        stationId = station.stationId
+                    )
                     val statusColor = when (status) {
                         TmaAlertStatus.AWAS -> Color(0xFFDC2626)
                         TmaAlertStatus.SIAGA -> Color(0xFFEA580C)
@@ -521,23 +609,30 @@ fun BmkgNowcastingCapAndTmaSection(
                                         }
                                     }
 
-                                    IconButton(
-                                        onClick = {
-                                            onDeleteTmaObservation(latestRec.id)
-                                            Toast.makeText(
-                                                context,
-                                                "Catatan TMA ${station.stationName} dihapus dari arsip.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        },
-                                        modifier = Modifier.testTag("btn_delete_tma_${station.stationId}")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.DeleteOutline,
-                                            contentDescription = "Hapus/Koreksi Catatan TMA",
-                                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                    if (canRecordThisStation) {
+                                        IconButton(
+                                            onClick = {
+                                                requireAdminOrStationRecorderAccess(
+                                                    stationId = station.stationId,
+                                                    stationLabel = station.stationName
+                                                ) {
+                                                    onDeleteTmaObservation(latestRec.id)
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Catatan TMA ${station.stationName} dihapus dari arsip.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("btn_delete_tma_${station.stationId}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = "Hapus/Koreksi Catatan TMA",
+                                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -548,21 +643,36 @@ fun BmkgNowcastingCapAndTmaSection(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
                             ) {
+                                val stationButtonTint = if (canRecordThisStation) {
+                                    Color(0xFF0D9488)
+                                } else {
+                                    Color(0xFF64748B)
+                                }
                                 TextButton(
                                     onClick = {
-                                        selectedStationForInput = station.stationId
-                                        showRecordTmaDialog = true
+                                        requireAdminOrStationRecorderAccess(
+                                            stationId = station.stationId,
+                                            stationLabel = station.stationName
+                                        ) {
+                                            selectedStationForInput = station.stationId
+                                            showRecordTmaDialog = true
+                                        }
                                     },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = stationButtonTint),
                                     modifier = Modifier.testTag("btn_input_tma_${station.stationId}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Add,
+                                        imageVector = if (canRecordThisStation) Icons.Default.Add else Icons.Default.Lock,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Catat Papan Duga (TMA Nyata)",
+                                        text = if (canRecordThisStation) {
+                                            "Catat Papan Duga (TMA Nyata)"
+                                        } else {
+                                            "Terkunci (Khusus Admin / Juru Catat Pos)"
+                                        },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -575,44 +685,74 @@ fun BmkgNowcastingCapAndTmaSection(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Tombol Aksi Utama: Input Cepat TMA & Konfigurasi Endpoint BWS Sumatera VII
+                // Dikunci untuk non-Admin sambil menunggu daftar resmi Juru Catat TMA per lokasi pos
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { showRecordTmaDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
+                        onClick = {
+                            requireAdminOrStationRecorderAccess(
+                                stationId = null,
+                                stationLabel = "Seluruh Pos Hidrologi"
+                            ) {
+                                val firstAllowedStation = TmaMonitoringRepository.OFFICIAL_STATIONS.firstOrNull {
+                                    TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, it.stationId)
+                                } ?: TmaMonitoringRepository.OFFICIAL_STATIONS.first()
+                                selectedStationForInput = firstAllowedStation.stationId
+                                showRecordTmaDialog = true
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (canRecordAnyStation) Color(0xFF0D9488) else Color(0xFF475569),
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("btn_open_record_tma_dialog")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = if (canRecordAnyStation) Icons.Default.Add else Icons.Default.Lock,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Input TMA Nyata Lapangan",
+                            text = if (canRecordAnyStation) {
+                                "Input TMA Nyata Lapangan"
+                            } else {
+                                "Input TMA Dikunci (Khusus Admin)"
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
                     OutlinedButton(
-                        onClick = { showBwsEndpointDialog = true },
+                        onClick = {
+                            requireStrictAdminAccess("Konfigurasi Endpoint Telemetri BWS Sumatera VII") {
+                                showBwsEndpointDialog = true
+                            }
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isAdminAuthorized) Color(0xFF0D9488) else Color(0xFF64748B).copy(alpha = 0.65f)
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = if (isAdminAuthorized) Color(0xFF0D9488) else Color(0xFF64748B)
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.testTag("btn_configure_bws_endpoint")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Link,
+                            imageVector = if (isAdminAuthorized) Icons.Default.Link else Icons.Default.Lock,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Endpoint BWS",
+                            text = if (isAdminAuthorized) "Endpoint BWS" else "Endpoint BWS (Terkunci)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -622,15 +762,25 @@ fun BmkgNowcastingCapAndTmaSection(
         }
     }
 
-    // Dialog Input Catatan TMA Nyata (Papan Duga / Peilschaal)
-    if (showRecordTmaDialog) {
+    // Dialog Input Catatan TMA Nyata (Papan Duga / Peilschaal) — Hanya terbuka jika lolos verifikasi Admin / Juru Catat TMA Lokasi Pos
+    if (showRecordTmaDialog && canRecordAnyStation) {
+        val allowedStations = remember(isAdminAuthorized, canRecordAnyStation) {
+            TmaMonitoringRepository.OFFICIAL_STATIONS.filter {
+                TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, it.stationId)
+            }.ifEmpty { TmaMonitoringRepository.OFFICIAL_STATIONS }
+        }
         val defaultObserver = remember {
-            officerAuth.getOfficerName().ifBlank { "Petugas Piket / Juru Bendung" }
+            officerAuth.getOfficerName().ifBlank { "Administrator / Juru Bendung" }
         }
         val defaultUnit = remember {
             officerAuth.getOfficerRole().ifBlank { "Pusdalops BPBD / Juru Bendung BWS Sumatera VII" }
         }
-        var stationId by remember { mutableStateOf(selectedStationForInput) }
+        var stationId by remember {
+            mutableStateOf(
+                allowedStations.firstOrNull { it.stationId == selectedStationForInput }?.stationId
+                    ?: allowedStations.first().stationId
+            )
+        }
         var waterLevelInput by remember { mutableStateOf("") }
         var gateStatus by remember { mutableStateOf("Pintu Air Normal") }
         var waterTrend by remember { mutableStateOf("Stabil") }
@@ -639,9 +789,9 @@ fun BmkgNowcastingCapAndTmaSection(
         var observerUnit by remember { mutableStateOf(defaultUnit) }
         var notes by remember { mutableStateOf("") }
 
-        val currentStationSpec = TmaMonitoringRepository.OFFICIAL_STATIONS.firstOrNull {
+        val currentStationSpec = allowedStations.firstOrNull {
             it.stationId == stationId
-        } ?: TmaMonitoringRepository.OFFICIAL_STATIONS.first()
+        } ?: allowedStations.first()
 
         AlertDialog(
             onDismissRequest = { showRecordTmaDialog = false },
@@ -660,7 +810,7 @@ fun BmkgNowcastingCapAndTmaSection(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Pilih Pos Bendung / DAS:",
+                        text = "Pilih Pos Bendung / DAS Sesuai Kewenangan:",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -668,7 +818,7 @@ fun BmkgNowcastingCapAndTmaSection(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        TmaMonitoringRepository.OFFICIAL_STATIONS.forEach { st ->
+                        allowedStations.forEach { st ->
                             FilterChip(
                                 selected = (stationId == st.stationId),
                                 onClick = { stationId = st.stationId },
@@ -762,6 +912,14 @@ fun BmkgNowcastingCapAndTmaSection(
             confirmButton = {
                 Button(
                     onClick = {
+                        if (!TmaMonitoringRepository.isAuthorizedTmaRecorderForStation(context, stationId)) {
+                            Toast.makeText(
+                                context,
+                                "Akses ditolak: Anda tidak memiliki otorisasi pencatatan TMA untuk lokasi pos ini.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@Button
+                        }
                         val parsedCm = waterLevelInput.trim().toDoubleOrNull()
                         if (parsedCm == null || parsedCm < 0.0) {
                             Toast.makeText(
@@ -801,8 +959,8 @@ fun BmkgNowcastingCapAndTmaSection(
         )
     }
 
-    // Dialog Konfigurasi Endpoint REST JSON Telemetri AWLR BWS Sumatera VII / SIH3
-    if (showBwsEndpointDialog) {
+    // Dialog Konfigurasi Endpoint REST JSON Telemetri AWLR BWS Sumatera VII / SIH3 (Khusus Admin)
+    if (showBwsEndpointDialog && isAdminAuthorized) {
         var endpointInput by remember {
             mutableStateOf(TmaMonitoringRepository.getCustomBwsEndpointUrl(context))
         }
@@ -810,7 +968,7 @@ fun BmkgNowcastingCapAndTmaSection(
             onDismissRequest = { showBwsEndpointDialog = false },
             title = {
                 Text(
-                    text = "Integrasi Endpoint Telemetri AWLR BWS Sumatera VII",
+                    text = "Integrasi Endpoint Telemetri AWLR BWS Sumatera VII (Khusus Admin)",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -835,6 +993,10 @@ fun BmkgNowcastingCapAndTmaSection(
             confirmButton = {
                 Button(
                     onClick = {
+                        if (!TmaMonitoringRepository.isAdminAuthorizedForTmaAndEndpoint(context)) {
+                            showBwsEndpointDialog = false
+                            return@Button
+                        }
                         TmaMonitoringRepository.saveCustomBwsEndpointUrl(context, endpointInput)
                         showBwsEndpointDialog = false
                         onRefreshCapAndTma()

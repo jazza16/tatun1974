@@ -179,6 +179,7 @@ fun EOfficeSecretariatScreen(
 
     var showAddIncomingDialog by remember { mutableStateOf(false) }
     var showAddOutgoingDialog by remember { mutableStateOf(false) }
+    var showOfficialBpbdReleaseDialog by remember { mutableStateOf(false) }
     var selectedMailDetail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
     var dispositionTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
     var completeTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
@@ -654,6 +655,9 @@ fun EOfficeSecretariatScreen(
                             viewModel.clearAttachmentState()
                             showAddOutgoingDialog = true
                         },
+                        onOpenOfficialBpbdReleaseFormClick = {
+                            showOfficialBpbdReleaseDialog = true
+                        },
                         onMailClick = { selectedMailDetail = it }
                     )
                 }
@@ -927,6 +931,25 @@ fun EOfficeSecretariatScreen(
             )
         }
     }
+
+    // FORM KOP RESMI BPBD: PEMBERITAHUAN/RILIS & LAPORAN BERJENJANG PIMPINAN (KHUSUS PETUGAS RESMI)
+    if (showOfficialBpbdReleaseDialog) {
+        val currentTmaList: List<com.example.data.repository.TmaObservationRecord> = remember(context) {
+            com.example.data.repository.TmaMonitoringRepository.getObservations(context)
+        }
+        OfficialBpbdReleaseReportFormDialog(
+            initialMode = com.example.util.OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN,
+            currentDistrict = currentDistrict,
+            capSyncResult = null,
+            hydroAnomalySnapshot = null,
+            tmaObservations = currentTmaList,
+            latestEarthquake = null,
+            onSavedToEOffice = {
+                showOfficialBpbdReleaseDialog = false
+            },
+            onDismiss = { showOfficialBpbdReleaseDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -1019,6 +1042,7 @@ private fun OutgoingMailTabContent(
     onStatusFilterChange: (String) -> Unit,
     canCreateMail: Boolean,
     onAddOutgoingClick: () -> Unit,
+    onOpenOfficialBpbdReleaseFormClick: () -> Unit = {},
     onMailClick: (EOfficeMailRecord) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1039,6 +1063,27 @@ private fun OutgoingMailTabContent(
                 Text(
                     text = "+ Tambah Surat Keluar",
                     fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = onOpenOfficialBpbdReleaseFormClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_open_eoffice_official_bpbd_release_form")
+            ) {
+                Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "+ Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White
                 )

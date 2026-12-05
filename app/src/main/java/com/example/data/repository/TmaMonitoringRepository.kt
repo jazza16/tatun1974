@@ -89,15 +89,164 @@ data class TmaObservationRecord(
     val sourceType: String         // "INPUT_PAPAN_DUGA_LAPANGAN" atau "TELEMETRI_AWLR_BWS"
 )
 
+/**
+ * Penugasan Resmi Petugas Juru Catat TMA berdasarkan Lokasi Pos Hidrologi / Bendung (`assignedStationId`).
+ * Sambil menunggu daftar nama resmi Juru Catat TMA dari dinas terkait (BWS Sumatera VII / Dinas PUPR),
+ * daftar ini kosong secara default (0 data dummy) sehingga akses tombol "+Catat" & "Endpoint"
+ * dikunci penuh dan hanya dapat dibuka oleh Admin.
+ */
+data class TmaRecorderAssignment(
+    val officerNip: String,
+    val officerName: String,
+    val agencyUnit: String,
+    val assignedStationId: String
+)
+
 object TmaMonitoringRepository {
     private const val TAG = "TmaMonitoringRepo"
     private const val PREFS_NAME = "sipagar_real_tma_ledger_prefs"
     private const val KEY_OBSERVATIONS_JSON = "real_tma_observations_json"
     private const val KEY_CUSTOM_BWS_ENDPOINT_URL = "custom_bws_awlr_endpoint_url"
+    private const val KEY_AUTHORIZED_TMA_RECORDERS_JSON = "authorized_tma_recorders_by_station_json"
     private const val FIRESTORE_COLLECTION = "tma_river_observations"
 
     // Jendela keaktifan catatan TMA untuk memicu peringatan dini aktif (24 jam sejak pengamatan nyata)
     const val ACTIVE_OBSERVATION_WINDOW_MS = 24L * 60L * 60_000L
+
+    /**
+     * Memeriksa apakah sesi aktif saat ini adalah Administrator resmi aplikasi
+     * (Master Admin login atau sesi Petugas Resmi berwenang Admin / SuperAdmin / Manajer Pusdalops-PB).
+     */
+    fun isAdminAuthorizedForTmaAndEndpoint(context: Context): Boolean {
+        val auth = com.example.data.local.OfficerAuthManager(context)
+        return auth.isAdministratorSessionActive()
+    }
+
+    /**
+     * Mengambil daftar Petugas Juru Catat TMA resmi yang telah didaftarkan per lokasi pos (`assignedStationId`).
+     * Default: `emptyList()` (kosong sambil menunggu daftar resmi dari dinas terkait, tanpa data dummy).
+     */
+    fun getAuthorizedTmaRecorders(context: Context): List<TmaRecorderAssignment> {
+        val raw = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_AUTHORIZED_TMA_RECORDERS_JSON, null)
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<TmaRecorderAssignment>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val nip = obj.optString("officerNip", "").trim()
+                val name = obj.optString("officerName", "").trim()
+                val unit = obj.optString("agencyUnit", "").trim()
+                val stationId = obj.optString("assignedStationId", "").trim()
+                if (nip.isNotBlank() && stationId.isNotBlank()) {
+                    list.add(
+                        TmaRecorderAssignment(
+                            officerNip = nip,
+                            officerName = name.ifBlank { "Juru Catat TMA" },
+                            agencyUnit = unit.ifBlank { "BWS Sumatera VII / Dinas PUPR" },
+                            assignedStationId = stationId
+                        )
+                    )
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Mendaftarkan Petugas Resmi Pencatat TMA untuk lokasi pos tertentu (`assignedStationId`).
+     * Hanya dapat dieksekusi oleh Admin.
+     */
+    fun registerTmaRecorderForStation(
+        context: Context,
+        officerNip: String,
+        officerName: String,
+        agencyUnit: String,
+        assignedStationId: String
+    ): Boolean {
+        if (!isAdminAuthorizedForTmaAndEndpoint(context)) return false
+        val cleanNip = officerNip.trim().replace(Regex("[\\s\\-]+"), "")
+        val cleanStation = assignedStationId.trim()
+        if (cleanNip.isBlank() || cleanStation.isBlank()) return false
+
+        val existing = getAuthorizedTmaRecorders(context).filterNot {
+            it.officerNip.replace(Regex("[\\s\\-]+"), "").equals(cleanNip, ignoreCase = true) &&
+                it.assignedStationId.equals(cleanStation, ignoreCase = true)
+        }
+        val updated = existing + TmaRecorderAssignment(
+            officerNip = cleanNip,
+            officerName = officerName.trim().ifBlank { "Petugas Juru Catat TMA" },
+            agencyUnit = agencyUnit.trim().ifBlank { "BWS Sumatera VII / Dinas PUPR" },
+            assignedStationId = cleanStation
+        )
+        saveAuthorizedTmaRecorders(context, updated)
+        return true
+    }
+
+    fun clearAuthorizedTmaRecorders(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_AUTHORIZED_TMA_RECORDERS_JSON)
+            .apply()
+    }
+
+    private fun saveAuthorizedTmaRecorders(context: Context, list: List<TmaRecorderAssignment>) {
+        val arr = JSONArray()
+        for (item in list) {
+            arr.put(
+                JSONObject().apply {
+                    put("officerNip", item.officerNip)
+                    put("officerName", item.officerName)
+                    put("agencyUnit", item.agencyUnit)
+                    put("assignedStationId", item.assignedStationId)
+                }
+            )
+        }
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_AUTHORIZED_TMA_RECORDERS_JSON, arr.toString())
+            .apply()
+    }
+
+    /**
+     * Memeriksa apakah sesi aktif berwenang mengakses tombol "+Catat Papan Duga / Input TMA"
+     * untuk pos [stationId] (atau minimal satu pos apabila [stationId] == null):
+     * 1. Apabila sesi aktif adalah **Admin** (`isAdminAuthorizedForTmaAndEndpoint == true`), akses DIIZINKAN.
+     * 2. Apabila sesi aktif adalah **Petugas Resmi yang terdaftar sebagai Juru Catat TMA** pada lokasi
+     *    pos [stationId] (`getAuthorizedTmaRecorders`), akses DIIZINKAN khusus untuk lokasi pos tersebut.
+     * 3. Selain itu (Mode Warga / Publik maupun Petugas non-Admin yang belum terdaftar sebagai Juru Catat TMA
+     *    pos tersebut), akses DIKUNCI (`false`).
+     */
+    fun isAuthorizedTmaRecorderForStation(
+        context: Context,
+        stationId: String? = null
+    ): Boolean {
+        if (isAdminAuthorizedForTmaAndEndpoint(context)) return true
+        val auth = com.example.data.local.OfficerAuthManager(context)
+        if (!auth.isOfficerLoggedIn()) return false
+        val activeNip = auth.getOfficerBadgeId().ifBlank { auth.getSavedNip() }
+            .trim()
+            .replace(Regex("[\\s\\-]+"), "")
+        if (activeNip.isBlank()) return false
+
+        val assignments = getAuthorizedTmaRecorders(context)
+        if (assignments.isEmpty()) return false
+
+        return assignments.any { item ->
+            val itemNip = item.officerNip.trim().replace(Regex("[\\s\\-]+"), "")
+            val nipMatches = itemNip.equals(activeNip, ignoreCase = true)
+            val stationMatches = stationId.isNullOrBlank() ||
+                item.assignedStationId.equals(stationId, ignoreCase = true) ||
+                item.assignedStationId.equals("ALL", ignoreCase = true)
+            nipMatches && stationMatches
+        }
+    }
 
     /**
      * Daftar 4 Pos Pemantauan Hidrologi & Bendung Utama di Kabupaten Mukomuko.

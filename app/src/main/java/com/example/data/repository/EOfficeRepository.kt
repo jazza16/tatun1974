@@ -466,6 +466,92 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         }
     }
 
+    /**
+     * Mencatat dan mengarsipkan Naskah Dinas Resmi BPBD (Pemberitahuan/Rilis Resmi atau Laporan Berjenjang Pimpinan)
+     * langsung ke daftar Surat Keluar E-Office (`outgoing_mails`).
+     * Hanya dapat dijalankan apabila sesi login Petugas Resmi (`OfficerAuthManager.isOfficerLoggedIn()`) aktif.
+     */
+    suspend fun registerOfficialReleaseOrLeadershipReportToOutgoing(
+        payload: com.example.util.OfficialBpbdReleaseReportPayload
+    ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        val officerAuth = OfficerAuthManager(appContext)
+        if (!officerAuth.isOfficerLoggedIn()) {
+            return@withContext Result.failure(
+                SecurityException("Akses Ditolak: Hanya Petugas Resmi BPBD yang telah login yang dapat menerbitkan dan mengarsipkan Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan.")
+            )
+        }
+        val activeName = officerAuth.getOfficerName().trim().ifBlank { payload.pelaporNama }
+        val activeNip = officerAuth.getOfficerBadgeId().trim().ifBlank { payload.pelaporNip }
+        val activeRole = officerAuth.getOfficerRole().trim().ifBlank { payload.pelaporJabatan }
+
+        val draftFile = runCatching {
+            com.example.util.OfficialBpbdReleaseReportPdfGenerator.generateDraftPdfFile(appContext, payload)
+        }.getOrElse { err ->
+            return@withContext Result.failure(err)
+        }
+
+        val docId = "OUT_RILIS_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}"
+        val uploadedCloud = runCatching {
+            if (isFirebaseSignedIn()) {
+                com.example.data.api.FirebaseStorageEOfficeUploader.uploadMailAttachment(
+                    context = appContext,
+                    uri = android.net.Uri.fromFile(draftFile),
+                    mailType = EOfficeMailType.OUTGOING,
+                    mailId = docId
+                ).getOrNull()
+            } else {
+                null
+            }
+        }.getOrNull()
+
+        val now = System.currentTimeMillis()
+        val creatorDisplay = if (activeNip.isNotBlank()) {
+            "$activeName (NIP. $activeNip)"
+        } else {
+            activeName.ifBlank { "Petugas Resmi Pusdalops-PB" }
+        }
+        val record = EOfficeMailRecord(
+            id = docId,
+            mailType = EOfficeMailType.OUTGOING,
+            nomorSurat = payload.nomorSurat.trim(),
+            tanggal = payload.tanggalIso.trim().ifBlank { EOfficeMailRecord.todayIsoDate() },
+            pengirimTujuan = payload.kepadaYth.replace("\n", " ").trim(),
+            perihal = "[${payload.hierarchyTier.shortBadge}] ${payload.perihal.trim()}",
+            fileUrl = uploadedCloud?.downloadUrl?.takeIf { it.isNotBlank() } ?: android.net.Uri.fromFile(draftFile).toString(),
+            fileName = uploadedCloud?.fileName?.takeIf { it.isNotBlank() } ?: draftFile.name,
+            fileMimeType = "application/pdf",
+            status = EOfficeMailStatus.BARU,
+            createdAtMillis = now,
+            createdBy = creatorDisplay,
+            createdByNip = activeNip,
+            createdByRole = activeRole,
+            updatedAtMillis = now,
+            updatedByRole = activeRole,
+            isAutoNumber = true,
+            tteStatus = com.example.model.TteWorkflowStatus.NONE,
+            tteTargetSignatory = payload.penandatanganNip.trim(),
+            tteTargetSignatoryName = payload.penandatanganNama.trim()
+        )
+
+        // Simpan ke cache lokal terlebih dahulu (offline-first) dan sinkronkan ke Firestore bila terhubung
+        val updated = (listOf(record) + _outgoingMails.value.filterNot { it.id == docId })
+            .sortedByDescending { it.createdAtMillis }
+        _outgoingMails.value = updated
+        saveLocalCache(EOfficeMailType.OUTGOING, updated)
+
+        if (isFirebaseSignedIn()) {
+            runCatching {
+                val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+                db.collection(EOfficeMailType.OUTGOING.collectionName)
+                    .document(docId)
+                    .set(record.toCreateFirestoreMap())
+                    .await()
+            }
+        }
+
+        Result.success(record)
+    }
+
     internal fun applyLocalTteUpdate(
         mailId: String,
         mailType: EOfficeMailType,

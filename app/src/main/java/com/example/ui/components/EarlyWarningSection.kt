@@ -185,7 +185,8 @@ fun EarlyWarningSection(
             tmaObservations = tmaObservations,
             onRefreshCapAndTma = onRefreshCapAndAnomaly,
             onRecordTmaObservation = onRecordTmaObservation,
-            onDeleteTmaObservation = onDeleteTmaObservation
+            onDeleteTmaObservation = onDeleteTmaObservation,
+            onRequestOfficerLogin = onOpenOfficerWorkspace
         )
 
         // Monitor Anomali Perubahan Cuaca, Hujan Kumulatif Multi-Hari, API Kejenuhan Tanah, HTH & Aksi Lintas OPD
@@ -196,6 +197,17 @@ fun EarlyWarningSection(
             onRefreshTelemetry = onRefreshCapAndAnomaly,
             onOpenKrbRpbTab = { onNavigateToTab(2) },
             onOpenOfficerWorkspace = onOpenOfficerWorkspace
+        )
+
+        // Template / Form dengan Kop Resmi BPBD untuk Pemberitahuan/Rilis & Laporan kepada Pimpinan Secara Berjenjang (Khusus Petugas Resmi)
+        OfficialBpbdReleaseAccessCard(
+            currentDistrict = currentDistrict,
+            capSyncResult = capSyncResult,
+            hydroAnomalySnapshot = hydroAnomalySnapshot,
+            tmaObservations = tmaObservations,
+            latestEarthquake = latestEarthquake,
+            onRequestOfficerLogin = onOpenOfficerWorkspace,
+            onOpenEOfficeWorkspace = onOpenOfficerWorkspace
         )
 
         if (warnings.isEmpty()) {

@@ -1128,6 +1128,15 @@ fun WeatherAppScreen(
                                     contentPadding = PaddingValues(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
+                                    // Tabel Prakiraan Cuaca 15 Kecamatan Bergaya BMKG + Unduh PDF (Tampil Paling Atas)
+                                    item {
+                                        com.example.ui.components.BmkgStyleForecastTable(
+                                            allDistrictsSummary = uiState.allDistrictsSummary,
+                                            currentDistrict = currentDistrict,
+                                            isDark = isActuallyDark
+                                        )
+                                    }
+
                                     item {
                                         com.example.ui.components.KrbRtrwModuleContextBanner(
                                             currentDistrict = currentDistrict,
@@ -1156,12 +1165,22 @@ fun WeatherAppScreen(
                                         )
                                     }
 
-                                    // Tabel Prakiraan Cuaca 15 Kecamatan Bergaya BMKG + Unduh PDF
+                                    // Form Kop Resmi BPBD: Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan (Khusus Petugas Resmi)
                                     item {
-                                        com.example.ui.components.BmkgStyleForecastTable(
-                                            allDistrictsSummary = uiState.allDistrictsSummary,
+                                        com.example.ui.components.OfficialBpbdReleaseAccessCard(
                                             currentDistrict = currentDistrict,
-                                            isDark = isActuallyDark
+                                            capSyncResult = uiState.bmkgCapSyncResult,
+                                            hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
+                                            tmaObservations = uiState.tmaObservations,
+                                            latestEarthquake = uiState.latestEarthquake,
+                                            onRequestOfficerLogin = {
+                                                openRuangKerjaRequestId += 1
+                                                viewModel.selectTab(1)
+                                            },
+                                            onOpenEOfficeWorkspace = {
+                                                openRuangKerjaRequestId += 1
+                                                viewModel.selectTab(1)
+                                            }
                                         )
                                     }
 
