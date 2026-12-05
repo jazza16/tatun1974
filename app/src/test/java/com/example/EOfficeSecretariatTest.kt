@@ -1052,6 +1052,9 @@ class EOfficeSecretariatTest {
                 "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar."
             )
         )
+        assertTrue(joined.contains("mengadopsi aturan resmi pemerintah", ignoreCase = true))
+        assertTrue(joined.contains("Perka BNPB", ignoreCase = true))
+        assertTrue(joined.contains("tanpa mengubah tata letak tampilan maupun hasil cetak (print out) dokumen PDF resmi", ignoreCase = true))
         assertFalse(joined.contains("Catatan Arsitektur", ignoreCase = true))
         assertFalse(joined.contains("Blueprint", ignoreCase = true))
         assertFalse(joined.contains("dikecualikan pada sesi login Admin", ignoreCase = true))
