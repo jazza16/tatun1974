@@ -99,17 +99,12 @@ fun ThreeDayForecastCard(
                             text = "Prakiraan Cuaca 3 Hari",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = titleColor
                         )
                         Text(
                             text = "Kecamatan ${district.name}, Mukomuko",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                         )
                     }
                 }
@@ -268,10 +263,7 @@ private fun ThreeDayColumnItem(
                 text = weatherInfo.conditionText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(8.dp))

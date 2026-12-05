@@ -74,12 +74,12 @@ data class IncidentCommandRecord(
     val icTitleAgency: String = "Bupati Mukomuko / Incident Commander (IC)",
     val skNumber: String = "188.45/312/KPTS/BUPATI-MMK/2026",
     val skDate: String = "2026-11-29",
-    // 3. Bagian Struktur Seksi (Ditunjuk dari Database officers)
-    val sectionOperationsOfficer: String = "Hitatun Arazak, S.Sos (Manajer Pusdalops-PB • NIP. 197401282006041006)",
-    val sectionPlanningOfficer: String = "Drs. H. Ruri Irwandi, M.T. (Pengawas / Kalaksa BPBD • NIP. 196905121995031002)",
-    val sectionLogisticsOfficer: String = "Ahmad Hidayat, S.IP (Kabid Kedaruratan & Logistik • NIP. 198204152009011004)",
-    val sectionAdminOfficer: String = "Yudha Sofrianto, S.A.P. (Operator Pusdalops-PB • NIP. 199807202025061002)",
-    // 4. Bagian Papan Status & Log Komunikasi
+    // 3. Bagian Struktur Seksi (Kredensial Resmi Personil BPBD Kab. Mukomuko)
+    val sectionOperationsOfficer: String = DEFAULT_SECTION_OPERATIONS_OFFICER,
+    val sectionPlanningOfficer: String = DEFAULT_SECTION_PLANNING_OFFICER,
+    val sectionLogisticsOfficer: String = DEFAULT_SECTION_LOGISTICS_OFFICER,
+    val sectionAdminOfficer: String = DEFAULT_SECTION_ADMIN_OFFICER,
+    // 4. Bagian Papan Status & Timeline Instruksi IC
     val casualtiesSummary: String = "110 Pengungsi • 0 Meninggal • 2 Luka Berat • 5 Luka Ringan",
     val volunteersSummary: String = "18 Relawan Terverifikasi Aktif di 5 Posko Kecamatan",
     val logisticsSummary: String = "61 Rumah Terdampak • 16 Posko Siaga • Distribusi Logistik Aktif",
@@ -94,6 +94,20 @@ data class IncidentCommandRecord(
         const val COLLECTION_INCIDENT_COMMANDS = "incident_commands"
         const val DEFAULT_COMMAND_DOC_ID = "ics_active_mukomuko"
         const val DEFAULT_BUPATI_IC_NAME = "H. Choirul Huda, S.H."
+
+        const val DEFAULT_SECTION_OPERATIONS_OFFICER =
+            "HITATUN ARAZAK (Manajer Pusdalops-PB • NIP. 197401282006041006)"
+        const val DEFAULT_SECTION_PLANNING_OFFICER =
+            "DESTRI GANDALIA, S.STP, M.A.P (Supervisor BPBD • NIP. 198812242010102001)"
+        const val DEFAULT_SECTION_LOGISTICS_OFFICER =
+            "AHMAD HIDAYAT SYAH (Staf Logistik/TRC • NIP. 197302182006041005)"
+        const val DEFAULT_SECTION_ADMIN_OFFICER =
+            "AAN FITRADINATA, SE (Koord. Administrasi • NIP. 197903122006041007)"
+
+        private val LEGACY_DUMMY_NIPS = setOf(
+            "196905121995031002",
+            "198204152009011004"
+        )
 
         const val STATUS_KONDUSIF = "Kondusif"
         const val STATUS_SIAGA = "Siaga"
@@ -114,6 +128,64 @@ data class IncidentCommandRecord(
             } else {
                 trimmed
             }
+        }
+
+        fun hasLegacyDummySectionOfficer(rawValue: String): Boolean {
+            val trimmed = rawValue.trim()
+            if (trimmed.isBlank()) return false
+            return trimmed.contains("Hitatun Arazak, S.Sos", ignoreCase = true) ||
+                trimmed.contains("Drs. H. Ruri Irwandi", ignoreCase = true) ||
+                trimmed.contains("196905121995031002") ||
+                trimmed.contains("Ahmad Hidayat, S.IP", ignoreCase = true) ||
+                trimmed.contains("198204152009011004") ||
+                trimmed.contains("Yudha Sofrianto, S.A.P. (Operator Pusdalops-PB", ignoreCase = true)
+        }
+
+        fun normalizeSectionOfficerToRealCredential(
+            rawValue: String,
+            fallbackDefault: String
+        ): String {
+            val trimmed = rawValue.trim()
+            if (trimmed.isBlank()) return fallbackDefault
+
+            // Ganti data dummy lama ke data kredensial riil ASN BPBD Kabupaten Mukomuko
+            if (trimmed.contains("Hitatun Arazak, S.Sos", ignoreCase = true)) {
+                return DEFAULT_SECTION_OPERATIONS_OFFICER
+            }
+            if (trimmed.contains("Drs. H. Ruri Irwandi", ignoreCase = true) ||
+                trimmed.contains("196905121995031002")
+            ) {
+                return DEFAULT_SECTION_PLANNING_OFFICER
+            }
+            if (trimmed.contains("Ahmad Hidayat, S.IP", ignoreCase = true) ||
+                trimmed.contains("198204152009011004")
+            ) {
+                return DEFAULT_SECTION_LOGISTICS_OFFICER
+            }
+            if (trimmed.contains("Yudha Sofrianto, S.A.P. (Operator Pusdalops-PB", ignoreCase = true)) {
+                return DEFAULT_SECTION_ADMIN_OFFICER
+            }
+
+            val matched = OfficialAsnBpbdPersonnel.findByNipOrName(trimmed)
+            return if (matched != null) {
+                IcsOfficerOption(
+                    nip = matched.nip,
+                    fullName = matched.name,
+                    roleTitle = matched.role,
+                    unit = matched.unit
+                ).dropdownDisplayLabel
+            } else {
+                trimmed
+            }
+        }
+
+        fun isDummyNipOrName(nip: String, fullName: String): Boolean {
+            val cleanNip = nip.trim()
+            val cleanName = fullName.trim()
+            if (cleanNip in LEGACY_DUMMY_NIPS) return true
+            return cleanName.contains("Hitatun Arazak, S.Sos", ignoreCase = true) ||
+                cleanName.contains("Drs. H. Ruri Irwandi", ignoreCase = true) ||
+                cleanName.contains("Ahmad Hidayat, S.IP", ignoreCase = true)
         }
 
         fun defaultInitialInstructions(): List<IcInstructionEntry> = listOf(
@@ -219,7 +291,11 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                             if (snapshot != null && snapshot.exists()) {
                                 val data = snapshot.data
                                 if (data != null) {
-                                    val hadLegacyBupatiName = data.toString().contains("Sapuan", ignoreCase = true)
+                                    val hadLegacyBupatiName = data.toString().contains("Sapuan", ignoreCase = true) ||
+                                        IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionOperationsOfficer"]?.toString().orEmpty()) ||
+                                        IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionPlanningOfficer"]?.toString().orEmpty()) ||
+                                        IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionLogisticsOfficer"]?.toString().orEmpty()) ||
+                                        IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionAdminOfficer"]?.toString().orEmpty())
                                     val parsed = parseFromFirestoreMap(snapshot.id, data)
                                     val current = _incidentCommand.value
                                     if (parsed.updatedAt >= current.updatedAt || hadLegacyBupatiName) {
@@ -234,7 +310,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                                             syncToFirestoreAsync(cleanRecord)
                                         }
                                         dispatchPrimaryNotificationIfIncoming(cleanRecord)
-                                        _lastCloudSyncStatus.value = "Tersinkron real-time dari Firestore incident_commands"
+                                        _lastCloudSyncStatus.value = "Tersinkron real-time dengan Cloud"
                                     } else {
                                         dispatchPrimaryNotificationIfIncoming(parsed)
                                     }
@@ -599,62 +675,71 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
 
     private fun loadLocalOfficersDirectory(): List<IcsOfficerOption> {
         val mapByNip = linkedMapOf<String, IcsOfficerOption>()
+        val authManager = runCatching { OfficerAuthManager(appContext) }.getOrNull()
+
+        // Utamakan data kredensial riil personil ASN BPBD Kabupaten Mukomuko
+        OfficialAsnBpbdPersonnel.ALL_OFFICIAL_PERSONNEL.forEach { asn ->
+            val nip = asn.nip.trim()
+            if (authManager?.isNipDeleted(nip) == true) return@forEach
+            val key = nip.ifBlank { asn.name.lowercase(Locale.ROOT) }
+            mapByNip[key] = IcsOfficerOption(
+                nip = nip,
+                fullName = asn.name.trim(),
+                roleTitle = asn.role.trim(),
+                unit = asn.unit.trim()
+            )
+        }
+
         try {
-            val authRoster = OfficerAuthManager(appContext).getOfficerRoster()
+            val authRoster = authManager?.getOfficerRoster().orEmpty()
             authRoster.forEach { profile ->
                 val nip = profile.nip.trim()
-                if (profile.fullName.isNotBlank()) {
-                    val key = nip.ifBlank { profile.fullName.lowercase(Locale.ROOT) }
+                val fullName = profile.fullName.trim()
+                if (fullName.isBlank() || IncidentCommandRecord.isDummyNipOrName(nip, fullName)) return@forEach
+                val matchedOfficial = OfficialAsnBpbdPersonnel.findByNipOrName(nip.ifBlank { fullName })
+                val canonicalNip = matchedOfficial?.nip ?: nip
+                val canonicalName = matchedOfficial?.name ?: fullName
+                val canonicalRole = matchedOfficial?.role ?: profile.role.trim().ifBlank { "Personil BPBD" }
+                val canonicalUnit = matchedOfficial?.unit ?: profile.unit.trim().ifBlank { "BPBD Kab. Mukomuko" }
+                val key = canonicalNip.ifBlank { canonicalName.lowercase(Locale.ROOT) }
+                if (!mapByNip.containsKey(key)) {
                     mapByNip[key] = IcsOfficerOption(
-                        nip = nip,
-                        fullName = profile.fullName.trim(),
-                        roleTitle = profile.role.trim().ifBlank { "Personil BPBD" },
-                        unit = profile.unit.trim().ifBlank { "BPBD Kab. Mukomuko" }
+                        nip = canonicalNip,
+                        fullName = canonicalName,
+                        roleTitle = canonicalRole,
+                        unit = canonicalUnit
                     )
                 }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Fallback loading OfficialAsnBpbdPersonnel for officers directory: ${e.message}")
         }
-
-        val authManager = runCatching { OfficerAuthManager(appContext) }.getOrNull()
-        OfficialAsnBpbdPersonnel.ALL_OFFICIAL_PERSONNEL.forEach { asn ->
-            val nip = asn.nip.trim()
-            if (authManager?.isNipDeleted(nip) == true) return@forEach
-            val key = nip.ifBlank { asn.name.lowercase(Locale.ROOT) }
-            if (!mapByNip.containsKey(key)) {
-                mapByNip[key] = IcsOfficerOption(
-                    nip = nip,
-                    fullName = asn.name.trim(),
-                    roleTitle = asn.role.trim(),
-                    unit = asn.unit.trim()
-                )
-            }
-        }
         return mapByNip.values.toList()
     }
 
     private fun mergeOfficersFromCloudAndLocal(cloudProfiles: List<OfficerProfile>): List<IcsOfficerOption> {
         val mapByNip = linkedMapOf<String, IcsOfficerOption>()
+        loadLocalOfficersDirectory().forEach { local ->
+            val key = local.nip.ifBlank { local.fullName.lowercase(Locale.ROOT) }
+            mapByNip[key] = local
+        }
         cloudProfiles.forEach { profile ->
             val fullName = profile.fullName.trim()
             val nip = profile.nip.trim()
-            val role = profile.role.trim().ifBlank { "Personil BPBD" }
-            val unit = profile.unit.trim().ifBlank { "BPBD Kab. Mukomuko" }
-            if (fullName.isNotBlank()) {
-                val key = nip.ifBlank { fullName.lowercase(Locale.ROOT) }
-                mapByNip[key] = IcsOfficerOption(
-                    nip = nip,
-                    fullName = fullName,
-                    roleTitle = role,
-                    unit = unit
-                )
-            }
-        }
-        loadLocalOfficersDirectory().forEach { local ->
-            val key = local.nip.ifBlank { local.fullName.lowercase(Locale.ROOT) }
+            if (fullName.isBlank() || IncidentCommandRecord.isDummyNipOrName(nip, fullName)) return@forEach
+            val matchedOfficial = OfficialAsnBpbdPersonnel.findByNipOrName(nip.ifBlank { fullName })
+            val canonicalNip = matchedOfficial?.nip ?: nip
+            val canonicalName = matchedOfficial?.name ?: fullName
+            val canonicalRole = matchedOfficial?.role ?: profile.role.trim().ifBlank { "Personil BPBD" }
+            val canonicalUnit = matchedOfficial?.unit ?: profile.unit.trim().ifBlank { "BPBD Kab. Mukomuko" }
+            val key = canonicalNip.ifBlank { canonicalName.lowercase(Locale.ROOT) }
             if (!mapByNip.containsKey(key)) {
-                mapByNip[key] = local
+                mapByNip[key] = IcsOfficerOption(
+                    nip = canonicalNip,
+                    fullName = canonicalName,
+                    roleTitle = canonicalRole,
+                    unit = canonicalUnit
+                )
             }
         }
         return mapByNip.values.toList()
@@ -692,10 +777,22 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             icTitleAgency = (map["icTitleAgency"] as? String).orEmpty().ifBlank { "Bupati Mukomuko / Incident Commander (IC)" },
             skNumber = (map["skNumber"] as? String).orEmpty().ifBlank { "188.45/312/KPTS/BUPATI-MMK/2026" },
             skDate = (map["skDate"] as? String).orEmpty().ifBlank { "2026-11-29" },
-            sectionOperationsOfficer = (map["sectionOperationsOfficer"] as? String).orEmpty(),
-            sectionPlanningOfficer = (map["sectionPlanningOfficer"] as? String).orEmpty(),
-            sectionLogisticsOfficer = (map["sectionLogisticsOfficer"] as? String).orEmpty(),
-            sectionAdminOfficer = (map["sectionAdminOfficer"] as? String).orEmpty(),
+            sectionOperationsOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                (map["sectionOperationsOfficer"] as? String).orEmpty(),
+                IncidentCommandRecord.DEFAULT_SECTION_OPERATIONS_OFFICER
+            ),
+            sectionPlanningOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                (map["sectionPlanningOfficer"] as? String).orEmpty(),
+                IncidentCommandRecord.DEFAULT_SECTION_PLANNING_OFFICER
+            ),
+            sectionLogisticsOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                (map["sectionLogisticsOfficer"] as? String).orEmpty(),
+                IncidentCommandRecord.DEFAULT_SECTION_LOGISTICS_OFFICER
+            ),
+            sectionAdminOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                (map["sectionAdminOfficer"] as? String).orEmpty(),
+                IncidentCommandRecord.DEFAULT_SECTION_ADMIN_OFFICER
+            ),
             casualtiesSummary = (map["casualtiesSummary"] as? String).orEmpty(),
             volunteersSummary = (map["volunteersSummary"] as? String).orEmpty(),
             logisticsSummary = (map["logisticsSummary"] as? String).orEmpty(),
@@ -752,8 +849,12 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
     private fun loadLocalCommand(): IncidentCommandRecord {
         val raw = prefs.getString(KEY_INCIDENT_COMMAND_JSON, null) ?: return IncidentCommandRecord()
         return try {
-            val hadLegacyName = raw.contains("Sapuan", ignoreCase = true)
             val obj = JSONObject(raw)
+            val hadLegacyName = raw.contains("Sapuan", ignoreCase = true) ||
+                IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionOperationsOfficer")) ||
+                IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionPlanningOfficer")) ||
+                IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionLogisticsOfficer")) ||
+                IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionAdminOfficer"))
             val arr = obj.optJSONArray("icInstructions")
             val instructions = mutableListOf<IcInstructionEntry>()
             if (arr != null) {
@@ -786,10 +887,22 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 icTitleAgency = obj.optString("icTitleAgency", d.icTitleAgency),
                 skNumber = obj.optString("skNumber", d.skNumber),
                 skDate = obj.optString("skDate", d.skDate),
-                sectionOperationsOfficer = obj.optString("sectionOperationsOfficer", d.sectionOperationsOfficer),
-                sectionPlanningOfficer = obj.optString("sectionPlanningOfficer", d.sectionPlanningOfficer),
-                sectionLogisticsOfficer = obj.optString("sectionLogisticsOfficer", d.sectionLogisticsOfficer),
-                sectionAdminOfficer = obj.optString("sectionAdminOfficer", d.sectionAdminOfficer),
+                sectionOperationsOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                    obj.optString("sectionOperationsOfficer", d.sectionOperationsOfficer),
+                    IncidentCommandRecord.DEFAULT_SECTION_OPERATIONS_OFFICER
+                ),
+                sectionPlanningOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                    obj.optString("sectionPlanningOfficer", d.sectionPlanningOfficer),
+                    IncidentCommandRecord.DEFAULT_SECTION_PLANNING_OFFICER
+                ),
+                sectionLogisticsOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                    obj.optString("sectionLogisticsOfficer", d.sectionLogisticsOfficer),
+                    IncidentCommandRecord.DEFAULT_SECTION_LOGISTICS_OFFICER
+                ),
+                sectionAdminOfficer = IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                    obj.optString("sectionAdminOfficer", d.sectionAdminOfficer),
+                    IncidentCommandRecord.DEFAULT_SECTION_ADMIN_OFFICER
+                ),
                 casualtiesSummary = obj.optString("casualtiesSummary", d.casualtiesSummary),
                 volunteersSummary = obj.optString("volunteersSummary", d.volunteersSummary),
                 logisticsSummary = obj.optString("logisticsSummary", d.logisticsSummary),

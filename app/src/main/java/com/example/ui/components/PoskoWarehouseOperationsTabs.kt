@@ -146,6 +146,7 @@ fun WarehouseSupplyChainKpiBanner(
                         color = WmsCyan
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = WmsSurfaceDark,
@@ -156,6 +157,8 @@ fun WarehouseSupplyChainKpiBanner(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -585,6 +588,7 @@ fun WarehouseMovementAndSupplyChainTab(
                                             color = WmsCyan,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         OutlinedButton(
                                             onClick = { showTeamConfigDialog = true },
                                             border = BorderStroke(1.dp, WmsAmber),
@@ -605,7 +609,9 @@ fun WarehouseMovementAndSupplyChainTab(
                                                 text = "Sesuaikan",
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = WmsAmber
+                                                color = WmsAmber,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -1056,6 +1062,8 @@ fun WarehouseMovementAndSupplyChainTab(
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Black,
                                                 color = if (badgeColor == WmsAmber) Color.Black else Color.White,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -1075,7 +1083,10 @@ fun WarehouseMovementAndSupplyChainTab(
                                             text = "Saran Order: +${rec.suggestedOrderQty} ${rec.commodity.unit} • ${rec.commodity.rackBinLocation}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = WmsCyan
+                                            color = WmsCyan,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 8.dp)
                                         )
                                         OutlinedButton(
                                             onClick = { onQuickInbound(rec.commodity) },
@@ -1088,7 +1099,9 @@ fun WarehouseMovementAndSupplyChainTab(
                                                 text = "+ Terima Stok",
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF86EFAC)
+                                                color = Color(0xFF86EFAC),
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -1275,13 +1288,18 @@ fun WarehouseMovementAndSupplyChainTab(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = typeColor
+                            color = typeColor,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(end = 8.dp)
                         ) {
                             Text(
                                 text = "$typeLabel • ${mov.referenceDocNo}",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -1289,7 +1307,9 @@ fun WarehouseMovementAndSupplyChainTab(
                             text = "$deltaText ${mov.unit}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (mov.quantityDelta >= 0) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                            color = if (mov.quantityDelta >= 0) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 

@@ -126,7 +126,6 @@ fun AirQualityAndUvCard(
                                         fontWeight = FontWeight.Bold,
                                         color = aqiStatusColor,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                         softWrap = false
                                     )
                                 }
@@ -185,7 +184,6 @@ fun AirQualityAndUvCard(
                                         fontWeight = FontWeight.Bold,
                                         color = uvStatus.second,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                         softWrap = false
                                     )
                                 }
@@ -199,18 +197,13 @@ fun AirQualityAndUvCard(
                                 text = "${uvIndex.toInt()}",
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = uvStatus.second,
-                                modifier = Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = uvStatus.second
                             )
                             Text(
                                 text = " / 12+",
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                modifier = Modifier.padding(bottom = 4.dp).weight(0.5f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
 

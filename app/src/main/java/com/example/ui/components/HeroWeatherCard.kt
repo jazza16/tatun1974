@@ -217,9 +217,7 @@ fun HeroWeatherCard(
                                 text = "Terasa seperti ${current.feelsLike.toInt()}°C",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.White.copy(alpha = 0.95f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White.copy(alpha = 0.95f)
                             )
                         }
                     }
@@ -247,12 +245,9 @@ fun HeroWeatherCard(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = weatherInfo.conditionText,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    color = Color.White
                                 )
                             }
                         }
@@ -399,18 +394,14 @@ private fun StatPillWithIndicator(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Text(
                 text = label,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = Color.White.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
             // Visual Mini Gauge / Progress Track
@@ -436,9 +427,7 @@ private fun StatPillWithIndicator(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = indicatorColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
         }
     }
@@ -479,9 +468,7 @@ private fun StatPillWindDirection(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = Color.White.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(

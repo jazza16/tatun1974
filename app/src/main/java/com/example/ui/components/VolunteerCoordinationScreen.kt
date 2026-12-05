@@ -339,9 +339,7 @@ fun VolunteerCoordinationScreen(
                             text = "PENDATAAN & KOORDINASI RELAWAN",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = if (isOfficerLoggedIn) {
@@ -350,9 +348,7 @@ fun VolunteerCoordinationScreen(
                                 "Pusdalops-PB • Mode Publik (NIK Disamarkan 1234********)"
                             },
                             fontSize = 10.sp,
-                            color = Color(0xFF94A3B8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF94A3B8)
                         )
                     }
 
@@ -469,8 +465,6 @@ fun VolunteerCoordinationScreen(
                             },
                             fontSize = 9.5.sp,
                             color = Color(0xFFE2E8F0),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1058,9 +1052,7 @@ private fun VolunteerDashboardTabContent(
                                 text = "Filter Sebaran Keahlian & Status Relawan",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF0F172A)
                             )
                         }
 
@@ -1242,17 +1234,13 @@ private fun VolunteerDashboardTabContent(
                         text = "Direktori Personel Relawan (${filteredVolunteers.size} Orang)",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF0F172A),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color(0xFF0F172A)
                     )
                     Text(
                         text = "Ketuk relawan untuk Check-in / Check-out Posko & Unduh Surat Tugas PDF",
                         fontSize = 10.5.sp,
                         color = Color(0xFF475569),
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
@@ -1324,8 +1312,6 @@ private fun VolunteerStatKpiCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF475569),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -1362,8 +1348,6 @@ private fun VolunteerStatKpiCard(
                     text = subtitle,
                     fontSize = 9.5.sp,
                     color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
                         .padding(bottom = 2.dp)
@@ -1480,9 +1464,7 @@ private fun VolunteerPoskoDistributionMapCard(
                         },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color.White
                     )
                     Text(
                         text = if (dalaPoskoList.isNotEmpty()) {
@@ -1491,9 +1473,7 @@ private fun VolunteerPoskoDistributionMapCard(
                             "Ketuk titik Posko untuk melihat jumlah personel & keahlian di tiap kecamatan"
                         },
                         fontSize = 9.5.sp,
-                        color = if (dalaPoskoList.isNotEmpty()) Color(0xFF67E8F9) else Color(0xFF94A3B8),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = if (dalaPoskoList.isNotEmpty()) Color(0xFF67E8F9) else Color(0xFF94A3B8)
                     )
                 }
             }
@@ -1775,16 +1755,12 @@ private fun VolunteerPoskoDistributionMapCard(
                                 text = selectedPoskoPoint.poskoName,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White
                             )
                             Text(
                                 text = "Kec. ${selectedPoskoPoint.districtName} • ${if (selectedPoskoPoint.isFromDala) "Posko Pengungsian DALA" else "TES/TEA"} (${selectedPoskoPoint.latitude}, ${selectedPoskoPoint.longitude})",
                                 fontSize = 9.5.sp,
-                                color = if (selectedPoskoPoint.isFromDala) Color(0xFF67E8F9) else Color(0xFF94A3B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = if (selectedPoskoPoint.isFromDala) Color(0xFF67E8F9) else Color(0xFF94A3B8)
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1836,16 +1812,12 @@ private fun VolunteerPoskoDistributionMapCard(
                         Text(
                             text = "Personel Posko: " + selectedPoskoVolunteers.joinToString(", ") { "${it.fullName} (${it.status})" },
                             fontSize = 10.sp,
-                            color = Color(0xFF38BDF8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF38BDF8)
                         )
                         Text(
                             text = "Keahlian Aktif (Standar Roadmap): ${poskoActiveSkills.joinToString(", ")}",
                             fontSize = 9.5.sp,
-                            color = Color(0xFFA7F3D0),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFFA7F3D0)
                         )
                     }
 
@@ -1864,8 +1836,6 @@ private fun VolunteerPoskoDistributionMapCard(
                             fontSize = 9.5.sp,
                             lineHeight = 13.sp,
                             color = if (missingCoreRoadmapSkills.isEmpty()) Color(0xFF4ADE80) else Color(0xFFFBBF24),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -1980,16 +1950,12 @@ private fun VolunteerRoadmapAlignmentCard(
                             text = "KOMANDO PUSDALOPS — KESELARASAN ROADMAP SIPAGAR KITA",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF0F172A),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF0F172A)
                         )
                         Text(
                             text = "Penempatan Personil Bantuan Secara Merata & Terukur di 15 Kecamatan",
                             fontSize = 9.5.sp,
-                            color = Color(0xFF475569),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF475569)
                         )
                     }
                 }
@@ -2122,9 +2088,7 @@ private fun VolunteerRoadmapAlignmentCard(
                                 if (uncoveredDistrictNames.size > 5) " (+${uncoveredDistrictNames.size - 5} kec. lainnya)" else "",
                             fontSize = 9.5.sp,
                             color = Color(0xFFB45309),
-                            lineHeight = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 13.sp
                         )
                     }
 
@@ -2138,8 +2102,6 @@ private fun VolunteerRoadmapAlignmentCard(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF166534),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -2190,8 +2152,6 @@ private fun RoadmapSkillPillarBox(
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = accentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -2214,9 +2174,7 @@ private fun RoadmapSkillPillarBox(
                 text = roadmapRole,
                 fontSize = 9.sp,
                 color = Color(0xFF334155),
-                lineHeight = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 12.sp
             )
         }
     }
@@ -2357,8 +2315,6 @@ private fun VolunteerDirectoryCard(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF0F172A),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
@@ -2381,9 +2337,7 @@ private fun VolunteerDirectoryCard(
                         text = "${volunteer.organization} • ID: ${volunteer.id}",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF475569),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color(0xFF475569)
                     )
 
                     Row(
@@ -2403,8 +2357,6 @@ private fun VolunteerDirectoryCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isAdminView) Color(0xFF0F172A) else Color(0xFF64748B),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("volunteer_nik_${volunteer.nik}")
                         )
                     }
@@ -2743,18 +2695,14 @@ private fun VolunteerRegistrationTabContent(
                             text = "Validasi NIK Primary Key (Anti Data Ganda) + Offline SQLite",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (isOnline) Color(0xFF065F46) else Color(0xFF92400E),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = if (isOnline) Color(0xFF065F46) else Color(0xFF92400E)
                         )
                         Text(
                             text = "NIK 16 digit berfungsi sebagai Primary Key di SQLite & Cloud Firestore. Pendaftaran NIK ganda otomatis ditolak." +
                                 if (unsyncedLocalCount > 0) " ($unsyncedLocalCount antrean lokal siap sinkron)" else "",
                             fontSize = 10.sp,
                             color = if (isOnline) Color(0xFF047857) else Color(0xFFB45309),
-                            lineHeight = 14.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 14.sp
                         )
                     }
                 }
@@ -3455,16 +3403,12 @@ private fun VolunteerVerificationTabContent(
                                 text = "Konsol Verifikasi, Penugasan & Surat Tugas PDF (${officerName.ifBlank { "Petugas Resmi" }})",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF065F46),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF065F46)
                             )
                             Text(
                                 text = "Alur State Management: Pending ➔ Verified ➔ Assigned (Surat Tugas PDF + Check-in/Out Posko) ➔ Done.",
                                 fontSize = 10.sp,
-                                color = Color(0xFF047857),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF047857)
                             )
                         }
                     }
@@ -3547,17 +3491,13 @@ private fun VolunteerVerificationTabContent(
                                 text = volunteer.fullName,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0F172A),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF0F172A)
                             )
                             Text(
                                 text = "${volunteer.organization} • Domisili: Kec. ${volunteer.homeDistrict}",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF475569),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF475569)
                             )
                         }
 
@@ -3592,9 +3532,7 @@ private fun VolunteerVerificationTabContent(
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF0F172A),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = Color(0xFF0F172A)
                                 )
                             }
                             Spacer(modifier = Modifier.height(2.dp))
@@ -3611,9 +3549,7 @@ private fun VolunteerVerificationTabContent(
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0F172A),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = Color(0xFF0F172A)
                                 )
                             }
                         }

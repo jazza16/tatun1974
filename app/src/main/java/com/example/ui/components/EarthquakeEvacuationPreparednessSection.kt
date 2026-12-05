@@ -352,10 +352,7 @@ fun EarthquakeEvacuationPreparednessSection(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                             Text(
@@ -389,7 +386,6 @@ fun EarthquakeEvacuationPreparednessSection(
                             fontWeight = FontWeight.Black,
                             color = Color(0xFFDC2626),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             softWrap = false
                         )
                     }
@@ -1613,7 +1609,6 @@ private fun EmergencyContactItem(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     softWrap = false
                 )
             }

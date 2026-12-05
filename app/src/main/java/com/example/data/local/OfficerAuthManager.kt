@@ -1325,28 +1325,25 @@ class OfficerAuthManager(private val context: Context) {
     }
 
     /**
-     * Mengembalikan true apabila sesi aktif saat ini merupakan sesi login Admin / Administrator
-     * (Master Admin, SuperAdmin, Admin Sistem, Manajer Tier-1, atau sesi yang sedang memegang
-     * Temporary Access Token Admin).
+     * Mengembalikan true apabila sesi aktif saat ini merupakan akun Admin Sistem / Master Admin murni
+     * (`Administrator`, `SuperAdmin`, `Admin IT`, atau login Master Admin tanpa jabatan penandatangan
+     * fungsional ASN).
      *
-     * Demi menjaga netralitas sisi Admin serta mencegah kesalahan dan penyalahgunaan, notifikasi
-     * permohonan ajuan TTE dikecualikan dari sesi Admin dan HANYA ditampilkan kepada ASN/Pejabat
-     * non-Admin yang bersangkutan (`target_signatory == activeNip`).
+     * Catatan: Pejabat fungsional `Manajer Pusdalops-PB` (`HITATUN ARAZAK`) tetap memiliki tugas resmi
+     * penandatanganan dokumen terkait; permohonan & notifikasi TTE pada sesi Manajer dibedakan secara
+     * ketat berdasarkan **peruntukan tujuan pengajuan** (`SignatureRequestRecord.isIntendedForSignatorySession`)
+     * agar hanya menampilkan ajuan yang memang ditujukan kepada jabatan `Manajer Pusdalops-PB` dan tidak
+     * menampilkan permohonan milik slot/pejabat lain.
      */
     fun isAdminTteNotificationExcludedSession(): Boolean {
-        if (isAdminLoggedIn()) return true
-        if (!isOfficerLoggedIn()) return false
+        if (!isOfficerLoggedIn()) {
+            return isAdminLoggedIn()
+        }
         val currentRole = getOfficerRole().trim()
-        val activeNip = getOfficerBadgeId().trim()
-        if (activeNip.isNotBlank() &&
-            com.example.security.AdminAccessSecurityManager.getActiveTokenForOfficer(activeNip) != null
-        ) {
+        if (isAdminLoggedIn() || isSuperAdmin() || isExplicitAdminRole(currentRole)) {
             return true
         }
-        return isSuperAdmin() ||
-            isExplicitAdminRole(currentRole) ||
-            com.example.security.UserRole.isManajer(currentRole) ||
-            com.example.security.UserRole.canAccessSystemSettings(currentRole)
+        return false
     }
 
     /**

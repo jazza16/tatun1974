@@ -440,18 +440,14 @@ fun InteractiveDisasterMapSection(
                             text = "Peta Interaktif Bencana & SOP Evakuasi",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Kabupaten Mukomuko • Koordinat Jalan Terverifikasi BPBD",
                             fontSize = 11.sp,
                             color = OrangePrimary,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false
+                            lineHeight = 14.sp
                         )
                     }
                 }
@@ -474,10 +470,7 @@ fun InteractiveDisasterMapSection(
                             Text(
                                 text = cat.label,
                                 fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
@@ -685,17 +678,15 @@ fun InteractiveDisasterMapSection(
                                     shadowElevation = 2.dp,
                                     modifier = Modifier
                                         .padding(top = 4.dp)
-                                        .widthIn(max = 110.dp)
+                                        .widthIn(max = 135.dp)
                                 ) {
                                     Text(
                                         text = point.name,
-                                        fontSize = 10.sp,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) OrangePrimary else MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        softWrap = false
+                                        lineHeight = 11.sp
                                     )
                                 }
                             }
@@ -922,18 +913,14 @@ fun InteractiveDisasterMapSection(
                                             text = point.name,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
                                             text = "Status: ${point.riskLevel} • Ketinggian ${point.altitudeMeters} mdpl",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = point.category.color,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            softWrap = false
+                                            lineHeight = 14.sp
                                         )
                                     }
                                 }
@@ -976,8 +963,7 @@ fun InteractiveDisasterMapSection(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        lineHeight = 14.sp
                                     )
                                 }
                             }
@@ -1046,9 +1032,7 @@ fun InteractiveDisasterMapSection(
                                     Text(
                                         text = "Rute Evakuasi Aman: ${point.evacuationTargetName}",
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -1081,10 +1065,7 @@ fun InteractiveDisasterMapSection(
                                     Text(
                                         text = if (hasSafeEvacTarget) "Rute Lokasi" else "Rute Maps",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        softWrap = false
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
 
@@ -1102,10 +1083,7 @@ fun InteractiveDisasterMapSection(
                                     Text(
                                         text = "SOP Evakuasi",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        softWrap = false
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
 
@@ -1124,10 +1102,7 @@ fun InteractiveDisasterMapSection(
                                     Text(
                                         text = "117",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        softWrap = false
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }

@@ -202,18 +202,14 @@ fun PoskoLogisticsManagementScreen(
                     Column {
                         Text(
                             text = "MANAJEMEN POSKO & LOGISTIK",
-                            fontSize = 15.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "WMS Gudang & ${poskoUnits.size} Posko • ${officerName.ifBlank { "Petugas Posko" }}",
                             fontSize = 11.sp,
-                            color = Color(0xFF38BDF8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF38BDF8)
                         )
                     }
                 },
@@ -307,9 +303,7 @@ fun PoskoLogisticsManagementScreen(
                                 text = "MONITOR ${poskoUnits.size} POSKO",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF94A3B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFF94A3B8)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -317,17 +311,13 @@ fun PoskoLogisticsManagementScreen(
                             text = "$totalAllRefugees Jiwa",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "$activeRefugeePoskoCount/${poskoUnits.size} Posko Terisi • Rentan: $totalAllVulnerable",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFBBF24),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFFFBBF24)
                         )
                     }
                 }
@@ -359,19 +349,15 @@ fun PoskoLogisticsManagementScreen(
                                 text = "GUDANG & FEFO",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White.copy(alpha = 0.85f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "$criticalStocksCount Kritis • ${warehouseAnalytics.belowRopCount} ROP",
-                            fontSize = 15.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (criticalStocksCount > 0) Color(0xFFFEE2E2) else Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = if (criticalStocksCount > 0) Color(0xFFFEE2E2) else Color.White
                         )
                         Text(
                             text = if (fefoWarningCount > 0) {
@@ -381,9 +367,7 @@ fun PoskoLogisticsManagementScreen(
                             },
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFDE047),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFFFDE047)
                         )
                     }
                 }
@@ -1219,6 +1203,8 @@ private fun PoskoLogisticsStockTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -1416,7 +1402,8 @@ private fun PoskoLogisticsStockTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
-                                maxLines = 2,
+                                maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
@@ -1458,13 +1445,18 @@ private fun PoskoLogisticsStockTab(
                                 text = "Sisa Stok: ${item.currentStock} / ${item.maxStockCapacity} ${item.unit}",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Black,
-                                color = if (isCrit) Color(0xFFFDE047) else Color(0xFF38BDF8)
+                                color = if (isCrit) Color(0xFFFDE047) else Color(0xFF38BDF8),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
                             )
                             Text(
                                 text = "Terisi ${item.utilizationPercent}%",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFCBD5E1)
+                                color = Color(0xFFCBD5E1),
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         LinearProgressIndicator(
@@ -1679,9 +1671,7 @@ private fun PoskoRefugeeValidationTab(
                                 text = "MONITOR KONDISI LAPANGAN (${poskoUnits.size} POSKO)",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFFBBF24),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color(0xFFFBBF24)
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1825,6 +1815,8 @@ private fun PoskoRefugeeValidationTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -2016,6 +2008,8 @@ private fun PoskoRefugeeValidationTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -2263,7 +2257,7 @@ private fun PoskoNikAidDistributionTab(
                         OutlinedTextField(
                             value = selectedVuln,
                             onValueChange = { selectedVuln = it },
-                            label = { Text("Kategori Rentan", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text("Kategori Rentan", fontSize = 11.sp) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White,

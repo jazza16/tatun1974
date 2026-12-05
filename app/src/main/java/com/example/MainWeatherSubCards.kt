@@ -120,9 +120,7 @@ internal fun QuickEvacuationPreparednessBanner(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = titleCol,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
@@ -136,7 +134,6 @@ internal fun QuickEvacuationPreparednessBanner(
                             color = if (isDark) Color(0xFFFECACA) else Color(0xFFDC2626),
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             softWrap = false
                         )
                     }
@@ -213,9 +210,7 @@ internal fun QuickGeminiAdvisorBanner(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = titleCol,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
@@ -229,7 +224,6 @@ internal fun QuickGeminiAdvisorBanner(
                             color = if (isDark) Color(0xFFE9D5FF) else Color(0xFF9333EA),
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             softWrap = false
                         )
                     }
@@ -237,9 +231,7 @@ internal fun QuickGeminiAdvisorBanner(
                 Text(
                     text = "Konsultasi kelayakan melaut nelayan & panen sawit",
                     fontSize = 11.sp,
-                    color = descCol,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = descCol
                 )
             }
 
@@ -305,28 +297,20 @@ internal fun QuickEmergency117Strip(
                             text = "Call Center 117",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = titleCol,
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = titleCol
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "• Bebas Pulsa 24 Jam",
                             fontSize = 11.sp,
                             color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(0.6f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Medium
                         )
                     }
                     Text(
                         text = "Pusdalops-PB BPBD Mukomuko • Tanggap Darurat Bencana",
                         fontSize = 11.sp,
-                        color = subtitleCol,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = subtitleCol
                     )
                 }
             }
@@ -352,7 +336,6 @@ internal fun QuickEmergency117Strip(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     softWrap = false
                 )
             }
@@ -634,20 +617,14 @@ internal fun SunAndAtmosphereCard(
                             text = String.format(Locale.US, "%.1f", uvIndex),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "($uvCategory)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = uvBadgeColor,
-                            modifier = Modifier.weight(0.6f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = uvBadgeColor
                         )
                     }
                 }
@@ -785,9 +762,7 @@ internal fun WrsLiveEarthquakeQuickCard(
                         Text(
                             text = "${earthquake.date} • ${earthquake.timeWib}",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                         )
                     }
                 }
@@ -808,7 +783,6 @@ internal fun WrsLiveEarthquakeQuickCard(
                         },
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         softWrap = false
                     )
                 }
@@ -831,7 +805,6 @@ internal fun WrsLiveEarthquakeQuickCard(
                         color = Color(0xFFDC2626),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         softWrap = false
                     )
                 }
@@ -843,9 +816,7 @@ internal fun WrsLiveEarthquakeQuickCard(
                         text = com.example.ui.components.formatEarthquakeRegion(earthquake.region),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Kedalaman: ${earthquake.depth} • ~${earthquake.distanceKmToMukomuko} km dari Mukomuko",

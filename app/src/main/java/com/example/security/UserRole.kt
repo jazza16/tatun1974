@@ -121,24 +121,41 @@ enum class UserRole(
         }
 
         /**
-         * Pengecekan sederhana Tier 2: Pengawas, Sekretaris, Kabid KL, Kabid RR, Supervisor, atau Koord. Administrasi.
+         * Pengecekan spesifik untuk jabatan Koord. Administrasi Pusdalops-PB.
          */
-        fun isPengawasOrKoordinator(role: String?): Boolean {
+        fun isKoordAdministrasi(role: String?): Boolean {
             val clean = role?.trim().orEmpty()
             if (clean.isBlank() || isManajer(clean)) return false
+            return clean.equals("Koord. Administrasi", ignoreCase = true) ||
+                clean.contains("Koord. Administrasi", ignoreCase = true) ||
+                clean.contains("Koordinator Administrasi", ignoreCase = true) ||
+                clean.contains("Koord Administrasi", ignoreCase = true)
+        }
+
+        /**
+         * Pengecekan spesifik untuk jabatan Pengawas / Kalak / Sekretaris / Kabid / Supervisor (Tier 2 non-Koord. Administrasi).
+         */
+        fun isPengawas(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank() || isManajer(clean) || isKoordAdministrasi(clean)) return false
             return clean.equals("Pengawas", ignoreCase = true) ||
                 clean.equals("Sekretaris", ignoreCase = true) ||
                 clean.equals("Kabid KL", ignoreCase = true) ||
                 clean.equals("Kabid RR", ignoreCase = true) ||
                 clean.equals("Supervisor", ignoreCase = true) ||
-                clean.equals("Koord. Administrasi", ignoreCase = true) ||
                 clean.contains("Pengawas", ignoreCase = true) ||
+                clean.contains("Kalak", ignoreCase = true) ||
+                clean.contains("Kepala Pelaksana", ignoreCase = true) ||
                 clean.contains("Sekretaris", ignoreCase = true) ||
                 clean.contains("Kabid", ignoreCase = true) ||
-                clean.contains("Supervisor", ignoreCase = true) ||
-                clean.contains("Koord. Administrasi", ignoreCase = true) ||
-                clean.contains("Koordinator Administrasi", ignoreCase = true) ||
-                clean.contains("Koord Administrasi", ignoreCase = true)
+                clean.contains("Supervisor", ignoreCase = true)
+        }
+
+        /**
+         * Pengecekan sederhana Tier 2: Pengawas, Sekretaris, Kabid KL, Kabid RR, Supervisor, atau Koord. Administrasi.
+         */
+        fun isPengawasOrKoordinator(role: String?): Boolean {
+            return isPengawas(role) || isKoordAdministrasi(role)
         }
 
         /**

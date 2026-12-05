@@ -140,16 +140,13 @@ fun DisasterTriageNotificationCard(
                             text = "Notifikasi Triase Siaga Bencana",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Aktif di ${currentDistrict.name} • Notifikasi gempa khusus lokal & dirasakan di Provinsi Bengkulu",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 15.sp
                         )
                     }
                 }
@@ -354,9 +351,7 @@ fun DisasterTriageNotificationCard(
                                     text = "${signal.source.displayName}: ${signal.level.code}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = chipColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = chipColor
                                 )
                             }
                         }
@@ -469,9 +464,7 @@ fun DisasterTriageNotificationCard(
                                     "Seluruh 15 Kecamatan di Kab. Mukomuko"
                                 },
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -593,8 +586,7 @@ fun DisasterTriageNotificationCard(
                         text = "Tes Laporan (Porsi Warga)",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        lineHeight = 13.5.sp
                     )
                 }
 
@@ -639,8 +631,7 @@ fun DisasterTriageNotificationCard(
                         text = "Tes Laporan (Porsi Petugas)",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        lineHeight = 13.5.sp
                     )
                 }
             }
@@ -673,9 +664,7 @@ private fun TriageLegendPill(
                 text = text,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = color
             )
         }
     }

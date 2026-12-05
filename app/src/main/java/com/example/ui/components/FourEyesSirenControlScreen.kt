@@ -161,16 +161,12 @@ fun FourEyesSirenControlScreen(
                                 text = "Sirene Otoritas Berlapis",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White
                             )
                             Text(
                                 text = "Protokol Four-Eyes • $officerName ($officerRole)",
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.9f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White.copy(alpha = 0.9f)
                             )
                         }
                     },
@@ -661,9 +657,7 @@ private fun FourEyesStagePill(
                 text = text,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = Color.White
             )
         }
     }

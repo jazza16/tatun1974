@@ -241,16 +241,12 @@ fun TteInboxScreen(
                             text = if (selectedRequest != null) "Pratinjau & Persetujuan TTE" else "Kotak Masuk TTE",
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "$officerName • NIP. $officerNip",
                             fontSize = 10.5.sp,
-                            color = Color(0xFF6EE7B7),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF6EE7B7)
                         )
                     }
                 }
@@ -648,9 +644,7 @@ private fun TteRequestListCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = EOfficeAccentCyan,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -673,17 +667,13 @@ private fun TteRequestListCard(
                 text = request.perihal.ifBlank { request.docTitle },
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = Color.White
             )
 
             Text(
                 text = "Pengaju: ${request.requestedByName.ifBlank { "Operator" }} (NIP. ${request.requestedBy})",
                 fontSize = 11.sp,
-                color = Color(0xFFCBD5E1),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = Color(0xFFCBD5E1)
             )
 
             Row(
@@ -696,8 +686,6 @@ private fun TteRequestListCard(
                     fontSize = 10.sp,
                     fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
                     color = if (isOverdue) Color(0xFFFCA5A5) else Color(0xFF94A3B8),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Text(

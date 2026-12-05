@@ -125,9 +125,7 @@ fun AllDistrictsView(
                                 text = "15 Kecamatan di Kabupaten Mukomuko",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -176,9 +174,7 @@ fun AllDistrictsView(
                                         },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = if (isAnyFromOfflineCache) OrangePrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = if (isAnyFromOfflineCache) OrangePrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -282,9 +278,6 @@ private fun DistrictCardItem(
                             fontSize = 14.sp,
                             fontWeight = if (isCurrentSelected) FontWeight.ExtraBold else FontWeight.Bold,
                             color = if (isCurrentSelected) OrangePrimary else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         if (isFav) {
@@ -342,10 +335,7 @@ private fun DistrictCardItem(
                     Text(
                         text = dist.landmark,
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        softWrap = false
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                     )
 
                     if (!timestampText.isNullOrBlank() && timestampText != "-") {
@@ -361,9 +351,7 @@ private fun DistrictCardItem(
                             Text(
                                 text = "Update: $timestampText",
                                 fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                             )
                         }
                     }
@@ -435,8 +423,6 @@ private fun DistrictCardItem(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 6.dp)

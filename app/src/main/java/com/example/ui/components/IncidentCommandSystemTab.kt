@@ -151,23 +151,43 @@ fun IncidentCommandSystemTab(
     var skDate by rememberSaveable(commandRecord.skDate) { mutableStateOf(commandRecord.skDate) }
     var showSkDatePicker by remember { mutableStateOf(false) }
 
-    // 3. State Struktur Seksi (Dari Database officers)
+    // 3. State Struktur Seksi Komando (Kredensial Resmi Personil BPBD)
     var sectionOps by rememberSaveable(commandRecord.sectionOperationsOfficer) {
-        mutableStateOf(commandRecord.sectionOperationsOfficer)
+        mutableStateOf(
+            IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                commandRecord.sectionOperationsOfficer,
+                IncidentCommandRecord.DEFAULT_SECTION_OPERATIONS_OFFICER
+            )
+        )
     }
     var sectionPlan by rememberSaveable(commandRecord.sectionPlanningOfficer) {
-        mutableStateOf(commandRecord.sectionPlanningOfficer)
+        mutableStateOf(
+            IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                commandRecord.sectionPlanningOfficer,
+                IncidentCommandRecord.DEFAULT_SECTION_PLANNING_OFFICER
+            )
+        )
     }
     var sectionLog by rememberSaveable(commandRecord.sectionLogisticsOfficer) {
-        mutableStateOf(commandRecord.sectionLogisticsOfficer)
+        mutableStateOf(
+            IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                commandRecord.sectionLogisticsOfficer,
+                IncidentCommandRecord.DEFAULT_SECTION_LOGISTICS_OFFICER
+            )
+        )
     }
     var sectionAdm by rememberSaveable(commandRecord.sectionAdminOfficer) {
-        mutableStateOf(commandRecord.sectionAdminOfficer)
+        mutableStateOf(
+            IncidentCommandRecord.normalizeSectionOfficerToRealCredential(
+                commandRecord.sectionAdminOfficer,
+                IncidentCommandRecord.DEFAULT_SECTION_ADMIN_OFFICER
+            )
+        )
     }
 
     // 4. State Input Instruksi IC Baru
     var newInstructionText by rememberSaveable { mutableStateOf("") }
-    var selectedPriority by rememberSaveable { mutableStateOf("KOMANDO UTAMA") }
+    var selectedPriority by rememberSaveable { mutableStateOf("MANDAT IC") }
 
     // Live ringkasan korban, relawan, dan logistik yang tersinkron dari Kaji Cepat TRC & Posko
     val liveCasualtiesSummary = remember(
@@ -262,19 +282,16 @@ fun IncidentCommandSystemTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "1. HEADER & STATUS BENCANA (ICS)",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = IcsAmber
-                            )
-                            Text(
-                                text = "Koleksi Firestore: incident_commands/${commandRecord.id}",
-                                fontSize = 10.sp,
-                                color = IcsCyan
-                            )
-                        }
+                        Text(
+                            text = "1. HEADER & STATUS BENCANA (ICS)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = IcsAmber,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = statusBadgeColor,
@@ -285,6 +302,8 @@ fun IncidentCommandSystemTab(
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -299,7 +318,8 @@ fun IncidentCommandSystemTab(
                         value = incidentName,
                         onValueChange = { incidentName = it },
                         label = { Text("Nama Insiden Komando") },
-                        singleLine = true,
+                        minLines = 1,
+                        maxLines = 2,
                         colors = icsInputColors(),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -310,7 +330,8 @@ fun IncidentCommandSystemTab(
                         value = location,
                         onValueChange = { location = it },
                         label = { Text("Lokasi / Cakupan Wilayah Insiden") },
-                        singleLine = true,
+                        minLines = 1,
+                        maxLines = 2,
                         colors = icsInputColors(),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -417,52 +438,60 @@ fun IncidentCommandSystemTab(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.MilitaryTech,
-                                contentDescription = null,
-                                tint = IcsAmber,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MilitaryTech,
+                                    contentDescription = null,
+                                    tint = IcsAmber,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Incident Commander (IC)",
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = IcsAmber
+                                    color = IcsAmber,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (canEditIcAndSk) IcsGreen.copy(alpha = 0.2f) else IcsRed.copy(alpha = 0.25f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (canEditIcAndSk) Color(0xFF4ADE80) else Color(0xFFF87171)
+                                )
+                            ) {
                                 Text(
-                                    text = "Penunjukan Dinamis Berdasarkan Kebijakan Kepala Daerah",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFFCBD5E1)
+                                    text = if (canEditIcAndSk) "AKSES EDIT: MANAJER" else "TERKUNCI (READ-ONLY)",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (canEditIcAndSk) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (canEditIcAndSk) IcsGreen.copy(alpha = 0.2f) else IcsRed.copy(alpha = 0.25f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (canEditIcAndSk) Color(0xFF4ADE80) else Color(0xFFF87171)
-                            )
-                        ) {
-                            Text(
-                                text = if (canEditIcAndSk) "AKSES EDIT: MANAJER / PUSDALOPS" else "TERKUNCI (READ-ONLY)",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (canEditIcAndSk) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                        Text(
+                            text = "Penunjukan Dinamis Berdasarkan Kebijakan Kepala Daerah",
+                            fontSize = 10.5.sp,
+                            color = Color(0xFFCBD5E1),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     // Keterangan Kebijakan Penunjukan IC Lintas Instansi
@@ -529,7 +558,8 @@ fun IncidentCommandSystemTab(
                         enabled = canEditIcAndSk,
                         label = { Text("Nama IC (Input Teks Manual — Bupati / TNI / Polri / Kalaksa)") },
                         placeholder = { Text("Contoh: H. Choirul Huda, S.H. / Letkol Inf ... / AKBP ...") },
-                        singleLine = true,
+                        minLines = 1,
+                        maxLines = 2,
                         colors = icsInputColors(),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -543,7 +573,8 @@ fun IncidentCommandSystemTab(
                         enabled = canEditIcAndSk,
                         label = { Text("Jabatan / Instansi IC (Contoh: Kepala BPBD, Bupati, Kapolres)") },
                         placeholder = { Text("Contoh: Kepala BPBD / Bupati Mukomuko / Kapolres / Dandim 0428") },
-                        singleLine = true,
+                        minLines = 1,
+                        maxLines = 2,
                         colors = icsInputColors(),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -557,7 +588,8 @@ fun IncidentCommandSystemTab(
                         enabled = canEditIcAndSk,
                         label = { Text("Nomor SK Penunjukan (Legalitas Dasar Penunjukan IC)") },
                         placeholder = { Text("Contoh: 188.45/312/KPTS/BUPATI-MMK/2026") },
-                        singleLine = true,
+                        minLines = 1,
+                        maxLines = 2,
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Gavel,
@@ -673,9 +705,11 @@ fun IncidentCommandSystemTab(
                             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "SIMPAN PENUNJUKAN IC & NOMOR SK KE FIRESTORE",
+                                text = "SIMPAN PENUNJUKAN IC & NOMOR SK",
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -684,7 +718,7 @@ fun IncidentCommandSystemTab(
         }
 
         // =========================================================================================
-        // 3. BAGIAN STRUKTUR SEKSI (DAPAT DITUNJUK DARI DATABASE `officers`)
+        // 3. BAGIAN STRUKTUR SEKSI KOMANDO (KREDENSIAL RESMI PERSONIL BPBD)
         // =========================================================================================
         item {
             Card(
@@ -699,27 +733,29 @@ fun IncidentCommandSystemTab(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.AccountTree,
-                            contentDescription = null,
-                            tint = IcsCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.AccountTree,
+                                contentDescription = null,
+                                tint = IcsCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "3. STRUKTUR SEKSI KOMANDO (DARI DATABASE OFFICERS)",
+                                text = "3. STRUKTUR SEKSI KOMANDO",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IcsCyan
-                            )
-                            Text(
-                                text = "Terhubung otomatis dengan ${officersDirectory.size} personil pada koleksi database officers",
-                                fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
+                                color = IcsCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Text(
+                            text = "Terhubung dengan ${officersDirectory.size} personil kredensial resmi BPBD Kab. Mukomuko",
+                            fontSize = 10.sp,
+                            color = Color(0xFF94A3B8)
+                        )
                     }
 
                     // Dropdown 1: Seksi Operasi (TRC)
@@ -813,7 +849,7 @@ fun IncidentCommandSystemTab(
         }
 
         // =========================================================================================
-        // 4. BAGIAN PAPAN STATUS & LOG KOMUNIKASI (RINGKASAN KORBAN, RELAWAN, LOGISTIK & TIMELINE IC)
+        // 4. BAGIAN PAPAN STATUS TERPADU (RINGKASAN KORBAN, RELAWAN, LOGISTIK & TIMELINE IC)
         // =========================================================================================
         item {
             Card(
@@ -830,9 +866,13 @@ fun IncidentCommandSystemTab(
                 ) {
                     Text(
                         text = "4. PAPAN STATUS TERPADU (KORBAN, RELAWAN & LOGISTIK)",
-                        fontSize = 12.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IcsAmber
+                        color = IcsAmber,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     // Baris 1: Ringkasan Korban & Pengungsi
@@ -889,7 +929,7 @@ fun IncidentCommandSystemTab(
                         Spacer(modifier = Modifier.width(6.dp))
                         Column {
                             Text(
-                                text = "TIMELINE INSTRUKSI & LOG KOMUNIKASI INCIDENT COMMANDER (IC)",
+                                text = "TIMELINE INSTRUKSI INCIDENT COMMANDER (IC)",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IcsAmber
@@ -906,7 +946,7 @@ fun IncidentCommandSystemTab(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("KOMANDO UTAMA", "EVAKUASI & SAR", "OPERASI & LOGISTIK", "PEMULIHAN DALA").forEach { prio ->
+                        listOf("MANDAT IC", "EVAKUASI & SAR", "OPERASI & LOGISTIK", "PEMULIHAN DALA").forEach { prio ->
                             FilterChip(
                                 selected = selectedPriority == prio,
                                 onClick = { selectedPriority = prio },
@@ -1026,7 +1066,8 @@ private fun IcsOfficerDropdownField(
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             colors = icsInputColors(),
-            singleLine = true,
+            minLines = 1,
+            maxLines = 2,
             modifier = Modifier
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth()
@@ -1127,6 +1168,16 @@ private fun IcInstructionTimelineCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            val cleanPriorityBadge = entry.priority.trim().let { raw ->
+                if (raw.equals("KOMANDO UTAMA", ignoreCase = true) ||
+                    raw.equals("OTORITAS PUNCAK", ignoreCase = true) ||
+                    raw.isBlank()
+                ) {
+                    "MANDAT IC"
+                } else {
+                    raw
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1134,7 +1185,10 @@ private fun IcInstructionTimelineCard(
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -1142,10 +1196,12 @@ private fun IcInstructionTimelineCard(
                         border = BorderStroke(1.dp, if (isPrimaryHighlighted) IcsRed else IcsOrange)
                     ) {
                         Text(
-                            text = if (isPrimaryHighlighted) "⚡ PRIMER • ${entry.priority}" else entry.priority,
+                            text = if (isPrimaryHighlighted) "⚡ PRIMER • $cleanPriorityBadge" else cleanPriorityBadge,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isPrimaryHighlighted) Color(0xFFFCA5A5) else IcsAmber,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1153,7 +1209,9 @@ private fun IcInstructionTimelineCard(
                 Text(
                     text = entry.timestampWib,
                     fontSize = 10.sp,
-                    color = Color(0xFF94A3B8)
+                    color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -1173,8 +1231,7 @@ private fun IcInstructionTimelineCard(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = IcsCyan,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 14.sp
             )
         }
     }

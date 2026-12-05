@@ -1571,8 +1571,7 @@ fun OperationalLegalBasisBadge(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                lineHeight = 13.5.sp,
                 modifier = Modifier.weight(1f)
             )
             Surface(

@@ -672,9 +672,7 @@ internal fun CitizenReportItemCard(
                                             text = "Petugas: ${report.handledByOfficerName}",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = Color.White
                                         )
                                     }
                                 }
@@ -806,8 +804,7 @@ internal fun CitizenReportItemCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF1E40AF),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 15.sp
                         )
                     }
                 }

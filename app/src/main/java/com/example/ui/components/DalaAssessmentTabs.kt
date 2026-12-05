@@ -168,9 +168,7 @@ fun DalaAccordionCard(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = SlateText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = SlateText
                         )
                     }
                 }
@@ -241,7 +239,7 @@ fun DalaNumericField(
                 val sanitized = DalaAssessmentStateManager.sanitizeDigitsOnly(raw, maxDigits)
                 onDigitsChanged(sanitized)
             },
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(label) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Number,
@@ -702,7 +700,7 @@ fun DalaCasualtiesTab(
                     OutlinedTextField(
                         value = newSiteNotes,
                         onValueChange = { newSiteNotes = it },
-                        label = { Text("Catatan Singkat", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text("Catatan Singkat") },
                         placeholder = { Text("Fasilitas / kondisi") },
                         singleLine = true,
                         keyboardOptions = formDoneKeyboardOptions(),
@@ -1254,9 +1252,7 @@ private fun NeedStatusPill(
                 text = label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = textColor
             )
         }
     }

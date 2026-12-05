@@ -178,9 +178,7 @@ fun BmkgAirQualityDetailedSection(
                                 Text(
                                     text = "SPKU Wilayah ${currentDistrict.name}, Mukomuko",
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                                 )
                             }
                         }
@@ -593,19 +591,14 @@ private fun PollutantBox(
                     text = value,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = color,
-                    modifier = Modifier.weight(1f, fill = false),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = color
                 )
                 Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = unit,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(bottom = 2.dp).weight(0.5f, fill = false),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
 

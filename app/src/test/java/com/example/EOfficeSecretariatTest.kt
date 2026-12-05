@@ -1034,10 +1034,9 @@ class EOfficeSecretariatTest {
         val overdueTs = now - (30L * 3_600_000L)
 
         try {
-            // 1. Sesi Admin (SuperAdmin & Manajer Tier-1 & Master Admin flag) harus mengecualikan notif permohonan TTE
+            // 1. Sesi Admin Sistem Murni (SuperAdmin & Administrator non-fungsional) harus mengecualikan notif permohonan TTE
             listOf(
                 Triple("ADMIN SISTEM", "197401282006041006", "SuperAdmin"),
-                Triple("HITATUN ARAZAK", "197401282006041006", "Manajer Pusdalops-PB"),
                 Triple("ADMIN BPBD", "197401282006041006", "Administrator")
             ).forEach { (name, nip, role) ->
                 nm.cancelAll()
@@ -1072,11 +1071,11 @@ class EOfficeSecretariatTest {
                     signatoryNip = nip
                 )
                 assertTrue(
-                    "Notifikasi TTE tidak boleh tampil pada sesi Admin ($role)",
+                    "Notifikasi TTE tidak boleh tampil pada sesi Admin sistem murni ($role)",
                     shadowNm.allNotifications.isEmpty()
                 )
                 assertFalse(
-                    "Pengingat SLA TTE juga tidak boleh tampil pada sesi Admin ($role)",
+                    "Pengingat SLA TTE juga tidak boleh tampil pada sesi Admin sistem murni ($role)",
                     com.example.util.EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(
                         context = context,
                         overdueRequests = listOf(reqForAdminNip),
@@ -1088,8 +1087,116 @@ class EOfficeSecretariatTest {
                 officerAuth.logoutOfficer()
             }
 
-            // 2. Sesi non-Admin yang bersangkutan (Pengawas & Koord. Administrasi):
-            //    HANYA menerima notifikasi jika targetSignatory == NIP akun aktif
+            // 2. Sesi Login Admin / Manajer Pusdalops-PB (HITATUN ARAZAK):
+            //    Memiliki tugas penandatanganan dokumen terkait -> HANYA menerima notifikasi jika
+            //    peruntukan tujuan pengajuan memang untuk Manajer Pusdalops-PB (bukan slot Operator/Pengawas/Koord).
+            nm.cancelAll()
+            context.getSharedPreferences("bpbd_eoffice_notif_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().clear().commit()
+            officerAuth.loginOfficerDirectly(
+                name = "HITATUN ARAZAK",
+                badgeId = "197401282006041006",
+                shift = "Shift Siaga 24 Jam",
+                role = "Manajer Pusdalops-PB"
+            )
+            assertFalse(
+                "Manajer Pusdalops-PB memiliki tugas TTE dokumen terkait berdasarkan peruntukan tujuan pengajuan",
+                officerAuth.isAdminTteNotificationExcludedSession()
+            )
+
+            // 2a. Pastikan default multi-signatory Laporan Harian saat sesi Admin/Manajer aktif
+            //     TIDAK menggandakan NIP HITATUN ARAZAK pada slot Operator Pusdalops-PB
+            val laporanSpecOnAdminSession = com.example.util.PdfGenerator.buildLaporanTteDraftSpec(
+                context = context,
+                laporan = com.example.data.local.LaporanHarianEntity(
+                    tanggalLaporan = "04/12/2026",
+                    jenisBencana = "Banjir",
+                    tanggalKejadian = "04/12/2026",
+                    lokasi = "Kec. Kota Mukomuko"
+                ),
+                listLog = emptyList(),
+                listLogistik = emptyList()
+            )
+            val resolvedSlots = com.example.model.TteDocumentCategory.resolveDefaultSignatoryTargets(
+                context = context,
+                spec = laporanSpecOnAdminSession
+            )
+            val operatorSlot = resolvedSlots.first { it.slotKey == com.example.model.DocumentSettings.SLOT_OPERATOR }
+            val manajerSlot = resolvedSlots.first { it.slotKey == com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS }
+            assertEquals("199807202025061002", operatorSlot.nip)
+            assertEquals("197401282006041006", manajerSlot.nip)
+
+            // 2b. Permohonan TTE dengan peruntukan slot Operator / Koord. Administrasi / Pengawas
+            //     TIDAK BOLEH muncul pada sesi Manajer Pusdalops-PB meskipun NIP tertulis 197401282006041006
+            val reqWrongPurposeOperatorSlot = SignatureRequestRecord(
+                id = "TTE_WRONG_SLOT_OP",
+                docId = "doc-wrong-slot-op",
+                docTitle = "Laporan Harian Pusdalops",
+                pdfUrl = "https://example.com/laphar.pdf",
+                requestedBy = "199807202025061002",
+                requestedByName = "YUDHA SOFRIANTO",
+                targetSignatory = "197401282006041006",
+                targetSignatoryName = "HITATUN ARAZAK",
+                targetSignatoryJabatan = "[SLOT:OPERATOR] Operator Pusdalops-PB",
+                targetSignatoryRole = "Operator Pusdalops-PB",
+                status = SignatureRequestStatus.PENDING,
+                createdAtMillis = overdueTs,
+                timestampMillis = overdueTs
+            )
+            assertFalse(
+                reqWrongPurposeOperatorSlot.isIntendedForSignatorySession(
+                    activeNip = "197401282006041006",
+                    activeRole = "Manajer Pusdalops-PB"
+                )
+            )
+            com.example.util.EOfficeNotificationHelper.sendTtePendingNotification(
+                context = context,
+                pendingCount = 1,
+                latestRequest = reqWrongPurposeOperatorSlot,
+                signatoryNip = "197401282006041006"
+            )
+            assertTrue(
+                "Permohonan dengan peruntukan slot Operator tidak boleh menotifikasi sesi Manajer/Admin",
+                shadowNm.allNotifications.isEmpty()
+            )
+
+            // 2c. Permohonan TTE yang memang diperuntukkan bagi Manajer Pusdalops-PB HARUS tampil & ternotifikasi
+            val reqIntendedForManajer = SignatureRequestRecord(
+                id = "TTE_FOR_MANAJER_SLOT",
+                docId = "doc-for-manajer-slot",
+                docTitle = "Laporan Harian Pusdalops • Kolom Manajer Pusdalops-PB",
+                pdfUrl = "https://example.com/laphar.pdf",
+                requestedBy = "199807202025061002",
+                requestedByName = "YUDHA SOFRIANTO",
+                targetSignatory = "197401282006041006",
+                targetSignatoryName = "HITATUN ARAZAK",
+                targetSignatoryJabatan = "[SLOT:MANAJER_PUSDALOPS] Manajer Pusdalops PB BPBD Mukomuko",
+                targetSignatoryRole = "Manajer Pusdalops-PB",
+                status = SignatureRequestStatus.PENDING,
+                createdAtMillis = overdueTs,
+                timestampMillis = overdueTs
+            )
+            assertTrue(
+                reqIntendedForManajer.isIntendedForSignatorySession(
+                    activeNip = "197401282006041006",
+                    activeRole = "Manajer Pusdalops-PB"
+                )
+            )
+            com.example.util.EOfficeNotificationHelper.sendTtePendingNotification(
+                context = context,
+                pendingCount = 1,
+                latestRequest = reqIntendedForManajer,
+                signatoryNip = "197401282006041006"
+            )
+            assertEquals(
+                "Notifikasi TTE yang peruntukannya untuk Manajer Pusdalops-PB harus tampil pada sesi Manajer",
+                1,
+                shadowNm.allNotifications.size
+            )
+            officerAuth.logoutOfficer()
+
+            // 3. Sesi non-Admin yang bersangkutan (Pengawas & Koord. Administrasi):
+            //    HANYA menerima notifikasi jika targetSignatory == NIP akun aktif & sesuai peruntukan
             listOf(
                 Triple("RURI IRWANDI, ST, MT", "197906072006041011", "Pengawas BPBD"),
                 Triple("AAN FITRADINATA, SE", "197903122006041007", "Koord. Administrasi")
@@ -1140,6 +1247,7 @@ class EOfficeSecretariatTest {
                     requestedByName = "YUDHA SOFRIANTO",
                     targetSignatory = nip,
                     targetSignatoryName = name,
+                    targetSignatoryRole = role,
                     status = SignatureRequestStatus.PENDING,
                     timestampMillis = now
                 )

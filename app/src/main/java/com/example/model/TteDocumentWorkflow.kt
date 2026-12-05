@@ -96,14 +96,41 @@ object TteDocumentCategory {
         val pengawas = signatories[DocumentSettings.SLOT_PENGAWAS]
 
         val officerAuth = com.example.data.local.OfficerAuthManager(context)
-        val activeName = officerAuth.getOfficerName().ifBlank { "HITATUN ARAZAK" }
+        val activeRole = officerAuth.getOfficerRole().trim()
+        val isActiveNonOperatorTier = com.example.security.UserRole.isManajer(activeRole) ||
+            com.example.security.UserRole.isPengawas(activeRole) ||
+            com.example.security.UserRole.isKoordAdministrasi(activeRole) ||
+            officerAuth.isAdministratorSessionActive()
+        val defaultOperatorName = "YUDHA SOFRIANTO, S.A.P."
+        val defaultOperatorNip = "199807202025061002"
+        val activeName = if (isActiveNonOperatorTier) {
+            defaultOperatorName
+        } else {
+            officerAuth.getOfficerName().ifBlank { defaultOperatorName }
+        }
         val resolvedOp = com.example.data.repository.DocumentSettingsRepository.resolveOfficerIdentity(
             context = context,
             rawName = activeName,
             settings = settings
         )
-        val opNip = SignatureRequestRecord.normalizeNip(resolvedOp.nipLine)
-            .ifBlank { SignatureRequestRecord.normalizeNip(officerAuth.getOfficerBadgeId()) }
+        val rawOpNip = SignatureRequestRecord.normalizeNip(resolvedOp.nipLine)
+            .ifBlank {
+                if (isActiveNonOperatorTier) defaultOperatorNip
+                else SignatureRequestRecord.normalizeNip(officerAuth.getOfficerBadgeId())
+            }
+        val manajerNip = SignatureRequestRecord.normalizeNip(manajer?.nipLine.orEmpty()).ifBlank { "197401282006041006" }
+        val koordNip = SignatureRequestRecord.normalizeNip(koord?.nipLine.orEmpty()).ifBlank { "197903122006041007" }
+        val pengawasNip = SignatureRequestRecord.normalizeNip(pengawas?.nipLine.orEmpty()).ifBlank { "197906072006041011" }
+        val isOpNipCollidingWithHigherSlot = rawOpNip.isBlank() ||
+            rawOpNip.equals(manajerNip, ignoreCase = true) ||
+            rawOpNip.equals(koordNip, ignoreCase = true) ||
+            rawOpNip.equals(pengawasNip, ignoreCase = true)
+        val opNip = if (isOpNipCollidingWithHigherSlot) defaultOperatorNip else rawOpNip
+        val opFullName = if (isOpNipCollidingWithHigherSlot) {
+            defaultOperatorName
+        } else {
+            resolvedOp.formattedName.takeIf { it.isNotBlank() && it != "-" } ?: defaultOperatorName
+        }
 
         fun toTarget(
             slotKey: String,
@@ -134,7 +161,7 @@ object TteDocumentCategory {
                 TteSignatoryTarget(
                     slotKey = DocumentSettings.SLOT_OPERATOR,
                     roleLabel = "Operator Pusdalops-PB",
-                    fullName = resolvedOp.formattedName,
+                    fullName = opFullName,
                     nip = opNip,
                     role = "Operator Pusdalops-PB"
                 ),
@@ -196,9 +223,9 @@ object TteDocumentCategory {
                 TteSignatoryTarget(
                     slotKey = "petugas_opname",
                     roleLabel = "Petugas Logistik / Posko Pembuat Berita Acara",
-                    fullName = resolvedOp.formattedName.takeIf { it.isNotBlank() && it != "-" } ?: "HITATUN ARAZAK",
-                    nip = opNip.ifBlank { "197401282006041006" },
-                    role = officerAuth.getOfficerRole().ifBlank { "Operator Pusdalops-PB" }
+                    fullName = opFullName,
+                    nip = opNip,
+                    role = "Operator Pusdalops-PB"
                 ),
                 toTarget(
                     slotKey = DocumentSettings.SLOT_PENGAWAS,

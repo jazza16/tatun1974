@@ -244,9 +244,7 @@ fun BmkgOfficialHotspotReleaseCard(
                             Text(
                                 text = "Rilis: ${summary.releaseFormattedWib}",
                                 fontSize = 9.sp,
-                                color = Color.White.copy(alpha = 0.92f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White.copy(alpha = 0.92f)
                             )
                         }
                     }
@@ -337,10 +335,7 @@ fun BmkgOfficialHotspotReleaseCard(
                                     text = "Tren Bulanan (${filteredMonths.size} Bln)",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
@@ -396,10 +391,7 @@ fun BmkgOfficialHotspotReleaseCard(
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            softWrap = false
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -547,16 +539,12 @@ fun BmkgOfficialHotspotReleaseCard(
                                             text = "${highlightedMonth.monthName} (${highlightedMonth.releaseBulletinNumber})",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
                                             text = "Dominan: Kec. ${highlightedMonth.dominantSubDistricts} • Verifikasi Darat: ${highlightedMonth.verifiedGroundCount}",
                                             fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -675,9 +663,7 @@ fun BmkgOfficialHotspotReleaseCard(
                                         Text(
                                             text = "Dominan: Kec. ${item.dominantSubDistricts}",
                                             fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                                         )
                                     }
 
@@ -735,9 +721,7 @@ fun BmkgOfficialHotspotReleaseCard(
                                         Text(
                                             text = distRecap.highRiskZone,
                                             fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                                         )
                                     }
 
@@ -794,26 +778,21 @@ private fun BmkgReleaseMetricBox(
                 fontSize = 8.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = TextAlign.Center
             )
             Text(
                 text = value,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = accentColor,
-                maxLines = 1,
-                softWrap = false
+                textAlign = TextAlign.Center
             )
             Text(
                 text = subtitle,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = TextAlign.Center
             )
         }
     }

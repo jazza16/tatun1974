@@ -107,6 +107,77 @@ data class SignatureRequestRecord(
         return isPending && elapsedPendingMillis(nowMillis) >= SLA_OVERDUE_THRESHOLD_MS
     }
 
+    /**
+     * Memvalidasi apakah permohonan ajuan TTE ini benar-benar diperuntukkan (`peruntukan tujuan pengajuan`)
+     * bagi sesi pejabat/personel yang sedang login berdasarkan kecocokan NIP (`targetSignatory`)
+     * SEKALIGUS kesesuaian jabatan/slot tujuan pengajuan (`targetSignatoryJabatan` & `targetSignatoryRole`).
+     *
+     * Aturan:
+     * - Sesi akun Admin sistem murni (`isPureSystemAdminSession == true`, mis. `Administrator` / `SuperAdmin`
+     *   tanpa jabatan penandatangan fungsional) dikecualikan dari notifikasi ajuan TTE.
+     * - Pada sesi `Manajer Pusdalops-PB` (Admin yang juga memiliki tugas penandatanganan dokumen terkait),
+     *   permohonan TTE HANYA cocok apabila `targetSignatory` adalah NIP Manajer DAN peruntukan slot/jabatannya
+     *   memang untuk `Manajer Pusdalops-PB` (atau `Otoritas Gudang` / dokumen tunggal yang ditujukan ke Manajer),
+     *   serta menolak permohonan yang peruntukan slot/jabatannya milik peran lain (`[SLOT:OPERATOR]`,
+     *   `[SLOT:KOORD_ADMIN]`, `[SLOT:PENGAWAS]`, `[SLOT:PETUGAS_OPNAME]`, `[SLOT:KURIR_TRC]`, `[SLOT:KOORDINATOR_POSKO]`,
+     *   atau role non-Manajer).
+     */
+    fun isIntendedForSignatorySession(
+        activeNip: String,
+        activeRole: String,
+        isPureSystemAdminSession: Boolean = false
+    ): Boolean {
+        if (isPureSystemAdminSession) return false
+        val normalizedTarget = normalizeNip(targetSignatory)
+        val normalizedActive = normalizeNip(activeNip)
+        if (normalizedTarget.isBlank() || normalizedActive.isBlank()) return false
+        if (!normalizedTarget.equals(normalizedActive, ignoreCase = true)) return false
+
+        val cleanActiveRole = activeRole.trim()
+        val jabatanUpper = targetSignatoryJabatan.trim().uppercase(Locale.ROOT)
+        val targetRoleClean = targetSignatoryRole.trim()
+        val slotTag = Regex("\\[SLOT:([A-Z0-9_]+)]").find(jabatanUpper)?.groupValues?.getOrNull(1).orEmpty()
+
+        val isActiveManajer = com.example.security.UserRole.isManajer(cleanActiveRole)
+        val isActivePengawas = com.example.security.UserRole.isPengawas(cleanActiveRole)
+        val isActiveKoordAdmin = com.example.security.UserRole.isKoordAdministrasi(cleanActiveRole)
+
+        if (slotTag.isNotBlank()) {
+            return when (slotTag) {
+                "MANAJER_PUSDALOPS" -> isActiveManajer
+                "OTORITAS_GUDANG" -> isActiveManajer || isActivePengawas
+                "PENGAWAS" -> isActivePengawas
+                "KOORD_ADMIN" -> isActiveKoordAdmin
+                "OPERATOR" -> !isActiveManajer && !isActivePengawas && !isActiveKoordAdmin
+                "PETUGAS_OPNAME" -> !isActiveManajer && !isActivePengawas
+                "KURIR_TRC", "KOORDINATOR_POSKO" -> !isActiveManajer && !isActivePengawas && !isActiveKoordAdmin
+                else -> true
+            }
+        }
+
+        if (isActiveManajer) {
+            val combinedPurpose = "$targetRoleClean $targetSignatoryJabatan".lowercase(Locale.ROOT)
+            val mentionsManajer = combinedPurpose.contains("manajer") || combinedPurpose.contains("otoritas gudang")
+            val mentionsNonManajerRole = combinedPurpose.contains("operator") ||
+                combinedPurpose.contains("koord. administrasi") ||
+                combinedPurpose.contains("koordinator administrasi") ||
+                combinedPurpose.contains("pengawas") ||
+                combinedPurpose.contains("kepala pelaksana") ||
+                combinedPurpose.contains("kalak") ||
+                combinedPurpose.contains("sekretaris") ||
+                combinedPurpose.contains("tim reaksi cepat") ||
+                combinedPurpose.contains("petugas logistik") ||
+                combinedPurpose.contains("petugas posko") ||
+                combinedPurpose.contains("kurir") ||
+                combinedPurpose.contains("koordinator posko")
+            if (mentionsNonManajerRole && !mentionsManajer) {
+                return false
+            }
+        }
+
+        return true
+    }
+
     fun formatRelativeSubmittedTime(nowMillis: Long = System.currentTimeMillis()): String {
         val elapsedMs = elapsedPendingMillis(nowMillis)
         val totalMinutes = elapsedMs / 60_000L
@@ -216,7 +287,11 @@ data class SignatureRequestRecord(
         }
 
         fun normalizeNip(raw: String?): String {
-            return raw.orEmpty().trim().replace(Regex("[\\s\\-]+"), "")
+            val cleaned = raw.orEmpty()
+                .trim()
+                .replace(Regex("^(?i)nip[.:\\s]*"), "")
+                .replace(Regex("[\\s\\-]+"), "")
+            return if (cleaned == "." || cleaned == "-") "" else cleaned
         }
 
         fun fromMap(documentId: String, data: Map<String, Any?>): SignatureRequestRecord {

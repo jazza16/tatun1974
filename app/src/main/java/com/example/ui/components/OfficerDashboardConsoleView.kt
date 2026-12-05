@@ -462,7 +462,7 @@ fun OfficerDashboardConsoleView(
     val tteApprovalRepo = remember(context) { com.example.data.repository.TteApprovalRepository.getInstance(context) }
     val pendingTteRequests by tteApprovalRepo.pendingForCurrentSignatory.collectAsStateWithLifecycle()
     val isAdminSessionForTteNotification = hasVerifiedOfficerSession &&
-        (activeAdminToken != null || officerAuthManager.isAdminTteNotificationExcludedSession())
+        officerAuthManager.isAdminTteNotificationExcludedSession()
     val hostDashboardActivity = remember(context) { com.example.util.DisplayScaleLockHelper.findActivity(context) }
     LaunchedEffect(
         hasVerifiedOfficerSession,
@@ -903,8 +903,7 @@ fun OfficerDashboardConsoleView(
                                 text = "${latestTte.docTitle} • Dari ${latestTte.requestedByName}",
                                 fontSize = 11.sp,
                                 color = Color(0xFFD1FAE5),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                lineHeight = 15.sp
                             )
                             Text(
                                 text = "Ketuk untuk membuka Kotak Masuk TTE & menyetujui dengan Biometrik/PIN.",
@@ -1439,7 +1438,12 @@ fun OfficerDashboardConsoleView(
                                             text = "Petugas Jaga:",
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF94A3B8)
+                                            color = Color(0xFF94A3B8),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 6.dp)
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
@@ -1456,6 +1460,8 @@ fun OfficerDashboardConsoleView(
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                                 color = Color(0xFF4ADE80),
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                             )
                                         }
@@ -1501,10 +1507,10 @@ fun OfficerDashboardConsoleView(
                             isKondusif -> Color(0xFF00E676)
                             else -> Color(0xFFFF5252)
                         }
-                        val bannerHeadlineText = if (isKondusif) {
+                        val bannerStatusLabel = if (isKondusif) {
                             "Status: Kondusif"
                         } else {
-                            "TANGGAP DARURAT: ${commandRecord.incidentName} - IC: ${commandRecord.icName}"
+                            "TANGGAP DARURAT:"
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
@@ -1529,7 +1535,10 @@ fun OfficerDashboardConsoleView(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 8.dp)
                                     ) {
                                         Icon(
                                             imageVector = if (isKondusif && !hasUnackedPrimaryIc) Icons.Default.CheckCircle else Icons.Default.Warning,
@@ -1539,14 +1548,16 @@ fun OfficerDashboardConsoleView(
                                         )
                                         Text(
                                             text = if (hasUnackedPrimaryIc) {
-                                                "⚡ NOTIFIKASI PRIMER • KOMANDO PUNCAK IC"
+                                                "⚡ NOTIFIKASI PRIMER IC"
                                             } else {
-                                                "INSIDEN KOMANDO (ICS) • OTORITAS PUNCAK"
+                                                "INSIDEN KOMANDO (ICS)"
                                             },
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = bannerBorderColor,
-                                            letterSpacing = 0.5.sp
+                                            letterSpacing = 0.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Surface(
@@ -1576,19 +1587,33 @@ fun OfficerDashboardConsoleView(
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFFE2E8F0),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
                                 }
 
-                                Text(
-                                    text = bannerHeadlineText,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    lineHeight = 18.sp,
-                                    modifier = Modifier.testTag("txt_banner_ics_status")
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = bannerStatusLabel,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isKondusif) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                                        lineHeight = 16.sp,
+                                        modifier = Modifier.testTag("txt_banner_ics_status")
+                                    )
+                                    if (!isKondusif) {
+                                        Text(
+                                            text = "${commandRecord.incidentName} - IC: ${commandRecord.icName}",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            lineHeight = 18.sp,
+                                            modifier = Modifier.testTag("txt_banner_ics_incident_event")
+                                        )
+                                    }
+                                }
 
                                 Text(
                                     text = if (isKondusif) {
@@ -1617,25 +1642,44 @@ fun OfficerDashboardConsoleView(
                                             modifier = Modifier.padding(10.dp),
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
+                                            val cleanIcPriority = latestIcInstruction.priority.trim().takeUnless {
+                                                it.equals("KOMANDO UTAMA", ignoreCase = true) ||
+                                                    it.equals("OTORITAS PUNCAK", ignoreCase = true) ||
+                                                    it.equals("MANDAT IC", ignoreCase = true) ||
+                                                    it.equals("INSTRUKSI IC", ignoreCase = true)
+                                            }.orEmpty()
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = if (hasUnackedPrimaryIc) {
-                                                        "⚡ PERINTAH PRIMER IC SEGERA • ${latestIcInstruction.priority}"
-                                                    } else {
-                                                        "Mandat Terkini IC • ${latestIcInstruction.priority}"
+                                                    text = buildString {
+                                                        append(
+                                                            if (hasUnackedPrimaryIc) {
+                                                                "⚡ PERINTAH PRIMER IC SEGERA"
+                                                            } else {
+                                                                "Mandat Terkini IC"
+                                                            }
+                                                        )
+                                                        if (cleanIcPriority.isNotBlank()) {
+                                                            append(" • ")
+                                                            append(cleanIcPriority)
+                                                        }
                                                     },
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    color = if (hasUnackedPrimaryIc) Color(0xFFFCA5A5) else Color(0xFFFBBF24)
+                                                    color = if (hasUnackedPrimaryIc) Color(0xFFFCA5A5) else Color(0xFFFBBF24),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(end = 8.dp)
                                                 )
                                                 Text(
                                                     text = latestIcInstruction.timestampWib,
                                                     fontSize = 9.5.sp,
-                                                    color = Color(0xFF94A3B8)
+                                                    color = Color(0xFF94A3B8),
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                             Text(
@@ -1643,8 +1687,6 @@ fun OfficerDashboardConsoleView(
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = Color.White,
-                                                maxLines = 3,
-                                                overflow = TextOverflow.Ellipsis,
                                                 lineHeight = 16.sp
                                             )
                                             if (hasUnackedPrimaryIc) {
@@ -1997,9 +2039,7 @@ fun OfficerDashboardConsoleView(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                             }
 
@@ -2053,9 +2093,7 @@ fun OfficerDashboardConsoleView(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                             }
 
@@ -2095,9 +2133,7 @@ fun OfficerDashboardConsoleView(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                             }
 
@@ -2153,9 +2189,7 @@ fun OfficerDashboardConsoleView(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFFEE2E2),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                             }
 
@@ -4500,8 +4534,7 @@ fun OfficerDashboardConsoleView(
                                                         },
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+                                                        lineHeight = 14.5.sp
                                                     )
                                                 }
                                             }
@@ -4565,8 +4598,7 @@ fun OfficerDashboardConsoleView(
                                     },
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                             }
 
@@ -4591,8 +4623,7 @@ fun OfficerDashboardConsoleView(
                                 Text(
                                     text = "Pulihkan Daftar Default ASN BPBD (Maintenance)",
                                     fontSize = 11.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                             }
 

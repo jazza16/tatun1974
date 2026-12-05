@@ -145,9 +145,7 @@ fun DalaAssessmentScreen(
                             Text(
                                 text = "Pasca Bencana / DALA",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                fontSize = 17.sp
                             )
                             AutosaveStatusBadge(status = autosaveStatus)
                         }
@@ -414,9 +412,7 @@ private fun AutosaveStatusBadge(status: DalaAutosaveStatus) {
         Text(
             text = label,
             fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.92f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = Color.White.copy(alpha = 0.92f)
         )
     }
 }

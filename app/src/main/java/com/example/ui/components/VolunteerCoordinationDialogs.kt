@@ -855,16 +855,12 @@ internal fun VolunteerActiveSessionArchiveExportCard(
                             text = "UNDUH DAFTAR DATA SELURUH RELAWAN ($totalVolunteers PERSONEL)",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "Arsip Pelaporan Berjenjang & Dokumentasi Pengakhiran Penanggulangan Bencana",
                             fontSize = 9.5.sp,
-                            color = Color(0xFF99F6E4),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF99F6E4)
                         )
                     }
                 }

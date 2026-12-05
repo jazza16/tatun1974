@@ -434,10 +434,7 @@ fun WeeklyRainfallBarChartCard(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -461,19 +458,14 @@ fun WeeklyRainfallBarChartCard(
                                 text = String.format(Locale.US, "%.1f", activeItem.precipitationMm),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = " mm",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = WeatherRainBlue,
-                                modifier = Modifier.padding(bottom = 2.dp).weight(0.5f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.padding(bottom = 2.dp)
                             )
                         }
 

@@ -298,10 +298,7 @@ fun HistoricalWeatherSection(
                                     text = weatherInfo.conditionText,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = OrangePrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    color = OrangePrimary
                                 )
                             }
                         }
@@ -436,9 +433,7 @@ private fun HistoricalMetricBox(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.weight(1f)
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -452,10 +447,7 @@ private fun HistoricalMetricBox(
             Text(
                 text = subText,
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
             )
         }
     }

@@ -395,9 +395,7 @@ fun InaRiskBnpbSection(
                                         "IRBI 228,28 (Target 136,87) • IKD 0,29→0,57 • Ketuk untuk buka"
                                     },
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Row(
@@ -1140,9 +1138,7 @@ private fun VulnerabilityMetric(
                 text = label,
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = value,

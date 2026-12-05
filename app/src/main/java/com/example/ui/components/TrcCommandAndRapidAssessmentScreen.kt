@@ -193,18 +193,16 @@ fun TrcCommandAndRapidAssessmentScreen(
                     Column {
                         Text(
                             text = "KOMANDO TRC & KAJI CEPAT",
-                            fontSize = 14.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 16.sp
                         )
                         Text(
                             text = "Perka BNPB No. 9/2008 • ${assessment.alertLevel}",
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             color = CmdAmber,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 13.5.sp
                         )
                     }
                 },
@@ -271,15 +269,13 @@ fun TrcCommandAndRapidAssessmentScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 16.5.sp
                         )
                         Text(
                             text = "Kec. ${assessment.district} • Rentan: ${assessment.totalVulnerable}",
                             fontSize = 10.sp,
                             color = Color(0xFF94A3B8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 13.5.sp
                         )
                     }
                 }
@@ -296,15 +292,13 @@ fun TrcCommandAndRapidAssessmentScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 16.5.sp
                         )
                         Text(
                             text = if (assessment.lastSyncedDalaAt.isNotBlank()) "DALA: Tersinkron" else "Belum disinkronkan",
                             fontSize = 10.sp,
                             color = if (assessment.lastSyncedDalaAt.isNotBlank()) Color(0xFF86EFAC) else CmdAmber,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 13.5.sp
                         )
                     }
                 }
@@ -721,9 +715,7 @@ private fun TrcRapidAssessmentInputTab(
                                                 fontSize = 10.5.sp,
                                                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                                                 color = if (active) Color.White else Color(0xFFCBD5E1),
-                                                lineHeight = 13.5.sp,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                                lineHeight = 13.5.sp
                                             )
                                         }
                                     }
@@ -1039,11 +1031,10 @@ private fun TrcNeedsDalaAndLogisticsTab(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "REKOMENDASI & MONITORING STATUS LOGISTIK",
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = CmdCyan,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                lineHeight = 14.sp
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1353,9 +1344,7 @@ private fun TrcPoskoAndCoordinationTab(
                                                 fontSize = 10.5.sp,
                                                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                                                 color = if (active) Color.White else Color(0xFFCBD5E1),
-                                                lineHeight = 13.5.sp,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                                lineHeight = 13.5.sp
                                             )
                                         }
                                     }
@@ -1478,7 +1467,7 @@ private fun TrcNumberField(
             val digits = raw.filter { it.isDigit() }.take(7)
             onValueChange(digits.toIntOrNull() ?: 0)
         },
-        label = { Text(label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = { Text(label, fontSize = 9.5.sp, lineHeight = 12.sp) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         colors = trcInputColors(),

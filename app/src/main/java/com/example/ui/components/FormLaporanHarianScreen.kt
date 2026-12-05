@@ -431,9 +431,7 @@ fun FormLaporanHarianScreen(
                         text = "Form Laporan Harian",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -482,10 +480,7 @@ fun FormLaporanHarianScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Kembali",
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                fontSize = 14.sp
                             )
                         }
                     } else {
@@ -596,10 +591,7 @@ fun FormLaporanHarianScreen(
                             },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false
+                            color = Color.White
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
@@ -1119,10 +1111,7 @@ private fun Step1DataKejadian(
                             label = {
                                 Text(
                                     text = type,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    fontSize = 11.sp
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -1161,10 +1150,7 @@ private fun Step1DataKejadian(
                             label = {
                                 Text(
                                     text = dist.name,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    fontSize = 11.sp
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -1204,7 +1190,7 @@ private fun Step1DataKejadian(
                         supportingText = if (koordinatError != null) {
                             { Text(text = koordinatError, fontSize = 10.sp) }
                         } else null,
-                        label = { Text("Koordinat GPS", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
+                        label = { Text("Koordinat GPS") },
                         keyboardOptions = formNextKeyboardOptions(),
                         keyboardActions = keyboardActions,
                         modifier = Modifier
@@ -1216,7 +1202,7 @@ private fun Step1DataKejadian(
                     OutlinedTextField(
                         value = kedalaman,
                         onValueChange = onKedalamanChange,
-                        label = { Text("Kedalaman", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
+                        label = { Text("Kedalaman") },
                         keyboardOptions = formNextKeyboardOptions(),
                         keyboardActions = keyboardActions,
                         modifier = Modifier
@@ -1354,10 +1340,7 @@ private fun CompactOutlinedTextField(
                 label = {
                     Text(
                         text = label,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        softWrap = false
+                        fontSize = 11.sp
                     )
                 },
                 colors = colors,
@@ -1465,10 +1448,7 @@ private fun Step2DampakDanKorban(
                                 text = "Korban Meninggal",
                                 fontSize = 11.sp,
                                 color = Color(0xFF991B1B),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                fontWeight = FontWeight.SemiBold
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { if (korbanMeninggal > 0) onKorbanMeninggalChange(korbanMeninggal - 1) }) {
@@ -1492,10 +1472,7 @@ private fun Step2DampakDanKorban(
                                 text = "Korban Luka-Luka",
                                 fontSize = 11.sp,
                                 color = Color(0xFF92400E),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                fontWeight = FontWeight.SemiBold
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { if (korbanLuka > 0) onKorbanLukaChange(korbanLuka - 1) }) {
@@ -1926,7 +1903,7 @@ private fun Step4AdministrasiDanKomunikasi(
                     OutlinedTextField(
                         value = tanggalSurat,
                         onValueChange = onTanggalSuratChange,
-                        label = { Text("Tanggal Surat", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
+                        label = { Text("Tanggal Surat") },
                         keyboardOptions = formNextKeyboardOptions(),
                         keyboardActions = keyboardActions,
                         modifier = Modifier
@@ -1937,7 +1914,7 @@ private fun Step4AdministrasiDanKomunikasi(
                     OutlinedTextField(
                         value = tanggalTerima,
                         onValueChange = onTanggalTerimaChange,
-                        label = { Text("Tanggal Terima", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
+                        label = { Text("Tanggal Terima") },
                         keyboardOptions = formNextKeyboardOptions(),
                         keyboardActions = keyboardActions,
                         modifier = Modifier
@@ -2051,7 +2028,7 @@ private fun Step4AdministrasiDanKomunikasi(
                     OutlinedTextField(
                         value = jumlahInput,
                         onValueChange = { jumlahInput = it },
-                        label = { Text("Jumlah", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
+                        label = { Text("Jumlah") },
                         keyboardOptions = formNextKeyboardOptions(),
                         keyboardActions = keyboardActions,
                         modifier = Modifier
@@ -2062,7 +2039,7 @@ private fun Step4AdministrasiDanKomunikasi(
                     OutlinedTextField(
                         value = satuanInput,
                         onValueChange = { satuanInput = it },
-                        label = { Text("Satuan (Unit/Karung/Dus)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
+                        label = { Text("Satuan (Unit/Karung/Dus)") },
                         keyboardOptions = formNextKeyboardOptions(),
                         keyboardActions = keyboardActions,
                         modifier = Modifier
@@ -2175,17 +2152,12 @@ private fun Step4AdministrasiDanKomunikasi(
                             text = "Log Komunikasi Kedaruratan",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFD97706),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFFD97706)
                         )
                         Text(
                             text = "Relasi One-to-Many (${logsList.size} Riwayat)",
                             fontSize = 11.sp,
-                            color = Color(0xFF6B7280),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false
+                            color = Color(0xFF6B7280)
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -2201,10 +2173,7 @@ private fun Step4AdministrasiDanKomunikasi(
                         Text(
                             text = "Tambah Log",
                             fontSize = 12.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false
+                            color = Color.White
                         )
                     }
                 }
@@ -2242,8 +2211,6 @@ private fun Step4AdministrasiDanKomunikasi(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
                                         color = Color(0xFFB45309),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
                                     IconButton(
@@ -2257,9 +2224,7 @@ private fun Step4AdministrasiDanKomunikasi(
                                     text = "Tujuan: ${log.pihakDihubungi}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF1E293B),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = Color(0xFF1E293B)
                                 )
                                 Text(
                                     text = "Subjek: \"${log.pesan}\"",
@@ -2272,9 +2237,7 @@ private fun Step4AdministrasiDanKomunikasi(
                                     text = "Petugas: ${log.operatorNama} (NIP: ${log.operatorNip})",
                                     fontSize = 11.sp,
                                     color = Color(0xFF047857),
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }

@@ -216,7 +216,6 @@ fun EarlyWarningSection(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = severityColor,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     softWrap = false
                                 )
                             }
@@ -301,10 +300,7 @@ fun EarlyWarningSection(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }

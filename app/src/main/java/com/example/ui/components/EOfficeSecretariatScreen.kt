@@ -262,16 +262,12 @@ fun EOfficeSecretariatScreen(
                             text = "Kesekretariatan (E-Office)",
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "${if (canIssueDisposition) "Otoritas Disposisi: " else "Operator/Adm: "}$officerName ($officerRole)",
                             fontSize = 10.5.sp,
-                            color = EOfficeAccentCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = EOfficeAccentCyan
                         )
                     }
                 },
@@ -361,17 +357,13 @@ fun EOfficeSecretariatScreen(
                             },
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFCBD5E1),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFFCBD5E1)
                         )
                     }
                     Text(
                         text = syncStatus,
                         fontSize = 9.5.sp,
-                        color = if (requiresFirebaseAuth) EOfficeAccentAmber else Color(0xFF94A3B8),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = if (requiresFirebaseAuth) EOfficeAccentAmber else Color(0xFF94A3B8)
                     )
                 }
             }
@@ -1181,8 +1173,6 @@ private fun DispositionTabContent(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = EOfficeAccentCyan,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 EOfficeStatusBadge(status = mail.status)
@@ -1311,9 +1301,7 @@ private fun EOfficeMailCard(
                         text = mail.nomorSurat,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = EOfficeAccentCyan,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = EOfficeAccentCyan
                     )
                 }
                 EOfficeStatusBadge(status = mail.status)
@@ -1323,17 +1311,13 @@ private fun EOfficeMailCard(
                 text = mail.perihal,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = Color.White
             )
 
             Text(
                 text = "${if (mail.mailType == EOfficeMailType.INCOMING) "Dari" else "Tujuan"}: ${mail.pengirimTujuan}",
                 fontSize = 11.5.sp,
-                color = Color(0xFFCBD5E1),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = Color(0xFFCBD5E1)
             )
 
             Row(
@@ -1345,8 +1329,6 @@ private fun EOfficeMailCard(
                     text = "Tgl Surat: ${mail.tanggal}",
                     fontSize = 10.5.sp,
                     color = Color(0xFF94A3B8),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1391,9 +1373,7 @@ private fun EOfficeMailCard(
                                     text = "Disetujui & TTE QR Sah • ID: ${mail.tteDocId.take(14)}",
                                     fontSize = 10.sp,
                                     color = Color(0xFF6EE7B7),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -1419,9 +1399,7 @@ private fun EOfficeMailCard(
                                     text = "Menunggu Persetujuan TTE (${mail.tteTargetSignatoryName.ifBlank { "Pejabat" }})",
                                     fontSize = 10.sp,
                                     color = Color(0xFFFDE68A),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -1447,9 +1425,7 @@ private fun EOfficeMailCard(
                                     text = "Pengajuan TTE Ditolak — Ketuk detail untuk ajukan ulang",
                                     fontSize = 10.sp,
                                     color = Color(0xFFFCA5A5),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
@@ -1478,9 +1454,7 @@ private fun EOfficeMailCard(
                             text = "Disposisi ke: ${mail.disposisiPenerimaNama}",
                             fontSize = 10.5.sp,
                             color = EOfficeAccentAmber,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

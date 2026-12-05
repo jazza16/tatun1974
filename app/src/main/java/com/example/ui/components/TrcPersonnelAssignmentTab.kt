@@ -301,15 +301,6 @@ fun TrcPersonnelAssignmentTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 0. Pedoman Resmi BNPB: Perbedaan Mendasar Kaji Cepat (TRC) vs Kaji Mendalam / DaLA (Jitupasna) Bagi Pengambil Kebijakan
-        item {
-            TrcVsDalaBnpbPolicyGuideCard(
-                activeMode = if (selectedSptType == TrcStandards.SPT_TYPE_DALA) "DALA" else "TRC",
-                initiallyExpanded = true,
-                testTag = "card_trc_spt_policy_comparison"
-            )
-        }
-
         // 1. Kartu Otorisasi Kalaksa & Parameter Surat Perintah Tugas (SPT) TRC & DALA (KHUSUS TIER 1 & TIER 2)
         item {
             Card(
@@ -344,12 +335,11 @@ fun TrcPersonnelAssignmentTab(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "SURAT PERINTAH TUGAS (SPT) TRC & DALA — OTORISASI KALAKSA",
+                                text = "SURAT PERINTAH TUGAS (SPT) TRC & DALA",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (canGenerateSpt) TrcAmber else Color(0xFFFCA5A5),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                lineHeight = 15.sp
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
@@ -587,15 +577,13 @@ fun TrcPersonnelAssignmentTab(
                                                                 fontSize = 11.sp,
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 color = if (isRepSelected) TrcAmber else Color.White,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
+                                                                lineHeight = 14.5.sp
                                                             )
                                                             Text(
                                                                 text = "Pelapor: ${rep.reporterName.ifBlank { "Warga" }} • Desa ${rep.village} • Status: ${rep.status}",
                                                                 fontSize = 10.sp,
                                                                 color = Color(0xFFCBD5E1),
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
+                                                                lineHeight = 13.5.sp
                                                             )
                                                         }
                                                     }
@@ -653,7 +641,8 @@ fun TrcPersonnelAssignmentTab(
                             value = letterNumberInput,
                             onValueChange = { letterNumberInput = it },
                             label = { Text("Nomor Surat Perintah Tugas (SPT)") },
-                            singleLine = true,
+                            minLines = 1,
+                            maxLines = 2,
                             colors = trcInputColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -818,8 +807,7 @@ fun TrcPersonnelAssignmentTab(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                lineHeight = 15.sp
                             )
                         }
 
@@ -944,6 +932,7 @@ fun TrcPersonnelAssignmentTab(
                                 color = TrcCyan
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = TrcGreen
@@ -953,6 +942,8 @@ fun TrcPersonnelAssignmentTab(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -1109,6 +1100,8 @@ fun TrcPersonnelAssignmentTab(
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -1165,6 +1158,7 @@ fun TrcPersonnelAssignmentTab(
                                 color = TrcAmber,
                                 modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = if (selectedAppointedVolunteers.isNotEmpty()) TrcGreen else TrcBorder
@@ -1174,6 +1168,8 @@ fun TrcPersonnelAssignmentTab(
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -1303,23 +1299,20 @@ fun TrcPersonnelAssignmentTab(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = TrcAmber,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 16.sp
                                 )
                                 Text(
                                     text = "${order.disasterTitle} • Kec. ${order.locationDistrict}",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 15.sp
                                 )
                                 Text(
                                     text = "${order.assignedPersonnel.size} ASN${if (order.assignedVolunteers.isNotEmpty()) " + ${order.assignedVolunteers.size} Relawan" else ""} • Otorisasi: ${order.kalaksaName}",
                                     fontSize = 10.5.sp,
                                     color = Color(0xFF94A3B8),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    lineHeight = 14.sp
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1483,6 +1476,8 @@ fun TrcVsDalaBnpbPolicyGuideCard(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }

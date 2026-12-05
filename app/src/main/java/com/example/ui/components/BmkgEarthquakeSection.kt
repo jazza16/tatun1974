@@ -671,9 +671,7 @@ private fun WrsParameterMatrixCard(
                     text = "${earthquake.date} • ${earthquake.timeWib}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
             }
 
@@ -707,18 +705,14 @@ private fun WrsParameterMatrixCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFDC2626),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = String.format(Locale.US, "%.1f", earthquake.magnitude),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFDC2626),
-                            maxLines = 1,
-                            softWrap = false
+                            color = Color(0xFFDC2626)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -726,9 +720,7 @@ private fun WrsParameterMatrixCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFFDC2626).copy(alpha = 0.85f),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 }
@@ -754,18 +746,14 @@ private fun WrsParameterMatrixCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = depthColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = earthquake.depth,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Black,
-                            color = depthColor,
-                            maxLines = 1,
-                            softWrap = false
+                            color = depthColor
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -773,9 +761,7 @@ private fun WrsParameterMatrixCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = depthColor.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 }
@@ -813,19 +799,14 @@ private fun WrsParameterMatrixCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (earthquake.isNearMukomuko) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "~${earthquake.distanceKmToMukomuko} km",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Black,
-                            color = distAccent,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            color = distAccent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -833,9 +814,7 @@ private fun WrsParameterMatrixCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (earthquake.isNearMukomuko) Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 }

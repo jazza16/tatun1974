@@ -1099,21 +1099,30 @@ class TteApprovalRepository private constructor(private val appContext: Context)
     private fun recomputeForActiveOfficer(list: List<SignatureRequestRecord>) {
         val auth = OfficerAuthManager(appContext)
         val activeNip = SignatureRequestRecord.normalizeNip(auth.getOfficerBadgeId())
+        val activeRole = auth.getOfficerRole().trim()
         val isLoggedIn = auth.isOfficerLoggedIn()
         val isExcludedAdminSession = auth.isAdminTteNotificationExcludedSession()
 
-        val myPending = if (activeNip.isNotBlank()) {
+        val myPending = if (activeNip.isNotBlank() && !isExcludedAdminSession) {
             list.filter {
-                val targetNip = SignatureRequestRecord.normalizeNip(it.targetSignatory)
-                it.isPending && targetNip.isNotBlank() && targetNip.equals(activeNip, ignoreCase = true)
+                it.isPending &&
+                    it.isIntendedForSignatorySession(
+                        activeNip = activeNip,
+                        activeRole = activeRole,
+                        isPureSystemAdminSession = isExcludedAdminSession
+                    )
             }
         } else {
             emptyList()
         }
-        val mySignatoryHistory = if (activeNip.isNotBlank()) {
+        val mySignatoryHistory = if (activeNip.isNotBlank() && !isExcludedAdminSession) {
             list.filter {
                 !it.isPending &&
-                    SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(activeNip, ignoreCase = true)
+                    it.isIntendedForSignatorySession(
+                        activeNip = activeNip,
+                        activeRole = activeRole,
+                        isPureSystemAdminSession = isExcludedAdminSession
+                    )
             }
         } else {
             emptyList()
@@ -1131,8 +1140,8 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         _mySubmittedRequests.value = mySubmitted
 
         if (isLoggedIn && activeNip.isNotBlank()) {
-            // Notifikasi Permintaan TTE HANYA dimunculkan secara dinamis pada akun ASN non-Admin
-            // yang NIP-nya cocok dengan `target_signatory` (dikecualikan pada sesi login Admin).
+            // Notifikasi Permintaan TTE HANYA dimunculkan secara dinamis pada akun ASN/Pejabat
+            // sesuai peruntukan tujuan pengajuan (NIP cocok & slot/jabatan tujuan sesuai kewenangan).
             if (!isExcludedAdminSession) {
                 val unnotifiedPendingForActiveAsn = myPending.filter { req ->
                     !EOfficeNotificationHelper.wasTteEventNotified(

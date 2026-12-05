@@ -112,9 +112,7 @@ fun StandardKopSuratHeader(
                     fontSize = line1Size,
                     lineHeight = line1Size * 1.2f,
                     color = Color.Black,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
                 Text(
                     text = settings.kopHeaderLine2,
@@ -123,9 +121,7 @@ fun StandardKopSuratHeader(
                     fontSize = line2Size,
                     lineHeight = line2Size * 1.2f,
                     color = Color.Black,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
                 Text(
                     text = settings.kopHeaderLine3,
@@ -134,9 +130,7 @@ fun StandardKopSuratHeader(
                     fontSize = line3Size,
                     lineHeight = line3Size * 1.25f,
                     color = Color.Black,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
@@ -146,9 +140,7 @@ fun StandardKopSuratHeader(
                     fontSize = addressSize,
                     lineHeight = addressSize * 1.25f,
                     color = Color.Black,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
             }
 

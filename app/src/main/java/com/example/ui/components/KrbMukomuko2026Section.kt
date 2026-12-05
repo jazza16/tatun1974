@@ -535,9 +535,7 @@ fun KrbMukomuko2026Section(
                                     "Pintasan ke 8 Tab Operasional selaras KRB, RPB & RTRW • Ketuk untuk buka"
                                 },
                                 fontSize = 10.sp,
-                                color = secondaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = secondaryText
                             )
                         }
                         Surface(
@@ -723,25 +721,19 @@ private fun KrbMacroMetricPill(
                 text = label,
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Medium
             )
             Text(
                 text = value,
                 color = Color.White,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.ExtraBold
             )
             Text(
                 text = badge,
                 color = Color(0xFFFFD54F),
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -1312,17 +1304,13 @@ private fun KrbAreaDistributionPill(
                 text = label,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = value,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = accentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = accentColor
             )
         }
     }
@@ -1374,9 +1362,7 @@ private fun KrbDetailStatBox(
                 text = title,
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = value,
@@ -1653,17 +1639,13 @@ private fun KrbMiniMetricTag(
                 text = label,
                 fontSize = 9.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Medium
             )
             Text(
                 text = value,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -2668,8 +2650,7 @@ fun KrbRtrwModuleContextBanner(
                             },
                             fontSize = 11.sp,
                             color = secondaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 14.5.sp
                         )
                     }
                 }

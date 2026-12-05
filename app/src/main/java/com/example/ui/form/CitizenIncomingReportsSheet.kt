@@ -662,8 +662,6 @@ fun DariWargaHeaderCard(
                     lineHeight = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF1976D2),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -833,23 +831,18 @@ fun DariWargaHeaderCard(
                                         text = "${attachedCitizenReport.disasterType} • Kec. ${attachedCitizenReport.district}",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF14532D),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = Color(0xFF14532D)
                                     )
                                     Text(
                                         text = "Pelapor: ${attachedCitizenReport.reporterName} (${attachedCitizenReport.timeText})",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF166534),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = Color(0xFF166534)
                                     )
                                     Text(
                                         text = attachedCitizenReport.description,
                                         fontSize = 11.sp,
                                         color = Color(0xFF374151),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                        lineHeight = 15.sp
                                     )
                                 }
                             }
@@ -1217,9 +1210,7 @@ private fun CitizenReportListItemCard(
                             text = item.disasterType,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF92400E),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF92400E)
                         )
                     }
                 }

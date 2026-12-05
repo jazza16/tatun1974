@@ -220,43 +220,42 @@ fun BmkgStyleForecastTable(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header & Tombol Unduh PDF Prakiraan
-            Row(
+            // Header & Tombol Unduh PDF Prakiraan (Ditata vertikal penuh agar judul tidak pernah terpotong oleh tombol)
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            color = Color(0xFF1E3A8A),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "BMKG",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = Color(0xFF1E3A8A),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
                         Text(
-                            text = "Tabel Prakiraan Cuaca 15 Kecamatan",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "BMKG",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Prakiraan Pagi, Siang, Malam, Dini Hari, Suhu & Angin Kab. Mukomuko",
-                        fontSize = 11.sp,
-                        color = textSecondary
+                        text = "Tabel Prakiraan Cuaca 15 Kecamatan",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textPrimary,
+                        modifier = Modifier.weight(1f)
                     )
                 }
+
+                Text(
+                    text = "Prakiraan Pagi, Siang, Malam, Dini Hari, Suhu & Angin Kab. Mukomuko",
+                    fontSize = 11.5.sp,
+                    color = textSecondary
+                )
 
                 Button(
                     onClick = {
@@ -267,9 +266,10 @@ fun BmkgStyleForecastTable(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                     modifier = Modifier
-                        .heightIn(min = 38.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
                         .testTag("btn_download_bmkg_forecast_pdf")
                 ) {
                     Icon(
@@ -280,12 +280,10 @@ fun BmkgStyleForecastTable(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Unduh PDF Prakiraan",
-                        fontSize = 11.sp,
+                        text = "Unduh PDF Prakiraan Cuaca 15 Kecamatan",
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false
+                        color = Color.White
                     )
                 }
             }
@@ -368,16 +366,12 @@ fun BmkgStyleForecastTable(
                                         text = "${idx + 1}. ${row.district.name}",
                                         fontSize = 11.sp,
                                         fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (isCurrent) OrangePrimary else textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = if (isCurrent) OrangePrimary else textPrimary
                                     )
                                     Text(
                                         text = row.district.category,
                                         fontSize = 9.sp,
-                                        color = textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = textSecondary
                                     )
                                 }
                             }
@@ -522,9 +516,7 @@ private fun BmkgWeatherSlotCell(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = textColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                textAlign = TextAlign.Center
             )
         }
     }

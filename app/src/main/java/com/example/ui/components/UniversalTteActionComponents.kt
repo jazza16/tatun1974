@@ -194,9 +194,7 @@ fun UniversalTteActionBar(
                     Text(
                         text = btnLabel,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -265,16 +263,12 @@ fun UniversalTteActionBar(
                                         allApproved -> Color(0xFF166534)
                                         darkSurface -> Color(0xFFFDE68A)
                                         else -> Color(0xFF92400E)
-                                    },
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    }
                                 )
                                 Text(
                                     text = "Notifikasi TTE terkirim otomatis (auto-request) hanya kepada akun ASN bersangkutan.",
                                     fontSize = 9.8.sp,
-                                    color = if (darkSurface) Color(0xFFCBD5E1) else Color(0xFF475569),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFFCBD5E1) else Color(0xFF475569)
                                 )
                             }
                         }
@@ -314,8 +308,6 @@ fun UniversalTteActionBar(
                                     fontSize = 10.2.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -324,7 +316,8 @@ fun UniversalTteActionBar(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = statusColor,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -411,9 +404,7 @@ fun UniversalTteActionBar(
                                     text = "Konfigurasi / Ajukan Penandatangan Belum TTE",
                                     fontSize = 10.8.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (darkSurface) Color(0xFFBAE6FD) else Color(0xFF0369A1),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFFBAE6FD) else Color(0xFF0369A1)
                                 )
                             }
                         }
@@ -496,9 +487,7 @@ fun UniversalTteActionBar(
                                     isOverdue -> Color(0xFF991B1B)
                                     darkSurface -> Color(0xFFFDE68A)
                                     else -> Color(0xFF92400E)
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                }
                             )
                             Text(
                                 text = "Tujuan: ${latestRequest.targetSignatoryName.ifBlank { latestRequest.targetSignatory }} • ${latestRequest.formatRelativeSubmittedTime()}",
@@ -508,18 +497,14 @@ fun UniversalTteActionBar(
                                     isOverdue -> Color(0xFF7F1D1D)
                                     darkSurface -> Color(0xFFFEF3C7)
                                     else -> Color(0xFF78350F)
-                                },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                }
                             )
                             if (isOverdue) {
                                 Text(
                                     text = "Pengingat otomatis (reminder) SLA > 24 jam aktif untuk Pejabat terkait.",
                                     fontSize = 9.8.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
                                 )
                             }
                         }
@@ -556,16 +541,12 @@ fun UniversalTteActionBar(
                                     text = "Disetujui • TTE Internal BPBD Sah",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF166534),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF166534)
                                 )
                                 Text(
                                     text = "Pejabat: ${latestRequest.targetSignatoryName} • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}",
                                     fontSize = 10.5.sp,
-                                    color = if (darkSurface) Color(0xFFDCFCE7) else Color(0xFF14532D),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFFDCFCE7) else Color(0xFF14532D)
                                 )
                             }
                         }
@@ -774,16 +755,12 @@ fun UniversalTteActionBar(
                                     text = "Status: DITOLAK (${latestRequest.targetSignatoryName})",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFF991B1B),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFF991B1B)
                                 )
                                 Text(
                                     text = "Catatan Pejabat: ${latestRequest.rejectionReason.ifBlank { "Perlu perbaikan dokumen" }}",
                                     fontSize = 10.5.sp,
-                                    color = if (darkSurface) Color(0xFFFECACA) else Color(0xFF7F1D1D),
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = if (darkSurface) Color(0xFFFECACA) else Color(0xFF7F1D1D)
                                 )
                             }
                         }

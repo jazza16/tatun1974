@@ -145,17 +145,13 @@ fun TidalInformationCard(
                             text = "Info Pasang Surut Air Laut",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "Pesisir ${district.name} • Samudra Hindia",
                             fontSize = 11.sp,
                             color = Color(0xFF64748B),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false
+                            lineHeight = 14.sp
                         )
                     }
                 }
@@ -180,10 +176,7 @@ fun TidalInformationCard(
                     Text(
                         text = "Panduan",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        softWrap = false
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -413,8 +406,6 @@ fun TidalInformationCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFF1F5F9),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -538,11 +529,10 @@ private fun TidalEventPill(
         ) {
             Text(
                 text = title,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 color = Color(0xFF94A3B8),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = TextAlign.Center,
+                lineHeight = 13.sp
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -550,18 +540,14 @@ private fun TidalEventPill(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = TextAlign.Center
             )
             Text(
                 text = height,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isHigh) Color(0xFF38BDF8) else Color(0xFFFBBF24),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                textAlign = TextAlign.Center
             )
         }
     }

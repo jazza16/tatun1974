@@ -422,9 +422,7 @@ private fun NotesListView(
                                 text = "Catatan Operasional",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.White
                             )
                             Text(
                                 text = "Logbook Tim & Lapangan BPBD",
@@ -448,10 +446,7 @@ private fun NotesListView(
                                 text = "${notes.size} Catatan",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF38BDF8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                color = Color(0xFF38BDF8)
                             )
                         }
                     }
@@ -531,10 +526,7 @@ private fun NotesListView(
                                 text = cat,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else Color(0xFF334155),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                color = if (isSelected) Color.White else Color(0xFF334155)
                             )
                         }
                     }
@@ -659,8 +651,6 @@ private fun NoteListItemCard(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isSelected) OrangePrimary else Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -684,8 +674,6 @@ private fun NoteListItemCard(
                 text = note.content.ifBlank { "(Catatan belum memiliki isi detail)" },
                 fontSize = 11.sp,
                 color = Color(0xFF64748B),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 lineHeight = 15.sp
             )
 
@@ -714,10 +702,7 @@ private fun NoteListItemCard(
                                 text = note.category,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF334155),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                color = Color(0xFF334155)
                             )
                         }
                     }
@@ -735,10 +720,7 @@ private fun NoteListItemCard(
                                 text = note.priority,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = priorityColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                color = priorityColor
                             )
                         }
                     }
@@ -937,10 +919,7 @@ private fun NoteEditorView(
                                 text = cat,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else Color(0xFF475569),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                color = if (isSel) Color.White else Color(0xFF475569)
                             )
                         }
                     }
@@ -970,10 +949,7 @@ private fun NoteEditorView(
                                 text = prio,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSel) Color.White else color,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                color = if (isSel) Color.White else color
                             )
                         }
                     }

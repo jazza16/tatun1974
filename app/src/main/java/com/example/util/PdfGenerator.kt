@@ -117,31 +117,57 @@ object PdfGenerator {
         val koordSig = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
         val manajerSig = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
         val pengawasSig = signatories[DocumentSettings.SLOT_PENGAWAS]
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        val activeRole = officerAuth.getOfficerRole().trim()
+        val isActiveNonOperatorTier = com.example.security.UserRole.isManajer(activeRole) ||
+            com.example.security.UserRole.isPengawas(activeRole) ||
+            com.example.security.UserRole.isKoordAdministrasi(activeRole) ||
+            officerAuth.isAdministratorSessionActive()
+        val defaultOperatorName = "YUDHA SOFRIANTO, S.A.P."
+        val defaultOperatorNip = "199807202025061002"
+        val candidateOperatorName = laporan.operatorName.trim().ifBlank {
+            if (isActiveNonOperatorTier) defaultOperatorName
+            else officerAuth.getOfficerName().ifBlank { defaultOperatorName }
+        }
         val resolvedOperator = DocumentSettingsRepository.resolveOfficerIdentity(
             context = context,
-            rawName = laporan.operatorName.ifBlank {
-                com.example.data.local.OfficerAuthManager(context).getOfficerName().ifBlank { "HITATUN ARAZAK" }
-            },
+            rawName = candidateOperatorName,
             settings = settings
         )
-        val operatorNip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedOperator.nipLine)
+        val rawOperatorNip = com.example.model.SignatureRequestRecord.normalizeNip(resolvedOperator.nipLine)
             .ifBlank {
-                com.example.model.SignatureRequestRecord.normalizeNip(
-                    com.example.data.local.OfficerAuthManager(context).getOfficerBadgeId()
-                )
+                if (isActiveNonOperatorTier) defaultOperatorNip
+                else com.example.model.SignatureRequestRecord.normalizeNip(officerAuth.getOfficerBadgeId())
             }
+        val manajerNip = com.example.model.SignatureRequestRecord.normalizeNip(manajerSig?.nipLine.orEmpty())
+            .ifBlank { "197401282006041006" }
+        val koordNip = com.example.model.SignatureRequestRecord.normalizeNip(koordSig?.nipLine.orEmpty())
+            .ifBlank { "197903122006041007" }
+        val pengawasNip = com.example.model.SignatureRequestRecord.normalizeNip(pengawasSig?.nipLine.orEmpty())
+            .ifBlank { "197906072006041011" }
+        val isOpNipCollidingWithHigherSlot = rawOperatorNip.isBlank() ||
+            rawOperatorNip.equals(manajerNip, ignoreCase = true) ||
+            rawOperatorNip.equals(koordNip, ignoreCase = true) ||
+            rawOperatorNip.equals(pengawasNip, ignoreCase = true)
+        val operatorNip = if (isOpNipCollidingWithHigherSlot) defaultOperatorNip else rawOperatorNip
 
         fun validSignatoryName(raw: String?, fallback: String): String {
             val clean = raw?.trim().orEmpty()
             return if (clean.isBlank() || clean == "-") fallback else clean
         }
 
+        val operatorFullName = if (isOpNipCollidingWithHigherSlot) {
+            defaultOperatorName
+        } else {
+            validSignatoryName(resolvedOperator.formattedName, defaultOperatorName)
+        }
+
         val autoSignatories = listOf(
             com.example.model.TteSignatoryTarget(
                 slotKey = DocumentSettings.SLOT_OPERATOR,
                 roleLabel = "Operator Pusdalops-PB",
-                fullName = validSignatoryName(resolvedOperator.formattedName, "HITATUN ARAZAK"),
-                nip = operatorNip.ifBlank { "197401282006041006" },
+                fullName = operatorFullName,
+                nip = operatorNip.ifBlank { defaultOperatorNip },
                 role = "Operator Pusdalops-PB"
             ),
             com.example.model.TteSignatoryTarget(

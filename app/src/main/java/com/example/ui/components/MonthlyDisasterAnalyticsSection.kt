@@ -321,9 +321,7 @@ fun MonthlyDisasterAnalyticsSection(
                                     text = "TREN & STATISTIK BENCANA BULANAN",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = primaryText,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = primaryText
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
@@ -350,9 +348,7 @@ fun MonthlyDisasterAnalyticsSection(
                                     "Pusdalops PB BPBD Kab. Mukomuko • Bersumber 100% dari Laporan Riil Tercatat"
                                 },
                                 fontSize = 11.sp,
-                                color = secondaryText,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = secondaryText
                             )
                         }
                     }
@@ -442,9 +438,7 @@ fun MonthlyDisasterAnalyticsSection(
                             Text(
                                 text = "Kec. ${currentDistrict.name}",
                                 fontSize = 11.sp,
-                                fontWeight = if (filterByCurrentDistrict) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                fontWeight = if (filterByCurrentDistrict) FontWeight.Bold else FontWeight.Medium
                             )
                         },
                         leadingIcon = {
@@ -469,9 +463,7 @@ fun MonthlyDisasterAnalyticsSection(
                             Text(
                                 text = "Data Baseline Historis (Estimasi)",
                                 fontSize = 11.sp,
-                                fontWeight = if (includeHistoricalBaseline) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                fontWeight = if (includeHistoricalBaseline) FontWeight.Bold else FontWeight.Medium
                             )
                         },
                         leadingIcon = {
@@ -569,9 +561,7 @@ fun MonthlyDisasterAnalyticsSection(
                     Text(
                         text = "Unduh Ringkasan PDF ($selectedYear) • Lampiran Laporan Harian",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
 
@@ -639,9 +629,7 @@ fun MonthlyDisasterAnalyticsSection(
                                 Text(
                                     text = "Berkas: Downloads/${lastExportedPdfName ?: ""} (Siap dilampirkan pada Laporan Resmi Harian Pusdalops)",
                                     fontSize = 10.sp,
-                                    color = Color(0xFF15803D),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = Color(0xFF15803D)
                                 )
                             }
                         }
@@ -873,8 +861,6 @@ fun MonthlyDisasterAnalyticsSection(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
                             }
@@ -1084,17 +1070,13 @@ fun MonthlyDisasterAnalyticsSection(
                                             text = slice.label,
                                             fontSize = 12.sp,
                                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            color = primaryText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = primaryText
                                         )
                                         if (slice.subtitle.isNotBlank()) {
                                             Text(
                                                 text = slice.subtitle,
                                                 fontSize = 10.sp,
-                                                color = secondaryText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                color = secondaryText
                                             )
                                         }
                                     }
@@ -1213,16 +1195,12 @@ fun MonthlyDisasterAnalyticsSection(
                                     text = if (topCat != null) "Dominan: ${topCat.shortLabel} (${m.topDistrict})" else "Tidak ada kejadian tercatat",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = primaryText,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = primaryText
                                 )
                                 Text(
                                     text = "${m.totalIncidents} kejadian • ${m.casualtiesAffected} jiwa terdampak",
                                     fontSize = 10.sp,
-                                    color = secondaryText,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = secondaryText
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1287,9 +1265,7 @@ fun MonthlyDisasterAnalyticsSection(
                         text = "Cetak & Unduh Tabel + Grafik ke Dokumen PDF Resmi (A4)",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2563EB),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color(0xFF2563EB)
                     )
                 }
 
@@ -1362,8 +1338,6 @@ private fun ExecutiveKpiCard(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = secondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
@@ -1386,18 +1360,14 @@ private fun ExecutiveKpiCard(
                 text = value,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = primaryText,
-                maxLines = 1,
-                softWrap = false
+                color = primaryText
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 10.sp,
                 color = accentColor,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -1720,8 +1690,6 @@ private fun InteractiveDonutPieChartCanvas(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = secondaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
             Text(

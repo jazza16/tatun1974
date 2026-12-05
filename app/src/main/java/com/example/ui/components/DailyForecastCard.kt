@@ -67,8 +67,6 @@ fun DailyForecastCard(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -90,9 +88,6 @@ fun DailyForecastCard(
                         fontSize = 13.sp,
                         fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
                         color = if (index == 0) OrangePrimary else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        softWrap = false,
                         modifier = Modifier.width(72.dp)
                     )
 
@@ -113,9 +108,6 @@ fun DailyForecastCard(
                             text = weatherInfo.conditionText,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false,
                             modifier = Modifier.weight(1f)
                         )
                     }

@@ -282,17 +282,14 @@ fun FirmsHotspotOsmMapSection(
                             text = "Monitoring Karhutla",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = primaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = primaryText
                         )
                         Text(
                             text = "Sinkronisasi VIIRS (FIRMS) & BMKG • OpenStreetMap Mukomuko",
                             fontSize = 11.sp,
                             color = Color(0xFFEA580C),
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            lineHeight = 14.sp
                         )
                     }
                 }
@@ -1848,16 +1845,14 @@ private fun KarhutlaLegendSourceCard(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = primaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 14.sp
             )
             Text(
                 text = subtitle,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 13.sp
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
@@ -1998,9 +1993,7 @@ private fun OsmHotspotStatChip(
                 text = title,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isSelected) Color.White else primaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = if (isSelected) Color.White else primaryText
             )
         }
     }
@@ -2031,9 +2024,7 @@ private fun OsmHotspotTelemetryItem(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                color = primaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = primaryText
             )
         }
     }

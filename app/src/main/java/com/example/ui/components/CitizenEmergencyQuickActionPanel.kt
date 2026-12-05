@@ -171,16 +171,12 @@ fun CitizenEmergencyQuickActionPanel(
                         text = "AKSI CEPAT TANGGAP DARURAT",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Layanan utama warga Mukomuko dalam 1 ketukan",
                         fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                     )
                 }
 
@@ -194,8 +190,8 @@ fun CitizenEmergencyQuickActionPanel(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isDark) Color(0xFFFECACA) else Color(0xFFB91C1C),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -292,8 +288,8 @@ private fun EmergencyQuickTileCard(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -307,9 +303,7 @@ private fun EmergencyQuickTileCard(
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = spec.contentColor,
-                lineHeight = 17.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 17.sp
             )
 
             Spacer(modifier = Modifier.height(3.dp))
@@ -318,9 +312,7 @@ private fun EmergencyQuickTileCard(
                 text = spec.subtitle,
                 fontSize = 11.sp,
                 color = spec.contentColor.copy(alpha = 0.92f),
-                lineHeight = 14.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                lineHeight = 14.sp
             )
         }
     }

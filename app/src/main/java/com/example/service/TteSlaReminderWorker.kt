@@ -43,7 +43,7 @@ class TteSlaReminderWorker(
             if (activeNip.isBlank()) return Result.success()
 
             val now = System.currentTimeMillis()
-            val pendingForMe = fetchPendingRequestsForSignatory(activeNip)
+            val pendingForMe = fetchPendingRequestsForSignatory(activeNip, officerRole)
             val overdue = pendingForMe.filter { it.isSlaOverdue(now) }
             if (overdue.isNotEmpty()) {
                 EOfficeNotificationHelper.sendTteSlaOverdueReminderNotification(
@@ -60,7 +60,10 @@ class TteSlaReminderWorker(
         }
     }
 
-    private suspend fun fetchPendingRequestsForSignatory(activeNip: String): List<SignatureRequestRecord> {
+    private suspend fun fetchPendingRequestsForSignatory(
+        activeNip: String,
+        activeRole: String
+    ): List<SignatureRequestRecord> {
         val signedIn = runCatching { FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false)
         if (signedIn) {
             val cloudResult = runCatching {
@@ -73,7 +76,10 @@ class TteSlaReminderWorker(
                     doc.data?.let { SignatureRequestRecord.fromMap(doc.id, it) }
                 }.filter {
                     it.isPending &&
-                        SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(activeNip, ignoreCase = true)
+                        it.isIntendedForSignatorySession(
+                            activeNip = activeNip,
+                            activeRole = activeRole
+                        )
                 }
             }
             if (cloudResult.isSuccess) {
@@ -85,7 +91,10 @@ class TteSlaReminderWorker(
             .allRequests.value
             .filter {
                 it.isPending &&
-                    SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(activeNip, ignoreCase = true)
+                    it.isIntendedForSignatorySession(
+                        activeNip = activeNip,
+                        activeRole = activeRole
+                    )
             }
     }
 

@@ -239,8 +239,7 @@ fun InteractiveTemperatureMapCard(
                             Text(
                                 text = "Distribusi panas wilayah Mukomuko",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                maxLines = 1
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -387,9 +386,6 @@ fun InteractiveTemperatureMapCard(
                             Text(
                                 text = maxTempItem?.district?.name ?: "-",
                                 fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         }
@@ -472,9 +468,6 @@ fun InteractiveTemperatureMapCard(
                             Text(
                                 text = minTempItem?.district?.name ?: "-",
                                 fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         }
@@ -982,8 +975,7 @@ fun InteractiveTemperatureMapCard(
                             Text(
                                 text = "${inspectedData.district.category} • ${inspectedData.district.landmark}",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                maxLines = 1
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         }
 

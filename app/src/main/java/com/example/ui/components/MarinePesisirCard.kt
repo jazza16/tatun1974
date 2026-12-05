@@ -109,10 +109,7 @@ fun MarinePesisirCard(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = safetyBadgeColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                         Text(
@@ -150,19 +147,14 @@ fun MarinePesisirCard(
                                 text = "${marine.waveHeight}",
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
                                 text = " meter",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                                modifier = Modifier.padding(bottom = 4.dp).weight(0.5f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
                         Text(
@@ -291,9 +283,7 @@ private fun MarineSubBox(
                 text = label,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false
+                lineHeight = 14.sp
             )
         }
     }

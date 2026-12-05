@@ -141,9 +141,14 @@ object EOfficeNotificationHelper {
         prefs.edit().putStringSet(KEY_NOTIFIED_TTE_KEYS, trimmed).apply()
     }
 
-    private fun shouldSuppressTteRequestNotification(context: Context, signatoryNip: String): Boolean {
+    private fun shouldSuppressTteRequestNotification(
+        context: Context,
+        signatoryNip: String,
+        request: com.example.model.SignatureRequestRecord? = null
+    ): Boolean {
         val auth = com.example.data.local.OfficerAuthManager(context)
-        if (auth.isAdminTteNotificationExcludedSession()) {
+        val isPureSystemAdmin = auth.isAdminTteNotificationExcludedSession()
+        if (isPureSystemAdmin) {
             return true
         }
         val normalizedTarget = com.example.model.SignatureRequestRecord.normalizeNip(signatoryNip)
@@ -152,8 +157,24 @@ object EOfficeNotificationHelper {
         }
         if (auth.isOfficerLoggedIn()) {
             val activeNip = com.example.model.SignatureRequestRecord.normalizeNip(auth.getOfficerBadgeId())
+            val activeRole = auth.getOfficerRole().trim()
             if (activeNip.isNotBlank() && !activeNip.equals(normalizedTarget, ignoreCase = true)) {
                 return true
+            }
+            if (request != null && activeNip.isNotBlank()) {
+                val effectiveReq = if (request.targetSignatory.isBlank()) {
+                    request.copy(targetSignatory = normalizedTarget)
+                } else {
+                    request
+                }
+                if (!effectiveReq.isIntendedForSignatorySession(
+                        activeNip = activeNip,
+                        activeRole = activeRole,
+                        isPureSystemAdminSession = isPureSystemAdmin
+                    )
+                ) {
+                    return true
+                }
             }
         }
         return false
@@ -165,7 +186,7 @@ object EOfficeNotificationHelper {
         latestRequest: com.example.model.SignatureRequestRecord,
         signatoryNip: String
     ) {
-        if (shouldSuppressTteRequestNotification(context, signatoryNip)) {
+        if (shouldSuppressTteRequestNotification(context, signatoryNip, latestRequest)) {
             return
         }
         markTteEventNotified(
@@ -324,7 +345,11 @@ object EOfficeNotificationHelper {
     ): Boolean {
         if (overdueRequests.isEmpty() || signatoryNip.isBlank()) return false
         if (shouldSuppressTteRequestNotification(context, signatoryNip)) return false
-        val unreminded = overdueRequests.filter { req ->
+        val intendedOverdueRequests = overdueRequests.filterNot { req ->
+            shouldSuppressTteRequestNotification(context, signatoryNip, req)
+        }
+        if (intendedOverdueRequests.isEmpty()) return false
+        val unreminded = intendedOverdueRequests.filter { req ->
             !wasTteSlaReminderSentToday(context, signatoryNip, req.id, nowMillis)
         }
         if (unreminded.isEmpty()) return false

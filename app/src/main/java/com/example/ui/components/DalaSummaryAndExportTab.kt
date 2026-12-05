@@ -382,9 +382,7 @@ fun DalaSummaryTab(
                             Text(
                                 text = "Simpan Draft",
                                 fontWeight = FontWeight.Bold,
-                                color = SummaryOrange,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = SummaryOrange
                             )
                         }
 
@@ -405,9 +403,7 @@ fun DalaSummaryTab(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Kirim Pusdalops",
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -496,18 +492,14 @@ private fun ReadOnlyStatCard(
                     text = title,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = SummarySlate,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = SummarySlate
                 )
             }
             Text(
                 text = value,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = accentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = accentColor
             )
             Text(
                 text = subtitle,
