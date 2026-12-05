@@ -358,6 +358,14 @@ fun WeatherAppScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var savedMainTab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(uiState.selectedTab) }
     var savedWallpaperDismissed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(!uiState.isStartupWallpaperVisible) }
+    var initialSaveableRestoreDone by remember { mutableStateOf(false) }
+
+    val effectiveSplashVisible = uiState.isStartupWallpaperVisible && !savedWallpaperDismissed
+    val effectiveSelectedTab = if (savedWallpaperDismissed && uiState.isStartupWallpaperVisible) {
+        savedMainTab
+    } else {
+        uiState.selectedTab
+    }
 
     LaunchedEffect(Unit) {
         if (savedWallpaperDismissed && uiState.isStartupWallpaperVisible) {
@@ -366,12 +374,19 @@ fun WeatherAppScreen(
         if (savedMainTab != uiState.selectedTab) {
             viewModel.selectTab(savedMainTab)
         }
+        initialSaveableRestoreDone = true
     }
-    LaunchedEffect(uiState.selectedTab) {
-        savedMainTab = uiState.selectedTab
+    LaunchedEffect(uiState.selectedTab, initialSaveableRestoreDone) {
+        if (initialSaveableRestoreDone || uiState.selectedTab != 0) {
+            savedMainTab = uiState.selectedTab
+        }
     }
-    LaunchedEffect(uiState.isStartupWallpaperVisible) {
-        savedWallpaperDismissed = !uiState.isStartupWallpaperVisible
+    LaunchedEffect(uiState.isStartupWallpaperVisible, initialSaveableRestoreDone) {
+        if (!uiState.isStartupWallpaperVisible) {
+            savedWallpaperDismissed = true
+        } else if (initialSaveableRestoreDone) {
+            savedWallpaperDismissed = false
+        }
     }
     val favorites by viewModel.favoriteDistricts.collectAsStateWithLifecycle()
     val communityReports by viewModel.communityReports.collectAsStateWithLifecycle()
@@ -640,7 +655,7 @@ fun WeatherAppScreen(
                 )
                 if (!isExpandedWindow) {
                     WeatherTabs(
-                        selectedTabIndex = uiState.selectedTab,
+                        selectedTabIndex = effectiveSelectedTab,
                         warningCount = uiState.earlyWarnings.size,
                         reportCount = citizenDisasterReports.size,
                         onTabSelected = { viewModel.selectTab(it) }
@@ -658,7 +673,7 @@ fun WeatherAppScreen(
             Row(modifier = Modifier.fillMaxSize()) {
                 if (isExpandedWindow) {
                     WeatherNavigationRail(
-                        selectedTabIndex = uiState.selectedTab,
+                        selectedTabIndex = effectiveSelectedTab,
                         warningCount = uiState.earlyWarnings.size,
                         reportCount = citizenDisasterReports.size,
                         onTabSelected = { viewModel.selectTab(it) }
@@ -784,7 +799,7 @@ fun WeatherAppScreen(
                             .fillMaxHeight()
                     ) {
                         AnimatedContent(
-                            targetState = uiState.selectedTab,
+                            targetState = effectiveSelectedTab,
                             transitionSpec = {
                                 val duration = 320
                                 val slideDistanceFraction = 0.22f
@@ -1020,6 +1035,7 @@ fun WeatherAppScreen(
                                     targetTrcSubTabFromNotif = 0
                                     targetIcInstructionIdFromNotif = null
                                     openPoskoLogisticsRequestId = 0
+                                    savedWallpaperDismissed = false
                                     viewModel.showStartupWallpaper()
                                 },
                                 onOpenKrbRtrwTab = {
@@ -1646,7 +1662,7 @@ fun WeatherAppScreen(
     }
 
     // In-App OTA Update Dialog (Prompts only once per release, persistent in DataStore)
-    if (!uiState.isStartupWallpaperVisible && uiState.isUpdateDialogOpen && uiState.updateState.isUpdateAvailable && !uiState.updateState.isUpdated) {
+    if (!effectiveSplashVisible && uiState.isUpdateDialogOpen && uiState.updateState.isUpdateAvailable && !uiState.updateState.isUpdated) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateDialog(dontShowAgainForThisVersion = true) },
             icon = {
@@ -1778,7 +1794,7 @@ fun WeatherAppScreen(
             signature = activePopupSignature
         )
 
-    if (!uiState.isStartupWallpaperVisible && !isEmergencyPopupDismissed && hasEmergencyConditions && currentReport != null) {
+    if (!effectiveSplashVisible && !isEmergencyPopupDismissed && hasEmergencyConditions && currentReport != null) {
         EmergencyWarningPopupDialog(
             weatherAlert = currentReport.alert,
             marineWeather = currentReport.marine,
@@ -1817,11 +1833,12 @@ fun WeatherAppScreen(
         }
         officerLoginRequestId = 0
         openRuangKerjaRequestId = 0
+        savedWallpaperDismissed = true
         viewModel.selectTab(0)
         viewModel.dismissStartupWallpaper()
     }
     StartupSplashWallpaperScreen(
-        isVisible = uiState.isStartupWallpaperVisible,
+        isVisible = effectiveSplashVisible,
         onDismiss = enterCitizenGuestMode,
         onEnterAsGuest = enterCitizenGuestMode,
         onOpenEvacuationGuide = {

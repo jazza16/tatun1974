@@ -611,11 +611,20 @@ fun CitizenReportScreen(
     var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     var rawCameraBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var cameraCapturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var decodedPhotoUriKey by remember { mutableStateOf<String?>(null) }
+    val pendingCameraPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("sipagar_citizen_camera_state", Context.MODE_PRIVATE)
+    }
 
     LaunchedEffect(photoUriString) {
-        if (cameraCapturedBitmap == null && !photoUriString.isNullOrBlank()) {
-            cameraCapturedBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.example.util.ImageUtils.decodePhotoSourceToBitmap(photoUriString, context)
+        val uri = photoUriString
+        if (!uri.isNullOrBlank() && (cameraCapturedBitmap == null || decodedPhotoUriKey != uri)) {
+            val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.example.util.ImageUtils.decodePhotoSourceToBitmap(uri, context)
+            }
+            if (decoded != null) {
+                cameraCapturedBitmap = decoded
+                decodedPhotoUriKey = uri
             }
         }
     }
@@ -646,22 +655,33 @@ fun CitizenReportScreen(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap: Bitmap? ->
         if (bitmap != null) {
-            val optimizedBitmap = com.example.util.ImageUtils.optimizeReportBitmap(bitmap)
-            rawCameraBitmap = optimizedBitmap
-            // Render watermark GPS langsung ke piksel Bitmap agar gambar yang di-upload membawa stempel GPS resmi
-            val watermarkedBitmap = com.example.util.ImageUtils.renderGpsWatermarkOnBitmap(
-                source = optimizedBitmap,
-                latitude = latitude,
-                longitude = longitude,
-                incidentTime = incidentTime,
-                locationLabel = "$selectedVillage, Kec. $selectedDistrict",
-                accuracyMeters = gpsAccuracy
-            )
-            cameraCapturedBitmap = watermarkedBitmap
-            val savedPersistentUri = com.example.util.ImageUtils.saveBitmapToPersistentReportFile(context, watermarkedBitmap)
-                ?: com.example.util.ImageUtils.encodeBitmapToCloudDataUri(watermarkedBitmap)
-            photoUriString = savedPersistentUri
-            Toast.makeText(context, "Foto bukti kamera + watermark GPS tersimpan siap unggah ke Pusdalops!", Toast.LENGTH_SHORT).show()
+            val captureTime = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
+            incidentTime = captureTime
+            val snapLat = latitude
+            val snapLon = longitude
+            val snapAcc = gpsAccuracy
+            val snapLocLabel = "$selectedVillage, Kec. $selectedDistrict"
+            coroutineScope.launch {
+                val processed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val optimizedBitmap = com.example.util.ImageUtils.optimizeReportBitmap(bitmap)
+                    val watermarkedBitmap = com.example.util.ImageUtils.renderGpsWatermarkOnBitmap(
+                        source = optimizedBitmap,
+                        latitude = snapLat,
+                        longitude = snapLon,
+                        incidentTime = captureTime,
+                        locationLabel = snapLocLabel,
+                        accuracyMeters = snapAcc
+                    )
+                    val savedUri = com.example.util.ImageUtils.saveBitmapToPersistentReportFile(context, watermarkedBitmap)
+                        ?: com.example.util.ImageUtils.encodeBitmapToCloudDataUri(watermarkedBitmap)
+                    Triple(optimizedBitmap, watermarkedBitmap, savedUri)
+                }
+                rawCameraBitmap = processed.first
+                cameraCapturedBitmap = processed.second
+                decodedPhotoUriKey = processed.third
+                photoUriString = processed.third
+                Toast.makeText(context, "Foto bukti kamera + watermark GPS tersimpan siap unggah ke Pusdalops!", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -670,42 +690,55 @@ fun CitizenReportScreen(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
         val capturedPath = pendingCameraFilePath
-        if (success && !capturedPath.isNullOrBlank()) {
-            val optimizedBitmap = com.example.util.ImageUtils.decodeCapturedFileSafely(capturedPath)
-            if (optimizedBitmap != null) {
-                rawCameraBitmap = optimizedBitmap
-                // Render watermark GPS langsung ke piksel Bitmap agar file yang di-upload adalah hasil render watermark GPS
-                val watermarkedBitmap = com.example.util.ImageUtils.renderGpsWatermarkOnBitmap(
-                    source = optimizedBitmap,
-                    latitude = latitude,
-                    longitude = longitude,
-                    incidentTime = incidentTime,
-                    locationLabel = "$selectedVillage, Kec. $selectedDistrict",
-                    accuracyMeters = gpsAccuracy
-                )
-                cameraCapturedBitmap = watermarkedBitmap
-                // Simpan hasil render watermark & koreksi orientasi EXIF ke file persisten agar tajam dan hemat kuota
-                val savedUri = try {
-                    val file = File(capturedPath)
-                    FileOutputStream(file).use { out ->
-                        watermarkedBitmap.compress(
-                            Bitmap.CompressFormat.JPEG,
-                            com.example.util.ImageUtils.OPTIMAL_JPEG_QUALITY,
-                            out
-                        )
-                    }
-                    if (file.exists() && file.length() > 0L) Uri.fromFile(file).toString() else null
-                } catch (_: Exception) {
-                    com.example.util.ImageUtils.saveBitmapToPersistentReportFile(context, watermarkedBitmap)
-                } ?: com.example.util.ImageUtils.encodeBitmapToCloudDataUri(watermarkedBitmap)
+            ?: pendingCameraPrefs.getString("pending_camera_file_path", null)
+        pendingCameraFilePath = null
+        pendingCameraPrefs.edit().remove("pending_camera_file_path").apply()
 
-                photoUriString = savedUri
-                Toast.makeText(context, "Foto bukti + watermark GPS tersimpan siap unggah ke Pusdalops!", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, "Gagal membaca hasil foto kamera, silakan ulangi.", Toast.LENGTH_SHORT).show()
+        if (success && !capturedPath.isNullOrBlank()) {
+            val captureTime = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
+            incidentTime = captureTime
+            val snapLat = latitude
+            val snapLon = longitude
+            val snapAcc = gpsAccuracy
+            val snapLocLabel = "$selectedVillage, Kec. $selectedDistrict"
+            coroutineScope.launch {
+                val processed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val optimizedBitmap = com.example.util.ImageUtils.decodeCapturedFileSafely(capturedPath)
+                        ?: return@withContext null
+                    val watermarkedBitmap = com.example.util.ImageUtils.renderGpsWatermarkOnBitmap(
+                        source = optimizedBitmap,
+                        latitude = snapLat,
+                        longitude = snapLon,
+                        incidentTime = captureTime,
+                        locationLabel = snapLocLabel,
+                        accuracyMeters = snapAcc
+                    )
+                    val savedUri = try {
+                        val file = File(capturedPath)
+                        FileOutputStream(file).use { out ->
+                            watermarkedBitmap.compress(
+                                Bitmap.CompressFormat.JPEG,
+                                com.example.util.ImageUtils.OPTIMAL_JPEG_QUALITY,
+                                out
+                            )
+                        }
+                        if (file.exists() && file.length() > 0L) Uri.fromFile(file).toString() else null
+                    } catch (_: Exception) {
+                        com.example.util.ImageUtils.saveBitmapToPersistentReportFile(context, watermarkedBitmap)
+                    } ?: com.example.util.ImageUtils.encodeBitmapToCloudDataUri(watermarkedBitmap)
+                    Triple(optimizedBitmap, watermarkedBitmap, savedUri)
+                }
+                if (processed != null) {
+                    rawCameraBitmap = processed.first
+                    cameraCapturedBitmap = processed.second
+                    decodedPhotoUriKey = processed.third
+                    photoUriString = processed.third
+                    Toast.makeText(context, "Foto bukti + watermark GPS tersimpan siap unggah ke Pusdalops!", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Gagal membaca hasil foto kamera, silakan ulangi.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
-        pendingCameraFilePath = null
     }
 
     val launchLiveCamera: () -> Unit = {
@@ -717,9 +750,11 @@ fun CitizenReportScreen(
                 photoFile
             )
             pendingCameraFilePath = photoFile.absolutePath
+            pendingCameraPrefs.edit().putString("pending_camera_file_path", photoFile.absolutePath).commit()
             cameraLauncher.launch(contentUri)
         } catch (_: Exception) {
             pendingCameraFilePath = null
+            pendingCameraPrefs.edit().remove("pending_camera_file_path").apply()
             cameraPreviewFallbackLauncher.launch(null)
         }
     }
@@ -779,6 +814,31 @@ fun CitizenReportScreen(
                     )
                     Toast.makeText(context, geofence.rejectionMessage, Toast.LENGTH_LONG).show()
                 }
+
+                // Sinkronkan ulang watermark foto kamera jika foto sudah diambil sebelum kunci GPS selesai
+                val existingRaw = rawCameraBitmap
+                if (existingRaw != null) {
+                    val updatedLocLabel = "$selectedVillage, Kec. $selectedDistrict"
+                    val updatedTime = incidentTime
+                    coroutineScope.launch {
+                        val updatedResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val reWatermarked = com.example.util.ImageUtils.renderGpsWatermarkOnBitmap(
+                                source = existingRaw,
+                                latitude = lat,
+                                longitude = lon,
+                                incidentTime = updatedTime,
+                                locationLabel = updatedLocLabel,
+                                accuracyMeters = accuracy
+                            )
+                            val updatedUri = com.example.util.ImageUtils.saveBitmapToPersistentReportFile(context, reWatermarked)
+                                ?: com.example.util.ImageUtils.encodeBitmapToCloudDataUri(reWatermarked)
+                            reWatermarked to updatedUri
+                        }
+                        cameraCapturedBitmap = updatedResult.first
+                        decodedPhotoUriKey = updatedResult.second
+                        photoUriString = updatedResult.second
+                    }
+                }
             },
             onError = { err ->
                 isFetchingGps = false
@@ -823,13 +883,11 @@ fun CitizenReportScreen(
 
     // Function to trigger Camera with runtime permission check & auto-geotag
     val launchCameraWithPermission = {
-        // Automatically request GPS locking if not yet locked to ensure geotagged photo
-        if (!isGpsLocked) {
-            val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (fineGranted || coarseGranted) {
-                fetchGpsLocationInternal()
-            }
+        // Selalu sinkronkan/segarkan kunci GPS secara otomatis saat kamera dibuka
+        val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted || coarseGranted) {
+            fetchGpsLocationInternal()
         }
 
         val cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -2048,7 +2106,9 @@ fun CitizenReportScreen(
                                             // Close/Remove photo button
                                             IconButton(
                                                 onClick = {
+                                                    rawCameraBitmap = null
                                                     cameraCapturedBitmap = null
+                                                    decodedPhotoUriKey = null
                                                     photoUriString = null
                                                 },
                                                 modifier = Modifier

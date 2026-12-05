@@ -200,5 +200,28 @@ class ExampleUnitTest {
     assertTrue(tataNaskahRule.regulationNumber.contains("Peraturan BNPB No. 7 Tahun 2020"))
     assertFalse(tataNaskahRule.regulationNumber.contains("BNPB No. 3 Tahun 2022"))
   }
+
+  @Test
+  fun `verify ImageUtils validates JPEGs with large OEM trailing metadata after EOI and rejects truncated JPEGs`() {
+    // Valid JPEG with SOI (FF D8), image payload, EOI (FF D9), plus 4 KB trailing Samsung SEFT/XMP metadata
+    val validSamsungStyleJpeg = ByteArray(4500) { 0x11 }
+    validSamsungStyleJpeg[0] = 0xFF.toByte()
+    validSamsungStyleJpeg[1] = 0xD8.toByte()
+    validSamsungStyleJpeg[250] = 0xFF.toByte()
+    validSamsungStyleJpeg[251] = 0xD9.toByte()
+    assertTrue(
+      "JPEG with trailing OEM metadata > 128 bytes after FF D9 must validate",
+      com.example.util.ImageUtils.isValidEncodedImageBytes(validSamsungStyleJpeg)
+    )
+
+    // Truncated JPEG missing EOI (FF D9)
+    val truncatedJpeg = ByteArray(1024) { 0x22 }
+    truncatedJpeg[0] = 0xFF.toByte()
+    truncatedJpeg[1] = 0xD8.toByte()
+    assertFalse(
+      "Truncated JPEG without FF D9 must be rejected",
+      com.example.util.ImageUtils.isValidEncodedImageBytes(truncatedJpeg)
+    )
+  }
 }
 

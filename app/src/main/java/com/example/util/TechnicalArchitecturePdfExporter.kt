@@ -1446,7 +1446,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "KEUNGGULAN 5",
             title = "Berpijak Kokoh pada Amanat UU No. 24 Tahun 2007, Peraturan Kepala BNPB & Trilogi Kebijakan Daerah",
-            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025) yang terpetakan langsung di seluruh 13 Tab dan 8 Modul Operasional aplikasi. Mulai dari hak masyarakat atas informasi dan kesiapsiagaan dini, komando darurat Pusdalops-PB, ICS & TRC, perlindungan kelompok rentan dan akuntabilitas logistik-relawan, hingga pemulihan pascabencana DaLA/R3P — seluruhnya tersaji transparan sebagai literasi hukum bagi warga sekaligus pedoman sah bagi pimpinan.",
+            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025). Developer telah merancang dan memetakan setiap Tab 0–12 dan setiap Modul ke UU No. 24 Tahun 2007, Perka BNPB, KRB, RPB, serta Perda RTRW terkait — hal yang paling dicari oleh auditor atau tim Kominfo karena membuktikan bahwa aplikasi ini secara \"by design\" patuh hukum. Mulai dari hak masyarakat atas informasi dan kesiapsiagaan dini, komando darurat Pusdalops-PB, ICS & TRC, perlindungan kelompok rentan dan akuntabilitas logistik-relawan, hingga pemulihan pascabencana DaLA/R3P — seluruhnya tersaji transparan sebagai literasi hukum bagi warga sekaligus pedoman sah bagi pimpinan.",
             accentRgb = Color.rgb(124, 58, 237)
         ),
         DocSectionItem(
@@ -1724,9 +1724,9 @@ object TechnicalArchitecturePdfExporter {
                 y += cardHeight + 9f
             }
 
-            // Ringkasan Payung Hukum Eksekutif (UU 24/2007, PP 21/2008 & 13 Perka BNPB)
+            // Ringkasan Payung Hukum Eksekutif (UU 24/2007, PP 21/2008, Perka BNPB & Trilogi Kebijakan Daerah)
             val legalHeaderLayout = buildStaticLayout(
-                "PAYUNG HUKUM NASIONAL & REGULASI BNPB DALAM SIPAGAR KITA (13 TAB & 8 MODUL)",
+                "PAYUNG HUKUM NASIONAL, PERDA RTRW & REGULASI BNPB DALAM SIPAGAR KITA (TAB 0–12 & 8 MODUL)",
                 itemTitlePaint,
                 (contentWidth - 26f).toInt()
             )
@@ -2092,7 +2092,7 @@ object TechnicalArchitecturePdfExporter {
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = "PAYUNG HUKUM NASIONAL & REGULASI BNPB (13 TAB & 8 MODUL)",
+                                        text = "PAYUNG HUKUM NASIONAL, PERDA RTRW & REGULASI BNPB (TAB 0–12 & 8 MODUL)",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = androidx.compose.ui.graphics.Color(0xFF93C5FD)

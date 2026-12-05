@@ -1313,4 +1313,18 @@ class EOfficeSecretariatTest {
             officerAuth.clearSavedOfficerIdentity()
         }
     }
+
+    @Test
+    fun keynoteSpeakerDocument_keunggulan5_highlightsTab0To12LegalMappingAndByDesignCompliance() {
+        val keunggulan5 = com.example.util.TechnicalArchitecturePdfExporter.keynoteLaunchingItems
+            .firstOrNull { it.badgeCode == "KEUNGGULAN 5" }
+        assertNotNull("KEUNGGULAN 5 section must exist in Keynote Speaker document", keunggulan5)
+        val body = keunggulan5!!.body
+        assertTrue(body.contains("Tab 0–12"))
+        assertTrue(body.contains("UU No. 24 Tahun 2007"))
+        assertTrue(body.contains("Perka BNPB"))
+        assertTrue(body.contains("Perda RTRW"))
+        assertTrue(body.contains("auditor") && body.contains("Kominfo"))
+        assertTrue(body.contains("\"by design\" patuh hukum"))
+    }
 }

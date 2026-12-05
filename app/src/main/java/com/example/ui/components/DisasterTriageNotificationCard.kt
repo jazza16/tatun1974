@@ -1,10 +1,13 @@
 package com.example.ui.components
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +84,88 @@ fun DisasterTriageNotificationCard(
 ) {
     val context = LocalContext.current
     var pendingTestLevel by remember { mutableStateOf<DisasterTriageLevel?>(null) }
+    var pendingReportTestIsOfficer by remember { mutableStateOf<Boolean?>(null) }
+
+    val dispatchCitizenReportTest: () -> Unit = {
+        val sampleReport = com.example.model.CitizenDisasterReport(
+            id = "LAP-TES-WARGA-${System.currentTimeMillis() % 10000}",
+            disasterType = "Banjir & Luapan Sungai",
+            incidentTime = "Baru saja",
+            incidentLocation = "Sekitar Jembatan Utama Kec. ${currentDistrict.name}",
+            district = currentDistrict.name,
+            village = "Desa Pusat ${currentDistrict.name}",
+            latitude = currentDistrict.latitude,
+            longitude = currentDistrict.longitude,
+            isGpsVerified = true,
+            reporterName = "Warga Pelapor",
+            reporterPhone = "0812000000",
+            additionalNotes = "Debit air naik ke badan jalan, mohon warga sekitar waspada.",
+            status = "Diproses"
+        )
+        com.example.data.sync.OfficerPushNotificationHelper.ensureNotificationChannels(context)
+        val notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val channelBlocked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm?.getNotificationChannel(com.example.data.sync.OfficerPushNotificationHelper.CITIZEN_ALERT_CHANNEL_ID)
+                ?.importance == NotificationManager.IMPORTANCE_NONE
+        } else {
+            false
+        }
+        val posted = com.example.data.sync.OfficerPushNotificationHelper.notifyCitizenPublicForNewReport(
+            context = context,
+            report = sampleReport,
+            bypassDuplicateCheck = true
+        )
+        val feedback = when {
+            !notificationsEnabled -> "Izin notifikasi HP nonaktif. Aktifkan notifikasi SIPAGAR KITA di Pengaturan HP."
+            channelBlocked -> "Saluran notifikasi Porsi Warga diblokir di Pengaturan Sistem HP."
+            posted -> "Notifikasi Uji Coba (Porsi Warga) dikirim! Cek panel notifikasi atas."
+            else -> "Gagal mengirim notifikasi uji coba (Porsi Warga)."
+        }
+        Toast.makeText(context, feedback, Toast.LENGTH_SHORT).show()
+    }
+
+    val dispatchOfficerReportTest: () -> Unit = {
+        val sampleReport = com.example.model.CitizenDisasterReport(
+            id = "LAP-TES-TRC-${System.currentTimeMillis() % 10000}",
+            disasterType = "Banjir Bandang & Longsor",
+            incidentTime = "Baru saja",
+            incidentLocation = "Jalur Lintas Kec. ${currentDistrict.name}",
+            district = currentDistrict.name,
+            village = "Desa Rawang ${currentDistrict.name}",
+            latitude = currentDistrict.latitude,
+            longitude = currentDistrict.longitude,
+            isGpsVerified = true,
+            casualtiesInjured = 2,
+            photoUri = "https://sipagarkita.mukomukokab.go.id/sample.jpg",
+            reporterName = "Warga Siaga",
+            reporterPhone = "081277889900",
+            additionalNotes = "Akses jalan tertutup material longsor & genangan.",
+            status = "Diproses"
+        )
+        com.example.data.sync.OfficerPushNotificationHelper.ensureNotificationChannels(context)
+        val notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val channelBlocked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm?.getNotificationChannel(com.example.data.sync.OfficerPushNotificationHelper.OFFICER_ALERT_CHANNEL_ID)
+                ?.importance == NotificationManager.IMPORTANCE_NONE
+        } else {
+            false
+        }
+        val posted = com.example.data.sync.OfficerPushNotificationHelper.notifyOfficerStandbyForNewReport(
+            context = context,
+            report = sampleReport,
+            includeCitizenSection = false,
+            bypassDuplicateCheck = true
+        )
+        val feedback = when {
+            !notificationsEnabled -> "Izin notifikasi HP nonaktif. Aktifkan notifikasi SIPAGAR KITA di Pengaturan HP."
+            channelBlocked -> "Saluran notifikasi Porsi Petugas/TRC diblokir di Pengaturan Sistem HP."
+            posted -> "Notifikasi Uji Coba (Porsi Petugas/TRC) & sirene dipicu! Cek panel notifikasi atas."
+            else -> "Gagal mengirim notifikasi uji coba (Porsi Petugas/TRC)."
+        }
+        Toast.makeText(context, feedback, Toast.LENGTH_SHORT).show()
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -90,8 +176,18 @@ fun DisasterTriageNotificationCard(
                 onTestTriageNotification(context, lvl)
                 pendingTestLevel = null
             }
+            pendingReportTestIsOfficer?.let { isOfficerPortion ->
+                pendingReportTestIsOfficer = null
+                if (isOfficerPortion) dispatchOfficerReportTest() else dispatchCitizenReportTest()
+            }
         } else {
             pendingTestLevel = null
+            pendingReportTestIsOfficer = null
+            Toast.makeText(
+                context,
+                "Izin notifikasi diperlukan agar uji coba peringatan & laporan dapat tampil di HP.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -550,26 +646,14 @@ fun DisasterTriageNotificationCard(
             ) {
                 Button(
                     onClick = {
-                        val sampleReport = com.example.model.CitizenDisasterReport(
-                            id = "LAP-TES-WARGA-${System.currentTimeMillis() % 10000}",
-                            disasterType = "Banjir & Luapan Sungai",
-                            incidentTime = "Baru saja",
-                            incidentLocation = "Sekitar Jembatan Utama Kec. ${currentDistrict.name}",
-                            district = currentDistrict.name,
-                            village = "Desa Pusat ${currentDistrict.name}",
-                            latitude = currentDistrict.latitude,
-                            longitude = currentDistrict.longitude,
-                            isGpsVerified = true,
-                            reporterName = "Warga Pelapor",
-                            reporterPhone = "0812000000",
-                            additionalNotes = "Debit air naik ke badan jalan, mohon warga sekitar waspada.",
-                            status = "Diproses"
-                        )
-                        com.example.data.sync.OfficerPushNotificationHelper.notifyCitizenPublicForNewReport(
-                            context = context,
-                            report = sampleReport,
-                            bypassDuplicateCheck = true
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !DisasterTriageNotificationManager.hasNotificationPermission(context)
+                        ) {
+                            pendingReportTestIsOfficer = false
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            dispatchCitizenReportTest()
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -586,35 +670,22 @@ fun DisasterTriageNotificationCard(
                         text = "Tes Laporan (Porsi Warga)",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 13.5.sp
+                        lineHeight = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
                     )
                 }
 
                 Button(
                     onClick = {
-                        val sampleReport = com.example.model.CitizenDisasterReport(
-                            id = "LAP-TES-TRC-${System.currentTimeMillis() % 10000}",
-                            disasterType = "Banjir Bandang & Longsor",
-                            incidentTime = "Baru saja",
-                            incidentLocation = "Jalur Lintas Kec. ${currentDistrict.name}",
-                            district = currentDistrict.name,
-                            village = "Desa Rawang ${currentDistrict.name}",
-                            latitude = currentDistrict.latitude,
-                            longitude = currentDistrict.longitude,
-                            isGpsVerified = true,
-                            casualtiesInjured = 2,
-                            photoUri = "https://sipagarkita.mukomukokab.go.id/sample.jpg",
-                            reporterName = "Warga Siaga",
-                            reporterPhone = "081277889900",
-                            additionalNotes = "Akses jalan tertutup material longsor & genangan.",
-                            status = "Diproses"
-                        )
-                        com.example.data.sync.OfficerPushNotificationHelper.notifyOfficerStandbyForNewReport(
-                            context = context,
-                            report = sampleReport,
-                            includeCitizenSection = false,
-                            bypassDuplicateCheck = true
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !DisasterTriageNotificationManager.hasNotificationPermission(context)
+                        ) {
+                            pendingReportTestIsOfficer = true
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            dispatchOfficerReportTest()
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -631,7 +702,9 @@ fun DisasterTriageNotificationCard(
                         text = "Tes Laporan (Porsi Petugas)",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 13.5.sp
+                        lineHeight = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
                     )
                 }
             }

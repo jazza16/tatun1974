@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -383,7 +385,7 @@ object OfficerPushNotificationHelper {
         }
 
         val openTabIntent = Intent(appCtx, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_NAVIGATE_TAB, 1)
             putExtra("extra_open_report_id", report.id)
         }
@@ -421,15 +423,19 @@ object OfficerPushNotificationHelper {
             append("• Hubungi Call Center Darurat 117 (Bebas Pulsa) jika membutuhkan bantuan evakuasi.")
         }
 
+        val notifSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val notification = NotificationCompat.Builder(appCtx, CITIZEN_ALERT_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(shortBody)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detailedBody))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(0xFFEA580C.toInt())
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSound(notifSound)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(openPendingIntent)
             .addAction(android.R.drawable.ic_menu_mapmode, "Pantauan & Peta Warga", openPendingIntent)
@@ -437,9 +443,11 @@ object OfficerPushNotificationHelper {
             .setVibrate(longArrayOf(0, 300, 150, 300))
             .build()
 
-        postSystemNotificationSafely(appCtx, report.id.hashCode(), notification)
-        Log.i(TAG, "Notifikasi Porsi Mode Warga laporan baru [${report.id}] terkirim tanpa login.")
-        return true
+        val posted = postSystemNotificationSafely(appCtx, report.id.hashCode(), notification)
+        if (posted) {
+            Log.i(TAG, "Notifikasi Porsi Mode Warga laporan baru [${report.id}] terkirim tanpa login.")
+        }
+        return posted
     }
 
     /**
@@ -465,7 +473,7 @@ object OfficerPushNotificationHelper {
         }
 
         val intent = Intent(appCtx, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_NAVIGATE_TAB, 1)
             putExtra("extra_open_report_id", report.id)
             putExtra("extra_open_officer_reports", true)
@@ -511,6 +519,8 @@ object OfficerPushNotificationHelper {
             }
         }
 
+        val officerSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val notification = NotificationCompat.Builder(appCtx, OFFICER_ALERT_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(title)
@@ -520,8 +530,9 @@ object OfficerPushNotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(0xFFDC2626.toInt())
-            .setColorized(true)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSound(officerSound)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .addAction(android.R.drawable.ic_menu_view, "Verifikasi & Tindak Lanjut", pendingIntent)
@@ -529,7 +540,7 @@ object OfficerPushNotificationHelper {
             .setVibrate(longArrayOf(0, 500, 200, 500, 200, 650))
             .build()
 
-        postSystemNotificationSafely(appCtx, report.id.hashCode(), notification)
+        val posted = postSystemNotificationSafely(appCtx, report.id.hashCode(), notification)
         try {
             com.example.ui.components.OfficerAlarmPlayer.triggerSirenAndVibration(
                 context = appCtx,
@@ -538,8 +549,10 @@ object OfficerPushNotificationHelper {
             )
         } catch (_: Throwable) {
         }
-        Log.i(TAG, "Notifikasi Porsi Mode Petugas/TRC laporan warga baru [${report.id}] terkirim real-time.")
-        return true
+        if (posted) {
+            Log.i(TAG, "Notifikasi Porsi Mode Petugas/TRC laporan warga baru [${report.id}] terkirim real-time.")
+        }
+        return posted
     }
 
     /**
@@ -578,8 +591,8 @@ object OfficerPushNotificationHelper {
         appCtx: Context,
         notificationId: Int,
         notification: android.app.Notification
-    ) {
-        try {
+    ): Boolean {
+        return try {
             val hasPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 ContextCompat.checkSelfPermission(
                     appCtx,
@@ -590,18 +603,30 @@ object OfficerPushNotificationHelper {
             }
             if (hasPerm) {
                 NotificationManagerCompat.from(appCtx).notify(notificationId, notification)
+                true
             } else {
                 val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                nm?.notify(notificationId, notification)
+                if (nm != null) {
+                    nm.notify(notificationId, notification)
+                    true
+                } else {
+                    false
+                }
             }
         } catch (e: Exception) {
             Log.w(TAG, "Gagal menampilkan push notification sistem: ${e.message}")
+            false
         }
     }
 
     fun ensureNotificationChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttr = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             if (nm.getNotificationChannel(OFFICER_ALERT_CHANNEL_ID) == null) {
                 val officerChannel = NotificationChannel(
                     OFFICER_ALERT_CHANNEL_ID,
@@ -613,6 +638,7 @@ object OfficerPushNotificationHelper {
                     lightColor = android.graphics.Color.RED
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 650)
+                    setSound(defaultSound, audioAttr)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
                 nm.createNotificationChannel(officerChannel)
@@ -628,6 +654,7 @@ object OfficerPushNotificationHelper {
                     lightColor = 0xFFEA580C.toInt()
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 300, 150, 300)
+                    setSound(defaultSound, audioAttr)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
                 nm.createNotificationChannel(citizenChannel)

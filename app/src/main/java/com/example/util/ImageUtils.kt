@@ -338,7 +338,8 @@ object ImageUtils {
         val dir = File(context.filesDir, REPORT_PHOTOS_DIR).apply {
             if (!exists()) mkdirs()
         }
-        return File(dir, "report_photo_${System.currentTimeMillis()}.jpg")
+        val uniqueSuffix = java.util.UUID.randomUUID().toString().take(8)
+        return File(dir, "report_photo_${System.currentTimeMillis()}_$uniqueSuffix.jpg")
     }
 
     /**
@@ -369,10 +370,11 @@ object ImageUtils {
         val b0 = bytes[0].toInt() and 0xFF
         val b1 = bytes[1].toInt() and 0xFF
 
-        // JPEG: must start with SOI (FF D8) and contain EOI (FF D9) near the end
+        // JPEG: must start with SOI (FF D8) and contain EOI (FF D9).
+        // Scan backwards across the full buffer because OEM cameras (e.g. Samsung SEFT/XMP/Motion Photo)
+        // often append kilobytes/megabytes of proprietary metadata trailers after the FF D9 EOI marker.
         if (b0 == 0xFF && b1 == 0xD8) {
-            val scanStart = (bytes.size - 128).coerceAtLeast(2)
-            for (i in bytes.size - 2 downTo scanStart) {
+            for (i in bytes.size - 2 downTo 2) {
                 if ((bytes[i].toInt() and 0xFF) == 0xFF && (bytes[i + 1].toInt() and 0xFF) == 0xD9) {
                     return true
                 }
