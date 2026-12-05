@@ -27,23 +27,38 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.4.2",
-    releaseDate = "4 Desember 2026",
+    version = "1.4.3",
+    releaseDate = "5 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v1.4.2: Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC",
+    releaseName = "Rilis v1.4.3: Antisipasi Anomali Hidrometeorologi, CAP BMKG & TMA Nyata, Form Kop Resmi BPBD Berjenjang & Tata Naskah Dinas",
     highlights = listOf(
-        "Masking 8 Digit Terakhir NIP ASN di Ruang Publik: Penyamaran otomatis 8 digit terakhir NIP ASN pada layar Verifikasi TTE Internal BPBD (baik dokumen valid maupun yang dibatalkan) serta kartu pelacakan laporan warga di Ruang Publik demi perlindungan data pribadi ASN.",
-        "Privasi Kontak Resmi Pengembang Berbasis Logo (Logo-Only): Kartu Informasi Pengembang kini menyembunyikan teks alamat email dan nickname Telegram di balik tombol logo interaktif Email & Telegram tanpa menampilkan kredensial teks di layar, namun tetap mengarahkan ke alamat tujuan resmi saat diketuk.",
-        "Kejelasan Tujuan Aksi Notifikasi Triase & Tautan Langsung Dokumen TTE: Mengganti tombol generik 'Respon & Tindak Lanjut' menjadi label aksi tujuan yang spesifik ('Buka Komando TRC', 'Cek Posko & Logistik', 'Buka Ruang Kerja', 'Peta & SOP Evakuasi') sesuai peran Warga vs Petugas serta mengarahkan ketukan notifikasi permohonan TTE langsung ke dokumen terkait.",
-        "Notifikasi Primer Komando Puncak IC (Priority Peak Alert): Menjadikan siaran instruksi Incident Commander ('SIARKAN INSTRUKSI IC KE TIMELINE KOMANDO') sebagai notifikasi puncak tertinggi lintas perangkat secara real-time melalui kanal darurat khusus, bunyi alarm/getar darurat, banner merah mencolok di Ruang Kerja, serta tautan langsung menuju modul Insiden Komando (IC).",
+        "Antisipasi Anomali Perubahan Cuaca, Nowcasting CAP XML BMKG & Monitor TMA 100% Data Nyata (Zero Dummy): Integrasi umpan resmi Common Alerting Protocol (CAP XML) BMKG Provinsi Bengkulu, kalkulasi deret hujan kumulatif multi-hari, Antecedent Precipitation Index (API) kejenuhan tanah, Hari Tanpa Hujan (HTH), serta pemantauan Tinggi Muka Air (TMA / Peilschaal / AWLR) Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal tanpa angka simulasi/dummy.",
+        "Penguncian Tombol '+Catatan TMA & Endpoint BWS' Khusus Admin & Skenario Juru Catat TMA per Lokasi Pos: Sambil menunggu daftar resmi Petugas Juru Catat TMA dari dinas terkait (BWS Sumatera VII / Dinas PUPR), seluruh tombol '+ Catat Papan Duga', '+ Input TMA Nyata Lapangan', dan 'Endpoint BWS' dikunci khusus untuk sesi Admin, serta siap dibuka sesuai Sesi Login Petugas Resmi Pencatat TMA berdasarkan lokasi pos penugasannya.",
+        "Template & Formulir Kop Resmi BPBD untuk Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan (Khusus Petugas Resmi): Penyediaan formulir ber-Kop Resmi BPBD Kabupaten Mukomuko yang dikunci khusus untuk Petugas Resmi terautentikasi dengan 4 jenjang pelaporan (Operator Piket ke Manajer Pusdalops-PB, Manajer ke Kalaksa BPBD, Kalaksa ke Bupati/Sekda, serta Rilis Lintas OPD/Camat/Kades/Masyarakat), auto-populasi data faktual nyata, pengarsipan otomatis ke E-Office Surat Keluar, dan cetak PDF A4.",
         "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar. Sistem penomoran surat dalam aplikasi ini telah mengadopsi aturan resmi pemerintah (UU No. 43/2009 & PP No. 28/2012 Kearsipan, Perpres No. 95/2018 SPBE, Peraturan ANRI No. 4/2021, serta Perka BNPB No. 9/2008, No. 13/2008, No. 15/2011, No. 17/2011, No. 15/2012, dan No. 3/2016) dengan hanya mengganti format kode penomoran surat tanpa mengubah tata letak tampilan maupun hasil cetak (print out) dokumen PDF resmi yang telah menjadi standar dokumen.",
-        "Pembaruan Langsung In-Place (Build 22): Meningkatkan versionCode menjadi 22 agar perangkat v1.4.0, v1.4.1, maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
+        "Kejelasan Tujuan Aksi Notifikasi Triase, Notifikasi Primer Komando Puncak IC & Stabilitas Kamera GPS Warga: Pelabelan spesifik tombol aksi Notifikasi Triase, siaran darurat Notifikasi Primer Komando Puncak IC lintas perangkat, pelestarian halaman formulir laporan warga saat rotasi kamera GPS, keseragaman keterbacaan kartu Kontak Penting pada mode gelap, serta penempatan Tabel Prakiraan Cuaca 15 Kecamatan di posisi paling atas.",
+        "Pembaruan Langsung In-Place (Build 23): Meningkatkan versionCode menjadi 23 (v1.4.3) agar perangkat v1.4.2 maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.4.2",
+        releaseDate = "4 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis v1.4.2: Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC",
+        highlights = listOf(
+            "Masking 8 Digit Terakhir NIP ASN di Ruang Publik: Penyamaran otomatis 8 digit terakhir NIP ASN pada layar Verifikasi TTE Internal BPBD (baik dokumen valid maupun yang dibatalkan) serta kartu pelacakan laporan warga di Ruang Publik demi perlindungan data pribadi ASN.",
+            "Privasi Kontak Resmi Pengembang Berbasis Logo (Logo-Only): Kartu Informasi Pengembang kini menyembunyikan teks alamat email dan nickname Telegram di balik tombol logo interaktif Email & Telegram tanpa menampilkan kredensial teks di layar, namun tetap mengarahkan ke alamat tujuan resmi saat diketuk.",
+            "Kejelasan Tujuan Aksi Notifikasi Triase & Tautan Langsung Dokumen TTE: Mengganti tombol generik 'Respon & Tindak Lanjut' menjadi label aksi tujuan yang spesifik ('Buka Komando TRC', 'Cek Posko & Logistik', 'Buka Ruang Kerja', 'Peta & SOP Evakuasi') sesuai peran Warga vs Petugas serta mengarahkan ketukan notifikasi permohonan TTE langsung ke dokumen terkait.",
+            "Notifikasi Primer Komando Puncak IC (Priority Peak Alert): Menjadikan siaran instruksi Incident Commander ('SIARKAN INSTRUKSI IC KE TIMELINE KOMANDO') sebagai notifikasi puncak tertinggi lintas perangkat secara real-time melalui kanal darurat khusus, bunyi alarm/getar darurat, banner merah mencolok di Ruang Kerja, serta tautan langsung menuju modul Insiden Komando (IC).",
+            "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar.",
+            "Pembaruan Langsung In-Place (Build 22): Meningkatkan versionCode menjadi 22 agar perangkat v1.4.0, v1.4.1, maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
+        )
+    ),
     VersionChangelog(
         version = "1.4.1",
         releaseDate = "3 Desember 2026",
@@ -301,8 +316,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.4.2",
-    val latestVersion: String = "1.4.2",
+    val currentVersion: String = "1.4.3",
+    val latestVersion: String = "1.4.3",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
@@ -314,9 +329,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.4.2",
+    val lastCheckedVersion: String = "1.4.3",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.2 \"Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.3 \"Antisipasi Anomali Hidrometeorologi, CAP BMKG & TMA Nyata, Form Kop Resmi BPBD Berjenjang & Tata Naskah Dinas\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

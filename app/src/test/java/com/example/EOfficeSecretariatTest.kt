@@ -414,11 +414,11 @@ class EOfficeSecretariatTest {
         )
         assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl(docId))
 
-        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.4.2 / versionCode 22)
-        assertEquals(22, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
-        assertEquals("1.4.2", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
-        assertEquals("1.4.2", com.example.model.LATEST_RELEASE_CHANGELOG.version)
+        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v1.4.3 / versionCode 23)
+        assertEquals(23, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.3", BuildConfig.VERSION_NAME)
+        assertEquals("1.4.3", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
+        assertEquals("1.4.3", com.example.model.LATEST_RELEASE_CHANGELOG.version)
     }
 
     @Test
@@ -1043,7 +1043,7 @@ class EOfficeSecretariatTest {
     @Test
     fun latestReleaseNotesV142_includeBothNotificationUpdates_andExcludeInternalOrAdminTtePolicy() {
         val changelog = com.example.model.LATEST_RELEASE_CHANGELOG
-        assertEquals("1.4.2", changelog.version)
+        assertEquals("1.4.3", changelog.version)
         val joined = (listOf(changelog.releaseName) + changelog.highlights).joinToString("\n")
         assertTrue(joined.contains("Notifikasi Triase", ignoreCase = true))
         assertTrue(joined.contains("Notifikasi Primer Komando Puncak IC", ignoreCase = true))
