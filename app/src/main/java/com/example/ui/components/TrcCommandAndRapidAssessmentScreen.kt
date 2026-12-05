@@ -1405,7 +1405,7 @@ private fun TrcPoskoAndCoordinationTab(
                         value = periodicInput,
                         onValueChange = { periodicInput = it },
                         label = { Text("Catat Perkembangan Situasi / Laporan Berkala") },
-                        placeholder = { Text("Misal: T+2 jam debit sungai mulai surut 20cm, evakuasi selesai...") },
+                        placeholder = { Text("Misal: 2 jam pascakejadian, debit sungai mulai surut 20 cm, evakuasi selesai...") },
                         minLines = 2,
                         colors = trcInputColors(),
                         modifier = Modifier.fillMaxWidth().testTag("input_trc_periodic_report")

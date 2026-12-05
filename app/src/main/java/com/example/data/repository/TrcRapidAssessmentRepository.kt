@@ -429,7 +429,7 @@ data class TrcRapidAssessmentState(
         "Dinas Kesehatan & Puskesmas",
         "Camat / Kades / Lurah Setempat"
     ),
-    val initialActionsTaken: String = "TRC tiba T+35 menit, melaksanakan evakuasi kelompok rentan, pembersihan pohon tumbang, pembukaan dapur umum awal, serta koordinasi posko bersama TNI/Polri & Kades.",
+    val initialActionsTaken: String = "TRC tiba di lokasi 35 menit setelah kejadian, melaksanakan evakuasi kelompok rentan, pembersihan pohon tumbang, pembukaan dapur umum awal, serta koordinasi posko bersama TNI/Polri & Kades.",
     val recommendationToKalaksa: String = "Disarankan penetapan Status Tanggap Darurat Kecamatan, droping segera Sembako/Air Bersih dari Gudang BPBD, serta pengerahan 1 unit excavator mini PUPR.",
     val lastSyncedDalaAt: String = "",
     val lastSyncedPoskoAt: String = "",
@@ -612,7 +612,22 @@ class TrcRapidAssessmentRepository internal constructor(
         if (!rawState.isNullOrBlank()) {
             runCatching { TrcRapidAssessmentState.fromJson(JSONObject(rawState)) }
                 .getOrNull()
-                ?.let { _assessment.value = it }
+                ?.let { loaded ->
+                    val normalized = if (loaded.initialActionsTaken.contains("TRC tiba T+35 menit")) {
+                        loaded.copy(
+                            initialActionsTaken = loaded.initialActionsTaken.replace(
+                                "TRC tiba T+35 menit",
+                                "TRC tiba di lokasi 35 menit setelah kejadian"
+                            )
+                        )
+                    } else {
+                        loaded
+                    }
+                    _assessment.value = normalized
+                    if (normalized !== loaded) {
+                        saveAssessment()
+                    }
+                }
         } else {
             _assessment.value = defaultInitialAssessment()
             saveAssessment()

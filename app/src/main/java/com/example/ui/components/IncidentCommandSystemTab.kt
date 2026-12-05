@@ -506,7 +506,7 @@ fun IncidentCommandSystemTab(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "MEKANISME PENUNJUKAN IC (INPUT MANUAL — LINTAS INSTANSI):",
+                                text = "MEKANISME PENUNJUKAN IC (LINTAS INSTANSI):",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IcsCyan
@@ -556,7 +556,7 @@ fun IncidentCommandSystemTab(
                         value = icName,
                         onValueChange = { if (canEditIcAndSk) icName = it },
                         enabled = canEditIcAndSk,
-                        label = { Text("Nama IC (Input Teks Manual — Bupati / TNI / Polri / Kalaksa)") },
+                        label = { Text("Nama IC (Bupati / TNI / Polri / Kalaksa)") },
                         placeholder = { Text("Contoh: H. Choirul Huda, S.H. / Letkol Inf ... / AKBP ...") },
                         minLines = 1,
                         maxLines = 2,
