@@ -1047,6 +1047,9 @@ class EOfficeSecretariatTest {
         val joined = (listOf(changelog.releaseName) + changelog.highlights).joinToString("\n")
         assertTrue(joined.contains("Notifikasi Triase", ignoreCase = true))
         assertTrue(joined.contains("Notifikasi Primer Komando Puncak IC", ignoreCase = true))
+        assertTrue(joined.contains("7 Langkah Penguatan Lokal Kabupaten Mukomuko", ignoreCase = true))
+        assertTrue(joined.contains("Pedoman Nasional 8 Langkah", ignoreCase = true))
+        assertTrue(joined.contains("2 Mode Bahasa Resmi", ignoreCase = true))
         assertTrue(
             joined.contains(
                 "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar."
