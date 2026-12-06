@@ -28,4 +28,11 @@
     <string name="note_priority_high">Prioritas Tinggi</string>
     <string name="note_priority_medium">Prioritas Sedang</string>
     <string name="note_priority_low">Prioritas Rendah</string>
+
+    <!-- Kartu Penghargaan & Ucapan Terima Kasih Bupati Mukomuko -->
+    <string name="bupati_appreciation_badge">PENGHARGAAN &amp; APRESIASI</string>
+    <string name="bupati_appreciation_title">Ucapan Terima Kasih</string>
+    <string name="bupati_appreciation_body">Atas dedikasi, pencapaian, dan masa kepemimpinan Periode 2025-2030 CHOIRUL HUDA selaku Bupati Mukomuko. Dukungan dan arahan Bapak menjadi fondasi kuat lahirnya sistem SIPAGAR KITA.</string>
+    <string name="bupati_appreciation_photo_desc">Foto Resmi Bupati Mukomuko CHOIRUL HUDA</string>
+    <string name="bupati_appreciation_synergy_caption">Pemerintah Kabupaten Mukomuko • BPBD Kab. Mukomuko</string>
 </resources>

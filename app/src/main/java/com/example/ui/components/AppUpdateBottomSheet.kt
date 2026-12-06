@@ -187,6 +187,11 @@ fun AppUpdateBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // --- 0. KARTU PENGHARGAAN & UCAPAN TERIMA KASIH BUPATI MUKOMUKO ---
+            BupatiAppreciationCard()
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // --- 1. THEME MODE TOGGLE CARD (LIGHT / DARK / SYSTEM) ---
             ThemeToggleCard(
                 isDarkMode = isDarkMode,
