@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -254,10 +258,12 @@ fun OfficialBpbdReleaseAccessCard(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = {
@@ -265,9 +271,11 @@ fun OfficialBpbdReleaseAccessCard(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .fillMaxHeight()
+                            .heightIn(min = 50.dp)
                             .testTag("btn_open_official_bpbd_release_form")
                     ) {
                         Icon(
@@ -277,9 +285,12 @@ fun OfficialBpbdReleaseAccessCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Form Pemberitahuan / Rilis Resmi",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
+                            text = "Form Pemberitahuan / Rilis",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -289,9 +300,11 @@ fun OfficialBpbdReleaseAccessCard(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .fillMaxHeight()
+                            .heightIn(min = 50.dp)
                             .testTag("btn_open_hierarchical_leadership_report_form")
                     ) {
                         Icon(
@@ -302,8 +315,11 @@ fun OfficialBpbdReleaseAccessCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Laporan Berjenjang Pimpinan",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -352,16 +368,31 @@ fun OfficialBpbdReleaseReportFormDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        if (!isOfficerSessionActive) {
-            InternalModuleLockedScreen(
-                moduleTitle = "Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
-                testTag = "official_bpbd_release_dialog_locked",
-                onClose = onDismiss
-            )
-            return@Dialog
-        }
+        com.example.util.ProvideStandardDisplayDensity {
+            val adaptiveInsets = rememberAdaptiveSystemBarInsets()
+            if (!isOfficerSessionActive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(
+                            top = adaptiveInsets.topBarInset,
+                            bottom = adaptiveInsets.effectiveBottomInset
+                        )
+                ) {
+                    InternalModuleLockedScreen(
+                        moduleTitle = "Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
+                        testTag = "official_bpbd_release_dialog_locked",
+                        onClose = onDismiss
+                    )
+                }
+                return@ProvideStandardDisplayDensity
+            }
 
         val scope = rememberCoroutineScope()
         val initialTier = remember(initialMode) {
@@ -483,7 +514,7 @@ fun OfficialBpbdReleaseReportFormDialog(
             color = MaterialTheme.colorScheme.background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top Bar Resmi Petugas
+                // Top Bar Resmi Petugas (aman terhadap status bar)
                 Surface(
                     color = Color(0xFF0F172A),
                     modifier = Modifier.fillMaxWidth()
@@ -491,6 +522,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(top = adaptiveInsets.topBarInset)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -912,19 +944,21 @@ fun OfficialBpbdReleaseReportFormDialog(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                // Bottom Action Bar
+                // Bottom Action Bar dengan Safe Area Adaptif (aman terhadap gestur & navigasi 3 tombol + keyboard)
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 4.dp,
-                    shadowElevation = 6.dp,
+                    shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(bottom = adaptiveInsets.effectiveBottomInset)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
@@ -967,6 +1001,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                             enabled = !isSavingEOffice,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -988,15 +1023,20 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
                             Text(
-                                text = "Arsipkan ke E-Office Surat Keluar & Unduh PDF Kop BPBD",
+                                text = "Arsipkan ke E-Office & Unduh PDF Kop BPBD",
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = {
@@ -1012,9 +1052,11 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     }
                                 },
                                 shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 46.dp)
+                                    .fillMaxHeight()
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_export_official_bpbd_pdf")
                             ) {
                                 Icon(
@@ -1023,7 +1065,14 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Unduh / Bagikan PDF", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Unduh / Bagikan PDF",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             OutlinedButton(
@@ -1039,9 +1088,11 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     }
                                 },
                                 shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 46.dp)
+                                    .fillMaxHeight()
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_print_official_bpbd_pdf")
                             ) {
                                 Icon(
@@ -1050,12 +1101,20 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Cetak A4 (Kop BPBD)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Cetak A4 (Kop BPBD)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
                 }
             }
+        }
         }
     }
 }

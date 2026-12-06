@@ -11,10 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,6 +68,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.api.BmkgNowcastingCapService
@@ -687,8 +693,11 @@ fun BmkgNowcastingCapAndTmaSection(
                 // Tombol Aksi Utama: Input Cepat TMA & Konfigurasi Endpoint BWS Sumatera VII
                 // Dikunci untuk non-Admin sambil menunggu daftar resmi Juru Catat TMA per lokasi pos
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = {
@@ -708,8 +717,11 @@ fun BmkgNowcastingCapAndTmaSection(
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 48.dp)
                             .testTag("btn_open_record_tma_dialog")
                     ) {
                         Icon(
@@ -720,12 +732,15 @@ fun BmkgNowcastingCapAndTmaSection(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (canRecordAnyStation) {
-                                "Input TMA Nyata Lapangan"
+                                "Input TMA Nyata"
                             } else {
-                                "Input TMA Dikunci (Khusus Admin)"
+                                "Input TMA (Dikunci)"
                             },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -743,18 +758,26 @@ fun BmkgNowcastingCapAndTmaSection(
                             contentColor = if (isAdminAuthorized) Color(0xFF0D9488) else Color(0xFF64748B)
                         ),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("btn_configure_bws_endpoint")
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_configure_bws_endpoint")
                     ) {
                         Icon(
                             imageVector = if (isAdminAuthorized) Icons.Default.Link else Icons.Default.Lock,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isAdminAuthorized) "Endpoint BWS" else "Endpoint BWS (Terkunci)",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
