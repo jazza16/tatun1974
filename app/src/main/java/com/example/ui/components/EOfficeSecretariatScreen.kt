@@ -170,6 +170,9 @@ fun EOfficeSecretariatScreen(
     val canCompleteMail = remember(officerRole) { UserRole.canCompleteEOfficeMail(officerRole) }
     val canCreateMail = remember(officerRole) { UserRole.canCreateEOfficeMail(officerRole) }
     val canRevokeDocument = remember(officerRole) { UserRole.canRevokeDocument(officerRole) }
+    val canAccessOfficialBpbdRelease = remember(officerRole) {
+        UserRole.canAccessOfficialReleaseAndLeadershipReport(officerRole)
+    }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     var searchQuery by remember { mutableStateOf("") }
@@ -651,6 +654,7 @@ fun EOfficeSecretariatScreen(
                         statusFilter = outgoingStatusFilter,
                         onStatusFilterChange = { outgoingStatusFilter = it },
                         canCreateMail = canCreateMail,
+                        canAccessOfficialBpbdRelease = canAccessOfficialBpbdRelease,
                         onAddOutgoingClick = {
                             viewModel.clearAttachmentState()
                             showAddOutgoingDialog = true
@@ -936,8 +940,8 @@ fun EOfficeSecretariatScreen(
         }
     }
 
-    // FORM KOP RESMI BPBD: PEMBERITAHUAN/RILIS & LAPORAN BERJENJANG PIMPINAN (KHUSUS PETUGAS RESMI)
-    if (showOfficialBpbdReleaseDialog) {
+    // FORM KOP RESMI BPBD: PEMBERITAHUAN/RILIS & LAPORAN BERJENJANG PIMPINAN (HANYA 5 JABATAN BERWENANG)
+    if (showOfficialBpbdReleaseDialog && canAccessOfficialBpbdRelease) {
         val currentTmaList: List<com.example.data.repository.TmaObservationRecord> = remember(context) {
             com.example.data.repository.TmaMonitoringRepository.getObservations(context)
         }
@@ -1045,6 +1049,7 @@ private fun OutgoingMailTabContent(
     statusFilter: String,
     onStatusFilterChange: (String) -> Unit,
     canCreateMail: Boolean,
+    canAccessOfficialBpbdRelease: Boolean = false,
     onAddOutgoingClick: () -> Unit,
     onOpenOfficialBpbdReleaseFormClick: () -> Unit = {},
     onMailClick: (EOfficeMailRecord) -> Unit
@@ -1071,26 +1076,28 @@ private fun OutgoingMailTabContent(
                     color = Color.White
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Button(
-                onClick = onOpenOfficialBpbdReleaseFormClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .heightIn(min = 48.dp)
-                    .testTag("btn_open_eoffice_official_bpbd_release_form")
-            ) {
-                Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "+ Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
-                )
+            if (canAccessOfficialBpbdRelease) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(
+                    onClick = onOpenOfficialBpbdReleaseFormClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_open_eoffice_official_bpbd_release_form")
+                ) {
+                    Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "+ Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(6.dp))
         }

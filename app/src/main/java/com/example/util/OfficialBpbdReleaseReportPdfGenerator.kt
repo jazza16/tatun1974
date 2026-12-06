@@ -37,6 +37,7 @@ import com.example.model.ArchiveClassification
 import com.example.model.BmkgEarthquake
 import com.example.model.District
 import com.example.model.OfficialDocumentNumbering
+import com.example.security.UserRole
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -593,18 +594,22 @@ object OfficialBpbdReleaseReportPdfGenerator {
     }
 
     /**
-     * Memastikan bahwa pemanggil memiliki sesi login Petugas Resmi BPBD yang aktif.
+     * Memastikan bahwa pemanggil memiliki sesi login Petugas Resmi BPBD yang aktif
+     * dengan salah satu dari 5 jabatan berwenang (Manajer, Koord. Administrasi,
+     * Supervisor, Kalaksa, atau Operator Pusdalops).
      */
     fun isAuthorizedOfficialOfficer(context: Context): Boolean {
         return runCatching {
-            OfficerAuthManager(context).isOfficerLoggedIn()
+            val officerAuth = OfficerAuthManager(context)
+            officerAuth.isOfficerLoggedIn() &&
+                UserRole.canAccessOfficialReleaseAndLeadershipReport(officerAuth.getRawStoredRoleFromPrefs())
         }.getOrDefault(false)
     }
 
     fun requireVerifiedOfficerSession(context: Context) {
         if (!isAuthorizedOfficialOfficer(context)) {
             throw SecurityException(
-                "Akses Ditolak: Fitur Template/Form Kop Resmi BPBD untuk Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan hanya dapat diakses oleh Petugas Resmi BPBD yang telah login."
+                "Akses Ditolak: Fitur Form Kop Resmi BPBD (Pemberitahuan/Rilis Resmi & Laporan Berjenjang Pimpinan) hanya dapat diakses oleh Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops."
             )
         }
     }

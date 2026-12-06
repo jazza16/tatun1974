@@ -325,6 +325,88 @@ enum class UserRole(
          * Operator, Koord. Administrasi, TRC, Logistik, Relawan, dan Warga dilarang membatalkan dokumen.
          */
         fun canRevokeDocument(role: String?): Boolean = canIssueEOfficeDisposition(role)
+
+        /**
+         * Hak mengakses tombol & formulir:
+         * 1. "Pemberitahuan & Rilis Resmi"
+         * 2. "Laporan & Saran Tindak Pimpinan"
+         * (Form Kop Resmi BPBD pada Peringatan & Gempa WRS maupun E-Office).
+         *
+         * Dibatasi HANYA untuk 5 jabatan berikut:
+         * 1. Manajer ("Manajer", "Manajer Pusdalops-PB", "Kepala Pusdalops")
+         * 2. Koord. Administrasi ("Koord. Administrasi", "Koordinator Administrasi")
+         * 3. Supervisor ("Supervisor", "Supervisor BPBD")
+         * 4. Kalaksa ("Kalaksa", "Kalak", "Kalak BPBD", "Kepala Pelaksana", "Pengawas BPBD", "Pengawas")
+         * 5. Operator Pusdalops ("Operator Pusdalops", "Operator Pusdalops-PB", "operator_pusdalops")
+         *
+         * Jabatan lain (Staf Logistik/TRC, Petugas Lapangan TRC, Petugas Jaga/Piket,
+         * Sekretaris, Kabid KL, Kabid RR, Relawan, Warga, maupun role kosong) DITOLAK.
+         */
+        fun canAccessOfficialReleaseAndLeadershipReport(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+
+            val compact = clean.lowercase()
+                .replace(".", "")
+                .replace("-", "")
+                .replace("_", "")
+                .replace(" ", "")
+
+            // Tolak eksplisit jabatan di luar 5 role wajib
+            if (clean.contains("warga", ignoreCase = true) ||
+                clean.contains("tamu", ignoreCase = true) ||
+                clean.contains("masyarakat", ignoreCase = true) ||
+                clean.contains("relawan", ignoreCase = true) ||
+                clean.contains("volunteer", ignoreCase = true) ||
+                clean.contains("sekretaris", ignoreCase = true) ||
+                clean.contains("kabid", ignoreCase = true) ||
+                clean.contains("logistik", ignoreCase = true) ||
+                clean.contains("trc", ignoreCase = true) ||
+                clean.contains("lapangan", ignoreCase = true) ||
+                clean.contains("piket", ignoreCase = true) ||
+                clean.contains("jaga", ignoreCase = true) ||
+                clean.contains("posko", ignoreCase = true) ||
+                clean.contains("dala", ignoreCase = true) ||
+                clean.contains("kaji cepat", ignoreCase = true)
+            ) {
+                return false
+            }
+
+            // 1. Manajer
+            if (clean.contains("manajer", ignoreCase = true) ||
+                clean.contains("kepala pusdalops", ignoreCase = true) ||
+                compact == "kepalapusdalops"
+            ) {
+                return true
+            }
+
+            // 2. Koord. Administrasi
+            if (isKoordAdministrasi(clean)) {
+                return true
+            }
+
+            // 3. Supervisor
+            if (clean.contains("supervisor", ignoreCase = true)) {
+                return true
+            }
+
+            // 4. Kalaksa (termasuk canonical role "Pengawas BPBD" pada profil Kalaksa BPBD Mukomuko)
+            if (clean.contains("kalak", ignoreCase = true) ||
+                clean.contains("kepala pelaksana", ignoreCase = true) ||
+                clean.contains("pengawas", ignoreCase = true)
+            ) {
+                return true
+            }
+
+            // 5. Operator Pusdalops
+            if (clean.contains("operator pusdalops", ignoreCase = true) ||
+                compact.startsWith("operatorpusdalops")
+            ) {
+                return true
+            }
+
+            return false
+        }
     }
 }
 

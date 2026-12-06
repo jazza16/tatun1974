@@ -116,13 +116,19 @@ fun OfficialBpbdReleaseAccessCard(
     val context = LocalContext.current
     val officerAuth = remember { OfficerAuthManager(context) }
     val isOfficerLoggedIn = officerAuth.isOfficerLoggedIn()
+    val officerRole = remember(isOfficerLoggedIn) {
+        if (isOfficerLoggedIn) officerAuth.getRawStoredRoleFromPrefs() else ""
+    }
+    val hasAuthorizedReleaseRole = remember(isOfficerLoggedIn, officerRole) {
+        isOfficerLoggedIn && UserRole.canAccessOfficialReleaseAndLeadershipReport(officerRole)
+    }
     val officerTitle = remember(isOfficerLoggedIn) {
         if (isOfficerLoggedIn) officerAuth.getOfficerFormattedTitle() else ""
     }
 
     var activeDialogMode by remember { mutableStateOf<OfficialReleaseDocumentMode?>(null) }
 
-    val borderColor = if (isOfficerLoggedIn) Color(0xFF1E40AF) else Color(0xFFB45309)
+    val borderColor = if (hasAuthorizedReleaseRole) Color(0xFF1E40AF) else Color(0xFFB45309)
 
     Card(
         modifier = modifier
@@ -145,7 +151,7 @@ fun OfficialBpbdReleaseAccessCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isOfficerLoggedIn) Icons.Default.AccountTree else Icons.Default.Lock,
+                        imageVector = if (hasAuthorizedReleaseRole) Icons.Default.AccountTree else Icons.Default.Lock,
                         contentDescription = "Template Kop Resmi BPBD & Laporan Berjenjang",
                         tint = borderColor,
                         modifier = Modifier.size(24.dp)
@@ -171,7 +177,7 @@ fun OfficialBpbdReleaseAccessCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             if (!isOfficerLoggedIn) {
-                // Status Terkunci: Hanya bisa diakses oleh Petugas Resmi BPBD
+                // Status Terkunci: Hanya bisa diakses oleh 5 jabatan resmi BPBD terverifikasi
                 Surface(
                     color = Color(0xFFFEF3C7),
                     shape = RoundedCornerShape(12.dp),
@@ -198,7 +204,7 @@ fun OfficialBpbdReleaseAccessCard(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Form Pencetakan Surat Pemberitahuan/Rilis Resmi Laporan Situasi Berjenjang kepada Pimpinan, hanya dapat diakses oleh Petugas Resmi yang telah terverifikasi",
+                            text = "Form Pemberitahuan/Rilis Resmi & Laporan Berjenjang Pimpinan hanya dapat diakses oleh jabatan berwenang: Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops.",
                             fontSize = 11.sp,
                             color = Color(0xFF78350F),
                             lineHeight = 15.sp
@@ -227,8 +233,50 @@ fun OfficialBpbdReleaseAccessCard(
                         }
                     }
                 }
+            } else if (!hasAuthorizedReleaseRole) {
+                // Login sebagai petugas, namun jabatannya tidak termasuk 5 jabatan yang diizinkan
+                Surface(
+                    color = Color(0xFFFEF3C7),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("official_bpbd_release_role_restricted_banner")
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = Color(0xFFB45309),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "AKSES DIBATASI BERDASARKAN JABATAN",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF92400E)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Petugas Aktif: $officerTitle",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF78350F)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Tombol Pemberitahuan & Rilis Resmi serta Laporan & Saran Tindak Pimpinan hanya dapat diakses oleh: Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops.",
+                            fontSize = 11.sp,
+                            color = Color(0xFF78350F),
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
             } else {
-                // Status Terbuka: Sesi Petugas Resmi Terverifikasi
+                // Status Terbuka: Sesi Petugas Resmi Terverifikasi (Salah satu dari 5 Jabatan Berwenang)
                 Surface(
                     color = Color(0xFF1E40AF).copy(alpha = 0.08f),
                     shape = RoundedCornerShape(12.dp),
@@ -343,19 +391,21 @@ fun OfficialBpbdReleaseAccessCard(
         }
     }
 
-    activeDialogMode?.let { initialMode ->
-        OfficialBpbdReleaseReportFormDialog(
-            initialMode = initialMode,
-            currentDistrict = currentDistrict,
-            capSyncResult = capSyncResult,
-            hydroAnomalySnapshot = hydroAnomalySnapshot,
-            tmaObservations = tmaObservations,
-            latestEarthquake = latestEarthquake,
-            onSavedToEOffice = {
-                onOpenEOfficeWorkspace?.invoke()
-            },
-            onDismiss = { activeDialogMode = null }
-        )
+    if (hasAuthorizedReleaseRole) {
+        activeDialogMode?.let { initialMode ->
+            OfficialBpbdReleaseReportFormDialog(
+                initialMode = initialMode,
+                currentDistrict = currentDistrict,
+                capSyncResult = capSyncResult,
+                hydroAnomalySnapshot = hydroAnomalySnapshot,
+                tmaObservations = tmaObservations,
+                latestEarthquake = latestEarthquake,
+                onSavedToEOffice = {
+                    onOpenEOfficeWorkspace?.invoke()
+                },
+                onDismiss = { activeDialogMode = null }
+            )
+        }
     }
 }
 
@@ -364,8 +414,9 @@ fun OfficialBpbdReleaseAccessCard(
  * untuk penyusunan **Surat Pemberitahuan / Rilis Resmi** dan **Laporan Berjenjang kepada Pimpinan**.
  *
  * Defense-in-Depth RBAC:
- * - Memeriksa ulang `OfficerAuthManager(context).isOfficerLoggedIn()`.
- * - Bila tidak login sebagai Petugas Resmi, merender `InternalModuleLockedScreen`.
+ * - Memeriksa ulang `OfficerAuthManager(context).isOfficerLoggedIn()` dan jabatan resmi
+ *   (hanya Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops).
+ * - Bila tidak memenuhi syarat, merender `InternalModuleLockedScreen`.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -380,12 +431,16 @@ fun OfficialBpbdReleaseReportFormDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val isOfficerSessionActive = remember { OfficerAuthManager(context).isOfficerLoggedIn() }
+    val hasAuthorizedAccess = remember {
+        val auth = OfficerAuthManager(context)
+        auth.isOfficerLoggedIn() &&
+            UserRole.canAccessOfficialReleaseAndLeadershipReport(auth.getRawStoredRoleFromPrefs())
+    }
 
     StandardFullScreenModalDialog(
         onDismissRequest = onDismiss
     ) { adaptiveInsets ->
-        if (!isOfficerSessionActive) {
+        if (!hasAuthorizedAccess) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

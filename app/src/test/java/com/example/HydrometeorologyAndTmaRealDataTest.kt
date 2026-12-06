@@ -506,4 +506,114 @@ class HydrometeorologyAndTmaRealDataTest {
         assertTrue(joinedReleaseNotes.contains("Pedoman Nasional 8 Langkah", ignoreCase = true))
         assertTrue(joinedReleaseNotes.contains("2 Mode Bahasa Resmi", ignoreCase = true))
     }
+
+    @Test
+    fun officialBpbdReleaseAndLeadershipReport_restrictedStrictlyToFiveAuthorizedRoles() {
+        val allowedRoles = listOf(
+            "Manajer",
+            com.example.data.local.OfficerRoles.MANAJER,
+            "Koord. Administrasi",
+            "Koordinator Administrasi",
+            "Supervisor",
+            com.example.data.local.OfficerRoles.SUPERVISOR,
+            "Kalaksa",
+            "Kalak BPBD",
+            "Kepala Pelaksana",
+            com.example.data.local.OfficerRoles.PENGAWAS,
+            "Pengawas",
+            com.example.data.local.OfficerRoles.OPERATOR,
+            "Operator Pusdalops-PB",
+            "operator_pusdalops"
+        )
+        allowedRoles.forEach { role ->
+            assertTrue(
+                "Jabatan '$role' seharusnya DIIZINKAN mengakses Pemberitahuan/Rilis & Laporan Pimpinan",
+                com.example.security.UserRole.canAccessOfficialReleaseAndLeadershipReport(role)
+            )
+        }
+
+        val deniedRoles = listOf(
+            null,
+            "",
+            "   ",
+            "Warga",
+            "Relawan BPBD",
+            com.example.data.local.OfficialAsnBpbdPersonnel.ROLE_STAF_LOGISTIK_TRC,
+            com.example.data.local.OfficerRoles.PETUGAS_LAPANGAN,
+            com.example.data.local.OfficerRoles.PETUGAS_JAGA,
+            com.example.data.local.OfficerRoles.SEKRETARIS,
+            com.example.data.local.OfficerRoles.KABID_KL,
+            com.example.data.local.OfficerRoles.KABID_RR,
+            "Petugas Posko & Logistik",
+            "Petugas Kaji Cepat (DaLA)",
+            com.example.data.local.OfficerRoles.RBAC_OPERATOR
+        )
+        deniedRoles.forEach { role ->
+            assertFalse(
+                "Jabatan '$role' seharusnya DITOLAK mengakses Pemberitahuan/Rilis & Laporan Pimpinan",
+                com.example.security.UserRole.canAccessOfficialReleaseAndLeadershipReport(role)
+            )
+        }
+
+        val officerAuth = com.example.data.local.OfficerAuthManager(context)
+        val district = MukomukoDistricts.list.first { it.id == "kota_mukomuko" }
+        val payload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.PEMBERITAHUAN_RILIS_RESMI,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_1_OPERATOR_KE_MANAJER,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = emptyList(),
+            latestEarthquake = null
+        )
+
+        // Pastikan login sebagai Staf Logistik/TRC, Sekretaris, Kabid KL, atau Petugas Jaga DITOLAK oleh generator & sesi PDF
+        listOf(
+            com.example.data.local.OfficialAsnBpbdPersonnel.ROLE_STAF_LOGISTIK_TRC,
+            com.example.data.local.OfficerRoles.SEKRETARIS,
+            com.example.data.local.OfficerRoles.KABID_KL,
+            com.example.data.local.OfficerRoles.PETUGAS_JAGA
+        ).forEach { blockedRole ->
+            officerAuth.loginOfficerDirectly(
+                name = "PETUGAS NON-WEWENANG",
+                badgeId = "199001012020011001",
+                shift = "Shift Siaga 24 Jam",
+                role = blockedRole
+            )
+            assertFalse(
+                "Role '$blockedRole' wajib ditolak oleh isAuthorizedOfficialOfficer",
+                com.example.util.OfficialBpbdReleaseReportPdfGenerator.isAuthorizedOfficialOfficer(context)
+            )
+            var deniedByException = false
+            try {
+                com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildOfficialPdfBytes(context, payload)
+            } catch (_: SecurityException) {
+                deniedByException = true
+            }
+            assertTrue("buildOfficialPdfBytes wajib melempar SecurityException untuk '$blockedRole'", deniedByException)
+        }
+
+        // Pastikan ke-5 jabatan resmi yang diizinkan berhasil melewati gerbang sesi
+        listOf(
+            com.example.data.local.OfficerRoles.MANAJER,
+            com.example.data.local.OfficerRoles.KOORD_ADMINISTRASI,
+            com.example.data.local.OfficerRoles.SUPERVISOR,
+            com.example.data.local.OfficerRoles.PENGAWAS,
+            com.example.data.local.OfficerRoles.OPERATOR
+        ).forEach { permittedRole ->
+            officerAuth.loginOfficerDirectly(
+                name = "PETUGAS BERWENANG",
+                badgeId = "197401282006041006",
+                shift = "Shift Siaga 24 Jam",
+                role = permittedRole
+            )
+            assertTrue(
+                "Role '$permittedRole' wajib diizinkan oleh isAuthorizedOfficialOfficer",
+                com.example.util.OfficialBpbdReleaseReportPdfGenerator.isAuthorizedOfficialOfficer(context)
+            )
+        }
+
+        officerAuth.logoutOfficer()
+    }
 }
