@@ -95,11 +95,20 @@ fun DisasterLegalRepositorySection(
 ) {
     val context = LocalContext.current
     val officerAuth = remember { OfficerAuthManager(context) }
-    val officerName = remember {
-        officerAuth.getOfficerName().ifBlank { "Pusdalops-PB BPBD Kab. Mukomuko" }
+    val isOfficerSessionActive = officerAuth.isOfficerLoggedIn()
+    val officerName = remember(isOfficerSessionActive) {
+        if (isOfficerSessionActive) {
+            officerAuth.getOfficerName().ifBlank { "Pusdalops-PB BPBD Kab. Mukomuko" }
+        } else {
+            ""
+        }
     }
-    val officerNip = remember {
-        officerAuth.getOfficerBadgeId().ifBlank { "-" }
+    val officerNip = remember(isOfficerSessionActive) {
+        if (isOfficerSessionActive) {
+            officerAuth.getOfficerBadgeId().ifBlank { "-" }
+        } else {
+            "-"
+        }
     }
 
     // 0 = Pemetaan Tab & Fitur Aplikasi, 1 = Pasal UU No. 24/2007, 2 = Peraturan Kepala BNPB

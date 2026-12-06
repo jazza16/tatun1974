@@ -44,7 +44,7 @@ object DalaPdfExportWrapper {
     private const val A4_HEIGHT = ReportExporter.A4_PAGE_HEIGHT
     private const val MARGIN = ReportExporter.STANDARD_MARGIN
     private const val FOOTER_LIMIT_Y = A4_HEIGHT - 36f
-    private const val SIGNATURE_BLOCK_RESERVE_H = 185f
+    private const val SIGNATURE_BLOCK_RESERVE_H = 250f
 
     /**
      * Proporsi kolom tabel III. DAFTAR KEBUTUHAN MENDESAK LAPANGAN.
@@ -722,7 +722,7 @@ object DalaPdfExportWrapper {
             canvas = nextCanvas
             nextY + 10f
         } else {
-            desiredSigStartY.coerceAtMost(A4_HEIGHT - 195f)
+            desiredSigStartY.coerceAtMost(A4_HEIGHT - 270f)
         }
 
         val dalaDocKey = com.example.model.TteDocumentCategory.buildStableKey(

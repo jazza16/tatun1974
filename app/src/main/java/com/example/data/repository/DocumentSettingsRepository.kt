@@ -288,6 +288,16 @@ object DocumentSettingsRepository {
     }
 
     /**
+     * Memeriksa apakah sesi login petugas resmi (`OfficerAuthManager.isOfficerLoggedIn()`) sedang aktif.
+     * Dalam Mode Warga (`false`), dokumen publik tidak boleh menampilkan nama/NIP petugas
+     * pada blok tanda tangan maupun baris identitas petugas.
+     */
+    fun isOfficialOfficerSessionActive(context: Context?): Boolean {
+        if (context == null) return false
+        return runCatching { OfficerAuthManager(context).isOfficerLoggedIn() }.getOrDefault(false)
+    }
+
+    /**
      * Menyelesaikan identitas petugas (Nama + Gelar terformat sesuai `DocumentSettings.gelarFormat` & NIP)
      * murni dari data server (`settings.officers`), fallback ke roster tersinkronisasi `OfficerAuthManager`.
      */

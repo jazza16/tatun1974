@@ -437,8 +437,17 @@ object SopOperasionalSipagarPdfExporter {
             rawNip = officerNip,
             settings = settings
         )
-        val displayOfficerName = resolvedOfficer.formattedName.ifBlank { officerName }.ifBlank { "-" }
-        val displayOfficerNip = resolvedOfficer.nip.ifBlank { officerNip }.ifBlank { "-" }
+        val isOfficialSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
+        val displayOfficerName = if (isOfficialSession) {
+            resolvedOfficer.formattedName.ifBlank { officerName }.ifBlank { "-" }
+        } else {
+            "Mode Warga (Publik)"
+        }
+        val displayOfficerNip = if (isOfficialSession) {
+            resolvedOfficer.nip.ifBlank { officerNip }.ifBlank { "-" }
+        } else {
+            "-"
+        }
         val isSandbox = SandboxTrainingManager.isSandboxModeActive()
 
         val chapters = buildOfficialSopChapters()
@@ -650,7 +659,7 @@ object SopOperasionalSipagarPdfExporter {
         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disusun & Diverifikasi Oleh:", boxLeft.left + 8f, boxLeft.top + 14f, leftInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Lead Software Engineer & Admin Sistem TI", boxLeft.left + 8f, boxLeft.top + 27f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pusdalops-PB BPBD Kab. Mukomuko", boxLeft.left + 8f, boxLeft.top + 40f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
-        if (approvedSopTte != null) {
+        if (isOfficialSession && approvedSopTte != null) {
             val requesterText = "Pemohon: ${approvedSopTte.requestedByName.ifBlank { displayOfficerName }}"
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas,
@@ -679,7 +688,7 @@ object SopOperasionalSipagarPdfExporter {
 
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas,
-            "Disahkan Oleh: $roleLabel",
+            if (isOfficialSession) "Disahkan Oleh: $roleLabel" else "Pusdalops-PB BPBD Kab. Mukomuko",
             rightCenterX,
             boxRight.top + 13f,
             rightInnerMaxW,
@@ -688,7 +697,7 @@ object SopOperasionalSipagarPdfExporter {
             6.0f
         )
 
-        if (approvedSopTte != null) {
+        if (isOfficialSession && approvedSopTte != null) {
             val qrPayload = approvedSopTte.effectiveVerifyUrl
             val slotTop = boxRight.top + 18f
             val slotBottom = boxRight.top + 85f
@@ -704,10 +713,10 @@ object SopOperasionalSipagarPdfExporter {
             )
         }
 
-        val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = true }
+        val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = isOfficialSession }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = signatoryName,
+            text = if (isOfficialSession) signatoryName else "Dokumen Informasi Publik",
             x = rightCenterX,
             y = boxRight.top + 96f,
             maxWidth = rightInnerMaxW,
@@ -717,7 +726,7 @@ object SopOperasionalSipagarPdfExporter {
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = nipFormatted,
+            text = if (isOfficialSession) nipFormatted else "Diunduh melalui Mode Warga",
             x = rightCenterX,
             y = boxRight.top + 106f,
             maxWidth = rightInnerMaxW,

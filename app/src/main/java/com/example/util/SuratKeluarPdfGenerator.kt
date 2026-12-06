@@ -342,12 +342,13 @@ object SuratKeluarPdfGenerator {
                                 com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
                                 ignoreCase = true
                             )
-                            val targetStampPageIndex = when {
+                            val initialTargetStampPageIndex = when {
                                 isLaporanHarian && normalizedPref == "PAGE1_OPERATOR" -> 0
                                 isLaporanHarian && count >= 5 -> 2
                                 isLaporanHarian && count >= 3 -> 1
                                 else -> count - 1
                             }
+                            var laporanHarianStamped = false
                             for (i in 0 until count) {
                                 renderer.openPage(i).use { srcPage ->
                                     val pageW = A4_WIDTH
@@ -365,16 +366,33 @@ object SuratKeluarPdfGenerator {
                                     rawPageBitmap.eraseColor(Color.WHITE)
                                     srcPage.render(rawPageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                                    val isTargetStampPage = (i == targetStampPageIndex)
-                                    val detectedSlot = if (isTargetStampPage) {
+                                    // Pada Laporan Harian 4 halaman tanpa data analitik bulanan, blok TTD pimpinan bisa berada di Hal. 3 (index 2).
+                                    // Jika Hal. 2 (index 1) tidak memiliki kolom TTD yang valid, tunda stempel otomatis ke Hal. 3 (index 2).
+                                    val isFlexibleLaporanHarian4Pages = isLaporanHarian &&
+                                        normalizedPref != "PAGE1_OPERATOR" &&
+                                        count == 4 &&
+                                        !laporanHarianStamped
+                                    val detectedSlot = if (
+                                        i == initialTargetStampPageIndex ||
+                                        (isFlexibleLaporanHarian4Pages && (i == 1 || i == 2))
+                                    ) {
                                         findSignatureColumnQrSlot(
                                             bitmap = rawPageBitmap,
                                             pageWidth = pageW,
                                             pageHeight = pageH,
-                                            preferredColumn = preferredColumn
+                                            preferredColumn = preferredColumn,
+                                            allowOpenBottomFallback = !(isFlexibleLaporanHarian4Pages && i == 1)
                                         )
                                     } else {
                                         null
+                                    }
+                                    val isTargetStampPage = when {
+                                        isFlexibleLaporanHarian4Pages && i == 1 -> detectedSlot != null
+                                        isFlexibleLaporanHarian4Pages && i == 2 -> !laporanHarianStamped
+                                        else -> i == initialTargetStampPageIndex
+                                    }
+                                    if (isTargetStampPage && isLaporanHarian) {
+                                        laporanHarianStamped = true
                                     }
                                     val needsBottomExtension = isTargetStampPage && detectedSlot == null
                                     val outPageH = if (needsBottomExtension) pageH + 92 else pageH
@@ -411,11 +429,12 @@ object SuratKeluarPdfGenerator {
 
                                     if (isTargetStampPage) {
                                         val fallbackCenterFrac = when (normalizedPref) {
-                                            "LEFT", "TOP_LEFT" -> 0.21f
+                                            "LEFT", "TOP_LEFT" -> 0.25f
                                             "CENTER", "MID", "TOP_MID" -> 0.50f
-                                            "RIGHT_BOX" -> 0.765f
-                                            "RIGHT_PANEL", "PAGE1_OPERATOR" -> 0.745f
-                                            "RIGHT", "TOP_RIGHT" -> 0.78f
+                                            "RIGHT_BOX" -> 0.762f
+                                            "RIGHT_PANEL" -> 0.742f
+                                            "PAGE1_OPERATOR" -> 0.73f
+                                            "RIGHT", "TOP_RIGHT", "RIGHT_STANDARD" -> 0.75f
                                             else -> 0.74f
                                         }
                                         val finalSlot = detectedSlot ?: SignatureQrSlot(
@@ -489,7 +508,7 @@ object SuratKeluarPdfGenerator {
         }
     }
 
-    private data class SignatureQrSlot(
+    internal data class SignatureQrSlot(
         val centerX: Float,
         val topPt: Float,
         val bottomPt: Float,
@@ -505,11 +524,12 @@ object SuratKeluarPdfGenerator {
      * (Tabel Cuaca BMKG, Peta Cuaca 15 Kecamatan, Statistik Bulanan, Dokumen Teknis, SOP, dan Operator Hal. 1)
      * sehingga QR TTE selalu terpasang tepat di tengah kolom tanda tangan tanpa menimpa teks atau bergeser keluar kotak.
      */
-    private fun findSignatureColumnQrSlot(
+    internal fun findSignatureColumnQrSlot(
         bitmap: Bitmap,
         pageWidth: Int,
         pageHeight: Int,
-        preferredColumn: String = ""
+        preferredColumn: String = "",
+        allowOpenBottomFallback: Boolean = true
     ): SignatureQrSlot? {
         val w = bitmap.width
         val h = bitmap.height
@@ -520,16 +540,21 @@ object SuratKeluarPdfGenerator {
         val scaleY = h.toFloat() / pageHeight.toFloat().coerceAtLeast(1f)
         val scaleX = w.toFloat() / pageWidth.toFloat().coerceAtLeast(1f)
 
-        // Hindari area footer resmi di bagian paling bawah (~36 pt dari tepi bawah)
-        val yStartPx = (h * 0.28f).toInt().coerceIn(0, h - 1)
-        val yEndPx = (h - (36f * scaleY)).toInt().coerceIn(yStartPx + 1, h - 1)
+        // Hindari area kop surat (~18%) dan footer resmi di paling bawah (~30 pt dari tepi bawah)
+        val yStartPx = (h * 0.20f).toInt().coerceIn(0, h - 1)
+        val yEndPx = (h - (30f * scaleY)).toInt().coerceIn(yStartPx + 1, h - 1)
 
-        fun isInkPixel(px: Int): Boolean {
+        fun pixelLuma(px: Int): Int {
             val r = (px ushr 16) and 0xFF
             val g = (px ushr 8) and 0xFF
             val b = px and 0xFF
-            return (r < 224 || g < 224 || b < 224)
+            return (299 * r + 587 * g + 114 * b) / 1000
         }
+
+        // Garis bingkai kotak tanda tangan (#CBD5E1 luma ~211, anti-aliased hingga ~236) lebih terang daripada teks,
+        // sedangkan background kotak (#F8FAFC ~250, #EFF6FF ~245, #FFFBEB ~250) tetap >= 244.
+        fun isWallBorderPixel(px: Int): Boolean = pixelLuma(px) < 242
+        fun isTextInkPixel(px: Int): Boolean = pixelLuma(px) < 216
 
         // Deteksi garis bingkai vertikal (kotak tanda tangan / garis sel tabel >= 34 pt)
         // agar bingkai kotak tidak dianggap sebagai teks dan dapat digunakan untuk snap presisi ke tengah kotak.
@@ -542,17 +567,17 @@ object SuratKeluarPdfGenerator {
             var runStart = -1
             var gapTolerance = 0
             for (y in yStartPx..yEndPx) {
-                if (isInkPixel(pixels[y * w + x])) {
+                if (isWallBorderPixel(pixels[y * w + x])) {
                     if (runStart < 0) runStart = y
                     gapTolerance = 0
                 } else if (runStart >= 0) {
                     gapTolerance++
-                    if (gapTolerance > 1) {
+                    if (gapTolerance > 2) {
                         val runEnd = y - gapTolerance
                         if (runEnd - runStart + 1 >= minVerticalWallPx) {
                             verticalWalls.add(VerticalWallSegment(x, runStart, runEnd))
-                            val padX0 = (x - 3).coerceAtLeast(0)
-                            val padX1 = (x + 3).coerceAtMost(w - 1)
+                            val padX0 = (x - 4).coerceAtLeast(0)
+                            val padX1 = (x + 4).coerceAtMost(w - 1)
                             for (wy in runStart..runEnd) {
                                 val rowBase = wy * w
                                 for (wx in padX0..padX1) {
@@ -569,8 +594,8 @@ object SuratKeluarPdfGenerator {
                 val runEnd = yEndPx
                 if (runEnd - runStart + 1 >= minVerticalWallPx) {
                     verticalWalls.add(VerticalWallSegment(x, runStart, runEnd))
-                    val padX0 = (x - 3).coerceAtLeast(0)
-                    val padX1 = (x + 3).coerceAtMost(w - 1)
+                    val padX0 = (x - 4).coerceAtLeast(0)
+                    val padX1 = (x + 4).coerceAtMost(w - 1)
                     for (wy in runStart..runEnd) {
                         val rowBase = wy * w
                         for (wx in padX0..padX1) {
@@ -581,12 +606,12 @@ object SuratKeluarPdfGenerator {
             }
         }
 
-        // Gabungkan kolom garis vertikal yang berdekatan (ketebalan stroke 1–3 px) menjadi garis dinding unik
+        // Gabungkan kolom garis vertikal yang berdekatan (ketebalan stroke 1–4 px) menjadi garis dinding unik
         data class MergedWall(val xCenter: Int, val yTop: Int, val yBottom: Int)
         val mergedWalls = ArrayList<MergedWall>()
         for (seg in verticalWalls.sortedWith(compareBy<VerticalWallSegment> { it.x }.thenBy { it.yTop })) {
             val prevIdx = mergedWalls.indexOfLast {
-                kotlin.math.abs(it.xCenter - seg.x) <= 4 &&
+                kotlin.math.abs(it.xCenter - seg.x) <= 5 &&
                     kotlin.math.min(it.yBottom, seg.yBottom) - kotlin.math.max(it.yTop, seg.yTop) >= minVerticalWallPx / 2
             }
             if (prevIdx >= 0) {
@@ -614,11 +639,8 @@ object SuratKeluarPdfGenerator {
             val targetCenterPx = (w * defaultCenterFrac).toInt()
             val minBoxW = (110f * scaleX).toInt()
             val maxBoxW = (320f * scaleX).toInt()
-            val lowerThresholdY = (h * 0.55f).toInt()
 
-            val candidates = mergedWalls.filter {
-                it.xCenter in bandX0..bandX1 && it.yBottom >= lowerThresholdY
-            }
+            val candidates = mergedWalls.filter { it.xCenter in bandX0..bandX1 }
             var bestBox: EnclosedBox? = null
             var bestScore = Float.NEGATIVE_INFINITY
             for (i in candidates.indices) {
@@ -631,7 +653,7 @@ object SuratKeluarPdfGenerator {
                     val overlapBottom = kotlin.math.min(leftW.yBottom, rightW.yBottom)
                     val overlapH = overlapBottom - overlapTop
                     if (overlapH < minVerticalWallPx) continue
-                    // Pastikan tidak ada dinding vertikal lain tepat di tengah kotak (menghindari gabung 2 sel)
+                    // Pastikan tidak ada dinding vertikal lain di tengah kotak (menghindari gabung 2 sel)
                     val hasInteriorDivider = candidates.any { mid ->
                         mid.xCenter > leftW.xCenter + (14f * scaleX).toInt() &&
                             mid.xCenter < rightW.xCenter - (14f * scaleX).toInt() &&
@@ -642,7 +664,7 @@ object SuratKeluarPdfGenerator {
                     val boxCenterX = (leftW.xCenter + rightW.xCenter) / 2
                     val centerDist = kotlin.math.abs(boxCenterX - targetCenterPx).toFloat() / scaleX
                     if (centerDist > 95f) continue
-                    // Prioritaskan kotak yang lebih bawah (area tanda tangan) dan paling dekat dengan target kolom
+                    // Prioritaskan kotak di bagian bawah halaman dan paling dekat dengan target kolom
                     val score = (overlapBottom / scaleY) * 2.0f - centerDist * 1.5f
                     if (score > bestScore) {
                         bestScore = score
@@ -657,10 +679,15 @@ object SuratKeluarPdfGenerator {
             xMinFrac: Float,
             xMaxFrac: Float,
             defaultCenterFrac: Float,
-            preferUpper: Boolean = false
+            preferUpper: Boolean = false,
+            allowBoxSearch: Boolean = true
         ): Pair<SignatureQrSlot?, SignatureQrSlot?> {
-            val enclosedBox = findEnclosedSignatureBox(xMinFrac, xMaxFrac, defaultCenterFrac)
-            val wallInsetPx = (6f * scaleX).toInt().coerceAtLeast(4)
+            val enclosedBox = if (allowBoxSearch) {
+                findEnclosedSignatureBox(xMinFrac, xMaxFrac, defaultCenterFrac)
+            } else {
+                null
+            }
+            val wallInsetPx = (8f * scaleX).toInt().coerceAtLeast(6)
             val x0 = if (enclosedBox != null) {
                 (enclosedBox.leftPx + wallInsetPx).coerceIn(0, w - 2)
             } else {
@@ -672,12 +699,12 @@ object SuratKeluarPdfGenerator {
                 (w * xMaxFrac).toInt().coerceIn(x0 + 1, w - 1)
             }
             val scanYStart = if (enclosedBox != null) {
-                (enclosedBox.topPx - (6f * scaleY).toInt()).coerceAtLeast(yStartPx)
+                (enclosedBox.topPx - (12f * scaleY).toInt()).coerceAtLeast(yStartPx)
             } else {
                 yStartPx
             }
             val scanYEnd = if (enclosedBox != null) {
-                (enclosedBox.bottomPx + (6f * scaleY).toInt()).coerceAtMost(yEndPx)
+                (enclosedBox.bottomPx + (12f * scaleY).toInt()).coerceAtMost(yEndPx)
             } else {
                 yEndPx
             }
@@ -695,7 +722,7 @@ object SuratKeluarPdfGenerator {
                 val rowBase = y * w
                 var x = x0
                 while (x <= x1) {
-                    if (!verticalWallMask[rowBase + x] && isInkPixel(pixels[rowBase + x])) {
+                    if (!verticalWallMask[rowBase + x] && isTextInkPixel(pixels[rowBase + x])) {
                         inkCount++
                         if (x < minX) minX = x
                         if (x > maxX) maxX = x
@@ -809,63 +836,100 @@ object SuratKeluarPdfGenerator {
             if (runStart >= 0) {
                 finalizeRun(runStart, scanYEnd)
             }
+
+            // Jika kotak berbingkai tanda tangan ditemukan tetapi pengapitan teks gagal terdeteksi,
+            // tetap kunci posisi QR di dalam area tengah kotak berbingkai (TIDAK pernah keluar kotak).
+            if (bestBracketed == null && enclosedBox != null && enclosedCenterPt != null) {
+                val boxTopPt = (enclosedBox.topPx / scaleY) + 15f
+                val boxBottomPt = (enclosedBox.bottomPx / scaleY) - 22f
+                if (boxBottomPt - boxTopPt >= 30f) {
+                    bestBracketed = SignatureQrSlot(
+                        centerX = enclosedCenterPt,
+                        topPt = boxTopPt,
+                        bottomPt = boxBottomPt,
+                        maxWidthPt = bandMaxWidthPt
+                    )
+                }
+            }
             return bestBracketed to bestOpenBottom
         }
 
         // Prioritaskan band kolom tanda tangan spesifik sesuai struktur dokumen & Pejabat penyetuju
         when (preferredColumn.trim().uppercase(Locale.ROOT)) {
             "PAGE1_OPERATOR" -> {
-                val (opBracketed, opOpen) = scanBand(0.51f, 0.95f, 0.745f)
+                val (opBracketed, opOpen) = scanBand(0.518f, 0.945f, 0.728f)
                 if (opBracketed != null) return opBracketed
-                if (opOpen != null) return opOpen
+                if (allowOpenBottomFallback && opOpen != null) return opOpen
             }
             "RIGHT_BOX" -> {
                 // Kotak pengesahan kanan berbingkai (Tabel Cuaca BMKG, Peta Cuaca 15 Kec., Statistik Bulanan)
-                val (boxBracketed, _) = scanBand(0.57f, 0.95f, 0.765f)
+                val (boxBracketed, _) = scanBand(0.578f, 0.945f, 0.762f)
                 if (boxBracketed != null) return boxBracketed
+                // Fallback dalam batas dalam sigBox (melewati garis tepi kiri/kanan sigBox)
+                val (innerBoxBracketed, _) = scanBand(0.60f, 0.92f, 0.762f, allowBoxSearch = false)
+                if (innerBoxBracketed != null) return innerBoxBracketed
             }
             "RIGHT_PANEL" -> {
                 // Kotak/kolom pengesahan kanan berdampingan dengan panel catatan kiri (Dokumen Teknis, SOP, Direktori Relawan)
-                val (panelBracketed, _) = scanBand(0.515f, 0.95f, 0.74f)
+                val (panelBracketed, _) = scanBand(0.515f, 0.945f, 0.742f)
                 if (panelBracketed != null) return panelBracketed
+                val (innerPanelBracketed, _) = scanBand(0.545f, 0.925f, 0.742f, allowBoxSearch = false)
+                if (innerPanelBracketed != null) return innerPanelBracketed
             }
             "RIGHT_STANDARD" -> {
                 // Kolom tanda tangan kanan standar dinas (Surat Keluar, SPT TRC, Surat Tugas Relawan)
-                val (stdBracketed, _) = scanBand(0.495f, 0.95f, 0.73f)
+                val (stdBracketed, _) = scanBand(0.515f, 0.945f, 0.73f)
                 if (stdBracketed != null) return stdBracketed
             }
-            "LEFT", "TOP_LEFT" -> {
-                val (leftBracketed, _) = scanBand(0.05f, 0.39f, 0.21f, preferUpper = preferredColumn.equals("TOP_LEFT", ignoreCase = true))
-                if (leftBracketed != null) return leftBracketed
-            }
-            "RIGHT", "TOP_RIGHT" -> {
-                val (rightTightBracketed, _) = scanBand(0.60f, 0.95f, 0.78f, preferUpper = preferredColumn.equals("TOP_RIGHT", ignoreCase = true))
-                if (rightTightBracketed != null) return rightTightBracketed
+            "TOP_LEFT" -> {
+                val (topLeftBracketed, _) = scanBand(0.05f, 0.35f, 0.205f, preferUpper = true)
+                if (topLeftBracketed != null) return topLeftBracketed
             }
             "TOP_MID" -> {
-                val (topMidBracketed, _) = scanBand(0.32f, 0.68f, 0.50f, preferUpper = true)
+                val (topMidBracketed, _) = scanBand(0.35f, 0.65f, 0.50f, preferUpper = true)
                 if (topMidBracketed != null) return topMidBracketed
             }
+            "TOP_RIGHT" -> {
+                val (topRightBracketed, _) = scanBand(0.65f, 0.95f, 0.795f, preferUpper = true)
+                if (topRightBracketed != null) return topRightBracketed
+            }
+            "LEFT" -> {
+                // Kolom kiri (Row 1 Piramida Terbalik / J1–J2 Kiri / Berita Acara Opname):
+                // Hindari jangkauan x > 0.315 yang dapat menyentuh teks Row 2 Tengah pada Piramida Terbalik.
+                val (leftStrictBracketed, _) = scanBand(0.05f, 0.315f, 0.235f)
+                if (leftStrictBracketed != null) return leftStrictBracketed
+                val (leftBracketed, _) = scanBand(0.05f, 0.44f, 0.25f)
+                if (leftBracketed != null) return leftBracketed
+            }
+            "RIGHT" -> {
+                // Kolom kanan (Row 1 Piramida Terbalik / J1–J4 Kanan / Berita Acara Opname):
+                // Hindari jangkauan x < 0.685 yang dapat menyentuh teks Row 2 Tengah pada Piramida Terbalik.
+                val (rightStrictBracketed, _) = scanBand(0.685f, 0.95f, 0.765f)
+                if (rightStrictBracketed != null) return rightStrictBracketed
+                val (rightTightBracketed, _) = scanBand(0.56f, 0.95f, 0.75f)
+                if (rightTightBracketed != null) return rightTightBracketed
+            }
             "CENTER", "MID" -> {
-                val (centerTightBracketed, _) = scanBand(0.24f, 0.76f, 0.50f)
+                // Fokuskan band tengah murni (menghindari QR & label Row 1 sisi kiri/kanan pada Piramida Terbalik)
+                val (centerTightBracketed, _) = scanBand(0.36f, 0.64f, 0.50f)
                 if (centerTightBracketed != null) return centerTightBracketed
             }
         }
 
         // Fallback Cerdas Prioritas 1: Kotak pengesahan kanan sempit (menghindari teks catatan di sisi kiri)
-        val (rightBoxBracketed, _) = scanBand(0.57f, 0.95f, 0.765f)
+        val (rightBoxBracketed, _) = scanBand(0.578f, 0.945f, 0.762f)
         if (rightBoxBracketed != null) return rightBoxBracketed
 
         // Fallback Prioritas 2: Kolom tanda tangan sisi kanan standar surat dinas BPBD
-        val (rightBracketed, rightOpen) = scanBand(0.50f, 0.95f, 0.73f)
+        val (rightBracketed, rightOpen) = scanBand(0.515f, 0.945f, 0.73f)
         if (rightBracketed != null) return rightBracketed
 
-        // Fallback Prioritas 3: Kolom tanda tangan tengah halaman (misal Kalaksa pada Surat Jalan Logistik)
-        val (centerBracketed, _) = scanBand(0.24f, 0.76f, 0.50f)
+        // Fallback Prioritas 3: Kolom tanda tangan tengah halaman (misal Kalaksa pada Surat Jalan Logistik / Piramida)
+        val (centerBracketed, _) = scanBand(0.36f, 0.64f, 0.50f)
         if (centerBracketed != null) return centerBracketed
 
         // Fallback Prioritas 4: Ruang kosong terbuka di sisi kanan bawah halaman (di atas footer)
-        if (rightOpen != null) return rightOpen
+        if (allowOpenBottomFallback && rightOpen != null) return rightOpen
 
         // Jika halaman penuh teks hingga bawah, kembalikan null agar halaman ditambah ruang putih bersih di bawah
         return null
@@ -875,14 +939,15 @@ object SuratKeluarPdfGenerator {
      * Menggambar QR Code TTE secara presisi TEPAT DI TENGAH kolom tanda tangan (horizontal & vertikal),
      * tanpa kotak "TTE TERVERIFIKASI", sehingga rapi dan tidak menimpa tulisan di sekitarnya.
      */
-    private fun drawCenteredQrInSignatureSlot(
+    internal fun drawCenteredQrInSignatureSlot(
         canvas: Canvas,
         slot: SignatureQrSlot,
         verifyUrl: String
     ) {
         val padVertical = 3f
         val availH = (slot.heightPt - padVertical * 2f).coerceAtLeast(24f)
-        val qrSize = availH.coerceIn(24f, 58f)
+        val maxAllowedW = (slot.maxWidthPt - 8f).coerceAtLeast(24f)
+        val qrSize = availH.coerceIn(24f, minOf(58f, maxAllowedW))
         val qrTop = slot.topPt + ((slot.heightPt - qrSize) / 2f).coerceAtLeast(padVertical)
         val qrLeft = slot.centerX - (qrSize / 2f)
 
@@ -1192,9 +1257,8 @@ object SuratKeluarPdfGenerator {
 
                     // Pastikan blok tanda tangan & QR Code berada rapi di pojok kanan bawah halaman
                     val minSigStartY = A4_HEIGHT - 245f
-                    if (y < minSigStartY) {
-                        y = minSigStartY
-                    }
+                    val sigBlockTopY = maxOf(y, minSigStartY)
+                    y = sigBlockTopY
 
                     val sigBoldCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(boldPaint).apply {
@@ -1286,7 +1350,7 @@ object SuratKeluarPdfGenerator {
                     }
 
                     // Kotak info arsip digital kecil di pojok kiri bawah sejajar blok tanda tangan
-                    val infoRect = RectF(MARGIN, minSigStartY + 12f, sigLeft - 14f, minSigStartY + 104f)
+                    val infoRect = RectF(MARGIN, sigBlockTopY + 12f, sigLeft - 14f, sigBlockTopY + 104f)
                     val infoBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.rgb(248, 250, 252)
                         style = Paint.Style.FILL

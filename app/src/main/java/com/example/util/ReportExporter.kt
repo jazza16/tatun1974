@@ -532,6 +532,68 @@ object ReportExporter {
         )
     }
 
+    internal data class DocumentSignatureBoxState(
+        val showOfficerIdentity: Boolean,
+        val headerText: String,
+        val primaryText: String,
+        val secondaryText: String,
+        val approvedTte: com.example.model.SignatureRequestRecord?
+    )
+
+    internal fun resolveDocumentSignatureBoxState(
+        context: Context?,
+        defaultRoleTitle: String,
+        resolvedOfficer: com.example.data.repository.ResolvedDocumentOfficer,
+        approvedTte: com.example.model.SignatureRequestRecord?
+    ): DocumentSignatureBoxState {
+        val isOfficialSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
+        if (!isOfficialSession) {
+            return DocumentSignatureBoxState(
+                showOfficerIdentity = false,
+                headerText = "Pusdalops-PB BPBD Kab. Mukomuko",
+                primaryText = "Dokumen Informasi Publik",
+                secondaryText = "Diunduh melalui Mode Warga",
+                approvedTte = null
+            )
+        }
+        val sigRoleText = if (approvedTte != null) {
+            approvedTte.targetSignatoryJabatan.ifBlank {
+                approvedTte.targetSignatoryRole.ifBlank { defaultRoleTitle }
+            }
+        } else {
+            defaultRoleTitle
+        }
+        val sigNameText = if (approvedTte != null && approvedTte.targetSignatoryName.isNotBlank()) {
+            approvedTte.targetSignatoryName
+        } else {
+            resolvedOfficer.formattedName
+        }
+        val sigNipText = if (approvedTte != null && approvedTte.targetSignatory.isNotBlank()) {
+            "NIP. ${approvedTte.targetSignatory}"
+        } else {
+            resolvedOfficer.nipLine
+        }
+        return DocumentSignatureBoxState(
+            showOfficerIdentity = true,
+            headerText = "Disahkan Oleh: $sigRoleText",
+            primaryText = sigNameText,
+            secondaryText = sigNipText,
+            approvedTte = approvedTte
+        )
+    }
+
+    internal fun resolveOfficerMetaTextForMode(
+        context: Context?,
+        officialText: String,
+        publicModeText: String
+    ): String {
+        return if (DocumentSettingsRepository.isOfficialOfficerSessionActive(context)) {
+            officialText
+        } else {
+            publicModeText
+        }
+    }
+
     /**
      * Menggambar blok tanda tangan Tata Naskah Dinas dengan formasi Piramida Terbalik (3 Kolom)
      * secara 100% Data-Driven (mengambil nama, gelar, jabatan, NIP dari `DocumentSettings` / API)
@@ -551,12 +613,14 @@ object ReportExporter {
         documentKey: String? = null
     ): Float {
         val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(context)).clamped()
+        val isOfficialSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
         val signatories = DocumentSettingsRepository.resolveSignatories(context, settings)
         val koordSig = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
         val manajerSig = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
         val pengawasSig = signatories[DocumentSettings.SLOT_PENGAWAS]
 
         val resolvedTteList = when {
+            !isOfficialSession -> emptyList()
             approvedTteRecords.isNotEmpty() -> approvedTteRecords
             context != null && (!documentKey.isNullOrBlank() || !documentCategory.isNullOrBlank()) -> {
                 runCatching {
@@ -573,11 +637,13 @@ object ReportExporter {
         }
 
         val approvedBySlot = HashMap<String, com.example.model.SignatureRequestRecord>()
-        resolvedTteList.forEach { rec ->
-            if (rec.isApproved && rec.docId.isNotBlank()) {
-                val slot = PdfGenerator.resolveSignatorySlotForTte(rec, koordSig, manajerSig, pengawasSig)
-                if (slot != DocumentSettings.SLOT_OPERATOR) {
-                    approvedBySlot.putIfAbsent(slot, rec)
+        if (isOfficialSession) {
+            resolvedTteList.forEach { rec ->
+                if (rec.isApproved && rec.docId.isNotBlank()) {
+                    val slot = PdfGenerator.resolveSignatorySlotForTte(rec, koordSig, manajerSig, pengawasSig)
+                    if (slot != DocumentSettings.SLOT_OPERATOR) {
+                        approvedBySlot.putIfAbsent(slot, rec)
+                    }
                 }
             }
         }
@@ -677,19 +743,23 @@ object ReportExporter {
 
         // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (85 pt dari baris jabatan ke nama pejabat)
         yRow1 += 85f
-        koordSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, leftColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
-        }
-        manajerSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, rightColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
-        }
+        if (isOfficialSession) {
+            koordSig?.let {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, leftColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
+            }
+            manajerSig?.let {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, rightColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
+            }
 
-        yRow1 += 12.5f
-        koordSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, leftColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
-        }
-        manajerSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, rightColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
+            yRow1 += 12.5f
+            koordSig?.let {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, leftColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
+            }
+            manajerSig?.let {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, rightColCenterX, yRow1, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
+            }
+        } else {
+            yRow1 += 12.5f
         }
 
         // --- BARIS 2 (Merge 3 Kolom - Bawah Tengah): Pengawas / Kepala Pelaksana BPBD ---
@@ -707,12 +777,26 @@ object ReportExporter {
 
         // Ruang tanda tangan Pengawas / QR TTE proporsional SPT
         yRow2 += 85f
-        pengawasSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, centerColCenterX, yRow2, centerBoxMaxW, namePaint, nameFontSize, 6.8f)
-        }
-        yRow2 += 12.5f
-        pengawasSig?.let {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, centerColCenterX, yRow2, centerBoxMaxW, nipPaint, nipFontSize, 6.5f)
+        if (isOfficialSession) {
+            pengawasSig?.let {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, centerColCenterX, yRow2, centerBoxMaxW, namePaint, nameFontSize, 6.8f)
+            }
+            yRow2 += 12.5f
+            pengawasSig?.let {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.nipLine, centerColCenterX, yRow2, centerBoxMaxW, nipPaint, nipFontSize, 6.5f)
+            }
+        } else {
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas,
+                "Dokumen Informasi Publik (Mode Warga)",
+                centerColCenterX,
+                yRow2,
+                centerBoxMaxW,
+                nipPaint,
+                nipFontSize,
+                6.5f
+            )
+            yRow2 += 12.5f
         }
 
         return yRow2 + 8f
@@ -984,7 +1068,11 @@ object ReportExporter {
             y += 10.5f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Petugas Validasi: ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                text = resolveOfficerMetaTextForMode(
+                    context = context,
+                    officialText = "Petugas Validasi: ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                    publicModeText = "Akses Informasi Publik (Mode Warga)  |  Pusdalops-PB BPBD Kab. Mukomuko"
+                ),
                 x = tableLeft,
                 y = y,
                 maxWidth = contentWidth,
@@ -1337,6 +1425,9 @@ object ReportExporter {
                 // CSV Header (Dilengkapi Nama & NIP Petugas Validasi yang tersinkronisasi & Data-Driven)
                 writer.write("No,ID_Laporan,Jenis_Bencana,Waktu_Kejadian,Kecamatan,Desa,Detail_Lokasi,Latitude,Longitude,Akurasi_GPS_m,Korban_Meninggal,Korban_Luka,Korban_Hilang,Status,Catatan_Tindak_Lanjut_TRC,Nama_Pelapor,Nomor_Telepon,Petugas_Validasi,NIP_Petugas_Validasi\n")
 
+                val isOfficialCsvSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
+                val csvOfficerName = if (isOfficialCsvSession) resolvedOfficer.formattedName else "Mode Warga (Publik)"
+                val csvOfficerNip = if (isOfficialCsvSession) resolvedOfficer.nip else "-"
                 // CSV Data Rows (sanitized against CSV formula injection & RFC-4180 quoted)
                 reports.forEachIndexed { idx, rep ->
                     val row = listOf(
@@ -1357,8 +1448,8 @@ object ReportExporter {
                         sanitizeCsvCell(rep.additionalNotes),
                         sanitizeCsvCell(rep.reporterName),
                         sanitizeCsvCell(rep.reporterPhone),
-                        sanitizeCsvCell(resolvedOfficer.formattedName),
-                        sanitizeCsvCell(resolvedOfficer.nip)
+                        sanitizeCsvCell(csvOfficerName),
+                        sanitizeCsvCell(csvOfficerNip)
                     ).joinToString(",")
                     writer.write(row + "\n")
                 }
@@ -1413,6 +1504,56 @@ object ReportExporter {
             val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
             val page = pdfDoc.startPage(pageInfo)
             val canvas = page.canvas
+            drawWeatherMapPageToCanvas(
+                context = context,
+                canvas = canvas,
+                pageWidth = pageWidth,
+                pageHeight = pageHeight,
+                items = items,
+                activeLayerName = activeLayerName
+            )
+            pdfDoc.finishPage(page)
+
+            FileOutputStream(outputFile).use { out ->
+                pdfDoc.writeTo(out)
+            }
+        } finally {
+            try {
+                pdfDoc.close()
+            } catch (_: Exception) {}
+        }
+
+        if (shareAfterExport) {
+            try {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outputFile)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Peta Cuaca 15 Kecamatan Mukomuko")
+                    putExtra(Intent.EXTRA_TEXT, "Terlampir dokumen PDF Buletin Peta Cuaca & Radar BMKG 15 Kecamatan Kabupaten Mukomuko.")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan Peta Cuaca PDF").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
+                Toast.makeText(context, "Dokumen PDF Peta Cuaca berhasil diterbitkan!", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {}
+        }
+
+        return outputFile
+    }
+
+    internal fun drawWeatherMapPageToCanvas(
+        context: Context,
+        canvas: Canvas,
+        pageWidth: Int = A4_PAGE_WIDTH,
+        pageHeight: Int = A4_PAGE_HEIGHT,
+        items: List<DistrictWeatherExportItem>,
+        activeLayerName: String,
+        documentSettings: DocumentSettings? = null
+    ) {
 
         val titlePaint = Paint().apply {
             color = Color.rgb(15, 23, 42)
@@ -1451,7 +1592,7 @@ object ReportExporter {
         }
 
         val margin = STANDARD_MARGIN
-        val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
+        val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(context)).clamped()
         var y = drawKopSuratResmi(context, canvas, pageWidth, margin, documentSettings = settings)
 
         // Judul Dokumen & Nomor Naskah Dinas Resmi
@@ -1524,7 +1665,11 @@ object ReportExporter {
         y += 10.5f
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Petugas: ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+            text = resolveOfficerMetaTextForMode(
+                context = context,
+                officialText = "Petugas: ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                publicModeText = "Akses Publik: Mode Warga  |  Pusdalops-PB BPBD Kab. Mukomuko"
+            ),
             x = pageWidth / 2f,
             y = y,
             maxWidth = pageWidth - (margin * 2f),
@@ -1833,27 +1978,16 @@ object ReportExporter {
         canvas.drawRoundRect(sigBox, 5f, 5f, Paint().apply { color = Color.rgb(203, 213, 225); style = Paint.Style.STROKE; strokeWidth = 0.8f })
         val sigCenterX = sigBox.centerX()
         val sigInnerMaxW = (rightSigW - 10f).coerceAtLeast(80f)
-        val sigRoleText = if (approvedWeatherMapTte != null) {
-            approvedWeatherMapTte.targetSignatoryJabatan.ifBlank {
-                approvedWeatherMapTte.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB BPBD Mukomuko" }
-            }
-        } else {
-            "Petugas / Manajer Pusdalops-PB"
-        }
-        val sigNameText = if (approvedWeatherMapTte != null && approvedWeatherMapTte.targetSignatoryName.isNotBlank()) {
-            approvedWeatherMapTte.targetSignatoryName
-        } else {
-            resolvedOfficer.formattedName
-        }
-        val sigNipText = if (approvedWeatherMapTte != null && approvedWeatherMapTte.targetSignatory.isNotBlank()) {
-            "NIP. ${approvedWeatherMapTte.targetSignatory}"
-        } else {
-            resolvedOfficer.nipLine
-        }
+        val weatherMapSigState = resolveDocumentSignatureBoxState(
+            context = context,
+            defaultRoleTitle = "Petugas / Manajer Pusdalops-PB",
+            resolvedOfficer = resolvedOfficer,
+            approvedTte = approvedWeatherMapTte
+        )
 
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Disahkan Oleh: $sigRoleText",
+            text = weatherMapSigState.headerText,
             x = sigCenterX,
             y = sigBox.top + 11.5f,
             maxWidth = sigInnerMaxW,
@@ -1862,7 +1996,7 @@ object ReportExporter {
             minFontSize = 5.4f
         )
 
-        if (approvedWeatherMapTte != null) {
+        weatherMapSigState.approvedTte?.let { tte ->
             val slotTop = sigBox.top + 16f
             val slotBottom = sigBox.bottom - 23f
             val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
@@ -1870,7 +2004,7 @@ object ReportExporter {
             val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
-                content = approvedWeatherMapTte.effectiveVerifyUrl,
+                content = tte.effectiveVerifyUrl,
                 left = sigCenterX - (qrSize / 2f),
                 top = qrTop,
                 sizePt = qrSize
@@ -1879,17 +2013,21 @@ object ReportExporter {
 
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = sigNameText,
+            text = weatherMapSigState.primaryText,
             x = sigCenterX,
             y = sigBox.bottom - 14.5f,
             maxWidth = sigInnerMaxW,
-            basePaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER; isUnderlineText = true; textSize = 6.8f },
+            basePaint = Paint(boldTextPaint).apply {
+                textAlign = Paint.Align.CENTER
+                isUnderlineText = weatherMapSigState.showOfficerIdentity
+                textSize = 6.8f
+            },
             initialFontSize = 6.8f,
             minFontSize = 5.4f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = sigNipText,
+            text = weatherMapSigState.secondaryText,
             x = sigCenterX,
             y = sigBox.bottom - 5.5f,
             maxWidth = sigInnerMaxW,
@@ -1899,38 +2037,6 @@ object ReportExporter {
         )
 
         drawFooterAtribusiResmi(canvas, pageWidth, pageHeight, margin, documentSettings = settings)
-
-        pdfDoc.finishPage(page)
-
-        FileOutputStream(outputFile).use { out ->
-            pdfDoc.writeTo(out)
-        }
-        } finally {
-            try {
-                pdfDoc.close()
-            } catch (_: Exception) {}
-        }
-
-        if (shareAfterExport) {
-            try {
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outputFile)
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "Peta Cuaca 15 Kecamatan Mukomuko")
-                    putExtra(Intent.EXTRA_TEXT, "Terlampir dokumen PDF Buletin Peta Cuaca & Radar BMKG 15 Kecamatan Kabupaten Mukomuko.")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan Peta Cuaca PDF").apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(chooser)
-                Toast.makeText(context, "Dokumen PDF Peta Cuaca berhasil diterbitkan!", Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) {}
-        }
-
-        return outputFile
     }
 
     /**
@@ -2276,7 +2382,11 @@ object ReportExporter {
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Petugas: $rawOfficerName  |  Sumber: $sourceLabel",
+            text = resolveOfficerMetaTextForMode(
+                context = context,
+                officialText = "Petugas: $rawOfficerName  |  Sumber: $sourceLabel",
+                publicModeText = "Akses Publik: Mode Warga  |  Sumber: $sourceLabel"
+            ),
             x = pageWidth / 2f,
             y = y,
             maxWidth = usableWidth,
@@ -2884,27 +2994,16 @@ object ReportExporter {
             textAlign = Paint.Align.CENTER
         }
 
-        val sigRoleText = if (approvedAnalyticsTte != null) {
-            approvedAnalyticsTte.targetSignatoryJabatan.ifBlank {
-                approvedAnalyticsTte.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB BPBD Mukomuko" }
-            }
-        } else {
-            "Manajer Pusdalops-PB BPBD Mukomuko"
-        }
-        val sigNameText = if (approvedAnalyticsTte != null && approvedAnalyticsTte.targetSignatoryName.isNotBlank()) {
-            approvedAnalyticsTte.targetSignatoryName
-        } else {
-            resolvedOfficer.formattedName
-        }
-        val sigNipText = if (approvedAnalyticsTte != null && approvedAnalyticsTte.targetSignatory.isNotBlank()) {
-            "NIP. ${approvedAnalyticsTte.targetSignatory}"
-        } else {
-            resolvedOfficer.nipLine
-        }
+        val analyticsSigState = resolveDocumentSignatureBoxState(
+            context = context,
+            defaultRoleTitle = "Manajer Pusdalops-PB BPBD Mukomuko",
+            resolvedOfficer = resolvedOfficer,
+            approvedTte = approvedAnalyticsTte
+        )
 
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Disahkan Oleh: $sigRoleText",
+            text = analyticsSigState.headerText,
             x = sigCenterX,
             y = sigBox.top + 11.5f,
             maxWidth = sigInnerMaxW,
@@ -2913,8 +3012,8 @@ object ReportExporter {
             minFontSize = 5.4f
         )
 
-        if (approvedAnalyticsTte != null) {
-            val qrPayload = approvedAnalyticsTte.effectiveVerifyUrl
+        analyticsSigState.approvedTte?.let { tte ->
+            val qrPayload = tte.effectiveVerifyUrl
             val slotTop = sigBox.top + 16f
             val slotBottom = sigBox.bottom - 23f
             val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
@@ -2929,10 +3028,12 @@ object ReportExporter {
             )
         }
 
-        val underlineSigNamePaint = Paint(sigTitlePaint).apply { isUnderlineText = true }
+        val underlineSigNamePaint = Paint(sigTitlePaint).apply {
+            isUnderlineText = analyticsSigState.showOfficerIdentity
+        }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = sigNameText,
+            text = analyticsSigState.primaryText,
             x = sigCenterX,
             y = sigBox.bottom - 14.5f,
             maxWidth = sigInnerMaxW,
@@ -2942,7 +3043,7 @@ object ReportExporter {
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = sigNipText,
+            text = analyticsSigState.secondaryText,
             x = sigCenterX,
             y = sigBox.bottom - 5.5f,
             maxWidth = sigInnerMaxW,
@@ -3193,7 +3294,11 @@ object ReportExporter {
         y += 10.5f
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Petugas: $rawOfficerName",
+            text = resolveOfficerMetaTextForMode(
+                context = context,
+                officialText = "Petugas: $rawOfficerName",
+                publicModeText = "Akses Publik: Mode Warga  |  Pusdalops-PB BPBD Kab. Mukomuko"
+            ),
             x = pageWidth / 2f,
             y = y,
             maxWidth = tableWidth,
@@ -3474,27 +3579,16 @@ object ReportExporter {
         })
         val sigCenterX = sigBox.centerX()
         val sigInnerMaxW = (rightSigW - 10f).coerceAtLeast(80f)
-        val sigRoleText = if (approvedBmkgTte != null) {
-            approvedBmkgTte.targetSignatoryJabatan.ifBlank {
-                approvedBmkgTte.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB BPBD Mukomuko" }
-            }
-        } else {
-            "Petugas / Manajer Pusdalops-PB"
-        }
-        val sigNameText = if (approvedBmkgTte != null && approvedBmkgTte.targetSignatoryName.isNotBlank()) {
-            approvedBmkgTte.targetSignatoryName
-        } else {
-            resolvedOfficer.formattedName
-        }
-        val sigNipText = if (approvedBmkgTte != null && approvedBmkgTte.targetSignatory.isNotBlank()) {
-            "NIP. ${approvedBmkgTte.targetSignatory}"
-        } else {
-            resolvedOfficer.nipLine
-        }
+        val bmkgSigState = resolveDocumentSignatureBoxState(
+            context = context,
+            defaultRoleTitle = "Petugas / Manajer Pusdalops-PB",
+            resolvedOfficer = resolvedOfficer,
+            approvedTte = approvedBmkgTte
+        )
 
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Disahkan Oleh: $sigRoleText",
+            text = bmkgSigState.headerText,
             x = sigCenterX,
             y = sigBox.top + 11.5f,
             maxWidth = sigInnerMaxW,
@@ -3502,7 +3596,7 @@ object ReportExporter {
             initialFontSize = 6.8f,
             minFontSize = 5.4f
         )
-        if (approvedBmkgTte != null) {
+        bmkgSigState.approvedTte?.let { tte ->
             val slotTop = sigBox.top + 16f
             val slotBottom = sigBox.bottom - 23f
             val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
@@ -3510,7 +3604,7 @@ object ReportExporter {
             val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
-                content = approvedBmkgTte.effectiveVerifyUrl,
+                content = tte.effectiveVerifyUrl,
                 left = sigCenterX - (qrSize / 2f),
                 top = qrTop,
                 sizePt = qrSize
@@ -3518,17 +3612,21 @@ object ReportExporter {
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = sigNameText,
+            text = bmkgSigState.primaryText,
             x = sigCenterX,
             y = sigBox.bottom - 14.5f,
             maxWidth = sigInnerMaxW,
-            basePaint = Paint(cellBoldPaint).apply { textAlign = Paint.Align.CENTER; isUnderlineText = true; textSize = 6.8f },
+            basePaint = Paint(cellBoldPaint).apply {
+                textAlign = Paint.Align.CENTER
+                isUnderlineText = bmkgSigState.showOfficerIdentity
+                textSize = 6.8f
+            },
             initialFontSize = 6.8f,
             minFontSize = 5.4f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = sigNipText,
+            text = bmkgSigState.secondaryText,
             x = sigCenterX,
             y = sigBox.bottom - 5.5f,
             maxWidth = sigInnerMaxW,

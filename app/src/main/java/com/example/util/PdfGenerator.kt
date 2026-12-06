@@ -1706,9 +1706,14 @@ object PdfGenerator {
                 initialFontSize = settings.bodyFontSize,
                 minFontSize = settings.minFontSize
             )
+            val isOfficialSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Petugas / Operator : ${resolvedOperator.formattedName} (${resolvedOperator.nipLine})",
+                text = ReportExporter.resolveOfficerMetaTextForMode(
+                    context = context,
+                    officialText = "Petugas / Operator : ${resolvedOperator.formattedName} (${resolvedOperator.nipLine})",
+                    publicModeText = "Akses Publik : Mode Warga • Pusdalops-PB BPBD Kab. Mukomuko"
+                ),
                 x = margin + 6f,
                 y = line2Y,
                 maxWidth = leftInfoW - 12f,
@@ -1825,7 +1830,7 @@ object PdfGenerator {
 
             val nipBaselineY = y + operatorRowH - 6.5f
             val nameBaselineY = nipBaselineY - 12.0f
-            if (approvedOpTte != null) {
+            if (isOfficialSession && approvedOpTte != null) {
                 val topBound = role2Y + 4f
                 val bottomBound = nameBaselineY - 10f
                 val slotH = (bottomBound - topBound).coerceAtLeast(42f)
@@ -1841,26 +1846,49 @@ object PdfGenerator {
                 )
             }
 
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = resolvedOperator.formattedName,
-                x = sigCenterX,
-                y = nameBaselineY,
-                maxWidth = sigMaxTextW,
-                basePaint = sptNamePaint,
-                initialFontSize = 9.4f,
-                minFontSize = 6.8f
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = resolvedOperator.nipLine,
-                x = sigCenterX,
-                y = nipBaselineY,
-                maxWidth = sigMaxTextW,
-                basePaint = sptNipPaint,
-                initialFontSize = 8.8f,
-                minFontSize = 6.5f
-            )
+            if (isOfficialSession) {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = resolvedOperator.formattedName,
+                    x = sigCenterX,
+                    y = nameBaselineY,
+                    maxWidth = sigMaxTextW,
+                    basePaint = sptNamePaint,
+                    initialFontSize = 9.4f,
+                    minFontSize = 6.8f
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = resolvedOperator.nipLine,
+                    x = sigCenterX,
+                    y = nipBaselineY,
+                    maxWidth = sigMaxTextW,
+                    basePaint = sptNipPaint,
+                    initialFontSize = 8.8f,
+                    minFontSize = 6.5f
+                )
+            } else {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Dokumen Informasi Publik",
+                    x = sigCenterX,
+                    y = nameBaselineY,
+                    maxWidth = sigMaxTextW,
+                    basePaint = sptRoleBoldPaint,
+                    initialFontSize = 8.4f,
+                    minFontSize = 6.5f
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Diunduh melalui Mode Warga",
+                    x = sigCenterX,
+                    y = nipBaselineY,
+                    maxWidth = sigMaxTextW,
+                    basePaint = sptNipPaint,
+                    initialFontSize = 7.8f,
+                    minFontSize = 6.2f
+                )
+            }
             y += operatorRowH
         }
 
@@ -2269,17 +2297,20 @@ object PdfGenerator {
         settings: DocumentSettings,
         approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
     ) {
+        val isOfficialSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
         val signatories = DocumentSettingsRepository.resolveSignatories(context, settings)
         val koordAdmin = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
         val manajerPusdalops = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
         val pengawasKalaksa = signatories[DocumentSettings.SLOT_PENGAWAS]
 
         val approvedBySlot = HashMap<String, com.example.model.SignatureRequestRecord>()
-        approvedTteRecords.forEach { rec ->
-            if (rec.isApproved && rec.docId.isNotBlank()) {
-                val slot = resolveSignatorySlotForTte(rec, koordAdmin, manajerPusdalops, pengawasKalaksa)
-                if (slot != DocumentSettings.SLOT_OPERATOR) {
-                    approvedBySlot.putIfAbsent(slot, rec)
+        if (isOfficialSession) {
+            approvedTteRecords.forEach { rec ->
+                if (rec.isApproved && rec.docId.isNotBlank()) {
+                    val slot = resolveSignatorySlotForTte(rec, koordAdmin, manajerPusdalops, pengawasKalaksa)
+                    if (slot != DocumentSettings.SLOT_OPERATOR) {
+                        approvedBySlot.putIfAbsent(slot, rec)
+                    }
                 }
             }
         }
@@ -2370,7 +2401,7 @@ object PdfGenerator {
             )
 
             // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (QR TTE bersih, jarak ke nama tetap 98 pt)
-            if (approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
+            if (isOfficialSession && approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
                 val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTte.docId)
                 val qrSizePt = 58f
                 val qrLeft = centerX - (qrSizePt / 2f)
@@ -2384,26 +2415,28 @@ object PdfGenerator {
                 )
             }
 
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = sig.formattedName,
-                x = centerX,
-                y = topY + 97.5f,
-                maxWidth = maxWidth,
-                basePaint = namePaint,
-                initialFontSize = nameFontSize,
-                minFontSize = 6.8f
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = sig.nipLine,
-                x = centerX,
-                y = topY + 110.0f,
-                maxWidth = maxWidth,
-                basePaint = nipPaint,
-                initialFontSize = nipFontSize,
-                minFontSize = 6.5f
-            )
+            if (isOfficialSession) {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = sig.formattedName,
+                    x = centerX,
+                    y = topY + 97.5f,
+                    maxWidth = maxWidth,
+                    basePaint = namePaint,
+                    initialFontSize = nameFontSize,
+                    minFontSize = 6.8f
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = sig.nipLine,
+                    x = centerX,
+                    y = topY + 110.0f,
+                    maxWidth = maxWidth,
+                    basePaint = nipPaint,
+                    initialFontSize = nipFontSize,
+                    minFontSize = 6.5f
+                )
+            }
         }
 
         // Baris 1: Kiri (Koord. Administrasi) & Kanan (Manajer Pusdalops)

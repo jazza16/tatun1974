@@ -435,7 +435,11 @@ object TechnicalArchitecturePdfExporter {
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Pejabat / Petugas Cetak : ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                text = ReportExporter.resolveOfficerMetaTextForMode(
+                    context = context,
+                    officialText = "Pejabat / Petugas Cetak : ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
+                    publicModeText = "Akses Publik : Mode Warga • Pusdalops-PB BPBD Kab. Mukomuko"
+                ),
                 x = margin + 10f,
                 y = y + 26f,
                 maxWidth = techMetaMaxW,
@@ -504,23 +508,12 @@ object TechnicalArchitecturePdfExporter {
             })
             val sigCenterX = sigBox.centerX()
             val sigInnerMaxW = (rightSigW - 12f).coerceAtLeast(80f)
-            val sigRoleText = if (approvedTechTte != null) {
-                approvedTechTte.targetSignatoryJabatan.ifBlank {
-                    approvedTechTte.targetSignatoryRole.ifBlank { "Administrator / Pejabat BPBD" }
-                }
-            } else {
-                "Pejabat / Administrator Pusdalops-PB"
-            }
-            val sigNameText = if (approvedTechTte != null && approvedTechTte.targetSignatoryName.isNotBlank()) {
-                approvedTechTte.targetSignatoryName
-            } else {
-                resolvedOfficer.formattedName
-            }
-            val sigNipText = if (approvedTechTte != null && approvedTechTte.targetSignatory.isNotBlank()) {
-                "NIP. ${approvedTechTte.targetSignatory}"
-            } else {
-                resolvedOfficer.nipLine
-            }
+            val techSigState = ReportExporter.resolveDocumentSignatureBoxState(
+                context = context,
+                defaultRoleTitle = "Pejabat / Administrator Pusdalops-PB",
+                resolvedOfficer = resolvedOfficer,
+                approvedTte = approvedTechTte
+            )
             val sigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(15, 23, 42)
                 textSize = 7.2f
@@ -536,7 +529,7 @@ object TechnicalArchitecturePdfExporter {
 
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Disahkan Oleh: $sigRoleText",
+                text = techSigState.headerText,
                 x = sigCenterX,
                 y = sigBox.top + 11.5f,
                 maxWidth = sigInnerMaxW,
@@ -544,7 +537,7 @@ object TechnicalArchitecturePdfExporter {
                 initialFontSize = 7.0f,
                 minFontSize = 5.4f
             )
-            if (approvedTechTte != null) {
+            techSigState.approvedTte?.let { tte ->
                 val slotTop = sigBox.top + 16f
                 val slotBottom = sigBox.bottom - 23f
                 val slotH = (slotBottom - slotTop).coerceAtLeast(44f)
@@ -552,7 +545,7 @@ object TechnicalArchitecturePdfExporter {
                 val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
-                    content = approvedTechTte.effectiveVerifyUrl,
+                    content = tte.effectiveVerifyUrl,
                     left = sigCenterX - (qrSize / 2f),
                     top = qrTop,
                     sizePt = qrSize
@@ -560,17 +553,17 @@ object TechnicalArchitecturePdfExporter {
             }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = sigNameText,
+                text = techSigState.primaryText,
                 x = sigCenterX,
                 y = sigBox.bottom - 14.5f,
                 maxWidth = sigInnerMaxW,
-                basePaint = Paint(sigBoldCenter).apply { isUnderlineText = true },
+                basePaint = Paint(sigBoldCenter).apply { isUnderlineText = techSigState.showOfficerIdentity },
                 initialFontSize = 7.2f,
                 minFontSize = 5.5f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = sigNipText,
+                text = techSigState.secondaryText,
                 x = sigCenterX,
                 y = sigBox.bottom - 5.5f,
                 maxWidth = sigInnerMaxW,
@@ -1289,7 +1282,11 @@ object TechnicalArchitecturePdfExporter {
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Sumber Referensi : UU No. 24/2007, PP No. 21/2008, Perka BNPB, UU No. 43/2009 (Kearsipan), UU ITE & SPBE | Pencetak: $officerName",
+                text = ReportExporter.resolveOfficerMetaTextForMode(
+                    context = context,
+                    officialText = "Sumber Referensi : UU No. 24/2007, PP No. 21/2008, Perka BNPB, UU No. 43/2009 (Kearsipan), UU ITE & SPBE | Pencetak: ${officerName.ifBlank { "Petugas Pusdalops-PB" }}",
+                    publicModeText = "Sumber Referensi : UU No. 24/2007, PP No. 21/2008, Perka BNPB, UU No. 43/2009 (Kearsipan), UU ITE & SPBE | Akses Publik: Mode Warga"
+                ),
                 x = margin + 10f,
                 y = y + 24.5f,
                 maxWidth = legalMetaMaxW,
@@ -1395,9 +1392,15 @@ object TechnicalArchitecturePdfExporter {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
+            val legalSigState = ReportExporter.resolveDocumentSignatureBoxState(
+                context = context,
+                defaultRoleTitle = "Pejabat / Manajer Pusdalops-PB",
+                resolvedOfficer = resolvedLegalOfficer,
+                approvedTte = null
+            )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Disahkan Oleh: Pejabat / Manajer Pusdalops-PB",
+                text = legalSigState.headerText,
                 x = legalSigCenterX,
                 y = legalSigBox.top + 11.5f,
                 maxWidth = legalSigMaxW,
@@ -1407,17 +1410,17 @@ object TechnicalArchitecturePdfExporter {
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = resolvedLegalOfficer.formattedName,
+                text = legalSigState.primaryText,
                 x = legalSigCenterX,
                 y = legalSigBox.bottom - 14.5f,
                 maxWidth = legalSigMaxW,
-                basePaint = Paint(legalSigBoldCenter).apply { isUnderlineText = true },
+                basePaint = Paint(legalSigBoldCenter).apply { isUnderlineText = legalSigState.showOfficerIdentity },
                 initialFontSize = 7.2f,
                 minFontSize = 5.5f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = resolvedLegalOfficer.nipLine,
+                text = legalSigState.secondaryText,
                 x = legalSigCenterX,
                 y = legalSigBox.bottom - 5.5f,
                 maxWidth = legalSigMaxW,
@@ -1909,17 +1912,15 @@ object TechnicalArchitecturePdfExporter {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val keynoteRoleText = approvedKeynoteTte?.targetSignatoryJabatan?.takeIf { it.isNotBlank() }
-                ?: approvedKeynoteTte?.targetSignatoryRole?.takeIf { it.isNotBlank() }
-                ?: "Pejabat / Manajer Pusdalops-PB"
-            val keynoteNameText = approvedKeynoteTte?.targetSignatoryName?.takeIf { it.isNotBlank() }
-                ?: keynoteOfficer.formattedName
-            val keynoteNipText = approvedKeynoteTte?.targetSignatory?.takeIf { it.isNotBlank() }
-                ?.let { "NIP. $it" }
-                ?: keynoteOfficer.nipLine
+            val keynoteSigState = ReportExporter.resolveDocumentSignatureBoxState(
+                context = context,
+                defaultRoleTitle = "Pejabat / Manajer Pusdalops-PB",
+                resolvedOfficer = keynoteOfficer,
+                approvedTte = approvedKeynoteTte
+            )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Disahkan Oleh: $keynoteRoleText",
+                text = keynoteSigState.headerText,
                 x = keynoteSigCenterX,
                 y = keynoteSigBox.top + 11.5f,
                 maxWidth = keynoteSigMaxW,
@@ -1927,7 +1928,7 @@ object TechnicalArchitecturePdfExporter {
                 initialFontSize = 7.0f,
                 minFontSize = 5.4f
             )
-            if (approvedKeynoteTte != null) {
+            keynoteSigState.approvedTte?.let { tte ->
                 val slotTop = keynoteSigBox.top + 16f
                 val slotBottom = keynoteSigBox.bottom - 23f
                 val slotH = (slotBottom - slotTop).coerceAtLeast(44f)
@@ -1935,7 +1936,7 @@ object TechnicalArchitecturePdfExporter {
                 val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
-                    content = approvedKeynoteTte.effectiveVerifyUrl,
+                    content = tte.effectiveVerifyUrl,
                     left = keynoteSigCenterX - (qrSize / 2f),
                     top = qrTop,
                     sizePt = qrSize
@@ -1943,17 +1944,17 @@ object TechnicalArchitecturePdfExporter {
             }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = keynoteNameText,
+                text = keynoteSigState.primaryText,
                 x = keynoteSigCenterX,
                 y = keynoteSigBox.bottom - 14.5f,
                 maxWidth = keynoteSigMaxW,
-                basePaint = Paint(keynoteSigBoldCenter).apply { isUnderlineText = true },
+                basePaint = Paint(keynoteSigBoldCenter).apply { isUnderlineText = keynoteSigState.showOfficerIdentity },
                 initialFontSize = 7.2f,
                 minFontSize = 5.5f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = keynoteNipText,
+                text = keynoteSigState.secondaryText,
                 x = keynoteSigCenterX,
                 y = keynoteSigBox.bottom - 5.5f,
                 maxWidth = keynoteSigMaxW,
