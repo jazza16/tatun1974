@@ -3161,9 +3161,11 @@ fun OfficerDashboardConsoleView(
                             val rekapTteSpec = com.example.model.TteDocumentDraftSpec(
                                 documentKey = rekapDocKey,
                                 category = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
-                                nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                                nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                                    context = context,
                                     classification = com.example.model.ArchiveClassification.OPERASI_DARURAT,
-                                    docTag = "REKAP-WARGA-${exportTargetList.size}"
+                                    subTag = "REKAP-WARGA",
+                                    documentKey = rekapDocKey
                                 ),
                                 docTitle = "Rekapitulasi Laporan Bencana Warga (${exportTargetList.size} Kejadian)",
                                 perihal = "Rekapitulasi Resmi Laporan Bencana Warga Tervalidasi (${exportTargetList.size} Kejadian)",

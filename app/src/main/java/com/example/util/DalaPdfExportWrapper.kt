@@ -61,6 +61,26 @@ object DalaPdfExportWrapper {
     )
 
     /**
+     * Menghasilkan nomor naskah dinas resmi Laporan DaLA / Jitupasna (`300.2.12.4`)
+     * sesuai Permendagri No. 1/2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7/2020 (seragam dengan Dokumen J1–J4).
+     */
+    fun resolveOfficialDalaNumber(
+        context: Context,
+        assessment: DalaAssessmentState
+    ): String {
+        val docKey = com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.LAPORAN_DALA,
+            assessment.assessmentId.ifBlank { "${assessment.disasterTitle}_${assessment.district}" }
+        )
+        return com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+            context = context,
+            classification = com.example.model.ArchiveClassification.EVALUASI_DALA,
+            subTag = "DALA",
+            documentKey = docKey
+        )
+    }
+
+    /**
      * Menyiapkan seluruh teks laporan DALA secara UTUH (tanpa pemotongan karakter / ellipsis `...`)
      * agar dapat dijadikan acuan resmi pengambilan kebijakan dan tindak lanjut Pemerintah Daerah.
      */
@@ -404,7 +424,14 @@ object DalaPdfExportWrapper {
             style = Paint.Style.FILL
         }
 
-        // Judul & Metadata (multi-baris penuh tanpa pemotongan)
+        // Judul, Nomor Naskah Dinas Resmi & Metadata (multi-baris penuh tanpa pemotongan)
+        val officialDalaNumber = resolveOfficialDalaNumber(context, assessment)
+        val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 8.6f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = "LAPORAN KAJI CEPAT PASCA BENCANA (DALA) — STANDAR BNPB",
@@ -414,6 +441,17 @@ object DalaPdfExportWrapper {
             basePaint = titlePaint,
             initialFontSize = titlePaint.textSize,
             minFontSize = 7.5f
+        )
+        y += 11f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Nomor : $officialDalaNumber",
+            x = A4_WIDTH / 2f,
+            y = y,
+            maxWidth = contentWidth,
+            basePaint = docNumberPaint,
+            initialFontSize = 8.6f,
+            minFontSize = 6.8f
         )
         y += 5f
 

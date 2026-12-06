@@ -256,6 +256,83 @@ object OfficialDocumentNumbering {
         )
     }
 
+    /**
+     * Menghasilkan nomor naskah dinas resmi terstandarisasi sesuai Permendagri No. 1 Tahun 2023,
+     * Permendagri No. 83 Tahun 2022, dan Peraturan BNPB No. 7 Tahun 2020 (seragam dengan Dokumen J1–J4):
+     * `<Kode Klasifikasi>/<Nomor Urut 3-Digit>-<SubKode Dokumen>/BPBD-MMK/<Bulan Romawi>/<Tahun>`.
+     *
+     * Jika `documentKey` sudah memiliki catatan pengajuan TTE/arsip sebelumnya dengan nomor resmi,
+     * nomor tersebut dipertahankan agar 100% sinkron antara hasil cetak PDF, arsip E-Office, dan QR TTE.
+     */
+    fun resolveSequentialOfficialNumber(
+        context: android.content.Context?,
+        classification: ArchiveClassification,
+        subTag: String,
+        documentKey: String = "",
+        timestampMs: Long = System.currentTimeMillis()
+    ): String {
+        if (context != null && documentKey.isNotBlank()) {
+            val existingTteNumber = runCatching {
+                com.example.data.repository.TteApprovalRepository.getInstance(context)
+                    .allRequests.value
+                    .firstOrNull { rec ->
+                        rec.mailId.equals(documentKey, ignoreCase = true) && rec.nomorSurat.isNotBlank()
+                    }
+                    ?.nomorSurat
+                    ?.trim()
+                    .orEmpty()
+            }.getOrDefault("")
+            if (existingTteNumber.isNotBlank()) {
+                return existingTteNumber
+            }
+        }
+
+        val existingOutgoingNumbers = runCatching {
+            if (context != null) {
+                com.example.data.repository.EOfficeRepository.getInstance(context)
+                    .outgoingMails.value
+                    .map { it.nomorSurat }
+            } else {
+                emptyList()
+            }
+        }.getOrDefault(emptyList())
+
+        val existingTteNumbers = runCatching {
+            if (context != null) {
+                com.example.data.repository.TteApprovalRepository.getInstance(context)
+                    .allRequests.value
+                    .map { it.nomorSurat }
+            } else {
+                emptyList()
+            }
+        }.getOrDefault(emptyList())
+
+        val combinedNumbers = (existingOutgoingNumbers + existingTteNumbers)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+        val nextSeq = resolveNextOutgoingSequence(
+            existingNumbers = combinedNumbers,
+            existingCount = existingOutgoingNumbers.size,
+            nowMillis = timestampMs
+        )
+        val seqFormatted = nextSeq.toString().padStart(3, '0')
+        val cleanSubTag = subTag.trim()
+            .uppercase(Locale.ROOT)
+            .replace(Regex("[^0-9A-Z-]"), "-")
+            .replace(Regex("-{2,}"), "-")
+            .trim('-')
+            .ifBlank { "DOK" }
+
+        return formatOfficialNumber(
+            classificationCode = classification.code,
+            sequenceOrTag = "$seqFormatted-$cleanSubTag",
+            unitCode = UNIT_CODE_BPBD_MMK,
+            timestampMs = timestampMs
+        )
+    }
+
     fun buildSptLetterNumber(
         sptTag: String,
         sequenceTail: String = "",

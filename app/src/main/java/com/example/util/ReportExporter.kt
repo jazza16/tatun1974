@@ -947,7 +947,17 @@ object ReportExporter {
                 settings = settings
             )
 
-            // Document Title
+            // Document Title & Nomor Naskah Dinas Resmi (Permendagri 1/2023 & 83/2022)
+            val rekapDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                "REKAP_WARGA_${reports.size}"
+            )
+            val officialRekapNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                context = context,
+                classification = com.example.model.ArchiveClassification.OPERASI_DARURAT,
+                subTag = "REKAP-WARGA",
+                documentKey = rekapDocKey
+            )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = "REKAPITULASI RESMI LAPORAN BENCANA WARGA TERVALIDASI",
@@ -958,7 +968,18 @@ object ReportExporter {
                 initialFontSize = 12.0f,
                 minFontSize = 8.0f
             )
-            y += 14f
+            y += 11.5f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Nomor : $officialRekapNo",
+                x = centerX,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER },
+                initialFontSize = 8.6f,
+                minFontSize = 6.8f
+            )
+            y += 12f
             textPaint.textAlign = Paint.Align.LEFT
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
@@ -1234,10 +1255,6 @@ object ReportExporter {
                 y += 14f
             }
 
-            val rekapDocKey = com.example.model.TteDocumentCategory.buildStableKey(
-                com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
-                "REKAP_WARGA_${reports.size}"
-            )
             drawBlokTandaTanganPiramidaTerbalik(
                 canvas = currentCanvas,
                 pageWidth = pageWidth,
@@ -1447,10 +1464,26 @@ object ReportExporter {
         val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
         var y = drawKopSuratResmi(context, canvas, pageWidth, margin, documentSettings = settings)
 
-        // Judul Dokumen
+        // Judul Dokumen & Nomor Naskah Dinas Resmi
+        val weatherMapDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
+            "PETA_CUACA_${activeLayerName}_${items.size}"
+        )
+        val officialWeatherMapNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+            context = context,
+            classification = com.example.model.ArchiveClassification.PENCEGAHAN_KESIAPSIAGAAN,
+            subTag = "PETA-CUACA",
+            documentKey = weatherMapDocKey
+        )
         val docTitlePaint = Paint().apply {
             color = Color.rgb(194, 65, 12)
             textSize = 11f
+            isFakeBoldText = true
+            textAlign = Paint.Align.CENTER
+        }
+        val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 8.5f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
@@ -1464,7 +1497,18 @@ object ReportExporter {
             initialFontSize = 11f,
             minFontSize = 8.5f
         )
-        y += 14f
+        y += 11f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Nomor : $officialWeatherMapNo",
+            x = pageWidth / 2f,
+            y = y,
+            maxWidth = pageWidth - (margin * 2f),
+            basePaint = docNumberPaint,
+            initialFontSize = 8.5f,
+            minFontSize = 6.8f
+        )
+        y += 11.5f
 
         val sdf = SimpleDateFormat("EEEE, dd MMMM yyyy - HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
         val currentTimeStr = sdf.format(Date())
@@ -2184,11 +2228,26 @@ object ReportExporter {
         // 1. Kop Surat Resmi Terstandarisasi (Kiri: Kab. Mukomuko, Kanan: BPBD)
         var y = drawKopSuratResmi(context, canvas, pageWidth, margin, documentSettings = settings)
 
-        // 2. Judul Dokumen & Metadata
+        // 2. Judul Dokumen, Nomor Resmi & Metadata
         val usableWidth = pageWidth - (margin * 2f)
+        val analyticsDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+            "${selectedYear}_${scopeLabel}_${isHistoricalBaselineIncluded}"
+        )
+        val officialAnalyticsNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+            context = context,
+            classification = com.example.model.ArchiveClassification.LAPORAN_BULANAN,
+            subTag = "STAT-$selectedYear",
+            documentKey = analyticsDocKey
+        )
         val docTitlePaint = Paint(titlePaint).apply {
             color = Color.rgb(30, 58, 138)
             textSize = 10.5f
+        }
+        val docNumberPaint = Paint(titlePaint).apply {
+            color = Color.rgb(15, 23, 42)
+            textAlign = Paint.Align.CENTER
+            textSize = 8.4f
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
@@ -2200,7 +2259,18 @@ object ReportExporter {
             initialFontSize = 10.5f,
             minFontSize = 7.5f
         )
-        y += 12f
+        y += 11f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Nomor : $officialAnalyticsNo",
+            x = pageWidth / 2f,
+            y = y,
+            maxWidth = usableWidth,
+            basePaint = docNumberPaint,
+            initialFontSize = 8.4f,
+            minFontSize = 6.8f
+        )
+        y += 10.5f
 
         val sdf = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
         val printDateStr = sdf.format(Date())
@@ -3093,9 +3163,25 @@ object ReportExporter {
 
         var y = drawKopSuratResmi(context, canvas, pageWidth, margin, documentSettings = settings)
 
+        val bmkgDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+            com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
+            "BMKG_15_KECAMATAN"
+        )
+        val officialBmkgNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+            context = context,
+            classification = com.example.model.ArchiveClassification.PENCEGAHAN_KESIAPSIAGAAN,
+            subTag = "BMKG-CUACA",
+            documentKey = bmkgDocKey
+        )
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(30, 58, 138)
             textSize = 11f
+            isFakeBoldText = true
+            textAlign = Paint.Align.CENTER
+        }
+        val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 8.5f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
@@ -3109,7 +3195,18 @@ object ReportExporter {
             initialFontSize = 11f,
             minFontSize = 8.5f
         )
-        y += 13f
+        y += 11f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Nomor : $officialBmkgNo",
+            x = pageWidth / 2f,
+            y = y,
+            maxWidth = tableWidth,
+            basePaint = docNumberPaint,
+            initialFontSize = 8.5f,
+            minFontSize = 6.8f
+        )
+        y += 11f
 
         val sdf = SimpleDateFormat("EEEE, dd MMMM yyyy - HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
         val printDateStr = sdf.format(Date())

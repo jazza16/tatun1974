@@ -412,16 +412,26 @@ object TechnicalArchitecturePdfExporter {
                 style = Paint.Style.STROKE
                 strokeWidth = 0.8f
             })
+            val techDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                "DOK_TEKNIS_ALUR_SIPAGAR"
+            )
+            val officialTechDocNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                context = context,
+                classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
+                subTag = "DOK-TEKNIS",
+                documentKey = techDocKey
+            )
             val techMetaMaxW = (contentWidth - 20f).coerceAtLeast(160f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Waktu Cetak Dokumen : $printDate",
+                text = "Nomor Dokumen : $officialTechDocNo • Waktu Cetak : $printDate",
                 x = margin + 10f,
                 y = y + 13f,
                 maxWidth = techMetaMaxW,
                 basePaint = metaTextPaint,
                 initialFontSize = 8.0f,
-                minFontSize = 6.2f
+                minFontSize = 5.8f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
@@ -737,15 +747,18 @@ object TechnicalArchitecturePdfExporter {
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
 
                     val techScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val techDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                        "DOK_TEKNIS_ALUR_SIPAGAR"
+                    )
                     val techTteSpec = com.example.model.TteDocumentDraftSpec(
-                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                            com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                            "DOK_TEKNIS_ALUR_SIPAGAR"
-                        ),
+                        documentKey = techDocKey,
                         category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                        nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                            context = context,
                             classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
-                            docTag = "DOK-TEKNIS"
+                            subTag = "DOK-TEKNIS",
+                            documentKey = techDocKey
                         ),
                         docTitle = "Dokumen Teknis & Alur Ruang Kerja SIPAGAR KITA",
                         perihal = "Dokumen Teknis Alur Pelaporan Warga & Panduan Ruang Kerja / Tactical Command Center SIPAGAR KITA",
@@ -1262,16 +1275,26 @@ object TechnicalArchitecturePdfExporter {
                 style = Paint.Style.STROKE
                 strokeWidth = 0.8f
             })
+            val legalDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                "LIT_HUKUM_PB_SIPAGAR"
+            )
+            val officialLegalDocNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                context = context,
+                classification = com.example.model.ArchiveClassification.KEBIJAKAN_SOP,
+                subTag = "LIT-HUKUM",
+                documentKey = legalDocKey
+            )
             val legalMetaMaxW = (contentWidth - 20f).coerceAtLeast(160f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Waktu Cetak Literasi : $printDate",
+                text = "Nomor Dokumen : $officialLegalDocNo • Waktu Cetak : $printDate",
                 x = margin + 10f,
                 y = y + 12.5f,
                 maxWidth = legalMetaMaxW,
                 basePaint = metaTextPaint,
                 initialFontSize = 8.0f,
-                minFontSize = 6.2f
+                minFontSize = 5.8f
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
@@ -1661,15 +1684,25 @@ object TechnicalArchitecturePdfExporter {
             )
             y += 13f
 
+            val keynoteDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                "KEYNOTE_LAUNCHING_SIPAGAR"
+            )
+            val officialKeynoteNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                context = context,
+                classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
+                subTag = "KEYNOTE",
+                documentKey = keynoteDocKey
+            )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Kabupaten Mukomuko • $launchDate",
+                text = "Nomor : $officialKeynoteNo • Kabupaten Mukomuko • $launchDate",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = roleMetaPaint,
                 initialFontSize = 8.2f,
-                minFontSize = 6.5f
+                minFontSize = 6.2f
             )
             y += 12f
 
@@ -1906,15 +1939,18 @@ object TechnicalArchitecturePdfExporter {
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
 
                     val keynoteScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val keynoteDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                        com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                        "KEYNOTE_LAUNCHING_SIPAGAR"
+                    )
                     val keynoteTteSpec = com.example.model.TteDocumentDraftSpec(
-                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                            com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                            "KEYNOTE_LAUNCHING_SIPAGAR"
-                        ),
+                        documentKey = keynoteDocKey,
                         category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                        nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                            context = context,
                             classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
-                            docTag = "KEYNOTE-SIPAGAR"
+                            subTag = "KEYNOTE",
+                            documentKey = keynoteDocKey
                         ),
                         docTitle = "Naskah Keynote Launching SIPAGAR KITA",
                         perihal = "Naskah Paparan Utama Keynote Speaker pada Acara Rilis Perdana Aplikasi SIPAGAR KITA",

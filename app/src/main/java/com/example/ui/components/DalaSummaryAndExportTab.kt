@@ -444,9 +444,9 @@ fun DalaSummaryTab(
                             state.assessmentId.ifBlank { "${state.disasterTitle}_${state.district}" }
                         ),
                         category = com.example.model.TteDocumentCategory.LAPORAN_DALA,
-                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
-                            classification = com.example.model.ArchiveClassification.EVALUASI_DALA,
-                            docTag = state.assessmentId.ifBlank { "LAP-DALA" }
+                        nomorSurat = com.example.util.DalaPdfExportWrapper.resolveOfficialDalaNumber(
+                            context = dalaContext,
+                            assessment = state
                         ),
                         docTitle = "Laporan DaLA • ${state.disasterTitle} (${state.district})",
                         perihal = "Pengkajian Kerusakan & Kerugian Pasca Bencana ${state.disasterTitle} di Kec. ${state.district}",

@@ -308,15 +308,18 @@ fun InteractiveTemperatureMapCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            val weatherMapDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
+                "PETA_CUACA_${selectedMode.label}_${thermalDataList.size}"
+            )
             val weatherMapTteSpec = com.example.model.TteDocumentDraftSpec(
-                documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                    com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
-                    "PETA_CUACA_${selectedMode.label}_${thermalDataList.size}"
-                ),
+                documentKey = weatherMapDocKey,
                 category = com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN,
-                nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                    context = context,
                     classification = com.example.model.ArchiveClassification.PENCEGAHAN_KESIAPSIAGAAN,
-                    docTag = "PETA-CUACA"
+                    subTag = "PETA-CUACA",
+                    documentKey = weatherMapDocKey
                 ),
                 docTitle = "Buletin Peta Cuaca 15 Kecamatan (${selectedMode.label})",
                 perihal = "Buletin Peta Cuaca & Peringatan Dini 15 Kecamatan Kabupaten Mukomuko — Mode ${selectedMode.label}",

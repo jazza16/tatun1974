@@ -567,15 +567,18 @@ fun MonthlyDisasterAnalyticsSection(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val analyticsDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+                    "${selectedYear}_${scopeLabelText}_${includeHistoricalBaseline}"
+                )
                 val analyticsTteSpec = com.example.model.TteDocumentDraftSpec(
-                    documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                        com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
-                        "${selectedYear}_${scopeLabelText}_${includeHistoricalBaseline}"
-                    ),
+                    documentKey = analyticsDocKey,
                     category = com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
-                    nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                    nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                        context = context,
                         classification = com.example.model.ArchiveClassification.LAPORAN_BULANAN,
-                        docTag = "STAT-$selectedYear"
+                        subTag = "STAT-$selectedYear",
+                        documentKey = analyticsDocKey
                     ),
                     docTitle = "Laporan Tren Bencana Bulanan ($selectedYear • $scopeLabelText)",
                     perihal = "Ringkasan Statistik & Evaluasi Tren Bencana Tahun $selectedYear ($scopeLabelText)",
@@ -1278,15 +1281,18 @@ fun MonthlyDisasterAnalyticsSection(
                 } else {
                     "15 Kecamatan Kab. Mukomuko"
                 }
+                val bottomAnalyticsDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+                    "${selectedYear}_${bottomScopeLabelText}_${includeHistoricalBaseline}"
+                )
                 val bottomAnalyticsTteSpec = com.example.model.TteDocumentDraftSpec(
-                    documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                        com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
-                        "${selectedYear}_${bottomScopeLabelText}_${includeHistoricalBaseline}"
-                    ),
+                    documentKey = bottomAnalyticsDocKey,
                     category = com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
-                    nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                    nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                        context = context,
                         classification = com.example.model.ArchiveClassification.LAPORAN_BULANAN,
-                        docTag = "STAT-$selectedYear"
+                        subTag = "STAT-$selectedYear",
+                        documentKey = bottomAnalyticsDocKey
                     ),
                     docTitle = "Laporan Tren Bencana Bulanan ($selectedYear • $bottomScopeLabelText)",
                     perihal = "Ringkasan Statistik & Evaluasi Tren Bencana Tahun $selectedYear ($bottomScopeLabelText)",

@@ -290,15 +290,18 @@ fun BmkgStyleForecastTable(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val bmkgDocKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
+                "BMKG_15_KECAMATAN"
+            )
             val bmkgTteSpec = com.example.model.TteDocumentDraftSpec(
-                documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                    com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
-                    "BMKG_15_KECAMATAN"
-                ),
+                documentKey = bmkgDocKey,
                 category = com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
-                nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+                    context = context,
                     classification = com.example.model.ArchiveClassification.PENCEGAHAN_KESIAPSIAGAAN,
-                    docTag = "BMKG-CUACA"
+                    subTag = "BMKG-CUACA",
+                    documentKey = bmkgDocKey
                 ),
                 docTitle = "Tabel Prakiraan Cuaca BMKG 15 Kecamatan",
                 perihal = "Prakiraan Cuaca Harian 15 Kecamatan Kabupaten Mukomuko (Pagi, Siang, Malam, Dini Hari, Suhu & Angin)",

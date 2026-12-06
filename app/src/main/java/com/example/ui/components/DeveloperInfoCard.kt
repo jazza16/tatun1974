@@ -367,6 +367,7 @@ fun DeveloperInfoCard(
                         "M@mi",
                         "Afid_Reborn",
                         "Ran_NAM",
+                        "Jz_Apochu",
                         "Erhy",
                         "Ande_@inun",
                         "maz_Mei",
@@ -375,7 +376,9 @@ fun DeveloperInfoCard(
                         "Manda_apak",
                         "Rigan",
                         "David",
-                        "Noky D Luffy"
+                        "Noky D Luffy",
+                        "zrovi",
+                        "qynthan"
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         contributors.chunked(3).forEach { rowGroup ->

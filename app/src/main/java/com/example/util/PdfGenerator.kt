@@ -87,6 +87,24 @@ object PdfGenerator {
     }
 
     /**
+     * Menghasilkan nomor dokumen resmi Laporan Harian Pusdalops sesuai Permendagri No. 1/2023,
+     * Permendagri No. 83/2022 (`300.2.12.1`) & Peraturan BNPB No. 7/2020 (seragam dengan Dokumen J1–J4).
+     */
+    fun resolveOfficialDailyReportNumber(
+        context: Context,
+        laporan: LaporanHarianEntity,
+        explicitDistrict: String = ""
+    ): String {
+        val docKey = buildLaporanTteDocumentKey(laporan, explicitDistrict)
+        return com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
+            context = context,
+            classification = com.example.model.ArchiveClassification.LAPORAN_HARIAN,
+            subTag = "LAP-HARIAN",
+            documentKey = docKey
+        )
+    }
+
+    /**
      * Menyusun spesifikasi pengajuan TTE (`TteDocumentDraftSpec`) standar untuk Laporan Harian.
      * Draf PDF yang dikirim ke Firebase Storage selalu bersih tanpa QR (QR baru tertempel setelah
      * disetujui Pejabat via 2FA Biometrik/PIN).
@@ -199,7 +217,7 @@ object PdfGenerator {
         return com.example.model.TteDocumentDraftSpec(
             documentKey = docKey,
             category = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
-            nomorSurat = com.example.model.OfficialDocumentNumbering.buildDailyReportNumber(cleanDateCode),
+            nomorSurat = resolveOfficialDailyReportNumber(context, laporan, explicitDistrict),
             docTitle = "Laporan Harian • $disasterLabel (Kec. $districtLabel)",
             perihal = "Laporan Harian Pusdalops-PB Kejadian $disasterLabel di $locationLabel ($incidentDateLabel)",
             pengirimTujuan = "Kepala Pelaksana BPBD & Pimpinan Daerah Kab. Mukomuko",
@@ -1248,13 +1266,26 @@ object PdfGenerator {
             documentSettings = settings
         )
 
-        // 2. Judul Laporan & Paragraf Pengantar
+        // 2. Judul Laporan, Nomor Resmi (Permendagri 1/2023 & 83/2022) & Paragraf Pengantar
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(15, 23, 42)
             textSize = 11.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
+        val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 41, 59)
+            textSize = 8.6f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val officialReportNumber = approvedTteRecords
+            .firstOrNull { it.nomorSurat.isNotBlank() }
+            ?.nomorSurat
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: resolveOfficialDailyReportNumber(context, laporan)
+
         y += 4f
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
@@ -1266,7 +1297,18 @@ object PdfGenerator {
             initialFontSize = 11.5f,
             minFontSize = 8.5f
         )
-        y += 10f
+        y += 10.5f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = "Nomor : $officialReportNumber",
+            x = PAGE_WIDTH / 2f,
+            y = y,
+            maxWidth = contentWidth,
+            basePaint = docNumberPaint,
+            initialFontSize = 8.6f,
+            minFontSize = 6.8f
+        )
+        y += 8.5f
 
         val introText =
             "Dilaporkan kejadian alam dan bencana di Kabupaten Mukomuko pukul 08.00 WIB sampai dengan pukul 08.00 WIB, yang diperoleh Pusdalops-PB BPBD Kabupaten Mukomuko sebagai berikut :"
