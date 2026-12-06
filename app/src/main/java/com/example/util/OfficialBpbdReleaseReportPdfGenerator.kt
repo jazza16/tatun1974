@@ -1254,190 +1254,341 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         payload.section4Penutup
                     )
 
-                    // 5. Blok Tanda Tangan Berjenjang & Tembusan
-                    val sigBlockHeight = 128f
+                    // 5. Blok Tanda Tangan Berjenjang & Kolom TTE (Proporsional mengacu pada Laporan Harian Pusdalops)
+                    // Jarak ruang tanda tangan / QR TTE = 85 pt dari baris kedua jabatan ke nama pejabat (sama dengan Laporan Harian Pusdalops)
+                    val sigBlockHeight = 152f
                     ensureVerticalSpace(sigBlockHeight)
-                    y += 6f
+                    y += 8f
 
-                    val sigBoldCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
-                        Paint(boldPaint).apply {
+                    val colThirdW = contentWidth / 3f
+                    val sideBoxMaxW = (colThirdW + 24f).coerceIn(180f, 214f)
+                    val singleBoxMaxW = 216f.coerceAtMost(contentWidth * 0.58f)
+                    val leftColCenterX = MARGIN + (colThirdW * 0.55f)
+                    val rightColCenterX = A4_WIDTH - MARGIN - (colThirdW * 0.55f)
+
+                    val roleFontSize = 9.0f
+                    val nameFontSize = 9.4f
+                    val nipFontSize = 8.8f
+
+                    val sigRoleNormalCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(15, 23, 42)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                            textSize = roleFontSize
                             textAlign = Paint.Align.CENTER
-                            textSize = 9.0f
                         }
                     )
-                    val sigNormalCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
-                        Paint(bodyPaint).apply {
+                    val sigRoleBoldCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(15, 23, 42)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textSize = roleFontSize
                             textAlign = Paint.Align.CENTER
-                            textSize = 8.6f
                         }
                     )
-                    val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.BLACK
-                        strokeWidth = 0.85f
+                    val sigNameBoldUnderlined = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(15, 23, 42)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textSize = nameFontSize
+                            isUnderlineText = true
+                            textAlign = Paint.Align.CENTER
+                        }
+                    )
+                    val sigNipCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(30, 41, 59)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                            textSize = nipFontSize
+                            textAlign = Paint.Align.CENTER
+                        }
+                    )
+                    val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(6, 95, 70)
+                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                            textAlign = Paint.Align.CENTER
+                            textSize = 6.8f
+                        }
+                    )
+
+                    fun splitRoleTwoLines(rawRole: String): Pair<String, String> {
+                        val upper = rawRole.trim().uppercase(Locale.getDefault())
+                        val bpbdIdx = upper.indexOf("BPBD")
+                        return if (bpbdIdx > 0) {
+                            val line1 = upper.substring(0, bpbdIdx).trim().ifBlank { upper }
+                            val line2 = upper.substring(bpbdIdx).trim().ifBlank { "BPBD KABUPATEN MUKOMUKO" }
+                            line1 to line2
+                        } else {
+                            upper.ifBlank { "PEJABAT BERWENANG" } to "BPBD KABUPATEN MUKOMUKO"
+                        }
+                    }
+
+                    val approvedTteForDoc = runCatching {
+                        if (context != null && payload.nomorSurat.isNotBlank()) {
+                            com.example.data.repository.TteApprovalRepository.getInstance(context)
+                                .allRequests.value
+                                .filter { rec ->
+                                    rec.isApproved &&
+                                        rec.docId.isNotBlank() &&
+                                        rec.nomorSurat.equals(payload.nomorSurat.trim(), ignoreCase = true)
+                                }
+                        } else {
+                            emptyList()
+                        }
+                    }.getOrDefault(emptyList())
+
+                    fun findApprovedTteForColumn(expectedNip: String, isPrimarySignatory: Boolean): com.example.model.SignatureRequestRecord? {
+                        val cleanNip = com.example.model.SignatureRequestRecord.normalizeNip(expectedNip)
+                        if (cleanNip.isNotBlank()) {
+                            val byNip = approvedTteForDoc.firstOrNull {
+                                com.example.model.SignatureRequestRecord.normalizeNip(it.targetSignatory) == cleanNip
+                            }
+                            if (byNip != null) return byNip
+                        }
+                        return if (isPrimarySignatory && approvedTteForDoc.size == 1) approvedTteForDoc.first() else null
+                    }
+
+                    fun drawQrInSignatureColumn(
+                        centerX: Float,
+                        roleLine2Y: Float,
+                        maxColW: Float,
+                        tteRec: com.example.model.SignatureRequestRecord?
+                    ) {
+                        if (tteRec == null || !tteRec.isApproved || tteRec.docId.isBlank()) return
+                        val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
+                        val qrSizePt = 56f
+                        val qrLeft = centerX - (qrSizePt / 2f)
+                        val qrTop = roleLine2Y + 6f
+                        QrCodeGenerator.drawQrVectorOnCanvas(
+                            canvas = canvas,
+                            content = verifyUrl,
+                            left = qrLeft,
+                            top = qrTop,
+                            sizePt = qrSizePt
+                        )
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = "Scan untuk verifikasi keaslian dokumen",
+                            x = centerX,
+                            y = qrTop + qrSizePt + 9.0f,
+                            maxWidth = maxColW + 6f,
+                            basePaint = qrCaptionPaint,
+                            initialFontSize = 6.8f,
+                            minFontSize = 5.4f
+                        )
                     }
 
                     if (payload.hierarchyTier.usesDualHierarchicalSignature) {
-                        // Blok Tanda Tangan Berjenjang 2 Kolom:
-                        // KIRI: Mengetahui / Atasan Langsung | KANAN: Petugas / Pejabat Pelapor
-                        val colW = contentWidth * 0.46f
-                        val leftCenterX = MARGIN + (colW / 2f)
-                        val rightCenterX = A4_WIDTH - MARGIN - (colW / 2f)
-                        val maxColTextW = (colW - 8f).coerceAtLeast(140f)
+                        // Blok Tanda Tangan Berjenjang 2 Kolom (Kode J1 & J2) — proporsi & jarak mengacu Laporan Harian Pusdalops:
+                        // KIRI: Mengetahui / Atasan Penerima Laporan | KANAN: Pejabat / Petugas Pelapor
+                        val (leftRole1, leftRole2) = splitRoleTwoLines(payload.penandatanganJabatan)
+                        val (rightRole1, rightRole2) = splitRoleTwoLines(payload.pelaporJabatan)
 
                         val topSigY = y
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = "Mengetahui / Menerima Laporan,",
-                            x = leftCenterX,
+                            x = leftColCenterX,
                             y = topSigY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigNormalCentered,
-                            initialFontSize = 8.4f,
-                            minFontSize = 6.5f
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigRoleNormalCentered,
+                            initialFontSize = 8.6f,
+                            minFontSize = 6.8f
                         )
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}",
-                            x = rightCenterX,
+                            x = rightColCenterX,
                             y = topSigY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigNormalCentered,
-                            initialFontSize = 8.4f,
-                            minFontSize = 6.5f
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigRoleNormalCentered,
+                            initialFontSize = 8.6f,
+                            minFontSize = 6.8f
                         )
 
-                        val titleY = topSigY + 12f
+                        val role1Y = topSigY + 12.5f
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
-                            text = payload.penandatanganJabatan.uppercase(Locale.getDefault()),
-                            x = leftCenterX,
-                            y = titleY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigBoldCentered,
-                            initialFontSize = 8.6f,
-                            minFontSize = 6.4f
+                            text = leftRole1,
+                            x = leftColCenterX,
+                            y = role1Y,
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigRoleBoldCentered,
+                            initialFontSize = roleFontSize,
+                            minFontSize = 6.8f
                         )
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
-                            text = payload.pelaporJabatan.uppercase(Locale.getDefault()),
-                            x = rightCenterX,
-                            y = titleY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigBoldCentered,
-                            initialFontSize = 8.6f,
-                            minFontSize = 6.4f
+                            text = rightRole1,
+                            x = rightColCenterX,
+                            y = role1Y,
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigRoleBoldCentered,
+                            initialFontSize = roleFontSize,
+                            minFontSize = 6.8f
                         )
 
-                        // Ruang tanda tangan / QR TTE
-                        val nameY = titleY + 62f
+                        val role2Y = role1Y + 12.5f
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = leftRole2,
+                            x = leftColCenterX,
+                            y = role2Y,
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigRoleNormalCentered,
+                            initialFontSize = roleFontSize,
+                            minFontSize = 6.8f
+                        )
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = rightRole2,
+                            x = rightColCenterX,
+                            y = role2Y,
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigRoleNormalCentered,
+                            initialFontSize = roleFontSize,
+                            minFontSize = 6.8f
+                        )
+
+                        drawQrInSignatureColumn(
+                            centerX = leftColCenterX,
+                            roleLine2Y = role2Y,
+                            maxColW = sideBoxMaxW,
+                            tteRec = findApprovedTteForColumn(payload.penandatanganNip, isPrimarySignatory = true)
+                        )
+                        drawQrInSignatureColumn(
+                            centerX = rightColCenterX,
+                            roleLine2Y = role2Y,
+                            maxColW = sideBoxMaxW,
+                            tteRec = findApprovedTteForColumn(payload.pelaporNip, isPrimarySignatory = false)
+                        )
+
+                        // Ruang TTE proporsional 85 pt mengacu Laporan Harian Pusdalops (cukup untuk QR 56 pt + caption verifikasi)
+                        val nameY = role2Y + 85f
                         val leftNameUpper = payload.penandatanganNama.uppercase(Locale.getDefault())
                         val rightNameUpper = payload.pelaporNama.uppercase(Locale.getDefault())
 
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = leftNameUpper,
-                            x = leftCenterX,
+                            x = leftColCenterX,
                             y = nameY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigBoldCentered,
-                            initialFontSize = 9.0f,
-                            minFontSize = 6.5f
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigNameBoldUnderlined,
+                            initialFontSize = nameFontSize,
+                            minFontSize = 6.8f
                         )
-                        canvas.drawLine(leftCenterX - 65f, nameY + 2.5f, leftCenterX + 65f, nameY + 2.5f, linePaint)
-
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = rightNameUpper,
-                            x = rightCenterX,
+                            x = rightColCenterX,
                             y = nameY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigBoldCentered,
-                            initialFontSize = 9.0f,
-                            minFontSize = 6.5f
+                            maxWidth = sideBoxMaxW,
+                            basePaint = sigNameBoldUnderlined,
+                            initialFontSize = nameFontSize,
+                            minFontSize = 6.8f
                         )
-                        canvas.drawLine(rightCenterX - 65f, nameY + 2.5f, rightCenterX + 65f, nameY + 2.5f, linePaint)
 
-                        val nipY = nameY + 11f
+                        val nipY = nameY + 12.5f
                         if (payload.penandatanganNip.isNotBlank()) {
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                                 canvas = canvas,
                                 text = "NIP. ${payload.penandatanganNip}",
-                                x = leftCenterX,
+                                x = leftColCenterX,
                                 y = nipY,
-                                maxWidth = maxColTextW,
-                                basePaint = sigNormalCentered,
-                                initialFontSize = 8.2f,
-                                minFontSize = 6.2f
+                                maxWidth = sideBoxMaxW,
+                                basePaint = sigNipCentered,
+                                initialFontSize = nipFontSize,
+                                minFontSize = 6.5f
                             )
                         }
                         if (payload.pelaporNip.isNotBlank()) {
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                                 canvas = canvas,
                                 text = "NIP. ${payload.pelaporNip}",
-                                x = rightCenterX,
+                                x = rightColCenterX,
                                 y = nipY,
-                                maxWidth = maxColTextW,
-                                basePaint = sigNormalCentered,
-                                initialFontSize = 8.2f,
-                                minFontSize = 6.2f
+                                maxWidth = sideBoxMaxW,
+                                basePaint = sigNipCentered,
+                                initialFontSize = nipFontSize,
+                                minFontSize = 6.5f
                             )
                         }
                         y = nipY + 14f
                     } else {
-                        // Blok Tanda Tangan Pimpinan (Kalaksa BPBD) di Kanan Bawah
-                        val colW = contentWidth * 0.48f
-                        val rightCenterX = A4_WIDTH - MARGIN - (colW / 2f)
-                        val maxColTextW = (colW - 8f).coerceAtLeast(145f)
+                        // Blok Tanda Tangan Pimpinan (Kode J3 & J4 — Kalaksa BPBD) di Kanan Bawah
+                        // Mengacu ukuran jarak kolom TTE Laporan Harian Pusdalops (85 pt dari jabatan ke nama pejabat)
+                        val (sigRole1, sigRole2) = splitRoleTwoLines(payload.penandatanganJabatan)
 
                         val topSigY = y
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}",
-                            x = rightCenterX,
+                            x = rightColCenterX,
                             y = topSigY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigNormalCentered,
-                            initialFontSize = 8.6f,
-                            minFontSize = 6.5f
+                            maxWidth = singleBoxMaxW,
+                            basePaint = sigRoleNormalCentered,
+                            initialFontSize = 8.8f,
+                            minFontSize = 6.8f
                         )
-                        val titleY = topSigY + 12f
+                        val role1Y = topSigY + 12.5f
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
-                            text = payload.penandatanganJabatan.uppercase(Locale.getDefault()),
-                            x = rightCenterX,
-                            y = titleY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigBoldCentered,
-                            initialFontSize = 8.8f,
-                            minFontSize = 6.5f
+                            text = sigRole1,
+                            x = rightColCenterX,
+                            y = role1Y,
+                            maxWidth = singleBoxMaxW,
+                            basePaint = sigRoleBoldCentered,
+                            initialFontSize = roleFontSize,
+                            minFontSize = 6.8f
                         )
-                        val nameY = titleY + 64f
+                        val role2Y = role1Y + 12.5f
+                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                            canvas = canvas,
+                            text = sigRole2,
+                            x = rightColCenterX,
+                            y = role2Y,
+                            maxWidth = singleBoxMaxW,
+                            basePaint = sigRoleNormalCentered,
+                            initialFontSize = roleFontSize,
+                            minFontSize = 6.8f
+                        )
+
+                        drawQrInSignatureColumn(
+                            centerX = rightColCenterX,
+                            roleLine2Y = role2Y,
+                            maxColW = singleBoxMaxW,
+                            tteRec = findApprovedTteForColumn(payload.penandatanganNip, isPrimarySignatory = true)
+                        )
+
+                        // Ruang TTE proporsional 85 pt mengacu Laporan Harian Pusdalops
+                        val nameY = role2Y + 85f
                         val rightNameUpper = payload.penandatanganNama.uppercase(Locale.getDefault())
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
                             text = rightNameUpper,
-                            x = rightCenterX,
+                            x = rightColCenterX,
                             y = nameY,
-                            maxWidth = maxColTextW,
-                            basePaint = sigBoldCentered,
-                            initialFontSize = 9.2f,
+                            maxWidth = singleBoxMaxW,
+                            basePaint = sigNameBoldUnderlined,
+                            initialFontSize = nameFontSize,
                             minFontSize = 6.8f
                         )
-                        canvas.drawLine(rightCenterX - 70f, nameY + 2.5f, rightCenterX + 70f, nameY + 2.5f, linePaint)
-                        val nipY = nameY + 11f
+                        val nipY = nameY + 12.5f
                         if (payload.penandatanganNip.isNotBlank()) {
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                                 canvas = canvas,
                                 text = "NIP. ${payload.penandatanganNip}",
-                                x = rightCenterX,
+                                x = rightColCenterX,
                                 y = nipY,
-                                maxWidth = maxColTextW,
-                                basePaint = sigNormalCentered,
-                                initialFontSize = 8.4f,
-                                minFontSize = 6.4f
+                                maxWidth = singleBoxMaxW,
+                                basePaint = sigNipCentered,
+                                initialFontSize = nipFontSize,
+                                minFontSize = 6.5f
                             )
                         }
-                        y = nipY + 12f
+                        y = nipY + 14f
                     }
 
                     // 6. Tembusan Berjenjang

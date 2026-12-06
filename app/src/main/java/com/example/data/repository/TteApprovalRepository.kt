@@ -728,6 +728,28 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 else -> "RIGHT"
             }
 
+            request.nomorSurat.contains("-J1/", ignoreCase = true) ||
+                request.perihal.contains("Jenjang I ", ignoreCase = true) ||
+                request.perihal.contains("Jenjang I•", ignoreCase = true) ||
+                request.perihal.contains("Jenjang I •", ignoreCase = true) -> when {
+                signerMeta.contains("operator") || signerMeta.contains("yudha") -> "RIGHT"
+                else -> "LEFT"
+            }
+
+            request.nomorSurat.contains("-J2/", ignoreCase = true) ||
+                request.perihal.contains("Jenjang II", ignoreCase = true) -> when {
+                signerMeta.contains("kepala pelaksana") ||
+                    signerMeta.contains("kalak") ||
+                    signerMeta.contains("ruri") ||
+                    signerMeta.contains("pengawas") -> "LEFT"
+                else -> "RIGHT"
+            }
+
+            request.nomorSurat.contains("-J3/", ignoreCase = true) ||
+                request.nomorSurat.contains("-J4/", ignoreCase = true) ||
+                request.perihal.contains("Jenjang III", ignoreCase = true) ||
+                request.perihal.contains("Jenjang IV", ignoreCase = true) -> "RIGHT"
+
             else -> ""
         }
         val stampedFileRes = SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave(

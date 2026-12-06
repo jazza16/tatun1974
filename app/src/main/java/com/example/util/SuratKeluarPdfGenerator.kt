@@ -691,9 +691,9 @@ object SuratKeluarPdfGenerator {
     ) {
         val padVertical = 3f
         val availH = (slot.heightPt - padVertical * 2f).coerceAtLeast(38f)
-        val showCaption = availH >= 62f
-        val captionReserve = if (showCaption) 12f else 0f
-        val qrSize = (availH - captionReserve).coerceIn(42f, 66f)
+        val showCaption = availH >= 60f
+        val captionReserve = if (showCaption) 11f else 0f
+        val qrSize = (availH - captionReserve).coerceIn(44f, 56f)
         val totalBlockH = qrSize + captionReserve
         val qrTop = slot.topPt + ((slot.heightPt - totalBlockH) / 2f).coerceAtLeast(padVertical)
         val qrLeft = slot.centerX - (qrSize / 2f)
@@ -712,18 +712,18 @@ object SuratKeluarPdfGenerator {
                     color = Color.rgb(6, 95, 70)
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
-                    textSize = 6.6f
+                    textSize = 6.8f
                 }
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = "Scan untuk verifikasi keaslian dokumen",
                 x = slot.centerX,
-                y = qrTop + qrSize + 9.5f,
-                maxWidth = 175f,
+                y = qrTop + qrSize + 9.0f,
+                maxWidth = 190f,
                 basePaint = captionPaint,
-                initialFontSize = 6.6f,
-                minFontSize = 5.0f
+                initialFontSize = 6.8f,
+                minFontSize = 5.4f
             )
         }
     }

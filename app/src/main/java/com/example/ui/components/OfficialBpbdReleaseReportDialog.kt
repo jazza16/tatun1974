@@ -187,7 +187,7 @@ fun OfficialBpbdReleaseAccessCard(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Penyusunan, penomoran naskah dinas, dan pencetakan Surat Pemberitahuan/Rilis Resmi dengan Kop BPBD maupun Laporan Situasi Berjenjang kepada Pimpinan (Manajer Pusdalops -> Kalaksa BPBD -> Bupati/Sekda) hanya dapat diakses oleh Petugas Resmi yang telah terverifikasi.",
+                            text = "Form Pencetakan Surat Pemberitahuan/Rilis Resmi Laporan Situasi Berjenjang kepada Pimpinan, hanya dapat diakses oleh Petugas Resmi yang telah terverifikasi",
                             fontSize = 11.sp,
                             color = Color(0xFF78350F),
                             lineHeight = 15.sp

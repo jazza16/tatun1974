@@ -1410,7 +1410,14 @@ internal fun SubmitTteRequestDialog(
     var searchQuery by remember { mutableStateOf("") }
     var isDropdownExpanded by remember { mutableStateOf(false) }
     var selectedSignatory by remember(mail.id, authorizedSignatories) {
-        mutableStateOf(authorizedSignatories.firstOrNull())
+        val preselected = authorizedSignatories.find { officer ->
+            (mail.tteTargetSignatory.isNotBlank() &&
+                com.example.model.SignatureRequestRecord.normalizeNip(officer.nip) ==
+                com.example.model.SignatureRequestRecord.normalizeNip(mail.tteTargetSignatory)) ||
+                (mail.tteTargetSignatoryName.isNotBlank() &&
+                    officer.fullName.equals(mail.tteTargetSignatoryName.trim(), ignoreCase = true))
+        }
+        mutableStateOf(preselected ?: authorizedSignatories.firstOrNull())
     }
 
     val filteredSignatories = remember(authorizedSignatories, searchQuery) {

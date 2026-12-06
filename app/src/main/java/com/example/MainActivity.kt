@@ -1128,15 +1128,7 @@ fun WeatherAppScreen(
                                     contentPadding = PaddingValues(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    // Tabel Prakiraan Cuaca 15 Kecamatan Bergaya BMKG + Unduh PDF (Tampil Paling Atas)
-                                    item {
-                                        com.example.ui.components.BmkgStyleForecastTable(
-                                            allDistrictsSummary = uiState.allDistrictsSummary,
-                                            currentDistrict = currentDistrict,
-                                            isDark = isActuallyDark
-                                        )
-                                    }
-
+                                    // Card Keselarasan KRB 2026–2030, RPB 2025–2029 & RTRW 2025–2045 (Tampil Paling Atas Seragam dengan Tab Lainnya)
                                     item {
                                         com.example.ui.components.KrbRtrwModuleContextBanner(
                                             currentDistrict = currentDistrict,
@@ -1147,6 +1139,15 @@ fun WeatherAppScreen(
                                             rtrwRegulationNote = "Pasal 92 ayat (1)–(2) & Pasal 93 ayat (3) Perda RTRW No. 12/2025: Pengendalian sempadan sungai, drainase primer-sekunder, dan perlindungan kawasan resapan air DAS.",
                                             isDark = isActuallyDark,
                                             onOpenKrbRtrwTab = { viewModel.selectTab(2) }
+                                        )
+                                    }
+
+                                    // Tabel Prakiraan Cuaca 15 Kecamatan Bergaya BMKG + Unduh PDF
+                                    item {
+                                        com.example.ui.components.BmkgStyleForecastTable(
+                                            allDistrictsSummary = uiState.allDistrictsSummary,
+                                            currentDistrict = currentDistrict,
+                                            isDark = isActuallyDark
                                         )
                                     }
 
