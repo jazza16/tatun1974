@@ -51,8 +51,7 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
             (icInstructionId.isNotBlank() && instructionText.isNotBlank())
 
         if (isIcCommandPush) {
-            val isOfficerDevice = OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(applicationContext) ||
-                data["forcePublic"].equals("true", ignoreCase = true)
+            val isOfficerDevice = OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(applicationContext)
             if (isOfficerDevice) {
                 val baseRecord = try {
                     com.example.data.repository.IncidentCommandRepository.getInstance(applicationContext)
@@ -173,23 +172,23 @@ object OfficerPushNotificationHelper {
     fun getAppContext(): Context? = cachedAppContext
 
     /**
-     * Memeriksa apakah perangkat saat ini merupakan HP Petugas ASN / Pusdalops BPBD
-     * (baik yang sedang membuka konsol Sesi Resmi aktif maupun perangkat resmi petugas
-     * yang identitas NIP/kredensialnya sudah terdaftar di perangkat melalui PIN / Biometrik).
+     * Memeriksa apakah perangkat saat ini memiliki SESI LOGIN PETUGAS RESMI YANG AKTIF.
+     *
+     * Pemisahan ketat Mode Warga vs Mode Petugas:
+     * Identitas NIP tersimpan di perangkat (untuk kemudahan login biometrik berikutnya)
+     * TIDAK boleh membuat perangkat yang sedang berada di Mode Warga / sudah logout
+     * diperlakukan sebagai HP Petugas atau menerima alarm/notifikasi laporan masuk.
      */
     fun isDeviceLoggedInAsOfficer(context: Context): Boolean {
         overrideOfficerSessionForTesting?.let { return it }
         val appCtx = context.applicationContext
         cachedAppContext = appCtx
-        val isRegisteredOrActiveOfficerDevice = try {
-            val officerAuth = OfficerAuthManager(appCtx)
-            officerAuth.isOfficerLoggedIn() ||
-                officerAuth.hasSavedOfficerIdentity() ||
-                officerAuth.getOfficerBadgeId().isNotBlank()
+        val isOfficerSessionActive = try {
+            OfficerAuthManager(appCtx).isOfficerLoggedIn()
         } catch (_: Exception) {
             false
         }
-        if (isRegisteredOrActiveOfficerDevice) return true
+        if (isOfficerSessionActive) return true
 
         val pusdalopsSessionActive = try {
             AuthManager.getInstance(appCtx).isSessionActive()
@@ -218,33 +217,28 @@ object OfficerPushNotificationHelper {
     }
 
     /**
-     * Menyinkronkan langganan topik FCM tanpa mewajibkan login:
-     * - Seluruh perangkat otomatis berlangganan topik publik (`bpbd_public_alerts` & `bpbd_citizen_incidents`).
-     * - Perangkat yang memilih Porsi Mode Petugas/Gabungan atau terdaftar identitas petugas juga
-     *   otomatis berlangganan topik operasional (`bpbd_officer_alerts`) tanpa harus login aktif.
+     * Menyinkronkan langganan topik FCM berdasarkan pemisahan tegas alur Mode Warga vs Mode Petugas:
+     * - Mode Warga: HANYA berlangganan topik peringatan dini bencana resmi publik (`bpbd_public_alerts`),
+     *   dan berhenti berlangganan topik laporan masuk (`bpbd_officer_alerts` & `bpbd_citizen_incidents`)
+     *   agar ponsel warga tidak terganggu notifikasi panjang laporan masuk / alarm petugas.
+     * - Mode Petugas Resmi (Sesi Aktif): Berlangganan topik publik (`bpbd_public_alerts`) sekaligus
+     *   topik operasional petugas (`bpbd_officer_alerts`).
      */
     fun syncOfficerTopicSubscription(context: Context, forceOfficerActive: Boolean? = null) {
         registerAppContext(context)
         val appCtx = context.applicationContext
-        val effectivePortion = try {
-            com.example.util.DisasterTriageNotificationManager.resolveEffectiveRolePortion(appCtx)
-        } catch (_: Throwable) {
-            com.example.util.NotificationRolePortion.CITIZEN_PUBLIC
-        }
-        val shouldSubscribeOfficerTopic = forceOfficerActive
-            ?: (isDeviceLoggedInAsOfficer(appCtx) ||
-                effectivePortion == com.example.util.NotificationRolePortion.OFFICER_OPERATIONAL ||
-                effectivePortion == com.example.util.NotificationRolePortion.DUAL_COMBINED)
+        val shouldSubscribeOfficerTopic = forceOfficerActive ?: isDeviceLoggedInAsOfficer(appCtx)
         try {
             val messaging = FirebaseMessaging.getInstance()
-            // Topik publik warga selalu aktif tanpa login
+            // Topik peringatan dini resmi publik selalu aktif untuk warga maupun petugas
             messaging.subscribeToTopic(PUBLIC_ALERT_TOPIC)
-            messaging.subscribeToTopic(CITIZEN_INCIDENT_TOPIC)
+            // Nonaktifkan topik broadcast laporan masuk untuk warga agar HP warga tidak terus berbunyi
+            messaging.unsubscribeFromTopic(CITIZEN_INCIDENT_TOPIC)
 
             if (shouldSubscribeOfficerTopic) {
                 messaging.subscribeToTopic(OFFICER_ALERT_TOPIC)
                     .addOnSuccessListener {
-                        Log.i(TAG, "Perangkat terdaftar pada topik FCM [$OFFICER_ALERT_TOPIC, $PUBLIC_ALERT_TOPIC].")
+                        Log.i(TAG, "Perangkat Petugas aktif pada topik FCM [$OFFICER_ALERT_TOPIC, $PUBLIC_ALERT_TOPIC].")
                     }
                     .addOnFailureListener { e ->
                         Log.w(TAG, "Gagal subscribe topik FCM [$OFFICER_ALERT_TOPIC]: ${e.message}")
@@ -252,7 +246,7 @@ object OfficerPushNotificationHelper {
             } else {
                 messaging.unsubscribeFromTopic(OFFICER_ALERT_TOPIC)
                     .addOnSuccessListener {
-                        Log.i(TAG, "Perangkat aktif pada topik FCM Publik Warga [$PUBLIC_ALERT_TOPIC, $CITIZEN_INCIDENT_TOPIC].")
+                        Log.i(TAG, "Perangkat Mode Warga aktif khusus topik peringatan dini publik [$PUBLIC_ALERT_TOPIC].")
                     }
                     .addOnFailureListener { e ->
                         Log.w(TAG, "Gagal unsubscribe topik FCM [$OFFICER_ALERT_TOPIC]: ${e.message}")
@@ -260,6 +254,37 @@ object OfficerPushNotificationHelper {
             }
         } catch (e: Exception) {
             Log.w(TAG, "FirebaseMessaging belum tersedia di environment ini: ${e.message}")
+        }
+    }
+
+    /**
+     * Menghentikan sirene/alarm petugas yang mungkin sedang berbunyi serta membersihkan seluruh
+     * notifikasi laporan warga masuk & triase eskalasi laporan saat pengguna keluar sesi petugas
+     * atau beralih ke Mode Warga.
+     */
+    fun cancelOfficerReportNotifications(context: Context) {
+        val appCtx = context.applicationContext
+        try {
+            com.example.ui.components.OfficerAlarmPlayer.stopActiveRingtone()
+        } catch (_: Throwable) {
+        }
+        try {
+            val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            nm.cancel(
+                com.example.util.DisasterTriageNotificationManager.notificationIdForSource(
+                    com.example.util.TriageFeatureSource.LAPORAN_DARURAT_WARGA
+                )
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.activeNotifications.forEach { sbn ->
+                    val chId = sbn.notification?.channelId
+                    if (chId == OFFICER_ALERT_CHANNEL_ID || chId == CITIZEN_ALERT_CHANNEL_ID) {
+                        nm.cancel(sbn.tag, sbn.id)
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "Gagal membersihkan notifikasi laporan masuk saat beralih ke Mode Warga: ${e.message}")
         }
     }
 
@@ -308,16 +333,12 @@ object OfficerPushNotificationHelper {
     }
 
     /**
-     * Dispatcher cerdas untuk laporan warga baru yang masuk (baik dari real-time Firestore,
-     * WorkManager latar belakang saat aplikasi ditutup, maupun FCM) TANPA HARUS LOGIN.
-     *
-     * Membedakan porsi kegunaan secara tegas:
-     * - **Porsi Mode Warga (`CITIZEN_PUBLIC`)**: Fokus informasi kewaspadaan masyarakat sekitar lokasi
-     *   kejadian, imbauan menjauhi titik rawan, panduan evakuasi mandiri, dan perlindungan privasi pelapor.
-     * - **Porsi Mode Petugas / TRC (`OFFICER_OPERATIONAL`)**: Fokus komando operasional Pusdalops & TRC,
-     *   ID tiket laporan, koordinat GPS presisi, rincian korban (Meninggal/Luka/Hilang), kontak pelapor,
-     *   dan tombol tindak lanjut verifikasi lapangan tanpa harus membuka sesi login terlebih dahulu.
-     * - **Porsi Gabungan (`DUAL_COMBINED`)**: Menampilkan kedua porsi sekaligus.
+     * Dispatcher notifikasi laporan warga masuk dengan pemisahan alur ketat:
+     * - **Mode Warga (Tanpa Login / Tamu)**: Notifikasi panjang laporan warga masuk dan alarm
+     *   DINONAKTIFKAN sepenuhnya agar ponsel masyarakat tidak terus-menerus berbunyi. Warga hanya
+     *   menerima peringatan dini bencana resmi (BMKG, WRS Gempa/Tsunami, Maritim/Rob, Karhutla).
+     * - **Mode Petugas Resmi (Sesi Aktif)**: Mengirim notifikasi operasional real-time
+     *   `[PORSI PETUGAS/TRC]` beserta bunyi peringatan singkat berbatas waktu untuk respon cepat TRC.
      */
     fun dispatchRoleAwareNewReportNotification(
         context: Context,
@@ -326,6 +347,14 @@ object OfficerPushNotificationHelper {
     ): Boolean {
         val appCtx = context.applicationContext
         cachedAppContext = appCtx
+
+        // Pemisahan alur ketat: Mode Warga TIDAK menerima notifikasi panjang & alarm laporan masuk.
+        if (!isDeviceLoggedInAsOfficer(appCtx)) {
+            if (!bypassDuplicateCheckForTest && !isInvalidOrSeedReport(report)) {
+                markReportNotified(appCtx, report.id)
+            }
+            return false
+        }
 
         // Bila dalam mode unit test spesifik officer session override, delegasikan ke notifyOfficerForNewReport
         if (overrideOfficerSessionForTesting != null) {
@@ -337,29 +366,12 @@ object OfficerPushNotificationHelper {
             return false
         }
 
-        val effectivePortion = com.example.util.DisasterTriageNotificationManager.resolveEffectiveRolePortion(appCtx, settings)
-        return when (effectivePortion) {
-            com.example.util.NotificationRolePortion.OFFICER_OPERATIONAL ->
-                notifyOfficerStandbyForNewReport(
-                    context = appCtx,
-                    report = report,
-                    includeCitizenSection = false,
-                    bypassDuplicateCheck = bypassDuplicateCheckForTest
-                )
-            com.example.util.NotificationRolePortion.DUAL_COMBINED ->
-                notifyOfficerStandbyForNewReport(
-                    context = appCtx,
-                    report = report,
-                    includeCitizenSection = true,
-                    bypassDuplicateCheck = bypassDuplicateCheckForTest
-                )
-            else ->
-                notifyCitizenPublicForNewReport(
-                    context = appCtx,
-                    report = report,
-                    bypassDuplicateCheck = bypassDuplicateCheckForTest
-                )
-        }
+        return notifyOfficerStandbyForNewReport(
+            context = appCtx,
+            report = report,
+            includeCitizenSection = false,
+            bypassDuplicateCheck = bypassDuplicateCheckForTest
+        )
     }
 
     /**
@@ -541,13 +553,15 @@ object OfficerPushNotificationHelper {
             .build()
 
         val posted = postSystemNotificationSafely(appCtx, report.id.hashCode(), notification)
-        try {
-            com.example.ui.components.OfficerAlarmPlayer.triggerSirenAndVibration(
-                context = appCtx,
-                report = report,
-                dispatchSystemNotification = false
-            )
-        } catch (_: Throwable) {
+        if (isDeviceLoggedInAsOfficer(appCtx)) {
+            try {
+                com.example.ui.components.OfficerAlarmPlayer.triggerSirenAndVibration(
+                    context = appCtx,
+                    report = report,
+                    dispatchSystemNotification = false
+                )
+            } catch (_: Throwable) {
+            }
         }
         if (posted) {
             Log.i(TAG, "Notifikasi Porsi Mode Petugas/TRC laporan warga baru [${report.id}] terkirim real-time.")

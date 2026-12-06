@@ -588,9 +588,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
     private fun dispatchPrimaryNotificationIfIncoming(record: IncidentCommandRecord) {
         try {
             val isOfficerDevice = com.example.data.sync.OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(appContext) ||
-                OfficerAuthManager(appContext).isOfficerLoggedIn() ||
-                com.example.util.DisasterTriageNotificationManager.resolveEffectiveRolePortion(appContext) ==
-                com.example.util.NotificationRolePortion.OFFICER_OPERATIONAL
+                OfficerAuthManager(appContext).isOfficerLoggedIn()
             if (!isOfficerDevice) return
 
             val allNonSeedIds = record.icInstructions

@@ -6,6 +6,8 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import com.example.util.EmergencyTonePlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -129,9 +131,12 @@ class OfficerRealtimeNewReportDetector {
         isBaselineInitialized = true
         seenReportIds.add(report.id)
         lastReadReportId = report.id
+        val effectiveContext = context?.applicationContext ?: OfficerPushNotificationHelper.getAppContext()
+        if (effectiveContext != null && !OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(effectiveContext)) {
+            return
+        }
         unacknowledgedQueue.removeAll { it.id == report.id }
         unacknowledgedQueue.add(0, report)
-        val effectiveContext = context?.applicationContext ?: OfficerPushNotificationHelper.getAppContext()
         if (effectiveContext != null) {
             try {
                 OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(effectiveContext, report)
@@ -242,6 +247,13 @@ object OfficerAlarmPlayer {
     var vibrationTriggerCount: Int = 0
         private set
 
+    private const val MAX_SHORT_ALARM_DURATION_MS = 3_500L
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var pendingAutoStopRunnable: Runnable? = null
+
     @Volatile
     private var activeRingtone: Ringtone? = null
 
@@ -304,8 +316,8 @@ object OfficerAlarmPlayer {
     fun playShortAlarmSiren(context: Context) {
         try {
             stopActiveRingtone()
-            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
 
             if (alarmUri != null) {
@@ -317,8 +329,17 @@ object OfficerAlarmPlayer {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        try {
+                            ringtone.isLooping = false
+                        } catch (_: Throwable) {
+                        }
+                    }
                     activeRingtone = ringtone
                     ringtone.play()
+                    val autoStop = Runnable { stopActiveRingtone() }
+                    pendingAutoStopRunnable = autoStop
+                    mainHandler.postDelayed(autoStop, MAX_SHORT_ALARM_DURATION_MS)
                 }
             }
         } catch (t: Throwable) {
@@ -340,6 +361,12 @@ object OfficerAlarmPlayer {
     }
 
     fun stopActiveRingtone() {
+        try {
+            pendingAutoStopRunnable?.let { mainHandler.removeCallbacks(it) }
+        } catch (_: Throwable) {
+        } finally {
+            pendingAutoStopRunnable = null
+        }
         try {
             activeRingtone?.let {
                 if (it.isPlaying) {

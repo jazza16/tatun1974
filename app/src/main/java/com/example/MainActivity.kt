@@ -1151,40 +1151,6 @@ fun WeatherAppScreen(
                                         )
                                     }
 
-                                    // Monitor Anomali Perubahan Cuaca, Hujan Kumulatif Multi-Hari, API Kejenuhan Tanah, HTH & Aksi Lintas OPD
-                                    item {
-                                        com.example.ui.components.HydrometeorologyAnomalyMonitorCard(
-                                            currentDistrict = currentDistrict,
-                                            snapshot = uiState.hydroAnomalySnapshot,
-                                            isLoading = uiState.isLoadingHydroAnomaly,
-                                            onRefreshTelemetry = { viewModel.refreshBmkgCapAndHydroAnomaly(context, forceRefresh = true) },
-                                            onOpenKrbRpbTab = { viewModel.selectTab(2) },
-                                            onOpenOfficerWorkspace = {
-                                                openRuangKerjaRequestId += 1
-                                                viewModel.selectTab(1)
-                                            }
-                                        )
-                                    }
-
-                                    // Form Kop Resmi BPBD: Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan (Khusus Petugas Resmi)
-                                    item {
-                                        com.example.ui.components.OfficialBpbdReleaseAccessCard(
-                                            currentDistrict = currentDistrict,
-                                            capSyncResult = uiState.bmkgCapSyncResult,
-                                            hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
-                                            tmaObservations = uiState.tmaObservations,
-                                            latestEarthquake = uiState.latestEarthquake,
-                                            onRequestOfficerLogin = {
-                                                openRuangKerjaRequestId += 1
-                                                viewModel.selectTab(1)
-                                            },
-                                            onOpenEOfficeWorkspace = {
-                                                openRuangKerjaRequestId += 1
-                                                viewModel.selectTab(1)
-                                            }
-                                        )
-                                    }
-
                                     // Feature: Prakiraan Cuaca 3 Hari Mukomuko
                                     item {
                                         ThreeDayForecastCard(
@@ -1883,6 +1849,8 @@ fun WeatherAppScreen(
         com.example.security.SecurityManager.getInstance(context).clearLocalSession()
         com.example.data.auth.AuthManager.getInstance(context).signOut()
         com.example.data.local.OfficerAuthManager(context).logoutOfficer()
+        com.example.ui.components.OfficerRealtimeNewReportDetector.sharedSessionDetector.resetBaselineAndClearAlerts()
+        com.example.data.sync.OfficerPushNotificationHelper.cancelOfficerReportNotifications(context)
         runCatching {
             com.example.data.sync.SyncController.getInstance(
                 context,

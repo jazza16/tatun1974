@@ -109,7 +109,12 @@ enum class TriageFeatureSource(
     PASANG_ROB("pasang_rob", "Pasang Surut & Banjir Rob", targetTabIndex = 10),
     KARHUTLA_HOTSPOT("karhutla_hotspot", "Monitoring Karhutla (FIRMS/BMKG)", targetTabIndex = 6),
     KUALITAS_UDARA("kualitas_udara", "Kualitas Udara & Kabut Asap", targetTabIndex = 11),
-    LAPORAN_DARURAT_WARGA("laporan_darurat_warga", "Eskalasi Laporan Bencana", targetTabIndex = 3),
+    LAPORAN_DARURAT_WARGA(
+        key = "laporan_darurat_warga",
+        displayName = "Eskalasi Laporan Bencana (Petugas)",
+        targetTabIndex = 1,
+        requiresOfficerSession = true
+    ),
     POSKO_LOGISTIK_KRITIS(
         key = "posko_logistik_kritis",
         displayName = "Logistik & FEFO Posko (Petugas)",
@@ -153,25 +158,25 @@ enum class NotificationRolePortion(
         code = "AUTO",
         shortLabel = "Otomatis (Deteksi Warga / Petugas)",
         badgeHeader = "DETEKSI OTOMATIS PORSI PENGGUNA",
-        description = "Tanpa login: Otomatis menyajikan Porsi Warga pada perangkat publik, atau Porsi Operasional Petugas bila perangkat terdaftar identitas petugas/TRC."
+        description = "Mode Warga: hanya menerima peringatan dini bencana resmi tanpa notifikasi laporan masuk. Mode Petugas (sesi login aktif): menerima peringatan dini + notifikasi operasional laporan masuk."
     ),
     CITIZEN_PUBLIC(
         code = "WARGA",
-        shortLabel = "Porsi Mode Warga (Kewaspadaan & Evakuasi)",
-        badgeHeader = "PORSI WARGA • PERLINDUNGAN & EVAKUASI MANDIRI",
-        description = "Tanpa login: Fokus keselamatan diri & keluarga, info lokasi kejadian sekitar yang harus dihindari, panduan evakuasi mandiri, & Call 117 (privasi pelapor terlindungi)."
+        shortLabel = "Porsi Mode Warga (Peringatan Dini Publik)",
+        badgeHeader = "PORSI WARGA • PERINGATAN DINI RESMI & EVAKUASI",
+        description = "Khusus peringatan dini bencana resmi (BMKG, Gempa/Tsunami WRS, Maritim/Rob, Karhutla) & panduan evakuasi mandiri. Notifikasi panjang laporan masuk & sirene petugas dinonaktifkan."
     ),
     OFFICER_OPERATIONAL(
         code = "PETUGAS",
         shortLabel = "Porsi Mode Petugas / TRC (Operasional & Respon)",
         badgeHeader = "PORSI PETUGAS BPBD • KOMANDO & RESPON LAPANGAN",
-        description = "Tanpa harus membuka sesi login: Fokus komando TRC/Pusdalops, koordinat GPS kejadian, triase korban, kesiapan alat/EWS, & instruksi verifikasi laporan warga."
+        description = "Khusus sesi Petugas Resmi aktif: komando TRC/Pusdalops, notifikasi laporan warga masuk, koordinat GPS, triase korban, & kesiapan alat/EWS."
     ),
     DUAL_COMBINED(
         code = "GABUNGAN",
         shortLabel = "Porsi Gabungan (Warga + Operasional Petugas)",
         badgeHeader = "PORSI LENGKAP • PANDUAN WARGA & OPERASIONAL TRC",
-        description = "Menampilkan panduan keselamatan masyarakat sekaligus instruksi teknis respon lapangan Petugas/TRC dalam satu notifikasi."
+        description = "Menampilkan panduan keselamatan masyarakat sekaligus instruksi teknis respon lapangan (notifikasi laporan masuk hanya aktif saat sesi Petugas Resmi login)."
     );
 
     companion object {
@@ -1122,8 +1127,11 @@ object DisasterTriageNotificationManager {
             return TriageDispatchResult.SKIPPED_SAFE_GREEN
         }
 
-        // 2. Isolasi Mode Warga: sinyal khusus petugas HANYA boleh muncul jika sesi petugas aktif
-        if (signal.source.requiresOfficerSession && !OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+        // 2. Isolasi Mode Warga: sinyal khusus petugas (termasuk laporan warga masuk & logistik posko)
+        // HANYA boleh muncul jika sesi login Petugas Resmi sedang aktif.
+        if (signal.source.requiresOfficerSession &&
+            !com.example.data.sync.OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(appContext)
+        ) {
             return TriageDispatchResult.SKIPPED_OFFICER_SESSION_REQUIRED
         }
 

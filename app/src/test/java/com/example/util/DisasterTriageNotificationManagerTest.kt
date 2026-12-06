@@ -31,7 +31,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33])
 class DisasterTriageNotificationManagerTest {
 
     private lateinit var context: Context
@@ -957,13 +957,17 @@ class DisasterTriageNotificationManagerTest {
     }
 
     @Test
-    fun roleDifferentiatedNotifications_postWithoutLogin_forBothCitizenAndOfficerModes() {
+    fun roleDifferentiatedNotifications_suppressIncomingReportsInCitizenMode_andDeliverOnlyToActiveOfficer() {
         com.example.data.sync.OfficerPushNotificationHelper.clearNotificationHistoryForTesting(context)
         com.example.data.sync.OfficerPushNotificationHelper.overrideOfficerSessionForTesting = null
         officerAuthManager.clearSavedOfficerIdentity()
         org.junit.Assert.assertFalse("Tidak boleh ada sesi login aktif", officerAuthManager.isOfficerLoggedIn())
+        org.junit.Assert.assertFalse(
+            "Perangkat Mode Warga tidak boleh dianggap sebagai perangkat Petugas",
+            com.example.data.sync.OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(context)
+        )
 
-        // 1. Mode Warga (Tanpa Login): Laporan warga masuk tetap muncul dengan Porsi Mode Warga (privasi pelapor terlindungi)
+        // 1. Mode Warga (Tanpa Login): Laporan warga masuk TIDAK BOLEH memicu notifikasi panjang / alarm
         DisasterTriageNotificationManager.saveSettings(
             context,
             TriageNotificationSettings(
@@ -985,29 +989,20 @@ class DisasterTriageNotificationManagerTest {
             additionalNotes = "Air naik ke bahu jalan",
             status = "Diproses"
         )
-        assertTrue(
-            "Laporan warga baru wajib memicu notifikasi pada Mode Warga tanpa perlu login",
+        org.junit.Assert.assertFalse(
+            "Mode Warga tidak boleh menerima notifikasi panjang laporan warga masuk",
             com.example.data.sync.OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
                 context = context,
                 report = citizenIncomingReport
             )
         )
-        val citizenNotif = Shadows.shadowOf(notificationManager).getNotification(citizenIncomingReport.id.hashCode())
-        assertNotNull(citizenNotif)
-        val citizenTitle = citizenNotif.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val citizenBigText = citizenNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        assertTrue(citizenTitle.contains("PORSI WARGA"))
-        assertTrue(citizenBigText.contains("Panduan Keselamatan Warga"))
-        org.junit.Assert.assertFalse(
-            "Baris 'Porsi Notifikasi:' tidak boleh ditampilkan",
-            citizenBigText.contains("Porsi Notifikasi:")
-        )
-        org.junit.Assert.assertFalse(
-            "Porsi Mode Warga wajib melindungi nomor telepon pribadi pelapor",
-            citizenBigText.contains("081234567890")
+        org.junit.Assert.assertNull(
+            "Panel notifikasi HP warga harus bersih dari notifikasi laporan masuk",
+            Shadows.shadowOf(notificationManager).getNotification(citizenIncomingReport.id.hashCode())
         )
 
-        // 2. Mode Petugas / TRC (Tanpa Harus Login): Laporan warga masuk & potensi ancaman menampilkan Porsi Operasional Petugas
+        // Bahkan jika pengaturan diubah ke OFFICER_OPERATIONAL namun belum login petugas resmi,
+        // laporan masuk tetap diblokir agar HP warga tidak berbunyi terus-menerus.
         DisasterTriageNotificationManager.saveSettings(
             context,
             TriageNotificationSettings(
@@ -1015,46 +1010,71 @@ class DisasterTriageNotificationManagerTest {
                 rolePortion = NotificationRolePortion.OFFICER_OPERATIONAL
             )
         )
-        val officerIncomingReport = citizenIncomingReport.copy(id = "LAP-MMK-20261127-163500-R102")
-        assertTrue(
-            "Laporan warga baru wajib memicu notifikasi pada Mode Petugas/TRC meskipun belum membuka sesi login",
+        val blockedWithoutLoginReport = citizenIncomingReport.copy(id = "LAP-MMK-20261127-163200-R101B")
+        org.junit.Assert.assertFalse(
+            "Tanpa sesi login Petugas Resmi aktif, laporan masuk harus tetap dinonaktifkan",
             com.example.data.sync.OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
                 context = context,
-                report = officerIncomingReport
+                report = blockedWithoutLoginReport
             )
         )
-        val officerNotif = Shadows.shadowOf(notificationManager).getNotification(officerIncomingReport.id.hashCode())
-        assertNotNull(officerNotif)
-        val officerTitle = officerNotif.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val officerBigText = officerNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        assertTrue(officerTitle.contains("PORSI PETUGAS/TRC"))
-        assertTrue(officerBigText.contains("Instruksi Operasional Petugas / TRC"))
-        org.junit.Assert.assertFalse(
-            "Baris 'Porsi Notifikasi:' tidak boleh ditampilkan",
-            officerBigText.contains("Porsi Notifikasi:")
-        )
-        assertTrue("Porsi Petugas wajib memuat nomor kontak pelapor & instruksi TRC", officerBigText.contains("081234567890"))
-
-        // 3. Evaluasi 1 laporan aktif menghasilkan sinyal KUNING_WASPADA (bukan HIJAU_AMAN) dan menampilkan instruksi TRC
-        val singleReportSignal = DisasterTriageNotificationManager.evaluateDisasterReportSurge(
-            reports = listOf(officerIncomingReport),
+        val citizenSurgeSignal = DisasterTriageNotificationManager.evaluateDisasterReportSurge(
+            reports = listOf(citizenIncomingReport),
             fallbackDistrict = "Lubuk Pinang"
         )
-        assertEquals(DisasterTriageLevel.KUNING_WASPADA, singleReportSignal.level)
+        assertEquals(DisasterTriageLevel.KUNING_WASPADA, citizenSurgeSignal.level)
         assertEquals(
-            TriageDispatchResult.POSTED,
-            DisasterTriageNotificationManager.evaluateAndNotify(context, singleReportSignal, forceBypassCooldown = true)
+            TriageDispatchResult.SKIPPED_OFFICER_SESSION_REQUIRED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, citizenSurgeSignal, forceBypassCooldown = true)
         )
-        val triageNotif = Shadows.shadowOf(notificationManager).getNotification(
-            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.LAPORAN_DARURAT_WARGA)
-        )
-        assertNotNull(triageNotif)
-        val triageBigText = triageNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        assertTrue(triageBigText.contains("Instruksi Operasional Petugas / TRC BPBD"))
-        org.junit.Assert.assertFalse(
-            "Notifikasi triase tidak boleh menampilkan 'Porsi Notifikasi:'",
-            triageBigText.contains("Porsi Notifikasi:")
-        )
+
+        // 2. Mode Petugas Resmi (Sesi Aktif): Laporan warga masuk & eskalasi laporan aktif menerima Porsi Petugas/TRC
+        try {
+            com.example.data.sync.OfficerPushNotificationHelper.overrideOfficerSessionForTesting = true
+            val officerIncomingReport = citizenIncomingReport.copy(id = "LAP-MMK-20261127-163500-R102")
+            assertTrue(
+                "Sesi Petugas Resmi aktif wajib menerima notifikasi real-time laporan warga masuk",
+                com.example.data.sync.OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
+                    context = context,
+                    report = officerIncomingReport
+                )
+            )
+            val officerNotif = Shadows.shadowOf(notificationManager).getNotification(officerIncomingReport.id.hashCode())
+            assertNotNull(officerNotif)
+            val officerTitle = officerNotif.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val officerBigText = officerNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+            assertTrue(officerTitle.contains("PORSI PETUGAS/TRC"))
+            assertTrue(officerBigText.contains("Instruksi Operasional Petugas / TRC"))
+            org.junit.Assert.assertFalse(
+                "Baris 'Porsi Notifikasi:' tidak boleh ditampilkan",
+                officerBigText.contains("Porsi Notifikasi:")
+            )
+            assertTrue("Porsi Petugas wajib memuat nomor kontak pelapor & instruksi TRC", officerBigText.contains("081234567890"))
+
+            // 3. Evaluasi 1 laporan aktif pada sesi Petugas Resmi menghasilkan POSTED dengan instruksi TRC
+            val singleReportSignal = DisasterTriageNotificationManager.evaluateDisasterReportSurge(
+                reports = listOf(officerIncomingReport),
+                fallbackDistrict = "Lubuk Pinang"
+            )
+            assertEquals(DisasterTriageLevel.KUNING_WASPADA, singleReportSignal.level)
+            assertEquals(
+                TriageDispatchResult.POSTED,
+                DisasterTriageNotificationManager.evaluateAndNotify(context, singleReportSignal, forceBypassCooldown = true)
+            )
+            val triageNotif = Shadows.shadowOf(notificationManager).getNotification(
+                DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.LAPORAN_DARURAT_WARGA)
+            )
+            assertNotNull(triageNotif)
+            val triageBigText = triageNotif.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+            assertTrue(triageBigText.contains("Instruksi Operasional Petugas / TRC BPBD"))
+            org.junit.Assert.assertFalse(
+                "Notifikasi triase tidak boleh menampilkan 'Porsi Notifikasi:'",
+                triageBigText.contains("Porsi Notifikasi:")
+            )
+        } finally {
+            com.example.data.sync.OfficerPushNotificationHelper.overrideOfficerSessionForTesting = null
+            com.example.ui.components.OfficerAlarmPlayer.stopActiveRingtone()
+        }
     }
 
     @Test

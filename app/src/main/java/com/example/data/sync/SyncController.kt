@@ -548,10 +548,15 @@ class SyncController(
                             !knownReportIds.contains(remoteReport.id) &&
                             !OfficerPushNotificationHelper.hasReportBeenNotified(context, resolved.id)
                         ) {
-                            com.example.ui.components.OfficerRealtimeNewReportDetector
-                                .sharedSessionDetector
-                                .recordNewCitizenReport(resolved, context)
-                            triggerSimultaneousDisasterAlert(resolved)
+                            if (OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(context)) {
+                                com.example.ui.components.OfficerRealtimeNewReportDetector
+                                    .sharedSessionDetector
+                                    .recordNewCitizenReport(resolved, context)
+                                triggerSimultaneousDisasterAlert(resolved)
+                            } else {
+                                // Mode Warga: catat senyap agar tidak memicu notifikasi panjang, sirene, atau WakeLock
+                                OfficerPushNotificationHelper.markReportNotified(context, resolved.id)
+                            }
                         }
                         knownReportIds.add(remoteReport.id)
                     }
@@ -564,17 +569,18 @@ class SyncController(
     }
 
     /**
-     * Dispatches high-priority push notification to user devices WITHOUT requiring login,
-     * differentiating utility portions between Mode Warga (Kewaspadaan & Evakuasi Publik)
-     * and Mode Petugas / TRC (Operasional & Tindak Lanjut Lapangan).
+     * Dispatches high-priority push notification strictly for active Officer / TRC sessions
+     * when a new citizen disaster report arrives. Citizen Mode (Mode Warga) is excluded so
+     * citizen phones do not ring continuously on incoming reports.
      * Compatible across Android 7.0 (Nougat, API 24) to Android 16 (API 36).
      */
     private fun triggerSimultaneousDisasterAlert(report: CitizenDisasterReport) {
         try {
+            if (!OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(context)) return
             val dispatched = OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(context, report)
             if (!dispatched) return
 
-            // Wake device screen momentarily so users/field officers immediately notice incoming alert
+            // Wake device screen momentarily so field officers immediately notice incoming alert
             try {
                 val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 @Suppress("DEPRECATION")

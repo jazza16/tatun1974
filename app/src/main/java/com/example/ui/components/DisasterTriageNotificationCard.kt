@@ -266,8 +266,9 @@ fun DisasterTriageNotificationCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Indikator Pemantauan Latar Belakang 24 Jam (Aktif Meski Aplikasi Ditutup & Tanpa Login)
-            val effectivePortion = remember(settings.rolePortion) {
+            // Indikator Pemantauan Latar Belakang 24 Jam (Pemisahan Alur Mode Warga vs Mode Petugas)
+            val isOfficerSessionActive = com.example.data.sync.OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(context)
+            val effectivePortion = remember(settings.rolePortion, isOfficerSessionActive) {
                 DisasterTriageNotificationManager.resolveEffectiveRolePortion(context, settings)
             }
             Surface(
@@ -288,7 +289,11 @@ fun DisasterTriageNotificationCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pemantauan Latar Belakang 24 Jam Aktif (Tanpa Perlu Login)",
+                            text = if (isOfficerSessionActive) {
+                                "Alur Notifikasi Mode Petugas Resmi Aktif (24 Jam)"
+                            } else {
+                                "Alur Notifikasi Mode Warga Aktif • Khusus Peringatan Dini Resmi"
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF15803D)
@@ -296,7 +301,11 @@ fun DisasterTriageNotificationCard(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Notifikasi laporan warga masuk, potensi ancaman cuaca/maritim/karhutla, dan kejadian gempa/tsunami tetap muncul otomatis di HP meski aplikasi ditutup (WorkManager 15 Menit + Boot Receiver + Topik FCM).",
+                        text = if (isOfficerSessionActive) {
+                            "Menerima peringatan dini bencana resmi (Cuaca/CAP BMKG, Gempa/Tsunami WRS, Maritim/Rob, Karhutla) sekaligus notifikasi real-time & alarm singkat laporan warga masuk untuk respon cepat TRC/Pusdalops."
+                        } else {
+                            "Ponsel Anda hanya menerima peringatan dini bencana resmi (Cuaca Ekstrem BMKG, Gempa/Tsunami WRS, Maritim/Rob, Karhutla). Notifikasi panjang & alarm laporan warga masuk dinonaktifkan agar tidak mengganggu."
+                        },
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 15.sp
@@ -632,49 +641,14 @@ fun DisasterTriageNotificationCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "Uji Coba Notifikasi Laporan Warga Masuk (Tanpa Login • Porsi Warga vs Petugas):",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !DisasterTriageNotificationManager.hasNotificationPermission(context)
-                        ) {
-                            pendingReportTestIsOfficer = false
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            dispatchCitizenReportTest()
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_test_report_citizen_portion"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF0284C7),
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = "Tes Laporan (Porsi Warga)",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 13.5.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2
-                    )
-                }
+            if (isOfficerSessionActive) {
+                Text(
+                    text = "Uji Coba Notifikasi Laporan Warga Masuk (Khusus Sesi Petugas Resmi):",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Button(
                     onClick = {
@@ -688,23 +662,39 @@ fun DisasterTriageNotificationCard(
                         }
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag("btn_test_report_officer_portion"),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFB91C1C),
                         contentColor = Color.White
                     )
                 ) {
                     Text(
-                        text = "Tes Laporan (Porsi Petugas)",
-                        fontSize = 10.5.sp,
+                        text = "Tes Notifikasi Laporan Masuk (Porsi Petugas/TRC)",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 13.5.sp,
                         textAlign = TextAlign.Center,
                         maxLines = 2
+                    )
+                }
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("citizen_report_notif_disabled_notice")
+                ) {
+                    Text(
+                        text = "Info Mode Warga: Pemberitahuan panjang & bunyi sirene laporan warga masuk dinonaktifkan agar tidak mengganggu ponsel warga. Notifikasi laporan masuk hanya aktif pada ponsel Petugas Resmi yang login.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }

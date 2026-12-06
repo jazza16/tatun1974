@@ -92,59 +92,65 @@ object SipagarBackgroundAlertEngine {
             ?: MukomukoDistricts.defaultDistrict
 
         // =====================================================================
-        // 1. PEMANTAUAN LAPORAN WARGA YANG MASUK (TANPA HARUS LOGIN)
+        // 1. PEMANTAUAN LAPORAN WARGA YANG MASUK (KHUSUS SESI PETUGAS RESMI AKTIF)
+        // Mode Warga dinonaktifkan agar HP masyarakat tidak terganggu notifikasi panjang
+        // laporan masuk dan hanya menerima peringatan dini bencana resmi (Bagian 2 & 3).
         // =====================================================================
-        try {
-            repository.syncCitizenDisasterReportsOnline()
-        } catch (e: Exception) {
-            Log.d(TAG, "Sinkronisasi laporan online latar belakang dilewati: ${e.message}")
-        }
+        val isOfficerSessionActive = OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(appCtx)
+        if (isOfficerSessionActive) {
+            try {
+                repository.syncCitizenDisasterReportsOnline()
+            } catch (e: Exception) {
+                Log.d(TAG, "Sinkronisasi laporan online latar belakang dilewati: ${e.message}")
+            }
 
-        val allReportEntities = try {
-            database.weatherDao().getAllCitizenDisasterReportsSync()
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val allReports = allReportEntities.map { it.toDomainModel() }
+            val allReportEntities = try {
+                database.weatherDao().getAllCitizenDisasterReportsSync()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val allReports = allReportEntities.map { it.toDomainModel() }
 
+            val nowMsForReports = System.currentTimeMillis()
+            if (!OfficerPushNotificationHelper.isBaselineInitialized(appCtx)) {
+                // Daftarkan laporan lama sebagai baseline, kecuali laporan baru (< 30 menit terakhir)
+                val olderIds = allReports
+                    .filter { (nowMsForReports - it.timestamp) > FRESH_REPORT_WINDOW_MS }
+                    .map { it.id }
+                OfficerPushNotificationHelper.registerInitialBaselineReports(appCtx, olderIds)
+            }
+
+            val pendingNewReports = allReports
+                .filter { rep ->
+                    val isPending = CitizenReportStatusHelper.isPending(rep.status) ||
+                        rep.status.equals("Pending", ignoreCase = true)
+                    isPending && !OfficerPushNotificationHelper.hasReportBeenNotified(appCtx, rep.id)
+                }
+                .sortedBy { it.timestamp }
+
+            for (newReport in pendingNewReports) {
+                val posted = OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
+                    context = appCtx,
+                    report = newReport
+                )
+                if (posted) {
+                    dispatchedNotifications++
+                }
+            }
+
+            // Evaluasi sinyal eskalasi laporan warga (Khusus Petugas)
+            if (allReports.isNotEmpty()) {
+                val surgeSignal = DisasterTriageNotificationManager.evaluateDisasterReportSurge(
+                    reports = allReports,
+                    fallbackDistrict = selectedDistrict.name,
+                    onlySelectedDistrict = settings.onlySelectedDistrict
+                )
+                if (DisasterTriageNotificationManager.evaluateAndNotify(appCtx, surgeSignal) == TriageDispatchResult.POSTED) {
+                    dispatchedNotifications++
+                }
+            }
+        }
         val nowMs = System.currentTimeMillis()
-        if (!OfficerPushNotificationHelper.isBaselineInitialized(appCtx)) {
-            // Daftarkan laporan lama sebagai baseline, kecuali laporan baru (< 30 menit terakhir)
-            val olderIds = allReports
-                .filter { (nowMs - it.timestamp) > FRESH_REPORT_WINDOW_MS }
-                .map { it.id }
-            OfficerPushNotificationHelper.registerInitialBaselineReports(appCtx, olderIds)
-        }
-
-        val pendingNewReports = allReports
-            .filter { rep ->
-                val isPending = CitizenReportStatusHelper.isPending(rep.status) ||
-                    rep.status.equals("Pending", ignoreCase = true)
-                isPending && !OfficerPushNotificationHelper.hasReportBeenNotified(appCtx, rep.id)
-            }
-            .sortedBy { it.timestamp }
-
-        for (newReport in pendingNewReports) {
-            val posted = OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
-                context = appCtx,
-                report = newReport
-            )
-            if (posted) {
-                dispatchedNotifications++
-            }
-        }
-
-        // Evaluasi sinyal eskalasi laporan warga (Triase Kuning / Oranye / Merah)
-        if (allReports.isNotEmpty()) {
-            val surgeSignal = DisasterTriageNotificationManager.evaluateDisasterReportSurge(
-                reports = allReports,
-                fallbackDistrict = selectedDistrict.name,
-                onlySelectedDistrict = settings.onlySelectedDistrict
-            )
-            if (DisasterTriageNotificationManager.evaluateAndNotify(appCtx, surgeSignal) == TriageDispatchResult.POSTED) {
-                dispatchedNotifications++
-            }
-        }
 
         // =====================================================================
         // 2. PEMANTAUAN KEJADIAN GEMPA BUMI & TSUNAMI WRS BMKG (PROV. BENGKULU)
