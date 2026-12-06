@@ -745,7 +745,7 @@ fun EOfficeSecretariatScreen(
                 )
             },
             onDismiss = { if (!isSubmitting && !isUploadingAttachment) showAddOutgoingDialog = false },
-            onSubmit = { nomor, isAuto, tanggal, tujuan, perihal, status, pNama, pNip ->
+            onSubmit = { nomor, isAuto, tanggal, tujuan, perihal, status, pNama, pJabatan, pNip, ringkasan, autoTte, selectedOfficer ->
                 viewModel.submitOutgoingMail(
                     nomorSurat = nomor,
                     isAutoNumber = isAuto,
@@ -757,7 +757,11 @@ fun EOfficeSecretariatScreen(
                     actorNip = officerNip,
                     actorRole = officerRole,
                     pejabatNama = pNama,
+                    pejabatJabatan = pJabatan,
                     pejabatNip = pNip,
+                    ringkasanIsi = ringkasan,
+                    autoSubmitTte = autoTte,
+                    targetSignatoryOption = selectedOfficer,
                     onSuccess = { showAddOutgoingDialog = false }
                 )
             }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
@@ -40,22 +41,32 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.EOfficeOfficerOption
+import com.example.security.UserRole
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -356,7 +367,7 @@ fun OfficialBpbdReleaseAccessCard(
  * - Memeriksa ulang `OfficerAuthManager(context).isOfficerLoggedIn()`.
  * - Bila tidak login sebagai Petugas Resmi, merender `InternalModuleLockedScreen`.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun OfficialBpbdReleaseReportFormDialog(
     initialMode: OfficialReleaseDocumentMode = OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN,
@@ -446,6 +457,49 @@ fun OfficialBpbdReleaseReportFormDialog(
         var penandatanganNip by remember { mutableStateOf(initialDraft.penandatanganNip) }
 
         var isSavingEOffice by remember { mutableStateOf(false) }
+        var autoSubmitTteOnArchive by remember { mutableStateOf(true) }
+        var submitDualTteSignatories by remember(selectedTier) {
+            mutableStateOf(selectedTier.usesDualHierarchicalSignature)
+        }
+        var hasArchivedAndSubmittedInSession by remember { mutableStateOf(false) }
+
+        val eOfficeRepo = remember { EOfficeRepository.getInstance(context) }
+        val officerOptions by eOfficeRepo.officers.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) {
+            eOfficeRepo.startRealtimeListeners()
+        }
+        val authorizedSignatories = remember(officerOptions) {
+            val filtered = officerOptions.filter { UserRole.canSignTte(it.role) }
+            if (filtered.isNotEmpty()) {
+                filtered
+            } else {
+                listOf(
+                    EOfficeOfficerOption(
+                        id = "SIG_KALAKSA",
+                        nip = "197906072006041011",
+                        fullName = "RURI IRWANDI, ST, MT",
+                        role = "Pengawas",
+                        unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
+                    ),
+                    EOfficeOfficerOption(
+                        id = "SIG_MANAJER",
+                        nip = "197401282006041006",
+                        fullName = "HITATUN ARAZAK",
+                        role = "Manajer Pusdalops-PB",
+                        unit = "Pusdalops-PB BPBD Kab. Mukomuko"
+                    ),
+                    EOfficeOfficerOption(
+                        id = "SIG_KOORD",
+                        nip = "197903122006041007",
+                        fullName = "AAN FITRADINATA, SE",
+                        role = "Koord. Administrasi",
+                        unit = "Sekretariat BPBD Kab. Mukomuko"
+                    )
+                )
+            }
+        }
+        var pelaporDropdownExpanded by remember { mutableStateOf(false) }
+        var penandatanganDropdownExpanded by remember { mutableStateOf(false) }
 
         fun applyPreparednessSelection(
             newFramework: PreparednessFrameworkOption = selectedFrameworkOption,
@@ -1219,9 +1273,9 @@ fun OfficialBpbdReleaseReportFormDialog(
 
                     HorizontalDivider()
 
-                    // 6. Blok Pejabat Pelapor & Penandatangan Berjenjang
+                    // 6. Blok Pejabat Pelapor & Penandatangan Berjenjang + Auto-Request TTE 1-Klik
                     Text(
-                        text = "4. Blok Pejabat Pelapor & Penandatangan Berjenjang:",
+                        text = "4. Blok Pejabat Pelapor, Penandatangan & Auto-Request TTE:",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -1233,6 +1287,49 @@ fun OfficialBpbdReleaseReportFormDialog(
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F766E)
                         )
+                        ExposedDropdownMenuBox(
+                            expanded = pelaporDropdownExpanded,
+                            onExpandedChange = { pelaporDropdownExpanded = !pelaporDropdownExpanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = "${pelaporNama.ifBlank { "Pilih Pejabat Pelapor" }} (NIP. ${pelaporNip.ifBlank { "-" }})",
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text("Pilih Akun Pejabat / Petugas Pelapor (Kolom Kanan)") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = pelaporDropdownExpanded)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .testTag("dropdown_release_pelapor_signatory")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = pelaporDropdownExpanded,
+                                onDismissRequest = { pelaporDropdownExpanded = false }
+                            ) {
+                                authorizedSignatories.forEach { officer ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(officer.fullName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Text("${officer.role} • NIP. ${officer.nip}", fontSize = 10.sp)
+                                            }
+                                        },
+                                        onClick = {
+                                            pelaporNama = officer.fullName
+                                            pelaporNip = officer.nip
+                                            if (pelaporJabatan.isBlank()) {
+                                                pelaporJabatan = officer.role
+                                            }
+                                            pelaporDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = pelaporJabatan,
                             onValueChange = { pelaporJabatan = it },
@@ -1271,6 +1368,62 @@ fun OfficialBpbdReleaseReportFormDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E40AF)
                     )
+                    ExposedDropdownMenuBox(
+                        expanded = penandatanganDropdownExpanded,
+                        onExpandedChange = { penandatanganDropdownExpanded = !penandatanganDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = "${penandatanganNama.ifBlank { "Pilih Pejabat Penandatangan" }} (NIP. ${penandatanganNip.ifBlank { "-" }})",
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            label = {
+                                Text(
+                                    if (selectedTier.usesDualHierarchicalSignature) {
+                                        "Pilih Akun Pejabat Mengetahui (Kolom Kiri)"
+                                    } else {
+                                        "Pilih Akun Pejabat Penandatangan TTE"
+                                    }
+                                )
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = penandatanganDropdownExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .testTag("dropdown_release_penandatangan_signatory")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = penandatanganDropdownExpanded,
+                            onDismissRequest = { penandatanganDropdownExpanded = false }
+                        ) {
+                            authorizedSignatories.forEach { officer ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(officer.fullName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("${officer.role} • NIP. ${officer.nip}", fontSize = 10.sp)
+                                        }
+                                    },
+                                    onClick = {
+                                        penandatanganNama = officer.fullName
+                                        penandatanganNip = officer.nip
+                                        penandatanganJabatan = when {
+                                            officer.role.contains("Pengawas", ignoreCase = true) ||
+                                                officer.role.contains("Kalak", ignoreCase = true) ->
+                                                "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO"
+                                            officer.role.contains("Manajer", ignoreCase = true) ->
+                                                "MANAJER PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO"
+                                            else -> officer.role.uppercase()
+                                        }
+                                        penandatanganDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = penandatanganJabatan,
                         onValueChange = { penandatanganJabatan = it },
@@ -1297,6 +1450,93 @@ fun OfficialBpbdReleaseReportFormDialog(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    // Panel Mini Auto-Request TTE 1-Klik (Petugas Tidak Perlu Kerja Dua Kali)
+                    Surface(
+                        color = Color(0xFF15803D).copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF15803D).copy(alpha = 0.40f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("panel_release_auto_tte_toggle")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Draw,
+                                        contentDescription = null,
+                                        tint = Color(0xFF15803D),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Sekaligus Ajukan TTE ke Kotak Masuk Pejabat (1-Klik)",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF15803D)
+                                        )
+                                        Text(
+                                            text = if (autoSubmitTteOnArchive) {
+                                                "Aktif: Saat Arsip/Unduh/Cetak ditekan, permohonan TTE langsung terkirim tanpa perlu buka E-Office lagi."
+                                            } else {
+                                                "Nonaktif: Hanya menyimpan sebagai Draf Surat Keluar tanpa mengirim permohonan TTE."
+                                            },
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                                            lineHeight = 13.5.sp
+                                        )
+                                    }
+                                }
+                                Switch(
+                                    checked = autoSubmitTteOnArchive,
+                                    onCheckedChange = { autoSubmitTteOnArchive = it },
+                                    modifier = Modifier.testTag("switch_release_auto_submit_tte")
+                                )
+                            }
+
+                            if (autoSubmitTteOnArchive && selectedTier.usesDualHierarchicalSignature) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = submitDualTteSignatories,
+                                        onClick = { submitDualTteSignatories = true },
+                                        label = {
+                                            Text(
+                                                "Auto-Request 2 Kolom (Pelapor + Mengetahui)",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    )
+                                    FilterChip(
+                                        selected = !submitDualTteSignatories,
+                                        onClick = { submitDualTteSignatories = false },
+                                        label = {
+                                            Text(
+                                                "1 Kolom Utama Saja",
+                                                fontSize = 10.5.sp
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
@@ -1332,19 +1572,20 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 isSavingEOffice = true
                                 scope.launch {
                                     val repo = EOfficeRepository.getInstance(context)
-                                    val res = repo.registerOfficialReleaseOrLeadershipReportToOutgoing(payload)
+                                    val res = repo.registerOfficialReleaseOrLeadershipReportToOutgoing(
+                                        payload = payload,
+                                        autoSubmitTte = autoSubmitTteOnArchive,
+                                        submitDualHierarchicalSignatories = submitDualTteSignatories
+                                    )
                                     isSavingEOffice = false
                                     res.onSuccess { record ->
-                                        OfficialBpbdReleaseReportPdfGenerator.generateAndShareOfficialPdf(
-                                            context = context,
-                                            payload = payload,
-                                            launchShareIntent = true
-                                        )
-                                        Toast.makeText(
-                                            context,
-                                            "Tersimpan di E-Office Surat Keluar (${record.nomorSurat}) & PDF Resmi Kop BPBD berhasil dibuat.",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                        hasArchivedAndSubmittedInSession = true
+                                        val msg = if (autoSubmitTteOnArchive) {
+                                            "Tersimpan di E-Office (${record.nomorSurat}) & Pengajuan TTE otomatis terkirim ke ${record.tteTargetSignatoryName.ifBlank { payload.penandatanganNama }}."
+                                        } else {
+                                            "Draf tersimpan di E-Office Surat Keluar (${record.nomorSurat})."
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                         onSavedToEOffice()
                                     }.onFailure { err ->
                                         Toast.makeText(
@@ -1356,7 +1597,9 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 }
                             },
                             enabled = !isSavingEOffice,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (autoSubmitTteOnArchive) Color(0xFF15803D) else Color(0xFF1E40AF)
+                            ),
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
@@ -1373,14 +1616,18 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                             } else {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    imageVector = if (autoSubmitTteOnArchive) Icons.Default.Draw else Icons.AutoMirrored.Filled.Send,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
                             Text(
-                                text = "Arsipkan ke E-Office & Unduh PDF Kop BPBD",
+                                text = if (autoSubmitTteOnArchive) {
+                                    "Arsipkan E-Office & Ajukan TTE Pejabat (1-Klik)"
+                                } else {
+                                    "Arsipkan ke E-Office (Draf)"
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -1392,6 +1639,19 @@ fun OfficialBpbdReleaseReportFormDialog(
                             OutlinedButton(
                                 onClick = {
                                     val payload = buildCurrentPayload()
+                                    if (autoSubmitTteOnArchive && !hasArchivedAndSubmittedInSession &&
+                                        payload.nomorSurat.isNotBlank() && payload.kepadaYth.isNotBlank() && payload.perihal.isNotBlank()
+                                    ) {
+                                        hasArchivedAndSubmittedInSession = true
+                                        scope.launch {
+                                            EOfficeRepository.getInstance(context)
+                                                .registerOfficialReleaseOrLeadershipReportToOutgoing(
+                                                    payload = payload,
+                                                    autoSubmitTte = true,
+                                                    submitDualHierarchicalSignatories = submitDualTteSignatories
+                                                )
+                                        }
+                                    }
                                     runCatching {
                                         OfficialBpbdReleaseReportPdfGenerator.generateAndShareOfficialPdf(
                                             context = context,
@@ -1417,7 +1677,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Unduh / Bagikan PDF",
+                                    text = if (autoSubmitTteOnArchive) "Unduh PDF + TTE" else "Unduh / Bagikan PDF",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
@@ -1429,6 +1689,19 @@ fun OfficialBpbdReleaseReportFormDialog(
                             OutlinedButton(
                                 onClick = {
                                     val payload = buildCurrentPayload()
+                                    if (autoSubmitTteOnArchive && !hasArchivedAndSubmittedInSession &&
+                                        payload.nomorSurat.isNotBlank() && payload.kepadaYth.isNotBlank() && payload.perihal.isNotBlank()
+                                    ) {
+                                        hasArchivedAndSubmittedInSession = true
+                                        scope.launch {
+                                            EOfficeRepository.getInstance(context)
+                                                .registerOfficialReleaseOrLeadershipReportToOutgoing(
+                                                    payload = payload,
+                                                    autoSubmitTte = true,
+                                                    submitDualHierarchicalSignatories = submitDualTteSignatories
+                                                )
+                                        }
+                                    }
                                     runCatching {
                                         OfficialBpbdReleaseReportPdfGenerator.printOfficialPdf(
                                             context = context,
@@ -1453,7 +1726,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Cetak A4 (Kop BPBD)",
+                                    text = if (autoSubmitTteOnArchive) "Cetak A4 + TTE" else "Cetak A4 (Kop BPBD)",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,

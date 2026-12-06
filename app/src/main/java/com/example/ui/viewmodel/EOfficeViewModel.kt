@@ -250,18 +250,61 @@ class EOfficeViewModel(
         actorNip: String,
         actorRole: String,
         pejabatNama: String = "",
+        pejabatJabatan: String = "",
         pejabatNip: String = "",
+        ringkasanIsi: String = "",
+        autoSubmitTte: Boolean = true,
+        targetSignatoryOption: EOfficeOfficerOption? = null,
         onSuccess: (EOfficeMailRecord) -> Unit
     ) {
-        val attachment = _uploadedAttachment.value
-        if (attachment == null || attachment.downloadUrl.isBlank()) {
-            _isFeedbackError.value = true
-            _feedbackMessage.value = "Harap buat Draf PDF atau unggah file scan surat terlebih dahulu."
-            return
-        }
         if (_isSubmitting.value) return
         _isSubmitting.value = true
         viewModelScope.launch {
+            var attachment = _uploadedAttachment.value
+            // Jika petugas belum menekan tombol "Buat Draf PDF" secara manual, buatkan otomatis dalam 1 klik
+            if (attachment == null || attachment.downloadUrl.isBlank()) {
+                val (defaultKalaksa, defaultNip) = TrcAssignmentPdfGenerator.resolveKalaksaIdentity(appContext)
+                val resolvedName = pejabatNama.trim().ifBlank { defaultKalaksa }
+                val resolvedJabatan = pejabatJabatan.trim().ifBlank { "Kepala Pelaksana BPBD Kabupaten Mukomuko" }
+                val resolvedNip = pejabatNip.trim().ifBlank { defaultNip }
+
+                val draftFile = runCatching {
+                    SuratKeluarPdfGenerator.generateUnsignedDraftFileForUpload(
+                        context = appContext,
+                        nomorSurat = nomorSurat.trim(),
+                        tanggal = tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate() },
+                        tujuan = tujuan.trim(),
+                        perihal = perihal.trim(),
+                        ringkasanIsi = ringkasanIsi.trim(),
+                        namaPejabat = resolvedName,
+                        jabatanPejabat = resolvedJabatan,
+                        nipPejabat = resolvedNip
+                    )
+                }.getOrNull()
+
+                if (draftFile != null) {
+                    val uploadRes = FirebaseStorageEOfficeUploader.uploadMailAttachment(
+                        context = appContext,
+                        uri = Uri.fromFile(draftFile),
+                        mailType = EOfficeMailType.OUTGOING,
+                        mailId = "DRAFT_${System.currentTimeMillis()}"
+                    )
+                    attachment = uploadRes.getOrNull() ?: com.example.data.api.EOfficeUploadedFile(
+                        downloadUrl = Uri.fromFile(draftFile).toString(),
+                        fileName = draftFile.name,
+                        mimeType = "application/pdf",
+                        sizeBytes = draftFile.length()
+                    )
+                }
+            }
+
+            if (attachment == null || attachment.downloadUrl.isBlank()) {
+                _isFeedbackError.value = true
+                _feedbackMessage.value = "Harap buat Draf PDF atau unggah file scan surat terlebih dahulu."
+                _isSubmitting.value = false
+                return@launch
+            }
+
             val res = repository.createOutgoingMail(
                 nomorSurat = nomorSurat,
                 isAutoNumber = isAutoNumber,
@@ -281,9 +324,39 @@ class EOfficeViewModel(
             )
             res.onSuccess { saved ->
                 _uploadedAttachment.value = null
-                _isFeedbackError.value = false
-                _feedbackMessage.value =
-                    "Surat Keluar ${saved.nomorSurat} tersimpan. Buka detail surat lalu klik \"Ajukan TTE\"."
+                if (autoSubmitTte && status == EOfficeMailStatus.BARU) {
+                    val resolvedSignatory = targetSignatoryOption ?: run {
+                        val cleanNip = com.example.model.SignatureRequestRecord.normalizeNip(pejabatNip)
+                        officers.value.firstOrNull {
+                            com.example.model.SignatureRequestRecord.normalizeNip(it.nip).equals(cleanNip, ignoreCase = true)
+                        } ?: EOfficeOfficerOption(
+                            id = "SIG_${cleanNip.ifBlank { "197906072006041011" }}",
+                            nip = cleanNip.ifBlank { "197906072006041011" },
+                            fullName = pejabatNama.ifBlank { "RURI IRWANDI, ST, MT" },
+                            role = "Pengawas",
+                            unit = pejabatJabatan.ifBlank { "Kepala Pelaksana BPBD Kab. Mukomuko" }
+                        )
+                    }
+                    val tteRes = tteRepository.submitSignatureRequest(
+                        mail = saved,
+                        targetSignatory = resolvedSignatory,
+                        actorName = actorName,
+                        actorNip = actorNip,
+                        actorRole = actorRole
+                    )
+                    tteRes.onSuccess {
+                        _isFeedbackError.value = false
+                        _feedbackMessage.value =
+                            "Surat Keluar ${saved.nomorSurat} tersimpan & pengajuan TTE otomatis terkirim ke ${resolvedSignatory.fullName}."
+                    }.onFailure { err ->
+                        _isFeedbackError.value = false
+                        _feedbackMessage.value =
+                            "Surat Keluar ${saved.nomorSurat} tersimpan (Draf). Pengajuan TTE tertunda: ${err.localizedMessage ?: "cek koneksi"}."
+                    }
+                } else {
+                    _isFeedbackError.value = false
+                    _feedbackMessage.value = "Surat Keluar ${saved.nomorSurat} berhasil disimpan ke E-Office."
+                }
                 onSuccess(saved)
             }.onFailure { err ->
                 _isFeedbackError.value = true

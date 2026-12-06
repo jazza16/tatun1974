@@ -567,6 +567,20 @@ fun FormLaporanHarianScreen(
                                         id
                                     }
 
+                                    // Otomatis ajukan TTE 4 Kolom Pejabat sekaligus saat laporan harian disimpan (jika bukan mode latihan)
+                                    if (!com.example.training.SandboxTrainingManager.isSandboxModeActive()) {
+                                        runCatching {
+                                            val autoSpec = PdfGenerator.buildLaporanTteDraftSpec(
+                                                context = context,
+                                                laporan = newLaporan.copy(id = insertedLaporanId),
+                                                listLog = logsList.toList(),
+                                                listLogistik = logistikList.toList(),
+                                                explicitDistrict = selectedKecamatan
+                                            )
+                                            com.example.ui.components.autoSubmitTteSpecIfNeeded(context, autoSpec)
+                                        }
+                                    }
+
                                     withContext(Dispatchers.Main) {
                                         isSaving = false
                                         savedId = insertedLaporanId
@@ -580,16 +594,18 @@ fun FormLaporanHarianScreen(
                             .heightIn(min = 44.dp)
                             .padding(start = 8.dp)
                             .testTag("btnSelanjutnya"),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9800)),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (currentStep == 3 && !isSandboxModeActive) Color(0xFF15803D) else Color(0xFFFF9800)
+                        ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = if (currentStep == 3) {
-                                if (isSandboxModeActive) "Simpan (Latihan)" else "Simpan Laporan"
+                                if (isSandboxModeActive) "Simpan (Latihan)" else "Simpan & Ajukan TTE"
                             } else {
                                 "Selanjutnya"
                             },
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -826,6 +842,16 @@ fun FormLaporanHarianScreen(
                         onDeleteLogistik = { logistikList.remove(it) },
                         onCetakPdfClick = {
                             val currentLaporan = buildCurrentLaporan()
+                            val spec = PdfGenerator.buildLaporanTteDraftSpec(
+                                context = context,
+                                laporan = currentLaporan,
+                                listLog = logsList.toList(),
+                                listLogistik = logistikList.toList(),
+                                explicitDistrict = selectedKecamatan
+                            )
+                            scope.launch(Dispatchers.IO) {
+                                com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
+                            }
                             PdfGenerator.cetakLaporanKePdf(
                                 context = context,
                                 laporan = currentLaporan,
@@ -834,6 +860,17 @@ fun FormLaporanHarianScreen(
                             )
                         },
                         onSimpanPdfClick = {
+                            val currentLaporan = buildCurrentLaporan()
+                            val spec = PdfGenerator.buildLaporanTteDraftSpec(
+                                context = context,
+                                laporan = currentLaporan,
+                                listLog = logsList.toList(),
+                                listLogistik = logistikList.toList(),
+                                explicitDistrict = selectedKecamatan
+                            )
+                            scope.launch(Dispatchers.IO) {
+                                com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
+                            }
                             savePdfToDevice()
                         },
                         laporanTteSpec = PdfGenerator.buildLaporanTteDraftSpec(
@@ -2259,9 +2296,10 @@ private fun Step4AdministrasiDanKomunikasi(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Cetak PDF",
+                            text = "Cetak PDF + TTE",
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            fontSize = 12.sp
                         )
                     }
                     Button(
@@ -2280,9 +2318,10 @@ private fun Step4AdministrasiDanKomunikasi(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Simpan PDF",
+                            text = "Simpan PDF + TTE",
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            fontSize = 12.sp
                         )
                     }
                 }

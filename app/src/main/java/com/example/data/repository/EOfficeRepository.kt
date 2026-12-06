@@ -468,11 +468,15 @@ class EOfficeRepository private constructor(private val appContext: Context) {
 
     /**
      * Mencatat dan mengarsipkan Naskah Dinas Resmi BPBD (Pemberitahuan/Rilis Resmi atau Laporan Berjenjang Pimpinan)
-     * langsung ke daftar Surat Keluar E-Office (`outgoing_mails`).
+     * langsung ke daftar Surat Keluar E-Office (`outgoing_mails`), sekaligus otomatis mengajukan
+     * permohonan Tanda Tangan Elektronik (TTE) ke Kotak Masuk Pejabat tujuan (`autoSubmitTte = true`)
+     * agar petugas tidak bekerja dua kali.
      * Hanya dapat dijalankan apabila sesi login Petugas Resmi (`OfficerAuthManager.isOfficerLoggedIn()`) aktif.
      */
     suspend fun registerOfficialReleaseOrLeadershipReportToOutgoing(
-        payload: com.example.util.OfficialBpbdReleaseReportPayload
+        payload: com.example.util.OfficialBpbdReleaseReportPayload,
+        autoSubmitTte: Boolean = true,
+        submitDualHierarchicalSignatories: Boolean = payload.hierarchyTier.usesDualHierarchicalSignature
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
         val officerAuth = OfficerAuthManager(appContext)
         if (!officerAuth.isOfficerLoggedIn()) {
@@ -546,6 +550,149 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                     .document(docId)
                     .set(record.toCreateFirestoreMap())
                     .await()
+            }
+        }
+
+        // Otomatis ajukan permohonan TTE 1-klik ke Kotak Masuk Pejabat bila diaktifkan
+        if (autoSubmitTte) {
+            val tteRepo = runCatching { TteApprovalRepository.getInstance(appContext) }.getOrNull()
+            val allAuthorized = _officers.value.filter { UserRole.canSignTte(it.role) }
+
+            fun resolveSignatoryOption(
+                rawNip: String,
+                rawName: String,
+                rawJabatan: String
+            ): EOfficeOfficerOption {
+                val cleanNip = com.example.model.SignatureRequestRecord.normalizeNip(rawNip)
+                val byNip = allAuthorized.firstOrNull {
+                    com.example.model.SignatureRequestRecord.normalizeNip(it.nip).equals(cleanNip, ignoreCase = true)
+                }
+                if (byNip != null) return byNip
+                val byName = allAuthorized.firstOrNull {
+                    it.fullName.equals(rawName.trim(), ignoreCase = true)
+                }
+                if (byName != null) return byName
+                val inferredRole = when {
+                    rawJabatan.contains("Kalak", ignoreCase = true) ||
+                        rawJabatan.contains("Kepala Pelaksana", ignoreCase = true) ||
+                        rawJabatan.contains("Pengawas", ignoreCase = true) -> "Pengawas"
+                    rawJabatan.contains("Manajer", ignoreCase = true) ||
+                        rawJabatan.contains("Kabid", ignoreCase = true) ||
+                        rawJabatan.contains("Sekretaris", ignoreCase = true) -> "Manajer Pusdalops-PB"
+                    rawJabatan.contains("Koord", ignoreCase = true) -> "Koord. Administrasi"
+                    else -> "Pengawas"
+                }
+                val finalNip = cleanNip.ifBlank { "197906072006041011" }
+                return EOfficeOfficerOption(
+                    id = "SIG_$finalNip",
+                    nip = finalNip,
+                    fullName = rawName.trim().ifBlank { "RURI IRWANDI, ST, MT" },
+                    role = inferredRole,
+                    unit = rawJabatan.ifBlank { "BPBD Kab. Mukomuko" }
+                )
+            }
+
+            val mainSignatory = resolveSignatoryOption(
+                rawNip = payload.penandatanganNip,
+                rawName = payload.penandatanganNama,
+                rawJabatan = payload.penandatanganJabatan
+            )
+
+            if (tteRepo != null) {
+                if (submitDualHierarchicalSignatories &&
+                    payload.hierarchyTier.usesDualHierarchicalSignature &&
+                    payload.pelaporNama.isNotBlank()
+                ) {
+                    val pelaporOption = resolveSignatoryOption(
+                        rawNip = payload.pelaporNip,
+                        rawName = payload.pelaporNama,
+                        rawJabatan = payload.pelaporJabatan
+                    )
+                    val dualSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = record.id,
+                        category = com.example.model.TteDocumentCategory.OUTGOING_MAIL,
+                        nomorSurat = record.nomorSurat,
+                        docTitle = "${record.nomorSurat} • ${record.perihal}".take(220),
+                        perihal = record.perihal,
+                        pengirimTujuan = record.pengirimTujuan,
+                        tanggal = record.tanggal,
+                        signatoryTargets = listOf(
+                            com.example.model.TteSignatoryTarget(
+                                slotKey = "PELAPOR_KANAN",
+                                roleLabel = payload.pelaporJabatan.ifBlank { "Pejabat Penyusun & Pelapor" },
+                                fullName = pelaporOption.fullName,
+                                nip = pelaporOption.nip,
+                                role = pelaporOption.role
+                            ),
+                            com.example.model.TteSignatoryTarget(
+                                slotKey = "MENGETAHUI_KIRI",
+                                roleLabel = payload.penandatanganJabatan.ifBlank { "Mengetahui / Atasan Penerima Laporan" },
+                                fullName = mainSignatory.fullName,
+                                nip = mainSignatory.nip,
+                                role = mainSignatory.role
+                            )
+                        ),
+                        generateDraftPdfFile = { draftFile }
+                    )
+                    val assignments = dualSpec.signatoryTargets.mapIndexed { idx, slot ->
+                        slot to if (idx == 0) pelaporOption else mainSignatory
+                    }
+                    val multiRes = tteRepo.submitMultiSignatoryDocumentForTteApproval(
+                        spec = dualSpec,
+                        signatoryAssignments = assignments,
+                        actorName = activeName.ifBlank { "Petugas Pusdalops-PB" },
+                        actorNip = activeNip,
+                        actorRole = activeRole
+                    )
+                    val firstReq = multiRes.getOrNull()?.firstOrNull()
+                    if (firstReq != null) {
+                        val pendingRecord = record.copy(
+                            tteStatus = com.example.model.TteWorkflowStatus.PENDING,
+                            tteRequestId = firstReq.id,
+                            tteTargetSignatory = mainSignatory.nip,
+                            tteTargetSignatoryName = "${pelaporOption.fullName} & ${mainSignatory.fullName}",
+                            updatedAtMillis = System.currentTimeMillis()
+                        )
+                        applyLocalTteUpdate(record.id, EOfficeMailType.OUTGOING) { pendingRecord }
+                        if (isFirebaseSignedIn()) {
+                            runCatching {
+                                val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
+                                db.collection(EOfficeMailType.OUTGOING.collectionName)
+                                    .document(record.id)
+                                    .update(
+                                        mapOf(
+                                            "tte_status" to com.example.model.TteWorkflowStatus.PENDING,
+                                            "tte_request_id" to firstReq.id,
+                                            "tte_target_signatory" to mainSignatory.nip,
+                                            "tte_target_signatory_name" to "${pelaporOption.fullName} & ${mainSignatory.fullName}".take(150),
+                                            "updated_at" to System.currentTimeMillis()
+                                        )
+                                    )
+                                    .await()
+                            }
+                        }
+                        return@withContext Result.success(pendingRecord)
+                    }
+                }
+
+                // Pengajuan TTE 1 Pejabat Penandatangan Utama (atau fallback jika dual-column melewati slot yang sama)
+                val singleRes = tteRepo.submitSignatureRequest(
+                    mail = record,
+                    targetSignatory = mainSignatory,
+                    actorName = activeName.ifBlank { "Petugas Pusdalops-PB" },
+                    actorNip = activeNip,
+                    actorRole = activeRole
+                )
+                val createdReq = singleRes.getOrNull()
+                if (createdReq != null) {
+                    val refreshed = _outgoingMails.value.firstOrNull { it.id == record.id } ?: record.copy(
+                        tteStatus = com.example.model.TteWorkflowStatus.PENDING,
+                        tteRequestId = createdReq.id,
+                        tteTargetSignatory = mainSignatory.nip,
+                        tteTargetSignatoryName = mainSignatory.fullName
+                    )
+                    return@withContext Result.success(refreshed)
+                }
             }
         }
 

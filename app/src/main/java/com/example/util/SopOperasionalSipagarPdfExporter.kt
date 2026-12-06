@@ -69,6 +69,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.data.repository.DocumentSettingsRepository
 import com.example.training.SandboxTrainingManager
+import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -1229,6 +1230,31 @@ object SopOperasionalSipagarPdfExporter {
 
                     HorizontalDivider(color = ComposeColor(0xFF334155))
 
+                    val sopScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val sopDialogTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                            "BPBD_MUKOMUKO_V1"
+                        ),
+                        category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
+                        nomorSurat = DOCUMENT_NUMBER,
+                        docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
+                        perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
+                        pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",
+                        generateDraftPdfFile = {
+                            val bytes = generateSopPdfBytes(
+                                context = context,
+                                officerName = officerName.ifBlank { "Administrator Pusdalops-PB" },
+                                officerNip = officerNip.ifBlank { "ADMIN-TI-BPBD" }
+                            )
+                            com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                context = context,
+                                safeFileName = "Draft_SOP_Operasional_SIPAGAR_KITA.pdf",
+                                pdfBytes = bytes
+                            )
+                        }
+                    )
+
                     // Bar Pengajuan TTE QR Pejabat untuk Dokumen SOP Operasional
                     Box(
                         modifier = Modifier
@@ -1236,29 +1262,6 @@ object SopOperasionalSipagarPdfExporter {
                             .background(ComposeColor(0xFF1E293B))
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        val sopDialogTteSpec = com.example.model.TteDocumentDraftSpec(
-                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                                com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
-                                "BPBD_MUKOMUKO_V1"
-                            ),
-                            category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
-                            nomorSurat = DOCUMENT_NUMBER,
-                            docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
-                            perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
-                            pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",
-                            generateDraftPdfFile = {
-                                val bytes = generateSopPdfBytes(
-                                    context = context,
-                                    officerName = officerName.ifBlank { "Administrator Pusdalops-PB" },
-                                    officerNip = officerNip.ifBlank { "ADMIN-TI-BPBD" }
-                                )
-                                com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
-                                    context = context,
-                                    safeFileName = "Draft_SOP_Operasional_SIPAGAR_KITA.pdf",
-                                    pdfBytes = bytes
-                                )
-                            }
-                        )
                         com.example.ui.components.UniversalTteActionBar(
                             spec = sopDialogTteSpec,
                             darkSurface = true,
@@ -1266,7 +1269,7 @@ object SopOperasionalSipagarPdfExporter {
                         )
                     }
 
-                    // Tombol Aksi Unduh & Bagikan PDF Resmi
+                    // Tombol Aksi Unduh & Bagikan PDF Resmi (+ Auto-Ajukan TTE 1-Klik)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1283,6 +1286,9 @@ object SopOperasionalSipagarPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
+                                sopScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, sopDialogTteSpec)
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFFD97706)),
                             shape = RoundedCornerShape(10.dp),
@@ -1300,7 +1306,7 @@ object SopOperasionalSipagarPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF Dokumen SOP",
+                                text = "Unduh PDF SOP + Ajukan TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,
@@ -1317,6 +1323,9 @@ object SopOperasionalSipagarPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
+                                sopScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, sopDialogTteSpec)
+                                }
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, ComposeColor(0xFFFBBF24)),
@@ -1331,7 +1340,7 @@ object SopOperasionalSipagarPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Bagikan",
+                                text = "Bagikan + TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ComposeColor(0xFFFDE68A)

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.data.api.EOfficeUploadedFile
 import com.example.data.api.FirebaseStorageEOfficeUploader
@@ -282,12 +283,49 @@ internal fun AddOutgoingMailDialog(
         perihal: String,
         status: String,
         pejabatNama: String,
-        pejabatNip: String
+        pejabatJabatan: String,
+        pejabatNip: String,
+        ringkasanIsi: String,
+        autoSubmitTte: Boolean,
+        selectedOfficer: EOfficeOfficerOption?
     ) -> Unit
 ) {
     val context = LocalContext.current
     val (defaultKalaksaName, defaultKalaksaNip) = remember(context) {
         TrcAssignmentPdfGenerator.resolveKalaksaIdentity(context)
+    }
+
+    val eOfficeRepo = remember { com.example.data.repository.EOfficeRepository.getInstance(context) }
+    val officerOptions by eOfficeRepo.officers.collectAsStateWithLifecycle()
+    val authorizedSignatories = remember(officerOptions, defaultKalaksaName, defaultKalaksaNip) {
+        val filtered = officerOptions.filter { com.example.security.UserRole.canSignTte(it.role) }
+        if (filtered.isNotEmpty()) {
+            filtered
+        } else {
+            listOf(
+                EOfficeOfficerOption(
+                    id = "SIG_KALAKSA",
+                    nip = defaultKalaksaNip.ifBlank { "197906072006041011" },
+                    fullName = defaultKalaksaName.ifBlank { "RURI IRWANDI, ST, MT" },
+                    role = "Pengawas",
+                    unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
+                ),
+                EOfficeOfficerOption(
+                    id = "SIG_MANAJER",
+                    nip = "197401282006041006",
+                    fullName = "HITATUN ARAZAK",
+                    role = "Manajer Pusdalops-PB",
+                    unit = "Pusdalops-PB BPBD Kab. Mukomuko"
+                ),
+                EOfficeOfficerOption(
+                    id = "SIG_KOORD",
+                    nip = "197903122006041007",
+                    fullName = "AAN FITRADINATA, SE",
+                    role = "Koord. Administrasi",
+                    unit = "Sekretariat BPBD Kab. Mukomuko"
+                )
+            )
+        }
     }
 
     var useAutoNumber by remember { mutableStateOf(true) }
@@ -301,6 +339,11 @@ internal fun AddOutgoingMailDialog(
     var pejabatNama by remember { mutableStateOf(defaultKalaksaName) }
     var pejabatJabatan by remember { mutableStateOf("Kepala Pelaksana BPBD Kabupaten Mukomuko") }
     var pejabatNip by remember { mutableStateOf(defaultKalaksaNip) }
+    var selectedOfficerOption by remember(authorizedSignatories) {
+        mutableStateOf(authorizedSignatories.firstOrNull())
+    }
+    var signatoryDropdownExpanded by remember { mutableStateOf(false) }
+    var autoSubmitTte by remember { mutableStateOf(true) }
     var selectedStatus by remember { mutableStateOf(EOfficeMailStatus.BARU) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -326,8 +369,8 @@ internal fun AddOutgoingMailDialog(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFFEF3C7),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                    color = Color(0xFFECFDF5),
+                    border = BorderStroke(1.dp, Color(0xFF10B981)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -337,15 +380,15 @@ internal fun AddOutgoingMailDialog(
                         Icon(
                             imageVector = Icons.Default.Draw,
                             contentDescription = null,
-                            tint = Color(0xFF92400E),
+                            tint = Color(0xFF047857),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Keamanan TTE: QR TTE tidak menempel otomatis. Setelah draf disimpan, klik \"Ajukan TTE\" agar disetujui Pejabat berwenang.",
+                            text = "Alur 1-Klik: Draf PDF dibuat otomatis & pengajuan TTE langsung terkirim ke Kotak Masuk Pejabat saat Anda menekan tombol Simpan & Ajukan TTE.",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF92400E),
+                            color = Color(0xFF065F46),
                             lineHeight = 14.sp
                         )
                     }
@@ -477,6 +520,56 @@ internal fun AddOutgoingMailDialog(
                         .testTag("input_outgoing_perihal")
                 )
 
+                ExposedDropdownMenuBox(
+                    expanded = signatoryDropdownExpanded,
+                    onExpandedChange = { signatoryDropdownExpanded = !signatoryDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = "${pejabatNama.ifBlank { "Pilih Pejabat Penandatangan" }} (NIP. ${pejabatNip.ifBlank { "-" }})",
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Pilih Akun Pejabat Penandatangan TTE", fontSize = 11.5.sp) },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = signatoryDropdownExpanded)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .testTag("dropdown_outgoing_signatory")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = signatoryDropdownExpanded,
+                        onDismissRequest = { signatoryDropdownExpanded = false }
+                    ) {
+                        authorizedSignatories.forEach { officer ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(officer.fullName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("${officer.role} • NIP. ${officer.nip}", fontSize = 10.sp)
+                                    }
+                                },
+                                onClick = {
+                                    selectedOfficerOption = officer
+                                    pejabatNama = officer.fullName
+                                    pejabatNip = officer.nip
+                                    pejabatJabatan = when {
+                                        officer.role.contains("Pengawas", ignoreCase = true) ||
+                                            officer.role.contains("Kalak", ignoreCase = true) ->
+                                            "Kepala Pelaksana BPBD Kabupaten Mukomuko"
+                                        officer.role.contains("Manajer", ignoreCase = true) ->
+                                            "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko"
+                                        else -> officer.role
+                                    }
+                                    signatoryDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = pejabatNama,
                     onValueChange = { pejabatNama = it },
@@ -508,27 +601,59 @@ internal fun AddOutgoingMailDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Status Awal Dokumen:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("Status & Pengajuan TTE Otomatis:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(EOfficeMailStatus.BARU, EOfficeMailStatus.SELESAI).forEach { st ->
-                        FilterChip(
-                            selected = selectedStatus == st,
-                            onClick = { selectedStatus = st },
-                            label = {
-                                Text(
-                                    text = if (st == EOfficeMailStatus.BARU) "Baru (Ajukan TTE)" else "Selesai (Sudah TTD)",
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        )
-                    }
+                    FilterChip(
+                        selected = autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
+                        onClick = {
+                            selectedStatus = EOfficeMailStatus.BARU
+                            autoSubmitTte = true
+                        },
+                        label = {
+                            Text(
+                                text = "Simpan & Langsung Ajukan TTE (1-Klik)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    )
+                    FilterChip(
+                        selected = !autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
+                        onClick = {
+                            selectedStatus = EOfficeMailStatus.BARU
+                            autoSubmitTte = false
+                        },
+                        label = {
+                            Text(
+                                text = "Simpan Draf Saja",
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    )
+                    FilterChip(
+                        selected = selectedStatus == EOfficeMailStatus.SELESAI,
+                        onClick = {
+                            selectedStatus = EOfficeMailStatus.SELESAI
+                            autoSubmitTte = false
+                        },
+                        label = {
+                            Text(
+                                text = "Selesai (Sudah TTD)",
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    )
                 }
 
                 Button(
@@ -555,7 +680,7 @@ internal fun AddOutgoingMailDialog(
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Buat Draf PDF Resmi (Tanpa QR TTE)",
+                        text = "Pratinjau / Unggah Draf PDF Manual (Opsional)",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White
@@ -563,7 +688,7 @@ internal fun AddOutgoingMailDialog(
                 }
 
                 EOfficeAttachmentPickerSection(
-                    title = "Atau Upload File Scan Surat (PDF / Foto) *",
+                    title = "Atau Upload File Scan Surat (Opsional bila memakai Draf Otomatis)",
                     isUploading = isUploading,
                     uploadedFile = uploadedFile,
                     onPickPdfOrFile = { openDocLauncher.launch(arrayOf("application/pdf", "image/*")) },
@@ -586,12 +711,23 @@ internal fun AddOutgoingMailDialog(
                         perihal,
                         selectedStatus,
                         pejabatNama,
-                        pejabatNip
+                        pejabatJabatan,
+                        pejabatNip,
+                        ringkasanIsi,
+                        autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
+                        selectedOfficerOption
                     )
                 },
                 enabled = !isUploading && !isSubmitting &&
                     nomorSurat.isNotBlank() && tujuan.isNotBlank() &&
-                    perihal.isNotBlank() && uploadedFile != null,
+                    perihal.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU) {
+                        Color(0xFF15803D)
+                    } else {
+                        Color(0xFF1E40AF)
+                    }
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("btn_submit_outgoing_mail")
@@ -600,7 +736,15 @@ internal fun AddOutgoingMailDialog(
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                Text("Simpan Surat Keluar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU) {
+                        "Simpan & Ajukan TTE"
+                    } else {
+                        "Simpan Surat Keluar"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         dismissButton = {

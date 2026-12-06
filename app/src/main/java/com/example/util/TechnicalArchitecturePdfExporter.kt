@@ -61,6 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.data.repository.DocumentSettingsRepository
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -735,7 +736,32 @@ object TechnicalArchitecturePdfExporter {
 
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
 
-                    // Action Bar Cetak / Unduh & Bagikan PDF
+                    val techScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val techTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                            "DOK_TEKNIS_ALUR_SIPAGAR"
+                        ),
+                        category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                            classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
+                            docTag = "DOK-TEKNIS"
+                        ),
+                        docTitle = "Dokumen Teknis & Alur Ruang Kerja SIPAGAR KITA",
+                        perihal = "Dokumen Teknis Alur Pelaporan Warga & Panduan Ruang Kerja / Tactical Command Center SIPAGAR KITA",
+                        pengirimTujuan = "Kepala Pelaksana & Administrator Pusdalops-PB BPBD Kab. Mukomuko",
+                        generateDraftPdfFile = {
+                            exportTechnicalGuideToPdf(
+                                context = context,
+                                officerName = officerName,
+                                officerNip = officerNip,
+                                preferDirectView = false,
+                                shareAfterExport = false
+                            ) ?: File(context.cacheDir, "Draft_Dokumen_Teknis_SIPAGAR_KITA.pdf")
+                        }
+                    )
+
+                    // Action Bar Cetak / Unduh & Bagikan PDF (+ Auto-Ajukan TTE 1-Klik)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -751,6 +777,9 @@ object TechnicalArchitecturePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
+                                techScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, techTteSpec)
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = androidx.compose.ui.graphics.Color(0xFF16A34A)
@@ -769,7 +798,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Simpan & Buka PDF",
+                                text = "Simpan PDF + TTE",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = androidx.compose.ui.graphics.Color.White
@@ -784,6 +813,9 @@ object TechnicalArchitecturePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
+                                techScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, techTteSpec)
+                                }
                             },
                             border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF4ADE80)),
                             shape = RoundedCornerShape(8.dp),
@@ -800,7 +832,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Bagikan PDF (WA/Email)",
+                                text = "Bagikan PDF + TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
@@ -814,29 +846,6 @@ object TechnicalArchitecturePdfExporter {
                             .background(androidx.compose.ui.graphics.Color(0xFF181C24))
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        val techTteSpec = com.example.model.TteDocumentDraftSpec(
-                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                                "DOK_TEKNIS_ALUR_SIPAGAR"
-                            ),
-                            category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                            nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
-                                classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
-                                docTag = "DOK-TEKNIS"
-                            ),
-                            docTitle = "Dokumen Teknis & Alur Ruang Kerja SIPAGAR KITA",
-                            perihal = "Dokumen Teknis Alur Pelaporan Warga & Panduan Ruang Kerja / Tactical Command Center SIPAGAR KITA",
-                            pengirimTujuan = "Kepala Pelaksana & Administrator Pusdalops-PB BPBD Kab. Mukomuko",
-                            generateDraftPdfFile = {
-                                exportTechnicalGuideToPdf(
-                                    context = context,
-                                    officerName = officerName,
-                                    officerNip = officerNip,
-                                    preferDirectView = false,
-                                    shareAfterExport = false
-                                ) ?: File(context.cacheDir, "Draft_Dokumen_Teknis_SIPAGAR_KITA.pdf")
-                            }
-                        )
                         com.example.ui.components.UniversalTteActionBar(
                             spec = techTteSpec,
                             darkSurface = true,
@@ -1896,7 +1905,30 @@ object TechnicalArchitecturePdfExporter {
 
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
 
-                    // Action Bar Cetak / Unduh & Bagikan PDF Polos
+                    val keynoteScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val keynoteTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                            "KEYNOTE_LAUNCHING_SIPAGAR"
+                        ),
+                        category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                        nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
+                            classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
+                            docTag = "KEYNOTE-SIPAGAR"
+                        ),
+                        docTitle = "Naskah Keynote Launching SIPAGAR KITA",
+                        perihal = "Naskah Paparan Utama Keynote Speaker pada Acara Rilis Perdana Aplikasi SIPAGAR KITA",
+                        pengirimTujuan = "Kepala Pelaksana & Pimpinan Daerah Kab. Mukomuko",
+                        generateDraftPdfFile = {
+                            exportKeynoteLaunchingToPdf(
+                                context = context,
+                                preferDirectView = false,
+                                shareAfterExport = false
+                            ) ?: File(context.cacheDir, "Draft_Keynote_SIPAGAR_KITA.pdf")
+                        }
+                    )
+
+                    // Action Bar Cetak / Unduh & Bagikan PDF Polos (+ Auto-Ajukan TTE 1-Klik)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1910,6 +1942,9 @@ object TechnicalArchitecturePdfExporter {
                                     context = context,
                                     preferDirectView = true
                                 )
+                                keynoteScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, keynoteTteSpec)
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = androidx.compose.ui.graphics.Color(0xFF0284C7)
@@ -1928,7 +1963,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Simpan & Buka PDF",
+                                text = "Simpan PDF + TTE",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = androidx.compose.ui.graphics.Color.White
@@ -1941,6 +1976,9 @@ object TechnicalArchitecturePdfExporter {
                                     context = context,
                                     preferDirectView = false
                                 )
+                                keynoteScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, keynoteTteSpec)
+                                }
                             },
                             border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
                             shape = RoundedCornerShape(8.dp),
@@ -1957,7 +1995,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Bagikan PDF (WA/Email)",
+                                text = "Bagikan PDF + TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
@@ -1971,27 +2009,6 @@ object TechnicalArchitecturePdfExporter {
                             .background(androidx.compose.ui.graphics.Color(0xFF181C24))
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        val keynoteTteSpec = com.example.model.TteDocumentDraftSpec(
-                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                                com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                                "KEYNOTE_LAUNCHING_SIPAGAR"
-                            ),
-                            category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                            nomorSurat = com.example.model.OfficialDocumentNumbering.buildBulletinOrReportNumber(
-                                classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
-                                docTag = "KEYNOTE-SIPAGAR"
-                            ),
-                            docTitle = "Naskah Keynote Launching SIPAGAR KITA",
-                            perihal = "Naskah Paparan Utama Keynote Speaker pada Acara Rilis Perdana Aplikasi SIPAGAR KITA",
-                            pengirimTujuan = "Kepala Pelaksana & Pimpinan Daerah Kab. Mukomuko",
-                            generateDraftPdfFile = {
-                                exportKeynoteLaunchingToPdf(
-                                    context = context,
-                                    preferDirectView = false,
-                                    shareAfterExport = false
-                                ) ?: File(context.cacheDir, "Draft_Keynote_SIPAGAR_KITA.pdf")
-                            }
-                        )
                         com.example.ui.components.UniversalTteActionBar(
                             spec = keynoteTteSpec,
                             darkSurface = true,

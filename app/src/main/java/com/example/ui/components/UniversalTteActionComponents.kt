@@ -73,6 +73,97 @@ import com.example.util.DisplayScaleLockHelper
 import kotlinx.coroutines.launch
 
 /**
+ * Helper terpusat untuk mengajukan Tanda Tangan Elektronik (TTE) secara otomatis (1-Klik)
+ * saat petugas menyimpan, mengarsipkan, atau mencetak dokumen resmi.
+ * - Jika dokumen sudah memiliki pengajuan PENDING atau APPROVED untuk `spec.documentKey`, tidak mengajukan ulang.
+ * - Mendukung dokumen Multi-Penandatangan (2–4 kolom) maupun 1 Penandatangan secara otomatis.
+ */
+suspend fun autoSubmitTteSpecIfNeeded(
+    context: android.content.Context,
+    spec: TteDocumentDraftSpec
+): Result<List<SignatureRequestRecord>> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val officerAuth = OfficerAuthManager(context)
+    if (!officerAuth.isOfficerLoggedIn()) {
+        return@withContext Result.failure(IllegalStateException("Hanya Petugas Resmi yang dapat mengajukan TTE."))
+    }
+    val tteRepo = TteApprovalRepository.getInstance(context)
+    val eOfficeRepo = EOfficeRepository.getInstance(context)
+
+    val existing = tteRepo.allRequests.value.filter {
+        it.mailId.equals(spec.documentKey, ignoreCase = true) && (it.isPending || it.isApproved)
+    }
+    if (existing.isNotEmpty()) {
+        return@withContext Result.success(existing)
+    }
+
+    val allOfficers = eOfficeRepo.officers.value
+    val authorizedSignatories = (
+        allOfficers.filter { UserRole.canSignTte(it.role) } +
+            officerAuth.getOfficerRoster()
+                .filter { UserRole.canSignTte(it.role) }
+                .map {
+                    EOfficeOfficerOption(
+                        id = it.id,
+                        nip = it.nip,
+                        fullName = it.fullName,
+                        role = it.role,
+                        unit = it.unit
+                    )
+                }
+        ).distinctBy { SignatureRequestRecord.normalizeNip(it.nip).ifBlank { it.fullName } }
+
+    val actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" }
+    val actorNip = officerAuth.getOfficerBadgeId()
+    val actorRole = officerAuth.getOfficerRole()
+
+    val multiTargets = TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
+    if (multiTargets.size >= 2) {
+        val selections = multiTargets.map { target ->
+            val cleanNip = SignatureRequestRecord.normalizeNip(target.nip)
+            val matched = authorizedSignatories.firstOrNull {
+                cleanNip.isNotBlank() && SignatureRequestRecord.normalizeNip(it.nip).equals(cleanNip, ignoreCase = true)
+            } ?: authorizedSignatories.firstOrNull {
+                val coreName = target.fullName.substringBefore(",").trim()
+                coreName.length >= 4 && it.fullName.contains(coreName, ignoreCase = true)
+            } ?: EOfficeOfficerOption(
+                id = "SLOT_${target.slotKey}",
+                nip = cleanNip.ifBlank { "197906072006041011" },
+                fullName = target.fullName.ifBlank { target.roleLabel },
+                role = target.role.ifBlank { "Pengawas" },
+                unit = target.roleLabel
+            )
+            target to matched
+        }
+        return@withContext tteRepo.submitMultiSignatoryDocumentForTteApproval(
+            spec = spec,
+            signatoryAssignments = selections,
+            actorName = actorName,
+            actorNip = actorNip,
+            actorRole = actorRole
+        )
+    } else {
+        val defaultSignatory = authorizedSignatories.firstOrNull {
+            it.role.contains("Pengawas", ignoreCase = true) ||
+                it.role.contains("Kalak", ignoreCase = true) ||
+                it.role.contains("Manajer", ignoreCase = true)
+        } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
+            id = "SIGNATORY_DEFAULT_KALAKSA",
+            nip = "197906072006041011",
+            fullName = "RURI IRWANDI, ST, MT",
+            role = "Pengawas",
+            unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
+        )
+        return@withContext tteRepo.submitDocumentForTteApproval(
+            spec = spec,
+            targetSignatory = defaultSignatory,
+            actorName = actorName,
+            actorNip = actorNip,
+            actorRole = actorRole
+        ).map { listOf(it) }
+    }
+}
+
+/**
  * Panel & tombol alur persetujuan Tanda Tangan Elektronik (TTE) QR Code universal
  * untuk seluruh dokumen resmi BPBD (SPT TRC, Surat Jalan Logistik, Surat Tugas Relawan,
  * Laporan Harian, Laporan DaLA, Berita Acara Stock Opname, Tren Bencana, Direktori Relawan, SOP).
@@ -123,6 +214,7 @@ fun UniversalTteActionBar(
     }
 
     var showSubmitDialog by remember { mutableStateOf(false) }
+    var isQuickSubmitting by remember { mutableStateOf(false) }
     var verifyDocId by remember { mutableStateOf<String?>(null) }
     var revokeTargetRequest by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var isRevoking by remember { mutableStateOf(false) }
@@ -162,40 +254,91 @@ fun UniversalTteActionBar(
     ) {
         when {
             documentRequests.isEmpty() -> {
-                Button(
-                    onClick = { showSubmitDialog = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF15803D),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Draw,
-                        contentDescription = "Ajukan TTE Pejabat",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val btnLabel = when {
-                        isMultiSignatoryDoc && compact ->
-                            "Ajukan TTE QR Pejabat (${resolvedMultiSignatories.size} Penandatangan Sekaligus)"
-                        isMultiSignatoryDoc ->
-                            "Ajukan TTE QR Pejabat • Auto-Request ${resolvedMultiSignatories.size} Penandatangan (${TteDocumentCategory.toDisplayLabel(spec.category)})"
-                        compact ->
-                            "Ajukan TTE QR Pejabat"
-                        else ->
-                            "Ajukan TTE QR Pejabat (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                    Button(
+                        onClick = {
+                            if (isQuickSubmitting) return@Button
+                            isQuickSubmitting = true
+                            scope.launch {
+                                val res = autoSubmitTteSpecIfNeeded(context, spec)
+                                isQuickSubmitting = false
+                                res.onSuccess { list ->
+                                    val count = list.size
+                                    val msg = if (count >= 2) {
+                                        "TTE 1-Klik terkirim sekaligus ke $count Pejabat Penandatangan."
+                                    } else {
+                                        "TTE 1-Klik terkirim ke Kotak Masuk ${list.firstOrNull()?.targetSignatoryName ?: "Pejabat"}."
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }.onFailure {
+                                    // Fallback ke dialog pemilihan manual apabila butuh tautan akun Google atau kustomisasi
+                                    showSubmitDialog = true
+                                }
+                            }
+                        },
+                        enabled = !isQuickSubmitting,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF15803D),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
+                    ) {
+                        if (isQuickSubmitting) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Draw,
+                                contentDescription = "Ajukan TTE Pejabat 1-Klik",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        val btnLabel = when {
+                            isQuickSubmitting -> "Mengajukan TTE 1-Klik..."
+                            isMultiSignatoryDoc && compact ->
+                                "Ajukan TTE 1-Klik (${resolvedMultiSignatories.size} Pejabat)"
+                            isMultiSignatoryDoc ->
+                                "Ajukan TTE QR 1-Klik (${resolvedMultiSignatories.size} Penandatangan Sekaligus)"
+                            compact ->
+                                "Ajukan TTE QR (1-Klik)"
+                            else ->
+                                "Ajukan TTE QR 1-Klik (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                        }
+                        Text(
+                            text = btnLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
-                    Text(
-                        text = btnLabel,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+
+                    OutlinedButton(
+                        onClick = { showSubmitDialog = true },
+                        enabled = !isQuickSubmitting,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (darkSurface) Color(0xFF38BDF8) else Color(0xFF0284C7)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            text = "Pilih Pejabat",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (darkSurface) Color(0xFF7DD3FC) else Color(0xFF0369A1)
+                        )
+                    }
                 }
             }
 
