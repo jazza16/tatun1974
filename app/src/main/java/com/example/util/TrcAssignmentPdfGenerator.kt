@@ -783,29 +783,11 @@ object TrcAssignmentPdfGenerator {
                             sizePt = qrSizePt
                         )
 
-                        y = qrTop + qrSizePt + (if (useCompactClosing) 10f else 12f)
-                        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                color = Color.rgb(6, 95, 70)
-                                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                                textAlign = Paint.Align.CENTER
-                                textSize = if (useCompactClosing) 6.6f else 7.2f
-                            }
-                        )
-                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                            canvas = canvas,
-                            text = "Scan untuk verifikasi keaslian dokumen",
-                            x = sigCenterX,
-                            y = y,
-                            maxWidth = sigMaxW + 8f,
-                            basePaint = qrCaptionPaint,
-                            initialFontSize = if (useCompactClosing) 6.6f else 7.2f,
-                            minFontSize = 5.4f
-                        )
+                        y = qrTop + qrSizePt + (if (useCompactClosing) 4f else 6f)
                     } else {
                         // Ruang kosong putih bersih pada draf sebelum TTE disetujui Pejabat
                         // agar saat QR TTE ditempel di tengah kolom tanda tangan tidak menimpa teks apa pun.
-                        y = qrTop + qrSizePt + (if (useCompactClosing) 10f else 12f)
+                        y = qrTop + qrSizePt + (if (useCompactClosing) 4f else 6f)
                     }
 
                     y += if (useCompactClosing) 13f else 15f
@@ -910,7 +892,6 @@ object TrcAssignmentPdfGenerator {
             appendLine("0 -20 Td (KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO) Tj")
             appendLine("0 -14 Td ($kalaksaName | NIP. $kalaksaNip | Tanggal: $dateStr) Tj")
             appendLine("0 -14 Td (TTE Verify URL: ${QrCodeGenerator.buildVerifyUrl(order.tteDocId.ifBlank { order.orderId })}) Tj")
-            appendLine("0 -14 Td (Scan untuk verifikasi keaslian dokumen) Tj")
             appendLine("0 -14 Td (${docSettings.footerText}) Tj")
             append("ET")
         }
@@ -1538,8 +1519,8 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TIM REAKSI CEPAT (TRC)", c2, y, colSigMaxW, sigRolePaint, 8.6f, 6.2f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KOORDINATOR POSKO PENERIMA", c3, y, colSigMaxW, sigRolePaint, 8.6f, 6.0f)
 
-            val row1QrSizePt = 48f
-            val row1QrTop = y + 5.5f
+            val row1QrSizePt = 50f
+            val row1QrTop = y + 8f
             listOf(c1 to whApprovedTte, c2 to trcApprovedTte, c3 to poskoApprovedTte).forEach { (colCenterX, tteRec) ->
                 if (tteRec != null) {
                     val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
@@ -1549,16 +1530,6 @@ object TrcAssignmentPdfGenerator {
                         left = colCenterX - (row1QrSizePt / 2f),
                         top = row1QrTop,
                         sizePt = row1QrSizePt
-                    )
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                        canvas = canvas,
-                        text = "Scan untuk verifikasi keaslian dokumen",
-                        x = colCenterX,
-                        y = row1QrTop + row1QrSizePt + 7.5f,
-                        maxWidth = colSigMaxW + 4f,
-                        basePaint = qrCaptionPaint,
-                        initialFontSize = 6.2f,
-                        minFontSize = 4.8f
                     )
                 }
             }
@@ -1592,24 +1563,14 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.8f, 6.4f)
             kalakApprovedTte?.let { tteRec ->
                 val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                val qrSizePt = 52f
-                val qrTop = y + 5.5f
+                val qrSizePt = 54f
+                val qrTop = y + 8.5f
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
                     content = verifyUrl,
                     left = centerX - (qrSizePt / 2f),
                     top = qrTop,
                     sizePt = qrSizePt
-                )
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "Scan untuk verifikasi keaslian dokumen",
-                    x = centerX,
-                    y = qrTop + qrSizePt + 8.0f,
-                    maxWidth = kalaksaSigMaxW,
-                    basePaint = qrCaptionPaint,
-                    initialFontSize = 6.6f,
-                    minFontSize = 5.2f
                 )
             }
             y += kalaksaGapPt

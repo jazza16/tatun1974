@@ -1827,10 +1827,10 @@ object PdfGenerator {
             val nameBaselineY = nipBaselineY - 12.0f
             if (approvedOpTte != null) {
                 val topBound = role2Y + 4f
-                val bottomBound = nameBaselineY - 18f
-                val availQrH = (bottomBound - topBound).coerceAtLeast(36f)
-                val qrSize = availQrH.coerceIn(44f, 54f)
-                val qrTop = role2Y + 4.5f
+                val bottomBound = nameBaselineY - 10f
+                val slotH = (bottomBound - topBound).coerceAtLeast(42f)
+                val qrSize = (slotH - 4f).coerceIn(40f, 56f)
+                val qrTop = topBound + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
                 val qrPayload = QrCodeGenerator.buildVerifyUrl(approvedOpTte.docId)
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
@@ -1838,16 +1838,6 @@ object PdfGenerator {
                     left = sigCenterX - (qrSize / 2f),
                     top = qrTop,
                     sizePt = qrSize
-                )
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "Scan untuk verifikasi keaslian dokumen",
-                    x = sigCenterX,
-                    y = (qrTop + qrSize + 8.5f).coerceAtMost(nameBaselineY - 10.5f),
-                    maxWidth = sigMaxTextW + 6f,
-                    basePaint = sptQrCaptionPaint,
-                    initialFontSize = 6.8f,
-                    minFontSize = 5.4f
                 )
             }
 
@@ -2379,28 +2369,18 @@ object PdfGenerator {
                 minFontSize = 6.8f
             )
 
-            // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (QR 56 pt + caption 6.8 pt, jarak ke nama tetap 98 pt)
+            // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (QR TTE bersih, jarak ke nama tetap 98 pt)
             if (approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
                 val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTte.docId)
-                val qrSizePt = 56f
+                val qrSizePt = 58f
                 val qrLeft = centerX - (qrSizePt / 2f)
-                val qrTop = topY + 18.5f
+                val qrTop = topY + 23f
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
                     content = verifyUrl,
                     left = qrLeft,
                     top = qrTop,
                     sizePt = qrSizePt
-                )
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "Scan untuk verifikasi keaslian dokumen",
-                    x = centerX,
-                    y = qrTop + qrSizePt + 9.0f,
-                    maxWidth = maxWidth + 6f,
-                    basePaint = qrCaptionPaint,
-                    initialFontSize = 6.8f,
-                    minFontSize = 5.4f
                 )
             }
 

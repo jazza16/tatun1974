@@ -605,7 +605,7 @@ object SopOperasionalSipagarPdfExporter {
             null
         }
 
-        val boxHeight = if (approvedSopTte != null) 114f else 56f
+        val boxHeight = 114f
         val signBlockTotalHeight = 8f + 14f + 14f + signSubLayout.height + 10f + boxHeight + 4f
         ensureSpace(signBlockTotalHeight)
 
@@ -668,77 +668,63 @@ object SopOperasionalSipagarPdfExporter {
         val centeredBoldPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER }
         val centeredBodyPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
 
+        val roleLabel = approvedSopTte?.targetSignatoryJabatan?.takeIf { it.isNotBlank() }
+            ?: approvedSopTte?.targetSignatoryRole?.takeIf { it.isNotBlank() }
+            ?: "Kepala Pelaksana / Manajer Pusdalops-PB"
+        val signatoryName = approvedSopTte?.targetSignatoryName?.takeIf { it.isNotBlank() }
+            ?: "RURI IRWANDI, ST. MT"
+        val nipFormatted = approvedSopTte?.targetSignatory?.takeIf { it.isNotBlank() }
+            ?.let { "NIP. $it" }
+            ?: "NIP. 197906072006041011"
+
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas,
+            "Disahkan Oleh: $roleLabel",
+            rightCenterX,
+            boxRight.top + 13f,
+            rightInnerMaxW,
+            centeredBoldPaint,
+            8.2f,
+            6.0f
+        )
+
         if (approvedSopTte != null) {
-            val roleLabel = approvedSopTte.targetSignatoryJabatan.ifBlank {
-                approvedSopTte.targetSignatoryRole.ifBlank { "Kepala Pelaksana / Manajer Pusdalops-PB" }
-            }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas,
-                "Disahkan Oleh: $roleLabel",
-                rightCenterX,
-                boxRight.top + 13f,
-                rightInnerMaxW,
-                centeredBoldPaint,
-                8.4f,
-                6.2f
-            )
             val qrPayload = approvedSopTte.effectiveVerifyUrl
-            val qrSize = 38f
+            val slotTop = boxRight.top + 18f
+            val slotBottom = boxRight.top + 85f
+            val slotH = (slotBottom - slotTop).coerceAtLeast(46f)
+            val qrSize = (slotH - 4f).coerceIn(40f, 56f)
+            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = qrPayload,
                 left = rightCenterX - (qrSize / 2f),
-                top = boxRight.top + 20f,
+                top = qrTop,
                 sizePt = qrSize
             )
-            val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
-                textSize = 5.4f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-                textAlign = Paint.Align.CENTER
-            }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = rightCenterX,
-                y = boxRight.top + 66f,
-                maxWidth = rightInnerMaxW,
-                basePaint = captionPaint,
-                initialFontSize = 5.4f,
-                minFontSize = 4.4f
-            )
-            val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = true }
-            val signatoryName = approvedSopTte.targetSignatoryName.ifBlank { "RURI IRWANDI, ST. MT" }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = signatoryName,
-                x = rightCenterX,
-                y = boxRight.top + 96f,
-                maxWidth = rightInnerMaxW,
-                basePaint = underlineBoldPaint,
-                initialFontSize = 8.4f,
-                minFontSize = 6.2f
-            )
-            val nipFormatted = if (approvedSopTte.targetSignatory.isNotBlank()) {
-                "NIP. ${approvedSopTte.targetSignatory}"
-            } else {
-                "NIP. 197906072006041011"
-            }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = nipFormatted,
-                x = rightCenterX,
-                y = boxRight.top + 106f,
-                maxWidth = rightInnerMaxW,
-                basePaint = centeredBodyPaint,
-                initialFontSize = 7.4f,
-                minFontSize = 5.8f
-            )
-        } else {
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disahkan Oleh:", boxRight.left + 8f, boxRight.top + 14f, rightInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Kepala Pelaksana / Manajer Pusdalops-PB", boxRight.left + 8f, boxRight.top + 27f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "BPBD Kabupaten Mukomuko", boxRight.left + 8f, boxRight.top + 40f, rightInnerMaxW, bodyPaint, 8.8f, 6.5f)
         }
+
+        val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = true }
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = signatoryName,
+            x = rightCenterX,
+            y = boxRight.top + 96f,
+            maxWidth = rightInnerMaxW,
+            basePaint = underlineBoldPaint,
+            initialFontSize = 8.4f,
+            minFontSize = 6.2f
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = nipFormatted,
+            x = rightCenterX,
+            y = boxRight.top + 106f,
+            maxWidth = rightInnerMaxW,
+            basePaint = centeredBodyPaint,
+            initialFontSize = 7.4f,
+            minFontSize = 5.8f
+        )
 
         drawPageFooter(canvas, pageWidth, pageHeight, marginH, pageNumber, footerPaint)
         pdfDocument.finishPage(currentPage)

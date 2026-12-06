@@ -472,12 +472,16 @@ object VolunteerAssignmentPdfGenerator {
                     minFontSize = 7.0f
                 )
 
-                // Ruang tanda tangan bersih (hanya merender QR Code TTE di tengah kolom apabila telah disetujui Pejabat via 2FA)
+                // Ruang tanda tangan bersih 78 pt (hanya merender QR Code TTE tepat di tengah kolom apabila telah disetujui Pejabat via 2FA)
+                val sigDropGapPt = 78f
                 if (approvedTteRecord != null && approvedTteRecord.isApproved && approvedTteRecord.docId.isNotBlank()) {
                     val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTteRecord.docId)
-                    val qrSizePt = 44f
+                    val slotTop = y + 4f
+                    val slotBottom = y + sigDropGapPt - 10f
+                    val slotH = (slotBottom - slotTop).coerceAtLeast(48f)
+                    val qrSizePt = (slotH - 4f).coerceIn(44f, 56f)
+                    val qrTop = slotTop + ((slotH - qrSizePt) / 2f).coerceAtLeast(1f)
                     val qrLeft = signCenterX - (qrSizePt / 2f)
-                    val qrTop = y + 7f
                     QrCodeGenerator.drawQrVectorOnCanvas(
                         canvas = canvas,
                         content = verifyUrl,
@@ -485,27 +489,9 @@ object VolunteerAssignmentPdfGenerator {
                         top = qrTop,
                         sizePt = qrSizePt
                     )
-                    val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(6, 95, 70)
-                            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                            textAlign = Paint.Align.CENTER
-                            textSize = 6.2f
-                        }
-                    )
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                        canvas = canvas,
-                        text = "Scan untuk verifikasi keaslian dokumen",
-                        x = signCenterX,
-                        y = qrTop + qrSizePt + 8f,
-                        maxWidth = 220f,
-                        basePaint = qrCaptionPaint,
-                        initialFontSize = 6.2f,
-                        minFontSize = 4.8f
-                    )
                 }
 
-                y += 72f
+                y += sigDropGapPt
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = finalOfficerName.uppercase(),

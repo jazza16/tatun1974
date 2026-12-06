@@ -23,11 +23,14 @@ class SipagarBootCompletedReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         if (action == Intent.ACTION_BOOT_COMPLETED ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == "android.intent.action.QUICKBOOT_POWERON" ||
             action == "android.intent.action.LOCKED_BOOT_COMPLETED"
         ) {
             val appCtx = context.applicationContext
-            Log.i(TAG, "Menerima sinyal sistem [$action] -> Mengaktifkan pemantauan latar belakang 24 jam SIPAGAR KITA tanpa login.")
+            val isPackageReplaced = action == Intent.ACTION_MY_PACKAGE_REPLACED
+            Log.i(TAG, "Menerima sinyal sistem [$action] -> Mengaktifkan pemantauan latar belakang 24 jam SIPAGAR KITA (Kuning/Oranye/Merah) tanpa login.")
             try {
                 DisasterTriageNotificationManager.initNotificationChannels(appCtx)
                 OfficerPushNotificationHelper.ensureNotificationChannels(appCtx)
@@ -37,9 +40,13 @@ class SipagarBootCompletedReceiver : BroadcastReceiver() {
                 OfficerPushNotificationHelper.syncOfficerTopicSubscription(appCtx)
                 SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
                     context = appCtx,
-                    triggerImmediateCheck = true
+                    triggerImmediateCheck = true,
+                    replaceExisting = isPackageReplaced
                 )
-                KarhutlaSyncScheduler.schedulePeriodicSync(appCtx)
+                KarhutlaSyncScheduler.schedulePeriodicSync(
+                    context = appCtx,
+                    replaceExisting = isPackageReplaced
+                )
             } catch (e: Throwable) {
                 Log.w(TAG, "Inisialisasi pasca-boot selesai sebagian: ${e.message}")
             }

@@ -1,12 +1,15 @@
 package com.example.util
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -87,7 +90,7 @@ enum class DisasterTriageLevel(
     companion object {
         fun fromCode(code: String?): DisasterTriageLevel {
             return entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) }
-                ?: ORANYE_SIAGA
+                ?: KUNING_WASPADA
         }
     }
 }
@@ -192,7 +195,7 @@ enum class NotificationRolePortion(
  */
 data class TriageNotificationSettings(
     val isEnabled: Boolean = true,
-    val minimumLevel: DisasterTriageLevel = DisasterTriageLevel.ORANYE_SIAGA,
+    val minimumLevel: DisasterTriageLevel = DisasterTriageLevel.KUNING_WASPADA,
     val onlySelectedDistrict: Boolean = true,
     val enableWeatherAndAlerts: Boolean = true,
     val enableEarthquakeTsunami: Boolean = true,
@@ -244,9 +247,13 @@ enum class TriageDispatchResult {
  */
 object DisasterTriageNotificationManager {
 
-    const val CHANNEL_TRIAGE_MERAH = "sipagar_triage_merah_awas"
-    const val CHANNEL_TRIAGE_ORANYE = "sipagar_triage_oranye_siaga"
-    const val CHANNEL_TRIAGE_KUNING = "sipagar_triage_kuning_waspada"
+    const val CHANNEL_TRIAGE_MERAH = "sipagar_triage_merah_awas_v2"
+    const val CHANNEL_TRIAGE_ORANYE = "sipagar_triage_oranye_siaga_v2"
+    const val CHANNEL_TRIAGE_KUNING = "sipagar_triage_kuning_waspada_v2"
+
+    private const val LEGACY_CHANNEL_TRIAGE_MERAH = "sipagar_triage_merah_awas"
+    private const val LEGACY_CHANNEL_TRIAGE_ORANYE = "sipagar_triage_oranye_siaga"
+    private const val LEGACY_CHANNEL_TRIAGE_KUNING = "sipagar_triage_kuning_waspada"
 
     const val EXTRA_NAVIGATE_TAB = "EXTRA_NAVIGATE_TAB"
     const val EXTRA_TRIAGE_LEVEL = "EXTRA_TRIAGE_LEVEL"
@@ -269,6 +276,7 @@ object DisasterTriageNotificationManager {
     private const val KEY_ENABLE_POSKO = "triage_enable_posko"
     private const val KEY_ROLE_PORTION = "triage_role_portion"
     private const val KEY_SELECTED_DISTRICT_ID = "triage_selected_district_id"
+    private const val KEY_LAST_BG_CHECK_EPOCH_MS = "triage_last_bg_check_epoch_ms"
     private const val KEY_PREFIX_EQ_LEDGER = "eq_ledger_"
     private const val EQ_LEDGER_RETENTION_MS = 7L * 24L * 60L * 60_000L
 
@@ -277,6 +285,18 @@ object DisasterTriageNotificationManager {
     fun initNotificationChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        // Bersihkan kanal v1 lama agar konfigurasi suara, IMPORTANCE_HIGH, dan tampilan layar kunci v2 aktif bersih
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_TRIAGE_MERAH) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_TRIAGE_ORANYE) }
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_TRIAGE_KUNING) }
+
+        val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: defaultSound
+        val emergencyAudioAttr = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
         val redChannel = NotificationChannel(
             CHANNEL_TRIAGE_MERAH,
@@ -288,6 +308,9 @@ object DisasterTriageNotificationManager {
             lightColor = DisasterTriageLevel.MERAH_AWAS.colorInt
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 500, 150, 500, 150, 700)
+            setSound(alarmSound, emergencyAudioAttr)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
         }
 
         val orangeChannel = NotificationChannel(
@@ -300,18 +323,24 @@ object DisasterTriageNotificationManager {
             lightColor = DisasterTriageLevel.ORANYE_SIAGA.colorInt
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 350, 150, 350, 150, 450)
+            setSound(defaultSound, emergencyAudioAttr)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
         }
 
         val yellowChannel = NotificationChannel(
             CHANNEL_TRIAGE_KUNING,
             "Triase Kuning • Waspada Bencana",
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Pemberitahuan kesiapsiagaan saat modul aplikasi mencatat tingkat WASPADA / KUNING."
+            description = "Pemberitahuan kesiapsiagaan aktif saat modul aplikasi mencatat tingkat WASPADA / KUNING di latar belakang."
             enableLights(true)
             lightColor = DisasterTriageLevel.KUNING_WASPADA.colorInt
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 220, 140, 220)
+            setSound(defaultSound, emergencyAudioAttr)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
         }
 
         manager.createNotificationChannel(redChannel)
@@ -319,9 +348,23 @@ object DisasterTriageNotificationManager {
         manager.createNotificationChannel(yellowChannel)
     }
 
+    fun recordLastBackgroundCheckEpoch(context: Context, epochMs: Long = System.currentTimeMillis()) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_LAST_BG_CHECK_EPOCH_MS, epochMs)
+            .apply()
+    }
+
+    fun getLastBackgroundCheckEpoch(context: Context): Long {
+        return context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_BG_CHECK_EPOCH_MS, 0L)
+    }
+
     fun getSettings(context: Context): TriageNotificationSettings {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val minLevelCode = prefs.getString(KEY_MIN_LEVEL, DisasterTriageLevel.ORANYE_SIAGA.code)
+        val minLevelCode = prefs.getString(KEY_MIN_LEVEL, DisasterTriageLevel.KUNING_WASPADA.code)
         val parsedLevel = DisasterTriageLevel.fromCode(minLevelCode).let {
             if (it == DisasterTriageLevel.HIJAU_AMAN) DisasterTriageLevel.KUNING_WASPADA else it
         }
@@ -1393,8 +1436,15 @@ object DisasterTriageNotificationManager {
         val priority = when (signal.level) {
             DisasterTriageLevel.MERAH_AWAS -> NotificationCompat.PRIORITY_MAX
             DisasterTriageLevel.ORANYE_SIAGA -> NotificationCompat.PRIORITY_HIGH
-            DisasterTriageLevel.KUNING_WASPADA -> NotificationCompat.PRIORITY_DEFAULT
+            DisasterTriageLevel.KUNING_WASPADA -> NotificationCompat.PRIORITY_HIGH
             DisasterTriageLevel.HIJAU_AMAN -> NotificationCompat.PRIORITY_LOW
+        }
+
+        val soundUri = when (signal.level) {
+            DisasterTriageLevel.MERAH_AWAS ->
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            else -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         }
 
         val vibration = when (signal.level) {
@@ -1454,13 +1504,18 @@ object DisasterTriageNotificationManager {
                 if (signal.level.priorityScore >= DisasterTriageLevel.ORANYE_SIAGA.priorityScore) {
                     NotificationCompat.CATEGORY_ALARM
                 } else {
-                    NotificationCompat.CATEGORY_STATUS
+                    NotificationCompat.CATEGORY_REMINDER
                 }
             )
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(signal.level.colorInt)
             .setColorized(signal.level.priorityScore >= DisasterTriageLevel.ORANYE_SIAGA.priorityScore)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSound(soundUri)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(false)
             .setContentIntent(openPendingIntent)
             .addAction(android.R.drawable.ic_menu_view, primaryActionLabel, actionPendingIntent)
             .setVibrate(vibration)

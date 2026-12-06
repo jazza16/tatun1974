@@ -88,6 +88,85 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // 2. Tangani sinyal sinkronisasi latar belakang via FCM (memicu cek langsung Kuning/Oranye/Merah)
+        if (msgType.equals("BACKGROUND_ALERT_SYNC", ignoreCase = true) ||
+            msgType.equals("SYNC_ALERTS", ignoreCase = true)
+        ) {
+            com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
+                context = applicationContext,
+                triggerImmediateCheck = true
+            )
+            return
+        }
+
+        // 3. Tangani Push Notification Triase Pewarnaan (KUNING / ORANYE / MERAH) dari topik publik
+        //    (`bpbd_public_alerts`) atau payload `triageLevel` / `severity` langsung saat aplikasi ditutup
+        val rawTriageLevel = data["triageLevel"]?.trim().orEmpty()
+            .ifBlank { data["severity"]?.trim().orEmpty() }
+        val isFromPublicAlertTopic = message.from?.contains(OfficerPushNotificationHelper.PUBLIC_ALERT_TOPIC, ignoreCase = true) == true
+        val isTriageDisasterPush = msgType.equals("TRIAGE_ALERT", ignoreCase = true) ||
+            msgType.equals("DISASTER_TRIAGE", ignoreCase = true) ||
+            msgType.equals("EARLY_WARNING", ignoreCase = true) ||
+            msgType.equals("PUBLIC_ALERT", ignoreCase = true) ||
+            msgType.equals("EARTHQUAKE_ALERT", ignoreCase = true) ||
+            msgType.equals("WEATHER_ALERT", ignoreCase = true) ||
+            rawTriageLevel.isNotBlank() ||
+            (isFromPublicAlertTopic && data["reportId"].isNullOrBlank())
+
+        if (isTriageDisasterPush) {
+            val resolvedLevel = if (rawTriageLevel.isNotBlank()) {
+                com.example.util.DisasterTriageNotificationManager.severityToTriageLevel(rawTriageLevel)
+            } else {
+                com.example.util.DisasterTriageLevel.ORANYE_SIAGA
+            }
+            if (resolvedLevel != com.example.util.DisasterTriageLevel.HIJAU_AMAN) {
+                val sourceKey = data["triageSource"]?.trim().orEmpty().ifBlank { data["source"]?.trim().orEmpty() }
+                val resolvedSource = com.example.util.TriageFeatureSource.entries.firstOrNull {
+                    it.key.equals(sourceKey, ignoreCase = true) || it.name.equals(sourceKey, ignoreCase = true)
+                } ?: when {
+                    msgType.equals("EARTHQUAKE_ALERT", ignoreCase = true) ->
+                        com.example.util.TriageFeatureSource.GEMPA_TSUNAMI
+                    else -> com.example.util.TriageFeatureSource.PERINGATAN_CUACA
+                }
+
+                val districtLabel = data["district"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: data["location"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: "Kabupaten Mukomuko"
+                val headline = data["headline"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: data["title"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: message.notification?.title?.takeIf { it.isNotBlank() }
+                    ?: "Peringatan Dini Bencana BPBD Mukomuko"
+                val metricSummary = data["metricSummary"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: data["body"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: message.notification?.body?.takeIf { it.isNotBlank() }
+                    ?: "Pembaruan status siaga ${resolvedLevel.statusLabel} di wilayah $districtLabel."
+                val safetyAdvice = data["safetyAdvice"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: "Ikuti arahan resmi Pusdalops BPBD Kabupaten Mukomuko dan hubungi 117 bila darurat."
+                val signatureKey = data["signatureKey"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: data["alertId"]?.trim()?.takeIf { it.isNotBlank() }
+                    ?: "fcm_${resolvedSource.key}_${resolvedLevel.code}_${headline.hashCode()}"
+
+                val triageSignal = com.example.util.DisasterTriageSignal(
+                    source = resolvedSource,
+                    level = resolvedLevel,
+                    districtOrLocation = districtLabel,
+                    headline = headline,
+                    metricSummary = metricSummary,
+                    safetyAdvice = safetyAdvice,
+                    signatureKey = signatureKey,
+                    eventDateTimeLabel = data["eventDateTimeLabel"]?.trim()?.takeIf { it.isNotBlank() }
+                        ?: com.example.util.DisasterTriageNotificationManager.formatCurrentEventDateTimeWindowLabel(),
+                    timeoutAfterMillis = com.example.util.DisasterTriageNotificationManager.DEFAULT_ALERT_DISPLAY_TIMEOUT_MS
+                )
+                com.example.util.DisasterTriageNotificationManager.evaluateAndNotify(
+                    context = applicationContext,
+                    signal = triageSignal,
+                    forceBypassCooldown = data["forceAlert"]?.equals("true", ignoreCase = true) == true
+                )
+            }
+            return
+        }
+
         val reportId = data["reportId"]
             ?: data["id"]
             ?: "LAP-MMK-FCM-${System.currentTimeMillis()}"

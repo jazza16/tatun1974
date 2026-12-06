@@ -225,10 +225,23 @@ object AppUpgradeSanitizer {
     private fun resetStaleWorkManagerJobs(context: Context) {
         try {
             val wm = WorkManager.getInstance(context)
-            wm.cancelAllWork()
+            // HANYA bersihkan riwayat job selesai/gagal (pruneWork).
+            // JANGAN panggil wm.cancelAllWork() secara asinkron karena akan menimbulkan
+            // race condition yang ikut membatalkan SipagarBackgroundAlertWorker baru yang
+            // dijadwalkan tepat setelah sanitizer selesai (penyebab notifikasi Kuning/Oranye/Merah
+            // hanya muncul saat aplikasi dibuka pasca-update APK).
             wm.pruneWork()
+            com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
+                context = context,
+                triggerImmediateCheck = false,
+                replaceExisting = true
+            )
+            com.example.service.KarhutlaSyncScheduler.schedulePeriodicSync(
+                context = context,
+                replaceExisting = true
+            )
         } catch (e: Exception) {
-            Log.w(TAG, "WorkManager prune dilewati: ${e.message}")
+            Log.w(TAG, "WorkManager refresh pasca-update dilewati: ${e.message}")
         }
     }
 

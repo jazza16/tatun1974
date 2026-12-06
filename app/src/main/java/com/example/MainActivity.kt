@@ -280,7 +280,11 @@ class MainActivity : FragmentActivity() {
         // serta Pemantauan Latar Belakang 24 Jam SIPAGAR KITA (Laporan Warga, Potensi Ancaman & Kejadian Bencana tanpa perlu login)
         try {
             com.example.service.KarhutlaSyncScheduler.schedulePeriodicSync(this)
-            com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(this)
+            com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
+                context = this,
+                triggerImmediateCheck = false,
+                replaceExisting = false
+            )
         } catch (e: Throwable) {
             Log.w("MainActivity", "Background Scheduler skipped: ${e.message}")
         }
@@ -338,6 +342,17 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         // Pemicu pemeriksaan Auto-Update saat aplikasi kembali dari background
         checkForAppUpdates(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Pastikan pemantauan latar belakang 24 jam (WorkManager + Alarm Doze-resilient)
+        // tetap terpasang setiap kali pengguna menutup atau meninggalkan aplikasi
+        try {
+            com.example.service.SipagarBackgroundAlertScheduler.ensureBackgroundMonitoringArmed(applicationContext)
+        } catch (e: Throwable) {
+            Log.w("MainActivity", "Re-arm background alert monitoring onStop skipped: ${e.message}")
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

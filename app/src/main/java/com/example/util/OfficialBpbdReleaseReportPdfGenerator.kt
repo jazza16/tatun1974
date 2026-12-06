@@ -1357,25 +1357,15 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     ) {
                         if (tteRec == null || !tteRec.isApproved || tteRec.docId.isBlank()) return
                         val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                        val qrSizePt = 56f
+                        val qrSizePt = 58f
                         val qrLeft = centerX - (qrSizePt / 2f)
-                        val qrTop = roleLine2Y + 6f
+                        val qrTop = roleLine2Y + 10f
                         QrCodeGenerator.drawQrVectorOnCanvas(
                             canvas = canvas,
                             content = verifyUrl,
                             left = qrLeft,
                             top = qrTop,
                             sizePt = qrSizePt
-                        )
-                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                            canvas = canvas,
-                            text = "Scan untuk verifikasi keaslian dokumen",
-                            x = centerX,
-                            y = qrTop + qrSizePt + 9.0f,
-                            maxWidth = maxColW + 6f,
-                            basePaint = qrCaptionPaint,
-                            initialFontSize = 6.8f,
-                            minFontSize = 5.4f
                         )
                     }
 

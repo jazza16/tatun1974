@@ -73,6 +73,7 @@
 -keep class * extends androidx.work.CoroutineWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+-keep class com.example.SipagarApplication { *; }
 -keep class com.example.service.** { *; }
 -keep class com.example.data.sync.** { *; }
 

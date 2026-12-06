@@ -1119,60 +1119,31 @@ object PoskoStockOpnameExporter {
             minFontSize = 6.4f
         )
 
-        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(6, 95, 70)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                textSize = 6.6f
-            }
-        )
-
         leftApprovedTte?.let { tte ->
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 52f
+            val qrSizePt = 54f
             val qrLeft = leftColCenterX - (qrSizePt / 2f)
-            val qrTop = sigBlockY + 28f
+            val qrTop = sigBlockY + 31f
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = verifyUrl,
                 left = qrLeft,
                 top = qrTop,
                 sizePt = qrSizePt
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = leftColCenterX,
-                y = qrTop + qrSizePt + 8.5f,
-                maxWidth = sigColMaxW,
-                basePaint = qrCaptionPaint,
-                initialFontSize = 6.6f,
-                minFontSize = 5.2f
             )
         }
 
         rightApprovedTte?.let { tte ->
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 52f
+            val qrSizePt = 54f
             val qrLeft = rightColCenterX - (qrSizePt / 2f)
-            val qrTop = sigBlockY + 28f
+            val qrTop = sigBlockY + 31f
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = verifyUrl,
                 left = qrLeft,
                 top = qrTop,
                 sizePt = qrSizePt
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = rightColCenterX,
-                y = qrTop + qrSizePt + 8.5f,
-                maxWidth = sigColMaxW,
-                basePaint = qrCaptionPaint,
-                initialFontSize = 6.6f,
-                minFontSize = 5.2f
             )
         }
 

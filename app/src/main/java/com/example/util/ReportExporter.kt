@@ -641,25 +641,15 @@ object ReportExporter {
         fun drawQrInColumn(centerX: Float, topAfterRoleY: Float, maxW: Float, tte: com.example.model.SignatureRequestRecord?) {
             if (tte == null || !tte.isApproved || tte.docId.isBlank()) return
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 56f
+            val qrSizePt = 58f
             val qrLeft = centerX - (qrSizePt / 2f)
-            val qrTop = topAfterRoleY + 6f
+            val qrTop = topAfterRoleY + 10f
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = verifyUrl,
                 left = qrLeft,
                 top = qrTop,
                 sizePt = qrSizePt
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = centerX,
-                y = qrTop + qrSizePt + 9.0f,
-                maxWidth = maxW + 6f,
-                basePaint = qrCaptionPaint,
-                initialFontSize = 6.8f,
-                minFontSize = 5.4f
             )
         }
 
@@ -1825,7 +1815,8 @@ object ReportExporter {
         val leftInfoW = tableWidth * 0.58f
         val rightSigW = tableWidth - leftInfoW - 8f
         val rightSigLeft = tableLeft + leftInfoW + 8f
-        val sigBoxH = if (approvedWeatherMapTte != null) 88f else 56f
+        val availBottomH = (pageHeight - 34f - y).coerceAtLeast(88f)
+        val sigBoxH = 104f.coerceAtMost(availBottomH)
 
         drawWrappedText(
             canvas = canvas,
@@ -1864,7 +1855,7 @@ object ReportExporter {
             canvas = canvas,
             text = "Disahkan Oleh: $sigRoleText",
             x = sigCenterX,
-            y = sigBox.top + 10.5f,
+            y = sigBox.top + 11.5f,
             maxWidth = sigInnerMaxW,
             basePaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.8f },
             initialFontSize = 6.8f,
@@ -1872,28 +1863,17 @@ object ReportExporter {
         )
 
         if (approvedWeatherMapTte != null) {
-            val qrSize = 32f
+            val slotTop = sigBox.top + 16f
+            val slotBottom = sigBox.bottom - 23f
+            val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
+            val qrSize = (slotH - 4f).coerceIn(36f, 54f)
+            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = approvedWeatherMapTte.effectiveVerifyUrl,
                 left = sigCenterX - (qrSize / 2f),
-                top = sigBox.top + 14f,
+                top = qrTop,
                 sizePt = qrSize
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = sigCenterX,
-                y = sigBox.top + 53f,
-                maxWidth = sigInnerMaxW,
-                basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(71, 85, 105)
-                    textSize = 4.8f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-                    textAlign = Paint.Align.CENTER
-                },
-                initialFontSize = 4.8f,
-                minFontSize = 4.2f
             )
         }
 
@@ -1901,7 +1881,7 @@ object ReportExporter {
             canvas = canvas,
             text = sigNameText,
             x = sigCenterX,
-            y = sigBox.bottom - 13f,
+            y = sigBox.bottom - 14.5f,
             maxWidth = sigInnerMaxW,
             basePaint = Paint(boldTextPaint).apply { textAlign = Paint.Align.CENTER; isUnderlineText = true; textSize = 6.8f },
             initialFontSize = 6.8f,
@@ -1911,7 +1891,7 @@ object ReportExporter {
             canvas = canvas,
             text = sigNipText,
             x = sigCenterX,
-            y = sigBox.bottom - 5f,
+            y = sigBox.bottom - 5.5f,
             maxWidth = sigInnerMaxW,
             basePaint = Paint(textPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.2f },
             initialFontSize = 6.2f,
@@ -2866,11 +2846,8 @@ object ReportExporter {
             lineSpacingMultiplier = 1.2f
         )
         val rawNoteBoxHeight = notePaddingTop + noteHeaderHeight + noteGapAfterHeader + noteBodyLayout.height + notePaddingBottom
-        val targetBottomSectionH = if (approvedAnalyticsTte != null) {
-            max(rawNoteBoxHeight, 92f)
-        } else {
-            max(rawNoteBoxHeight, 62f)
-        }
+        val availBottomAnalyticsH = (pageHeight - 34f - y).coerceAtLeast(88f)
+        val targetBottomSectionH = max(rawNoteBoxHeight, 104f).coerceAtMost(availBottomAnalyticsH)
 
         val noteBox = RectF(margin, y, margin + leftNoteW, y + targetBottomSectionH)
         canvas.drawRoundRect(noteBox, 5f, 5f, Paint().apply { color = Color.rgb(255, 251, 235) })
@@ -2890,7 +2867,7 @@ object ReportExporter {
         noteBodyLayout.draw(canvas)
         canvas.restore()
 
-        // Kotak Pengesahan Pejabat di sisi kanan
+        // Kotak Pengesahan Pejabat di sisi kanan (ruang tengah proporsional untuk dropdown/stempel QR TTE)
         val sigBox = RectF(rightSigLeft, y, pageWidth - margin, y + targetBottomSectionH)
         canvas.drawRoundRect(sigBox, 5f, 5f, Paint().apply { color = Color.rgb(248, 250, 252) })
         canvas.drawRoundRect(sigBox, 5f, 5f, Paint().apply { color = Color.rgb(203, 213, 225); style = Paint.Style.STROKE; strokeWidth = 0.9f })
@@ -2929,7 +2906,7 @@ object ReportExporter {
             canvas = canvas,
             text = "Disahkan Oleh: $sigRoleText",
             x = sigCenterX,
-            y = sigBox.top + 11f,
+            y = sigBox.top + 11.5f,
             maxWidth = sigInnerMaxW,
             basePaint = sigTitlePaint,
             initialFontSize = 6.8f,
@@ -2938,29 +2915,17 @@ object ReportExporter {
 
         if (approvedAnalyticsTte != null) {
             val qrPayload = approvedAnalyticsTte.effectiveVerifyUrl
-            val qrSize = 34f
+            val slotTop = sigBox.top + 16f
+            val slotBottom = sigBox.bottom - 23f
+            val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
+            val qrSize = (slotH - 4f).coerceIn(36f, 54f)
+            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = qrPayload,
                 left = sigCenterX - (qrSize / 2f),
-                top = sigBox.top + 15f,
+                top = qrTop,
                 sizePt = qrSize
-            )
-            val qrCaptionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
-                textSize = 4.9f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-                textAlign = Paint.Align.CENTER
-            }
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = sigCenterX,
-                y = sigBox.top + 56f,
-                maxWidth = sigInnerMaxW,
-                basePaint = qrCaptionPaint,
-                initialFontSize = 4.9f,
-                minFontSize = 4.2f
             )
         }
 
@@ -2969,7 +2934,7 @@ object ReportExporter {
             canvas = canvas,
             text = sigNameText,
             x = sigCenterX,
-            y = sigBox.bottom - 14f,
+            y = sigBox.bottom - 14.5f,
             maxWidth = sigInnerMaxW,
             basePaint = underlineSigNamePaint,
             initialFontSize = 7.0f,
@@ -3475,7 +3440,8 @@ object ReportExporter {
             lineSpacingMultiplier = 1.2f
         )
         val rawNoteBoxH = notePaddingV + noteHeaderH + noteGap + noteBodyLayout.height + notePaddingV
-        val bottomBoxH = if (approvedBmkgTte != null) max(rawNoteBoxH, 86f) else max(rawNoteBoxH, 58f)
+        val availBottomBmkgH = (pageHeight - 36f - y).coerceAtLeast(88f)
+        val bottomBoxH = max(rawNoteBoxH, 108f).coerceAtMost(availBottomBmkgH)
 
         val noteRect = RectF(tableLeft, y, tableLeft + leftNoteW, y + bottomBoxH)
         canvas.drawRoundRect(noteRect, 6f, 6f, Paint().apply { color = Color.rgb(239, 246, 255) })
@@ -3530,42 +3496,31 @@ object ReportExporter {
             canvas = canvas,
             text = "Disahkan Oleh: $sigRoleText",
             x = sigCenterX,
-            y = sigBox.top + 10.5f,
+            y = sigBox.top + 11.5f,
             maxWidth = sigInnerMaxW,
             basePaint = Paint(cellBoldPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.8f },
             initialFontSize = 6.8f,
             minFontSize = 5.4f
         )
         if (approvedBmkgTte != null) {
-            val qrSize = 32f
+            val slotTop = sigBox.top + 16f
+            val slotBottom = sigBox.bottom - 23f
+            val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
+            val qrSize = (slotH - 4f).coerceIn(36f, 54f)
+            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
             QrCodeGenerator.drawQrVectorOnCanvas(
                 canvas = canvas,
                 content = approvedBmkgTte.effectiveVerifyUrl,
                 left = sigCenterX - (qrSize / 2f),
-                top = sigBox.top + 14f,
+                top = qrTop,
                 sizePt = qrSize
-            )
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
-                text = "Scan untuk verifikasi keaslian dokumen",
-                x = sigCenterX,
-                y = sigBox.top + 53f,
-                maxWidth = sigInnerMaxW,
-                basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(71, 85, 105)
-                    textSize = 4.8f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-                    textAlign = Paint.Align.CENTER
-                },
-                initialFontSize = 4.8f,
-                minFontSize = 4.2f
             )
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = sigNameText,
             x = sigCenterX,
-            y = sigBox.bottom - 13f,
+            y = sigBox.bottom - 14.5f,
             maxWidth = sigInnerMaxW,
             basePaint = Paint(cellBoldPaint).apply { textAlign = Paint.Align.CENTER; isUnderlineText = true; textSize = 6.8f },
             initialFontSize = 6.8f,
@@ -3575,7 +3530,7 @@ object ReportExporter {
             canvas = canvas,
             text = sigNipText,
             x = sigCenterX,
-            y = sigBox.bottom - 5f,
+            y = sigBox.bottom - 5.5f,
             maxWidth = sigInnerMaxW,
             basePaint = Paint(cellSubPaint).apply { textAlign = Paint.Align.CENTER; textSize = 6.2f },
             initialFontSize = 6.2f,

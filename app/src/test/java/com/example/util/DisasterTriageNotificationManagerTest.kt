@@ -300,7 +300,17 @@ class DisasterTriageNotificationManagerTest {
     fun thresholdFiltering_andEscalationBypassCooldown_workCorrectly() {
         val baseTime = 1_760_000_000_000L
 
-        // Default threshold is ORANYE_SIAGA -> KUNING should be skipped
+        // Default minimumLevel is KUNING_WASPADA (Kuning, Oranye, Merah all active out-of-the-box)
+        assertEquals(
+            DisasterTriageLevel.KUNING_WASPADA,
+            DisasterTriageNotificationManager.getSettings(context).minimumLevel
+        )
+
+        // When user raises threshold to ORANYE_SIAGA -> KUNING should be skipped
+        DisasterTriageNotificationManager.saveSettings(
+            context,
+            TriageNotificationSettings(minimumLevel = DisasterTriageLevel.ORANYE_SIAGA)
+        )
         val yellowSignal = DisasterTriageSignal(
             source = TriageFeatureSource.MARITIM_GELOMBANG,
             level = DisasterTriageLevel.KUNING_WASPADA,
@@ -315,7 +325,7 @@ class DisasterTriageNotificationManagerTest {
             DisasterTriageNotificationManager.evaluateAndNotify(context, yellowSignal, nowMillis = baseTime)
         )
 
-        // Lower threshold to KUNING_WASPADA -> now KUNING posts!
+        // Lower threshold back to KUNING_WASPADA -> now KUNING posts!
         DisasterTriageNotificationManager.saveSettings(
             context,
             TriageNotificationSettings(minimumLevel = DisasterTriageLevel.KUNING_WASPADA)

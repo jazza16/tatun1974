@@ -686,14 +686,6 @@ private fun ValidSignatureGreenPanel(
                             contentDescription = "QR Code Verifikasi Dokumen",
                             modifier = Modifier.size(120.dp)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Scan untuk verifikasi keaslian dokumen",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF065F46),
-                            textAlign = TextAlign.Center
-                        )
                     }
                 }
             }

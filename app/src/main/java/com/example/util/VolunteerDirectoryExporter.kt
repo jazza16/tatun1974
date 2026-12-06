@@ -811,7 +811,7 @@ object VolunteerDirectoryExporter {
                     }
 
                     // Blok Pengesahan / Dokumentasi Pengakhiran Waktu Penanggulangan Bencana
-                    if (y + 115f > maxBottomY) {
+                    if (y + 128f > maxBottomY) {
                         drawFooterPage(canvas, currentPageNumber, currentDateTimeStr, settings)
                         pdfDoc.finishPage(currentPage)
                         activePage = null
@@ -856,7 +856,7 @@ object VolunteerDirectoryExporter {
                         maxWidthPx = (noteBoxW - 16f).toInt(),
                         paint = cellTextPaint
                     )
-                    val noteBoxH = max(98f, archiveNoteLayout.height + 28f)
+                    val noteBoxH = max(112f, archiveNoteLayout.height + 28f)
                     val noteBoxRect = RectF(MARGIN, y, MARGIN + noteBoxW, y + noteBoxH)
                     canvas.drawRoundRect(noteBoxRect, 6f, 6f, summaryFill)
                     canvas.drawRoundRect(noteBoxRect, 6f, 6f, summaryBorder)
@@ -898,36 +898,21 @@ object VolunteerDirectoryExporter {
                         minFontSize = 6.2f
                     )
 
-                    // Ruang tanda tangan bersih (hanya merender QR Code TTE di tengah kolom apabila telah disetujui Pejabat via 2FA)
+                    // Ruang tanda tangan bersih 74 pt (hanya merender QR Code TTE tepat di tengah kolom apabila telah disetujui Pejabat via 2FA)
                     if (approvedTte != null && approvedTte.isApproved && approvedTte.docId.isNotBlank()) {
                         val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTte.docId)
-                        val qrSizePt = 40f
+                        val slotTop = y + 34f
+                        val slotBottom = y + 96f
+                        val slotH = (slotBottom - slotTop).coerceAtLeast(48f)
+                        val qrSizePt = (slotH - 4f).coerceIn(42f, 56f)
+                        val qrTop = slotTop + ((slotH - qrSizePt) / 2f).coerceAtLeast(1f)
                         val qrLeft = signCenterX - (qrSizePt / 2f)
-                        val qrTop = y + 34.5f
                         QrCodeGenerator.drawQrVectorOnCanvas(
                             canvas = canvas,
                             content = verifyUrl,
                             left = qrLeft,
                             top = qrTop,
                             sizePt = qrSizePt
-                        )
-                        val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
-                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                color = Color.rgb(6, 95, 70)
-                                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                                textAlign = Paint.Align.CENTER
-                                textSize = 5.8f
-                            }
-                        )
-                        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                            canvas = canvas,
-                            text = "Scan untuk verifikasi keaslian dokumen",
-                            x = signCenterX,
-                            y = qrTop + qrSizePt + 7f,
-                            maxWidth = signColW + 6f,
-                            basePaint = qrCaptionPaint,
-                            initialFontSize = 5.8f,
-                            minFontSize = 4.6f
                         )
                     }
 
@@ -943,7 +928,7 @@ object VolunteerDirectoryExporter {
                         canvas = canvas,
                         text = finalSignatoryName,
                         x = signCenterX,
-                        y = y + 91f,
+                        y = y + 104f,
                         maxWidth = signColW,
                         basePaint = Paint(signBoldPaint).apply { isUnderlineText = true },
                         initialFontSize = 8.4f,
@@ -953,7 +938,7 @@ object VolunteerDirectoryExporter {
                         canvas = canvas,
                         text = finalSignatoryNip,
                         x = signCenterX,
-                        y = y + 101f,
+                        y = y + 114f,
                         maxWidth = signColW,
                         basePaint = signPaint,
                         initialFontSize = 7.8f,

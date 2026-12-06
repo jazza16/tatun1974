@@ -491,7 +491,7 @@ object TechnicalArchitecturePdfExporter {
                 null
             }
 
-            val sigBoxH = if (approvedTechTte != null) 92f else 58f
+            val sigBoxH = 106f
             startNewPageIfNeeded(sigBoxH + 16f)
             y += 6f
             val rightSigW = contentWidth * 0.44f
@@ -538,40 +538,31 @@ object TechnicalArchitecturePdfExporter {
                 canvas = canvas,
                 text = "Disahkan Oleh: $sigRoleText",
                 x = sigCenterX,
-                y = sigBox.top + 11f,
+                y = sigBox.top + 11.5f,
                 maxWidth = sigInnerMaxW,
                 basePaint = sigBoldCenter,
                 initialFontSize = 7.0f,
                 minFontSize = 5.4f
             )
             if (approvedTechTte != null) {
-                val qrSize = 34f
+                val slotTop = sigBox.top + 16f
+                val slotBottom = sigBox.bottom - 23f
+                val slotH = (slotBottom - slotTop).coerceAtLeast(44f)
+                val qrSize = (slotH - 4f).coerceIn(38f, 54f)
+                val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
                 QrCodeGenerator.drawQrVectorOnCanvas(
                     canvas = canvas,
                     content = approvedTechTte.effectiveVerifyUrl,
                     left = sigCenterX - (qrSize / 2f),
-                    top = sigBox.top + 15f,
+                    top = qrTop,
                     sizePt = qrSize
-                )
-                PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                    canvas = canvas,
-                    text = "Scan untuk verifikasi keaslian dokumen",
-                    x = sigCenterX,
-                    y = sigBox.top + 56f,
-                    maxWidth = sigInnerMaxW,
-                    basePaint = Paint(sigSubCenter).apply {
-                        textSize = 4.9f
-                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-                    },
-                    initialFontSize = 4.9f,
-                    minFontSize = 4.2f
                 )
             }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = sigNameText,
                 x = sigCenterX,
-                y = sigBox.bottom - 14f,
+                y = sigBox.bottom - 14.5f,
                 maxWidth = sigInnerMaxW,
                 basePaint = Paint(sigBoldCenter).apply { isUnderlineText = true },
                 initialFontSize = 7.2f,
@@ -1372,6 +1363,69 @@ object TechnicalArchitecturePdfExporter {
                 )
             }
 
+            // Blok Pengesahan Pejabat / Administrator (ruang tengah proporsional untuk dropdown/stempel QR TTE)
+            val resolvedLegalOfficer = DocumentSettingsRepository.resolveOfficerIdentity(
+                context = context,
+                rawName = officerName,
+                rawNip = officerNip,
+                settings = settings
+            )
+            val legalSigBoxH = 106f
+            startNewPageIfNeeded(legalSigBoxH + 16f)
+            y += 6f
+            val legalSigW = contentWidth * 0.44f
+            val legalSigBox = RectF(pageWidth - margin - legalSigW, y, pageWidth - margin, y + legalSigBoxH)
+            canvas.drawRoundRect(legalSigBox, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(248, 250, 252) })
+            canvas.drawRoundRect(legalSigBox, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(203, 213, 225)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            })
+            val legalSigCenterX = legalSigBox.centerX()
+            val legalSigMaxW = (legalSigW - 12f).coerceAtLeast(80f)
+            val legalSigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 7.2f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val legalSigSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 6.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Disahkan Oleh: Pejabat / Manajer Pusdalops-PB",
+                x = legalSigCenterX,
+                y = legalSigBox.top + 11.5f,
+                maxWidth = legalSigMaxW,
+                basePaint = legalSigBoldCenter,
+                initialFontSize = 7.0f,
+                minFontSize = 5.4f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = resolvedLegalOfficer.formattedName,
+                x = legalSigCenterX,
+                y = legalSigBox.bottom - 14.5f,
+                maxWidth = legalSigMaxW,
+                basePaint = Paint(legalSigBoldCenter).apply { isUnderlineText = true },
+                initialFontSize = 7.2f,
+                minFontSize = 5.5f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = resolvedLegalOfficer.nipLine,
+                x = legalSigCenterX,
+                y = legalSigBox.bottom - 5.5f,
+                maxWidth = legalSigMaxW,
+                basePaint = legalSigSubCenter,
+                initialFontSize = 6.5f,
+                minFontSize = 5.0f
+            )
+
             ReportExporter.drawFooterAtribusiResmi(
                 canvas = canvas,
                 pageWidth = pageWidth,
@@ -1808,6 +1862,105 @@ object TechnicalArchitecturePdfExporter {
             legalBodyLayout.draw(canvas)
             canvas.restore()
             y += legalCardHeight + 8f
+
+            // Blok Pengesahan Pimpinan / Presenter Keynote (ruang tengah proporsional untuk stempel QR TTE)
+            val approvedKeynoteTte = try {
+                val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                val keynoteKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                    "KEYNOTE_LAUNCHING_SIPAGAR_KITA"
+                )
+                repo.allRequests.value.firstOrNull { rec ->
+                    rec.isApproved &&
+                        rec.docId.isNotBlank() &&
+                        rec.mailId.equals(keynoteKey, ignoreCase = true)
+                }
+            } catch (_: Exception) {
+                null
+            }
+            val keynoteSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
+            val keynoteOfficer = DocumentSettingsRepository.resolveOfficerIdentity(
+                context = context,
+                rawName = "Pusdalops-PB BPBD Kab. Mukomuko",
+                settings = keynoteSettings
+            )
+            val keynoteSigBoxH = 106f
+            startNewPageIfNeeded(keynoteSigBoxH + 16f)
+            y += 6f
+            val keynoteSigW = contentWidth * 0.44f
+            val keynoteSigBox = RectF(pageWidth - margin - keynoteSigW, y, pageWidth - margin, y + keynoteSigBoxH)
+            canvas.drawRoundRect(keynoteSigBox, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(248, 250, 252) })
+            canvas.drawRoundRect(keynoteSigBox, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(203, 213, 225)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            })
+            val keynoteSigCenterX = keynoteSigBox.centerX()
+            val keynoteSigMaxW = (keynoteSigW - 12f).coerceAtLeast(80f)
+            val keynoteSigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 7.2f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val keynoteSigSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 6.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+            val keynoteRoleText = approvedKeynoteTte?.targetSignatoryJabatan?.takeIf { it.isNotBlank() }
+                ?: approvedKeynoteTte?.targetSignatoryRole?.takeIf { it.isNotBlank() }
+                ?: "Pejabat / Manajer Pusdalops-PB"
+            val keynoteNameText = approvedKeynoteTte?.targetSignatoryName?.takeIf { it.isNotBlank() }
+                ?: keynoteOfficer.formattedName
+            val keynoteNipText = approvedKeynoteTte?.targetSignatory?.takeIf { it.isNotBlank() }
+                ?.let { "NIP. $it" }
+                ?: keynoteOfficer.nipLine
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Disahkan Oleh: $keynoteRoleText",
+                x = keynoteSigCenterX,
+                y = keynoteSigBox.top + 11.5f,
+                maxWidth = keynoteSigMaxW,
+                basePaint = keynoteSigBoldCenter,
+                initialFontSize = 7.0f,
+                minFontSize = 5.4f
+            )
+            if (approvedKeynoteTte != null) {
+                val slotTop = keynoteSigBox.top + 16f
+                val slotBottom = keynoteSigBox.bottom - 23f
+                val slotH = (slotBottom - slotTop).coerceAtLeast(44f)
+                val qrSize = (slotH - 4f).coerceIn(38f, 54f)
+                val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
+                QrCodeGenerator.drawQrVectorOnCanvas(
+                    canvas = canvas,
+                    content = approvedKeynoteTte.effectiveVerifyUrl,
+                    left = keynoteSigCenterX - (qrSize / 2f),
+                    top = qrTop,
+                    sizePt = qrSize
+                )
+            }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = keynoteNameText,
+                x = keynoteSigCenterX,
+                y = keynoteSigBox.bottom - 14.5f,
+                maxWidth = keynoteSigMaxW,
+                basePaint = Paint(keynoteSigBoldCenter).apply { isUnderlineText = true },
+                initialFontSize = 7.2f,
+                minFontSize = 5.5f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = keynoteNipText,
+                x = keynoteSigCenterX,
+                y = keynoteSigBox.bottom - 5.5f,
+                maxWidth = keynoteSigMaxW,
+                basePaint = keynoteSigSubCenter,
+                initialFontSize = 6.5f,
+                minFontSize = 5.0f
+            )
 
             drawPlainFooter(currentPageNumber)
             pdfDoc.finishPage(currentPage)
