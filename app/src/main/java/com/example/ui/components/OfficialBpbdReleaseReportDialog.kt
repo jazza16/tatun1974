@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,8 @@ import com.example.util.HierarchicalReportingTier
 import com.example.util.OfficialBpbdReleaseReportPayload
 import com.example.util.OfficialBpbdReleaseReportPdfGenerator
 import com.example.util.OfficialReleaseDocumentMode
+import com.example.util.PreparednessFrameworkOption
+import com.example.util.PreparednessLanguageMode
 import kotlinx.coroutines.launch
 
 /**
@@ -248,7 +251,7 @@ fun OfficialBpbdReleaseAccessCard(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Formulir otomatis menarik data nyata dari umpan CAP XML BMKG, telemetri anomali hidrometeorologi 30 hari, serta catatan TMA nyata Bendung Manjunto & DAS Selagan ke dalam format Kop Resmi BPBD.",
+                            text = "Formulir otomatis menarik 100% data nyata (CAP XML BMKG, anomali 30 hari & TMA nyata) serta mengintegrasikan 7 Langkah Penguatan Lokal Mukomuko sebagai opsi utama (selaras Pedoman Nasional 8 Langkah 2026/2027) dalam 2 mode bahasa resmi.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                             lineHeight = 15.sp
@@ -271,11 +274,11 @@ fun OfficialBpbdReleaseAccessCard(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF)),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .heightIn(min = 50.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("btn_open_official_bpbd_release_form")
                     ) {
                         Icon(
@@ -285,8 +288,9 @@ fun OfficialBpbdReleaseAccessCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Form Pemberitahuan / Rilis",
+                            text = "Pemberitahuan &\nRilis Resmi",
                             fontSize = 11.sp,
+                            lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
@@ -300,11 +304,11 @@ fun OfficialBpbdReleaseAccessCard(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .heightIn(min = 50.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("btn_open_hierarchical_leadership_report_form")
                     ) {
                         Icon(
@@ -314,8 +318,9 @@ fun OfficialBpbdReleaseAccessCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Laporan Berjenjang Pimpinan",
+                            text = "Laporan & Saran\nTindak Pimpinan",
                             fontSize = 11.sp,
+                            lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
@@ -418,6 +423,10 @@ fun OfficialBpbdReleaseReportFormDialog(
         var selectedMode by remember { mutableStateOf(initialDraft.documentMode) }
         var selectedTier by remember { mutableStateOf(initialDraft.hierarchyTier) }
         var selectedClassification by remember { mutableStateOf(initialDraft.archiveClassification) }
+        var selectedLanguageMode by remember { mutableStateOf(initialDraft.preparednessLanguageMode) }
+        var selectedFrameworkOption by remember { mutableStateOf(initialDraft.preparednessFrameworkOption) }
+        var selectedLocalSteps by remember { mutableStateOf((1..7).toSet()) }
+        var selectedPreparednessSteps by remember { mutableStateOf((1..8).toSet()) }
         var useAutoNumber by remember { mutableStateOf(true) }
 
         var nomorSurat by remember { mutableStateOf(initialDraft.nomorSurat) }
@@ -442,7 +451,41 @@ fun OfficialBpbdReleaseReportFormDialog(
 
         var isSavingEOffice by remember { mutableStateOf(false) }
 
-        fun applyFreshRealDataDraft(newMode: OfficialReleaseDocumentMode, newTier: HierarchicalReportingTier) {
+        fun applyPreparednessSelection(
+            newFramework: PreparednessFrameworkOption = selectedFrameworkOption,
+            newLanguageMode: PreparednessLanguageMode = selectedLanguageMode,
+            newLocalSteps: Set<Int> = selectedLocalSteps,
+            newNationalSteps: Set<Int> = selectedPreparednessSteps
+        ) {
+            selectedFrameworkOption = newFramework
+            selectedLanguageMode = newLanguageMode
+            selectedLocalSteps = newLocalSteps
+            selectedPreparednessSteps = newNationalSteps
+            section3 = OfficialBpbdReleaseReportPdfGenerator.buildSection3WithPreparednessFramework(
+                frameworkOption = newFramework,
+                languageMode = newLanguageMode,
+                tier = selectedTier,
+                currentDistrictName = currentDistrict.name,
+                hydroSnapshot = hydroAnomalySnapshot,
+                selectedLocalStepNumbers = newLocalSteps,
+                selectedNationalStepNumbers = newNationalSteps
+            )
+            section4 = when (newLanguageMode) {
+                PreparednessLanguageMode.RILIS_RESMI ->
+                    "Demikian Surat Pemberitahuan, Rilis Resmi, dan Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027 Kabupaten Mukomuko ini disampaikan untuk menjadi pedoman kewaspadaan dini bersama. Atas perhatian dan sinergi seluruh pihak, diucapkan terima kasih."
+                PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN ->
+                    "Demikian Laporan Situasi, Permohonan Arahan, dan Saran Tindak Berjenjang ini kami sampaikan dengan data sebenarnya sebagai bahan pertimbangan serta pengambilan keputusan Pimpinan. Atas arahan dan petunjuk Bapak/Ibu Pimpinan, kami ucapkan terima kasih."
+            }
+        }
+
+        fun applyFreshRealDataDraft(
+            newMode: OfficialReleaseDocumentMode,
+            newTier: HierarchicalReportingTier,
+            newLanguageMode: PreparednessLanguageMode = newMode.defaultPreparednessLanguageMode(),
+            newFramework: PreparednessFrameworkOption = selectedFrameworkOption,
+            newLocalSteps: Set<Int> = selectedLocalSteps,
+            newSelectedSteps: Set<Int> = selectedPreparednessSteps
+        ) {
             val fresh = OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
                 context = context,
                 mode = newMode,
@@ -451,11 +494,19 @@ fun OfficialBpbdReleaseReportFormDialog(
                 capSyncResult = capSyncResult,
                 hydroSnapshot = hydroAnomalySnapshot,
                 tmaObservations = tmaObservations,
-                latestEarthquake = latestEarthquake
+                latestEarthquake = latestEarthquake,
+                languageMode = newLanguageMode,
+                frameworkOption = newFramework,
+                selectedLocalSteps = newLocalSteps,
+                selectedPreparednessSteps = newSelectedSteps
             )
             selectedMode = fresh.documentMode
             selectedTier = fresh.hierarchyTier
             selectedClassification = fresh.archiveClassification
+            selectedLanguageMode = fresh.preparednessLanguageMode
+            selectedFrameworkOption = fresh.preparednessFrameworkOption
+            selectedLocalSteps = newLocalSteps
+            selectedPreparednessSteps = newSelectedSteps
             if (useAutoNumber) {
                 nomorSurat = fresh.nomorSurat
             }
@@ -503,7 +554,9 @@ fun OfficialBpbdReleaseReportFormDialog(
                 pelaporNip = pelaporNip.trim(),
                 penandatanganJabatan = penandatanganJabatan.trim(),
                 penandatanganNama = penandatanganNama.trim(),
-                penandatanganNip = penandatanganNip.trim()
+                penandatanganNip = penandatanganNip.trim(),
+                preparednessLanguageMode = selectedLanguageMode,
+                preparednessFrameworkOption = selectedFrameworkOption
             )
         }
 
@@ -636,7 +689,14 @@ fun OfficialBpbdReleaseReportFormDialog(
                         HierarchicalReportingTier.entries.forEach { tier ->
                             val isSelected = (selectedTier == tier)
                             Surface(
-                                onClick = { applyFreshRealDataDraft(selectedMode, tier) },
+                                onClick = {
+                                    applyFreshRealDataDraft(
+                                        newMode = selectedMode,
+                                        newTier = tier,
+                                        newLanguageMode = selectedLanguageMode,
+                                        newSelectedSteps = selectedPreparednessSteps
+                                    )
+                                },
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (isSelected) Color(0xFF1E40AF).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
@@ -667,10 +727,15 @@ fun OfficialBpbdReleaseReportFormDialog(
                     // Tombol Tarik Ulang Data Nyata
                     OutlinedButton(
                         onClick = {
-                            applyFreshRealDataDraft(selectedMode, selectedTier)
+                            applyFreshRealDataDraft(
+                                newMode = selectedMode,
+                                newTier = selectedTier,
+                                newLanguageMode = selectedLanguageMode,
+                                newSelectedSteps = selectedPreparednessSteps
+                            )
                             Toast.makeText(
                                 context,
-                                "Isi formulir diperbarui dari data nyata CAP BMKG, Anomali 30 Hari & TMA Sungai.",
+                                "Isi formulir & 8 Langkah Kesiapsiagaan diperbarui dari data nyata.",
                                 Toast.LENGTH_SHORT
                             ).show()
                         },
@@ -837,13 +902,296 @@ fun OfficialBpbdReleaseReportFormDialog(
                             .testTag("input_release_data_faktual")
                     )
 
+                    // Panel Integrasi Penguatan Lokal Mukomuko (Opsi Utama) & Pedoman Nasional 8 Langkah (2 Mode Bahasa)
+                    Surface(
+                        color = Color(0xFF0F766E).copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF0F766E).copy(alpha = 0.30f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("panel_eight_preparedness_steps_selector")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Kerangka Langkah Kesiapsiagaan & Penguatan Lokal Mukomuko",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF0F766E)
+                            )
+
+                            // A. Pilihan Kerangka Aksi (Opsi 1 = Penguatan Lokal Mukomuko sebagai pilihan pertama)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PreparednessFrameworkOption.entries.forEach { option ->
+                                    val isOptionSelected = (selectedFrameworkOption == option)
+                                    val optionAccent = when (option) {
+                                        PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA -> Color(0xFF0F766E)
+                                        PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL -> Color(0xFF1E40AF)
+                                        PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH -> Color(0xFF475569)
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            applyPreparednessSelection(newFramework = option)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isOptionSelected) optionAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            width = if (isOptionSelected) 1.5.dp else 1.dp,
+                                            color = if (isOptionSelected) optionAccent else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("option_framework_${option.id}")
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = option.shortTitle,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isOptionSelected) optionAccent else MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = optionAccent.copy(alpha = if (isOptionSelected) 0.22f else 0.10f)
+                                                ) {
+                                                    Text(
+                                                        text = option.badgeLabel,
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = optionAccent,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = option.description,
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                                                lineHeight = 13.5.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // B. Pilihan Mode Bahasa Resmi (1. Rilis Resmi vs 2. Permohonan & Saran Tindak Pimpinan)
+                            Text(
+                                text = "Mode Bahasa Naskah (otomatis menyelaraskan Bagian III & Penutup):",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                PreparednessLanguageMode.entries.forEach { langMode ->
+                                    val isLangSelected = (selectedLanguageMode == langMode)
+                                    val accent = if (langMode == PreparednessLanguageMode.RILIS_RESMI) {
+                                        Color(0xFF1E40AF)
+                                    } else {
+                                        Color(0xFF0F766E)
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            applyPreparednessSelection(newLanguageMode = langMode)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isLangSelected) accent else MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            width = if (isLangSelected) 1.5.dp else 1.dp,
+                                            color = if (isLangSelected) accent else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_preparedness_lang_${langMode.id}")
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = langMode.shortLabel,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                textAlign = TextAlign.Center,
+                                                color = if (isLangSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = selectedLanguageMode.description,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                lineHeight = 13.5.sp
+                            )
+
+                            // C1. Filter Butir 7 Langkah Penguatan Lokal Kabupaten Mukomuko (tampil pada Opsi 1 & Opsi 2)
+                            if (selectedFrameworkOption == PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA ||
+                                selectedFrameworkOption == PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Butir Penguatan Lokal Mukomuko (${selectedLocalSteps.size}/7):",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF0F766E),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (selectedLocalSteps.size < 7) {
+                                        TextButton(
+                                            onClick = { applyPreparednessSelection(newLocalSteps = (1..7).toSet()) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.testTag("btn_select_all_local_steps")
+                                        ) {
+                                            Text("Pilih Semua (7/7)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    OfficialBpbdReleaseReportPdfGenerator.MUKOMUKO_LOCAL_PREPAREDNESS_STEPS.forEach { step ->
+                                        val isStepSelected = step.number in selectedLocalSteps
+                                        FilterChip(
+                                            selected = isStepSelected,
+                                            onClick = {
+                                                val updated = if (isStepSelected) {
+                                                    if (selectedLocalSteps.size > 1) selectedLocalSteps - step.number else selectedLocalSteps
+                                                } else {
+                                                    selectedLocalSteps + step.number
+                                                }
+                                                applyPreparednessSelection(newLocalSteps = updated)
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = step.shortChipLabel,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = if (isStepSelected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("chip_local_mukomuko_step_${step.number}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            // C2. Filter Butir Pedoman Nasional 8 Langkah (tampil pada Opsi 2 & Opsi 3)
+                            if (selectedFrameworkOption == PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL ||
+                                selectedFrameworkOption == PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Butir Pedoman Nasional 2026/2027 (${selectedPreparednessSteps.size}/8):",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF1E40AF),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (selectedPreparednessSteps.size < 8) {
+                                        TextButton(
+                                            onClick = { applyPreparednessSelection(newNationalSteps = (1..8).toSet()) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.testTag("btn_select_all_eight_steps")
+                                        ) {
+                                            Text("Pilih Semua (8/8)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    OfficialBpbdReleaseReportPdfGenerator.EIGHT_PREPAREDNESS_STEPS_2026_2027.forEach { step ->
+                                        val isStepSelected = step.number in selectedPreparednessSteps
+                                        FilterChip(
+                                            selected = isStepSelected,
+                                            onClick = {
+                                                val updated = if (isStepSelected) {
+                                                    if (selectedPreparednessSteps.size > 1) selectedPreparednessSteps - step.number else selectedPreparednessSteps
+                                                } else {
+                                                    selectedPreparednessSteps + step.number
+                                                }
+                                                applyPreparednessSelection(newNationalSteps = updated)
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = step.shortChipLabel,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = if (isStepSelected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("chip_preparedness_step_${step.number}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = section3,
                         onValueChange = { section3 = it },
-                        label = { Text("III. Analisis Risiko, Rekomendasi Lintas-OPD & Arahan Berjenjang") },
-                        minLines = 4,
-                        maxLines = 10,
-                        modifier = Modifier.fillMaxWidth()
+                        label = {
+                            Text(
+                                text = when (selectedFrameworkOption) {
+                                    PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA ->
+                                        if (selectedLanguageMode == PreparednessLanguageMode.RILIS_RESMI) {
+                                            "III. 7 Langkah Penguatan Lokal Mukomuko (Rilis Resmi)"
+                                        } else {
+                                            "III. Permohonan & Saran Tindak Lokal Mukomuko (7 Langkah)"
+                                        }
+                                    PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL ->
+                                        if (selectedLanguageMode == PreparednessLanguageMode.RILIS_RESMI) {
+                                            "III. Rilis Terpadu: Lokal Mukomuko + Pedoman Nasional"
+                                        } else {
+                                            "III. Saran Tindak Terpadu: Lokal + Pedoman Nasional"
+                                        }
+                                    PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH ->
+                                        if (selectedLanguageMode == PreparednessLanguageMode.RILIS_RESMI) {
+                                            "III. Pedoman Nasional 8 Langkah (Rilis Resmi)"
+                                        } else {
+                                            "III. Permohonan & Saran Pimpinan (Pedoman Nasional)"
+                                        }
+                                }
+                            )
+                        },
+                        minLines = 6,
+                        maxLines = 14,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_release_section3_eight_steps")
                     )
 
                     OutlinedTextField(

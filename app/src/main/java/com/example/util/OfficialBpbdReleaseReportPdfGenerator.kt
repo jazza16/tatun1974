@@ -66,11 +66,118 @@ enum class OfficialReleaseDocumentMode(
     ),
     LAPORAN_BERJENJANG_PIMPINAN(
         id = "LAPORAN_BERJENJANG",
-        titleLabel = "Laporan Berjenjang kepada Pimpinan",
-        documentHeaderTitle = "LAPORAN SITUASI & KESIAPSIAGAAN BERJENJANG PUSDALOPS-PB",
+        titleLabel = "Laporan & Saran Tindak Pimpinan",
+        documentHeaderTitle = "LAPORAN SITUASI, PERMOHONAN & SARAN TINDAK BERJENJANG",
         defaultClassification = ArchiveClassification.LAPORAN_HARIAN,
         numberSubTag = "LAP-BERJENJANG"
+    );
+
+    fun defaultPreparednessLanguageMode(): PreparednessLanguageMode {
+        return when (this) {
+            PEMBERITAHUAN_RILIS_RESMI -> PreparednessLanguageMode.RILIS_RESMI
+            LAPORAN_BERJENJANG_PIMPINAN -> PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN
+        }
+    }
+
+    fun section3HeadingTitle(
+        languageMode: PreparednessLanguageMode = defaultPreparednessLanguageMode(),
+        frameworkOption: PreparednessFrameworkOption = PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA
+    ): String {
+        return when (frameworkOption) {
+            PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA -> when (languageMode) {
+                PreparednessLanguageMode.RILIS_RESMI ->
+                    "III. 7 LANGKAH PENGUATAN LOKAL KABUPATEN MUKOMUKO (SELARAS PEDOMAN NASIONAL 2026/2027)"
+                PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN ->
+                    "III. PERMOHONAN ARAHAN & SARAN TINDAK LOKAL MUKOMUKO (7 LANGKAH PRIORITAS DAERAH)"
+            }
+            PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL -> when (languageMode) {
+                PreparednessLanguageMode.RILIS_RESMI ->
+                    "III. LANGKAH PENGUATAN LOKAL MUKOMUKO & PEDOMAN NASIONAL 8 LANGKAH KESIAPSIAGAAN 2026/2027"
+                PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN ->
+                    "III. PERMOHONAN ARAHAN & SARAN TINDAK TERPADU (PRIORITAS LOKAL MUKOMUKO & PEDOMAN NASIONAL)"
+            }
+            PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH -> when (languageMode) {
+                PreparednessLanguageMode.RILIS_RESMI ->
+                    "III. PEDOMAN NASIONAL: 8 LANGKAH KESIAPSIAGAAN MUSIM HUJAN 2026/2027"
+                PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN ->
+                    "III. PERMOHONAN ARAHAN & SARAN TINDAK PIMPINAN (PEDOMAN NASIONAL 8 LANGKAH 2026/2027)"
+            }
+        }
+    }
+}
+
+/**
+ * Opsi Kerangka Langkah Kesiapsiagaan dalam Naskah Dinas Resmi BPBD Kabupaten Mukomuko:
+ * 1. [LOKAL_MUKOMUKO_UTAMA] : Opsi Pertama (Utama) — 7 Langkah Penguatan Lokal sesuai karakter geografis & ekonomi Mukomuko.
+ * 2. [TERPADU_MUKOMUKO_DAN_NASIONAL] : Opsi Kedua — Prioritas Lokal Mukomuko + Pedoman Nasional 8 Langkah (lengkap).
+ * 3. [PEDOMAN_NASIONAL_8_LANGKAH] : Opsi Ketiga — Pedoman Nasional 8 Langkah Kesiapsiagaan Musim Hujan 2026/2027.
+ */
+enum class PreparednessFrameworkOption(
+    val id: String,
+    val badgeLabel: String,
+    val shortTitle: String,
+    val description: String
+) {
+    LOKAL_MUKOMUKO_UTAMA(
+        id = "LOKAL_MUKOMUKO",
+        badgeLabel = "Opsi 1 • Utama",
+        shortTitle = "Penguatan Lokal Mukomuko (7 Langkah)",
+        description = "Prioritas operasional sesuai kondisi Kabupaten Mukomuko (4 DAS, Jalinbar, Pesisir, PKS, KP2B, Anti-Blank Spot & Pengungsian), mengacu pada Pedoman Nasional 8 Langkah."
+    ),
+    TERPADU_MUKOMUKO_DAN_NASIONAL(
+        id = "TERPADU_LOKAL_NASIONAL",
+        badgeLabel = "Opsi 2 • Lengkap",
+        shortTitle = "Terpadu: Lokal Mukomuko + Pedoman Nasional",
+        description = "Memuat 7 Langkah Penguatan Lokal Mukomuko sebagai aksi utama, dilanjutkan 8 Langkah Nasional sebagai pedoman acuan lengkap."
+    ),
+    PEDOMAN_NASIONAL_8_LANGKAH(
+        id = "PEDOMAN_NASIONAL",
+        badgeLabel = "Opsi 3 • Pedoman",
+        shortTitle = "Pedoman Nasional (8 Langkah 2026/2027)",
+        description = "Menggunakan 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027 sebagai kerangka pedoman nasional."
     )
+}
+
+/**
+ * Dua mode bahasa resmi untuk integrasi Langkah Kesiapsiagaan Lokal Mukomuko & Pedoman Nasional 2026/2027:
+ * 1. [RILIS_RESMI] : Gaya bahasa pemberitahuan, rilis resmi, dan imbauan operasional kepada OPD, Camat & masyarakat.
+ * 2. [PERMOHONAN_SARAN_PIMPINAN] : Gaya bahasa permohonan arahan, pertimbangan strategis & saran tindak kepada Pimpinan.
+ */
+enum class PreparednessLanguageMode(
+    val id: String,
+    val shortLabel: String,
+    val description: String
+) {
+    RILIS_RESMI(
+        id = "RILIS_RESMI",
+        shortLabel = "1. Bahasa Rilis Resmi",
+        description = "Bahasa pemberitahuan & imbauan operasional bagi OPD, 15 Camat, Desa/Kelurahan & masyarakat"
+    ),
+    PERMOHONAN_SARAN_PIMPINAN(
+        id = "PERMOHONAN_SARAN_PIMPINAN",
+        shortLabel = "2. Permohonan & Saran Pimpinan",
+        description = "Bahasa telaahan, permohonan arahan & saran tindak berjenjang kepada Pimpinan"
+    )
+}
+
+/**
+ * Definisi terstruktur setiap butir dalam 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027
+ * dalam dua laras bahasa dinas resmi BPBD Kabupaten Mukomuko.
+ */
+data class EightPreparednessStep(
+    val number: Int,
+    val shortChipLabel: String,
+    val title: String,
+    val releaseModeText: (districtName: String) -> String,
+    val leadershipAdvisoryText: (districtName: String) -> String
+) {
+    fun formatForMode(languageMode: PreparednessLanguageMode, districtName: String): String {
+        val body = when (languageMode) {
+            PreparednessLanguageMode.RILIS_RESMI -> releaseModeText(districtName)
+            PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN -> leadershipAdvisoryText(districtName)
+        }
+        return "$number. $title: $body"
+    }
 }
 
 /**
@@ -150,7 +257,9 @@ data class OfficialBpbdReleaseReportPayload(
     val pelaporNip: String,
     val penandatanganJabatan: String,
     val penandatanganNama: String,
-    val penandatanganNip: String
+    val penandatanganNip: String,
+    val preparednessLanguageMode: PreparednessLanguageMode = documentMode.defaultPreparednessLanguageMode(),
+    val preparednessFrameworkOption: PreparednessFrameworkOption = PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA
 )
 
 /**
@@ -168,6 +277,320 @@ object OfficialBpbdReleaseReportPdfGenerator {
     private const val A4_WIDTH = ReportExporter.A4_PAGE_WIDTH
     private const val A4_HEIGHT = ReportExporter.A4_PAGE_HEIGHT
     private const val MARGIN = ReportExporter.STANDARD_MARGIN
+
+    /**
+     * OPSI PERTAMA (UTAMA): 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko
+     * disesuaikan dengan karakter 4 DAS hulu–hilir, koridor Jalinbar Sumatera, pesisir Samudra Hindia,
+     * sebaran PKS/perkebunan, sentra pangan KP2B Agropolitan, wilayah blank spot, serta kesiapan pengungsian 15 Kecamatan.
+     */
+    val MUKOMUKO_LOCAL_PREPAREDNESS_STEPS: List<EightPreparednessStep> = listOf(
+        EightPreparednessStep(
+            number = 1,
+            shortChipLabel = "1. Hulu–Hilir 4 DAS",
+            title = "Protokol Hulu–Hilir & Pra-Buka Pintu Air (4 DAS Utama)",
+            releaseModeText = { district ->
+                "Masyarakat di sepanjang bantaran DAS Air Manjunto, Air Selagan, Air Dikit, dan Air Bantal (termasuk fokus wilayah Kec. $district) agar mewaspadai banjir kiriman cepat dari wilayah hulu perbukitan/TNKS (Selagan Raya, V Koto, Lubuk Pinang, Malin Deman, Sungai Rumbai); Pusdalops-PB bersama Juru Bendung/AWLR BWS Sumatera VII dan Camat/Kades hilir menerapkan protokol pemberitahuan dini minimal 1–2 jam sebelum kenaikan TMA atau pembukaan pintu air Bendung Manjunto."
+            },
+            leadershipAdvisoryText = { district ->
+                "Disarankan kepada Bapak/Ibu Pimpinan agar menetapkan Protokol Komunikasi Tetap Hulu–Hilir dan Pra-Buka Pintu Air bersama BWS Sumatera VII Bengkulu, Pusdalops-PB BPBD, serta Camat/Kepala Desa wilayah hilir DAS Manjunto, Selagan, Air Dikit, dan Air Bantal (termasuk fokus Kec. $district) agar peringatan kenaikan TMA atau pelepasan debit bendung disampaikan minimal 1–2 jam sebelum puncak aliran mencapai permukiman."
+            }
+        ),
+        EightPreparednessStep(
+            number = 2,
+            shortChipLabel = "2. Jalinbar & Alat Berat",
+            title = "Pengamanan Koridor Jalinbar Sumatera & Pre-Positioning Alat Berat",
+            releaseModeText = { _ ->
+                "Pengguna jalan di sepanjang Jalan Lintas Barat (Jalinbar) Sumatera dan akses kecamatan pedalaman diimbau mewaspadai titik rawan longsor tebing, gerusan oprit jembatan, genangan badan jalan, dan abrasi pantai; BPBD bersama Dinas PUPR dan BPJN menyiagakan alat berat serta logistik penyangga (buffer stock) secara terbagi di Zona Utara (Lubuk Pinang/Kota Mukomuko) dan Zona Selatan (Teramang Jaya/Ipuh) agar distribusi tidak terputus."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon arahan dan persetujuan Pimpinan untuk mengoordinasikan penempatan awal (pre-positioning) alat berat dan stok logistik penyangga (buffer stock) bersama Dinas PUPR serta BPJN di minimal dua titik strategis — Zona Utara (Lubuk Pinang/Kota Mukomuko) dan Zona Selatan (Teramang Jaya/Ipuh) — guna mengamankan koridor Jalinbar Sumatera dan mencegah keterisolasian kecamatan pedalaman bila terjadi longsor atau gangguan jembatan."
+            }
+        ),
+        EightPreparednessStep(
+            number = 3,
+            shortChipLabel = "3. Banjir Pesisir/Rob",
+            title = "Antisipasi Banjir Kombinasi Pesisir (Compound Flood & Abrasi)",
+            releaseModeText = { _ ->
+                "Warga pesisir (Kota Mukomuko, Air Dikit, Penarik, Teramang Jaya, Pondok Suguh, Ipuh hingga Air Rami) serta nelayan di Sentra Kelautan & Perikanan Teramang Jaya, Bantal, dan Pasar Sebelah diimbau mewaspadai kombinasi hujan lebat daratan dengan pasang air laut maksimum (rob) dan gelombang tinggi Samudra Hindia yang berpotensi menahan aliran muara sungai (backwater) serta mempercepat abrasi pantai."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Disarankan kepada Pimpinan agar menginstruksikan para Camat pesisir, Dinas Perikanan, dan unsur terkait untuk memadukan pemantauan cuaca darat dengan peringatan dini gelombang tinggi/pasang maksimum Samudra Hindia dari BMKG, sekaligus menerbitkan imbauan keselamatan melaut dan pengamanan permukiman pesisir dari risiko banjir kombinasi (compound flood) serta abrasi."
+            }
+        ),
+        EightPreparednessStep(
+            number = 4,
+            shortChipLabel = "4. Kemitraan PKS",
+            title = "Mobilisasi Kemitraan Perusahaan Perkebunan & PKS (Pentahelix Lokal)",
+            releaseModeText = { _ ->
+                "Seluruh unsur dunia usaha, khususnya perusahaan perkebunan dan Pabrik Kelapa Sawit (PKS) di Kabupaten Mukomuko, diajak bersinergi aktif dalam jejaring pentahelix penanggulangan bencana melalui kesiapan dukungan alat berat (ekskavator/loader), armada angkut, dan bantuan darurat bagi desa-desa di sekitar wilayah operasional."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon perkenan Bapak/Ibu Pimpinan menerbitkan Surat Edaran atau instruksi koordinasi pra-bencana kepada pimpinan perusahaan perkebunan dan Pabrik Kelapa Sawit (PKS) di Kabupaten Mukomuko guna menyiagakan skema dukungan pinjam-pakai alat berat (ekskavator/loader), truk angkut, dan logistik darurat agar dapat langsung dimobilisasi pada jam-jam pertama kejadian (golden hour)."
+            }
+        ),
+        EightPreparednessStep(
+            number = 5,
+            shortChipLabel = "5. KP2B & Irigasi",
+            title = "Perlindungan Kawasan Pangan (KP2B) & Irigasi Teknis Agropolitan",
+            releaseModeText = { _ ->
+                "Kelompok tani P3A dan petani di Kawasan Agropolitan Lubuk Pinang–Air Manjunto serta sentra persawahan dan perkebunan rakyat lainnya diimbau segera membersihkan saluran pembuangan tersier, memantau pintu bagi irigasi teknis, serta melaporkan potensi genangan beruntun kepada Dinas Pertanian guna mencegah gagal panen (puso)."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Disarankan kepada Pimpinan agar menugaskan Dinas Pertanian dan Ketahanan Pangan bersama kelompok tani P3A di Kawasan Agropolitan Lubuk Pinang–Air Manjunto serta seluruh sentra KP2B untuk membuka saluran pembuangan tersier, mengawasi pintu bagi irigasi teknis, dan menyiapkan skema pendataan cepat kerugian lahan pertanian (termasuk fasilitasi perlindungan usaha tani)."
+            }
+        ),
+        EightPreparednessStep(
+            number = 6,
+            shortChipLabel = "6. Anti-Blank Spot",
+            title = "Jalur Komunikasi Darurat Cadangan (Anti-Blank Spot)",
+            releaseModeText = { _ ->
+                "Guna mengantisipasi pemadaman listrik PLN dan gangguan sinyal seluler saat cuaca ekstrem di desa pedalaman, Pusdalops-PB bersama kantor kecamatan dan relawan komunikasi (ORARI/RAPI) menyiagakan perangkat radio komunikasi VHF/HF (HT/Rig), repeater, serta genset cadangan sebagai jalur pelaporan dan peringatan dini alternatif."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon arahan dan dukungan Pimpinan untuk pengecekan kesiapan serta dukungan operasional perangkat komunikasi cadangan (radio komunikasi VHF/HF, repeater, dan genset darurat) di Posko BPBD serta kantor kecamatan rawan blank spot bersama Diskominfo dan relawan ORARI/RAPI sebagai jalur komando cadangan apabila jaringan listrik dan seluler terganggu."
+            }
+        ),
+        EightPreparednessStep(
+            number = 7,
+            shortChipLabel = "7. Pengungsian & Kes.",
+            title = "Verifikasi Pengungsian Layak & Surveilans Kesehatan 15 Kecamatan",
+            releaseModeText = { _ ->
+                "Pemerintah Kecamatan dan Desa/Kelurahan di 15 Kecamatan agar memastikan titik kumpul serta gedung pengungsian yang bebas banjir, memiliki MCK, air bersih, dan ruang aman kelompok rentan (anak, lansia, ibu hamil, penyandang disabilitas), sementara Puskesmas menyiagakan stok obat dasar dan antisipasi penyakit pasca-genangan (DBD, diare, ISPA, penyakit kulit, leptospirosis)."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon arahan Pimpinan agar memerintahkan 15 Camat dan Kepala Desa/Lurah melakukan verifikasi awal gedung/lokasi pengungsian bebas banjir yang memenuhi standar MCK, air bersih, dan perlindungan kelompok rentan, sekaligus menugaskan Dinas Kesehatan dan seluruh Puskesmas menyiagakan stok obat dasar, kaporit/air bersih darurat, serta tim surveilans penyakit pasca-banjir (DBD, diare, ISPA, leptospirosis)."
+            }
+        )
+    )
+
+    /**
+     * PEDOMAN NASIONAL: Katalog resmi 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027
+     * terintegrasi dalam dua laras bahasa dinas (Rilis Resmi & Permohonan/Saran Tindak kepada Pimpinan).
+     */
+    val EIGHT_PREPAREDNESS_STEPS_2026_2027: List<EightPreparednessStep> = listOf(
+        EightPreparednessStep(
+            number = 1,
+            shortChipLabel = "1. Pemetaan Risiko",
+            title = "Pemetaan Risiko",
+            releaseModeText = { district ->
+                "Seluruh Perangkat Daerah, Camat di 15 Kecamatan, dan Pemerintah Desa/Kelurahan agar memanfaatkan Dokumen KRB Kabupaten Mukomuko 2026–2030, Rencana Kontingensi, InaRISK, serta DIBI guna mengidentifikasi wilayah prioritas dan titik potensi ancaman hidrometeorologi (termasuk fokus wilayah Kec. $district)."
+            },
+            leadershipAdvisoryText = { district ->
+                "Disarankan kepada Bapak/Ibu Pimpinan agar menugaskan pemutakhiran identifikasi wilayah prioritas dan zona potensi ancaman banjir, banjir bandang, serta tanah longsor secara terpadu dengan memanfaatkan Dokumen KRB Kabupaten Mukomuko 2026–2030, Rencana Kontingensi, InaRISK, dan DIBI (khususnya wilayah rawan pada Kec. $district dan DAS utama)."
+            }
+        ),
+        EightPreparednessStep(
+            number = 2,
+            shortChipLabel = "2. Sumber Daya",
+            title = "Kesiapan Sumber Daya",
+            releaseModeText = { _ ->
+                "Menyiapkan personel TRC-PB dan relawan melalui apel siaga terpadu; memastikan ketersediaan logistik darurat, peralatan evakuasi, dan dukungan operasional lapangan; serta menyiapkan mekanisme optimalisasi Dana Siap Pakai (DSP) apabila diperlukan sesuai ketentuan penetapan status keadaan darurat bencana."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon arahan dan persetujuan Pimpinan untuk penyelenggaraan Apel Siaga Personel Lintas-OPD, pengecekan kesiapan logistik, peralatan, dan dukungan operasional lapangan, serta mohon perkenan persiapan penetapan Status Keadaan Darurat Bencana sesuai ketentuan peraturan perundang-undangan apabila eskalasi meningkat guna optimalisasi Dana Siap Pakai (DSP)."
+            }
+        ),
+        EightPreparednessStep(
+            number = 3,
+            shortChipLabel = "3. Pantau Cuaca",
+            title = "Pemantauan Cuaca",
+            releaseModeText = { _ ->
+                "Masyarakat dan seluruh pemangku kepentingan diimbau selalu memperhatikan informasi prakiraan cuaca serta peringatan dini resmi BMKG (CAP Nowcasting Bengkulu), sementara Pusdalops-PB melaksanakan analisis risiko berkelanjutan dan menyebarluaskan informasi kewaspadaan secara cepat dan luas."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Pusdalops-PB BPBD secara berkelanjutan memantau informasi serta peringatan dini resmi BMKG (CAP XML Bengkulu) dan menyusun analisis risiko anomali hujan 30 hari; disarankan kepada Pimpinan agar menginstruksikan penyebarluasan informasi peringatan dini secara cepat, serentak, dan luas melalui jejaring Kecamatan, Desa/Kelurahan, serta kanal resmi Pemkab Mukomuko."
+            }
+        ),
+        EightPreparednessStep(
+            number = 4,
+            shortChipLabel = "4. Lintas Sektor",
+            title = "Koordinasi Lintas Sektor",
+            releaseModeText = { _ ->
+                "Memperkuat koordinasi pentahelix (pemerintah, dunia usaha, akademisi, masyarakat, dan media) serta menyiagakan Posko Siaga Bencana 24 Jam (Call Center 117) di tingkat kabupaten dan kecamatan untuk memastikan respon cepat penanganan kejadian."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon perkenan Pimpinan menerbitkan arahan penguatan koordinasi lintas sektor berbasis pentahelix (unsur pemerintah, dunia usaha, akademisi, masyarakat, dan media) serta aktivasi piket terpadu Posko Siaga Bencana 24 Jam guna menjamin kecepatan komando dan respon cepat di lapangan."
+            }
+        ),
+        EightPreparednessStep(
+            number = 5,
+            shortChipLabel = "5. Edukasi Warga",
+            title = "Edukasi Masyarakat",
+            releaseModeText = { _ ->
+                "Meningkatkan kesadaran dan kesiapsiagaan masyarakat melalui pelaksanaan simulasi dan latihan evakuasi di wilayah rawan, serta mengedukasi langkah EVAKUASI MANDIRI sejak dini dengan memprioritaskan perlindungan KELOMPOK RENTAN (anak, lansia, penyandang disabilitas, dan kelompok berisiko lainnya)."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Disarankan kepada Pimpinan melalui para Camat, Kepala Desa/Lurah, Dinas Pendidikan, Dinas Sosial, dan Dinas Kesehatan untuk mengintensifkan edukasi kesiapsiagaan, simulasi latihan evakuasi mandiri, serta pendataan dan skema perlindungan prioritas bagi KELOMPOK RENTAN (anak, lansia, penyandang disabilitas, dan lainnya)."
+            }
+        ),
+        EightPreparednessStep(
+            number = 6,
+            shortChipLabel = "6. Peringatan Dini",
+            title = "Peringatan Dini",
+            releaseModeText = { _ ->
+                "Memeriksa dan memastikan berfungsinya sistem peringatan dini (Early Warning System/EWS) secara optimal serta memperkuat mekanisme penyampaian informasi peringatan dini kepada masyarakat melalui berbagai kanal komunikasi (aplikasi SIPAGAR KITA, pengeras suara desa/rumah ibadah, radio, dan media resmi)."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon arahan dan dukungan Pimpinan untuk pemeriksaan menyeluruh serta pemeliharaan operasional sistem peringatan dini (EWS) di wilayah rawan bencana, sekaligus penguatan mekanisme penyampaian peringatan dini multi-kanal bersama Diskominfo, perangkat kecamatan/desa, dan aplikasi SIPAGAR KITA agar menjangkau warga secara cepat."
+            }
+        ),
+        EightPreparednessStep(
+            number = 7,
+            shortChipLabel = "7. Risiko Fisik",
+            title = "Pengurangan Risiko Fisik",
+            releaseModeText = { _ ->
+                "Melaksanakan gerakan pembersihan saluran air dan drainase lingkungan, mendukung normalisasi sungai, memeriksa fasilitas pengendali banjir (pintu air, tanggul, dan bendung), serta memastikan kesiapan dan perbaikan infrastruktur di wilayah rawan banjir dan tanah longsor."
+            },
+            leadershipAdvisoryText = { _ ->
+                "Mohon arahan Pimpinan guna menugaskan Dinas PUPR, DLH, para Camat, serta memperkuat koordinasi bersama BWS Sumatera VII untuk percepatan pembersihan saluran air dan drainase, normalisasi sungai rawan luapan (termasuk DAS Manjunto & DAS Selagan), pemeriksaan fasilitas pengendali banjir, dan kesiapan/perbaikan infrastruktur kritis di wilayah rawan."
+            }
+        ),
+        EightPreparednessStep(
+            number = 8,
+            shortChipLabel = "8. Lapor Berkala",
+            title = "Pelaporan Berkala",
+            releaseModeText = { _ ->
+                "BPBD Kabupaten Mukomuko menyampaikan laporan perkembangan situasi dan kejadian secara berkala kepada BNPB serta melakukan pemutakhiran data secara konsisten melalui sistem pelaporan resmi yang telah ditetapkan."
+            },
+            leadershipAdvisoryText = { _ ->
+                "BPBD Kabupaten Mukomuko melalui Pusdalops-PB akan menyampaikan laporan perkembangan situasi dan kejadian secara berkala dan berjenjang kepada Pimpinan Daerah, BPBD Provinsi Bengkulu, serta BNPB disertai pemutakhiran data melalui sistem yang telah ditetapkan; mohon petunjuk Pimpinan apabila diperlukan penyesuaian frekuensi pelaporan harian/per-shift."
+            }
+        )
+    )
+
+    /**
+     * Menyusun naskah Bagian III dengan dukungan 3 opsi kerangka:
+     * - Opsi 1 (Utama / Default): 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko (selaras Pedoman Nasional 8 Langkah).
+     * - Opsi 2 (Terpadu): 7 Langkah Penguatan Lokal Mukomuko + 8 Langkah Pedoman Nasional.
+     * - Opsi 3 (Pedoman Nasional): 8 Langkah Kesiapsiagaan Musim Hujan Tahun 2026/2027.
+     * Seluruh opsi tersedia dalam 2 mode bahasa resmi ([PreparednessLanguageMode.RILIS_RESMI] dan
+     * [PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN]).
+     */
+    fun buildSection3WithPreparednessFramework(
+        frameworkOption: PreparednessFrameworkOption = PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA,
+        languageMode: PreparednessLanguageMode,
+        tier: HierarchicalReportingTier,
+        currentDistrictName: String,
+        hydroSnapshot: HydrometeorologyAnomalySnapshot?,
+        selectedLocalStepNumbers: Set<Int> = (1..7).toSet(),
+        selectedNationalStepNumbers: Set<Int> = (1..8).toSet()
+    ): String {
+        val localSteps = MUKOMUKO_LOCAL_PREPAREDNESS_STEPS
+            .filter { it.number in selectedLocalStepNumbers }
+            .ifEmpty { MUKOMUKO_LOCAL_PREPAREDNESS_STEPS }
+        val nationalSteps = EIGHT_PREPAREDNESS_STEPS_2026_2027
+            .filter { it.number in selectedNationalStepNumbers }
+            .ifEmpty { EIGHT_PREPAREDNESS_STEPS_2026_2027 }
+        val recipientInline = tier.defaultRecipientYth.replace("\n", " ")
+
+        return buildString {
+            when (frameworkOption) {
+                PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA -> {
+                    when (languageMode) {
+                        PreparednessLanguageMode.RILIS_RESMI -> {
+                            appendLine(
+                                "Berdasarkan kondisi geografis, daerah aliran sungai, pesisir, dan karakteristik wilayah Kabupaten Mukomuko — serta selaras dengan Pedoman Nasional 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027 — disampaikan 7 Langkah Penguatan Lokal Kabupaten Mukomuko sebagai berikut:"
+                            )
+                        }
+                        PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN -> {
+                            appendLine(
+                                "Berdasarkan data pemantauan nyata serta analisis kerentanan wilayah Kabupaten Mukomuko — dengan tetap mengacu pada Pedoman Nasional 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027 — bersama ini kami sampaikan Permohonan Arahan dan 7 Saran Tindak Prioritas Lokal Kabupaten Mukomuko kepada Pimpinan ($recipientInline) sebagai berikut:"
+                            )
+                        }
+                    }
+                    localSteps.forEach { step ->
+                        appendLine(step.formatForMode(languageMode, currentDistrictName))
+                    }
+                    appendLine()
+                    appendLine(
+                        "Acuan Pedoman Nasional: Seluruh langkah operasional lokal di atas diselaraskan dengan 8 Langkah Kesiapsiagaan Nasional Musim Hujan 2026/2027 (Pemetaan Risiko, Kesiapan Sumber Daya & DSP, Pemantauan Cuaca BMKG, Koordinasi Pentahelix & Posko 24 Jam, Edukasi Evakuasi Mandiri/Kelompok Rentan, Peringatan Dini EWS, Pengurangan Risiko Fisik, dan Pelaporan Berkala ke BNPB)."
+                    )
+                }
+
+                PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL -> {
+                    when (languageMode) {
+                        PreparednessLanguageMode.RILIS_RESMI -> {
+                            appendLine(
+                                "Sebagai tindak lanjut terpadu atas kondisi lokal Kabupaten Mukomuko dan Pedoman Nasional 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027, disampaikan pemberitahuan dan langkah antisipasi sebagai berikut:"
+                            )
+                        }
+                        PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN -> {
+                            appendLine(
+                                "Berdasarkan data pemantauan nyata di atas, bersama ini kami sampaikan Permohonan Arahan dan Saran Tindak Terpadu (Prioritas Lokal Mukomuko disertai Pedoman Acuan Nasional 2026/2027) kepada Pimpinan ($recipientInline) sebagai berikut:"
+                            )
+                        }
+                    }
+                    appendLine()
+                    appendLine("A. PRIORITAS PENGUATAN LOKAL KABUPATEN MUKOMUKO:")
+                    localSteps.forEach { step ->
+                        appendLine(step.formatForMode(languageMode, currentDistrictName))
+                    }
+                    appendLine()
+                    appendLine("B. PEDOMAN ACUAN NASIONAL (8 LANGKAH KESIAPSIAGAAN MUSIM HUJAN 2026/2027):")
+                    nationalSteps.forEach { step ->
+                        appendLine(step.formatForMode(languageMode, currentDistrictName))
+                    }
+                }
+
+                PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH -> {
+                    when (languageMode) {
+                        PreparednessLanguageMode.RILIS_RESMI -> {
+                            appendLine(
+                                "Dalam rangka antisipasi potensi bencana hidrometeorologi dan pelaksanaan Pedoman Nasional 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027, disampaikan pemberitahuan dan langkah antisipasi resmi sebagai berikut:"
+                            )
+                        }
+                        PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN -> {
+                            appendLine(
+                                "Berdasarkan data pemantauan nyata di atas serta mengacu pada Pedoman Nasional 8 Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027, bersama ini kami sampaikan Permohonan Arahan dan Saran Tindak kepada Pimpinan ($recipientInline) sebagai berikut:"
+                            )
+                        }
+                    }
+                    nationalSteps.forEach { step ->
+                        appendLine(step.formatForMode(languageMode, currentDistrictName))
+                    }
+                }
+            }
+
+            if (hydroSnapshot != null && hydroSnapshot.isRealTelemetrySynced && hydroSnapshot.crossOpdRecommendations.isNotEmpty()) {
+                appendLine()
+                if (languageMode == PreparednessLanguageMode.RILIS_RESMI) {
+                    appendLine("Tindak Lanjut Operasional Tambahan Lintas-OPD Berbasis Telemetri Nyata (KRB & RPB):")
+                } else {
+                    appendLine("Saran Penugasan Teknis Tambahan Lintas-OPD Berbasis Telemetri Nyata (KRB & RPB):")
+                }
+                hydroSnapshot.crossOpdRecommendations.forEach { rec ->
+                    appendLine("• [${rec.priorityBadge}] ${rec.agencyName}: ${rec.actionInstruction} (Acuan: ${rec.legalBasisReference}).")
+                }
+            }
+
+            if (languageMode == PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN) {
+                appendLine()
+                append(
+                    "Demikian permohonan arahan dan saran tindak ini kami ajukan; mohon petunjuk dan keputusan lebih lanjut dari Bapak/Ibu Pimpinan ($recipientInline) apabila diperlukan peningkatan status kesiapsiagaan operasional maupun penerbitan instruksi komando lapangan."
+                )
+            }
+        }.trim()
+    }
+
+    /**
+     * Helper kompatibilitas untuk membangun Bagian III khusus Pedoman Nasional 8 Langkah.
+     */
+    fun buildSection3WithEightPreparednessSteps(
+        languageMode: PreparednessLanguageMode,
+        tier: HierarchicalReportingTier,
+        currentDistrictName: String,
+        hydroSnapshot: HydrometeorologyAnomalySnapshot?,
+        selectedStepNumbers: Set<Int> = (1..8).toSet()
+    ): String {
+        return buildSection3WithPreparednessFramework(
+            frameworkOption = PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH,
+            languageMode = languageMode,
+            tier = tier,
+            currentDistrictName = currentDistrictName,
+            hydroSnapshot = hydroSnapshot,
+            selectedNationalStepNumbers = selectedStepNumbers
+        )
+    }
 
     /**
      * Memastikan bahwa pemanggil memiliki sesi login Petugas Resmi BPBD yang aktif.
@@ -230,7 +653,11 @@ object OfficialBpbdReleaseReportPdfGenerator {
         hydroSnapshot: HydrometeorologyAnomalySnapshot?,
         tmaObservations: List<TmaObservationRecord>,
         latestEarthquake: BmkgEarthquake?,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        languageMode: PreparednessLanguageMode = mode.defaultPreparednessLanguageMode(),
+        frameworkOption: PreparednessFrameworkOption = PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA,
+        selectedLocalSteps: Set<Int> = (1..7).toSet(),
+        selectedPreparednessSteps: Set<Int> = (1..8).toSet()
     ): OfficialBpbdReleaseReportPayload {
         val wibZone = TimeZone.getTimeZone("Asia/Jakarta")
         val dateDisplay = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID")).apply {
@@ -322,10 +749,10 @@ object OfficialBpbdReleaseReportPdfGenerator {
 
         val perihal = when (mode) {
             OfficialReleaseDocumentMode.PEMBERITAHUAN_RILIS_RESMI -> {
-                "Pemberitahuan & Rilis Resmi Pemantauan Peringatan Dini Cuaca Ekstrem (CAP BMKG), Anomali Hidrometeorologi, serta Tinggi Muka Air (TMA) Sungai/Bendung di Wilayah Kabupaten Mukomuko (Fokus Kec. ${currentDistrict.name})"
+                "Pemberitahuan, Rilis Resmi & 8 Langkah Kesiapsiagaan Musim Hujan 2026/2027 Berbasis Data Nyata CAP BMKG, Anomali Hidrometeorologi & TMA Sungai (Fokus Kec. ${currentDistrict.name})"
             }
             OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN -> {
-                "Laporan Berjenjang (${tier.shortBadge}) Situasi Peringatan Dini Nowcasting BMKG, Anomali Hidrometeorologi 30 Hari & Tinggi Muka Air (TMA) DAS Kabupaten Mukomuko"
+                "Laporan Situasi, Permohonan Arahan & Saran Tindak Berjenjang (${tier.shortBadge}) Terkait 8 Langkah Kesiapsiagaan Musim Hujan 2026/2027, CAP BMKG & TMA DAS Mukomuko"
             }
         }
 
@@ -453,27 +880,22 @@ object OfficialBpbdReleaseReportPdfGenerator {
             }
         }
 
-        // III. Arahan Pimpinan & Rekomendasi Aksi Lintas-OPD
-        val section3 = buildString {
-            if (hydroSnapshot != null && hydroSnapshot.isRealTelemetrySynced && hydroSnapshot.crossOpdRecommendations.isNotEmpty()) {
-                append("Berdasarkan matriks analisis kesiapsiagaan berbasis data nyata di atas, berikut langkah tindak lanjut dan koordinasi berjenjang yang direkomendasikan:\n")
-                hydroSnapshot.crossOpdRecommendations.forEachIndexed { index, rec ->
-                    append("${index + 1}. [${rec.priorityBadge}] ${rec.agencyName}: ${rec.actionInstruction} (Acuan: ${rec.legalBasisReference}).\n")
-                }
-            } else {
-                append("1. Petugas Piket Pusdalops-PB dan Tim Reaksi Cepat (TRC) BPBD Kabupaten Mukomuko melaksanakan pemantauan berkala umpan resmi CAP XML BMKG serta koordinasi pencatatan papan duga (peilschaal) TMA Bendung Air Manjunto dan DAS Air Selagan bersama Juru Bendung BWS Sumatera VII.\n")
-                append("2. Pemerintah Kecamatan dan Desa/Kelurahan di wilayah Kabupaten Mukomuko menjaga kesiapsiagaan saluran komunikasi darurat Call Center 117 dan menyiagakan jalur evakuasi sesuai Perda RTRW No. 12 Tahun 2025.\n")
-            }
-            if (mode == OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN) {
-                append("\nMohon arahan dan petunjuk lebih lanjut dari Pimpinan (${tier.defaultRecipientYth.replace("\n", " ")}) apabila diperlukan peningkatan status siaga operasional maupun penerbitan instruksi komando lapangan.")
-            }
-        }
+        // III. Integrasi Penguatan Lokal Kabupaten Mukomuko (Opsi Utama) & Pedoman Nasional 8 Langkah (2 Mode Bahasa Resmi)
+        val section3 = buildSection3WithPreparednessFramework(
+            frameworkOption = frameworkOption,
+            languageMode = languageMode,
+            tier = tier,
+            currentDistrictName = currentDistrict.name,
+            hydroSnapshot = hydroSnapshot,
+            selectedLocalStepNumbers = selectedLocalSteps,
+            selectedNationalStepNumbers = selectedPreparednessSteps
+        )
 
-        val section4 = when (mode) {
-            OfficialReleaseDocumentMode.PEMBERITAHUAN_RILIS_RESMI ->
-                "Demikian Surat Pemberitahuan dan Rilis Resmi Kesiapsiagaan ini disampaikan untuk menjadi pedoman kewaspadaan dini bersama. Atas perhatian dan sinergi seluruh pihak, diucapkan terima kasih."
-            OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN ->
-                "Demikian Laporan Situasi dan Kesiapsiagaan Berjenjang ini kami sampaikan dengan data sebenarnya sebagai bahan pertimbangan dan pengambilan keputusan Pimpinan. Atas arahan dan petunjuk Bapak/Ibu Pimpinan, kami ucapkan terima kasih."
+        val section4 = when (languageMode) {
+            PreparednessLanguageMode.RILIS_RESMI ->
+                "Demikian Surat Pemberitahuan, Rilis Resmi, dan Langkah Kesiapsiagaan Menghadapi Musim Hujan Tahun 2026/2027 Kabupaten Mukomuko ini disampaikan untuk menjadi pedoman kewaspadaan dini bersama. Atas perhatian dan sinergi seluruh pihak, diucapkan terima kasih."
+            PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN ->
+                "Demikian Laporan Situasi, Permohonan Arahan, dan Saran Tindak Berjenjang ini kami sampaikan dengan data sebenarnya sebagai bahan pertimbangan serta pengambilan keputusan Pimpinan. Atas arahan dan petunjuk Bapak/Ibu Pimpinan, kami ucapkan terima kasih."
         }
 
         return OfficialBpbdReleaseReportPayload(
@@ -499,7 +921,9 @@ object OfficialBpbdReleaseReportPdfGenerator {
             pelaporNip = pelaporNip,
             penandatanganJabatan = penandatanganJabatan,
             penandatanganNama = penandatanganNama,
-            penandatanganNip = penandatanganNip
+            penandatanganNip = penandatanganNip,
+            preparednessLanguageMode = languageMode,
+            preparednessFrameworkOption = frameworkOption
         )
     }
 
@@ -509,6 +933,8 @@ object OfficialBpbdReleaseReportPdfGenerator {
     fun formatFullBodyForEOffice(payload: OfficialBpbdReleaseReportPayload): String {
         return buildString {
             appendLine("[${payload.documentMode.documentHeaderTitle} — ${payload.hierarchyTier.shortBadge}]")
+            appendLine("Kerangka Aksi: ${payload.preparednessFrameworkOption.shortTitle}")
+            appendLine("Mode Bahasa: ${payload.preparednessLanguageMode.shortLabel}")
             appendLine("Dari: ${payload.dariPengirim}")
             appendLine("Kepada Yth.: ${payload.kepadaYth.replace("\n", " ")}")
             appendLine()
@@ -518,7 +944,12 @@ object OfficialBpbdReleaseReportPdfGenerator {
             appendLine("II. DATA FAKTUAL PEMANTAUAN NYATA (CAP BMKG, ANOMALI 30 HARI & TMA SUNGAI)")
             appendLine(payload.section2DataFaktualNyata.trim())
             appendLine()
-            appendLine("III. ANALISIS RISIKO, REKOMENDASI LINTAS-OPD & ARAHAN BERJENJANG")
+            appendLine(
+                payload.documentMode.section3HeadingTitle(
+                    languageMode = payload.preparednessLanguageMode,
+                    frameworkOption = payload.preparednessFrameworkOption
+                )
+            )
             appendLine(payload.section3ArahanDanTindakLanjut.trim())
             appendLine()
             appendLine("IV. PENUTUP")
@@ -787,7 +1218,10 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         payload.section2DataFaktualNyata
                     )
                     drawSection(
-                        "III. ANALISIS RISIKO, REKOMENDASI LINTAS-OPD & ARAHAN TINDAK LANJUT BERJENJANG",
+                        payload.documentMode.section3HeadingTitle(
+                            languageMode = payload.preparednessLanguageMode,
+                            frameworkOption = payload.preparednessFrameworkOption
+                        ),
                         payload.section3ArahanDanTindakLanjut
                     )
                     drawSection(

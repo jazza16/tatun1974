@@ -374,4 +374,128 @@ class HydrometeorologyAndTmaRealDataTest {
         TmaMonitoringRepository.clearAuthorizedTmaRecorders(context)
         officerAuth.logoutOfficer()
     }
+
+    @Test
+    fun eightPreparednessSteps20262027_integratedInBothReleaseAndLeadershipAdvisoryLanguageModes() {
+        val district = MukomukoDistricts.list.first { it.id == "kota_mukomuko" }
+
+        // 1. Opsi Pertama (Default): 7 Langkah Penguatan Lokal Kabupaten Mukomuko — Mode Rilis Resmi
+        val localReleasePayload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.PEMBERITAHUAN_RILIS_RESMI,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_4_RILIS_LINTAS_OPD_CAMAT,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = emptyList(),
+            latestEarthquake = null
+        )
+        assertEquals(
+            com.example.util.PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA,
+            localReleasePayload.preparednessFrameworkOption
+        )
+        assertEquals(
+            com.example.util.PreparednessLanguageMode.RILIS_RESMI,
+            localReleasePayload.preparednessLanguageMode
+        )
+        listOf(
+            "1. Protokol Hulu–Hilir & Pra-Buka Pintu Air (4 DAS Utama):",
+            "2. Pengamanan Koridor Jalinbar Sumatera & Pre-Positioning Alat Berat:",
+            "3. Antisipasi Banjir Kombinasi Pesisir (Compound Flood & Abrasi):",
+            "4. Mobilisasi Kemitraan Perusahaan Perkebunan & PKS (Pentahelix Lokal):",
+            "5. Perlindungan Kawasan Pangan (KP2B) & Irigasi Teknis Agropolitan:",
+            "6. Jalur Komunikasi Darurat Cadangan (Anti-Blank Spot):",
+            "7. Verifikasi Pengungsian Layak & Surveilans Kesehatan 15 Kecamatan:",
+            "Acuan Pedoman Nasional:"
+        ).forEach { expectedPhrase ->
+            assertTrue(
+                "Opsi 1 Lokal Mukomuko (Rilis Resmi) wajib memuat '$expectedPhrase'",
+                localReleasePayload.section3ArahanDanTindakLanjut.contains(expectedPhrase)
+            )
+        }
+
+        // 2. Opsi Pertama (Default): 7 Langkah Penguatan Lokal Mukomuko — Mode Permohonan & Saran Tindak Pimpinan
+        val localLeadershipPayload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_3_KALAKSA_KE_BUPATI_SEKDA,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = emptyList(),
+            latestEarthquake = null
+        )
+        assertEquals(
+            com.example.util.PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA,
+            localLeadershipPayload.preparednessFrameworkOption
+        )
+        assertEquals(
+            com.example.util.PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN,
+            localLeadershipPayload.preparednessLanguageMode
+        )
+        assertTrue(localLeadershipPayload.section3ArahanDanTindakLanjut.contains("7 Saran Tindak Prioritas Lokal Kabupaten Mukomuko"))
+        assertTrue(localLeadershipPayload.section3ArahanDanTindakLanjut.contains("Disarankan kepada Bapak/Ibu Pimpinan"))
+        assertTrue(localLeadershipPayload.section3ArahanDanTindakLanjut.contains("Mohon arahan dan persetujuan Pimpinan"))
+
+        // 3. Opsi Kedua (Terpadu): Lokal Mukomuko + Pedoman Nasional 8 Langkah
+        val combinedPayload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.LAPORAN_BERJENJANG_PIMPINAN,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_3_KALAKSA_KE_BUPATI_SEKDA,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = emptyList(),
+            latestEarthquake = null,
+            frameworkOption = com.example.util.PreparednessFrameworkOption.TERPADU_MUKOMUKO_DAN_NASIONAL
+        )
+        assertTrue(combinedPayload.section3ArahanDanTindakLanjut.contains("A. PRIORITAS PENGUATAN LOKAL KABUPATEN MUKOMUKO:"))
+        assertTrue(combinedPayload.section3ArahanDanTindakLanjut.contains("B. PEDOMAN ACUAN NASIONAL (8 LANGKAH KESIAPSIAGAAN MUSIM HUJAN 2026/2027):"))
+        assertTrue(combinedPayload.section3ArahanDanTindakLanjut.contains("Dana Siap Pakai (DSP)"))
+        assertTrue(combinedPayload.section3ArahanDanTindakLanjut.contains("8. Pelaporan Berkala:"))
+
+        // 4. Opsi Ketiga (Pedoman Nasional 8 Langkah) & E-Office header check
+        val nationalReleasePayload = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildRealDataDraftPayload(
+            context = context,
+            mode = com.example.util.OfficialReleaseDocumentMode.PEMBERITAHUAN_RILIS_RESMI,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_4_RILIS_LINTAS_OPD_CAMAT,
+            currentDistrict = district,
+            capSyncResult = null,
+            hydroSnapshot = null,
+            tmaObservations = emptyList(),
+            latestEarthquake = null,
+            frameworkOption = com.example.util.PreparednessFrameworkOption.PEDOMAN_NASIONAL_8_LANGKAH
+        )
+        listOf(
+            "1. Pemetaan Risiko:",
+            "2. Kesiapan Sumber Daya:",
+            "5. Edukasi Masyarakat:",
+            "8. Pelaporan Berkala:",
+            "EVAKUASI MANDIRI",
+            "KELOMPOK RENTAN"
+        ).forEach { phrase ->
+            assertTrue(
+                "Opsi Pedoman Nasional wajib memuat '$phrase'",
+                nationalReleasePayload.section3ArahanDanTindakLanjut.contains(phrase)
+            )
+        }
+
+        val localBody = com.example.util.OfficialBpbdReleaseReportPdfGenerator.formatFullBodyForEOffice(localReleasePayload)
+        val leadershipBody = com.example.util.OfficialBpbdReleaseReportPdfGenerator.formatFullBodyForEOffice(localLeadershipPayload)
+        assertTrue(localBody.contains("III. 7 LANGKAH PENGUATAN LOKAL KABUPATEN MUKOMUKO"))
+        assertTrue(leadershipBody.contains("III. PERMOHONAN ARAHAN & SARAN TINDAK LOKAL MUKOMUKO"))
+
+        // 5. Verifikasi filter selektif (misal hanya Langkah 1, 2, dan 7)
+        val selectiveSection3 = com.example.util.OfficialBpbdReleaseReportPdfGenerator.buildSection3WithEightPreparednessSteps(
+            languageMode = com.example.util.PreparednessLanguageMode.PERMOHONAN_SARAN_PIMPINAN,
+            tier = com.example.util.HierarchicalReportingTier.JENJANG_2_MANAJER_KE_KALAKSA,
+            currentDistrictName = district.name,
+            hydroSnapshot = null,
+            selectedStepNumbers = setOf(1, 2, 7)
+        )
+        assertTrue(selectiveSection3.contains("1. Pemetaan Risiko:"))
+        assertTrue(selectiveSection3.contains("2. Kesiapan Sumber Daya:"))
+        assertTrue(selectiveSection3.contains("7. Pengurangan Risiko Fisik:"))
+        assertFalse(selectiveSection3.contains("5. Edukasi Masyarakat:"))
+    }
 }
