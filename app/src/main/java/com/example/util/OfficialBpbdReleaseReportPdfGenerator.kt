@@ -69,7 +69,7 @@ enum class OfficialReleaseDocumentMode(
         titleLabel = "Laporan & Saran Tindak Pimpinan",
         documentHeaderTitle = "LAPORAN SITUASI, PERMOHONAN & SARAN TINDAK BERJENJANG",
         defaultClassification = ArchiveClassification.LAPORAN_HARIAN,
-        numberSubTag = "LAP-BERJENJANG"
+        numberSubTag = "LAP"
     );
 
     fun defaultPreparednessLanguageMode(): PreparednessLanguageMode {
@@ -1119,7 +1119,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         maxWidth = contentWidth - 16f,
                         basePaint = subTierPaint,
                         initialFontSize = 7.6f,
-                        minFontSize = 6.2f
+                        minFontSize = 5.5f
                     )
                     y += headerBoxH + 10f
 
@@ -1127,24 +1127,49 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     val dateRightPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(bodyPaint).apply { textAlign = Paint.Align.RIGHT }
                     )
-                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    val dateText = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}"
+                    val dateMaxW = contentWidth * 0.38f
+                    val resolvedDateSize = PdfTextAutoShrinkHelper.drawAutoShrinkText(
                         canvas = canvas,
-                        text = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}",
+                        text = dateText,
                         x = A4_WIDTH - MARGIN,
                         y = y + 9f,
-                        maxWidth = contentWidth * 0.42f,
+                        maxWidth = dateMaxW,
                         basePaint = dateRightPaint,
-                        initialFontSize = 9.5f,
+                        initialFontSize = 9.4f,
                         minFontSize = 7.5f
                     )
+                    val measuredDatePaint = PdfTextAutoShrinkHelper.configurePdfPaint(Paint(dateRightPaint), 0.03f).apply {
+                        textSize = resolvedDateSize
+                    }
+                    val actualDateWidth = measuredDatePaint.measureText(
+                        PdfTextAutoShrinkHelper.normalizePdfWordSpacing(dateText)
+                    ).coerceAtMost(dateMaxW)
 
                     val labelW = 68f
                     val colonX = MARGIN + labelW
                     val valueX = colonX + 8f
-                    val metaValueW = (contentWidth * 0.56f).toInt()
+                    val nomorMaxWidth = (A4_WIDTH - MARGIN - actualDateWidth - 14f - valueX).coerceAtLeast(160f)
+                    val fullMetaValueW = (A4_WIDTH - MARGIN - valueX).toInt().coerceAtLeast(180)
 
+                    // Baris 1: Nomor Surat (satu garis sejajar dengan tanggal di kanan, anti-tabrakan)
+                    ensureVerticalSpace(16f)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, "Nomor", MARGIN, y + 9f, boldPaint)
+                    PdfTextAutoShrinkHelper.drawPdfText(canvas, ":", colonX, y + 9f, boldPaint)
+                    PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                        canvas = canvas,
+                        text = payload.nomorSurat.ifBlank { "-" },
+                        x = valueX,
+                        y = y + 9f,
+                        maxWidth = nomorMaxWidth,
+                        basePaint = boldPaint,
+                        initialFontSize = 9.5f,
+                        minFontSize = 7.0f
+                    )
+                    y += 14.5f
+
+                    // Baris Metadata lanjutan di bawah garis tanggal (memanfaatkan lebar penuh kertas A4)
                     val metaRows = listOf(
-                        "Nomor" to payload.nomorSurat,
                         "Klasifikasi" to "${payload.archiveClassification.code} (${payload.archiveClassification.shortLabel})",
                         "Sifat" to payload.sifatSurat,
                         "Lampiran" to payload.lampiranSurat,
@@ -1154,8 +1179,8 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     metaRows.forEach { (lbl, valTxt) ->
                         val lyt = buildLayout(
                             valTxt.ifBlank { "-" },
-                            if (lbl == "Perihal" || lbl == "Nomor") boldPaint else bodyPaint,
-                            metaValueW
+                            if (lbl == "Perihal") boldPaint else bodyPaint,
+                            fullMetaValueW
                         )
                         ensureVerticalSpace(lyt.height + 4f)
                         PdfTextAutoShrinkHelper.drawPdfText(canvas, lbl, MARGIN, y + 9f, boldPaint)
