@@ -1196,20 +1196,17 @@ fun DisasterLegalRepositoryDialog(
     val dialogSurfaceColor = if (isDark) Color(0xFF0B1528) else Color(0xFFFFFFFF)
     val dialogBorderColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF93C5FD)
 
-    Dialog(
+    BalancedModalDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+        horizontalMargin = 10.dp,
+        extraVerticalMargin = 8.dp,
+        maxWidth = 640.dp
     ) {
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = dialogSurfaceColor,
             border = BorderStroke(1.5.dp, dialogBorderColor),
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.90f)
+            modifier = Modifier.fillMaxSize()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(

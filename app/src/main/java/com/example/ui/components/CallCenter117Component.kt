@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
@@ -241,10 +243,17 @@ fun CallCenter117DetailBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         modifier = Modifier.testTag("call_center_117_sheet")
     ) {
+        val adaptiveInsets = rememberAdaptiveSystemBarInsets()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = adaptiveInsets.leftSafeInset + 20.dp,
+                    end = adaptiveInsets.rightSafeInset + 20.dp,
+                    top = 8.dp,
+                    bottom = adaptiveInsets.bottomNavInset + 12.dp
+                )
         ) {
             // Header
             Row(

@@ -105,35 +105,20 @@ fun MukomukoDisasterWallpaperDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
     var isFullScreenZoom by remember { mutableStateOf(false) }
     var isSavingPoster by remember { mutableStateOf(false) }
 
-    val composeNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val activityNavBottom = remember(context, density) {
-        val act = com.example.util.DisplayScaleLockHelper.findActivity(context)
-        val bottomPx = act?.window?.decorView?.let {
-            androidx.core.view.ViewCompat.getRootWindowInsets(it)
-                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom
-        } ?: 0
-        with(density) { bottomPx.toDp() }
-    }
-    val safeBottomInset = maxOf(composeNavBottom, activityNavBottom, 28.dp)
-
-    Dialog(
+    StandardFullScreenModalDialog(
         onDismissRequest = {
             if (isFullScreenZoom) {
                 isFullScreenZoom = false
             } else {
                 onDismiss()
             }
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
+        }
+    ) { adaptiveInsets ->
+        val safeBottomInset = adaptiveInsets.effectiveBottomInset
         if (isFullScreenZoom) {
             FullScreenZoomableWallpaperView(
                 onExitZoom = { isFullScreenZoom = false },
@@ -157,7 +142,11 @@ fun MukomukoDisasterWallpaperDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
+                        .padding(
+                            top = adaptiveInsets.topBarInset,
+                            start = adaptiveInsets.leftSafeInset,
+                            end = adaptiveInsets.rightSafeInset
+                        )
                 ) {
                     // Header Bar
                     Surface(

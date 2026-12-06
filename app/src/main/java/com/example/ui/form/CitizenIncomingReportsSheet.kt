@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.example.ui.components.BalancedModalDialog
+import com.example.ui.components.rememberAdaptiveSystemBarInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.CalendarToday
@@ -944,12 +945,17 @@ fun CitizenIncomingReportsSheetContent(
         }
     }
 
+    val adaptiveInsets = rememberAdaptiveSystemBarInsets()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight(0.88f)
             .background(Color(0xFFF8FAFC))
-            .navigationBarsPadding()
+            .padding(
+                start = adaptiveInsets.leftSafeInset,
+                end = adaptiveInsets.rightSafeInset,
+                bottom = adaptiveInsets.bottomNavInset
+            )
             .testTag("sheet_daftar_laporan_warga")
     ) {
         // Header Modal

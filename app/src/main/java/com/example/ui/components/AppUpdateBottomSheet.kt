@@ -126,12 +126,17 @@ fun AppUpdateBottomSheet(
         dragHandle = null
     ) {
         com.example.util.ProvideStandardDisplayDensity {
+            val adaptiveInsets = rememberAdaptiveSystemBarInsets()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .navigationBarsPadding()
+                    .padding(
+                        start = adaptiveInsets.leftSafeInset + 20.dp,
+                        end = adaptiveInsets.rightSafeInset + 20.dp,
+                        top = 16.dp,
+                        bottom = adaptiveInsets.bottomNavInset + 16.dp
+                    )
             ) {
             // Header Bar
             Row(

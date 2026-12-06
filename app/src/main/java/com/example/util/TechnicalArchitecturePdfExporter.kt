@@ -689,17 +689,17 @@ object TechnicalArchitecturePdfExporter {
         onDismiss: () -> Unit
     ) {
         val context = androidx.compose.ui.platform.LocalContext.current
-        Dialog(
+        com.example.ui.components.BalancedModalDialog(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            horizontalMargin = 10.dp,
+            extraVerticalMargin = 8.dp,
+            maxWidth = 640.dp
         ) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = androidx.compose.ui.graphics.Color(0xFF0F141A),
                 border = BorderStroke(1.5.dp, androidx.compose.ui.graphics.Color(0xFF4ADE80)),
-                modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .fillMaxHeight(0.90f)
+                modifier = Modifier.fillMaxSize()
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Header Dialog
@@ -1850,17 +1850,17 @@ object TechnicalArchitecturePdfExporter {
         onDismiss: () -> Unit
     ) {
         val context = androidx.compose.ui.platform.LocalContext.current
-        Dialog(
+        com.example.ui.components.BalancedModalDialog(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            horizontalMargin = 10.dp,
+            extraVerticalMargin = 8.dp,
+            maxWidth = 640.dp
         ) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = androidx.compose.ui.graphics.Color(0xFF0F141A),
                 border = BorderStroke(1.5.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
-                modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .fillMaxHeight(0.90f)
+                modifier = Modifier.fillMaxSize()
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Header Dialog Polos Langsung Judul Presentasi

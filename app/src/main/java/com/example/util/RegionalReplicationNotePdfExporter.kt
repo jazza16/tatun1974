@@ -776,14 +776,15 @@ object RegionalReplicationNotePdfExporter {
         val chapters = remember { buildReplicationNoteChapters() }
         var selectedTabIndex by remember { mutableIntStateOf(0) }
 
-        Dialog(
+        com.example.ui.components.BalancedModalDialog(
             onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            horizontalMargin = 10.dp,
+            extraVerticalMargin = 8.dp,
+            maxWidth = 640.dp
         ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .fillMaxHeight(0.90f)
+                    .fillMaxSize()
                     .testTag("dialog_admin_regional_replication_pdf_preview"),
                 shape = RoundedCornerShape(18.dp),
                 color = ComposeColor(0xFF0F172A),

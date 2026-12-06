@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -184,10 +185,12 @@ fun DistrictSelectorBottomSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            val adaptiveInsets = rememberAdaptiveSystemBarInsets()
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(380.dp)
+                    .height(380.dp),
+                contentPadding = PaddingValues(bottom = adaptiveInsets.bottomNavInset)
             ) {
                 items(filteredList, key = { it.id }) { district ->
                     val isSelected = district.id == selectedDistrict.id

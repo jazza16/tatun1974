@@ -371,33 +371,29 @@ fun OfficialBpbdReleaseReportFormDialog(
     val context = LocalContext.current
     val isOfficerSessionActive = remember { OfficerAuthManager(context).isOfficerLoggedIn() }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        com.example.util.ProvideStandardDisplayDensity {
-            val adaptiveInsets = rememberAdaptiveSystemBarInsets()
-            if (!isOfficerSessionActive) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(
-                            top = adaptiveInsets.topBarInset,
-                            bottom = adaptiveInsets.effectiveBottomInset
-                        )
-                ) {
-                    InternalModuleLockedScreen(
-                        moduleTitle = "Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
-                        testTag = "official_bpbd_release_dialog_locked",
-                        onClose = onDismiss
+    StandardFullScreenModalDialog(
+        onDismissRequest = onDismiss
+    ) { adaptiveInsets ->
+        if (!isOfficerSessionActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(
+                        start = adaptiveInsets.leftSafeInset,
+                        end = adaptiveInsets.rightSafeInset,
+                        top = adaptiveInsets.topBarInset,
+                        bottom = adaptiveInsets.effectiveBottomInset
                     )
-                }
-                return@ProvideStandardDisplayDensity
+            ) {
+                InternalModuleLockedScreen(
+                    moduleTitle = "Form Kop Resmi BPBD (Rilis & Laporan Berjenjang Pimpinan)",
+                    testTag = "official_bpbd_release_dialog_locked",
+                    onClose = onDismiss
+                )
             }
+            return@StandardFullScreenModalDialog
+        }
 
         val scope = rememberCoroutineScope()
         val initialTier = remember(initialMode) {
@@ -575,8 +571,12 @@ fun OfficialBpbdReleaseReportFormDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = adaptiveInsets.topBarInset)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(
+                                start = adaptiveInsets.leftSafeInset + 16.dp,
+                                end = adaptiveInsets.rightSafeInset + 16.dp,
+                                top = adaptiveInsets.topBarInset + 12.dp,
+                                bottom = 12.dp
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -612,7 +612,12 @@ fun OfficialBpbdReleaseReportFormDialog(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(
+                            start = adaptiveInsets.leftSafeInset + 16.dp,
+                            end = adaptiveInsets.rightSafeInset + 16.dp,
+                            top = 16.dp,
+                            bottom = 16.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // 1. Pratinjau Lembar Kop Surat Resmi BPBD Kabupaten Mukomuko (Putih Bersih Standar Cetak A4)
@@ -1305,8 +1310,12 @@ fun OfficialBpbdReleaseReportFormDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = adaptiveInsets.effectiveBottomInset)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(
+                                start = adaptiveInsets.leftSafeInset + 12.dp,
+                                end = adaptiveInsets.rightSafeInset + 12.dp,
+                                top = 10.dp,
+                                bottom = adaptiveInsets.effectiveBottomInset + 10.dp
+                            ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
@@ -1379,13 +1388,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                             )
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        StandardSymmetricActionRow {
                             OutlinedButton(
                                 onClick = {
                                     val payload = buildCurrentPayload()
@@ -1462,7 +1465,6 @@ fun OfficialBpbdReleaseReportFormDialog(
                     }
                 }
             }
-        }
         }
     }
 }

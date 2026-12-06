@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -105,11 +107,17 @@ fun DigitalCompassBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null
     ) {
+        val adaptiveInsets = rememberAdaptiveSystemBarInsets()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState())
+                .padding(
+                    start = adaptiveInsets.leftSafeInset + 20.dp,
+                    end = adaptiveInsets.rightSafeInset + 20.dp,
+                    top = 16.dp,
+                    bottom = adaptiveInsets.bottomNavInset + 16.dp
+                )
                 .testTag("digital_compass_sheet"),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -423,11 +431,8 @@ fun DigitalCompassBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Action Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            // Action Buttons (Simetris sesuai Standar SIPAGAR KITA)
+            StandardSymmetricActionRow(horizontalSpacing = 10.dp) {
                 OutlinedButton(
                     onClick = {
                         onDismiss()
@@ -435,6 +440,8 @@ fun DigitalCompassBottomSheet(
                     },
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = SipagarSafeAreaStandard.MIN_TOUCH_TARGET_HEIGHT)
                         .testTag("btn_compass_open_map")
                 ) {
                     Icon(
@@ -450,6 +457,8 @@ fun DigitalCompassBottomSheet(
                     onClick = onCall117,
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = SipagarSafeAreaStandard.MIN_TOUCH_TARGET_HEIGHT)
                         .testTag("btn_compass_call_117"),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
                 ) {

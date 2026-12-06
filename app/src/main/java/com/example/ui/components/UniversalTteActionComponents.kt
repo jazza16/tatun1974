@@ -860,7 +860,10 @@ fun UniversalTteActionBar(
     verifyDocId?.let { docId ->
         Dialog(
             onDismissRequest = { verifyDocId = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
         ) {
             DocumentVerificationScreen(
                 initialDocIdOrUrl = docId,

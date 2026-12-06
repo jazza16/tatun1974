@@ -131,15 +131,13 @@ fun UsageGuideLiveEditorDialog(
         }
     }
 
-    Dialog(
+    BalancedModalDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        maxWidth = 580.dp
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .widthIn(max = 580.dp)
                 .testTag("usage_guide_admin_editor_dialog"),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
