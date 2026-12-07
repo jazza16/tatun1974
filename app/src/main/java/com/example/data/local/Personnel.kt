@@ -312,6 +312,74 @@ object OfficialAsnBpbdPersonnel {
         )
     }
 
+    /**
+     * Memetakan jabatan personil ASN BPBD Kabupaten Mukomuko dari Direktori Kontak ASN
+     * ke nomenklatur jabatan resmi Tata Naskah Dinas (Permendagri No. 1 Tahun 2023)
+     * secara otomatis berdasarkan kewenangan akun ASN (NIP/Nama/Role).
+     */
+    fun resolveOfficialNaskahJabatan(
+        rawRole: String = "",
+        rawNip: String = "",
+        rawName: String = "",
+        uppercase: Boolean = false
+    ): String {
+        val cleanNip = rawNip.trim().replace(Regex("[\\s\\-]+"), "")
+        val matched = when {
+            cleanNip.isNotBlank() && cleanNip != "-" -> findByNipOrName(cleanNip)
+            rawName.isNotBlank() && rawName != "-" -> findByNipOrName(rawName)
+            else -> null
+        }
+        val effectiveRole = rawRole.trim().ifBlank { matched?.role.orEmpty() }
+            .let { role ->
+                // Jika rawRole adalah placeholder RBAC generik ("Operator" / "SuperAdmin"), gunakan role dari direktori ASN bila tersedia
+                if ((role.equals("Operator", ignoreCase = true) || role.equals("SuperAdmin", ignoreCase = true)) && matched != null) {
+                    matched.role
+                } else {
+                    role
+                }
+            }
+        val formatted = when {
+            effectiveRole.contains("Pengawas", ignoreCase = true) ||
+                effectiveRole.contains("Kalak", ignoreCase = true) ||
+                effectiveRole.contains("Kepala Pelaksana", ignoreCase = true) ->
+                "Kepala Pelaksana BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Manajer", ignoreCase = true) ||
+                effectiveRole.contains("Kepala Pusdalops", ignoreCase = true) ->
+                "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Koord", ignoreCase = true) ||
+                effectiveRole.contains("Administrasi", ignoreCase = true) ->
+                "Koordinator Administrasi Pusdalops-PB BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Supervisor", ignoreCase = true) ->
+                "Supervisor Pusdalops-PB BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Sekretaris", ignoreCase = true) ->
+                "Sekretaris BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Kabid KL", ignoreCase = true) ||
+                effectiveRole.contains("Kedaruratan", ignoreCase = true) ->
+                "Kepala Bidang Kedaruratan dan Logistik BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Kabid RR", ignoreCase = true) ||
+                effectiveRole.contains("Rehabilitasi", ignoreCase = true) ->
+                "Kepala Bidang Rehabilitasi dan Rekonstruksi BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Kabid", ignoreCase = true) ->
+                "Kepala Bidang Pencegahan dan Kesiapsiagaan BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Operator", ignoreCase = true) ||
+                effectiveRole.contains("Piket", ignoreCase = true) ||
+                effectiveRole.contains("Jaga", ignoreCase = true) ->
+                "Operator Pusdalops-PB BPBD Kabupaten Mukomuko"
+            effectiveRole.contains("Logistik", ignoreCase = true) ||
+                effectiveRole.contains("TRC", ignoreCase = true) ||
+                effectiveRole.contains("Lapangan", ignoreCase = true) ->
+                "Petugas Staf Logistik / TRC BPBD Kabupaten Mukomuko"
+            effectiveRole.isNotBlank() ->
+                if (effectiveRole.contains("BPBD", ignoreCase = true)) {
+                    effectiveRole
+                } else {
+                    "$effectiveRole BPBD Kabupaten Mukomuko"
+                }
+            else -> "Operator Pusdalops-PB BPBD Kabupaten Mukomuko"
+        }
+        return if (uppercase) formatted.uppercase() else formatted
+    }
+
     fun toOfficerProfiles(): List<OfficerProfile> {
         return ALL_OFFICIAL_PERSONNEL.map {
             OfficerProfile(

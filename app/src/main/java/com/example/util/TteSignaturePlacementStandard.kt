@@ -1,111 +1,128 @@
 package com.example.util
 
 import android.graphics.Canvas
-import com.example.model.TteDocumentCategory
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
- * Standar Nasional Tata Naskah Dinas & Penempatan Tanda Tangan Elektronik (TTE) QR Code
- * pada seluruh dokumen PDF resmi SIPAGAR KITA — Pusdalops-PB BPBD Kabupaten Mukomuko.
+ * Standar Baku Penempatan Tanda Tangan Elektronik (TTE) QR Code SIPAGAR KITA.
  *
- * Dua Lapisan Jaminan Presisi:
- * 1. **Lapisan Deterministik (Standard Slot Anchors)**:
- *    Setiap generator PDF resmi mendaftarkan koordinat presisi kolom tanda tangan (`pageIndex`,
- *    `centerXPt`, `topPt`, `bottomPt`, `maxWidthPt`, `preferredQrSizePt`) dalam kontrak standar
- *    yang disematkan ringkas pada trailer PDF (`%SIPAGAR_TTE_V1:...`) tanpa mengubah struktur xref.
- *    Saat Pejabat menyetujui TTE, `SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave` membaca
- *    jangkar persis ini terlebih dahulu sehingga QR TTE selalu tertanam tepat di tengah kolomnya.
- * 2. **Lapisan Visual Fallback (Table-Immune Slot Detection)**:
- *    Untuk PDF eksternal atau draf lama tanpa trailer jangkar, pendeteksi visual memisahkan
- *    secara ketat tata letak berbingkai (`RIGHT_BOX`, `RIGHT_PANEL`, `PAGE1_OPERATOR`) dari tata
- *    letak kolom terbuka (`LEFT`, `RIGHT`, `CENTER`, `TOP_LEFT`, `TOP_MID`, `TOP_RIGHT`,
- *    `RIGHT_STANDARD`) serta menolak sel tabel data di atas blok tanda tangan.
+ * Menjamin dua lapis akurasi penempatan QR TTE pada seluruh 14 kategori dokumen resmi:
+ * 1. Lapis Utama (Deterministik 100%): Setiap generator PDF menyematkan koordinat presisi
+ *    ruang tanda tangan (antara baris jabatan dan baris nama pejabat) sebagai jangkar metadata
+ *    komentar PDF (`%SIPAGAR_TTE_V1:...`) di bagian akhir berkas PDF. Saat pejabat menandatangani
+ *    dokumen, `SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave` membaca koordinat jangkar ini
+ *    secara langsung sehingga QR TTE tidak mungkin melenceng ke tabel data di atasnya.
+ * 2. Lapis Cadangan (Visual Fallback Anti-Tabel): Untuk dokumen PDF lama yang belum memiliki
+ *    jangkar metadata, pemindai piksel memisahkan tata letak kotak tunggal (`RIGHT_BOX`, `RIGHT_PANEL`,
+ *    `PAGE1_OPERATOR`) dari tata letak kolom terbuka (`LEFT`, `RIGHT`, `CENTER`, `TOP_LEFT`, `TOP_MID`,
+ *    `TOP_RIGHT`, `RIGHT_STANDARD`) serta mengabaikan seluruh baris tabel data berbingkai multi-kolom.
  */
 object TteSignaturePlacementStandard {
 
-    const val A4_WIDTH = 595
-    const val A4_HEIGHT = 842
-    const val STANDARD_MARGIN = 36f
-    const val FOOTER_LINE_Y = 814f
-    const val SAFE_CONTENT_BOTTOM_Y = 804f
+    const val A4_WIDTH_PT = 595
+    const val A4_HEIGHT_PT = 842
+    const val FOOTER_LINE_Y = 815f
+    const val SAFE_BOTTOM_ABOVE_FOOTER_Y = 788f
 
-    // Ukuran QR Code standar (point) per kelas tata letak kolom
-    const val QR_SIZE_SINGLE_COL_PT = 64f
-    const val QR_SIZE_MULTI_COL_PT = 58f
-    const val QR_SIZE_FOUR_COL_PT = 50f
-    const val QR_SIZE_BOXED_PT = 54f
-
-    // Tinggi cadangan minimal (point) agar blok TTD tidak pernah menabrak footer halaman
+    // Tinggi reservasi standar sebelum menggambar blok tanda tangan agar tidak pernah memotong footer
     const val RESERVE_HEIGHT_PIRAMIDA_3_COL = 248f
     const val RESERVE_HEIGHT_LOGISTICS_3_PLUS_1 = 226f
-    const val RESERVE_HEIGHT_DUAL_COL = 152f
-    const val RESERVE_HEIGHT_SINGLE_COL = 156f
-    const val RESERVE_HEIGHT_BOXED_PANEL = 112f
+    const val RESERVE_HEIGHT_DUAL_ROW = 132f
+    const val RESERVE_HEIGHT_DUAL_COL = 132f
+    const val RESERVE_HEIGHT_SINGLE_STANDARD = 136f
 
-    // Ruang vertikal bersih minimal antara baris jabatan dan garis nama pejabat
-    const val STANDARD_MULTI_COL_GAP_PT = 85f
-    const val STANDARD_SINGLE_COL_GAP_PT = 88f
+    // Jarak vertikal standar antara baris jabatan dan baris nama pejabat
+    const val STANDARD_MULTI_COL_GAP_PT = 70f
+    const val STANDARD_SINGLE_COL_GAP_PT = 72f
 
+    // Ukuran QR standar (dalam satuan point PDF A4)
+    const val QR_SIZE_BOXED_PT = 46f
+    const val QR_SIZE_FOUR_COL_PT = 48f
+    const val QR_SIZE_MULTI_COL_PT = 54f
+    const val QR_SIZE_SINGLE_COL_PT = 60f
+
+    // Identifier kolom standar
     const val SLOT_LEFT = "LEFT"
     const val SLOT_RIGHT = "RIGHT"
     const val SLOT_CENTER = "CENTER"
     const val SLOT_TOP_LEFT = "TOP_LEFT"
     const val SLOT_TOP_MID = "TOP_MID"
     const val SLOT_TOP_RIGHT = "TOP_RIGHT"
-    const val SLOT_RIGHT_STANDARD = "RIGHT_STANDARD"
+    const val SLOT_PAGE1_OPERATOR = "PAGE1_OPERATOR"
     const val SLOT_RIGHT_BOX = "RIGHT_BOX"
     const val SLOT_RIGHT_PANEL = "RIGHT_PANEL"
-    const val SLOT_PAGE1_OPERATOR = "PAGE1_OPERATOR"
+    const val SLOT_RIGHT_STANDARD = "RIGHT_STANDARD"
 
-    private const val ANCHOR_MARKER = "%SIPAGAR_TTE_V1:"
+    private const val ANCHOR_MARKER_PREFIX = "%SIPAGAR_TTE_V1:"
 
+    /**
+     * Koordinat presisi ruang kosong QR TTE di antara baris jabatan (topPt) dan baris nama (bottomPt).
+     */
     data class StandardSignatureSlotAnchor(
         val slotTag: String,
         val pageIndex: Int,
         val centerXPt: Float,
         val topPt: Float,
         val bottomPt: Float,
-        val maxWidthPt: Float = 190f,
+        val maxWidthPt: Float = 160f,
         val preferredQrSizePt: Float = QR_SIZE_MULTI_COL_PT
     ) {
-        val normalizedTag: String get() = normalizeSlotTag(slotTag)
-        val heightPt: Float get() = (bottomPt - topPt).coerceAtLeast(0f)
+        val centerYPt: Float
+            get() = (topPt + bottomPt) * 0.5f
 
-        fun isValid(): Boolean =
-            normalizedTag.isNotBlank() &&
-                pageIndex >= 0 &&
-                centerXPt in 40f..(A4_WIDTH - 40f) &&
-                topPt in 60f..(A4_HEIGHT - 55f) &&
-                bottomPt in (topPt + 32f)..(A4_HEIGHT - 28f) &&
-                maxWidthPt >= 60f
+        val heightPt: Float
+            get() = (bottomPt - topPt).coerceAtLeast(1f)
     }
 
-    fun normalizeSlotTag(raw: String): String {
-        return when (val upper = raw.trim().uppercase(Locale.ROOT)) {
-            "MID" -> SLOT_CENTER
-            else -> upper
+    fun normalizeSlotTag(rawTag: String): String {
+        return when (rawTag.trim().uppercase(Locale.ROOT)) {
+            SLOT_LEFT, "KIRI" -> SLOT_LEFT
+            SLOT_RIGHT, "KANAN" -> SLOT_RIGHT
+            SLOT_CENTER, "MID", "MIDDLE", "TENGAH" -> SLOT_CENTER
+            SLOT_TOP_LEFT -> SLOT_TOP_LEFT
+            SLOT_TOP_MID -> SLOT_TOP_MID
+            SLOT_TOP_RIGHT -> SLOT_TOP_RIGHT
+            SLOT_PAGE1_OPERATOR, "OPERATOR" -> SLOT_PAGE1_OPERATOR
+            SLOT_RIGHT_BOX, "BOX_RIGHT" -> SLOT_RIGHT_BOX
+            SLOT_RIGHT_PANEL, "PANEL_RIGHT" -> SLOT_RIGHT_PANEL
+            SLOT_RIGHT_STANDARD, "STANDARD_RIGHT" -> SLOT_RIGHT_STANDARD
+            else -> SLOT_RIGHT_STANDARD
         }
     }
 
     /**
-     * Hanya layout bertipe kotak pengesahan berbingkai yang boleh mengaktifkan pencarian
-     * kotak garis vertikal (`findEnclosedSignatureBox`). Semua blok tanda tangan terbuka
-     * (`LEFT`, `RIGHT`, `CENTER`, `TOP_LEFT`, `TOP_MID`, `TOP_RIGHT`, `RIGHT_STANDARD`)
-     * WAJIB menonaktifkan pencarian kotak agar sel tabel data di atasnya tidak pernah tertangkap.
+     * Apakah kode slot merupakan tata letak kotak pengesahan berbingkai tunggal?
+     * Untuk slot non-kotak (Piramida 3 kolom, 3+1 Logistik, 2 kolom Stock Opname, Surat Keluar),
+     * detektor DILARANG menggunakan detektor kotak berbingkai agar sel tabel data di atas blok
+     * tanda tangan tidak pernah salah terdeteksi sebagai kotak tanda tangan.
      */
     fun isBoxedSignatureLayout(preferredColumn: String): Boolean {
         return when (normalizeSlotTag(preferredColumn)) {
-            SLOT_PAGE1_OPERATOR, SLOT_RIGHT_BOX, SLOT_RIGHT_PANEL -> true
+            SLOT_RIGHT_BOX, SLOT_RIGHT_PANEL, SLOT_PAGE1_OPERATOR -> true
             else -> false
         }
     }
 
     /**
-     * Resolusi standar & terpusat kolom penempatan TTE QR berdasarkan kategori dokumen,
-     * nomor/perihal surat, dan metadata pejabat penandatangan (`[SLOT:...]`, jabatan, nama, role).
+     * Menentukan apakah blok tanda tangan dengan kebutuhan tinggi [requiredHeightPt] masih muat
+     * di halaman saat ini tanpa menabrak garis footer resmi (`FOOTER_LINE_Y = 815f`).
+     */
+    fun needsPageBreakForSignatureBlock(
+        currentY: Float,
+        requiredHeightPt: Float,
+        pageHeight: Int = A4_HEIGHT_PT
+    ): Boolean {
+        val safeFooterLimit = (pageHeight - 30f).coerceAtMost(FOOTER_LINE_Y - 6f)
+        return currentY + requiredHeightPt > safeFooterLimit
+    }
+
+    /**
+     * Memetakan kategori dokumen (14 kategori TTE) dan jabatan/peran pejabat ke kode slot standar.
      */
     fun resolvePreferredColumn(
         mailType: String,
@@ -113,162 +130,244 @@ object TteSignaturePlacementStandard {
         perihal: String = "",
         targetSignatoryJabatan: String = "",
         targetSignatoryRole: String = "",
+        signerRole: String = "",
         signerName: String = "",
         actorRole: String = ""
     ): String {
-        val signerMeta = listOf(targetSignatoryJabatan, targetSignatoryRole, signerName, actorRole)
-            .joinToString(" ")
-            .lowercase(Locale.ROOT)
-        val cleanType = mailType.trim().uppercase(Locale.ROOT)
+        val typeNorm = mailType.trim().uppercase(Locale.ROOT)
+        val nomorNorm = nomorSurat.trim().uppercase(Locale.ROOT)
+        val perihalNorm = perihal.trim().uppercase(Locale.ROOT)
+        val jabNorm = targetSignatoryJabatan.trim().lowercase(Locale.ROOT)
+        val targetRoleNorm = targetSignatoryRole.trim().lowercase(Locale.ROOT)
+        val roleNorm = signerRole.trim().lowercase(Locale.ROOT)
+        val actorNorm = actorRole.trim().lowercase(Locale.ROOT)
+        val nameNorm = signerName.trim().lowercase(Locale.ROOT)
+        val combined = "$jabNorm $targetRoleNorm $roleNorm $actorNorm"
 
+        // 1. SURAT JALAN LOGISTIK (Formasi 3+1: Otoritas Gudang, Kurir TRC, Koord Posko + Kalak)
+        if (
+            typeNorm == "SURAT_JALAN_LOGISTIK" ||
+            typeNorm.contains("LOGISTIK") ||
+            nomorNorm.contains("BA-LOG") ||
+            perihalNorm.contains("SURAT JALAN LOGISTIK")
+        ) {
+            return when {
+                combined.contains("kepala pelaksana") ||
+                    combined.contains("kalak") ||
+                    combined.contains("pengawas") ||
+                    nameNorm.contains("ruri irwandi") -> SLOT_CENTER
+                combined.contains("gudang") ||
+                    combined.contains("logistik") ||
+                    combined.contains("otoritas") -> SLOT_TOP_LEFT
+                combined.contains("posko") ||
+                    combined.contains("penerima") -> SLOT_TOP_RIGHT
+                combined.contains("trc") ||
+                    combined.contains("kurir") ||
+                    combined.contains("penyalur") ||
+                    combined.contains("komandan") -> SLOT_TOP_MID
+                else -> SLOT_CENTER
+            }
+        }
+
+        // 2. BERITA ACARA STOCK OPNAME POSKO (Formasi 2 Kolom Sejajar: Kiri = Kepala Posko, Kanan = Otoritas Gudang)
+        if (
+            typeNorm == "BERITA_ACARA_STOCK_OPNAME" ||
+            typeNorm.contains("STOCK_OPNAME") ||
+            perihalNorm.contains("STOCK OPNAME")
+        ) {
+            return when {
+                combined.contains("gudang") ||
+                    combined.contains("logistik") ||
+                    combined.contains("otoritas") -> SLOT_RIGHT
+                combined.contains("posko") ||
+                    combined.contains("koordinator") ||
+                    combined.contains("kepala posko") -> SLOT_LEFT
+                else -> SLOT_RIGHT
+            }
+        }
+
+        // 3. LAPORAN HARIAN PUSDALOPS, KAJIAN DALA, REKAP LAPORAN BENCANA, ANALITIK BULANAN
+        //    (Formasi Piramida Terbalik 3 Kolom; khusus Laporan Harian Hal. 1 memiliki kotak Operator)
+        if (
+            typeNorm == "LAPORAN_HARIAN" ||
+            typeNorm == "KAJIAN_DALA" ||
+            typeNorm == "REKAP_LAPORAN_BENCANA" ||
+            typeNorm == "ANALITIK_KEBENCANAAN_BULANAN" ||
+            typeNorm.contains("DALA") ||
+            typeNorm.contains("REKAP") ||
+            typeNorm.contains("ANALITIK") ||
+            perihalNorm.contains("REKAPITULASI") ||
+            perihalNorm.contains("LAPORAN HARIAN") ||
+            perihalNorm.contains("KAJIAN DALA")
+        ) {
+            if (
+                (typeNorm == "LAPORAN_HARIAN" || perihalNorm.contains("LAPORAN HARIAN")) &&
+                (combined.contains("operator") || combined.contains("petugas piket") || nameNorm.contains("yudha"))
+            ) {
+                return SLOT_PAGE1_OPERATOR
+            }
+            return when {
+                combined.contains("manajer") ||
+                    nameNorm.contains("hitatun") -> SLOT_RIGHT
+                combined.contains("administrasi") ||
+                    combined.contains("koord") ||
+                    combined.contains("koordinator") ||
+                    nameNorm.contains("aan fitradinata") -> SLOT_LEFT
+                combined.contains("pengawas") ||
+                    combined.contains("kepala pelaksana") ||
+                    combined.contains("kalak") ||
+                    combined.contains("kabid") ||
+                    nameNorm.contains("ruri irwandi") ||
+                    nameNorm.contains("bujang wandi") ||
+                    nameNorm.contains("ahmad hidayat") -> SLOT_CENTER
+                else -> SLOT_CENTER
+            }
+        }
+
+        // 4. LAPORAN RESMI RILIS & LAPORAN BERJENJANG BPBD (J1, J2, J3, J4 - mendukung 1 kolom atau 2 kolom berjenjang)
+        if (
+            typeNorm == "LAPORAN_RESMI_BPBD" ||
+            typeNorm.contains("RILIS") ||
+            nomorNorm.contains("RILIS-PB") ||
+            nomorNorm.contains("-LAP-J1") ||
+            nomorNorm.contains("-LAP-J2") ||
+            nomorNorm.contains("-LAP-J3") ||
+            nomorNorm.contains("-LAP-J4") ||
+            perihalNorm.contains("[JENJANG ")
+        ) {
+            val isJ1Tier = nomorNorm.contains("-J1") || perihalNorm.contains("JENJANG I ") || perihalNorm.contains("JENJANG I•") || perihalNorm.contains("PIKET -> MANAJER")
+            val isJ2Tier = nomorNorm.contains("-J2") || perihalNorm.contains("JENJANG II") || perihalNorm.contains("MANAJER -> KALAKSA")
+            return when {
+                combined.contains("mengetahui_kiri") ||
+                    combined.contains("mengetahui") ||
+                    combined.contains("menerima laporan") -> SLOT_LEFT
+                combined.contains("pelapor_kanan") ||
+                    combined.contains("penyusun") ||
+                    combined.contains("pelapor") -> SLOT_RIGHT
+                isJ1Tier -> when {
+                    combined.contains("manajer") || nameNorm.contains("hitatun") -> SLOT_LEFT
+                    else -> SLOT_RIGHT
+                }
+                isJ2Tier -> when {
+                    combined.contains("kepala pelaksana") ||
+                        combined.contains("kalak") ||
+                        combined.contains("pengawas") ||
+                        nameNorm.contains("ruri irwandi") -> SLOT_LEFT
+                    else -> SLOT_RIGHT
+                }
+                combined.contains("operator") ||
+                    combined.contains("koord") ||
+                    combined.contains("administrasi") -> SLOT_RIGHT
+                combined.contains("manajer") ||
+                    nameNorm.contains("hitatun") -> SLOT_LEFT
+                else -> SLOT_RIGHT
+            }
+        }
+
+        // 5. PETA CUACA 15 KECAMATAN & TABEL PRAKIRAAN CUACA BMKG (Kotak Pengesahan Kanan Bawah)
+        if (
+            typeNorm == "PETA_CUACA_15_KECAMATAN" ||
+            typeNorm == "TABEL_PRAKIRAAN_CUACA_BMKG" ||
+            typeNorm.contains("CUACA") ||
+            typeNorm.contains("BMKG")
+        ) {
+            return SLOT_RIGHT_BOX
+        }
+
+        // 6. DOKUMEN PANEL PENGESAHAN BERBINGKAI KANAN (Direktori Relawan, SOP, Panduan Teknis, Hukum, Keynote)
+        if (
+            typeNorm == "DIREKTORI_RELAWAN" ||
+            typeNorm == "SOP_OPERASIONAL" ||
+            typeNorm == "PANDUAN_TEKNIS_ARSITEKTUR" ||
+            typeNorm == "DOKUMEN_ HUKUM_LITERASI" ||
+            typeNorm == "DOKUMEN_HUKUM_LITERASI" ||
+            typeNorm == "NASKAH_KEYNOTE_LAUNCHING"
+        ) {
+            return SLOT_RIGHT_PANEL
+        }
+
+        // 7. SURAT KELUAR SEKRETARIAT, SPT TRC, SURAT TUGAS RELAWAN (Kolom Tanda Tangan Standar Kanan)
+        if (
+            typeNorm == "SURAT_KELUAR_SEKRETARIAT" ||
+            typeNorm == "SPT_TRC" ||
+            typeNorm == "SURAT_TUGAS_RELAWAN"
+        ) {
+            return SLOT_RIGHT_STANDARD
+        }
+
+        // Fallback berdasarkan kata kunci jabatan bila kategori surat bersifat umum
         return when {
-            cleanType == TteDocumentCategory.LAPORAN_HARIAN -> when {
-                signerMeta.contains("[slot:operator_pusdalops]") ||
-                    targetSignatoryJabatan.contains("operator", ignoreCase = true) ||
-                    targetSignatoryRole.equals("Operator Pusdalops-PB", ignoreCase = true) -> SLOT_PAGE1_OPERATOR
-                signerMeta.contains("[slot:koord_admin]") ||
-                    signerMeta.contains("koord") ||
-                    signerMeta.contains("administrasi") ||
-                    signerMeta.contains("fitradinata") -> SLOT_LEFT
-                signerMeta.contains("[slot:manajer_pusdalops]") ||
-                    signerMeta.contains("manajer") ||
-                    signerMeta.contains("hitatun") -> SLOT_RIGHT
-                else -> SLOT_CENTER
-            }
-
-            cleanType == TteDocumentCategory.LAPORAN_DALA ||
-                cleanType == TteDocumentCategory.REKAP_LAPORAN_BENCANA ||
-                cleanType == "REKAP_LAPORAN_BENCANA" -> when {
-                signerMeta.contains("[slot:koord_admin]") ||
-                    signerMeta.contains("koord") ||
-                    signerMeta.contains("administrasi") ||
-                    signerMeta.contains("fitradinata") -> SLOT_LEFT
-                signerMeta.contains("[slot:manajer_pusdalops]") ||
-                    signerMeta.contains("manajer") ||
-                    signerMeta.contains("hitatun") -> SLOT_RIGHT
-                else -> SLOT_CENTER
-            }
-
-            cleanType == TteDocumentCategory.SURAT_JALAN_LOGISTIK -> when {
-                signerMeta.contains("[slot:otoritas_gudang]") || signerMeta.contains("gudang") -> SLOT_TOP_LEFT
-                signerMeta.contains("[slot:kurir_trc]") || signerMeta.contains("penyalur") || signerMeta.contains("trc") -> SLOT_TOP_MID
-                signerMeta.contains("[slot:koordinator_posko]") || signerMeta.contains("posko") -> SLOT_TOP_RIGHT
-                else -> SLOT_CENTER
-            }
-
-            cleanType == TteDocumentCategory.BERITA_ACARA_OPNAME -> when {
-                signerMeta.contains("[slot:pengawas]") ||
-                    signerMeta.contains("kepala pelaksana") ||
-                    signerMeta.contains("kalak") ||
-                    signerMeta.contains("ruri") -> SLOT_LEFT
-                else -> SLOT_RIGHT
-            }
-
-            cleanType == TteDocumentCategory.BULETIN_CUACA_BMKG ||
-                cleanType == TteDocumentCategory.PETA_CUACA_15_KECAMATAN ||
-                cleanType == TteDocumentCategory.ANALISIS_TREN_BENCANA -> SLOT_RIGHT_BOX
-
-            cleanType == TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI ||
-                cleanType == TteDocumentCategory.SOP_OPERASIONAL ||
-                cleanType == TteDocumentCategory.DIREKTORI_RELAWAN -> SLOT_RIGHT_PANEL
-
-            cleanType == TteDocumentCategory.SPT_TRC ||
-                cleanType == TteDocumentCategory.SURAT_TUGAS_RELAWAN -> SLOT_RIGHT_STANDARD
-
-            nomorSurat.contains("-J1/", ignoreCase = true) ||
-                perihal.contains("Jenjang I ", ignoreCase = true) ||
-                perihal.contains("Jenjang I•", ignoreCase = true) ||
-                perihal.contains("Jenjang I •", ignoreCase = true) -> when {
-                signerMeta.contains("[slot:pelapor_kanan]") -> SLOT_RIGHT
-                signerMeta.contains("[slot:mengetahui_kiri]") -> SLOT_LEFT
-                signerMeta.contains("operator") || signerMeta.contains("yudha") -> SLOT_RIGHT
-                else -> SLOT_LEFT
-            }
-
-            nomorSurat.contains("-J2/", ignoreCase = true) ||
-                perihal.contains("Jenjang II", ignoreCase = true) -> when {
-                signerMeta.contains("[slot:mengetahui_kiri]") -> SLOT_LEFT
-                signerMeta.contains("[slot:pelapor_kanan]") -> SLOT_RIGHT
-                signerMeta.contains("kepala pelaksana") ||
-                    signerMeta.contains("kalak") ||
-                    signerMeta.contains("ruri") ||
-                    signerMeta.contains("pengawas") -> SLOT_LEFT
-                else -> SLOT_RIGHT
-            }
-
-            nomorSurat.contains("-J3/", ignoreCase = true) ||
-                nomorSurat.contains("-J4/", ignoreCase = true) ||
-                perihal.contains("Jenjang III", ignoreCase = true) ||
-                perihal.contains("Jenjang IV", ignoreCase = true) -> SLOT_RIGHT
-
+            combined.contains("operator") -> SLOT_PAGE1_OPERATOR
+            combined.contains("manajer") || nameNorm.contains("hitatun") -> SLOT_RIGHT
+            combined.contains("administrasi") || nameNorm.contains("aan fitradinata") -> SLOT_LEFT
             else -> SLOT_RIGHT_STANDARD
         }
     }
 
     /**
-     * Menghitung koordinat jangkar standar untuk 3 kolom Piramida Terbalik
-     * (`LEFT` Koord. Admin, `RIGHT` Manajer Pusdalops-PB, `CENTER` Pengawas / Kalaksa).
+     * Menghitung 3 jangkar standar untuk Blok Tanda Tangan Piramida Terbalik 3 Kolom
+     * (Koord. Administrasi di Kiri Baris 1, Manajer Pusdalops-PB di Kanan Baris 1,
+     * dan Pengawas di Tengah Baris 2).
      */
     fun buildPyramidAnchors(
         pageIndex: Int,
-        pageWidth: Int,
+        pageWidth: Int = A4_WIDTH_PT,
         startY: Float,
-        margin: Float = STANDARD_MARGIN
+        margin: Float
     ): List<StandardSignatureSlotAnchor> {
-        val usableWidth = pageWidth - (margin * 2f)
-        val colWidth = usableWidth / 3f
-        val sideBoxMaxW = (colWidth + 24f).coerceIn(180f, 214f)
-        val centerBoxMaxW = 216f.coerceAtMost(usableWidth * 0.58f)
+        val contentWidth = pageWidth - (margin * 2f)
+        val colWidth = contentWidth / 3f
+        val leftCenterX = margin + (colWidth / 2f)
+        val midCenterX = margin + colWidth + (colWidth / 2f)
+        val rightCenterX = pageWidth - margin - (colWidth / 2f)
 
-        val leftColCenterX = margin + (colWidth * 0.55f)
-        val centerColCenterX = pageWidth / 2f
-        val rightColCenterX = pageWidth - margin - (colWidth * 0.55f)
+        val row1HeaderY = startY + 12f
+        val row1TitleY = row1HeaderY + 11f
+        val row1NameY = row1TitleY + STANDARD_MULTI_COL_GAP_PT
+        val row1SlotTop = row1TitleY + 4f
+        val row1SlotBottom = row1NameY - 10f
 
-        val row1Role2Y = startY + 12.5f
-        val row1NameY = row1Role2Y + STANDARD_MULTI_COL_GAP_PT
-        val row1SlotTop = row1Role2Y + 6f
-        val row1SlotBottom = row1NameY - 11f
-
-        val row1NipY = row1NameY + 12.5f
-        val row2StartY = row1NipY + 16f
-        val row2Role2Y = row2StartY + 12.5f
-        val row2NameY = row2Role2Y + STANDARD_MULTI_COL_GAP_PT
-        val row2SlotTop = row2Role2Y + 6f
-        val row2SlotBottom = row2NameY - 11f
+        val row2StartY = row1NameY + 11f + 22f
+        val row2Title1Y = row2StartY + 11f
+        val row2Title2Y = row2Title1Y + 11f
+        val row2NameY = row2Title2Y + STANDARD_MULTI_COL_GAP_PT
+        val row2SlotTop = row2Title2Y + 4f
+        val row2SlotBottom = row2NameY - 10f
 
         return listOf(
             StandardSignatureSlotAnchor(
                 slotTag = SLOT_LEFT,
                 pageIndex = pageIndex,
-                centerXPt = leftColCenterX,
+                centerXPt = leftCenterX,
                 topPt = row1SlotTop,
                 bottomPt = row1SlotBottom,
-                maxWidthPt = sideBoxMaxW,
+                maxWidthPt = colWidth - 12f,
                 preferredQrSizePt = QR_SIZE_MULTI_COL_PT
             ),
             StandardSignatureSlotAnchor(
                 slotTag = SLOT_RIGHT,
                 pageIndex = pageIndex,
-                centerXPt = rightColCenterX,
+                centerXPt = rightCenterX,
                 topPt = row1SlotTop,
                 bottomPt = row1SlotBottom,
-                maxWidthPt = sideBoxMaxW,
+                maxWidthPt = colWidth - 12f,
                 preferredQrSizePt = QR_SIZE_MULTI_COL_PT
             ),
             StandardSignatureSlotAnchor(
                 slotTag = SLOT_CENTER,
                 pageIndex = pageIndex,
-                centerXPt = centerColCenterX,
+                centerXPt = midCenterX,
                 topPt = row2SlotTop,
                 bottomPt = row2SlotBottom,
-                maxWidthPt = centerBoxMaxW,
+                maxWidthPt = colWidth - 12f,
                 preferredQrSizePt = QR_SIZE_MULTI_COL_PT
             )
         )
     }
 
     /**
-     * Menghitung dan menggambar QR Code tepat di tengah jangkar/slot standar tanpa menimpa teks.
+     * Menggambar QR Code TTE secara terpusat di dalam slot [topPt..bottomPt] sekitar [centerXPt]
+     * dengan lencana putih bersih berbingkai tipis agar mudah dipindai kamera.
      */
     fun drawQrCenteredInBounds(
         canvas: Canvas,
@@ -279,131 +378,219 @@ object TteSignaturePlacementStandard {
         verifyUrl: String,
         preferredQrSizePt: Float = QR_SIZE_MULTI_COL_PT
     ) {
-        val padVertical = 3f
-        val availH = ((bottomPt - topPt) - padVertical * 2f).coerceAtLeast(24f)
-        val maxAllowedW = (maxWidthPt - 8f).coerceAtLeast(24f)
-        val qrSize = availH.coerceIn(24f, minOf(preferredQrSizePt, maxAllowedW))
-        val qrTop = topPt + (((bottomPt - topPt) - qrSize) / 2f).coerceAtLeast(padVertical)
-        val qrLeft = centerXPt - (qrSize / 2f)
+        val availableHeight = (bottomPt - topPt).coerceAtLeast(30f)
+        val maxSizeByHeight = (availableHeight - 6f).coerceIn(28f, 64f)
+        val maxSizeByWidth = (maxWidthPt * 0.56f).coerceIn(28f, 64f)
+        val qrSizePt = minOf(preferredQrSizePt, maxSizeByHeight, maxSizeByWidth).coerceIn(28f, 62f)
+        val centerY = (topPt + bottomPt) * 0.5f
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(203, 213, 225)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.7f
+        }
+
+        val half = qrSizePt * 0.5f
+        val badgeRect = RectF(
+            centerXPt - half - 2.2f,
+            centerY - half - 2.2f,
+            centerXPt + half + 2.2f,
+            centerY + half + 2.2f
+        )
+        canvas.drawRoundRect(badgeRect, 3.5f, 3.5f, bgPaint)
+        canvas.drawRoundRect(badgeRect, 3.5f, 3.5f, borderPaint)
+
         QrCodeGenerator.drawQrVectorOnCanvas(
             canvas = canvas,
             content = verifyUrl,
-            left = qrLeft,
-            top = qrTop,
-            sizePt = qrSize
+            left = centerXPt - half,
+            top = centerY - half,
+            sizePt = qrSizePt
         )
     }
 
-    fun resolveMatchingAnchor(
-        anchors: List<StandardSignatureSlotAnchor>,
-        preferredColumn: String
-    ): StandardSignatureSlotAnchor? {
-        if (anchors.isEmpty()) return null
-        val normPref = normalizeSlotTag(preferredColumn)
-        if (normPref.isBlank()) return null
-        return anchors.firstOrNull { it.normalizedTag == normPref && it.isValid() }
-    }
-
-    fun encodeAnchorsComment(anchors: List<StandardSignatureSlotAnchor>): String {
-        val valid = anchors.filter { it.isValid() }.distinctBy { "${it.pageIndex}:${it.normalizedTag}" }
-        if (valid.isEmpty()) return ""
-        val serialized = valid.joinToString(";") { anchor ->
-            listOf(
-                anchor.pageIndex.toString(),
-                anchor.normalizedTag,
-                (anchor.centerXPt * 10f).roundToInt().toString(),
-                (anchor.topPt * 10f).roundToInt().toString(),
-                (anchor.bottomPt * 10f).roundToInt().toString(),
-                (anchor.maxWidthPt * 10f).roundToInt().toString(),
-                (anchor.preferredQrSizePt * 10f).roundToInt().toString()
-            ).joinToString(",")
-        }
-        return "\n$ANCHOR_MARKER$serialized\n"
-    }
-
+    /**
+     * Menyematkan daftar jangkar slot tanda tangan ke bagian komentar trailer PDF (`%SIPAGAR_TTE_V1:...`).
+     * Komentar PDF yang diawali `%` sepenuhnya valid menurut spesifikasi ISO 32000 (PDF 1.4/1.7)
+     * dan diabaikan oleh pembaca PDF biasa, tetapi dapat dibaca instan oleh mesin stempel TTE.
+     */
     fun appendAnchorsToPdfBytes(
         pdfBytes: ByteArray,
         anchors: List<StandardSignatureSlotAnchor>
     ): ByteArray {
-        val comment = encodeAnchorsComment(anchors)
-        if (comment.isBlank() || pdfBytes.isEmpty()) return pdfBytes
-        val tailLen = minOf(pdfBytes.size, 1536)
-        val tailStr = String(pdfBytes, pdfBytes.size - tailLen, tailLen, Charsets.ISO_8859_1)
-        if (tailStr.contains(ANCHOR_MARKER)) return pdfBytes
-        val commentBytes = comment.toByteArray(Charsets.US_ASCII)
-        val out = ByteArray(pdfBytes.size + commentBytes.size)
-        System.arraycopy(pdfBytes, 0, out, 0, pdfBytes.size)
-        System.arraycopy(commentBytes, 0, out, pdfBytes.size, commentBytes.size)
-        return out
+        if (pdfBytes.isEmpty() || anchors.isEmpty()) return pdfBytes
+
+        // Cegah duplikasi trailer jika pdfBytes sudah memiliki trailer yang sama
+        val existing = extractAnchorsFromPdfBytes(pdfBytes)
+        val mergedMap = linkedMapOf<String, StandardSignatureSlotAnchor>()
+        existing.forEach { a -> mergedMap["${a.pageIndex}:${a.slotTag.uppercase(Locale.ROOT)}"] = a }
+        anchors.forEach { a -> mergedMap["${a.pageIndex}:${a.slotTag.uppercase(Locale.ROOT)}"] = a }
+
+        val cleanBytes = stripAnchorTrailerFromPdfBytes(pdfBytes)
+        val payload = mergedMap.values.joinToString(";") { a ->
+            String.format(
+                Locale.US,
+                "%s@%d=%.1f,%.1f,%.1f,%.1f,%.1f",
+                a.slotTag.uppercase(Locale.ROOT),
+                a.pageIndex,
+                a.centerXPt,
+                a.topPt,
+                a.bottomPt,
+                a.maxWidthPt,
+                a.preferredQrSizePt
+            )
+        }
+        val trailerComment = "\n$ANCHOR_MARKER_PREFIX$payload\n"
+        val trailerBytes = trailerComment.toByteArray(Charsets.US_ASCII)
+
+        val out = ByteArrayOutputStream(cleanBytes.size + trailerBytes.size)
+        out.write(cleanBytes)
+        out.write(trailerBytes)
+        return out.toByteArray()
     }
 
     fun appendAnchorsToPdfFile(
-        pdfFile: File,
+        pdfFile: File?,
         anchors: List<StandardSignatureSlotAnchor>
     ) {
-        val comment = encodeAnchorsComment(anchors)
-        if (comment.isBlank() || !pdfFile.exists() || pdfFile.length() <= 0L) return
-        val existingTail = extractRawAnchorLineFromFile(pdfFile)
-        if (!existingTail.isNullOrBlank()) return
-        FileOutputStream(pdfFile, true).use { fos ->
-            fos.write(comment.toByteArray(Charsets.US_ASCII))
-            fos.flush()
+        if (pdfFile == null || !pdfFile.exists() || anchors.isEmpty()) return
+        runCatching {
+            val bytes = pdfFile.readBytes()
+            val updated = appendAnchorsToPdfBytes(bytes, anchors)
+            pdfFile.writeBytes(updated)
         }
     }
 
-    fun extractAnchorsFromPdfFile(pdfFile: File): List<StandardSignatureSlotAnchor> {
-        if (!pdfFile.exists() || pdfFile.length() <= 0L) return emptyList()
-        val line = extractRawAnchorLineFromFile(pdfFile) ?: return emptyList()
-        return parseAnchorsPayload(line)
+    fun extractAnchorsFromPdfFile(pdfFile: File?): List<StandardSignatureSlotAnchor> {
+        if (pdfFile == null || !pdfFile.exists() || pdfFile.length() <= 0L) return emptyList()
+        return runCatching {
+            val len = pdfFile.length().toInt()
+            val tailSize = minOf(len, 4096)
+            val bytes = pdfFile.inputStream().use { input ->
+                if (len > tailSize) {
+                    input.skip((len - tailSize).toLong())
+                }
+                input.readBytes()
+            }
+            extractAnchorsFromTailString(String(bytes, Charsets.ISO_8859_1))
+        }.getOrDefault(emptyList())
     }
 
     fun extractAnchorsFromPdfBytes(pdfBytes: ByteArray): List<StandardSignatureSlotAnchor> {
         if (pdfBytes.isEmpty()) return emptyList()
-        val tailLen = minOf(pdfBytes.size, 1536)
-        val tail = String(pdfBytes, pdfBytes.size - tailLen, tailLen, Charsets.ISO_8859_1)
-        val idx = tail.lastIndexOf(ANCHOR_MARKER)
-        if (idx < 0) return emptyList()
-        val payload = tail.substring(idx + ANCHOR_MARKER.length).lineSequence().firstOrNull().orEmpty().trim()
-        return parseAnchorsPayload(payload)
+        val tailSize = minOf(pdfBytes.size, 4096)
+        val tailStr = String(
+            pdfBytes,
+            pdfBytes.size - tailSize,
+            tailSize,
+            Charsets.ISO_8859_1
+        )
+        return extractAnchorsFromTailString(tailStr)
     }
 
-    private fun extractRawAnchorLineFromFile(pdfFile: File): String? {
-        return runCatching {
-            val len = pdfFile.length()
-            val readLen = minOf(len, 1536L).toInt()
-            val buf = ByteArray(readLen)
-            java.io.RandomAccessFile(pdfFile, "r").use { raf ->
-                raf.seek(len - readLen)
-                raf.readFully(buf)
-            }
-            val tail = String(buf, Charsets.ISO_8859_1)
-            val idx = tail.lastIndexOf(ANCHOR_MARKER)
-            if (idx < 0) null
-            else tail.substring(idx + ANCHOR_MARKER.length).lineSequence().firstOrNull()?.trim()
-        }.getOrNull()
-    }
-
-    private fun parseAnchorsPayload(payload: String): List<StandardSignatureSlotAnchor> {
-        if (payload.isBlank()) return emptyList()
-        return payload.split(';').mapNotNull { entry ->
-            val parts = entry.split(',')
-            if (parts.size < 6) return@mapNotNull null
-            val pageIdx = parts[0].toIntOrNull() ?: return@mapNotNull null
-            val tag = normalizeSlotTag(parts[1])
-            val cx = parts[2].toFloatOrNull()?.div(10f) ?: return@mapNotNull null
-            val top = parts[3].toFloatOrNull()?.div(10f) ?: return@mapNotNull null
-            val bottom = parts[4].toFloatOrNull()?.div(10f) ?: return@mapNotNull null
-            val maxW = parts[5].toFloatOrNull()?.div(10f) ?: return@mapNotNull null
-            val qrSize = parts.getOrNull(6)?.toFloatOrNull()?.div(10f) ?: QR_SIZE_MULTI_COL_PT
-            StandardSignatureSlotAnchor(
-                slotTag = tag,
-                pageIndex = pageIdx,
-                centerXPt = cx,
-                topPt = top,
-                bottomPt = bottom,
-                maxWidthPt = maxW,
-                preferredQrSizePt = qrSize
-            ).takeIf { it.isValid() }
+    /**
+     * Mencari jangkar yang cocok dengan [preferredColumn] dari daftar jangkar dokumen.
+     */
+    fun resolveMatchingAnchor(
+        anchors: List<StandardSignatureSlotAnchor>,
+        preferredColumn: String,
+        targetPageIndex: Int? = null
+    ): StandardSignatureSlotAnchor? {
+        if (anchors.isEmpty()) return null
+        val pref = preferredColumn.trim().uppercase(Locale.ROOT)
+        val candidates = if (targetPageIndex != null) {
+            anchors.filter { it.pageIndex == targetPageIndex }
+        } else {
+            anchors
         }
+        if (candidates.isEmpty()) return null
+
+        // 1. Exact slot tag match (prioritaskan halaman terakhir bila ada beberapa halaman kecuali PAGE1_OPERATOR)
+        val exactMatches = candidates.filter { it.slotTag.equals(pref, ignoreCase = true) }
+        if (exactMatches.isNotEmpty()) {
+            return if (pref == SLOT_PAGE1_OPERATOR) {
+                exactMatches.minByOrNull { it.pageIndex }
+            } else {
+                exactMatches.maxByOrNull { it.pageIndex }
+            }
+        }
+
+        // 2. Kompatibilitas alias antar-slot kanan (RIGHT_STANDARD <-> RIGHT_BOX <-> RIGHT_PANEL <-> RIGHT)
+        val compatibleTags = when (pref) {
+            SLOT_RIGHT_STANDARD -> listOf(SLOT_RIGHT, SLOT_RIGHT_PANEL, SLOT_RIGHT_BOX)
+            SLOT_RIGHT_PANEL -> listOf(SLOT_RIGHT_BOX, SLOT_RIGHT_STANDARD, SLOT_RIGHT)
+            SLOT_RIGHT_BOX -> listOf(SLOT_RIGHT_PANEL, SLOT_RIGHT_STANDARD, SLOT_RIGHT)
+            SLOT_RIGHT -> listOf(SLOT_RIGHT_STANDARD, SLOT_RIGHT_PANEL, SLOT_RIGHT_BOX)
+            SLOT_CENTER -> listOf(SLOT_RIGHT_STANDARD, SLOT_RIGHT)
+            else -> emptyList()
+        }
+        for (alias in compatibleTags) {
+            val aliasMatches = candidates.filter { it.slotTag.equals(alias, ignoreCase = true) }
+            if (aliasMatches.isNotEmpty()) {
+                return aliasMatches.maxByOrNull { it.pageIndex }
+            }
+        }
+
+        return null
+    }
+
+    private fun stripAnchorTrailerFromPdfBytes(pdfBytes: ByteArray): ByteArray {
+        val tailSize = minOf(pdfBytes.size, 4096)
+        val offset = pdfBytes.size - tailSize
+        val tailStr = String(pdfBytes, offset, tailSize, Charsets.ISO_8859_1)
+        val markerIdx = tailStr.indexOf("\n$ANCHOR_MARKER_PREFIX")
+        if (markerIdx < 0) {
+            val directIdx = tailStr.indexOf(ANCHOR_MARKER_PREFIX)
+            if (directIdx < 0) return pdfBytes
+            return pdfBytes.copyOf(offset + directIdx)
+        }
+        return pdfBytes.copyOf(offset + markerIdx)
+    }
+
+    private fun extractAnchorsFromTailString(tailStr: String): List<StandardSignatureSlotAnchor> {
+        val idx = tailStr.lastIndexOf(ANCHOR_MARKER_PREFIX)
+        if (idx < 0) return emptyList()
+        val lineEnd = tailStr.indexOf('\n', idx).let { if (it < 0) tailStr.length else it }
+        val payload = tailStr.substring(idx + ANCHOR_MARKER_PREFIX.length, lineEnd).trim()
+        if (payload.isEmpty()) return emptyList()
+
+        val result = mutableListOf<StandardSignatureSlotAnchor>()
+        for (entry in payload.split(";")) {
+            val trimmed = entry.trim()
+            if (trimmed.isEmpty()) continue
+            val eqIdx = trimmed.indexOf('=')
+            val atIdx = trimmed.indexOf('@')
+            if (eqIdx <= 0 || atIdx <= 0 || atIdx >= eqIdx) continue
+
+            val slotTag = trimmed.substring(0, atIdx).trim().uppercase(Locale.ROOT)
+            val pageIndex = trimmed.substring(atIdx + 1, eqIdx).trim().toIntOrNull() ?: continue
+            val coords = trimmed.substring(eqIdx + 1).split(",").mapNotNull { it.trim().toFloatOrNull() }
+            if (coords.size < 3) continue
+
+            val centerX = coords[0]
+            val top = coords[1]
+            val bottom = coords[2]
+            val maxW = coords.getOrElse(3) { 160f }
+            val prefQr = coords.getOrElse(4) { QR_SIZE_MULTI_COL_PT }
+
+            if (bottom > top && centerX > 0f) {
+                result.add(
+                    StandardSignatureSlotAnchor(
+                        slotTag = slotTag,
+                        pageIndex = pageIndex,
+                        centerXPt = centerX,
+                        topPt = top,
+                        bottomPt = bottom,
+                        maxWidthPt = maxW,
+                        preferredQrSizePt = prefQr
+                    )
+                )
+            }
+        }
+        return result
     }
 }

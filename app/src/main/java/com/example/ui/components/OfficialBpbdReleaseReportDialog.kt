@@ -1376,9 +1376,12 @@ fun OfficialBpbdReleaseReportFormDialog(
                                         onClick = {
                                             pelaporNama = officer.fullName
                                             pelaporNip = officer.nip
-                                            if (pelaporJabatan.isBlank()) {
-                                                pelaporJabatan = officer.role
-                                            }
+                                            pelaporJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                                                rawRole = officer.role,
+                                                rawNip = officer.nip,
+                                                rawName = officer.fullName,
+                                                uppercase = false
+                                            )
                                             pelaporDropdownExpanded = false
                                         }
                                     )
@@ -1387,10 +1390,13 @@ fun OfficialBpbdReleaseReportFormDialog(
                         }
                         OutlinedTextField(
                             value = pelaporJabatan,
-                            onValueChange = { pelaporJabatan = it },
-                            label = { Text("Jabatan Pelapor") },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Jabatan Pelapor (Otomatis Sesuai Kewenangan ASN)") },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_release_pelapor_jabatan")
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1398,17 +1404,23 @@ fun OfficialBpbdReleaseReportFormDialog(
                         ) {
                             OutlinedTextField(
                                 value = pelaporNama,
-                                onValueChange = { pelaporNama = it },
+                                onValueChange = {},
+                                readOnly = true,
                                 label = { Text("Nama Lengkap Pelapor") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_release_pelapor_nama")
                             )
                             OutlinedTextField(
                                 value = pelaporNip,
-                                onValueChange = { pelaporNip = it },
+                                onValueChange = {},
+                                readOnly = true,
                                 label = { Text("NIP Pelapor") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("input_release_pelapor_nip")
                             )
                         }
                     }
@@ -1465,14 +1477,12 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     onClick = {
                                         penandatanganNama = officer.fullName
                                         penandatanganNip = officer.nip
-                                        penandatanganJabatan = when {
-                                            officer.role.contains("Pengawas", ignoreCase = true) ||
-                                                officer.role.contains("Kalak", ignoreCase = true) ->
-                                                "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO"
-                                            officer.role.contains("Manajer", ignoreCase = true) ->
-                                                "MANAJER PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO"
-                                            else -> officer.role.uppercase()
-                                        }
+                                        penandatanganJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                                            rawRole = officer.role,
+                                            rawNip = officer.nip,
+                                            rawName = officer.fullName,
+                                            uppercase = true
+                                        )
                                         penandatanganDropdownExpanded = false
                                     }
                                 )
@@ -1481,10 +1491,13 @@ fun OfficialBpbdReleaseReportFormDialog(
                     }
                     OutlinedTextField(
                         value = penandatanganJabatan,
-                        onValueChange = { penandatanganJabatan = it },
-                        label = { Text("Jabatan Pejabat Penandatangan") },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Jabatan Pejabat Penandatangan (Otomatis Sesuai Kewenangan ASN)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_release_penandatangan_jabatan")
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1492,17 +1505,23 @@ fun OfficialBpbdReleaseReportFormDialog(
                     ) {
                         OutlinedTextField(
                             value = penandatanganNama,
-                            onValueChange = { penandatanganNama = it },
+                            onValueChange = {},
+                            readOnly = true,
                             label = { Text("Nama Pejabat Penandatangan") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("input_release_penandatangan_nama")
                         )
                         OutlinedTextField(
                             value = penandatanganNip,
-                            onValueChange = { penandatanganNip = it },
+                            onValueChange = {},
+                            readOnly = true,
                             label = { Text("NIP Pejabat") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("input_release_penandatangan_nip")
                         )
                     }
 

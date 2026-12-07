@@ -707,12 +707,23 @@ object OfficialBpbdReleaseReportPdfGenerator {
             HierarchicalReportingTier.JENJANG_1_OPERATOR_KE_MANAJER -> {
                 val opName = activeOfficer.fullName.ifBlank { "YUDHA SOFRIANTO, S.A.P." }
                 val opNip = activeOfficer.nip.ifBlank { "199807202025061002" }
-                val opRole = activeOfficer.role.ifBlank { "Operator Piket Pusdalops-PB" }
+                val opJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                    rawRole = activeOfficer.role,
+                    rawNip = opNip,
+                    rawName = opName,
+                    uppercase = false
+                )
+                val manajerJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                    rawRole = manajerProfile.role,
+                    rawNip = manajerProfile.nip,
+                    rawName = manajerProfile.fullName,
+                    uppercase = true
+                )
                 HierarchicalSignatoryResolved(
-                    pelaporJabatan = opRole,
+                    pelaporJabatan = opJabatan,
                     pelaporNama = opName,
                     pelaporNip = opNip,
-                    penandatanganJabatan = "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko",
+                    penandatanganJabatan = manajerJabatan,
                     penandatanganNama = manajerProfile.fullName,
                     penandatanganNip = manajerProfile.nip
                 )
@@ -720,11 +731,23 @@ object OfficialBpbdReleaseReportPdfGenerator {
             HierarchicalReportingTier.JENJANG_2_MANAJER_KE_KALAKSA,
             HierarchicalReportingTier.JENJANG_3_KALAKSA_KE_BUPATI_SEKDA,
             HierarchicalReportingTier.JENJANG_4_RILIS_LINTAS_OPD_CAMAT -> {
+                val manajerJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                    rawRole = manajerProfile.role,
+                    rawNip = manajerProfile.nip,
+                    rawName = manajerProfile.fullName,
+                    uppercase = false
+                )
+                val kalaksaJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                    rawRole = "Pengawas",
+                    rawNip = kalaksaNip,
+                    rawName = kalaksaName,
+                    uppercase = true
+                )
                 HierarchicalSignatoryResolved(
-                    pelaporJabatan = "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko",
+                    pelaporJabatan = manajerJabatan,
                     pelaporNama = manajerProfile.fullName,
                     pelaporNip = manajerProfile.nip,
-                    penandatanganJabatan = "Kepala Pelaksana BPBD Kabupaten Mukomuko",
+                    penandatanganJabatan = kalaksaJabatan,
                     penandatanganNama = kalaksaName,
                     penandatanganNip = kalaksaNip
                 )

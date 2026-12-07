@@ -555,14 +555,12 @@ internal fun AddOutgoingMailDialog(
                                     selectedOfficerOption = officer
                                     pejabatNama = officer.fullName
                                     pejabatNip = officer.nip
-                                    pejabatJabatan = when {
-                                        officer.role.contains("Pengawas", ignoreCase = true) ||
-                                            officer.role.contains("Kalak", ignoreCase = true) ->
-                                            "Kepala Pelaksana BPBD Kabupaten Mukomuko"
-                                        officer.role.contains("Manajer", ignoreCase = true) ->
-                                            "Manajer Pusdalops-PB BPBD Kabupaten Mukomuko"
-                                        else -> officer.role
-                                    }
+                                    pejabatJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                                        rawRole = officer.role,
+                                        rawNip = officer.nip,
+                                        rawName = officer.fullName,
+                                        uppercase = false
+                                    )
                                     signatoryDropdownExpanded = false
                                 }
                             )
@@ -572,10 +570,10 @@ internal fun AddOutgoingMailDialog(
 
                 OutlinedTextField(
                     value = pejabatNama,
-                    onValueChange = { pejabatNama = it },
+                    onValueChange = {},
+                    readOnly = true,
                     label = { Text("Blok Pejabat Penandatangan (Untuk Draf PDF)", fontSize = 11.5.sp) },
                     singleLine = true,
-                    keyboardOptions = formDoneKeyboardOptions(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_outgoing_pejabat_nama")
@@ -583,10 +581,10 @@ internal fun AddOutgoingMailDialog(
 
                 OutlinedTextField(
                     value = pejabatJabatan,
-                    onValueChange = { pejabatJabatan = it },
-                    label = { Text("Jabatan Pejabat", fontSize = 12.sp) },
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Jabatan Pejabat (Otomatis Sesuai Kewenangan ASN)", fontSize = 12.sp) },
                     singleLine = true,
-                    keyboardOptions = formDoneKeyboardOptions(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_outgoing_pejabat_jabatan")
