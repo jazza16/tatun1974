@@ -747,7 +747,10 @@ private fun OnlineUpdateCard(
     onSimulatePublishNextVersion: () -> Unit = {},
     onResetLatestRelease: () -> Unit = {}
 ) {
-    val isUpToDate = updateState.currentVersion == updateState.latestVersion
+    val isUpToDate = !com.example.util.AppVersionHelper.isVersionNewer(
+        currentVersion = updateState.currentVersion,
+        targetVersion = updateState.latestVersion
+    )
     @OptIn(ExperimentalLayoutApi::class)
     Card(
         modifier = Modifier

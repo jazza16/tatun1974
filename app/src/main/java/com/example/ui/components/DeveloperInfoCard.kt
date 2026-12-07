@@ -86,7 +86,7 @@ fun DeveloperInfoCard(
     modifier: Modifier = Modifier,
     developerName: String = "tathoenz_arazak",
     developerRole: String = "Lead Software Engineer & System Architect",
-    organization: String = "PUSDALOPS-PB BPBD Kabupaten Mukomuko",
+    organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio pribadi.",
     developerEmail: String = "jazzakallah@gmail.com",
     developerTelegram: String = "@takajuikgue",
     isDark: Boolean = false,

@@ -498,9 +498,9 @@ class HydrometeorologyAndTmaRealDataTest {
         assertTrue(selectiveSection3.contains("7. Pengurangan Risiko Fisik:"))
         assertFalse(selectiveSection3.contains("5. Edukasi Masyarakat:"))
 
-        // 6. Verifikasi catatan rilis resmi v1.4.3 memuat 7 Langkah Penguatan Lokal Mukomuko & Pedoman Nasional 8 Langkah (2 Mode Bahasa)
+        // 6. Verifikasi catatan rilis resmi v1.4.4 memuat 7 Langkah Penguatan Lokal Mukomuko & Pedoman Nasional 8 Langkah (2 Mode Bahasa)
         val changelog = com.example.model.LATEST_RELEASE_CHANGELOG
-        assertEquals("1.4.3", changelog.version)
+        assertEquals("1.4.4", changelog.version)
         val joinedReleaseNotes = (listOf(changelog.releaseName) + changelog.highlights).joinToString("\n")
         assertTrue(joinedReleaseNotes.contains("7 Langkah Penguatan Lokal Kabupaten Mukomuko", ignoreCase = true))
         assertTrue(joinedReleaseNotes.contains("Pedoman Nasional 8 Langkah", ignoreCase = true))

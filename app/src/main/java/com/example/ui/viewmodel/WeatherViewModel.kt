@@ -1040,9 +1040,14 @@ class WeatherViewModel(
             val nowTime = sdf.format(java.util.Date())
 
             val installedVer = updatePreferences?.getInstalledVersion() ?: _uiState.value.updateState.currentVersion
-            val serverVer = remoteInfo?.latestVersion
+            val rawServerVer = remoteInfo?.latestVersion
                 ?: updatePreferences?.getLatestServerVersion()
                 ?: com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION
+            val serverVer = if (com.example.util.AppVersionHelper.isVersionNewer(rawServerVer, installedVer)) {
+                installedVer
+            } else {
+                rawServerVer
+            }
 
             if (remoteInfo != null && com.example.util.AppVersionHelper.isVersionNewer(installedVer, remoteInfo.latestVersion)) {
                 updatePreferences?.publishNewVersionRelease(remoteInfo.latestVersion)

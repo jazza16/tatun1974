@@ -27,26 +27,38 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.4.3",
-    releaseDate = "6 Desember 2026",
+    version = "1.4.4",
+    releaseDate = "7 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v1.4.3: Standar 1-Klik Arsip/Cetak + Otomatis Ajukan TTE, Antisipasi Anomali Hidrometeorologi, CAP BMKG & TMA Nyata, Form Kop Resmi BPBD Berjenjang & 7 Langkah Penguatan Lokal Mukomuko",
+    releaseName = "Rilis v1.4.4: Bagikan Laporan ke WA (JPG Resolusi Tinggi), Tata Letak Utuh 15 Kecamatan & Blok TTE, Folder Arsip Bulanan + Cover Audit & Standar TTE Berjenjang J1–J4",
     highlights = listOf(
+        "Bagikan Laporan Resmi sebagai Gambar (JPG Resolusi Tinggi) ke WhatsApp: Penambahan fitur konversi langsung dokumen PDF resmi Pusdalops menjadi gambar .jpg tajam (skala 2.5x via PdfRenderer bawaan Android tanpa penambahan watermark baru karena dokumen telah memuat Kop Surat & Footer Resmi), lengkap dengan dialog pilihan 'Bagikan Halaman 1 (Ringkasan)' atau 'Bagikan Semua Halaman' melalui Intent.ACTION_SEND / ACTION_SEND_MULTIPLE di Ruang Kerja Pusdalops.",
+        "Tata Letak Utuh 15 Kecamatan & Blok TTE pada Buletin Peta Cuaca A4: Penyesuaian proporsi lebar kolom Kondisi dan penguncian anggaran tinggi baris tabel terhadap ruang Petunjuk Kesiapsiagaan, blok Pengesahan TTE Pejabat, dan Footer Resmi sehingga ke-15 Kecamatan (hingga 15. Air Manjunto) beserta QR TTE tampil 100% utuh dalam satu halaman A4 tanpa terpotong, disertai pemulihan otomatis bagi dokumen Peta Cuaca lama saat dibuka kembali.",
+        "Standar Baku Penempatan TTE Lintas 14 Dokumen Resmi, Formasi Berjenjang J1–J4 (Kiri: Pelapor, Kanan: Mengetahui/Kalaksa) & Auto-Lock Jabatan ASN: Penyeragaman mesin jangkar koordinat TTE (`TteSignaturePlacementStandard`) agar QR TTE selalu presisi di tengah kolom tanda tangan tanpa melenceng, penempatan baku Pejabat/Petugas Pelapor di Kolom Kiri dan Pejabat Mengetahui/Kepala Pelaksana BPBD di Kolom Kanan pada dokumen J1–J4, penguncian otomatis Jabatan sesuai kewenangan dari daftar kontak 34 ASN resmi tanpa edit manual, serta pemisahan otomatis Folder Arsip Bulanan Laporan Harian Pusdalops setiap tanggal 1 bulan berikutnya lengkap dengan pratinjau visual Halaman Sampul (Cover) Resmi dan opsi Cetak Fisik Bundel Audit.",
         "Standar 1-Klik Arsip/Cetak + Otomatis Ajukan TTE: Penyatuan alur kerja petugas di seluruh modul dokumen resmi (Form Kop Resmi BPBD J1–J4, Tambah Surat Keluar E-Office, Laporan Harian Pusdalops, SOP, Dokumen Teknis, DaLA, Logistik, serta Penugasan TRC/Relawan) sehingga saat petugas menekan tombol Arsipkan, Simpan, Unduh PDF, atau Cetak A4, sistem otomatis mengunggah draf resmi ke E-Office sekaligus mengirim permohonan TTE (1 kolom maupun multi-kolom berjenjang) langsung ke Kotak Masuk Pejabat penandatangan tanpa kerja berulang.",
         "Antisipasi Anomali Perubahan Cuaca, Nowcasting CAP XML BMKG & Monitor TMA 100% Data Nyata (Zero Dummy): Integrasi umpan resmi Common Alerting Protocol (CAP XML) BMKG Provinsi Bengkulu, kalkulasi deret hujan kumulatif multi-hari, Antecedent Precipitation Index (API) kejenuhan tanah, Hari Tanpa Hujan (HTH), serta pemantauan Tinggi Muka Air (TMA / Peilschaal / AWLR) Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal tanpa angka simulasi/dummy.",
-        "Penguncian Tombol '+Catatan TMA & Endpoint BWS' Khusus Admin & Skenario Juru Catat TMA per Lokasi Pos: Sambil menunggu daftar resmi Petugas Juru Catat TMA dari dinas terkait (BWS Sumatera VII / Dinas PUPR), seluruh tombol '+ Catat Papan Duga', '+ Input TMA Nyata', dan 'Endpoint BWS' dikunci khusus untuk sesi Admin, serta siap dibuka sesuai Sesi Login Petugas Resmi Pencatat TMA berdasarkan lokasi pos penugasannya.",
-        "Template & Formulir Kop Resmi BPBD untuk Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan (Khusus Petugas Resmi): Penyediaan formulir ber-Kop Resmi BPBD Kabupaten Mukomuko yang dikunci khusus untuk Petugas Resmi terautentikasi dengan 4 jenjang pelaporan (Operator Piket ke Manajer Pusdalops-PB, Manajer ke Kalaksa BPBD, Kalaksa ke Bupati/Sekda, serta Rilis Lintas OPD/Camat/Kades/Masyarakat), proporsi jarak kolom TTE berjenjang setara Laporan Harian Pusdalops, auto-populasi data faktual nyata, pengarsipan otomatis ke E-Office Surat Keluar, dan cetak PDF A4.",
-        "Integrasi 7 Langkah Penguatan Lokal Kabupaten Mukomuko (Opsi Utama) & Pedoman Nasional 8 Langkah Kesiapsiagaan Musim Hujan 2026/2027 dalam 2 Mode Bahasa Resmi: Menempatkan 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko (Protokol Hulu–Hilir 4 DAS & Pra-Buka Pintu Air, Pengamanan Jalinbar & Pre-Positioning Alat Berat Utara–Selatan, Antisipasi Banjir Kombinasi Pesisir/Rob, Mobilisasi Kemitraan PKS/Perkebunan, Perlindungan KP2B & Irigasi Agropolitan, Komunikasi Darurat Anti-Blank Spot, serta Verifikasi Pengungsian & Surveilans Kesehatan 15 Kecamatan) sebagai Opsi Pertama (Utama), Opsi Terpadu (Lokal + Nasional), dan Opsi Pedoman Nasional 8 Langkah (Pemetaan Risiko hingga Pelaporan Berkala), yang otomatis tersusun dalam Mode Bahasa Rilis Resmi maupun Mode Bahasa Permohonan & Saran Tindak kepada Pimpinan.",
+        "Integrasi 7 Langkah Penguatan Lokal Kabupaten Mukomuko (Opsi Utama) & Pedoman Nasional 8 Langkah Kesiapsiagaan Musim Hujan 2026/2027 dalam 2 Mode Bahasa Resmi: Menempatkan 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko sebagai Opsi Pertama (Utama), Opsi Terpadu (Lokal + Nasional), dan Opsi Pedoman Nasional 8 Langkah (Pemetaan Risiko hingga Pelaporan Berkala), yang otomatis tersusun dalam Mode Bahasa Rilis Resmi maupun Mode Bahasa Permohonan & Saran Tindak kepada Pimpinan.",
         "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar. Sistem penomoran surat dalam aplikasi ini telah mengadopsi aturan resmi pemerintah (UU No. 43/2009 & PP No. 28/2012 Kearsipan, Perpres No. 95/2018 SPBE, Peraturan ANRI No. 4/2021, serta Perka BNPB No. 9/2008, No. 13/2008, No. 15/2011, No. 17/2011, No. 15/2012, dan No. 3/2016) dengan hanya mengganti format kode penomoran surat tanpa mengubah tata letak tampilan maupun hasil cetak (print out) dokumen PDF resmi yang telah menjadi standar dokumen.",
         "Standar Ruang Aman Navigasi 3 Tombol/Gestur, Notifikasi Triase Mode Warga vs Petugas, Notifikasi Primer Komando Puncak IC & Pemusatan Tab Peringatan: Penerapan standar safe-area (`SipagarWindowInsetStandard`) bebas tertutup bilah navigasi sistem, pemisahan Notifikasi Triase sesuai peran Warga vs Petugas Resmi yang sedang login, pengutamaan Notifikasi Primer Komando Puncak IC lintas perangkat secara real-time, serta pemusatan kartu Monitor Anomali Hidrometeorologi dan Form Kop Resmi BPBD di Tab Peringatan & Gempa WRS.",
-        "Standar Baku Penempatan TTE Lintas 14 Dokumen Resmi, Formasi Berjenjang J1–J4 (Kiri: Pelapor, Kanan: Mengetahui/Kalaksa) & Auto-Lock Jabatan ASN: Penyeragaman mesin jangkar koordinat TTE (`TteSignaturePlacementStandard`) agar QR TTE selalu presisi di tengah kolom tanda tangan tanpa melenceng, penempatan baku Pejabat/Petugas Pelapor di Kolom Kiri dan Pejabat Mengetahui/Kepala Pelaksana BPBD di Kolom Kanan pada dokumen J1–J4, penguncian otomatis Jabatan sesuai kewenangan dari daftar kontak 34 ASN resmi tanpa edit manual, serta pemisahan otomatis Folder Arsip Bulanan Laporan Harian Pusdalops setiap tanggal 1 bulan berikutnya lengkap dengan Halaman Sampul (Cover) Resmi dan opsi Cetak Fisik Bundel Audit.",
-        "Pembaruan Langsung In-Place (Build 23): Meningkatkan versionCode menjadi 23 (v1.4.3) agar perangkat v1.4.2 maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
+        "Pembaruan Langsung In-Place (Build 24): Meningkatkan versionCode menjadi 24 (v1.4.4) agar perangkat v1.4.3 maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus data maupun sesi login lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.4.3",
+        releaseDate = "6 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis v1.4.3: Standar 1-Klik Arsip/Cetak + Otomatis Ajukan TTE, Antisipasi Anomali Hidrometeorologi, CAP BMKG & TMA Nyata, Form Kop Resmi BPBD Berjenjang & 7 Langkah Penguatan Lokal Mukomuko",
+        highlights = listOf(
+            "Standar 1-Klik Arsip/Cetak + Otomatis Ajukan TTE di seluruh modul dokumen resmi BPBD Mukomuko.",
+            "Antisipasi Anomali Perubahan Cuaca, Nowcasting CAP XML BMKG & Monitor TMA 100% Data Nyata (Zero Dummy).",
+            "Integrasi 7 Langkah Penguatan Lokal Kabupaten Mukomuko & Pedoman Nasional 8 Langkah dalam 2 Mode Bahasa Resmi."
+        )
+    ),
     VersionChangelog(
         version = "1.4.2",
         releaseDate = "4 Desember 2026",
@@ -319,11 +331,11 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.4.3",
-    val latestVersion: String = "1.4.3",
+    val currentVersion: String = "1.4.4",
+    val latestVersion: String = "1.4.4",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
-    val organization: String = "Pusdalops BPBD Kabupaten Mukomuko",
+    val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio pribadi.",
     val developerEmail: String = "jazzakallah@gmail.com",
     val developerTelegram: String = "@takajuikgue",
     val isCheckingOnline: Boolean = false,
@@ -332,9 +344,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.4.3",
+    val lastCheckedVersion: String = "1.4.4",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.3 \"Antisipasi Anomali Hidrometeorologi, CAP BMKG & TMA Nyata, Form Kop Resmi BPBD Berjenjang & Tata Naskah Dinas\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.4 \"Bagikan Laporan ke WA (JPG Resolusi Tinggi), Tata Letak Utuh 15 Kecamatan & Blok TTE, Folder Arsip Bulanan & Cover Audit\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

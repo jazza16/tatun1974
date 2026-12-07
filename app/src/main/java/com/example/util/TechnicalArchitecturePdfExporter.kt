@@ -395,7 +395,7 @@ object TechnicalArchitecturePdfExporter {
             y += 13f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "SIPAGAR KITA v1.4.3 (BUILD 23) • SISTEM INFORMASI & KOMANDO TERPADU KEBENCANAAN • PUSDALOPS-PB BPBD KAB. MUKOMUKO",
+                text = "SIPAGAR KITA v1.4.4 (BUILD 24) • SISTEM INFORMASI & KOMANDO TERPADU KEBENCANAAN • PUSDALOPS-PB BPBD KAB. MUKOMUKO",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
@@ -457,7 +457,7 @@ object TechnicalArchitecturePdfExporter {
 
             y += 4f
             drawSectionBanner(
-                title = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v1.4.3)",
+                title = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v1.4.4)",
                 bgColor = Color.rgb(21, 128, 61)
             )
             warRoomFeatures.forEach { drawDocItemCard(it) }
