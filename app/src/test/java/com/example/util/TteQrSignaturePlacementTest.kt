@@ -499,6 +499,67 @@ class TteQrSignaturePlacementTest {
             )
         )
 
+        // Verifikasi Standar Baku Berjenjang J1–J4 (Pelapor di Kolom KIRI, Pejabat Mengetahui/Atasan di Kolom KANAN)
+        org.junit.Assert.assertEquals(
+            "LEFT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = "LAPORAN_RESMI_BPBD",
+                nomorSurat = "360/001/BPBD-MMK-LAP-J1/XII/2026",
+                perihal = "[JENJANG I • PIKET -> MANAJER] Laporan Situasi",
+                targetSignatoryJabatan = "OPERATOR PUSDALOPS BPBD KABUPATEN MUKOMUKO",
+                signerName = "AINUN MARDIATI.S.Pd.SD"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = "LAPORAN_RESMI_BPBD",
+                nomorSurat = "360/001/BPBD-MMK-LAP-J1/XII/2026",
+                perihal = "[JENJANG I • PIKET -> MANAJER] Laporan Situasi",
+                targetSignatoryJabatan = "MANAJER PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO",
+                signerName = "HITATUN ARAZAK"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "LEFT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = "LAPORAN_RESMI_BPBD",
+                nomorSurat = "360/002/BPBD-MMK-LAP-J2/XII/2026",
+                perihal = "[JENJANG II • MANAJER -> KALAKSA] Laporan Situasi",
+                targetSignatoryJabatan = "MANAJER PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO",
+                signerName = "HITATUN ARAZAK"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = "LAPORAN_RESMI_BPBD",
+                nomorSurat = "360/002/BPBD-MMK-LAP-J2/XII/2026",
+                perihal = "[JENJANG II • MANAJER -> KALAKSA] Laporan Situasi",
+                targetSignatoryJabatan = "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO",
+                signerName = "RURI IRWANDI, ST, MT"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = "LAPORAN_RESMI_BPBD",
+                nomorSurat = "360/003/BPBD-MMK-LAP-J3/XII/2026",
+                perihal = "[JENJANG III • KALAKSA -> BUPATI / SEKDA] Laporan Eksekutif",
+                targetSignatoryJabatan = "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO",
+                signerName = "RURI IRWANDI, ST, MT"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "OPERATOR PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO",
+            com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                rawRole = "",
+                rawNip = "198812302025212141",
+                rawName = "AINUN MARDIATI.S.Pd.SD",
+                uppercase = true
+            )
+        )
+
         // 2. Round-trip trailer PDF (%SIPAGAR_TTE_V1:...) tanpa merusak PDF & idempoten
         val samplePdf = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n".toByteArray(Charsets.US_ASCII)
         val anchors = TteSignaturePlacementStandard.buildPyramidAnchors(

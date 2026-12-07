@@ -1401,11 +1401,21 @@ object TechnicalArchitecturePdfExporter {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
+            val approvedLegalTte = try {
+                val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                repo.allRequests.value.firstOrNull { rec ->
+                    rec.isApproved &&
+                        rec.docId.isNotBlank() &&
+                        rec.mailId.equals(legalDocKey, ignoreCase = true)
+                }
+            } catch (_: Exception) {
+                null
+            }
             val legalSigState = ReportExporter.resolveDocumentSignatureBoxState(
                 context = context,
                 defaultRoleTitle = "Pejabat / Manajer Pusdalops-PB",
                 resolvedOfficer = resolvedLegalOfficer,
-                approvedTte = null
+                approvedTte = approvedLegalTte
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
@@ -1417,6 +1427,17 @@ object TechnicalArchitecturePdfExporter {
                 initialFontSize = 7.0f,
                 minFontSize = 5.4f
             )
+            legalSigState.approvedTte?.let { tte ->
+                TteSignaturePlacementStandard.drawQrCenteredInBounds(
+                    canvas = canvas,
+                    centerXPt = legalSigCenterX,
+                    topPt = legalSigBox.top + 16f,
+                    bottomPt = legalSigBox.bottom - 23f,
+                    maxWidthPt = legalSigMaxW,
+                    verifyUrl = tte.effectiveVerifyUrl,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+                )
+            }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = legalSigState.primaryText,
@@ -1529,8 +1550,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 1",
-            title = "Perlindungan Dini di Ujung Jari Warga: Peringatan Cuaca, Pesisir & Panduan Evakuasi",
-            body = "Selama ini masyarakat sering bertanya: ke mana harus mencari informasi resmi saat cuaca ekstrem atau gelombang pasang mengancam? Melalui SIPAGAR KITA, warga di pesisir maupun daratan tinggi dapat memantau kondisi cuaca lokal, potensi bahaya pesisir, titik panas kebakaran lahan, hingga peta risiko daerah secara langsung. Lebih dari itu, warga dibekali Panduan Evakuasi Mandiri yang praktis dan mudah dipahami agar setiap keluarga tahu langkah penyelamatan diri bahkan sebelum petugas tiba di lokasi.",
+            title = "Perlindungan Dini di Ujung Jari Warga: CAP XML BMKG, Anomali Hidrometeorologi, TMA Sungai Nyata & Evakuasi",
+            body = "Selama ini masyarakat sering bertanya: ke mana harus mencari informasi resmi saat cuaca ekstrem atau gelombang pasang mengancam? Melalui SIPAGAR KITA, warga dan petugas dapat memantau cuaca lokal 15 kecamatan, umpan peringatan dini resmi Common Alerting Protocol (CAP XML) BMKG Provinsi Bengkulu, indeks kejenuhan tanah (API) & akumulasi hujan multi-hari, hingga Tinggi Muka Air (TMA / Peilschaal) nyata pada Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal secara 100% faktual (Zero Dummy), lengkap dengan Panduan Evakuasi Mandiri dan navigasi rute aman ke shelter terdekat.",
             accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
@@ -1541,32 +1562,32 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 3",
-            title = "Ruang Komando Terpadu ('Ruang Perang') & Kepemimpinan Krisis yang Tegas",
-            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar yang jernih — baik pada perangkat ponsel petugas lapangan maupun layar lebar (Tablet) di meja komando dengan ukuran tampilan standar yang terkunci presisi. Saat status tanggap darurat ditetapkan, penunjukan Komandan Insiden (Incident Commander) berdasarkan kebijakan Kepala Daerah langsung terhubung dengan Tim Reaksi Cepat di lapangan, didukung Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) yang menjamin setiap peringatan darurat sah dan bebas kepanikan palsu.",
+            title = "Ruang Komando Terpadu ('Ruang Perang'), Notifikasi Primer Komando Puncak IC & Kepemimpinan Krisis",
+            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar yang jernih — baik pada ponsel petugas lapangan maupun layar lebar (Tablet) di meja komando. Saat status tanggap darurat ditetapkan, penunjukan Komandan Insiden (Incident Commander) berdasarkan kebijakan Kepala Daerah (Bupati Mukomuko, Dandim, Kapolres, atau Kalaksa BPBD) langsung menyiarkan Notifikasi Primer Komando Puncak IC ke seluruh perangkat petugas secara real-time, didukung Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) yang menjamin setiap peringatan darurat sah dan bebas kepanikan palsu.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 4",
             title = "Kepastian Bantuan Logistik, Perlindungan Kelompok Rentan & Auto-Sinkron Sinergi ASN–Relawan",
-            body = "Dalam setiap bencana, kecepatan distribusi bantuan dan kejelasan pertanggungjawaban petugas adalah kunci kemanusiaan. SIPAGAR KITA memantau ketersediaan logistik dan kapasitas posko pengungsian secara transparan, serta memberi peringatan otomatis sebelum stok bantuan menipis. Seluruh dokumen penugasan (SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, hingga Surat Tugas Relawan) otomatis mensinkronkan Nama & NIP ASN sesuai kewenangan dan pemisahan tugas (Kalaksa, Otoritas Gudang, Pengantar TRC, dan Koordinator Posko bebas label generik), sekaligus menunjuk Relawan terverifikasi beserta ID Relawan berdasarkan keahlian kebutuhan lapangan dan lokasi Posko (mengecualikan relawan yang sedang membutuhkan bantuan) dengan prioritas perlindungan bagi lansia, ibu hamil, balita, dan penyandang disabilitas.",
+            body = "Dalam setiap bencana, kecepatan distribusi bantuan dan kejelasan pertanggungjawaban petugas adalah kunci kemanusiaan. SIPAGAR KITA memantau ketersediaan logistik dan kapasitas posko pengungsian secara transparan, serta memberi peringatan otomatis sebelum stok bantuan menipis. Seluruh dokumen penugasan (SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, hingga Surat Tugas Relawan) otomatis mensinkronkan Nama, NIP & Jabatan ASN sesuai kewenangan dari direktori resmi 34 ASN BPBD (tanpa edit manual yang rawan keliru), sekaligus menunjuk Relawan terverifikasi beserta ID Relawan berdasarkan keahlian kebutuhan lapangan dan lokasi Posko dengan prioritas perlindungan bagi kelompok rentan.",
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 5",
             title = "Berpijak Kokoh pada Amanat UU No. 24 Tahun 2007, Peraturan Kepala BNPB & Trilogi Kebijakan Daerah",
-            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025). Developer telah merancang dan memetakan setiap Tab 0–12 dan setiap Modul ke UU No. 24 Tahun 2007, Perka BNPB, KRB, RPB, serta Perda RTRW terkait — hal yang paling dicari oleh auditor atau tim Kominfo karena membuktikan bahwa aplikasi ini secara \"by design\" patuh hukum. Mulai dari hak masyarakat atas informasi dan kesiapsiagaan dini, komando darurat Pusdalops-PB, ICS & TRC, perlindungan kelompok rentan dan akuntabilitas logistik-relawan, hingga pemulihan pascabencana DaLA/R3P — seluruhnya tersaji transparan sebagai literasi hukum bagi warga sekaligus pedoman sah bagi pimpinan.",
+            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB, Tata Naskah Dinas Permendagri No. 1/2023 & No. 83/2022, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025). Developer telah merancang dan memetakan setiap Tab 0–12 dan setiap Modul ke UU No. 24 Tahun 2007, Perka BNPB, KRB, RPB, serta Perda RTRW terkait — hal yang paling dicari oleh auditor atau tim Kominfo karena membuktikan bahwa aplikasi ini secara \"by design\" patuh hukum, lengkap dengan 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko dan 8 Langkah Kesiapsiagaan Nasional dalam bahasa rilis resmi maupun laporan berjenjang kepada Pimpinan.",
             accentRgb = Color.rgb(124, 58, 237)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 6",
-            title = "Tata Kelola Baku Berbasis SOP 5 Bab (Operasional, Troubleshooting & Pemulihan Bencana Data)",
-            body = "Agar keberlanjutan sistem terjaga lintas generasi kepemimpinan ASN, SIPAGAR KITA telah dilengkapi Dokumen Standar Operasional Prosedur (SOP) Resmi 5 Bab (${SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}). SOP ini mengatur secara rinci prosedur kerja Warga, Petugas TRC, Operator Pusdalops, Manajer/Kalaksa, Petugas Logistik FEFO, prosedur Mode Latihan (Sandbox), penanganan gagal operasi (Troubleshooting Force Close, sinkronisasi data, unggah foto bukti TRC, & kalibrasi GPS), hingga pencadangan database berkala (Disaster Recovery).",
+            title = "Tata Kelola Baku SOP 5 Bab & Pemisahan Otomatis Folder Arsip Bulanan Laporan Harian Siap Audit",
+            body = "Agar keberlanjutan sistem dan akuntabilitas pemeriksaan/audit terjaga lintas periode, SIPAGAR KITA dilengkapi SOP Resmi 5 Bab (${SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}) serta fitur Rollover Kearsipan Bulanan Otomatis: setiap memasuki tanggal 1 bulan berikutnya, seluruh Laporan Harian Pusdalops-PB bulan lalu yang telah disahkan dengan TTE otomatis dipisahkan ke dalam Folder Arsip Bulanan tersendiri, lengkap dengan Halaman Sampul (Cover) Resmi Rekapitulasi Bulanan dan opsi Cetak Fisik Bundel Laporan A4 maupun Lembar Bukti Audit TTE untuk keperluan pemeriksaan.",
             accentRgb = Color.rgb(5, 150, 105)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 7",
-            title = "Penerapan TTE Internal BPBD pada Semua Dokumen Pengesahan Secara Berjenjang & Landing Page 3-Zona",
-            body = "Seluruh dokumen pengesahan BPBD Kabupaten Mukomuko — mulai dari Surat Keluar, SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Logistik, Laporan Harian Pusdalops-PB hingga Berita Acara Stock Opname — kini menerapkan TTE Internal BPBD QR Code secara berjenjang (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa). Permohonan TTE otomatis terkirim sekaligus ke masing-masing akun ASN terkait sesuai NIP, notifikasi hanya muncul pada ASN tertuju, ukuran kolom tanda tangan seragam standar SPT, dan halaman verifikasi QR Code terbuka untuk publik tanpa login. Tampilan awal juga diperbarui dengan Landing Page 3-Zona ramah pengguna serta Google Sign-In Petugas terotorisasi.",
+            title = "Standar 1-Klik Arsip/Cetak + Auto-Request TTE Berjenjang Presisi (J1–J4) & Verifikasi Publik",
+            body = "Seluruh 14 kategori dokumen pengesahan BPBD Kabupaten Mukomuko menerapkan TTE Internal BPBD QR Code berjenjang dengan standar penempatan koordinat presisi (`TteSignaturePlacementStandard`): pada laporan berjenjang J1–J4, Pejabat/Petugas Pelapor (Operator/Manajer) selalu menempati Kolom Kiri dan Pejabat Mengetahui/Atasan (Manajer/Kepala Pelaksana BPBD) selalu menempati Kolom Kanan. Cukup dengan 1 klik pada tombol Arsipkan/Unduh/Cetak, draf dokumen langsung tersimpan di E-Office sekaligus mengirim permohonan TTE ke Kotak Masuk Pejabat terkait, dengan verifikasi QR Code langsung ke server Cloud Firestore yang terbuka bagi publik.",
             accentRgb = Color.rgb(30, 64, 175)
         ),
         DocSectionItem(
@@ -1888,14 +1909,15 @@ object TechnicalArchitecturePdfExporter {
             // Blok Pengesahan Pimpinan / Presenter Keynote (ruang tengah proporsional untuk stempel QR TTE)
             val approvedKeynoteTte = try {
                 val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
-                val keynoteKey = com.example.model.TteDocumentCategory.buildStableKey(
+                val keynoteLegacyKey = com.example.model.TteDocumentCategory.buildStableKey(
                     com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
                     "KEYNOTE_LAUNCHING_SIPAGAR_KITA"
                 )
                 repo.allRequests.value.firstOrNull { rec ->
                     rec.isApproved &&
                         rec.docId.isNotBlank() &&
-                        rec.mailId.equals(keynoteKey, ignoreCase = true)
+                        (rec.mailId.equals(keynoteDocKey, ignoreCase = true) ||
+                            rec.mailId.equals(keynoteLegacyKey, ignoreCase = true))
                 }
             } catch (_: Exception) {
                 null

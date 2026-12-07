@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -264,23 +266,14 @@ fun BalancedModalDialog(
                 maxOf(adaptiveInsets.topBarInset, adaptiveInsets.bottomNavInset) + extraVerticalMargin
             }
 
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
+                    .pointerInput(dismissOnClickOutside) {
                         if (dismissOnClickOutside) {
-                            Modifier.clickable(
-                                interactionSource = backdropInteraction,
-                                indication = null,
-                                onClick = onDismissRequest
-                            )
-                        } else {
-                            Modifier
+                            detectTapGestures { onDismissRequest() }
                         }
-                    )
+                    }
                     .padding(
                         start = horizontalMargin + adaptiveInsets.leftSafeInset,
                         end = horizontalMargin + adaptiveInsets.rightSafeInset,
@@ -293,11 +286,9 @@ fun BalancedModalDialog(
                     modifier = modifier
                         .widthIn(max = maxWidth)
                         .fillMaxWidth()
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = null,
-                            onClick = {}
-                        ),
+                        .pointerInput(Unit) {
+                            detectTapGestures { /* Consume tap inside card so backdrop does not dismiss */ }
+                        },
                     content = content
                 )
             }

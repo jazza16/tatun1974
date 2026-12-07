@@ -608,6 +608,8 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                         rawName = payload.pelaporNama,
                         rawJabatan = payload.pelaporJabatan
                     )
+                    val pelaporSlotKey = "PELAPOR_KIRI"
+                    val mengetahuiSlotKey = "MENGETAHUI_KANAN"
                     val dualSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = record.id,
                         category = com.example.model.TteDocumentCategory.OUTGOING_MAIL,
@@ -618,14 +620,14 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                         tanggal = record.tanggal,
                         signatoryTargets = listOf(
                             com.example.model.TteSignatoryTarget(
-                                slotKey = "PELAPOR_KANAN",
+                                slotKey = pelaporSlotKey,
                                 roleLabel = payload.pelaporJabatan.ifBlank { "Pejabat Penyusun & Pelapor" },
                                 fullName = pelaporOption.fullName,
                                 nip = pelaporOption.nip,
                                 role = pelaporOption.role
                             ),
                             com.example.model.TteSignatoryTarget(
-                                slotKey = "MENGETAHUI_KIRI",
+                                slotKey = mengetahuiSlotKey,
                                 roleLabel = payload.penandatanganJabatan.ifBlank { "Mengetahui / Atasan Penerima Laporan" },
                                 fullName = mainSignatory.fullName,
                                 nip = mainSignatory.nip,

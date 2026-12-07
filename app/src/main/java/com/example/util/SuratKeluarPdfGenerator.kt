@@ -839,9 +839,15 @@ object SuratKeluarPdfGenerator {
 
                 val lookAbove = (36f * scaleY).toInt().coerceAtLeast(8)
                 val lookBelow = (42f * scaleY).toInt().coerceAtLeast(8)
+                val tableBorderPadPx = (6f * scaleY).toInt().coerceAtLeast(4)
+                fun isTableBandRow(yPx: Int): Boolean {
+                    return enclosedBox == null && tableBands.any { (tbTop, tbBot) ->
+                        yPx in (tbTop - tableBorderPadPx)..(tbBot + tableBorderPadPx)
+                    }
+                }
                 var hasInkAbove = false
                 for (y in (startPx - lookAbove).coerceAtLeast(scanYStart) until startPx) {
-                    if (rowHasInk[y]) {
+                    if (rowHasInk[y] && !isTableBandRow(y)) {
                         hasInkAbove = true
                         break
                     }

@@ -37,13 +37,13 @@ object TteSignaturePlacementStandard {
     const val RESERVE_HEIGHT_SINGLE_STANDARD = 136f
 
     // Jarak vertikal standar antara baris jabatan dan baris nama pejabat
-    const val STANDARD_MULTI_COL_GAP_PT = 70f
-    const val STANDARD_SINGLE_COL_GAP_PT = 72f
+    const val STANDARD_MULTI_COL_GAP_PT = 85f
+    const val STANDARD_SINGLE_COL_GAP_PT = 85f
 
     // Ukuran QR standar (dalam satuan point PDF A4)
     const val QR_SIZE_BOXED_PT = 46f
     const val QR_SIZE_FOUR_COL_PT = 48f
-    const val QR_SIZE_MULTI_COL_PT = 54f
+    const val QR_SIZE_MULTI_COL_PT = 56f
     const val QR_SIZE_SINGLE_COL_PT = 60f
 
     // Identifier kolom standar
@@ -146,7 +146,9 @@ object TteSignaturePlacementStandard {
 
         // 1. SURAT JALAN LOGISTIK (Formasi 3+1: Otoritas Gudang, Kurir TRC, Koord Posko + Kalak)
         if (
+            typeNorm == "SURAT_JALAN" ||
             typeNorm == "SURAT_JALAN_LOGISTIK" ||
+            typeNorm.contains("SURAT_JALAN") ||
             typeNorm.contains("LOGISTIK") ||
             nomorNorm.contains("BA-LOG") ||
             perihalNorm.contains("SURAT JALAN LOGISTIK")
@@ -171,6 +173,7 @@ object TteSignaturePlacementStandard {
 
         // 2. BERITA ACARA STOCK OPNAME POSKO (Formasi 2 Kolom Sejajar: Kiri = Kepala Posko, Kanan = Otoritas Gudang)
         if (
+            typeNorm == "STOCK_OPNAME" ||
             typeNorm == "BERITA_ACARA_STOCK_OPNAME" ||
             typeNorm.contains("STOCK_OPNAME") ||
             perihalNorm.contains("STOCK OPNAME")
@@ -190,11 +193,16 @@ object TteSignaturePlacementStandard {
         //    (Formasi Piramida Terbalik 3 Kolom; khusus Laporan Harian Hal. 1 memiliki kotak Operator)
         if (
             typeNorm == "LAPORAN_HARIAN" ||
+            typeNorm == "LAPORAN_DALA" ||
             typeNorm == "KAJIAN_DALA" ||
+            typeNorm == "REKAP_LAPORAN" ||
             typeNorm == "REKAP_LAPORAN_BENCANA" ||
+            typeNorm == "TREN_BENCANA" ||
+            typeNorm == "ANALISIS_TREN_BENCANA" ||
             typeNorm == "ANALITIK_KEBENCANAAN_BULANAN" ||
             typeNorm.contains("DALA") ||
             typeNorm.contains("REKAP") ||
+            typeNorm.contains("TREN") ||
             typeNorm.contains("ANALITIK") ||
             perihalNorm.contains("REKAPITULASI") ||
             perihalNorm.contains("LAPORAN HARIAN") ||
@@ -225,6 +233,9 @@ object TteSignaturePlacementStandard {
         }
 
         // 4. LAPORAN RESMI RILIS & LAPORAN BERJENJANG BPBD (J1, J2, J3, J4 - mendukung 1 kolom atau 2 kolom berjenjang)
+        //    Standar Baku Berjenjang J1–J4:
+        //    - Kolom KIRI (SLOT_LEFT)  : Pejabat / Petugas Pelapor & Penyusun (Operator pada J1, Manajer pada J2)
+        //    - Kolom KANAN (SLOT_RIGHT): Pejabat Mengetahui / Atasan Penerima Laporan (Manajer pada J1, Kepala Pelaksana BPBD pada J2–J4)
         if (
             typeNorm == "LAPORAN_RESMI_BPBD" ||
             typeNorm.contains("RILIS") ||
@@ -237,35 +248,35 @@ object TteSignaturePlacementStandard {
         ) {
             val isJ1Tier = nomorNorm.contains("-J1") || perihalNorm.contains("JENJANG I ") || perihalNorm.contains("JENJANG I•") || perihalNorm.contains("PIKET -> MANAJER")
             val isJ2Tier = nomorNorm.contains("-J2") || perihalNorm.contains("JENJANG II") || perihalNorm.contains("MANAJER -> KALAKSA")
+            val signerIsKalaksa = combined.contains("kepala pelaksana") ||
+                combined.contains("kalak") ||
+                combined.contains("pengawas") ||
+                nameNorm.contains("ruri irwandi")
+
             return when {
-                combined.contains("mengetahui_kiri") ||
-                    combined.contains("mengetahui") ||
-                    combined.contains("menerima laporan") -> SLOT_LEFT
-                combined.contains("pelapor_kanan") ||
-                    combined.contains("penyusun") ||
-                    combined.contains("pelapor") -> SLOT_RIGHT
+                // Jika penanda tangan adalah Kepala Pelaksana BPBD, selalu tempatkan di sebelah KANAN (SLOT_RIGHT)
+                signerIsKalaksa -> SLOT_RIGHT
+                combined.contains("mengetahui_kanan") ||
+                    combined.contains("pelapor_kanan") -> SLOT_RIGHT
+                combined.contains("pelapor_kiri") ||
+                    combined.contains("mengetahui_kiri") -> SLOT_LEFT
                 isJ1Tier -> when {
-                    combined.contains("manajer") || nameNorm.contains("hitatun") -> SLOT_LEFT
-                    else -> SLOT_RIGHT
+                    // Pada J1 (Operator -> Manajer): Operator/Pelapor di KIRI (SLOT_LEFT), Manajer/Mengetahui di KANAN (SLOT_RIGHT)
+                    combined.contains("manajer") || nameNorm.contains("hitatun") -> SLOT_RIGHT
+                    else -> SLOT_LEFT
                 }
-                isJ2Tier -> when {
-                    combined.contains("kepala pelaksana") ||
-                        combined.contains("kalak") ||
-                        combined.contains("pengawas") ||
-                        nameNorm.contains("ruri irwandi") -> SLOT_LEFT
-                    else -> SLOT_RIGHT
+                isJ2Tier -> {
+                    // Pada J2 (Manajer -> Kalaksa): Pelapor (Manajer) di KIRI (SLOT_LEFT), Kalaksa di KANAN (SLOT_RIGHT)
+                    SLOT_LEFT
                 }
-                combined.contains("operator") ||
-                    combined.contains("koord") ||
-                    combined.contains("administrasi") -> SLOT_RIGHT
-                combined.contains("manajer") ||
-                    nameNorm.contains("hitatun") -> SLOT_LEFT
                 else -> SLOT_RIGHT
             }
         }
 
         // 5. PETA CUACA 15 KECAMATAN & TABEL PRAKIRAAN CUACA BMKG (Kotak Pengesahan Kanan Bawah)
         if (
+            typeNorm == "PETA_CUACA" ||
+            typeNorm == "PRAKIRAAN_BMKG" ||
             typeNorm == "PETA_CUACA_15_KECAMATAN" ||
             typeNorm == "TABEL_PRAKIRAAN_CUACA_BMKG" ||
             typeNorm.contains("CUACA") ||
@@ -278,16 +289,21 @@ object TteSignaturePlacementStandard {
         if (
             typeNorm == "DIREKTORI_RELAWAN" ||
             typeNorm == "SOP_OPERASIONAL" ||
+            typeNorm == "DOK_TEKNIS" ||
+            typeNorm == "DOKUMEN_TEKNIS_LITERASI" ||
             typeNorm == "PANDUAN_TEKNIS_ARSITEKTUR" ||
             typeNorm == "DOKUMEN_ HUKUM_LITERASI" ||
             typeNorm == "DOKUMEN_HUKUM_LITERASI" ||
-            typeNorm == "NASKAH_KEYNOTE_LAUNCHING"
+            typeNorm == "NASKAH_KEYNOTE_LAUNCHING" ||
+            typeNorm.contains("DOK_TEKNIS") ||
+            typeNorm.contains("KEYNOTE")
         ) {
             return SLOT_RIGHT_PANEL
         }
 
         // 7. SURAT KELUAR SEKRETARIAT, SPT TRC, SURAT TUGAS RELAWAN (Kolom Tanda Tangan Standar Kanan)
         if (
+            typeNorm == "OUTGOING" ||
             typeNorm == "SURAT_KELUAR_SEKRETARIAT" ||
             typeNorm == "SPT_TRC" ||
             typeNorm == "SURAT_TUGAS_RELAWAN"
@@ -315,24 +331,26 @@ object TteSignaturePlacementStandard {
         startY: Float,
         margin: Float
     ): List<StandardSignatureSlotAnchor> {
-        val contentWidth = pageWidth - (margin * 2f)
-        val colWidth = contentWidth / 3f
-        val leftCenterX = margin + (colWidth / 2f)
-        val midCenterX = margin + colWidth + (colWidth / 2f)
-        val rightCenterX = pageWidth - margin - (colWidth / 2f)
+        val usableWidth = pageWidth - (margin * 2f)
+        val colWidth = usableWidth / 3f
+        val sideBoxMaxW = (colWidth + 24f).coerceIn(180f, 214f)
+        val centerBoxMaxW = 216f.coerceAtMost(usableWidth * 0.58f)
 
-        val row1HeaderY = startY + 12f
-        val row1TitleY = row1HeaderY + 11f
-        val row1NameY = row1TitleY + STANDARD_MULTI_COL_GAP_PT
-        val row1SlotTop = row1TitleY + 4f
-        val row1SlotBottom = row1NameY - 10f
+        val leftCenterX = margin + (colWidth * 0.55f)
+        val midCenterX = pageWidth / 2f
+        val rightCenterX = pageWidth - margin - (colWidth * 0.55f)
 
-        val row2StartY = row1NameY + 11f + 22f
-        val row2Title1Y = row2StartY + 11f
-        val row2Title2Y = row2Title1Y + 11f
-        val row2NameY = row2Title2Y + STANDARD_MULTI_COL_GAP_PT
-        val row2SlotTop = row2Title2Y + 4f
-        val row2SlotBottom = row2NameY - 10f
+        val row1Role2Y = startY + 12.5f
+        val row1NameY = row1Role2Y + STANDARD_MULTI_COL_GAP_PT
+        val row1SlotTop = row1Role2Y + 6f
+        val row1SlotBottom = row1NameY - 11f
+        val row1NipY = row1NameY + 12.5f
+
+        val row2Role1Y = row1NipY + 16f
+        val row2Role2Y = row2Role1Y + 12.5f
+        val row2NameY = row2Role2Y + STANDARD_MULTI_COL_GAP_PT
+        val row2SlotTop = row2Role2Y + 6f
+        val row2SlotBottom = row2NameY - 11f
 
         return listOf(
             StandardSignatureSlotAnchor(
@@ -341,7 +359,7 @@ object TteSignaturePlacementStandard {
                 centerXPt = leftCenterX,
                 topPt = row1SlotTop,
                 bottomPt = row1SlotBottom,
-                maxWidthPt = colWidth - 12f,
+                maxWidthPt = sideBoxMaxW,
                 preferredQrSizePt = QR_SIZE_MULTI_COL_PT
             ),
             StandardSignatureSlotAnchor(
@@ -350,7 +368,7 @@ object TteSignaturePlacementStandard {
                 centerXPt = rightCenterX,
                 topPt = row1SlotTop,
                 bottomPt = row1SlotBottom,
-                maxWidthPt = colWidth - 12f,
+                maxWidthPt = sideBoxMaxW,
                 preferredQrSizePt = QR_SIZE_MULTI_COL_PT
             ),
             StandardSignatureSlotAnchor(
@@ -359,7 +377,7 @@ object TteSignaturePlacementStandard {
                 centerXPt = midCenterX,
                 topPt = row2SlotTop,
                 bottomPt = row2SlotBottom,
-                maxWidthPt = colWidth - 12f,
+                maxWidthPt = centerBoxMaxW,
                 preferredQrSizePt = QR_SIZE_MULTI_COL_PT
             )
         )

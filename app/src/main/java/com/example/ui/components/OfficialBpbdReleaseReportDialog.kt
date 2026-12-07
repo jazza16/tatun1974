@@ -880,7 +880,9 @@ fun OfficialBpbdReleaseReportFormDialog(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
@@ -894,12 +896,12 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     classification = selectedClassification
                                 )
                             },
-                            label = { Text("Nomor Otomatis (Permendagri 1/2023)", fontSize = 11.sp) }
+                            label = { Text("Nomor Otomatis (Permendagri 1/2023)", fontSize = 11.sp, maxLines = 1) }
                         )
                         FilterChip(
                             selected = !useAutoNumber,
                             onClick = { useAutoNumber = false },
-                            label = { Text("Input Nomor Manual", fontSize = 11.sp) }
+                            label = { Text("Input Nomor Manual", fontSize = 11.sp, maxLines = 1) }
                         )
                     }
 
@@ -1337,7 +1339,7 @@ fun OfficialBpbdReleaseReportFormDialog(
 
                     if (selectedTier.usesDualHierarchicalSignature) {
                         Text(
-                            text = "Kolom Kanan (Pejabat / Petugas Penyusun & Pelapor):",
+                            text = "Kolom Kiri (Pejabat / Petugas Penyusun & Pelapor):",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F766E)
@@ -1352,7 +1354,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 onValueChange = {},
                                 readOnly = true,
                                 singleLine = true,
-                                label = { Text("Pilih Akun Pejabat / Petugas Pelapor (Kolom Kanan)") },
+                                label = { Text("Pilih Akun Pejabat / Petugas Pelapor (Kolom Kiri)") },
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = pelaporDropdownExpanded)
                                 },
@@ -1427,9 +1429,9 @@ fun OfficialBpbdReleaseReportFormDialog(
 
                     Text(
                         text = if (selectedTier.usesDualHierarchicalSignature) {
-                            "Kolom Kiri (Mengetahui / Atasan Penerima Laporan):"
+                            "Kolom Kanan (Mengetahui / Atasan Penerima Laporan):"
                         } else {
-                            "Pejabat Penandatangan Utama (Kepala Pelaksana BPBD):"
+                            "Kolom Kanan — Pejabat Penandatangan Utama (Kepala Pelaksana BPBD):"
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -1448,9 +1450,9 @@ fun OfficialBpbdReleaseReportFormDialog(
                             label = {
                                 Text(
                                     if (selectedTier.usesDualHierarchicalSignature) {
-                                        "Pilih Akun Pejabat Mengetahui (Kolom Kiri)"
+                                        "Pilih Akun Pejabat Mengetahui (Kolom Kanan)"
                                     } else {
-                                        "Pilih Akun Pejabat Penandatangan TTE"
+                                        "Pilih Akun Pejabat Penandatangan TTE (Kolom Kanan)"
                                     }
                                 )
                             },
@@ -1581,28 +1583,32 @@ fun OfficialBpbdReleaseReportFormDialog(
                             }
 
                             if (autoSubmitTteOnArchive && selectedTier.usesDualHierarchicalSignature) {
-                                Row(
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     FilterChip(
                                         selected = submitDualTteSignatories,
                                         onClick = { submitDualTteSignatories = true },
+                                        modifier = Modifier.fillMaxWidth(),
                                         label = {
                                             Text(
-                                                "Auto-Request 2 Kolom (Pelapor + Mengetahui)",
+                                                text = "Auto-Request 2 Kolom (Kiri: Pelapor + Kanan: Mengetahui)",
                                                 fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
                                             )
                                         }
                                     )
                                     FilterChip(
                                         selected = !submitDualTteSignatories,
                                         onClick = { submitDualTteSignatories = false },
+                                        modifier = Modifier.fillMaxWidth(),
                                         label = {
                                             Text(
-                                                "1 Kolom Utama Saja",
-                                                fontSize = 10.5.sp
+                                                text = "1 Kolom Utama Saja (Kolom Kanan: Pejabat Mengetahui)",
+                                                fontSize = 10.5.sp,
+                                                maxLines = 1
                                             )
                                         }
                                     )

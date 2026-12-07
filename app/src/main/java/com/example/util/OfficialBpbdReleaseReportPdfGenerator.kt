@@ -1398,15 +1398,29 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     }
 
                     if (payload.hierarchyTier.usesDualHierarchicalSignature) {
-                        // Blok Tanda Tangan Berjenjang 2 Kolom (Kode J1 & J2) — proporsi & jarak mengacu Laporan Harian Pusdalops:
-                        // KIRI: Mengetahui / Atasan Penerima Laporan | KANAN: Pejabat / Petugas Pelapor
-                        val (leftRole1, leftRole2) = splitRoleTwoLines(payload.penandatanganJabatan)
-                        val (rightRole1, rightRole2) = splitRoleTwoLines(payload.pelaporJabatan)
+                        // Standar Baku Berjenjang J1–J2:
+                        // - Kolom KIRI (SLOT_LEFT)  : Pejabat / Petugas Pelapor & Penyusun (Operator pada J1, Manajer pada J2)
+                        // - Kolom KANAN (SLOT_RIGHT): Pejabat Mengetahui / Atasan Penerima Laporan (Manajer pada J1, Kepala Pelaksana BPBD pada J2)
+                        val leftHeaderCaption = "Yang Melaporkan / Penyusun,"
+                        val rightHeaderCaption = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}"
+
+                        val leftJabatan = payload.pelaporJabatan
+                        val leftNama = payload.pelaporNama
+                        val leftNip = payload.pelaporNip
+                        val leftIsPrimary = false
+
+                        val rightJabatan = payload.penandatanganJabatan
+                        val rightNama = payload.penandatanganNama
+                        val rightNip = payload.penandatanganNip
+                        val rightIsPrimary = true
+
+                        val (leftRole1, leftRole2) = splitRoleTwoLines(leftJabatan)
+                        val (rightRole1, rightRole2) = splitRoleTwoLines(rightJabatan)
 
                         val topSigY = y
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
-                            text = "Mengetahui / Menerima Laporan,",
+                            text = leftHeaderCaption,
                             x = leftColCenterX,
                             y = topSigY,
                             maxWidth = sideBoxMaxW,
@@ -1416,7 +1430,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         )
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
-                            text = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}",
+                            text = rightHeaderCaption,
                             x = rightColCenterX,
                             y = topSigY,
                             maxWidth = sideBoxMaxW,
@@ -1494,19 +1508,19 @@ object OfficialBpbdReleaseReportPdfGenerator {
                             centerX = leftColCenterX,
                             roleLine2Y = role2Y,
                             maxColW = sideBoxMaxW,
-                            tteRec = findApprovedTteForColumn(payload.penandatanganNip, isPrimarySignatory = true)
+                            tteRec = findApprovedTteForColumn(leftNip, isPrimarySignatory = leftIsPrimary)
                         )
                         drawQrInSignatureColumn(
                             centerX = rightColCenterX,
                             roleLine2Y = role2Y,
                             maxColW = sideBoxMaxW,
-                            tteRec = findApprovedTteForColumn(payload.pelaporNip, isPrimarySignatory = false)
+                            tteRec = findApprovedTteForColumn(rightNip, isPrimarySignatory = rightIsPrimary)
                         )
 
                         // Ruang TTE proporsional 85 pt mengacu Laporan Harian Pusdalops (cukup untuk QR 56 pt + caption verifikasi)
                         val nameY = role2Y + sigGapPt
-                        val leftNameUpper = payload.penandatanganNama.uppercase(Locale.getDefault())
-                        val rightNameUpper = payload.pelaporNama.uppercase(Locale.getDefault())
+                        val leftNameUpper = leftNama.uppercase(Locale.getDefault())
+                        val rightNameUpper = rightNama.uppercase(Locale.getDefault())
 
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
@@ -1530,10 +1544,10 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         )
 
                         val nipY = nameY + 12.5f
-                        if (payload.penandatanganNip.isNotBlank()) {
+                        if (leftNip.isNotBlank()) {
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                                 canvas = canvas,
-                                text = "NIP. ${payload.penandatanganNip}",
+                                text = "NIP. $leftNip",
                                 x = leftColCenterX,
                                 y = nipY,
                                 maxWidth = sideBoxMaxW,
@@ -1542,10 +1556,10 @@ object OfficialBpbdReleaseReportPdfGenerator {
                                 minFontSize = 6.5f
                             )
                         }
-                        if (payload.pelaporNip.isNotBlank()) {
+                        if (rightNip.isNotBlank()) {
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                                 canvas = canvas,
-                                text = "NIP. ${payload.pelaporNip}",
+                                text = "NIP. $rightNip",
                                 x = rightColCenterX,
                                 y = nipY,
                                 maxWidth = sideBoxMaxW,
