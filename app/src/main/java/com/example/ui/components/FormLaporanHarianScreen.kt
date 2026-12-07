@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -154,6 +155,7 @@ fun FormLaporanHarianScreen(
         return
     }
     val scope = rememberCoroutineScope()
+    var showMonthlyArchiveDialog by remember { mutableStateOf(false) }
     var currentStep by remember { mutableIntStateOf(0) }
     val stepTitles = listOf(
         "1. Kejadian",
@@ -418,6 +420,12 @@ fun FormLaporanHarianScreen(
     val weatherOptions = listOf("Cerah", "Cerah Berawan", "Berawan", "Hujan Ringan", "Hujan Lebat", "Angin Kencang")
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
 
+    if (showMonthlyArchiveDialog) {
+        MonthlyDailyReportArchiveDialog(
+            onDismiss = { showMonthlyArchiveDialog = false }
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = modifier
@@ -442,6 +450,20 @@ fun FormLaporanHarianScreen(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Tutup",
+                            tint = Color.White
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { showMonthlyArchiveDialog = true },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("btn_form_harian_monthly_archive")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderCopy,
+                            contentDescription = "Folder Arsip Bulanan & Cetak Audit",
                             tint = Color.White
                         )
                     }

@@ -1261,9 +1261,10 @@ object OfficialBpbdReleaseReportPdfGenerator {
 
                     // 5. Blok Tanda Tangan Berjenjang & Kolom TTE (Proporsional mengacu pada Laporan Harian Pusdalops)
                     // Jarak ruang tanda tangan / QR TTE = 85 pt dari baris kedua jabatan ke nama pejabat (sama dengan Laporan Harian Pusdalops)
-                    val sigBlockHeight = 152f
+                    val sigBlockHeight = TteSignaturePlacementStandard.RESERVE_HEIGHT_DUAL_COL
                     ensureVerticalSpace(sigBlockHeight)
                     y += 8f
+                    val releaseSigAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
 
                     val colThirdW = contentWidth / 3f
                     val sideBoxMaxW = (colThirdW + 24f).coerceIn(180f, 214f)
@@ -1362,15 +1363,14 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     ) {
                         if (tteRec == null || !tteRec.isApproved || tteRec.docId.isBlank()) return
                         val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                        val qrSizePt = 58f
-                        val qrLeft = centerX - (qrSizePt / 2f)
-                        val qrTop = roleLine2Y + 10f
-                        QrCodeGenerator.drawQrVectorOnCanvas(
+                        TteSignaturePlacementStandard.drawQrCenteredInBounds(
                             canvas = canvas,
-                            content = verifyUrl,
-                            left = qrLeft,
-                            top = qrTop,
-                            sizePt = qrSizePt
+                            centerXPt = centerX,
+                            topPt = roleLine2Y + 6f,
+                            bottomPt = roleLine2Y + TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT - 11f,
+                            maxWidthPt = maxColW,
+                            verifyUrl = verifyUrl,
+                            preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
                         )
                     }
 
@@ -1446,6 +1446,27 @@ object OfficialBpbdReleaseReportPdfGenerator {
                             minFontSize = 6.8f
                         )
 
+                        val sigGapPt = TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT
+                        val sigPageIdx = (pageNumber - 1).coerceAtLeast(0)
+                        releaseSigAnchors += TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                            slotTag = TteSignaturePlacementStandard.SLOT_LEFT,
+                            pageIndex = sigPageIdx,
+                            centerXPt = leftColCenterX,
+                            topPt = role2Y + 6f,
+                            bottomPt = role2Y + sigGapPt - 11f,
+                            maxWidthPt = sideBoxMaxW,
+                            preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+                        )
+                        releaseSigAnchors += TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                            slotTag = TteSignaturePlacementStandard.SLOT_RIGHT,
+                            pageIndex = sigPageIdx,
+                            centerXPt = rightColCenterX,
+                            topPt = role2Y + 6f,
+                            bottomPt = role2Y + sigGapPt - 11f,
+                            maxWidthPt = sideBoxMaxW,
+                            preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+                        )
+
                         drawQrInSignatureColumn(
                             centerX = leftColCenterX,
                             roleLine2Y = role2Y,
@@ -1460,7 +1481,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         )
 
                         // Ruang TTE proporsional 85 pt mengacu Laporan Harian Pusdalops (cukup untuk QR 56 pt + caption verifikasi)
-                        val nameY = role2Y + 85f
+                        val nameY = role2Y + sigGapPt
                         val leftNameUpper = payload.penandatanganNama.uppercase(Locale.getDefault())
                         val rightNameUpper = payload.pelaporNama.uppercase(Locale.getDefault())
 
@@ -1550,6 +1571,17 @@ object OfficialBpbdReleaseReportPdfGenerator {
                             minFontSize = 6.8f
                         )
 
+                        val sigGapPt = TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT
+                        releaseSigAnchors += TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                            slotTag = TteSignaturePlacementStandard.SLOT_RIGHT,
+                            pageIndex = (pageNumber - 1).coerceAtLeast(0),
+                            centerXPt = rightColCenterX,
+                            topPt = role2Y + 6f,
+                            bottomPt = role2Y + sigGapPt - 11f,
+                            maxWidthPt = singleBoxMaxW,
+                            preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+                        )
+
                         drawQrInSignatureColumn(
                             centerX = rightColCenterX,
                             roleLine2Y = role2Y,
@@ -1558,7 +1590,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         )
 
                         // Ruang TTE proporsional 85 pt mengacu Laporan Harian Pusdalops
-                        val nameY = role2Y + 85f
+                        val nameY = role2Y + sigGapPt
                         val rightNameUpper = payload.penandatanganNama.uppercase(Locale.getDefault())
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
@@ -1610,7 +1642,9 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         bytes[1] == 'P'.code.toByte() &&
                         bytes[2] == 'D'.code.toByte() &&
                         bytes[3] == 'F'.code.toByte()
-                    if (hasPdfHeader) return bytes
+                    if (hasPdfHeader) {
+                        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(bytes, releaseSigAnchors)
+                    }
                 } finally {
                     runCatching { activePage?.let { pdfDocument.finishPage(it) } }
                     runCatching { pdfDocument.close() }
@@ -1630,7 +1664,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
             appendLine("0 -14 Td (PENANDATANGAN: ${payload.penandatanganNama} - NIP. ${payload.penandatanganNip}) Tj")
             append("ET")
         }
-        return buildString {
+        val fallbackBytes = buildString {
             appendLine("%PDF-1.4")
             appendLine("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj")
             appendLine("2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj")
@@ -1648,6 +1682,48 @@ object OfficialBpbdReleaseReportPdfGenerator {
             appendLine("0")
             append("%%EOF")
         }.toByteArray(Charsets.UTF_8)
+        val contentW = A4_WIDTH - (MARGIN * 2f)
+        val colThirdW = contentW / 3f
+        val leftCx = MARGIN + (colThirdW * 0.55f)
+        val rightCx = A4_WIDTH - MARGIN - (colThirdW * 0.55f)
+        val fallbackAnchors = if (payload.hierarchyTier.usesDualHierarchicalSignature) {
+            listOf(
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_LEFT,
+                    pageIndex = 0,
+                    centerXPt = leftCx,
+                    topPt = 610f,
+                    bottomPt = 678f,
+                    maxWidthPt = 190f,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+                ),
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_RIGHT,
+                    pageIndex = 0,
+                    centerXPt = rightCx,
+                    topPt = 610f,
+                    bottomPt = 678f,
+                    maxWidthPt = 190f,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+                )
+            )
+        } else {
+            listOf(
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_RIGHT,
+                    pageIndex = 0,
+                    centerXPt = rightCx,
+                    topPt = 610f,
+                    bottomPt = 678f,
+                    maxWidthPt = 216f,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+                )
+            )
+        }
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(
+            pdfBytes = fallbackBytes,
+            anchors = fallbackAnchors
+        )
     }
 
     /**

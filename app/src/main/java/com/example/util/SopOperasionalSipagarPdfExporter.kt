@@ -697,19 +697,26 @@ object SopOperasionalSipagarPdfExporter {
             6.0f
         )
 
+        val sopSlotTop = boxRight.top + 18f
+        val sopSlotBottom = boxRight.top + 85f
+        val sopSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+            slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_PANEL,
+            pageIndex = (pageNumber - 1).coerceAtLeast(0),
+            centerXPt = rightCenterX,
+            topPt = sopSlotTop,
+            bottomPt = sopSlotBottom,
+            maxWidthPt = rightInnerMaxW,
+            preferredQrSizePt = 56f
+        )
         if (isOfficialSession && approvedSopTte != null) {
-            val qrPayload = approvedSopTte.effectiveVerifyUrl
-            val slotTop = boxRight.top + 18f
-            val slotBottom = boxRight.top + 85f
-            val slotH = (slotBottom - slotTop).coerceAtLeast(46f)
-            val qrSize = (slotH - 4f).coerceIn(40f, 56f)
-            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = qrPayload,
-                left = rightCenterX - (qrSize / 2f),
-                top = qrTop,
-                sizePt = qrSize
+                centerXPt = rightCenterX,
+                topPt = sopSlotTop,
+                bottomPt = sopSlotBottom,
+                maxWidthPt = rightInnerMaxW,
+                verifyUrl = approvedSopTte.effectiveVerifyUrl,
+                preferredQrSizePt = 56f
             )
         }
 
@@ -741,7 +748,7 @@ object SopOperasionalSipagarPdfExporter {
         val out = ByteArrayOutputStream()
         pdfDocument.writeTo(out)
         pdfDocument.close()
-        return out.toByteArray()
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(out.toByteArray(), listOf(sopSignAnchor))
     }
 
     private fun drawPlainFirstPageHeader(

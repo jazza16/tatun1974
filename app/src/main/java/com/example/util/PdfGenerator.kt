@@ -945,44 +945,17 @@ object PdfGenerator {
                 }
 
                 // 2. Tampilkan dialog cetak / simpan PDF di Main Thread menggunakan PrintDocumentAdapter native
-                withContext(Dispatchers.Main) {
-                    val sanitizedDate = laporan.tanggalKejadian
-                        .replace("/", "-")
-                        .replace(" ", "_")
-                        .ifBlank { "Harian" }
-                    val jobName = "Laporan_Harian_Pusdalops_$sanitizedDate"
-
-                    val activeActivity = hostActivity?.takeUnless { it.isFinishing || it.isDestroyed }
-                    val printManager = activeActivity?.getSystemService(Context.PRINT_SERVICE) as? PrintManager
-
-                    var printStarted = false
-                    if (printManager != null) {
-                        val printAttributes = PrintAttributes.Builder()
-                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                            .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
-                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                            .build()
-
-                        printStarted = try {
-                            printManager.print(
-                                jobName,
-                                PdfBytesPrintAdapter(jobName, pdfBytes, pageCount = detectedPages),
-                                printAttributes
-                            )
-                            true
-                        } catch (_: Throwable) {
-                            false
-                        }
-                    }
-
-                    if (!printStarted) {
-                        openOrSharePdfFallback(
-                            context = activeActivity ?: uiContext.applicationContext,
-                            jobName = jobName,
-                            pdfBytes = pdfBytes
-                        )
-                    }
-                }
+                val sanitizedDate = laporan.tanggalKejadian
+                    .replace("/", "-")
+                    .replace(" ", "_")
+                    .ifBlank { "Harian" }
+                val jobName = "Laporan_Harian_Pusdalops_$sanitizedDate"
+                printPdfBytesWithSystemDialog(
+                    context = uiContext,
+                    jobName = jobName,
+                    pdfBytes = pdfBytes,
+                    precomputedPageCount = detectedPages
+                )
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
@@ -995,7 +968,59 @@ object PdfGenerator {
         }
     }
 
-    private suspend fun openOrSharePdfFallback(
+    /**
+     * Menampilkan dialog cetak fisik sistem Android (`PrintManager`, ISO A4 300 DPI)
+     * untuk berkas PDF mentah apa pun (Sampul Bulanan, Laporan Harian, atau Bundel Audit Lengkap),
+     * dengan fallback otomatis membuka pembaca/berbagi PDF apabila layanan cetak tidak tersedia.
+     */
+    suspend fun printPdfBytesWithSystemDialog(
+        context: Context,
+        jobName: String,
+        pdfBytes: ByteArray,
+        precomputedPageCount: Int? = null
+    ) {
+        val hostActivity = DisplayScaleLockHelper.findActivity(context)
+        val uiContext = hostActivity ?: context
+        val detectedPages = precomputedPageCount ?: withContext(Dispatchers.IO) {
+            detectPdfPageCount(uiContext, pdfBytes)
+        }
+        val cleanJobName = jobName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "Dokumen_BPBD" }
+
+        withContext(Dispatchers.Main) {
+            val activeActivity = hostActivity?.takeUnless { it.isFinishing || it.isDestroyed }
+            val printManager = activeActivity?.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+
+            var printStarted = false
+            if (printManager != null) {
+                val printAttributes = PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+
+                printStarted = try {
+                    printManager.print(
+                        cleanJobName,
+                        PdfBytesPrintAdapter(cleanJobName, pdfBytes, pageCount = detectedPages),
+                        printAttributes
+                    )
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+            }
+
+            if (!printStarted) {
+                openOrSharePdfFallback(
+                    context = activeActivity ?: uiContext.applicationContext,
+                    jobName = cleanJobName,
+                    pdfBytes = pdfBytes
+                )
+            }
+        }
+    }
+
+    suspend fun openOrSharePdfFallback(
         context: Context,
         jobName: String,
         pdfBytes: ByteArray
@@ -1095,6 +1120,7 @@ object PdfGenerator {
         return try {
             val pdfDocument = PdfDocument()
             var activePage: PdfDocument.Page? = null
+            val allAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
             try {
                 var pageNum = 1
                 // ==================== HALAMAN 1 (DENGAN KOP SURAT) ====================
@@ -1110,7 +1136,8 @@ object PdfGenerator {
                     mapBitmap = mapBitmap,
                     evidencePhotoBitmap = evidencePhotoBitmap,
                     settings = settings,
-                    approvedTteRecords = approvedTteRecords
+                    approvedTteRecords = approvedTteRecords,
+                    onOperatorSlotAnchor = { allAnchors.add(it) }
                 )
                 pdfDocument.finishPage(page1)
                 activePage = null
@@ -1126,7 +1153,8 @@ object PdfGenerator {
                     listLogistik = listLogistik,
                     trcProofPhotoBitmap = trcProofPhotoBitmap,
                     settings = settings,
-                    approvedTteRecords = approvedTteRecords
+                    approvedTteRecords = approvedTteRecords,
+                    onPyramidAnchors = { allAnchors.addAll(it) }
                 )
                 pdfDocument.finishPage(page2)
                 activePage = null
@@ -1134,6 +1162,7 @@ object PdfGenerator {
                 // Jika tabel logistik sangat panjang sehingga blok tanda tangan tidak muat rapi di bawah Bagian V,
                 // buat halaman lanjutan khusus blok tanda tangan agar tidak pernah bertumpuk atau tergencet.
                 if (!signatureDrawnOnPage2) {
+                    val sigPageZeroBased = pageNum - 1
                     val sigPageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
                     val sigPage = pdfDocument.startPage(sigPageInfo)
                     activePage = sigPage
@@ -1145,6 +1174,14 @@ object PdfGenerator {
                         pageNumber = 2,
                         documentSettings = settings
                     ) + 28f
+                    allAnchors.addAll(
+                        TteSignaturePlacementStandard.buildPyramidAnchors(
+                            pageIndex = sigPageZeroBased,
+                            pageWidth = PAGE_WIDTH,
+                            startY = sigTopY,
+                            margin = PAGE_MARGIN
+                        )
+                    )
                     drawBlokTandaTanganPiramidaTerbalik(
                         context = context,
                         canvas = sigPage.canvas,
@@ -1171,7 +1208,8 @@ object PdfGenerator {
                         pieSlices = pieSlices,
                         selectedYear = selectedYear,
                         scopeLabel = "15 Kecamatan Kab. Mukomuko",
-                        documentSettings = settings
+                        documentSettings = settings,
+                        pageIndex = pageNum - 2
                     )
                     pdfDocument.finishPage(page3)
                     activePage = null
@@ -1187,7 +1225,8 @@ object PdfGenerator {
                     pageWidth = PAGE_WIDTH,
                     pageHeight = PAGE_HEIGHT,
                     allDistrictsSummary = allDistrictsSummary,
-                    documentSettings = settings
+                    documentSettings = settings,
+                    pageIndex = pageNum - 1
                 )
                 pdfDocument.finishPage(page4)
                 activePage = null
@@ -1195,7 +1234,11 @@ object PdfGenerator {
                 val outputStream = ByteArrayOutputStream()
                 pdfDocument.writeTo(outputStream)
                 val rawBytes = outputStream.toByteArray()
-                if (rawBytes.size > 64) rawBytes else buildMinimalValidPdfFallback(laporan)
+                if (rawBytes.size > 64) {
+                    TteSignaturePlacementStandard.appendAnchorsToPdfBytes(rawBytes, allAnchors)
+                } else {
+                    buildMinimalValidPdfFallback(laporan)
+                }
             } finally {
                 try {
                     activePage?.let { pdfDocument.finishPage(it) }
@@ -1238,7 +1281,8 @@ object PdfGenerator {
         mapBitmap: Bitmap?,
         evidencePhotoBitmap: Bitmap? = null,
         settings: DocumentSettings,
-        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList(),
+        onOperatorSlotAnchor: ((TteSignaturePlacementStandard.StandardSignatureSlotAnchor) -> Unit)? = null
     ) {
         val margin = PAGE_MARGIN
         val contentWidth = PAGE_WIDTH - (margin * 2f)
@@ -1830,19 +1874,28 @@ object PdfGenerator {
 
             val nipBaselineY = y + operatorRowH - 6.5f
             val nameBaselineY = nipBaselineY - 12.0f
+            val topBound = role2Y + 4f
+            val bottomBound = nameBaselineY - 10f
+            onOperatorSlotAnchor?.invoke(
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_PAGE1_OPERATOR,
+                    pageIndex = 0,
+                    centerXPt = sigCenterX,
+                    topPt = topBound,
+                    bottomPt = bottomBound,
+                    maxWidthPt = sigMaxTextW,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+                )
+            )
             if (isOfficialSession && approvedOpTte != null) {
-                val topBound = role2Y + 4f
-                val bottomBound = nameBaselineY - 10f
-                val slotH = (bottomBound - topBound).coerceAtLeast(42f)
-                val qrSize = (slotH - 4f).coerceIn(40f, 56f)
-                val qrTop = topBound + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-                val qrPayload = QrCodeGenerator.buildVerifyUrl(approvedOpTte.docId)
-                QrCodeGenerator.drawQrVectorOnCanvas(
+                TteSignaturePlacementStandard.drawQrCenteredInBounds(
                     canvas = canvas,
-                    content = qrPayload,
-                    left = sigCenterX - (qrSize / 2f),
-                    top = qrTop,
-                    sizePt = qrSize
+                    centerXPt = sigCenterX,
+                    topPt = topBound,
+                    bottomPt = bottomBound,
+                    maxWidthPt = sigMaxTextW,
+                    verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedOpTte.docId),
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
                 )
             }
 
@@ -1902,7 +1955,8 @@ object PdfGenerator {
         listLogistik: List<DistribusiLogistikEntity>,
         trcProofPhotoBitmap: Bitmap?,
         settings: DocumentSettings,
-        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList(),
+        onPyramidAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
     ): Boolean {
         val margin = PAGE_MARGIN
         val contentWidth = PAGE_WIDTH - (margin * 2f)
@@ -2263,11 +2317,19 @@ object PdfGenerator {
         y = proofBoxBottom
 
         // Blok Tanda Tangan Pejabat (Tata Naskah Dinas — Piramida Terbalik 3 Kolom, Data-Driven + Auto-Shrink)
-        // Ukuran & proporsi kolom tanda tangan disamakan persis dengan SPT Tindak Lanjut Laporan Warga (~242 pt total tinggi blok).
+        // Ruang vertikal dijamin >= RESERVE_HEIGHT_PIRAMIDA_3_COL di atas garis footer (PAGE_HEIGHT - 36f).
         val sigStartY = y + 20f
-        val estimatedSigBottomY = sigStartY + 242f
-        val canFitSignatureOnPage2 = estimatedSigBottomY <= PAGE_HEIGHT - 28f
+        val estimatedSigBottomY = sigStartY + TteSignaturePlacementStandard.RESERVE_HEIGHT_PIRAMIDA_3_COL
+        val canFitSignatureOnPage2 = estimatedSigBottomY <= PAGE_HEIGHT - 36f
         if (canFitSignatureOnPage2) {
+            onPyramidAnchors?.invoke(
+                TteSignaturePlacementStandard.buildPyramidAnchors(
+                    pageIndex = 1,
+                    pageWidth = PAGE_WIDTH,
+                    startY = sigStartY,
+                    margin = margin
+                )
+            )
             drawBlokTandaTanganPiramidaTerbalik(
                 context = context,
                 canvas = canvas,

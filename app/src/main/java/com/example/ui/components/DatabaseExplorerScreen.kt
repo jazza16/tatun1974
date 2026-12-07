@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
@@ -167,6 +168,7 @@ fun DatabaseExplorerScreen(
     }
 
     var showFormLaporanHarian by remember { mutableStateOf(false) }
+    var showMonthlyArchiveDialog by remember { mutableStateOf(false) }
 
     if (showFormLaporanHarian) {
         FormLaporanHarianScreen(
@@ -178,6 +180,12 @@ fun DatabaseExplorerScreen(
             }
         )
         return
+    }
+
+    if (showMonthlyArchiveDialog) {
+        MonthlyDailyReportArchiveDialog(
+            onDismiss = { showMonthlyArchiveDialog = false }
+        )
     }
 
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -277,6 +285,26 @@ fun DatabaseExplorerScreen(
                             )
                         }
                     } else if (selectedTable == RoomTable.LAPORAN_HARIAN) {
+                        OutlinedButton(
+                            onClick = { showMonthlyArchiveDialog = true },
+                            shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .testTag("btn_db_monthly_daily_archive")
+                        ) {
+                            Icon(Icons.Default.FolderCopy, contentDescription = "Arsip Folder Bulanan & Cetak Audit", tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Folder Bulan",
+                                fontSize = 11.sp,
+                                color = Color(0xFF38BDF8),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                         Button(
                             onClick = { showFormLaporanHarian = true },
                             colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),

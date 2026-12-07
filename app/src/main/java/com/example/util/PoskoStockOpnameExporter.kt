@@ -92,7 +92,7 @@ object PoskoStockOpnameExporter {
      * agar tidak pernah menumpuk di atas Footer Resmi (`A4_HEIGHT - 28f`).
      */
     internal fun computeSignatureBlockTopY(tableEndY: Float): Float {
-        return (tableEndY + 14f).coerceAtMost(A4_HEIGHT - 148f)
+        return (tableEndY + 14f).coerceAtMost(A4_HEIGHT - 196f)
     }
 
     private fun getExportDir(context: Context): File {
@@ -490,9 +490,9 @@ object PoskoStockOpnameExporter {
         val docNumberDate = SimpleDateFormat("yyyy/MM/dd", idLocale).format(now)
 
         val pdfDocument = PdfDocument()
-        val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create()
-        val page = pdfDocument.startPage(pageInfo)
-        val canvas = page.canvas
+        var pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create()
+        var page = pdfDocument.startPage(pageInfo)
+        var canvas = page.canvas
         canvas.drawColor(Color.WHITE)
 
         val contentWidth = A4_WIDTH - (MARGIN * 2f)
@@ -962,9 +962,27 @@ object PoskoStockOpnameExporter {
         }
 
         // 7. BLOK PENGESAHAN & PERTANGGUNGJAWABAN BMN/BMD (PRESISI TEPAT DI BAWAH TABEL TERAKHIR)
-        // Diposisikan proporsional tepat 16 pt di bawah Tabel III agar tidak menyisakan ruang kosong berlebih,
-        // dengan batas bawah aman agar tidak pernah bertabrakan dengan Footer Resmi.
-        val signTopY = computeSignatureBlockTopY(y)
+        // Diposisikan proporsional tepat di bawah Tabel III agar tidak menyisakan ruang kosong berlebih,
+        // dengan batas bawah aman / pindah ke halaman baru jika mendekati Footer Resmi.
+        var sigPageIndex = 0
+        val signTopY = if (y + 196f > A4_HEIGHT - 36f) {
+            ReportExporter.drawFooterAtribusiResmi(
+                canvas = canvas,
+                pageWidth = A4_WIDTH,
+                pageHeight = A4_HEIGHT,
+                margin = MARGIN,
+                documentSettings = docSettings
+            )
+            pdfDocument.finishPage(page)
+            pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 2).create()
+            page = pdfDocument.startPage(pageInfo)
+            canvas = page.canvas
+            canvas.drawColor(Color.WHITE)
+            sigPageIndex = 1
+            MARGIN + 16f
+        } else {
+            computeSignatureBlockTopY(y)
+        }
 
         val statementText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(
             "Demikian ${docSpec.closingDocumentName} ini dibuat dengan sebenarnya sebagai bukti pertanggungjawaban " +
@@ -1119,31 +1137,31 @@ object PoskoStockOpnameExporter {
             minFontSize = 6.4f
         )
 
+        val opnameSlotTop = sigBlockY + 28f
+        val opnameSlotBottom = sigBlockY + nameOffsetY - 10f
         leftApprovedTte?.let { tte ->
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 54f
-            val qrLeft = leftColCenterX - (qrSizePt / 2f)
-            val qrTop = sigBlockY + 31f
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = verifyUrl,
-                left = qrLeft,
-                top = qrTop,
-                sizePt = qrSizePt
+                centerXPt = leftColCenterX,
+                topPt = opnameSlotTop,
+                bottomPt = opnameSlotBottom,
+                maxWidthPt = sigColMaxW,
+                verifyUrl = verifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
             )
         }
 
         rightApprovedTte?.let { tte ->
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 54f
-            val qrLeft = rightColCenterX - (qrSizePt / 2f)
-            val qrTop = sigBlockY + 31f
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = verifyUrl,
-                left = qrLeft,
-                top = qrTop,
-                sizePt = qrSizePt
+                centerXPt = rightColCenterX,
+                topPt = opnameSlotTop,
+                bottomPt = opnameSlotBottom,
+                maxWidthPt = sigColMaxW,
+                verifyUrl = verifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
             )
         }
 
@@ -1210,9 +1228,30 @@ object PoskoStockOpnameExporter {
 
         pdfDocument.finishPage(page)
 
+        val opnameAnchors = listOf(
+            TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_LEFT,
+                pageIndex = sigPageIndex,
+                centerXPt = leftColCenterX,
+                topPt = opnameSlotTop,
+                bottomPt = opnameSlotBottom,
+                maxWidthPt = sigColMaxW,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            ),
+            TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_RIGHT,
+                pageIndex = sigPageIndex,
+                centerXPt = rightColCenterX,
+                topPt = opnameSlotTop,
+                bottomPt = opnameSlotBottom,
+                maxWidthPt = sigColMaxW,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
+        )
+
         val bos = ByteArrayOutputStream()
         pdfDocument.writeTo(bos)
         pdfDocument.close()
-        return bos.toByteArray()
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(bos.toByteArray(), opnameAnchors)
     }
 }

@@ -537,18 +537,26 @@ object TechnicalArchitecturePdfExporter {
                 initialFontSize = 7.0f,
                 minFontSize = 5.4f
             )
+            val techSlotTop = sigBox.top + 16f
+            val techSlotBottom = sigBox.bottom - 23f
+            val techSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_PANEL,
+                pageIndex = (currentPageNumber - 1).coerceAtLeast(0),
+                centerXPt = sigCenterX,
+                topPt = techSlotTop,
+                bottomPt = techSlotBottom,
+                maxWidthPt = sigInnerMaxW,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
             techSigState.approvedTte?.let { tte ->
-                val slotTop = sigBox.top + 16f
-                val slotBottom = sigBox.bottom - 23f
-                val slotH = (slotBottom - slotTop).coerceAtLeast(44f)
-                val qrSize = (slotH - 4f).coerceIn(38f, 54f)
-                val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-                QrCodeGenerator.drawQrVectorOnCanvas(
+                TteSignaturePlacementStandard.drawQrCenteredInBounds(
                     canvas = canvas,
-                    content = tte.effectiveVerifyUrl,
-                    left = sigCenterX - (qrSize / 2f),
-                    top = qrTop,
-                    sizePt = qrSize
+                    centerXPt = sigCenterX,
+                    topPt = techSlotTop,
+                    bottomPt = techSlotBottom,
+                    maxWidthPt = sigInnerMaxW,
+                    verifyUrl = tte.effectiveVerifyUrl,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
                 )
             }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -583,6 +591,7 @@ object TechnicalArchitecturePdfExporter {
             FileOutputStream(pdfFile).use { out ->
                 pdfDoc.writeTo(out)
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(pdfFile, listOf(techSignAnchor))
 
             if (!shareAfterExport) {
                 return pdfFile
@@ -1438,6 +1447,15 @@ object TechnicalArchitecturePdfExporter {
             )
             pdfDoc.finishPage(currentPage)
 
+            val legalSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_PANEL,
+                pageIndex = (currentPageNumber - 1).coerceAtLeast(0),
+                centerXPt = legalSigCenterX,
+                topPt = legalSigBox.top + 16f,
+                bottomPt = legalSigBox.bottom - 23f,
+                maxWidthPt = legalSigMaxW,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
             val fileName = "Literasi_Dasar_Hukum_UU24_2007_Perka_BNPB_SIPAGAR_KITA.pdf"
             val exportDir = File(context.cacheDir, "exported_reports").apply {
                 if (!exists()) mkdirs()
@@ -1446,6 +1464,7 @@ object TechnicalArchitecturePdfExporter {
             FileOutputStream(pdfFile).use { out ->
                 pdfDoc.writeTo(out)
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(pdfFile, listOf(legalSignAnchor))
 
             savePdfToPublicDownloads(context, pdfFile, fileName)
 
@@ -1928,18 +1947,26 @@ object TechnicalArchitecturePdfExporter {
                 initialFontSize = 7.0f,
                 minFontSize = 5.4f
             )
+            val keynoteSlotTop = keynoteSigBox.top + 16f
+            val keynoteSlotBottom = keynoteSigBox.bottom - 23f
+            val keynoteSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_PANEL,
+                pageIndex = (currentPageNumber - 1).coerceAtLeast(0),
+                centerXPt = keynoteSigCenterX,
+                topPt = keynoteSlotTop,
+                bottomPt = keynoteSlotBottom,
+                maxWidthPt = keynoteSigMaxW,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
             keynoteSigState.approvedTte?.let { tte ->
-                val slotTop = keynoteSigBox.top + 16f
-                val slotBottom = keynoteSigBox.bottom - 23f
-                val slotH = (slotBottom - slotTop).coerceAtLeast(44f)
-                val qrSize = (slotH - 4f).coerceIn(38f, 54f)
-                val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-                QrCodeGenerator.drawQrVectorOnCanvas(
+                TteSignaturePlacementStandard.drawQrCenteredInBounds(
                     canvas = canvas,
-                    content = tte.effectiveVerifyUrl,
-                    left = keynoteSigCenterX - (qrSize / 2f),
-                    top = qrTop,
-                    sizePt = qrSize
+                    centerXPt = keynoteSigCenterX,
+                    topPt = keynoteSlotTop,
+                    bottomPt = keynoteSlotBottom,
+                    maxWidthPt = keynoteSigMaxW,
+                    verifyUrl = tte.effectiveVerifyUrl,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
                 )
             }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -1974,6 +2001,7 @@ object TechnicalArchitecturePdfExporter {
             FileOutputStream(pdfFile).use { out ->
                 pdfDoc.writeTo(out)
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(pdfFile, listOf(keynoteSignAnchor))
 
             savePdfToPublicDownloads(context, pdfFile, fileName)
 

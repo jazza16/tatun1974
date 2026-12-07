@@ -44,7 +44,7 @@ object DalaPdfExportWrapper {
     private const val A4_HEIGHT = ReportExporter.A4_PAGE_HEIGHT
     private const val MARGIN = ReportExporter.STANDARD_MARGIN
     private const val FOOTER_LIMIT_Y = A4_HEIGHT - 36f
-    private const val SIGNATURE_BLOCK_RESERVE_H = 250f
+    private const val SIGNATURE_BLOCK_RESERVE_H = TteSignaturePlacementStandard.RESERVE_HEIGHT_PIRAMIDA_3_COL
 
     /**
      * Proporsi kolom tabel III. DAFTAR KEBUTUHAN MENDESAK LAPANGAN.
@@ -141,17 +141,30 @@ object DalaPdfExportWrapper {
         val safeId = assessment.assessmentId.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "DALA" }
         val outFile = File(exportDir, "Draft_Laporan_DALA_${safeId}.pdf")
         val pdfDoc = PdfDocument()
+        val slotAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
         try {
             renderDalaBnpbDocument(
                 context = context,
                 pdfDoc = pdfDoc,
                 assessment = assessment,
-                settings = settings
+                settings = settings,
+                onSignatureBlockPositioned = { sigPageIdx, sigStartY ->
+                    slotAnchors.clear()
+                    slotAnchors.addAll(
+                        TteSignaturePlacementStandard.buildPyramidAnchors(
+                            pageIndex = sigPageIdx,
+                            pageWidth = A4_WIDTH,
+                            startY = sigStartY,
+                            margin = MARGIN
+                        )
+                    )
+                }
             )
             FileOutputStream(outFile).use { stream ->
                 pdfDoc.writeTo(stream)
                 stream.flush()
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(outFile, slotAnchors)
         } finally {
             runCatching { pdfDoc.close() }
         }
@@ -169,17 +182,30 @@ object DalaPdfExportWrapper {
         val outFile = File(exportDir, fileName)
 
         val pdfDoc = PdfDocument()
+        val slotAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
         try {
             renderDalaBnpbDocument(
                 context = context,
                 pdfDoc = pdfDoc,
                 assessment = assessment,
-                settings = settings
+                settings = settings,
+                onSignatureBlockPositioned = { sigPageIdx, sigStartY ->
+                    slotAnchors.clear()
+                    slotAnchors.addAll(
+                        TteSignaturePlacementStandard.buildPyramidAnchors(
+                            pageIndex = sigPageIdx,
+                            pageWidth = A4_WIDTH,
+                            startY = sigStartY,
+                            margin = MARGIN
+                        )
+                    )
+                }
             )
 
             FileOutputStream(outFile).use { stream ->
                 pdfDoc.writeTo(stream)
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(outFile, slotAnchors)
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
                 Toast.makeText(context, "Gagal mengekspor PDF DALA: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
@@ -252,7 +278,8 @@ object DalaPdfExportWrapper {
         context: Context,
         pdfDoc: PdfDocument,
         assessment: DalaAssessmentState,
-        settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context)
+        settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context),
+        onSignatureBlockPositioned: ((pageIndex: Int, startY: Float) -> Unit)? = null
     ): Int {
         var activePage: PdfDocument.Page? = null
         return renderDalaBnpbPages(
@@ -269,7 +296,8 @@ object DalaPdfExportWrapper {
             onFinishPage = { _, _ ->
                 activePage?.let { pdfDoc.finishPage(it) }
                 activePage = null
-            }
+            },
+            onSignatureBlockPositioned = onSignatureBlockPositioned
         )
     }
 
@@ -284,7 +312,8 @@ object DalaPdfExportWrapper {
         assessment: DalaAssessmentState,
         settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context),
         pageFactory: (pageNumber: Int) -> Canvas,
-        onFinishPage: (pageNumber: Int, canvas: Canvas) -> Unit = { _, _ -> }
+        onFinishPage: (pageNumber: Int, canvas: Canvas) -> Unit = { _, _ -> },
+        onSignatureBlockPositioned: ((pageIndex: Int, startY: Float) -> Unit)? = null
     ): Int {
         var pageNumber = 1
         var currentCanvas = pageFactory(pageNumber)
@@ -319,6 +348,9 @@ object DalaPdfExportWrapper {
                     documentSettings = settings
                 )
                 nextCanvas to nextStartY
+            },
+            onSignatureBlockPositioned = { sigStartY ->
+                onSignatureBlockPositioned?.invoke((pageNumber - 1).coerceAtLeast(0), sigStartY)
             }
         )
 
@@ -364,7 +396,8 @@ object DalaPdfExportWrapper {
         initialCanvas: Canvas,
         assessment: DalaAssessmentState,
         settings: DocumentSettings,
-        onRequestNewPage: (() -> Pair<Canvas, Float>)?
+        onRequestNewPage: (() -> Pair<Canvas, Float>)?,
+        onSignatureBlockPositioned: ((startY: Float) -> Unit)? = null
     ) {
         var canvas = initialCanvas
         val contentWidth = A4_WIDTH - (MARGIN * 2f)
@@ -722,8 +755,9 @@ object DalaPdfExportWrapper {
             canvas = nextCanvas
             nextY + 10f
         } else {
-            desiredSigStartY.coerceAtMost(A4_HEIGHT - 270f)
+            desiredSigStartY.coerceAtMost(A4_HEIGHT - 276f)
         }
+        onSignatureBlockPositioned?.invoke(sigStartY)
 
         val dalaDocKey = com.example.model.TteDocumentCategory.buildStableKey(
             com.example.model.TteDocumentCategory.LAPORAN_DALA,

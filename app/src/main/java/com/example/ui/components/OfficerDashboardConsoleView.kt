@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
@@ -455,6 +456,10 @@ fun OfficerDashboardConsoleView(
     var showFourEyesSirenModule by remember { mutableStateOf(false) }
     var showEOfficeModule by remember { mutableStateOf(false) }
     var showTteInboxModule by remember { mutableStateOf(false) }
+    var showMonthlyDailyArchiveDialog by remember { mutableStateOf(false) }
+    var monthlyArchiveSnapshot by remember {
+        mutableStateOf<com.example.util.MonthlyDailyReportArchiveManager.MonthlyArchiveSnapshot?>(null)
+    }
     var pendingAutoOpenTteRequestId by remember { mutableStateOf<String?>(null) }
     var dismissedTtePopupSession by remember { mutableStateOf(false) }
     var showDownloadVolunteerArchiveDialog by remember { mutableStateOf(false) }
@@ -478,6 +483,9 @@ fun OfficerDashboardConsoleView(
             com.example.data.repository.EOfficeRepository.getInstance(context).startRealtimeListeners()
             tteApprovalRepo.startRealtimeListener()
             tteApprovalRepo.refreshForActiveOfficer()
+            monthlyArchiveSnapshot = runCatching {
+                com.example.util.MonthlyDailyReportArchiveManager.runAutoRolloverIfNeeded(context)
+            }.getOrNull()
             val hasHostTteExtra = hostDashboardActivity?.intent?.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false) == true
             val hostTteRequestId = hostDashboardActivity?.intent?.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")
                 ?.takeIf { it.isNotBlank() }
@@ -2137,6 +2145,47 @@ fun OfficerDashboardConsoleView(
                                 )
                             }
 
+                            // TOMBOL FOLDER ARSIP BULANAN LAPORAN HARIAN (Pisah Otomatis Tgl 1 + Cover + Cetak Audit)
+                            val archivedMonthFolderCount = monthlyArchiveSnapshot?.archivedPreviousMonthFolders?.size ?: 0
+                            val archivedTteDocCount = monthlyArchiveSnapshot?.totalArchivedTteReports ?: 0
+                            val monthlyArchiveBtnLabel = if (archivedMonthFolderCount > 0) {
+                                "Arsip Bulanan Laporan Harian • $archivedMonthFolderCount Folder ($archivedTteDocCount TTE)"
+                            } else {
+                                "Arsip Bulanan Laporan Harian • Cover & Cetak Audit"
+                            }
+                            OutlinedButton(
+                                onClick = { showMonthlyDailyArchiveDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0xFF181C20),
+                                    contentColor = Color(0xFFE0F2FE)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    Color(0xFF38BDF8).copy(alpha = 0.7f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_monthly_daily_archive")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FolderCopy,
+                                    contentDescription = "Buka Folder Arsip Bulanan Laporan Harian & Cetak Audit",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = monthlyArchiveBtnLabel,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    lineHeight = 15.sp
+                                )
+                            }
+
                             // TOMBOL SIRENE PERINGATAN DINI (Dengan Dialog Konfirmasi AlertDialog)
                             val fourEyesSirenManager = remember(context) {
                                 com.example.siren.FourEyesSirenManager.getInstance(context)
@@ -3059,6 +3108,38 @@ fun OfficerDashboardConsoleView(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+
+                if (dashboardSubTab == 1 && hasVerifiedOfficerSession) {
+                    OutlinedButton(
+                        onClick = { showMonthlyDailyArchiveDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFF0C4A6E).copy(alpha = 0.55f),
+                            contentColor = Color(0xFFE0F2FE)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_arsip_tab_monthly_daily_archive")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderCopy,
+                            contentDescription = "Buka Folder Arsip Bulanan Laporan Harian & Cetak Audit",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Folder Arsip Bulanan Laporan Harian (TTE) • Cover & Cetak Audit",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2
+                        )
+                    }
                 }
 
                 if (isOfficerLoggedIn && reports.isNotEmpty()) {
@@ -5641,6 +5722,13 @@ fun OfficerDashboardConsoleView(
                 onClose = { showFormLaporanHarian = false }
             )
         }
+    }
+
+    // DIALOG ARSIP BULANAN LAPORAN HARIAN (OTOMATIS PISAH PER TGL 1 + COVER + CETAK AUDIT)
+    if (hasVerifiedOfficerSession && showMonthlyDailyArchiveDialog) {
+        MonthlyDailyReportArchiveDialog(
+            onDismiss = { showMonthlyDailyArchiveDialog = false }
+        )
     }
 
     // FULL SCREEN DIALOG MODUL PASCA BENCANA / DALA (KAJI CEPAT)

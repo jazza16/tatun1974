@@ -474,20 +474,27 @@ object VolunteerAssignmentPdfGenerator {
 
                 // Ruang tanda tangan bersih 78 pt (hanya merender QR Code TTE tepat di tengah kolom apabila telah disetujui Pejabat via 2FA)
                 val sigDropGapPt = 78f
+                val slotTop = y + 4f
+                val slotBottom = y + sigDropGapPt - 10f
+                val volSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_STANDARD,
+                    pageIndex = 0,
+                    centerXPt = signCenterX,
+                    topPt = slotTop,
+                    bottomPt = slotBottom,
+                    maxWidthPt = 220f,
+                    preferredQrSizePt = 56f
+                )
                 if (approvedTteRecord != null && approvedTteRecord.isApproved && approvedTteRecord.docId.isNotBlank()) {
                     val verifyUrl = QrCodeGenerator.buildVerifyUrl(approvedTteRecord.docId)
-                    val slotTop = y + 4f
-                    val slotBottom = y + sigDropGapPt - 10f
-                    val slotH = (slotBottom - slotTop).coerceAtLeast(48f)
-                    val qrSizePt = (slotH - 4f).coerceIn(44f, 56f)
-                    val qrTop = slotTop + ((slotH - qrSizePt) / 2f).coerceAtLeast(1f)
-                    val qrLeft = signCenterX - (qrSizePt / 2f)
-                    QrCodeGenerator.drawQrVectorOnCanvas(
+                    TteSignaturePlacementStandard.drawQrCenteredInBounds(
                         canvas = canvas,
-                        content = verifyUrl,
-                        left = qrLeft,
-                        top = qrTop,
-                        sizePt = qrSizePt
+                        centerXPt = signCenterX,
+                        topPt = slotTop,
+                        bottomPt = slotBottom,
+                        maxWidthPt = 220f,
+                        verifyUrl = verifyUrl,
+                        preferredQrSizePt = 56f
                     )
                 }
 
@@ -541,7 +548,7 @@ object VolunteerAssignmentPdfGenerator {
                 pdfDocument.writeTo(bos)
                 val bytes = bos.toByteArray()
                 if (bytes.size > 64) {
-                    return bytes
+                    return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(bytes, listOf(volSignAnchor))
                 }
             } finally {
                 try {
@@ -610,6 +617,18 @@ object VolunteerAssignmentPdfGenerator {
             0
             %%EOF
         """.trimIndent()
-        return textContent.toByteArray(Charsets.UTF_8)
+        val fallbackAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+            slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_STANDARD,
+            pageIndex = 0,
+            centerXPt = 433f,
+            topPt = 588f,
+            bottomPt = 656f,
+            maxWidthPt = 220f,
+            preferredQrSizePt = 56f
+        )
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(
+            pdfBytes = textContent.toByteArray(Charsets.UTF_8),
+            anchors = listOf(fallbackAnchor)
+        )
     }
 }

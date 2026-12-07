@@ -771,24 +771,31 @@ object TrcAssignmentPdfGenerator {
                     // QR Code TTE hanya ditempel jika sudah disetujui resmi oleh Pejabat via Kotak Masuk TTE (2FA)
                     // Posisi QR TTE tepat di tengah kolom tanda tangan tanpa kotak "TTE TERVERIFIKASI"
                     // agar bersih dan tidak menimpa/ditimpa tulisan di atas maupun di bawahnya.
-                    val qrSizePt = if (useCompactClosing) 58f else 66f
-                    val qrLeft = sigCenterX - (qrSizePt / 2f)
+                    val qrSizePt = if (useCompactClosing) 58f else TteSignaturePlacementStandard.QR_SIZE_SINGLE_COL_PT
                     val qrTop = y + (if (useCompactClosing) 6f else 8f)
+                    val sptSlotAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                        slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_STANDARD,
+                        pageIndex = (pageNum - 2).coerceAtLeast(0),
+                        centerXPt = sigCenterX,
+                        topPt = qrTop - 2f,
+                        bottomPt = qrTop + qrSizePt + 2f,
+                        maxWidthPt = sigMaxW,
+                        preferredQrSizePt = qrSizePt
+                    )
                     if (isTteOfficiallyApproved) {
-                        QrCodeGenerator.drawQrVectorOnCanvas(
+                        TteSignaturePlacementStandard.drawQrCenteredInBounds(
                             canvas = canvas,
-                            content = verifyUrl,
-                            left = qrLeft,
-                            top = qrTop,
-                            sizePt = qrSizePt
+                            centerXPt = sigCenterX,
+                            topPt = sptSlotAnchor.topPt,
+                            bottomPt = sptSlotAnchor.bottomPt,
+                            maxWidthPt = sigMaxW,
+                            verifyUrl = verifyUrl,
+                            preferredQrSizePt = qrSizePt
                         )
-
-                        y = qrTop + qrSizePt + (if (useCompactClosing) 4f else 6f)
-                    } else {
-                        // Ruang kosong putih bersih pada draf sebelum TTE disetujui Pejabat
-                        // agar saat QR TTE ditempel di tengah kolom tanda tangan tidak menimpa teks apa pun.
-                        y = qrTop + qrSizePt + (if (useCompactClosing) 4f else 6f)
                     }
+                    // Ruang kosong putih bersih pada draf maupun setelah TTE disetujui Pejabat
+                    // agar QR TTE tetap presisi di tengah kolom tanda tangan tanpa menimpa teks.
+                    y = qrTop + qrSizePt + (if (useCompactClosing) 4f else 6f)
 
                     y += if (useCompactClosing) 13f else 15f
                     val upperKalaksaName = resolvedKalaksaName.uppercase(Locale.getDefault())
@@ -817,7 +824,9 @@ object TrcAssignmentPdfGenerator {
                     val bos = ByteArrayOutputStream()
                     pdfDocument.writeTo(bos)
                     val bytes = bos.toByteArray()
-                    if (bytes.size > 64) return bytes
+                    if (bytes.size > 64) {
+                        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(bytes, listOf(sptSlotAnchor))
+                    }
                 } finally {
                     try {
                         activePage?.let { pdfDocument.finishPage(it) }
@@ -914,7 +923,19 @@ object TrcAssignmentPdfGenerator {
             appendLine("0")
             append("%%EOF")
         }
-        return pdf.toByteArray(Charsets.UTF_8)
+        val fallbackAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+            slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_STANDARD,
+            pageIndex = 0,
+            centerXPt = 423f,
+            topPt = 580f,
+            bottomPt = 660f,
+            maxWidthPt = 240f,
+            preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_SINGLE_COL_PT
+        )
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(
+            pdfBytes = pdf.toByteArray(Charsets.UTF_8),
+            anchors = listOf(fallbackAnchor)
+        )
     }
 
     /**
@@ -1384,7 +1405,7 @@ object TrcAssignmentPdfGenerator {
                 "1. Petugas Logistik/Gudang dan Tim TRC yang ditugaskan wajib mengawal pengiriman barang bantuan hingga tiba di Posko Tujuan.\n" +
                 "2. Koordinator Posko Penerima wajib memeriksa kesesuaian jenis dan jumlah barang sebelum menandatangani Berita Acara / Surat Jalan ini."
             val instrLayout = buildWaybillLayout(instructionText, bodyPaint, contentWidth.toInt())
-            val closingHeight = volunteerBoxH + (if (volunteerBoxH > 0f) 10f else 0f) + instrLayout.height + 18f + 190f
+            val closingHeight = volunteerBoxH + (if (volunteerBoxH > 0f) 10f else 0f) + instrLayout.height + 18f + TteSignaturePlacementStandard.RESERVE_HEIGHT_LOGISTICS_3_PLUS_1
             if (y + closingHeight > safeBottomY) {
                 ReportExporter.drawFooterAtribusiResmi(canvas, A4_WIDTH, A4_HEIGHT, MARGIN, docSettings)
                 page = startWaybillPage()
@@ -1519,19 +1540,35 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "TIM REAKSI CEPAT (TRC)", c2, y, colSigMaxW, sigRolePaint, 8.6f, 6.2f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KOORDINATOR POSKO PENERIMA", c3, y, colSigMaxW, sigRolePaint, 8.6f, 6.0f)
 
-            val row1QrSizePt = 50f
-            val row1QrTop = y + 8f
-            listOf(c1 to whApprovedTte, c2 to trcApprovedTte, c3 to poskoApprovedTte).forEach { (colCenterX, tteRec) ->
+            val waybillPageIdx = (pageNo - 2).coerceAtLeast(0)
+            val row1SlotTop = y + 6f
+            val row1SlotBottom = (y + 72f) - 10f
+            val row1Anchors = listOf(
+                Triple(TteSignaturePlacementStandard.SLOT_TOP_LEFT, c1, whApprovedTte),
+                Triple(TteSignaturePlacementStandard.SLOT_TOP_MID, c2, trcApprovedTte),
+                Triple(TteSignaturePlacementStandard.SLOT_TOP_RIGHT, c3, poskoApprovedTte)
+            ).map { (tag, colCenterX, tteRec) ->
                 if (tteRec != null) {
                     val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                    QrCodeGenerator.drawQrVectorOnCanvas(
+                    TteSignaturePlacementStandard.drawQrCenteredInBounds(
                         canvas = canvas,
-                        content = verifyUrl,
-                        left = colCenterX - (row1QrSizePt / 2f),
-                        top = row1QrTop,
-                        sizePt = row1QrSizePt
+                        centerXPt = colCenterX,
+                        topPt = row1SlotTop,
+                        bottomPt = row1SlotBottom,
+                        maxWidthPt = colSigMaxW,
+                        verifyUrl = verifyUrl,
+                        preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_FOUR_COL_PT
                     )
                 }
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = tag,
+                    pageIndex = waybillPageIdx,
+                    centerXPt = colCenterX,
+                    topPt = row1SlotTop,
+                    bottomPt = row1SlotBottom,
+                    maxWidthPt = colSigMaxW,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_FOUR_COL_PT
+                )
             }
             y += 72f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, team.warehouseOfficer.fullName.uppercase(Locale.getDefault()), c1, y, colSigMaxW, sigNamePaint, 8.8f, 6.0f)
@@ -1561,16 +1598,27 @@ object TrcAssignmentPdfGenerator {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Mengetahui / Mengesahkan Penugasan:", centerX, y, kalaksaSigMaxW, sigSubPaint, 8.4f, 6.4f)
             y += 11.5f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", centerX, y, kalaksaSigMaxW, sigRolePaint, 8.8f, 6.4f)
+            val row2SlotTop = y + 6f
+            val row2SlotBottom = y + kalaksaGapPt - 10f
+            val kalaksaAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_CENTER,
+                pageIndex = waybillPageIdx,
+                centerXPt = centerX,
+                topPt = row2SlotTop,
+                bottomPt = row2SlotBottom,
+                maxWidthPt = kalaksaSigMaxW,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
             kalakApprovedTte?.let { tteRec ->
                 val verifyUrl = QrCodeGenerator.buildVerifyUrl(tteRec.docId)
-                val qrSizePt = 54f
-                val qrTop = y + 8.5f
-                QrCodeGenerator.drawQrVectorOnCanvas(
+                TteSignaturePlacementStandard.drawQrCenteredInBounds(
                     canvas = canvas,
-                    content = verifyUrl,
-                    left = centerX - (qrSizePt / 2f),
-                    top = qrTop,
-                    sizePt = qrSizePt
+                    centerXPt = centerX,
+                    topPt = kalaksaAnchor.topPt,
+                    bottomPt = kalaksaAnchor.bottomPt,
+                    maxWidthPt = kalaksaSigMaxW,
+                    verifyUrl = verifyUrl,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
                 )
             }
             y += kalaksaGapPt
@@ -1589,7 +1637,9 @@ object TrcAssignmentPdfGenerator {
             val bos = ByteArrayOutputStream()
             pdfDocument.writeTo(bos)
             val bytes = bos.toByteArray()
-            if (bytes.size > 64) return bytes
+            if (bytes.size > 64) {
+                return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(bytes, row1Anchors + kalaksaAnchor)
+            }
                 } finally {
                     try {
                         activePage?.let { pdfDocument.finishPage(it) }
@@ -1663,7 +1713,49 @@ object TrcAssignmentPdfGenerator {
             appendLine("0")
             append("%%EOF")
         }
-        return pdf.toByteArray(Charsets.UTF_8)
+        val cw = (A4_WIDTH - (MARGIN * 2f)) / 3f
+        val fallbackAnchors = listOf(
+            TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_TOP_LEFT,
+                pageIndex = 0,
+                centerXPt = MARGIN + cw * 0.5f,
+                topPt = 486f,
+                bottomPt = 544f,
+                maxWidthPt = cw - 10f,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_FOUR_COL_PT
+            ),
+            TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_TOP_MID,
+                pageIndex = 0,
+                centerXPt = MARGIN + cw * 1.5f,
+                topPt = 486f,
+                bottomPt = 544f,
+                maxWidthPt = cw - 10f,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_FOUR_COL_PT
+            ),
+            TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_TOP_RIGHT,
+                pageIndex = 0,
+                centerXPt = MARGIN + cw * 2.5f,
+                topPt = 486f,
+                bottomPt = 544f,
+                maxWidthPt = cw - 10f,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_FOUR_COL_PT
+            ),
+            TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_CENTER,
+                pageIndex = 0,
+                centerXPt = A4_WIDTH / 2f,
+                topPt = 612f,
+                bottomPt = 674f,
+                maxWidthPt = 216f,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
+        )
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(
+            pdfBytes = pdf.toByteArray(Charsets.UTF_8),
+            anchors = fallbackAnchors
+        )
     }
 
     private class SptPdfPrintAdapter(

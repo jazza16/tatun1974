@@ -691,78 +691,15 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         }
         val effectiveSourcePdfUrl = latestSignedSiblingUrl?.takeIf { it.isNotBlank() } ?: request.pdfUrl
 
-        val signerMeta = listOf(signerJabatan, request.targetSignatoryRole, signerName, actorRole)
-            .joinToString(" ")
-            .lowercase()
-        val preferredStampColumn = when {
-            request.mailType.equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true) -> when {
-                signerMeta.contains("[slot:operator_pusdalops]") ||
-                    request.targetSignatoryJabatan.contains("operator", ignoreCase = true) ||
-                    request.targetSignatoryRole.equals("Operator Pusdalops-PB", ignoreCase = true) -> "PAGE1_OPERATOR"
-                signerMeta.contains("[slot:koord_admin]") ||
-                    signerMeta.contains("koord") ||
-                    signerMeta.contains("administrasi") ||
-                    signerMeta.contains("fitradinata") -> "LEFT"
-                signerMeta.contains("[slot:manajer_pusdalops]") ||
-                    signerMeta.contains("manajer") ||
-                    signerMeta.contains("hitatun") -> "RIGHT"
-                else -> "CENTER"
-            }
-
-            request.mailType.equals(TteDocumentCategory.LAPORAN_DALA, ignoreCase = true) ||
-                request.mailType.equals(TteDocumentCategory.REKAP_LAPORAN_BENCANA, ignoreCase = true) -> when {
-                signerMeta.contains("[slot:koord_admin]") || signerMeta.contains("koord") || signerMeta.contains("administrasi") -> "LEFT"
-                signerMeta.contains("[slot:manajer_pusdalops]") || signerMeta.contains("manajer") -> "RIGHT"
-                else -> "CENTER"
-            }
-
-            request.mailType.equals(TteDocumentCategory.SURAT_JALAN_LOGISTIK, ignoreCase = true) -> when {
-                signerMeta.contains("[slot:otoritas_gudang]") || signerMeta.contains("gudang") -> "TOP_LEFT"
-                signerMeta.contains("[slot:kurir_trc]") || signerMeta.contains("penyalur") || signerMeta.contains("trc") -> "TOP_MID"
-                signerMeta.contains("[slot:koordinator_posko]") || signerMeta.contains("posko") -> "TOP_RIGHT"
-                else -> "CENTER"
-            }
-
-            request.mailType.equals(TteDocumentCategory.BERITA_ACARA_OPNAME, ignoreCase = true) -> when {
-                signerMeta.contains("[slot:pengawas]") || signerMeta.contains("kepala pelaksana") || signerMeta.contains("kalak") -> "LEFT"
-                else -> "RIGHT"
-            }
-
-            request.mailType.equals(TteDocumentCategory.BULETIN_CUACA_BMKG, ignoreCase = true) ||
-                request.mailType.equals(TteDocumentCategory.PETA_CUACA_15_KECAMATAN, ignoreCase = true) ||
-                request.mailType.equals(TteDocumentCategory.ANALISIS_TREN_BENCANA, ignoreCase = true) -> "RIGHT_BOX"
-
-            request.mailType.equals(TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI, ignoreCase = true) ||
-                request.mailType.equals(TteDocumentCategory.SOP_OPERASIONAL, ignoreCase = true) ||
-                request.mailType.equals(TteDocumentCategory.DIREKTORI_RELAWAN, ignoreCase = true) -> "RIGHT_PANEL"
-
-            request.mailType.equals(TteDocumentCategory.SPT_TRC, ignoreCase = true) ||
-                request.mailType.equals(TteDocumentCategory.SURAT_TUGAS_RELAWAN, ignoreCase = true) -> "RIGHT_STANDARD"
-
-            request.nomorSurat.contains("-J1/", ignoreCase = true) ||
-                request.perihal.contains("Jenjang I ", ignoreCase = true) ||
-                request.perihal.contains("Jenjang I•", ignoreCase = true) ||
-                request.perihal.contains("Jenjang I •", ignoreCase = true) -> when {
-                signerMeta.contains("operator") || signerMeta.contains("yudha") -> "RIGHT"
-                else -> "LEFT"
-            }
-
-            request.nomorSurat.contains("-J2/", ignoreCase = true) ||
-                request.perihal.contains("Jenjang II", ignoreCase = true) -> when {
-                signerMeta.contains("kepala pelaksana") ||
-                    signerMeta.contains("kalak") ||
-                    signerMeta.contains("ruri") ||
-                    signerMeta.contains("pengawas") -> "LEFT"
-                else -> "RIGHT"
-            }
-
-            request.nomorSurat.contains("-J3/", ignoreCase = true) ||
-                request.nomorSurat.contains("-J4/", ignoreCase = true) ||
-                request.perihal.contains("Jenjang III", ignoreCase = true) ||
-                request.perihal.contains("Jenjang IV", ignoreCase = true) -> "RIGHT"
-
-            else -> "RIGHT_STANDARD"
-        }
+        val preferredStampColumn = com.example.util.TteSignaturePlacementStandard.resolvePreferredColumn(
+            mailType = request.mailType,
+            nomorSurat = request.nomorSurat,
+            perihal = request.perihal,
+            targetSignatoryJabatan = signerJabatan,
+            targetSignatoryRole = request.targetSignatoryRole,
+            signerName = signerName,
+            actorRole = actorRole
+        )
         val stampedFileRes = SuratKeluarPdfGenerator.stampQrOnExistingPdfAndSave(
             context = appContext,
             sourcePdfUrl = effectiveSourcePdfUrl,

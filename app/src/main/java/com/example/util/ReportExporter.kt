@@ -707,15 +707,14 @@ object ReportExporter {
         fun drawQrInColumn(centerX: Float, topAfterRoleY: Float, maxW: Float, tte: com.example.model.SignatureRequestRecord?) {
             if (tte == null || !tte.isApproved || tte.docId.isBlank()) return
             val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
-            val qrSizePt = 58f
-            val qrLeft = centerX - (qrSizePt / 2f)
-            val qrTop = topAfterRoleY + 10f
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = verifyUrl,
-                left = qrLeft,
-                top = qrTop,
-                sizePt = qrSizePt
+                centerXPt = centerX,
+                topPt = topAfterRoleY + 6f,
+                bottomPt = topAfterRoleY + TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT - 11f,
+                maxWidthPt = maxW,
+                verifyUrl = verifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
             )
         }
 
@@ -741,8 +740,8 @@ object ReportExporter {
         drawQrInColumn(leftColCenterX, yRow1, sideBoxMaxW, leftTte)
         drawQrInColumn(rightColCenterX, yRow1, sideBoxMaxW, rightTte)
 
-        // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (85 pt dari baris jabatan ke nama pejabat)
-        yRow1 += 85f
+        // Ruang tanda tangan proporsional SPT Tindak Lanjut Laporan Warga (standar 85 pt dari baris jabatan ke nama pejabat)
+        yRow1 += TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT
         if (isOfficialSession) {
             koordSig?.let {
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, leftColCenterX, yRow1, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
@@ -776,7 +775,7 @@ object ReportExporter {
         drawQrInColumn(centerColCenterX, yRow2, centerBoxMaxW, centerTte)
 
         // Ruang tanda tangan Pengawas / QR TTE proporsional SPT
-        yRow2 += 85f
+        yRow2 += TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT
         if (isOfficialSession) {
             pengawasSig?.let {
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, it.formattedName, centerColCenterX, yRow2, centerBoxMaxW, namePaint, nameFontSize, 6.8f)
@@ -961,24 +960,24 @@ object ReportExporter {
             )
         }
 
-        val pdfDoc = PdfDocument()
-        try {
+        val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+        val pdfFile = File(getExportCacheDir(context), "Laporan_Bencana_Pusdalops_BPBD_Mukomuko.pdf")
+
+        var rekapSlotAnchors: List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor> = emptyList()
+        var officialRekapNoCaptured = ""
+
+        fun renderRekapLaporanPages(
+            startPage: (Int) -> Canvas,
+            finishPage: () -> Unit
+        ): List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor> {
             val pageWidth = A4_PAGE_WIDTH
             val pageHeight = A4_PAGE_HEIGHT
-            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
-            val page = pdfDoc.startPage(pageInfo)
-            val canvas = page.canvas
+            var currentPageNumber = 1
+            var currentCanvas = startPage(currentPageNumber)
 
             val titlePaint = Paint().apply {
                 color = Color.rgb(15, 23, 42) // Slate 900
                 textSize = 13f
-                isFakeBoldText = true
-                textAlign = Paint.Align.CENTER
-            }
-
-            val subtitlePaint = Paint().apply {
-                color = Color.rgb(21, 128, 61) // Green 700
-                textSize = 10f
                 isFakeBoldText = true
                 textAlign = Paint.Align.CENTER
             }
@@ -1013,7 +1012,7 @@ object ReportExporter {
             val centerX = pageWidth / 2f
 
             val settings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
-            var y = drawKopSuratResmi(context, canvas, pageWidth, margin = margin, documentSettings = settings)
+            var y = drawKopSuratResmi(context, currentCanvas, pageWidth, margin = margin, documentSettings = settings)
             val resolvedOfficer = DocumentSettingsRepository.resolveOfficerIdentity(
                 context = context,
                 rawName = officerName,
@@ -1032,8 +1031,9 @@ object ReportExporter {
                 subTag = "REKAP-WARGA",
                 documentKey = rekapDocKey
             )
+            officialRekapNoCaptured = officialRekapNo
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
+                canvas = currentCanvas,
                 text = "REKAPITULASI RESMI LAPORAN BENCANA WARGA TERVALIDASI",
                 x = centerX,
                 y = y,
@@ -1044,7 +1044,7 @@ object ReportExporter {
             )
             y += 11.5f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
+                canvas = currentCanvas,
                 text = "Nomor : $officialRekapNo",
                 x = centerX,
                 y = y,
@@ -1056,7 +1056,7 @@ object ReportExporter {
             y += 12f
             textPaint.textAlign = Paint.Align.LEFT
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
+                canvas = currentCanvas,
                 text = "Waktu Cetak: $printDate",
                 x = tableLeft,
                 y = y,
@@ -1067,7 +1067,7 @@ object ReportExporter {
             )
             y += 10.5f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
+                canvas = currentCanvas,
                 text = resolveOfficerMetaTextForMode(
                     context = context,
                     officialText = "Petugas Validasi: ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
@@ -1084,15 +1084,15 @@ object ReportExporter {
 
             // Summary KPI Box (sepenuhnya simetris pada lebar kertas kerja A4)
             val kpiRect = RectF(tableLeft, y, tableRight, y + 26f)
-            canvas.drawRoundRect(kpiRect, 4f, 4f, headerBoxPaint)
-            canvas.drawRoundRect(kpiRect, 4f, 4f, Paint(linePaint).apply { style = Paint.Style.STROKE })
+            currentCanvas.drawRoundRect(kpiRect, 4f, 4f, headerBoxPaint)
+            currentCanvas.drawRoundRect(kpiRect, 4f, 4f, Paint(linePaint).apply { style = Paint.Style.STROKE })
             val totalReports = reports.size
             val totalDead = reports.sumOf { it.casualtiesDead }
             val totalInjured = reports.sumOf { it.casualtiesInjured }
             val totalMissing = reports.sumOf { it.casualtiesMissing }
             val centeredBoldPaint = Paint(boldPaint).apply { textAlign = Paint.Align.CENTER }
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas = canvas,
+                canvas = currentCanvas,
                 text = "Total: $totalReports Laporan Tervalidasi  |  Korban: $totalDead Meninggal, $totalInjured Luka-Luka, $totalMissing Hilang",
                 x = centerX,
                 y = y + 16.5f,
@@ -1140,12 +1140,8 @@ object ReportExporter {
                 return topY + hdrH
             }
 
-            y = drawReportTableHeader(canvas, y)
+            y = drawReportTableHeader(currentCanvas, y)
             var currentPageTableTopY = y
-
-            var currentPageNumber = 1
-            var currentPage = page
-            var currentCanvas = canvas
 
             // Render Rows dengan word-wrap penuh (tanpa pemotongan teks) & pengukuran tinggi sebelum cek pindah halaman
             val maxRowBottomY = pageHeight - 52f
@@ -1182,12 +1178,10 @@ object ReportExporter {
 
                 if (y > currentPageTableTopY && y + rowHeight > maxRowBottomY) {
                     drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = margin, documentSettings = settings)
-                    pdfDoc.finishPage(currentPage)
+                    finishPage()
 
                     currentPageNumber += 1
-                    val nextPageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
-                    currentPage = pdfDoc.startPage(nextPageInfo)
-                    currentCanvas = currentPage.canvas
+                    currentCanvas = startPage(currentPageNumber)
 
                     y = drawKopSuratResmi(context, currentCanvas, pageWidth, margin = margin, pageNumber = currentPageNumber, documentSettings = settings)
                     y = drawReportTableHeader(currentCanvas, y)
@@ -1241,11 +1235,9 @@ object ReportExporter {
 
                 if (y + 32f + photoCardHeight > maxRowBottomY) {
                     drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = margin, documentSettings = settings)
-                    pdfDoc.finishPage(currentPage)
+                    finishPage()
                     currentPageNumber += 1
-                    val nextPageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
-                    currentPage = pdfDoc.startPage(nextPageInfo)
-                    currentCanvas = currentPage.canvas
+                    currentCanvas = startPage(currentPageNumber)
                     y = drawKopSuratResmi(context, currentCanvas, pageWidth, margin = margin, pageNumber = currentPageNumber, documentSettings = settings)
                 } else {
                     y += 12f
@@ -1269,11 +1261,9 @@ object ReportExporter {
                 for (pair in chunkedPhotos) {
                     if (y + photoCardHeight > maxRowBottomY) {
                         drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = margin, documentSettings = settings)
-                        pdfDoc.finishPage(currentPage)
+                        finishPage()
                         currentPageNumber += 1
-                        val nextPageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
-                        currentPage = pdfDoc.startPage(nextPageInfo)
-                        currentCanvas = currentPage.canvas
+                        currentCanvas = startPage(currentPageNumber)
                         y = drawKopSuratResmi(context, currentCanvas, pageWidth, margin = margin, pageNumber = currentPageNumber, documentSettings = settings)
                     }
 
@@ -1320,18 +1310,23 @@ object ReportExporter {
             }
 
             // Blok Tanda Tangan Pejabat & QR TTE Resmi (Piramida Terbalik) untuk Rekapitulasi Laporan Bencana Warga
-            val rekapReserveH = 185f
+            val rekapReserveH = TteSignaturePlacementStandard.RESERVE_HEIGHT_PIRAMIDA_3_COL
             if (y + rekapReserveH > pageHeight - 36f) {
                 drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = margin, documentSettings = settings)
-                pdfDoc.finishPage(currentPage)
+                finishPage()
                 currentPageNumber += 1
-                val nextPageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, currentPageNumber).create()
-                currentPage = pdfDoc.startPage(nextPageInfo)
-                currentCanvas = currentPage.canvas
+                currentCanvas = startPage(currentPageNumber)
                 y = drawKopSuratResmi(context, currentCanvas, pageWidth, margin = margin, pageNumber = currentPageNumber, documentSettings = settings) + 8f
             } else {
                 y += 14f
             }
+
+            val anchors = TteSignaturePlacementStandard.buildPyramidAnchors(
+                pageIndex = currentPageNumber - 1,
+                pageWidth = pageWidth,
+                startY = y,
+                margin = margin
+            )
 
             drawBlokTandaTanganPiramidaTerbalik(
                 canvas = currentCanvas,
@@ -1345,43 +1340,102 @@ object ReportExporter {
             )
 
             drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = 36f, documentSettings = settings)
-
-            pdfDoc.finishPage(currentPage)
-
-            // Save PDF to dedicated exported_reports cache subdirectory
-            val pdfFile = File(getExportCacheDir(context), "Laporan_Bencana_Pusdalops_BPBD_Mukomuko.pdf")
-            FileOutputStream(pdfFile).use { out ->
-                pdfDoc.writeTo(out)
-            }
-
-            if (shareAfterExport) {
-                // Open / Share PDF via Intent
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "Laporan Resmi Bencana Pusdalops BPBD Mukomuko")
-                    putExtra(Intent.EXTRA_TEXT, "Terlampir dokumen PDF rekapitulasi resmi laporan bencana warga tervalidasi Pusdalops BPBD Kabupaten Mukomuko.")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan Berkas PDF").apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(chooser)
-                Toast.makeText(context, "Dokumen PDF berhasil dibuat & siap dibagikan!", Toast.LENGTH_SHORT).show()
-            }
-            return pdfFile
-        } catch (e: Exception) {
-            if (shareAfterExport) {
-                Toast.makeText(context, "Gagal membuat PDF: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-            }
-            return null
-        } finally {
-            try {
-                pdfDoc.close()
-            } catch (_: Exception) {}
+            finishPage()
+            return anchors
         }
+
+        if (!isRobolectric) {
+            val pdfDoc = PdfDocument()
+            var activePage: PdfDocument.Page? = null
+            try {
+                rekapSlotAnchors = renderRekapLaporanPages(
+                    startPage = { pageNum ->
+                        val pageInfo = PdfDocument.PageInfo.Builder(A4_PAGE_WIDTH, A4_PAGE_HEIGHT, pageNum).create()
+                        val page = pdfDoc.startPage(pageInfo)
+                        activePage = page
+                        page.canvas
+                    },
+                    finishPage = {
+                        activePage?.let { pdfDoc.finishPage(it) }
+                        activePage = null
+                    }
+                )
+                FileOutputStream(pdfFile).use { out ->
+                    pdfDoc.writeTo(out)
+                }
+                TteSignaturePlacementStandard.appendAnchorsToPdfFile(pdfFile, rekapSlotAnchors)
+            } catch (e: Exception) {
+                android.util.Log.e("ReportExporter", "Gagal membuat PDF Rekapitulasi", e)
+                if (shareAfterExport) {
+                    Toast.makeText(context, "Gagal membuat PDF: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                }
+                return null
+            } finally {
+                try {
+                    activePage?.let { pdfDoc.finishPage(it) }
+                } catch (_: Exception) {}
+                try {
+                    pdfDoc.close()
+                } catch (_: Exception) {}
+            }
+        } else {
+            val offscreenPages = mutableListOf<Bitmap>()
+            rekapSlotAnchors = try {
+                renderRekapLaporanPages(
+                    startPage = { _ ->
+                        val bmp = Bitmap.createBitmap(A4_PAGE_WIDTH, A4_PAGE_HEIGHT, Bitmap.Config.ARGB_8888)
+                        offscreenPages.add(bmp)
+                        Canvas(bmp)
+                    },
+                    finishPage = {}
+                )
+            } finally {
+                offscreenPages.forEach { runCatching { if (!it.isRecycled) it.recycle() } }
+            }
+            val pageCount = (rekapSlotAnchors.maxOfOrNull { it.pageIndex + 1 } ?: 1).coerceAtLeast(1)
+            val fallbackStream = "BT\n/F1 11 Tf 40 800 Td (REKAPITULASI RESMI LAPORAN BENCANA WARGA TERVALIDASI) Tj\n0 -14 Td (NOMOR: ${officialRekapNoCaptured.ifBlank { "300.2.6/001-REKAP-WARGA/BPBD-MMK" }}) Tj\nET"
+            val kidsRef = (0 until pageCount).joinToString(" ") { idx -> "${3 + idx} 0 R" }
+            val fallbackPdf = buildString {
+                appendLine("%PDF-1.4")
+                appendLine("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj")
+                appendLine("2 0 obj << /Type /Pages /Kids [$kidsRef] /Count $pageCount >> endobj")
+                val contentObjNum = 3 + pageCount
+                val fontObjNum = contentObjNum + 1
+                for (idx in 0 until pageCount) {
+                    val objNum = 3 + idx
+                    appendLine("$objNum 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents $contentObjNum 0 R /Resources << /Font << /F1 $fontObjNum 0 R >> >> >> endobj")
+                }
+                appendLine("$contentObjNum 0 obj << /Length ${fallbackStream.length} >> stream")
+                appendLine(fallbackStream)
+                appendLine("endstream endobj")
+                appendLine("$fontObjNum 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj")
+                appendLine("%%EOF")
+            }.toByteArray(Charsets.US_ASCII)
+            val taggedBytes = TteSignaturePlacementStandard.appendAnchorsToPdfBytes(fallbackPdf, rekapSlotAnchors)
+            FileOutputStream(pdfFile).use { out ->
+                out.write(taggedBytes)
+                out.flush()
+            }
+        }
+
+        if (shareAfterExport) {
+            // Open / Share PDF via Intent
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Laporan Resmi Bencana Pusdalops BPBD Mukomuko")
+                putExtra(Intent.EXTRA_TEXT, "Terlampir dokumen PDF rekapitulasi resmi laporan bencana warga tervalidasi Pusdalops BPBD Kabupaten Mukomuko.")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan Berkas PDF").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            Toast.makeText(context, "Dokumen PDF berhasil dibuat & siap dibagikan!", Toast.LENGTH_SHORT).show()
+        }
+        return pdfFile
     }
 
     /**
@@ -1498,6 +1552,7 @@ object ReportExporter {
     ): File {
         val pdfDoc = PdfDocument()
         val outputFile = File(getExportCacheDir(context), "Peta_Cuaca_15_Kecamatan_Mukomuko_${System.currentTimeMillis()}.pdf")
+        val capturedAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
         try {
             val pageWidth = A4_PAGE_WIDTH
             val pageHeight = A4_PAGE_HEIGHT
@@ -1510,13 +1565,15 @@ object ReportExporter {
                 pageWidth = pageWidth,
                 pageHeight = pageHeight,
                 items = items,
-                activeLayerName = activeLayerName
+                activeLayerName = activeLayerName,
+                onSlotAnchors = { capturedAnchors.addAll(it) }
             )
             pdfDoc.finishPage(page)
 
             FileOutputStream(outputFile).use { out ->
                 pdfDoc.writeTo(out)
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(outputFile, capturedAnchors)
         } finally {
             try {
                 pdfDoc.close()
@@ -1552,7 +1609,8 @@ object ReportExporter {
         pageHeight: Int = A4_PAGE_HEIGHT,
         items: List<DistrictWeatherExportItem>,
         activeLayerName: String,
-        documentSettings: DocumentSettings? = null
+        documentSettings: DocumentSettings? = null,
+        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
     ) {
 
         val titlePaint = Paint().apply {
@@ -1996,18 +2054,31 @@ object ReportExporter {
             minFontSize = 5.4f
         )
 
+        val weatherSlotTop = sigBox.top + 16f
+        val weatherSlotBottom = sigBox.bottom - 23f
+        onSlotAnchors?.invoke(
+            listOf(
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_BOX,
+                    pageIndex = 0,
+                    centerXPt = sigCenterX,
+                    topPt = weatherSlotTop,
+                    bottomPt = weatherSlotBottom,
+                    maxWidthPt = sigInnerMaxW,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+                )
+            )
+        )
+
         weatherMapSigState.approvedTte?.let { tte ->
-            val slotTop = sigBox.top + 16f
-            val slotBottom = sigBox.bottom - 23f
-            val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
-            val qrSize = (slotH - 4f).coerceIn(36f, 54f)
-            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = tte.effectiveVerifyUrl,
-                left = sigCenterX - (qrSize / 2f),
-                top = qrTop,
-                sizePt = qrSize
+                centerXPt = sigCenterX,
+                topPt = weatherSlotTop,
+                bottomPt = weatherSlotBottom,
+                maxWidthPt = sigInnerMaxW,
+                verifyUrl = tte.effectiveVerifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
             )
         }
 
@@ -2108,6 +2179,7 @@ object ReportExporter {
         val draftDir = File(context.cacheDir, "tte_draft_pdfs").apply { if (!exists()) mkdirs() }
         val outFile = File(draftDir, "Draft_Statistik_Bencana_${selectedYear}_$safeScope.pdf")
         val pdfDoc = PdfDocument()
+        val capturedAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
         try {
             val pageInfo = PdfDocument.PageInfo.Builder(A4_PAGE_WIDTH, A4_PAGE_HEIGHT, 1).create()
             val page = pdfDoc.startPage(pageInfo)
@@ -2118,13 +2190,15 @@ object ReportExporter {
                 pieSlices = pieSlices,
                 selectedYear = selectedYear,
                 scopeLabel = scopeLabel,
-                isHistoricalBaselineIncluded = isHistoricalBaselineIncluded
+                isHistoricalBaselineIncluded = isHistoricalBaselineIncluded,
+                onSlotAnchors = { capturedAnchors.addAll(it) }
             )
             pdfDoc.finishPage(page)
             FileOutputStream(outFile).use { out ->
                 pdfDoc.writeTo(out)
                 out.flush()
             }
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(outFile, capturedAnchors)
         } finally {
             runCatching { pdfDoc.close() }
         }
@@ -2150,6 +2224,7 @@ object ReportExporter {
             val cachePdfFile = File(getExportCacheDir(context), fileName)
 
             val pdfDoc = PdfDocument()
+            val capturedAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
             try {
                 val pageWidth = A4_PAGE_WIDTH // Standar A4 (points)
                 val pageHeight = A4_PAGE_HEIGHT // Standar A4 (points)
@@ -2162,7 +2237,8 @@ object ReportExporter {
                     pieSlices = pieSlices,
                     selectedYear = selectedYear,
                     scopeLabel = scopeLabel,
-                    isHistoricalBaselineIncluded = isHistoricalBaselineIncluded
+                    isHistoricalBaselineIncluded = isHistoricalBaselineIncluded,
+                    onSlotAnchors = { capturedAnchors.addAll(it) }
                 )
                 pdfDoc.finishPage(page)
 
@@ -2170,6 +2246,7 @@ object ReportExporter {
                 FileOutputStream(cachePdfFile).use { out ->
                     pdfDoc.writeTo(out)
                 }
+                TteSignaturePlacementStandard.appendAnchorsToPdfFile(cachePdfFile, capturedAnchors)
             } finally {
                 try {
                     pdfDoc.close()
@@ -2249,7 +2326,9 @@ object ReportExporter {
         selectedYear: Int,
         scopeLabel: String,
         documentSettings: DocumentSettings? = null,
-        isHistoricalBaselineIncluded: Boolean = false
+        isHistoricalBaselineIncluded: Boolean = false,
+        pageIndex: Int = 0,
+        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
     ) {
         val nowCal = Calendar.getInstance()
         val currentYear = nowCal.get(Calendar.YEAR)
@@ -3012,19 +3091,31 @@ object ReportExporter {
             minFontSize = 5.4f
         )
 
+        val analyticsSlotTop = sigBox.top + 16f
+        val analyticsSlotBottom = sigBox.bottom - 23f
+        onSlotAnchors?.invoke(
+            listOf(
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_BOX,
+                    pageIndex = pageIndex,
+                    centerXPt = sigCenterX,
+                    topPt = analyticsSlotTop,
+                    bottomPt = analyticsSlotBottom,
+                    maxWidthPt = sigInnerMaxW,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+                )
+            )
+        )
+
         analyticsSigState.approvedTte?.let { tte ->
-            val qrPayload = tte.effectiveVerifyUrl
-            val slotTop = sigBox.top + 16f
-            val slotBottom = sigBox.bottom - 23f
-            val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
-            val qrSize = (slotH - 4f).coerceIn(36f, 54f)
-            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = qrPayload,
-                left = sigCenterX - (qrSize / 2f),
-                top = qrTop,
-                sizePt = qrSize
+                centerXPt = sigCenterX,
+                topPt = analyticsSlotTop,
+                bottomPt = analyticsSlotBottom,
+                maxWidthPt = sigInnerMaxW,
+                verifyUrl = tte.effectiveVerifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
             )
         }
 
@@ -3119,6 +3210,7 @@ object ReportExporter {
             val cachePdfFile = File(getExportCacheDir(context), fileName)
 
             val pdfDoc = PdfDocument()
+            val capturedAnchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
             try {
                 val pageInfo = PdfDocument.PageInfo.Builder(A4_PAGE_WIDTH, A4_PAGE_HEIGHT, 1).create()
                 val page = pdfDoc.startPage(pageInfo)
@@ -3127,13 +3219,15 @@ object ReportExporter {
                     canvas = page.canvas,
                     pageWidth = A4_PAGE_WIDTH,
                     pageHeight = A4_PAGE_HEIGHT,
-                    allDistrictsSummary = allDistrictsSummary
+                    allDistrictsSummary = allDistrictsSummary,
+                    onSlotAnchors = { capturedAnchors.addAll(it) }
                 )
                 pdfDoc.finishPage(page)
 
                 FileOutputStream(cachePdfFile).use { out ->
                     pdfDoc.writeTo(out)
                 }
+                TteSignaturePlacementStandard.appendAnchorsToPdfFile(cachePdfFile, capturedAnchors)
             } finally {
                 try {
                     pdfDoc.close()
@@ -3212,7 +3306,9 @@ object ReportExporter {
         pageWidth: Int,
         pageHeight: Int,
         allDistrictsSummary: List<WeatherFullReport>,
-        documentSettings: DocumentSettings? = null
+        documentSettings: DocumentSettings? = null,
+        pageIndex: Int = 0,
+        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
     ) {
         val margin = STANDARD_MARGIN
         val tableLeft = margin
@@ -3596,18 +3692,31 @@ object ReportExporter {
             initialFontSize = 6.8f,
             minFontSize = 5.4f
         )
+        val bmkgSlotTop = sigBox.top + 16f
+        val bmkgSlotBottom = sigBox.bottom - 23f
+        onSlotAnchors?.invoke(
+            listOf(
+                TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                    slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_BOX,
+                    pageIndex = pageIndex,
+                    centerXPt = sigCenterX,
+                    topPt = bmkgSlotTop,
+                    bottomPt = bmkgSlotBottom,
+                    maxWidthPt = sigInnerMaxW,
+                    preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+                )
+            )
+        )
+
         bmkgSigState.approvedTte?.let { tte ->
-            val slotTop = sigBox.top + 16f
-            val slotBottom = sigBox.bottom - 23f
-            val slotH = (slotBottom - slotTop).coerceAtLeast(42f)
-            val qrSize = (slotH - 4f).coerceIn(36f, 54f)
-            val qrTop = slotTop + ((slotH - qrSize) / 2f).coerceAtLeast(1f)
-            QrCodeGenerator.drawQrVectorOnCanvas(
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
-                content = tte.effectiveVerifyUrl,
-                left = sigCenterX - (qrSize / 2f),
-                top = qrTop,
-                sizePt = qrSize
+                centerXPt = sigCenterX,
+                topPt = bmkgSlotTop,
+                bottomPt = bmkgSlotBottom,
+                maxWidthPt = sigInnerMaxW,
+                verifyUrl = tte.effectiveVerifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
             )
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(

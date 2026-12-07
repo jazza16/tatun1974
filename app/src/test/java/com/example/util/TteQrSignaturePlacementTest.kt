@@ -256,4 +256,318 @@ class TteQrSignaturePlacementTest {
             officerAuth.clearSavedOfficerIdentity()
         }
     }
+
+    @Test
+    fun rekapitulasiTableAbovePyramid_neverCapturesDataTableCellForLeftRightOrCenter() {
+        val context = RuntimeEnvironment.getApplication()
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            FirebaseApp.initializeApp(context)
+        }
+        val tteRepo = TteApprovalRepository.getInstance(context)
+        tteRepo.clearConfidentialCache()
+        val officerAuth = OfficerAuthManager(context)
+        officerAuth.loginOfficerDirectly(
+            name = "HITATUN ARAZAK",
+            badgeId = "197401282006041006",
+            shift = "Shift Siaga 24 Jam",
+            role = "Manajer Pusdalops-PB"
+        )
+
+        val pageW = ReportExporter.A4_PAGE_WIDTH
+        val pageH = ReportExporter.A4_PAGE_HEIGHT
+        val renderScale = 1.55f
+        val bmpW = (pageW * renderScale).toInt()
+        val bmpH = (pageH * renderScale).toInt()
+
+        try {
+            val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(Color.WHITE)
+            canvas.save()
+            canvas.scale(renderScale, renderScale)
+
+            val margin = 36f
+            val contentW = pageW - (margin * 2f)
+            val gridBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(180, 194, 210)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            }
+            val headerFillPaint = Paint().apply { color = Color.rgb(241, 245, 249) }
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 8.0f
+            }
+
+            // Simulasikan header + tabel 6 kolom REKAPITULASI (kolom ke-6 lebar 146.4 pt tepat di x=412.6..559)
+            // dengan beberapa baris tinggi (~90 pt per baris) sehingga meniru persis struktur yang memicu
+            // Screenshot_20261207-094212 sebelum perbaikan.
+            canvas.drawText("REKAPITULASI RESMI LAPORAN BENCANA WARGA TERVALIDASI", 120f, 128f, textPaint)
+            val colWeights = floatArrayOf(0.055f, 0.125f, 0.16f, 0.255f, 0.125f, 0.28f)
+            val colBounds = FloatArray(colWeights.size + 1)
+            colBounds[0] = margin
+            for (i in colWeights.indices) {
+                colBounds[i + 1] = colBounds[i] + (contentW * colWeights[i])
+            }
+            var tableY = 148f
+            canvas.drawRect(margin, tableY, pageW - margin, tableY + 19f, headerFillPaint)
+            canvas.drawRect(margin, tableY, pageW - margin, tableY + 19f, gridBorderPaint)
+            for (i in 1 until colWeights.size) {
+                canvas.drawLine(colBounds[i], tableY, colBounds[i], tableY + 19f, gridBorderPaint)
+            }
+            tableY += 19f
+
+            val rowHeights = listOf(96f, 88f, 82f)
+            rowHeights.forEachIndexed { rIdx, rh ->
+                canvas.drawRect(margin, tableY, pageW - margin, tableY + rh, gridBorderPaint)
+                for (i in 1 until colWeights.size) {
+                    canvas.drawLine(colBounds[i], tableY, colBounds[i], tableY + rh, gridBorderPaint)
+                }
+                canvas.drawText("Baris ${rIdx + 1}", colBounds[1] + 6f, tableY + 18f, textPaint)
+                canvas.drawText("Catatan TRC baris ${rIdx + 1}", colBounds[5] + 6f, tableY + 18f, textPaint)
+                tableY += rh
+            }
+
+            val pyramidTopY = tableY + 26f
+            ReportExporter.drawBlokTandaTanganPiramidaTerbalik(
+                canvas = canvas,
+                pageWidth = pageW,
+                startY = pyramidTopY,
+                margin = margin,
+                context = context
+            )
+            ReportExporter.drawFooterAtribusiResmi(canvas, pageW, pageH, margin)
+            canvas.restore()
+
+            val leftSlot = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "LEFT")
+            val rightSlot = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "RIGHT")
+            val centerSlot = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "CENTER")
+
+            assertNotNull("Slot LEFT harus terdeteksi pada blok Piramida bawah", leftSlot)
+            assertNotNull("Slot RIGHT (Manajer Pusdalops-PB) harus terdeteksi pada blok Piramida bawah", rightSlot)
+            assertNotNull("Slot CENTER (Pengawas) harus terdeteksi pada baris 2 Piramida bawah", centerSlot)
+
+            assertTrue(
+                "Slot LEFT (${leftSlot!!.topPt}..${leftSlot.bottomPt}) TIDAK boleh melenceng ke tabel di atas ($pyramidTopY)",
+                leftSlot.topPt >= pyramidTopY && leftSlot.bottomPt <= pyramidTopY + 110f
+            )
+            assertTrue(
+                "Slot RIGHT (${rightSlot!!.topPt}..${rightSlot.bottomPt}) TIDAK boleh melenceng ke sel Catatan TRC di atas ($pyramidTopY)",
+                rightSlot.topPt >= pyramidTopY && rightSlot.bottomPt <= pyramidTopY + 110f &&
+                    rightSlot.centerX in 410f..510f
+            )
+            assertTrue(
+                "Slot CENTER (${centerSlot!!.topPt}..${centerSlot.bottomPt}) harus berada di baris 2 di atas footer (${TteSignaturePlacementStandard.FOOTER_LINE_Y})",
+                centerSlot.topPt >= pyramidTopY + 125f &&
+                    centerSlot.bottomPt <= TteSignaturePlacementStandard.FOOTER_LINE_Y - 12f
+            )
+            bmp.recycle()
+        } finally {
+            tteRepo.clearConfidentialCache()
+            officerAuth.clearSavedOfficerIdentity()
+        }
+    }
+
+    @Test
+    fun logisticsWaybillThreePlusOne_withBorderedTableAbove_placesTopSlotsInRow1AndCenterInRow2() {
+        val pageW = ReportExporter.A4_PAGE_WIDTH
+        val pageH = ReportExporter.A4_PAGE_HEIGHT
+        val renderScale = 1.55f
+        val bmp = Bitmap.createBitmap((pageW * renderScale).toInt(), (pageH * renderScale).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.WHITE)
+        canvas.save()
+        canvas.scale(renderScale, renderScale)
+
+        val margin = 36f
+        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(160, 174, 192)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f
+        }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 8.4f
+        }
+
+        // Gambar tabel barang logistik berbingkai di bagian atas (y = 120..360)
+        val tableCols = floatArrayOf(36f, 80f, 240f, 360f, 460f, 559f)
+        var ty = 120f
+        repeat(3) {
+            canvas.drawRect(margin, ty, pageW - margin, ty + 80f, gridPaint)
+            for (cx in tableCols) {
+                canvas.drawLine(cx, ty, cx, ty + 80f, gridPaint)
+            }
+            canvas.drawText("Komoditas Logistik", tableCols[1] + 6f, ty + 16f, textPaint)
+            ty += 80f
+        }
+
+        // Gambar formasi tanda tangan 3+1 di bawah tabel (y = 445..710)
+        val cPaint = Paint(textPaint).apply { textAlign = Paint.Align.CENTER }
+        val cols = listOf(
+            pageW * 0.205f to "OTORITAS GUDANG BPBD",
+            pageW * 0.500f to "TIM REAKSI CEPAT (TRC)",
+            pageW * 0.795f to "KOORDINATOR POSKO PENERIMA"
+        )
+        cols.forEach { (cx, role) ->
+            canvas.drawText(role, cx, 456f, cPaint)
+            canvas.drawText("PEJABAT BARIS SATU", cx, 528f, cPaint)
+        }
+        canvas.drawText("KEPALA PELAKSANA BPBD KABUPATEN MUKOMUKO", pageW * 0.50f, 590f, cPaint)
+        canvas.drawText("RURI IRWANDI, ST, MT", pageW * 0.50f, 666f, cPaint)
+        canvas.restore()
+
+        val topLeft = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "TOP_LEFT")
+        val topMid = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "TOP_MID")
+        val topRight = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "TOP_RIGHT")
+        val center = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(bmp, pageW, pageH, "CENTER")
+
+        assertNotNull(topLeft)
+        assertNotNull(topMid)
+        assertNotNull(topRight)
+        assertNotNull(center)
+        assertTrue("TOP_LEFT (${topLeft!!.topPt}) harus berada di baris 1 di bawah tabel", topLeft.topPt in 450f..485f && topLeft.bottomPt <= 535f)
+        assertTrue("TOP_MID (${topMid!!.topPt}) harus berada di baris 1 di bawah tabel", topMid.topPt in 450f..485f && topMid.bottomPt <= 535f)
+        assertTrue("TOP_RIGHT (${topRight!!.topPt}) harus berada di baris 1 di bawah tabel", topRight.topPt in 450f..485f && topRight.bottomPt <= 535f)
+        assertTrue("CENTER (${center!!.topPt}) harus berada di baris 2 di bawah TOP_MID", center.topPt >= 585f && center.topPt > topMid.bottomPt)
+        bmp.recycle()
+    }
+
+    @Test
+    fun standardAnchorTrailer_roundTripsSafelyAndResolvesAllCategoriesDeterministically() {
+        val context = RuntimeEnvironment.getApplication()
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            FirebaseApp.initializeApp(context)
+        }
+
+        // 1. Resolusi kolom standar untuk 14 kategori dokumen resmi
+        org.junit.Assert.assertEquals(
+            "RIGHT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = "REKAP_LAPORAN_BENCANA",
+                targetSignatoryJabatan = "Manajer Pusdalops-PB BPBD Mukomuko",
+                signerName = "HITATUN ARAZAK"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "LEFT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                targetSignatoryJabatan = "Koord. Administrasi Pusdalops-PB",
+                signerName = "AAN FITRADINATA, SE"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "CENTER",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                targetSignatoryJabatan = "Pengawas Kepala Pelaksana BPBD Mukomuko",
+                signerName = "RURI IRWANDI, ST, MT"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "PAGE1_OPERATOR",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                targetSignatoryJabatan = "Operator Pusdalops-PB",
+                signerName = "YUDHA SOFRIANTO, S.A.P."
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "TOP_MID",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+                targetSignatoryJabatan = "Penyalur / Kurir TRC"
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT_BOX",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT_PANEL",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.SOP_OPERASIONAL
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT_STANDARD",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.SPT_TRC
+            )
+        )
+
+        // 2. Round-trip trailer PDF (%SIPAGAR_TTE_V1:...) tanpa merusak PDF & idempoten
+        val samplePdf = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n".toByteArray(Charsets.US_ASCII)
+        val anchors = TteSignaturePlacementStandard.buildPyramidAnchors(
+            pageIndex = 1,
+            pageWidth = 595,
+            startY = 510f,
+            margin = 36f
+        )
+        val tagged = TteSignaturePlacementStandard.appendAnchorsToPdfBytes(samplePdf, anchors)
+        val taggedAgain = TteSignaturePlacementStandard.appendAnchorsToPdfBytes(tagged, anchors)
+        org.junit.Assert.assertEquals("Appending trailer twice must remain idempotent", tagged.size, taggedAgain.size)
+
+        val decoded = TteSignaturePlacementStandard.extractAnchorsFromPdfBytes(tagged)
+        org.junit.Assert.assertEquals(3, decoded.size)
+        val rightAnchor = TteSignaturePlacementStandard.resolveMatchingAnchor(decoded, "RIGHT")
+        assertNotNull(rightAnchor)
+        org.junit.Assert.assertEquals(1, rightAnchor!!.pageIndex)
+        assertTrue("RIGHT anchor harus berada di dalam rentang baris 1 (top >= 520, bottom <= 610)", rightAnchor.topPt in 520f..540f && rightAnchor.bottomPt in 590f..605f)
+
+        // 3. Rekapitulasi dengan 12 laporan memicu paginasi bersih (rekapReserveH = 248 pt) & menyematkan jangkar valid
+        val officerAuth = OfficerAuthManager(context)
+        officerAuth.loginOfficerDirectly(
+            name = "HITATUN ARAZAK",
+            badgeId = "197401282006041006",
+            shift = "Shift Siaga 24 Jam",
+            role = "Manajer Pusdalops-PB"
+        )
+        try {
+            val reports = (1..12).map { idx ->
+                com.example.model.CitizenDisasterReport(
+                    id = "RPT-MMK-$idx",
+                    disasterType = "Banjir / Genangan",
+                    incidentTime = "07 Des 2026 08:0$idx",
+                    incidentLocation = "Jl. Lintas Barat KM $idx",
+                    district = "Kota Mukomuko",
+                    village = "Bandar Ratu",
+                    latitude = -2.5555,
+                    longitude = 101.1234,
+                    casualtiesDead = 0,
+                    casualtiesInjured = 0,
+                    casualtiesMissing = 0,
+                    photoUri = "",
+                    reporterName = "Warga $idx",
+                    reporterPhone = "0812000000$idx",
+                    additionalNotes = "Tim TRC melakukan pembersihan saluran tersumbat di lokasi kejadian.",
+                    timestamp = System.currentTimeMillis(),
+                    status = "Selesai"
+                )
+            }
+            val exportedFile = ReportExporter.exportToPdf(
+                context = context,
+                reports = reports,
+                officerName = "HITATUN ARAZAK",
+                officerNip = "197401282006041006",
+                shareAfterExport = false
+            )
+            assertNotNull("ReportExporter.exportToPdf harus menghasilkan berkas PDF valid", exportedFile)
+            val fileAnchors = TteSignaturePlacementStandard.extractAnchorsFromPdfFile(exportedFile!!)
+            val fileRight = TteSignaturePlacementStandard.resolveMatchingAnchor(fileAnchors, "RIGHT")
+            val fileCenter = TteSignaturePlacementStandard.resolveMatchingAnchor(fileAnchors, "CENTER")
+            assertNotNull("Berkas Rekap PDF wajib memuat jangkar standar RIGHT", fileRight)
+            assertNotNull("Berkas Rekap PDF wajib memuat jangkar standar CENTER", fileCenter)
+            assertTrue(
+                "Jangkar CENTER Pengawas (${fileCenter!!.bottomPt}) wajib aman di atas garis footer (${TteSignaturePlacementStandard.FOOTER_LINE_Y})",
+                fileCenter.bottomPt <= TteSignaturePlacementStandard.FOOTER_LINE_Y - 20f
+            )
+            exportedFile.delete()
+        } finally {
+            officerAuth.clearSavedOfficerIdentity()
+        }
+    }
 }

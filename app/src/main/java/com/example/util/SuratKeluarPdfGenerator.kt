@@ -328,6 +328,9 @@ object SuratKeluarPdfGenerator {
             header[2] == 'D'.code.toByte() &&
             header[3] == 'F'.code.toByte()
 
+        val sourceSlotAnchors = TteSignaturePlacementStandard.extractAnchorsFromPdfFile(sourceFile)
+        val matchingAnchor = TteSignaturePlacementStandard.resolveMatchingAnchor(sourceSlotAnchors, preferredColumn)
+
         return@withContext try {
             val newPdf = PdfDocument()
             try {
@@ -337,13 +340,14 @@ object SuratKeluarPdfGenerator {
                             val count = renderer.pageCount.coerceAtLeast(1)
                             // Untuk Laporan Harian (4-5 halaman: Hal. 1 Kejadian, Hal. 2/3 Tanda Tangan,
                             // Hal. 3-4/4-5 Lampiran Statistik & Cuaca BMKG), stempel QR diarahkan ke halaman TTD.
-                            val normalizedPref = preferredColumn.trim().uppercase(Locale.ROOT)
+                            val normalizedPref = TteSignaturePlacementStandard.normalizeSlotTag(preferredColumn)
                             val isLaporanHarian = mailType.equals(
                                 com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
                                 ignoreCase = true
                             )
                             val initialTargetStampPageIndex = when {
-                                isLaporanHarian && normalizedPref == "PAGE1_OPERATOR" -> 0
+                                matchingAnchor != null && matchingAnchor.pageIndex in 0 until count -> matchingAnchor.pageIndex
+                                isLaporanHarian && normalizedPref == TteSignaturePlacementStandard.SLOT_PAGE1_OPERATOR -> 0
                                 isLaporanHarian && count >= 5 -> 2
                                 isLaporanHarian && count >= 3 -> 1
                                 else -> count - 1
@@ -366,13 +370,28 @@ object SuratKeluarPdfGenerator {
                                     rawPageBitmap.eraseColor(Color.WHITE)
                                     srcPage.render(rawPageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
+                                    val anchorSlotForPage = if (
+                                        matchingAnchor != null &&
+                                        matchingAnchor.pageIndex.coerceIn(0, count - 1) == i
+                                    ) {
+                                        SignatureQrSlot(
+                                            centerX = matchingAnchor.centerXPt,
+                                            topPt = matchingAnchor.topPt,
+                                            bottomPt = matchingAnchor.bottomPt,
+                                            maxWidthPt = matchingAnchor.maxWidthPt
+                                        )
+                                    } else {
+                                        null
+                                    }
+
                                     // Pada Laporan Harian 4 halaman tanpa data analitik bulanan, blok TTD pimpinan bisa berada di Hal. 3 (index 2).
                                     // Jika Hal. 2 (index 1) tidak memiliki kolom TTD yang valid, tunda stempel otomatis ke Hal. 3 (index 2).
-                                    val isFlexibleLaporanHarian4Pages = isLaporanHarian &&
-                                        normalizedPref != "PAGE1_OPERATOR" &&
+                                    val isFlexibleLaporanHarian4Pages = anchorSlotForPage == null &&
+                                        isLaporanHarian &&
+                                        normalizedPref != TteSignaturePlacementStandard.SLOT_PAGE1_OPERATOR &&
                                         count == 4 &&
                                         !laporanHarianStamped
-                                    val detectedSlot = if (
+                                    val detectedSlot = anchorSlotForPage ?: if (
                                         i == initialTargetStampPageIndex ||
                                         (isFlexibleLaporanHarian4Pages && (i == 1 || i == 2))
                                     ) {
@@ -387,6 +406,7 @@ object SuratKeluarPdfGenerator {
                                         null
                                     }
                                     val isTargetStampPage = when {
+                                        anchorSlotForPage != null -> true
                                         isFlexibleLaporanHarian4Pages && i == 1 -> detectedSlot != null
                                         isFlexibleLaporanHarian4Pages && i == 2 -> !laporanHarianStamped
                                         else -> i == initialTargetStampPageIndex
@@ -496,6 +516,9 @@ object SuratKeluarPdfGenerator {
                 FileOutputStream(outFile).use { fos ->
                     newPdf.writeTo(fos)
                     fos.flush()
+                }
+                if (sourceSlotAnchors.isNotEmpty()) {
+                    TteSignaturePlacementStandard.appendAnchorsToPdfFile(outFile, sourceSlotAnchors)
                 }
                 Result.success(outFile)
             } finally {
@@ -626,6 +649,31 @@ object SuratKeluarPdfGenerator {
             }
         }
 
+        // Identifikasi pita vertikal tabel data multi-kolom (>= 3 dinding vertikal sejajar pada Y yang sama)
+        // agar sel kosong di dalam tabel laporan/logistik TIDAK pernah dikira sebagai slot tanda tangan terbuka.
+        val tableBands = ArrayList<Pair<Int, Int>>()
+        run {
+            val significantWalls = mergedWalls.filter { (it.yBottom - it.yTop) >= (26f * scaleY).toInt() }
+            if (significantWalls.size >= 3) {
+                val bandStep = (8f * scaleY).toInt().coerceAtLeast(4)
+                var activeBandStart = -1
+                var yScan = yStartPx
+                while (yScan <= yEndPx) {
+                    val activeWallsAtY = significantWalls.count { yScan in it.yTop..it.yBottom }
+                    if (activeWallsAtY >= 3) {
+                        if (activeBandStart < 0) activeBandStart = yScan
+                    } else if (activeBandStart >= 0) {
+                        tableBands.add(activeBandStart to (yScan - 1))
+                        activeBandStart = -1
+                    }
+                    yScan += bandStep
+                }
+                if (activeBandStart >= 0) {
+                    tableBands.add(activeBandStart to yEndPx)
+                }
+            }
+        }
+
         data class EnclosedBox(
             val leftPx: Int,
             val rightPx: Int,
@@ -661,6 +709,13 @@ object SuratKeluarPdfGenerator {
                     }
                     if (hasInteriorDivider) continue
 
+                    // Tolak kotak yang menjadi bagian dari tabel data multi-kolom (>= 2 dinding vertikal lain di baris sama)
+                    val siblingTableWallsCount = mergedWalls.count { other ->
+                        other.xCenter !in (leftW.xCenter - 6)..(rightW.xCenter + 6) &&
+                            kotlin.math.min(other.yBottom, overlapBottom) - kotlin.math.max(other.yTop, overlapTop) >= overlapH / 2
+                    }
+                    if (siblingTableWallsCount >= 2) continue
+
                     val boxCenterX = (leftW.xCenter + rightW.xCenter) / 2
                     val centerDist = kotlin.math.abs(boxCenterX - targetCenterPx).toFloat() / scaleX
                     if (centerDist > 95f) continue
@@ -675,12 +730,17 @@ object SuratKeluarPdfGenerator {
             return bestBox
         }
 
+        val normPreferredCol = TteSignaturePlacementStandard.normalizeSlotTag(preferredColumn)
+        val allowBoxedForPreferred = TteSignaturePlacementStandard.isBoxedSignatureLayout(normPreferredCol)
+
         fun scanBand(
             xMinFrac: Float,
             xMaxFrac: Float,
             defaultCenterFrac: Float,
             preferUpper: Boolean = false,
-            allowBoxSearch: Boolean = true
+            allowBoxSearch: Boolean = allowBoxedForPreferred,
+            minGapPtOverride: Float? = null,
+            maxGapPtOverride: Float? = null
         ): Pair<SignatureQrSlot?, SignatureQrSlot?> {
             val enclosedBox = if (allowBoxSearch) {
                 findEnclosedSignatureBox(xMinFrac, xMaxFrac, defaultCenterFrac)
@@ -759,11 +819,23 @@ object SuratKeluarPdfGenerator {
             var bestBracketed: SignatureQrSlot? = null
             var bestOpenBottom: SignatureQrSlot? = null
             var runStart = -1
-            val minBracketGapPt = if (enclosedBox != null) 28f else 42f
+            val minBracketGapPt = minGapPtOverride ?: if (enclosedBox != null) 28f else 42f
+            val maxBracketGapPt = maxGapPtOverride ?: if (enclosedBox != null) 145f else 128f
+
+            fun overlapsTableDataBand(startPx: Int, endPx: Int): Boolean {
+                if (enclosedBox != null || tableBands.isEmpty()) return false
+                val tol = (4f * scaleY).toInt()
+                return tableBands.any { (tbTop, tbBot) ->
+                    val ovTop = kotlin.math.max(startPx, tbTop + tol)
+                    val ovBot = kotlin.math.min(endPx, tbBot - tol)
+                    ovBot - ovTop >= (16f * scaleY).toInt()
+                }
+            }
 
             fun finalizeRun(startPx: Int, endPx: Int) {
                 val gapPt = (endPx - startPx + 1) / scaleY
                 if (gapPt < minBracketGapPt) return
+                if (overlapsTableDataBand(startPx, endPx)) return
 
                 val lookAbove = (36f * scaleY).toInt().coerceAtLeast(8)
                 val lookBelow = (42f * scaleY).toInt().coerceAtLeast(8)
@@ -793,7 +865,7 @@ object SuratKeluarPdfGenerator {
                 val bottomPt = endPx / scaleY
 
                 // Slot diapit judul jabatan di atas & nama pejabat di bawah (ideal untuk kolom TTE)
-                if (hasInkAbove && hasInkBelow && gapPt in minBracketGapPt..145f) {
+                if (hasInkAbove && hasInkBelow && gapPt in minBracketGapPt..maxBracketGapPt) {
                     val isBetter = if (bestBracketed == null) {
                         true
                     } else if (preferUpper) {
@@ -855,15 +927,15 @@ object SuratKeluarPdfGenerator {
         }
 
         // Prioritaskan band kolom tanda tangan spesifik sesuai struktur dokumen & Pejabat penyetuju
-        when (preferredColumn.trim().uppercase(Locale.ROOT)) {
+        when (normPreferredCol) {
             "PAGE1_OPERATOR" -> {
-                val (opBracketed, opOpen) = scanBand(0.518f, 0.945f, 0.728f)
+                val (opBracketed, opOpen) = scanBand(0.518f, 0.945f, 0.728f, allowBoxSearch = true)
                 if (opBracketed != null) return opBracketed
                 if (allowOpenBottomFallback && opOpen != null) return opOpen
             }
             "RIGHT_BOX" -> {
                 // Kotak pengesahan kanan berbingkai (Tabel Cuaca BMKG, Peta Cuaca 15 Kec., Statistik Bulanan)
-                val (boxBracketed, _) = scanBand(0.578f, 0.945f, 0.762f)
+                val (boxBracketed, _) = scanBand(0.578f, 0.945f, 0.762f, allowBoxSearch = true)
                 if (boxBracketed != null) return boxBracketed
                 // Fallback dalam batas dalam sigBox (melewati garis tepi kiri/kanan sigBox)
                 val (innerBoxBracketed, _) = scanBand(0.60f, 0.92f, 0.762f, allowBoxSearch = false)
@@ -871,61 +943,63 @@ object SuratKeluarPdfGenerator {
             }
             "RIGHT_PANEL" -> {
                 // Kotak/kolom pengesahan kanan berdampingan dengan panel catatan kiri (Dokumen Teknis, SOP, Direktori Relawan)
-                val (panelBracketed, _) = scanBand(0.515f, 0.945f, 0.742f)
+                val (panelBracketed, _) = scanBand(0.515f, 0.945f, 0.742f, allowBoxSearch = true)
                 if (panelBracketed != null) return panelBracketed
                 val (innerPanelBracketed, _) = scanBand(0.545f, 0.925f, 0.742f, allowBoxSearch = false)
                 if (innerPanelBracketed != null) return innerPanelBracketed
             }
             "RIGHT_STANDARD" -> {
                 // Kolom tanda tangan kanan standar dinas (Surat Keluar, SPT TRC, Surat Tugas Relawan)
-                val (stdBracketed, _) = scanBand(0.515f, 0.945f, 0.73f)
+                val (stdBracketed, _) = scanBand(0.515f, 0.945f, 0.73f, allowBoxSearch = false)
                 if (stdBracketed != null) return stdBracketed
             }
             "TOP_LEFT" -> {
-                val (topLeftBracketed, _) = scanBand(0.05f, 0.35f, 0.205f, preferUpper = true)
+                val (topLeftBracketed, _) = scanBand(0.05f, 0.35f, 0.205f, preferUpper = true, allowBoxSearch = false, maxGapPtOverride = 105f)
                 if (topLeftBracketed != null) return topLeftBracketed
             }
             "TOP_MID" -> {
-                val (topMidBracketed, _) = scanBand(0.35f, 0.65f, 0.50f, preferUpper = true)
+                val (topMidBracketed, _) = scanBand(0.35f, 0.65f, 0.50f, preferUpper = true, allowBoxSearch = false, maxGapPtOverride = 105f)
                 if (topMidBracketed != null) return topMidBracketed
             }
             "TOP_RIGHT" -> {
-                val (topRightBracketed, _) = scanBand(0.65f, 0.95f, 0.795f, preferUpper = true)
+                val (topRightBracketed, _) = scanBand(0.65f, 0.95f, 0.795f, preferUpper = true, allowBoxSearch = false, maxGapPtOverride = 105f)
                 if (topRightBracketed != null) return topRightBracketed
             }
             "LEFT" -> {
                 // Kolom kiri (Row 1 Piramida Terbalik / J1–J2 Kiri / Berita Acara Opname):
                 // Hindari jangkauan x > 0.315 yang dapat menyentuh teks Row 2 Tengah pada Piramida Terbalik.
-                val (leftStrictBracketed, _) = scanBand(0.05f, 0.315f, 0.235f)
+                val (leftStrictBracketed, _) = scanBand(0.05f, 0.315f, 0.235f, allowBoxSearch = false)
                 if (leftStrictBracketed != null) return leftStrictBracketed
-                val (leftBracketed, _) = scanBand(0.05f, 0.44f, 0.25f)
+                val (leftBracketed, _) = scanBand(0.05f, 0.44f, 0.25f, allowBoxSearch = false)
                 if (leftBracketed != null) return leftBracketed
             }
             "RIGHT" -> {
                 // Kolom kanan (Row 1 Piramida Terbalik / J1–J4 Kanan / Berita Acara Opname):
                 // Hindari jangkauan x < 0.685 yang dapat menyentuh teks Row 2 Tengah pada Piramida Terbalik.
-                val (rightStrictBracketed, _) = scanBand(0.685f, 0.95f, 0.765f)
+                val (rightStrictBracketed, _) = scanBand(0.685f, 0.95f, 0.765f, allowBoxSearch = false)
                 if (rightStrictBracketed != null) return rightStrictBracketed
-                val (rightTightBracketed, _) = scanBand(0.56f, 0.95f, 0.75f)
+                val (rightTightBracketed, _) = scanBand(0.56f, 0.95f, 0.75f, allowBoxSearch = false)
                 if (rightTightBracketed != null) return rightTightBracketed
             }
             "CENTER", "MID" -> {
                 // Fokuskan band tengah murni (menghindari QR & label Row 1 sisi kiri/kanan pada Piramida Terbalik)
-                val (centerTightBracketed, _) = scanBand(0.36f, 0.64f, 0.50f)
+                val (centerTightBracketed, _) = scanBand(0.36f, 0.64f, 0.50f, preferUpper = false, allowBoxSearch = false, maxGapPtOverride = 112f)
                 if (centerTightBracketed != null) return centerTightBracketed
             }
         }
 
-        // Fallback Cerdas Prioritas 1: Kotak pengesahan kanan sempit (menghindari teks catatan di sisi kiri)
-        val (rightBoxBracketed, _) = scanBand(0.578f, 0.945f, 0.762f)
-        if (rightBoxBracketed != null) return rightBoxBracketed
+        // Fallback Cerdas Prioritas 1: Kotak pengesahan kanan sempit (hanya bila tata letak memang bertipe berbingkai)
+        if (allowBoxedForPreferred) {
+            val (rightBoxBracketed, _) = scanBand(0.578f, 0.945f, 0.762f, allowBoxSearch = true)
+            if (rightBoxBracketed != null) return rightBoxBracketed
+        }
 
         // Fallback Prioritas 2: Kolom tanda tangan sisi kanan standar surat dinas BPBD
-        val (rightBracketed, rightOpen) = scanBand(0.515f, 0.945f, 0.73f)
+        val (rightBracketed, rightOpen) = scanBand(0.515f, 0.945f, 0.73f, allowBoxSearch = false)
         if (rightBracketed != null) return rightBracketed
 
         // Fallback Prioritas 3: Kolom tanda tangan tengah halaman (misal Kalaksa pada Surat Jalan Logistik / Piramida)
-        val (centerBracketed, _) = scanBand(0.36f, 0.64f, 0.50f)
+        val (centerBracketed, _) = scanBand(0.36f, 0.64f, 0.50f, allowBoxSearch = false)
         if (centerBracketed != null) return centerBracketed
 
         // Fallback Prioritas 4: Ruang kosong terbuka di sisi kanan bawah halaman (di atas footer)
@@ -944,19 +1018,14 @@ object SuratKeluarPdfGenerator {
         slot: SignatureQrSlot,
         verifyUrl: String
     ) {
-        val padVertical = 3f
-        val availH = (slot.heightPt - padVertical * 2f).coerceAtLeast(24f)
-        val maxAllowedW = (slot.maxWidthPt - 8f).coerceAtLeast(24f)
-        val qrSize = availH.coerceIn(24f, minOf(58f, maxAllowedW))
-        val qrTop = slot.topPt + ((slot.heightPt - qrSize) / 2f).coerceAtLeast(padVertical)
-        val qrLeft = slot.centerX - (qrSize / 2f)
-
-        QrCodeGenerator.drawQrVectorOnCanvas(
+        TteSignaturePlacementStandard.drawQrCenteredInBounds(
             canvas = canvas,
-            content = verifyUrl,
-            left = qrLeft,
-            top = qrTop,
-            sizePt = qrSize
+            centerXPt = slot.centerX,
+            topPt = slot.topPt,
+            bottomPt = slot.bottomPt,
+            maxWidthPt = slot.maxWidthPt,
+            verifyUrl = verifyUrl,
+            preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
         )
     }
 
@@ -1284,6 +1353,7 @@ object SuratKeluarPdfGenerator {
                         minFontSize = 6.8f
                     )
                     y += 12f
+                    val slotTopPt = y + 2f
                     if (includeTteQr) {
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(
                             canvas = canvas,
@@ -1298,7 +1368,7 @@ object SuratKeluarPdfGenerator {
                         y += 8f
 
                         // QR Code Verifikasi TTE bersih (di tengah area tanda tangan pimpinan)
-                        val qrSizePt = 74f
+                        val qrSizePt = TteSignaturePlacementStandard.QR_SIZE_SINGLE_COL_PT
                         val qrLeft = sigCenterX - (qrSizePt / 2f)
                         QrCodeGenerator.drawQrVectorOnCanvas(
                             canvas = canvas,
@@ -1311,8 +1381,17 @@ object SuratKeluarPdfGenerator {
                     } else {
                         // Ruang kosong putih bersih di tengah kolom tanda tangan agar saat disetujui Pejabat,
                         // QR TTE tertempel tepat di tengah kolom tanpa menimpa teks apa pun.
-                        y += 88f
+                        y += TteSignaturePlacementStandard.STANDARD_SINGLE_COL_GAP_PT
                     }
+                    val outgoingSlotAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                        slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_STANDARD,
+                        pageIndex = 0,
+                        centerXPt = sigCenterX,
+                        topPt = slotTopPt,
+                        bottomPt = y - 11f,
+                        maxWidthPt = sigMaxW,
+                        preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_SINGLE_COL_PT
+                    )
 
                     val upperSignerName = signerName.uppercase(Locale.getDefault())
                     val fittedNameSize = PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -1386,7 +1465,12 @@ object SuratKeluarPdfGenerator {
                     val bos = ByteArrayOutputStream()
                     pdfDocument.writeTo(bos)
                     val bytes = bos.toByteArray()
-                    if (bytes.size > 64) return bytes
+                    if (bytes.size > 64) {
+                        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(
+                            bytes,
+                            listOf(outgoingSlotAnchor)
+                        )
+                    }
                 } finally {
                     try {
                         activePage?.let { pdfDocument.finishPage(it) }
