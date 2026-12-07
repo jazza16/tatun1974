@@ -86,7 +86,7 @@ fun DeveloperInfoCard(
     modifier: Modifier = Modifier,
     developerName: String = "tathoenz_arazak",
     developerRole: String = "Lead Software Engineer & System Architect",
-    organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio pribadi.",
+    organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
     developerEmail: String = "jazzakallah@gmail.com",
     developerTelegram: String = "@takajuikgue",
     isDark: Boolean = false,
@@ -235,89 +235,112 @@ fun DeveloperInfoCard(
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(14.dp)
                 ) {
-                    // Avatar with Developer Photo (replaces TA Monogram, retains exact 50.dp CircleShape)
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF8C8575))
-                            .border(2.dp, OrangePrimary.copy(alpha = 0.65f), CircleShape)
-                            .testTag("developer_avatar_circle"),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_developer_tathoenz),
-                            contentDescription = "Foto Pengembang $developerName",
-                            contentScale = ContentScale.Crop,
-                            alignment = Alignment.Center,
+                        // Avatar with Developer Photo (replaces TA Monogram, retains exact 50.dp CircleShape)
+                        Box(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .size(50.dp)
                                 .clip(CircleShape)
-                                .testTag("developer_profile_photo")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .background(Color(0xFF8C8575))
+                                .border(2.dp, OrangePrimary.copy(alpha = 0.65f), CircleShape)
+                                .testTag("developer_avatar_circle"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = developerName,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black,
-                                color = if (isDark) Color(0xFFFFF7ED) else Color(0xFF7C2D12),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                            Image(
+                                painter = painterResource(id = R.drawable.img_developer_tathoenz),
+                                contentDescription = "Foto Pengembang $developerName",
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .testTag("developer_profile_photo")
                             )
-                            Surface(
-                                color = OrangePrimary,
-                                shape = RoundedCornerShape(4.dp),
-                                modifier = Modifier.wrapContentWidth(unbounded = false)
-                            ) {
-                                Text(
-                                    text = "Lead Dev",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
 
-                        Text(
-                            text = developerRole,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFFFDBA74) else Color(0xFF9A3412),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = developerName,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (isDark) Color(0xFFFFF7ED) else Color(0xFF7C2D12),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    color = OrangePrimary,
+                                    shape = RoundedCornerShape(4.dp),
+                                    modifier = Modifier.wrapContentWidth(unbounded = false)
+                                ) {
+                                    Text(
+                                        text = "Lead Dev",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
 
-                        Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
-                        Text(
-                            text = organization,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            color = if (isDark) Color(0xFFE2D6CF) else Color(0xFF573E32),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            Text(
+                                text = developerRole,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) Color(0xFFFDBA74) else Color(0xFF9A3412),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    androidx.compose.material3.HorizontalDivider(
+                        thickness = 0.8.dp,
+                        color = if (isDark) Color(0xFF452B1E) else Color(0xFFFED7AA)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    var noteFontSizeSp by remember(organization) { mutableStateOf(10.5f) }
+                    Text(
+                        text = organization,
+                        fontSize = noteFontSizeSp.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.15).sp,
+                        color = if (isDark) Color(0xFFE2D6CF) else Color(0xFF573E32),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        onTextLayout = { layoutResult ->
+                            if (layoutResult.didOverflowWidth && noteFontSizeSp > 7.5f) {
+                                noteFontSizeSp = (noteFontSizeSp - 0.5f).coerceAtLeast(7.5f)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("developer_organization_single_line_note")
+                    )
                 }
             }
 

@@ -335,7 +335,7 @@ data class AppUpdateState(
     val latestVersion: String = "1.4.4",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
-    val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio pribadi.",
+    val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
     val developerEmail: String = "jazzakallah@gmail.com",
     val developerTelegram: String = "@takajuikgue",
     val isCheckingOnline: Boolean = false,
