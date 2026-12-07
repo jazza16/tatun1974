@@ -469,11 +469,27 @@ object MonthlyDailyReportArchiveManager {
             }
 
         val archivedPrevious = folders.filter { it.isPreviousMonthArchived }
-        val currentFolder = folders.firstOrNull { it.isCurrentMonth }
         val prevCalendarMonth = if (refMonth.month == 1) {
             YearMonthKey(refMonth.year - 1, 12)
         } else {
             YearMonthKey(refMonth.year, refMonth.month - 1)
+        }
+        val currentFolder = folders.firstOrNull { it.isCurrentMonth } ?: run {
+            val folderDir = getLocalMonthlyFolder(context, refMonth)
+            val coverFile = File(folderDir, "00_COVER_ARSIP_LAPORAN_HARIAN_${refMonth.formattedKey}.pdf")
+            val bundleFile = File(folderDir, "00_BUNDEL_AUDIT_LAPORAN_HARIAN_${refMonth.formattedKey}.pdf")
+            val lastSyncedTs = prefs.getLong("${KEY_PREFIX_MATERIALIZED_SIG}ts_${refMonth.formattedKey}", 0L)
+            MonthlyDailyReportFolder(
+                yearMonth = refMonth,
+                isPreviousMonthArchived = false,
+                isCurrentMonth = true,
+                reports = emptyList(),
+                localFolderPath = folderDir.absolutePath,
+                publicDownloadsFolderPath = "Download/$PUBLIC_DOWNLOADS_SUBFOLDER/${refMonth.folderName}",
+                coverPdfExists = coverFile.exists() && coverFile.length() > 0L,
+                bundlePdfExists = bundleFile.exists() && bundleFile.length() > 0L,
+                lastMaterializedAtMillis = lastSyncedTs
+            )
         }
         val newlyRolled = archivedPrevious.firstOrNull {
             it.yearMonth == prevCalendarMonth && it.tteSignedReports.isNotEmpty()
@@ -485,6 +501,96 @@ object MonthlyDailyReportArchiveManager {
             archivedPreviousMonthFolders = archivedPrevious,
             currentMonthFolder = currentFolder,
             newlyRolledOverFolder = newlyRolled
+        )
+    }
+
+    /**
+     * Menyediakan folder contoh pratinjau visual Sampul (Cover) & Bundel Audit Bulan Lalu
+     * apabila basis data lokal belum memiliki Laporan Harian ber-TTE pada bulan sebelumnya,
+     * sehingga pimpinan/petugas tetap dapat memeriksa tata letak fisik Cover & Lembar Audit A4.
+     */
+    fun buildSampleInspectionFolder(
+        context: Context,
+        referenceMonth: YearMonthKey = yearMonthFromMillis(System.currentTimeMillis())
+    ): MonthlyDailyReportFolder {
+        val sampleMonth = if (referenceMonth.month == 1) {
+            YearMonthKey(referenceMonth.year - 1, 12)
+        } else {
+            YearMonthKey(referenceMonth.year, referenceMonth.month - 1)
+        }
+        val romanMonths = arrayOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+        val roman = romanMonths[(sampleMonth.month - 1).coerceIn(0, 11)]
+        val sampleTte1 = SignatureRequestRecord(
+            id = "sample-tte-01",
+            docId = "TTE-LH-${sampleMonth.formattedKey}-001",
+            docTitle = "Laporan Harian • Banjir Luapan Sungai (Kec. Kota Mukomuko)",
+            mailId = "LAPORAN_HARIAN_SAMPLE_01",
+            mailType = TteDocumentCategory.LAPORAN_HARIAN,
+            nomorSurat = "300.2.3/001/PUSDALOPS/BPBD-MMK/$roman/${sampleMonth.year}",
+            tanggal = "12 ${sampleMonth.monthName} ${sampleMonth.year}",
+            targetSignatoryName = "HITATUN ARAZAK",
+            requestedByName = "YUDHA SOFRIANTO, S.A.P.",
+            status = "APPROVED",
+            approvedAtMillis = System.currentTimeMillis() - 86_400_000L
+        )
+        val sampleTte2 = SignatureRequestRecord(
+            id = "sample-tte-02",
+            docId = "TTE-LH-${sampleMonth.formattedKey}-002",
+            docTitle = "Laporan Harian • Cuaca Ekstrem & Angin Kencang (Kec. Ipuh)",
+            mailId = "LAPORAN_HARIAN_SAMPLE_02",
+            mailType = TteDocumentCategory.LAPORAN_HARIAN,
+            nomorSurat = "300.2.3/002/PUSDALOPS/BPBD-MMK/$roman/${sampleMonth.year}",
+            tanggal = "24 ${sampleMonth.monthName} ${sampleMonth.year}",
+            targetSignatoryName = "HITATUN ARAZAK",
+            requestedByName = "AINUN MARDIATI.S.Pd.SD",
+            status = "APPROVED",
+            approvedAtMillis = System.currentTimeMillis() - 43_200_000L
+        )
+        val sampleItems = listOf(
+            MonthlyArchivedDailyReportItem(
+                archiveKey = "SAMPLE_01",
+                title = sampleTte1.docTitle,
+                nomorSurat = sampleTte1.nomorSurat,
+                tanggalLabel = sampleTte1.tanggal,
+                yearMonth = sampleMonth,
+                jenisBencana = "Banjir Luapan Sungai",
+                lokasi = "Kec. Kota Mukomuko",
+                pelaporName = "YUDHA SOFRIANTO, S.A.P.",
+                korbanMeninggal = 0,
+                korbanLuka = 1,
+                isTteSigned = true,
+                tteRecords = listOf(sampleTte1),
+                roomReport = null,
+                sortTimestampMillis = sampleTte1.approvedAtMillis
+            ),
+            MonthlyArchivedDailyReportItem(
+                archiveKey = "SAMPLE_02",
+                title = sampleTte2.docTitle,
+                nomorSurat = sampleTte2.nomorSurat,
+                tanggalLabel = sampleTte2.tanggal,
+                yearMonth = sampleMonth,
+                jenisBencana = "Cuaca Ekstrem & Angin Kencang",
+                lokasi = "Kec. Ipuh",
+                pelaporName = "AINUN MARDIATI.S.Pd.SD",
+                korbanMeninggal = 0,
+                korbanLuka = 0,
+                isTteSigned = true,
+                tteRecords = listOf(sampleTte2),
+                roomReport = null,
+                sortTimestampMillis = sampleTte2.approvedAtMillis
+            )
+        )
+        val folderDir = getLocalMonthlyFolder(context, sampleMonth)
+        return MonthlyDailyReportFolder(
+            yearMonth = sampleMonth,
+            isPreviousMonthArchived = true,
+            isCurrentMonth = false,
+            reports = sampleItems,
+            localFolderPath = folderDir.absolutePath,
+            publicDownloadsFolderPath = "Download/$PUBLIC_DOWNLOADS_SUBFOLDER/${sampleMonth.folderName}",
+            coverPdfExists = false,
+            bundlePdfExists = false,
+            lastMaterializedAtMillis = 0L
         )
     }
 

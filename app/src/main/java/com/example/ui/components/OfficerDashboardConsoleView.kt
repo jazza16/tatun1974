@@ -457,6 +457,8 @@ fun OfficerDashboardConsoleView(
     var showEOfficeModule by remember { mutableStateOf(false) }
     var showTteInboxModule by remember { mutableStateOf(false) }
     var showMonthlyDailyArchiveDialog by remember { mutableStateOf(false) }
+    var showShareJpgDialog by remember { mutableStateOf(false) }
+    var isConvertingPdfToJpg by remember { mutableStateOf(false) }
     var monthlyArchiveSnapshot by remember {
         mutableStateOf<com.example.util.MonthlyDailyReportArchiveManager.MonthlyArchiveSnapshot?>(null)
     }
@@ -1288,6 +1290,29 @@ fun OfficerDashboardConsoleView(
                                                     ReportExporter.exportToCsv(context, liveReports, officerName, officerBadgeId)
                                                 },
                                                 modifier = Modifier.testTag("menu_item_export_csv")
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = if (isSandboxModeActive) "Bagikan ke WA (JPG • Latihan)" else "Bagikan ke WA (JPG)",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Share,
+                                                        contentDescription = "Bagikan Laporan sebagai Gambar (JPG) ke WhatsApp",
+                                                        tint = Color(0xFF22C55E),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    showShareJpgDialog = true
+                                                },
+                                                modifier = Modifier.testTag("menu_item_share_wa_jpg")
                                             )
                                         }
                                         DropdownMenuItem(
@@ -3226,6 +3251,36 @@ fun OfficerDashboardConsoleView(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+
+                            OutlinedButton(
+                                onClick = { showShareJpgDialog = true },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0xFF052E16),
+                                    contentColor = Color(0xFFDCFCE7)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 38.dp)
+                                    .testTag("btn_war_room_share_wa_jpg")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Bagikan sebagai Gambar (JPG) ke WhatsApp",
+                                    tint = Color(0xFF4ADE80),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Bagikan ke WA (JPG)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             val exportTargetList = remember(reports) {
@@ -5728,6 +5783,211 @@ fun OfficerDashboardConsoleView(
     if (hasVerifiedOfficerSession && showMonthlyDailyArchiveDialog) {
         MonthlyDailyReportArchiveDialog(
             onDismiss = { showMonthlyDailyArchiveDialog = false }
+        )
+    }
+
+    // DIALOG PILIHAN BAGIKAN LAPORAN SEBAGAI GAMBAR (JPG) KE WHATSAPP
+    if (isOfficerLoggedIn && showShareJpgDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isConvertingPdfToJpg) {
+                    showShareJpgDialog = false
+                }
+            },
+            containerColor = Color(0xFF0F172A),
+            titleContentColor = Color.White,
+            textContentColor = Color(0xFFCBD5E1),
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        tint = Color(0xFF4ADE80),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Bagikan sebagai Gambar (JPG)",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Konversi Laporan PDF resmi terakhir menjadi gambar resolusi tinggi (.jpg • Skala 2.5x tajam) lengkap dengan Kop Surat & Footer Resmi tanpa watermark tambahan untuk dikirim cepat ke WhatsApp Pimpinan atau Masyarakat:",
+                        fontSize = 12.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 17.sp
+                    )
+
+                    if (isConvertingPdfToJpg) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .testTag("progress_converting_pdf_to_jpg")
+                        ) {
+                            CircularProgressIndicator(
+                                color = Color(0xFF4ADE80),
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = "Mengonversi halaman PDF ke gambar JPG resolusi tinggi...",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF86EFAC),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            if (isConvertingPdfToJpg) return@Button
+                            isConvertingPdfToJpg = true
+                            coroutineScope.launch {
+                                val jpgFile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    val pdfFile = com.example.util.PdfToImageConverter.resolveLatestOrGenerateReportPdf(
+                                        context = context,
+                                        reports = liveReports,
+                                        officerName = officerName,
+                                        officerNip = officerBadgeId
+                                    )
+                                    if (pdfFile != null) {
+                                        com.example.util.PdfToImageConverter.convertPdfPageToJpg(
+                                            context = context,
+                                            pdfFile = pdfFile,
+                                            pageIndex = 0,
+                                            scaleFactor = 2.5f
+                                        )
+                                    } else {
+                                        null
+                                    }
+                                }
+                                isConvertingPdfToJpg = false
+                                showShareJpgDialog = false
+                                if (jpgFile != null) {
+                                    com.example.util.PdfToImageConverter.shareJpgFiles(
+                                        context = context,
+                                        jpgFiles = listOf(jpgFile),
+                                        shareTitle = "Bagikan Halaman 1 Laporan (JPG)"
+                                    )
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Gagal mengonversi PDF ke JPG. Pastikan data laporan tersedia.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        enabled = !isConvertingPdfToJpg,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF16A34A),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_share_jpg_page_1")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Bagikan Halaman 1 (Ringkasan)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            if (isConvertingPdfToJpg) return@OutlinedButton
+                            isConvertingPdfToJpg = true
+                            coroutineScope.launch {
+                                val jpgFiles = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    val pdfFile = com.example.util.PdfToImageConverter.resolveLatestOrGenerateReportPdf(
+                                        context = context,
+                                        reports = liveReports,
+                                        officerName = officerName,
+                                        officerNip = officerBadgeId
+                                    )
+                                    if (pdfFile != null) {
+                                        com.example.util.PdfToImageConverter.convertAllPdfPagesToJpg(
+                                            context = context,
+                                            pdfFile = pdfFile,
+                                            scaleFactor = 2.5f
+                                        )
+                                    } else {
+                                        emptyList()
+                                    }
+                                }
+                                isConvertingPdfToJpg = false
+                                showShareJpgDialog = false
+                                if (jpgFiles.isNotEmpty()) {
+                                    com.example.util.PdfToImageConverter.shareJpgFiles(
+                                        context = context,
+                                        jpgFiles = jpgFiles,
+                                        shareTitle = "Bagikan Semua Halaman (${jpgFiles.size} Halaman JPG)"
+                                    )
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Gagal mengonversi PDF ke JPG. Pastikan data laporan tersedia.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        enabled = !isConvertingPdfToJpg,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFF1E293B),
+                            contentColor = Color(0xFFE0F2FE)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_share_jpg_all_pages")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PictureAsPdf,
+                            contentDescription = null,
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Bagikan Semua Halaman",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        if (!isConvertingPdfToJpg) {
+                            showShareJpgDialog = false
+                        }
+                    }
+                ) {
+                    Text("Batal", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
+                }
+            }
         )
     }
 

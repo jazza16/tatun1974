@@ -224,20 +224,49 @@ fun UniversalTteActionBar(
     }
 
     val openSignedPdf: (String) -> Unit = { url ->
-        if (url.isBlank()) {
+        if (url.isBlank() && spec.category != com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN) {
             Toast.makeText(context, "Tautan PDF TTE Sah belum tersedia.", Toast.LENGTH_SHORT).show()
         } else {
-            runCatching {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            scope.launch {
+                val localFile: java.io.File? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    if (spec.category == com.example.model.TteDocumentCategory.PETA_CUACA_15_KECAMATAN) {
+                        try {
+                            spec.generateDraftPdfFile()
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    } else if (url.isNotBlank()) {
+                        com.example.util.SuratKeluarPdfGenerator.downloadUrlToCachedFile(
+                            context = context,
+                            sourceUrl = url,
+                            cacheSubDir = "tte_open_cache",
+                            filePrefix = "tte_sah"
+                        ).getOrNull()
+                    } else {
+                        null
+                    }
                 }
-                context.startActivity(intent)
-            }.onFailure {
-                Toast.makeText(
-                    context,
-                    "Tidak ditemukan aplikasi penampil PDF untuk membuka berkas TTE Sah.",
-                    Toast.LENGTH_LONG
-                ).show()
+                if (localFile != null && localFile.exists() && localFile.length() > 128L) {
+                    val safeFileName = "TTE_SAH_${spec.nomorSurat.replace(Regex("[^A-Za-z0-9_.-]"), "_")}.pdf"
+                    com.example.util.PdfGenerator.openOrSharePdfFallback(
+                        context = context,
+                        jobName = safeFileName,
+                        pdfBytes = localFile.readBytes()
+                    )
+                } else if (url.isNotBlank()) {
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    }.onFailure {
+                        Toast.makeText(
+                            context,
+                            "Tidak ditemukan aplikasi penampil PDF untuk membuka berkas TTE Sah.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             }
         }
     }

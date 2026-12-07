@@ -631,4 +631,87 @@ class TteQrSignaturePlacementTest {
             officerAuth.clearSavedOfficerIdentity()
         }
     }
+
+    @Test
+    fun testWeatherMap15KecamatanFitsAllRowsAndTteBlockOnSinglePageAndHealsLegacyTruncatedPdf() {
+        val context = RuntimeEnvironment.getApplication()
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            FirebaseApp.initializeApp(context)
+        }
+        val officerAuth = OfficerAuthManager(context)
+        officerAuth.loginOfficerDirectly(
+            name = "HITATUN ARAZAK",
+            badgeId = "197401282006041006",
+            shift = "Shift Siaga 24 Jam",
+            role = "Manajer Pusdalops-PB"
+        )
+        try {
+            val items = ReportExporter.buildDefaultWeatherMapExportItems(context).mapIndexed { index, item ->
+                if (index % 2 == 1) {
+                    item.copy(
+                        precipitation = 6.5,
+                        weatherDesc = "Langit kelabu tertutup awan tebal, potensi hujan dalam beberapa jam ke depan."
+                    )
+                } else {
+                    item
+                }
+            }
+            assertTrue("Wajib memuat tepat 15 Kecamatan", items.size == 15)
+            assertTrue("Kecamatan ke-15 wajib Air Manjunto", items.last().districtName.contains("Air Manjunto", ignoreCase = true))
+
+            val pdfFile = ReportExporter.exportWeatherMapToPdf(
+                context = context,
+                items = items,
+                activeLayerName = "Suhu Udara",
+                shareAfterExport = false,
+                overrideNomorSurat = "300.2.3/012-PETA-CUACA/BPBD-MMK/XII/2026"
+            )
+            assertNotNull("exportWeatherMapToPdf wajib menghasilkan file PDF", pdfFile)
+
+            val anchors = TteSignaturePlacementStandard.extractAnchorsFromPdfFile(pdfFile)
+            val rightBox = TteSignaturePlacementStandard.resolveMatchingAnchor(anchors, "RIGHT_BOX")
+            assertNotNull("Buletin Peta Cuaca 15 Kecamatan wajib memiliki anchor RIGHT_BOX", rightBox)
+            assertTrue(
+                "Anchor RIGHT_BOX (${rightBox!!.topPt}..${rightBox.bottomPt}) wajib berada di dalam halaman A4 (<= 804pt di atas footer), tidak boleh terpotong di bawah halaman",
+                rightBox.topPt >= 520f && rightBox.bottomPt <= 804f
+            )
+
+            // Uji mekanisme auto-heal untuk PDF PETA-CUACA lama yang terpotong (anchor bottomPt > 842pt)
+            val legacyTruncatedFile = java.io.File(context.cacheDir, "legacy_truncated_peta_cuaca_test.pdf")
+            legacyTruncatedFile.writeBytes("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n".toByteArray(Charsets.US_ASCII))
+            val offPageAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_BOX,
+                pageIndex = 0,
+                centerXPt = 437.5f,
+                topPt = 976f,
+                bottomPt = 1041f,
+                maxWidthPt = 217.5f,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_BOXED_PT
+            )
+            TteSignaturePlacementStandard.appendAnchorsToPdfFile(legacyTruncatedFile, listOf(offPageAnchor))
+
+            val beforeHealAnchors = TteSignaturePlacementStandard.extractAnchorsFromPdfFile(legacyTruncatedFile)
+            assertTrue("Sebelum heal, anchor lama berada di luar halaman (> 842pt)", beforeHealAnchors.first().bottomPt > 842f)
+
+            val healedFile = ReportExporter.healLegacyTruncatedWeatherMapPdfIfNeeded(
+                context = context,
+                targetPdfFile = legacyTruncatedFile,
+                sourceUrl = "https://vxkvpjaz.supabase.co/storage/v1/object/public/documents/BULETIN_PETA_CUACA_15_KECAMATAN_012.pdf"
+            )
+            assertTrue("File PDF PETA-CUACA lama yang terpotong harus berhasil di-heal otomatis", healedFile.exists() && healedFile.length() > 128L)
+
+            val afterHealAnchors = TteSignaturePlacementStandard.extractAnchorsFromPdfFile(legacyTruncatedFile)
+            val healedRightBox = TteSignaturePlacementStandard.resolveMatchingAnchor(afterHealAnchors, "RIGHT_BOX")
+            assertNotNull("File hasil heal wajib memuat anchor RIGHT_BOX", healedRightBox)
+            assertTrue(
+                "Setelah heal, anchor RIGHT_BOX (${healedRightBox!!.bottomPt}) wajib masuk sepenuhnya ke dalam halaman A4 (<= 804pt)",
+                healedRightBox.bottomPt <= 804f
+            )
+
+            pdfFile.delete()
+            legacyTruncatedFile.delete()
+        } finally {
+            officerAuth.clearSavedOfficerIdentity()
+        }
+    }
 }

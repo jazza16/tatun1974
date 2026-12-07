@@ -1102,19 +1102,31 @@ internal fun TtePdfPreviewViewer(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                val scope = rememberCoroutineScope()
                 OutlinedButton(
                     onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(documentUrl)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val localPdf = cachedFile
+                        if (localPdf != null && localPdf.exists() && !isImageDoc && localPdf.length() > 128L) {
+                            scope.launch {
+                                com.example.util.PdfGenerator.openOrSharePdfFallback(
+                                    context = context,
+                                    jobName = localPdf.name.ifBlank { "Dokumen_TTE_SIPAGAR_KITA.pdf" },
+                                    pdfBytes = localPdf.readBytes()
+                                )
                             }
-                            context.startActivity(intent)
-                        } catch (_: Exception) {
-                            Toast.makeText(
-                                context,
-                                "Tidak ada aplikasi penampil PDF eksternal.",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        } else {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(documentUrl)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Tidak ada aplikasi penampil PDF eksternal.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),

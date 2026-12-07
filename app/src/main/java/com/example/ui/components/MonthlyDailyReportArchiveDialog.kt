@@ -1,9 +1,13 @@
 package com.example.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +27,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
@@ -35,6 +43,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -77,6 +89,50 @@ import com.example.util.PdfGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+
+private data class MonthlyPdfVisualPreviewState(
+    val title: String,
+    val subtitle: String,
+    val jobName: String,
+    val pdfBytes: ByteArray,
+    val pageBitmaps: List<Bitmap>,
+    val folder: MonthlyDailyReportFolder? = null,
+    val isBundleMode: Boolean = false,
+    val isSampleFolder: Boolean = false
+)
+
+private suspend fun renderPdfBytesToBitmaps(
+    cacheDir: File,
+    pdfBytes: ByteArray
+): List<Bitmap> = withContext(Dispatchers.IO) {
+    if (pdfBytes.isEmpty()) return@withContext emptyList()
+    var tempFile: File? = null
+    val bitmaps = mutableListOf<Bitmap>()
+    try {
+        tempFile = File.createTempFile("preview_monthly_archive_", ".pdf", cacheDir)
+        FileOutputStream(tempFile).use { it.write(pdfBytes) }
+        ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                for (i in 0 until renderer.pageCount) {
+                    renderer.openPage(i).use { page ->
+                        val w = (page.width * 2).coerceIn(595, 1400)
+                        val h = (page.height * 2).coerceIn(842, 1980)
+                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bitmaps.add(bmp)
+                    }
+                }
+            }
+        }
+    } catch (_: Throwable) {
+    } finally {
+        runCatching { tempFile?.delete() }
+    }
+    bitmaps
+}
 
 /**
  * Dialog Arsip Bulanan Otomatis Laporan Harian Pusdalops-PB & Cetak Fisik Audit.
@@ -96,7 +152,60 @@ fun MonthlyDailyReportArchiveDialog(
     var lastExportNotice by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(0) } // 0 = Semua, 1 = Folder Arsip Bulan Lalu, 2 = Bulan Berjalan
+    var visualPreviewState by remember { mutableStateOf<MonthlyPdfVisualPreviewState?>(null) }
     val expandedFolderKeys = remember { mutableStateMapOf<String, Boolean>() }
+
+    fun openFolderVisualPreview(
+        targetFolder: MonthlyDailyReportFolder,
+        bundleMode: Boolean,
+        isSample: Boolean = false
+    ) {
+        scope.launch {
+            busyMessage = if (bundleMode) {
+                "Merender Pratinjau Visual A4 Bundel Audit Fisik ${targetFolder.yearMonth.displayLabel}..."
+            } else {
+                "Merender Pratinjau Visual A4 Sampul (Cover) ${targetFolder.yearMonth.displayLabel}..."
+            }
+            val res = runCatching {
+                val bytes = withContext(Dispatchers.IO) {
+                    if (bundleMode) {
+                        MonthlyDailyReportArchiveManager.generateMonthlyAuditBundlePdfBytes(context, targetFolder)
+                    } else {
+                        MonthlyDailyReportArchiveManager.generateMonthlyCoverPdfBytes(context, targetFolder)
+                    }
+                }
+                val pages = renderPdfBytesToBitmaps(context.cacheDir, bytes)
+                MonthlyPdfVisualPreviewState(
+                    title = if (bundleMode) {
+                        "Pratinjau Bundel Cetak Fisik Audit (${targetFolder.yearMonth.displayLabel})"
+                    } else {
+                        "Pratinjau Sampul / Cover Bulanan (${targetFolder.yearMonth.displayLabel})"
+                    },
+                    subtitle = if (isSample) {
+                        "Simulasi Pemeriksaan Layout A4 (Sampul Rekapitulasi + Checklist Audit + Lampiran TTE)"
+                    } else {
+                        "Folder: ${targetFolder.yearMonth.folderName} • ${targetFolder.tteSignedReports.size} Dokumen TTE Sah"
+                    },
+                    jobName = if (bundleMode) {
+                        "Bundel_Audit_Laporan_Harian_${targetFolder.yearMonth.formattedKey}"
+                    } else {
+                        "Cover_Arsip_Laporan_Harian_${targetFolder.yearMonth.formattedKey}"
+                    },
+                    pdfBytes = bytes,
+                    pageBitmaps = pages,
+                    folder = targetFolder,
+                    isBundleMode = bundleMode,
+                    isSampleFolder = isSample
+                )
+            }
+            busyMessage = null
+            res.onSuccess { state ->
+                visualPreviewState = state
+            }.onFailure {
+                Toast.makeText(context, "Gagal merender pratinjau A4: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     fun reloadArchive() {
         scope.launch {
@@ -128,11 +237,21 @@ fun MonthlyDailyReportArchiveDialog(
     }
 
     BackHandler(enabled = true) {
-        if (busyMessage == null) onDismiss()
+        if (visualPreviewState != null) {
+            visualPreviewState = null
+        } else if (busyMessage == null) {
+            onDismiss()
+        }
     }
 
     BalancedModalDialog(
-        onDismissRequest = { if (busyMessage == null) onDismiss() },
+        onDismissRequest = {
+            if (visualPreviewState != null) {
+                visualPreviewState = null
+            } else if (busyMessage == null) {
+                onDismiss()
+            }
+        },
         horizontalMargin = 10.dp,
         extraVerticalMargin = 8.dp,
         maxWidth = 680.dp
@@ -207,7 +326,13 @@ fun MonthlyDailyReportArchiveDialog(
                             )
                         }
                         IconButton(
-                            onClick = { if (busyMessage == null) onDismiss() },
+                            onClick = {
+                                if (visualPreviewState != null) {
+                                    visualPreviewState = null
+                                } else if (busyMessage == null) {
+                                    onDismiss()
+                                }
+                            },
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("btn_close_monthly_archive")
@@ -277,12 +402,89 @@ fun MonthlyDailyReportArchiveDialog(
                     return@Surface
                 }
 
+                val activePreview = visualPreviewState
+                if (activePreview != null) {
+                    MonthlyPdfVisualPreviewPanel(
+                        preview = activePreview,
+                        isBusy = busyMessage != null,
+                        onClosePreview = { visualPreviewState = null },
+                        onSwitchMode = { wantBundle ->
+                            val targetFolder = activePreview.folder ?: return@MonthlyPdfVisualPreviewPanel
+                            openFolderVisualPreview(
+                                targetFolder = targetFolder,
+                                bundleMode = wantBundle,
+                                isSample = activePreview.isSampleFolder
+                            )
+                        },
+                        onSwitchToSampleFolder = {
+                            val sampleFolder = MonthlyDailyReportArchiveManager.buildSampleInspectionFolder(
+                                context = context,
+                                referenceMonth = snapshot?.referenceMonth
+                                    ?: MonthlyDailyReportArchiveManager.yearMonthFromMillis(System.currentTimeMillis())
+                            )
+                            openFolderVisualPreview(
+                                targetFolder = sampleFolder,
+                                bundleMode = activePreview.isBundleMode,
+                                isSample = true
+                            )
+                        },
+                        onPrintActivePdf = {
+                            scope.launch {
+                                busyMessage = "Menyiapkan dialog Cetak Fisik A4 (300 DPI)..."
+                                val res = runCatching {
+                                    PdfGenerator.printPdfBytesWithSystemDialog(
+                                        context = context,
+                                        jobName = activePreview.jobName,
+                                        pdfBytes = activePreview.pdfBytes
+                                    )
+                                }
+                                busyMessage = null
+                                res.onFailure {
+                                    Toast.makeText(context, "Gagal mencetak: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        onShareExternalPdf = {
+                            scope.launch {
+                                val res = runCatching {
+                                    PdfGenerator.openOrSharePdfFallback(
+                                        context = context,
+                                        jobName = activePreview.jobName,
+                                        pdfBytes = activePreview.pdfBytes
+                                    )
+                                }
+                                res.onFailure {
+                                    Toast.makeText(context, "Gagal membuka PDF eksternal: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    )
+                    return@Surface
+                }
+
                 val currentSnap = snapshot
                 val archivedFolders = remember(currentSnap, searchQuery) {
                     filterFolders(currentSnap?.archivedPreviousMonthFolders.orEmpty(), searchQuery)
                 }
                 val currentFolderList = remember(currentSnap, searchQuery) {
                     listOfNotNull(currentSnap?.currentMonthFolder).let { filterFolders(it, searchQuery) }
+                }
+
+                fun resolveBestInspectionFolder(): Pair<MonthlyDailyReportFolder, Boolean> {
+                    val archivedWithTte = currentSnap?.archivedPreviousMonthFolders?.firstOrNull {
+                        it.tteSignedReports.isNotEmpty()
+                    }
+                    if (archivedWithTte != null) return archivedWithTte to false
+                    val currentWithTte = currentSnap?.currentMonthFolder?.takeIf {
+                        it.tteSignedReports.isNotEmpty()
+                    }
+                    if (currentWithTte != null) return currentWithTte to false
+                    val sample = MonthlyDailyReportArchiveManager.buildSampleInspectionFolder(
+                        context = context,
+                        referenceMonth = currentSnap?.referenceMonth
+                            ?: MonthlyDailyReportArchiveManager.yearMonthFromMillis(System.currentTimeMillis())
+                    )
+                    return sample to true
                 }
 
                 LazyColumn(
@@ -301,7 +503,7 @@ fun MonthlyDailyReportArchiveDialog(
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
@@ -340,6 +542,84 @@ fun MonthlyDailyReportArchiveDialog(
                                         accent = Color(0xFF38BDF8),
                                         modifier = Modifier.weight(1f)
                                     )
+                                }
+
+                                // Tombol 1-Klik Pratinjau Visual A4 Sampul & Bundel Cetak Fisik Audit
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            val (folder, isSample) = resolveBestInspectionFolder()
+                                            openFolderVisualPreview(
+                                                targetFolder = folder,
+                                                bundleMode = false,
+                                                isSample = isSample
+                                            )
+                                        },
+                                        enabled = busyMessage == null,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF0284C7),
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_preview_monthly_cover_banner")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Visibility,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Lihat Sampul (Cover) A4",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            val (folder, isSample) = resolveBestInspectionFolder()
+                                            openFolderVisualPreview(
+                                                targetFolder = folder,
+                                                bundleMode = true,
+                                                isSample = isSample
+                                            )
+                                        },
+                                        enabled = busyMessage == null,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF15803D),
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_preview_monthly_audit_bundle_banner")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Print,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Lihat & Cetak Fisik Audit",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -432,12 +712,53 @@ fun MonthlyDailyReportArchiveDialog(
                                     border = BorderStroke(1.dp, Color(0xFF2D3748)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = "Belum ada arsip Laporan Harian dari bulan-bulan sebelumnya. Laporan bulan berjalan akan otomatis dipisahkan ke folder bulan ini tepat saat memasuki tanggal 1 bulan berikutnya.",
-                                        fontSize = 12.sp,
-                                        color = Color(0xFF94A3B8),
-                                        modifier = Modifier.padding(14.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = "Belum ada arsip Laporan Harian dari bulan-bulan sebelumnya pada perangkat ini. Laporan bulan berjalan akan otomatis dipisahkan ke folder bulan ini tepat saat memasuki tanggal 1 bulan berikutnya.",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF94A3B8)
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                val sampleFolder = MonthlyDailyReportArchiveManager.buildSampleInspectionFolder(
+                                                    context = context,
+                                                    referenceMonth = currentSnap?.referenceMonth
+                                                        ?: MonthlyDailyReportArchiveManager.yearMonthFromMillis(System.currentTimeMillis())
+                                                )
+                                                openFolderVisualPreview(
+                                                    targetFolder = sampleFolder,
+                                                    bundleMode = true,
+                                                    isSample = true
+                                                )
+                                            },
+                                            enabled = busyMessage == null,
+                                            border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = Color(0xFF0F172A),
+                                                contentColor = Color(0xFF38BDF8)
+                                            ),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("btn_preview_sample_previous_month_folder")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Visibility,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "Periksa Contoh Sampul & Bundel Audit Bulan Lalu (A4)",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         } else {
@@ -452,23 +773,11 @@ fun MonthlyDailyReportArchiveDialog(
                                         expandedFolderKeys[key] = !isExpanded
                                     },
                                     onOpenCoverPdf = {
-                                        scope.launch {
-                                            busyMessage = "Menyusun Sampul (Cover) PDF ${folder.yearMonth.displayLabel}..."
-                                            val result = runCatching {
-                                                val bytes = withContext(Dispatchers.IO) {
-                                                    MonthlyDailyReportArchiveManager.generateMonthlyCoverPdfBytes(context, folder)
-                                                }
-                                                PdfGenerator.openOrSharePdfFallback(
-                                                    context = context,
-                                                    jobName = "Cover_Arsip_Laporan_Harian_${folder.yearMonth.formattedKey}",
-                                                    pdfBytes = bytes
-                                                )
-                                            }
-                                            busyMessage = null
-                                            result.onFailure {
-                                                Toast.makeText(context, "Gagal membuka Cover PDF: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                        openFolderVisualPreview(
+                                            targetFolder = folder,
+                                            bundleMode = false,
+                                            isSample = false
+                                        )
                                     },
                                     onPrintCover = {
                                         scope.launch {
@@ -483,16 +792,11 @@ fun MonthlyDailyReportArchiveDialog(
                                         }
                                     },
                                     onPrintAuditBundle = {
-                                        scope.launch {
-                                            busyMessage = "Mengompilasi Cover + ${folder.tteSignedReports.size} Laporan TTE untuk Cetak Audit Fisik..."
-                                            val res = runCatching {
-                                                MonthlyDailyReportArchiveManager.printMonthlyAuditBundle(context, folder)
-                                            }
-                                            busyMessage = null
-                                            res.onFailure {
-                                                Toast.makeText(context, "Gagal mencetak Bundel Audit: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                        openFolderVisualPreview(
+                                            targetFolder = folder,
+                                            bundleMode = true,
+                                            isSample = false
+                                        )
                                     },
                                     onSaveFolderAndBundle = {
                                         scope.launch {
@@ -516,17 +820,25 @@ fun MonthlyDailyReportArchiveDialog(
                                     },
                                     onOpenReportPdf = { item ->
                                         scope.launch {
-                                            busyMessage = "Membuka PDF ${item.nomorSurat}..."
+                                            busyMessage = "Merender Pratinjau PDF ${item.nomorSurat}..."
                                             val res = runCatching {
                                                 val bytes = MonthlyDailyReportArchiveManager.resolveDailyReportPdfBytes(context, item)
-                                                PdfGenerator.openOrSharePdfFallback(
-                                                    context = context,
+                                                val pages = renderPdfBytesToBitmaps(context.cacheDir, bytes)
+                                                MonthlyPdfVisualPreviewState(
+                                                    title = item.title,
+                                                    subtitle = "${item.nomorSurat} • ID TTE: ${item.primaryDocId.ifBlank { "-" }}",
                                                     jobName = "Laporan_${item.safeFileStem}",
-                                                    pdfBytes = bytes
+                                                    pdfBytes = bytes,
+                                                    pageBitmaps = pages,
+                                                    folder = null,
+                                                    isBundleMode = false,
+                                                    isSampleFolder = false
                                                 )
                                             }
                                             busyMessage = null
-                                            res.onFailure {
+                                            res.onSuccess { state ->
+                                                visualPreviewState = state
+                                            }.onFailure {
                                                 Toast.makeText(context, "Gagal membuka PDF: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
                                             }
                                         }
@@ -585,23 +897,11 @@ fun MonthlyDailyReportArchiveDialog(
                                     isBusy = busyMessage != null,
                                     onToggleExpand = { expandedFolderKeys[key] = !isExpanded },
                                     onOpenCoverPdf = {
-                                        scope.launch {
-                                            busyMessage = "Menyusun Sampul (Cover) Sementara ${folder.yearMonth.displayLabel}..."
-                                            val res = runCatching {
-                                                val bytes = withContext(Dispatchers.IO) {
-                                                    MonthlyDailyReportArchiveManager.generateMonthlyCoverPdfBytes(context, folder)
-                                                }
-                                                PdfGenerator.openOrSharePdfFallback(
-                                                    context = context,
-                                                    jobName = "Cover_Arsip_Laporan_Harian_${folder.yearMonth.formattedKey}",
-                                                    pdfBytes = bytes
-                                                )
-                                            }
-                                            busyMessage = null
-                                            res.onFailure {
-                                                Toast.makeText(context, "Gagal membuka Cover PDF: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                        openFolderVisualPreview(
+                                            targetFolder = folder,
+                                            bundleMode = false,
+                                            isSample = false
+                                        )
                                     },
                                     onPrintCover = {
                                         scope.launch {
@@ -616,16 +916,11 @@ fun MonthlyDailyReportArchiveDialog(
                                         }
                                     },
                                     onPrintAuditBundle = {
-                                        scope.launch {
-                                            busyMessage = "Menyiapkan Cetak Bundel Audit Bulan Berjalan..."
-                                            val res = runCatching {
-                                                MonthlyDailyReportArchiveManager.printMonthlyAuditBundle(context, folder)
-                                            }
-                                            busyMessage = null
-                                            res.onFailure {
-                                                Toast.makeText(context, "Gagal mencetak Bundel: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                        openFolderVisualPreview(
+                                            targetFolder = folder,
+                                            bundleMode = true,
+                                            isSample = false
+                                        )
                                     },
                                     onSaveFolderAndBundle = {
                                         scope.launch {
@@ -649,17 +944,25 @@ fun MonthlyDailyReportArchiveDialog(
                                     },
                                     onOpenReportPdf = { item ->
                                         scope.launch {
-                                            busyMessage = "Membuka PDF ${item.nomorSurat}..."
+                                            busyMessage = "Merender Pratinjau PDF ${item.nomorSurat}..."
                                             val res = runCatching {
                                                 val bytes = MonthlyDailyReportArchiveManager.resolveDailyReportPdfBytes(context, item)
-                                                PdfGenerator.openOrSharePdfFallback(
-                                                    context = context,
+                                                val pages = renderPdfBytesToBitmaps(context.cacheDir, bytes)
+                                                MonthlyPdfVisualPreviewState(
+                                                    title = item.title,
+                                                    subtitle = "${item.nomorSurat} • ID TTE: ${item.primaryDocId.ifBlank { "-" }}",
                                                     jobName = "Laporan_${item.safeFileStem}",
-                                                    pdfBytes = bytes
+                                                    pdfBytes = bytes,
+                                                    pageBitmaps = pages,
+                                                    folder = null,
+                                                    isBundleMode = false,
+                                                    isSampleFolder = false
                                                 )
                                             }
                                             busyMessage = null
-                                            res.onFailure {
+                                            res.onSuccess { state ->
+                                                visualPreviewState = state
+                                            }.onFailure {
                                                 Toast.makeText(context, "Gagal membuka PDF: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
                                             }
                                         }
@@ -680,6 +983,294 @@ fun MonthlyDailyReportArchiveDialog(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthlyPdfVisualPreviewPanel(
+    preview: MonthlyPdfVisualPreviewState,
+    isBusy: Boolean,
+    onClosePreview: () -> Unit,
+    onSwitchMode: (Boolean) -> Unit,
+    onSwitchToSampleFolder: () -> Unit,
+    onPrintActivePdf: () -> Unit,
+    onShareExternalPdf: () -> Unit
+) {
+    var currentPageIndex by remember(preview) { mutableIntStateOf(0) }
+    val pageCount = preview.pageBitmaps.size
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFF141E2B),
+            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("panel_monthly_pdf_visual_preview")
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = preview.title,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = preview.subtitle,
+                            fontSize = 11.sp,
+                            color = Color(0xFF7DD3FC)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onClosePreview,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFF475569)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("btn_back_from_monthly_pdf_preview")
+                    ) {
+                        Text(
+                            text = "Kembali ke Folder",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE2E8F0)
+                        )
+                    }
+                }
+
+                if (preview.folder != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        FilterChip(
+                            selected = !preview.isBundleMode,
+                            onClick = { if (preview.isBundleMode) onSwitchMode(false) },
+                            label = {
+                                Text(
+                                    text = "1. Sampul (Cover) Bulanan",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF0284C7),
+                                selectedLabelColor = Color.White,
+                                containerColor = Color(0xFF1E293B),
+                                labelColor = Color(0xFFCBD5E1)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .testTag("chip_preview_mode_cover")
+                        )
+
+                        FilterChip(
+                            selected = preview.isBundleMode,
+                            onClick = { if (!preview.isBundleMode) onSwitchMode(true) },
+                            label = {
+                                Text(
+                                    text = "2. Bundel Cetak Fisik Audit",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF15803D),
+                                selectedLabelColor = Color.White,
+                                containerColor = Color(0xFF1E293B),
+                                labelColor = Color(0xFFCBD5E1)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .testTag("chip_preview_mode_audit_bundle")
+                        )
+                    }
+
+                    if (!preview.isSampleFolder && preview.folder.tteSignedReports.isEmpty()) {
+                        OutlinedButton(
+                            onClick = onSwitchToSampleFolder,
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Text(
+                                text = "Folder ini belum memiliki dokumen TTE • Klik untuk lihat Contoh Simulasi 2 Dokumen TTE",
+                                fontSize = 10.5.sp,
+                                color = Color(0xFFFDE68A),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Lembar Kertas A4 Visual
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val activeBitmap = preview.pageBitmaps.getOrNull(currentPageIndex)
+            if (activeBitmap != null) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.White,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .aspectRatio(595f / 842f)
+                ) {
+                    Image(
+                        bitmap = activeBitmap.asImageBitmap(),
+                        contentDescription = "Halaman ${currentPageIndex + 1} dari $pageCount",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("img_monthly_pdf_preview_page")
+                    )
+                }
+            } else {
+                Text(
+                    text = "Pratinjau halaman A4 siap dicetak (${preview.pdfBytes.size / 1024} KB).",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        // Navigasi Halaman + Tombol Cetak Fisik A4 & Buka Eksternal
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                OutlinedButton(
+                    onClick = { if (currentPageIndex > 0) currentPageIndex -= 1 },
+                    enabled = currentPageIndex > 0,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text("Sebelumnya", fontSize = 11.5.sp)
+                }
+
+                Text(
+                    text = if (pageCount > 0) {
+                        "Halaman ${currentPageIndex + 1} / $pageCount (A4 Resmi)"
+                    } else {
+                        "Dokumen PDF A4"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                OutlinedButton(
+                    onClick = { if (currentPageIndex < pageCount - 1) currentPageIndex += 1 },
+                    enabled = currentPageIndex < pageCount - 1,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text("Berikutnya", fontSize = 11.5.sp)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onPrintActivePdf,
+                    enabled = !isBusy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF15803D),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_print_from_monthly_preview")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Print,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Cetak Fisik A4 (300 DPI)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onShareExternalPdf,
+                    enabled = !isBusy,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFF0F172A),
+                        contentColor = Color(0xFF38BDF8)
+                    ),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_share_from_monthly_preview")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Buka / Bagikan PDF",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

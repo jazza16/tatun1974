@@ -202,6 +202,9 @@ object SuratKeluarPdfGenerator {
             }
             val cached = File(cacheDir, "${filePrefix}_${urlHash}.$ext")
             if (cached.exists() && cached.length() > 128L) {
+                runCatching {
+                    ReportExporter.healLegacyTruncatedWeatherMapPdfIfNeeded(context, cached, cleanUrl)
+                }
                 return@withContext Result.success(cached)
             }
 
@@ -253,6 +256,11 @@ object SuratKeluarPdfGenerator {
             FileOutputStream(actualFile).use { fos ->
                 fos.write(bytes)
                 fos.flush()
+            }
+            if (detectedPdf) {
+                runCatching {
+                    ReportExporter.healLegacyTruncatedWeatherMapPdfIfNeeded(context, actualFile, cleanUrl)
+                }
             }
             Result.success(actualFile)
         } catch (t: Throwable) {
