@@ -165,11 +165,10 @@ class ExampleRobolectricTest {
 
   @Test
   fun `verify wrs ntwc basemap types exist`() {
-    val basemaps = com.example.ui.components.WrsBasemapType.values()
-    assertEquals(3, basemaps.size)
-    assertEquals("Streets", com.example.ui.components.WrsBasemapType.STREETS.displayName)
-    assertEquals("Satelit", com.example.ui.components.WrsBasemapType.SATELLITE.displayName)
-    assertEquals("Grayscale", com.example.ui.components.WrsBasemapType.GRAYSCALE.displayName)
+    val basemaps = com.example.ui.components.WrsBasemapType.entries
+    assertEquals(2, basemaps.size)
+    assertEquals("Positron Light", com.example.ui.components.WrsBasemapType.VECTOR_LIGHT.displayName)
+    assertEquals("Dark Matter", com.example.ui.components.WrsBasemapType.DARK_MATTER.displayName)
   }
 
   @Test

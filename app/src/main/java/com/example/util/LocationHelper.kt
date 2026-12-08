@@ -83,23 +83,37 @@ object LocationHelper {
         onSuccess: (latitude: Double, longitude: Double, nearestDistrict: District, distanceKm: Double, accuracyMeters: Float?) -> Unit,
         onError: (message: String) -> Unit
     ) {
+        fetchCurrentLocationCancellable(context, onSuccess, onError)
+    }
+
+    /**
+     * Battery-efficient one-shot GPS location lookup that returns a [CancellationTokenSource]
+     * so map screens can immediately cancel any in-flight GPS fix when toggled OFF or disposed.
+     */
+    @SuppressLint("MissingPermission")
+    fun fetchCurrentLocationCancellable(
+        context: Context,
+        onSuccess: (latitude: Double, longitude: Double, nearestDistrict: District, distanceKm: Double, accuracyMeters: Float?) -> Unit,
+        onError: (message: String) -> Unit
+    ): CancellationTokenSource? {
         if (!hasLocationPermission(context)) {
             onError("Izin lokasi belum diberikan. Mohon izinkan akses lokasi agar cuaca kecamatan Anda dapat dideteksi secara otomatis.")
-            return
+            return null
         }
 
         if (!isLocationServiceEnabled(context)) {
             onError("GPS / Layanan lokasi perangkat Anda sedang dinonaktifkan. Mohon aktifkan GPS di pengaturan perangkat.")
-            return
+            return null
         }
 
+        val cts = CancellationTokenSource()
         try {
             val fusedClient = LocationServices.getFusedLocationProviderClient(context)
-            val cts = CancellationTokenSource()
 
             // Step 1: Request fresh high accuracy location fix
             fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
                 .addOnSuccessListener { location: Location? ->
+                    if (cts.token.isCancellationRequested) return@addOnSuccessListener
                     if (location != null) {
                         val (nearest, distKm) = findNearestDistrict(location.latitude, location.longitude)
                         val accuracy = if (location.hasAccuracy()) location.accuracy else null
@@ -107,38 +121,48 @@ object LocationHelper {
                     } else {
                         // Step 2: Fallback to lastLocation if available
                         fusedClient.lastLocation.addOnSuccessListener { lastLoc: Location? ->
+                            if (cts.token.isCancellationRequested) return@addOnSuccessListener
                             if (lastLoc != null) {
                                 val (nearest, distKm) = findNearestDistrict(lastLoc.latitude, lastLoc.longitude)
                                 val accuracy = if (lastLoc.hasAccuracy()) lastLoc.accuracy else null
                                 onSuccess(lastLoc.latitude, lastLoc.longitude, nearest, distKm, accuracy)
                             } else {
                                 // Step 3: Try balanced power accuracy
-                                tryBalancedFusedLocation(context, fusedClient, onSuccess, onError)
+                                tryBalancedFusedLocation(context, fusedClient, cts, onSuccess, onError)
                             }
                         }.addOnFailureListener {
-                            tryBalancedFusedLocation(context, fusedClient, onSuccess, onError)
+                            if (!cts.token.isCancellationRequested) {
+                                tryBalancedFusedLocation(context, fusedClient, cts, onSuccess, onError)
+                            }
                         }
                     }
                 }
                 .addOnFailureListener {
-                    tryBalancedFusedLocation(context, fusedClient, onSuccess, onError)
+                    if (!cts.token.isCancellationRequested) {
+                        tryBalancedFusedLocation(context, fusedClient, cts, onSuccess, onError)
+                    }
                 }
         } catch (e: Exception) {
-            fallbackLocationManager(context, onSuccess, onError)
+            if (!cts.token.isCancellationRequested) {
+                fallbackLocationManager(context, onSuccess, onError)
+            }
         }
+        return cts
     }
 
     @SuppressLint("MissingPermission")
     private fun tryBalancedFusedLocation(
         context: Context,
         fusedClient: com.google.android.gms.location.FusedLocationProviderClient,
+        cts: CancellationTokenSource,
         onSuccess: (latitude: Double, longitude: Double, nearestDistrict: District, distanceKm: Double, accuracyMeters: Float?) -> Unit,
         onError: (message: String) -> Unit
     ) {
+        if (cts.token.isCancellationRequested) return
         try {
-            val cts = CancellationTokenSource()
             fusedClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
                 .addOnSuccessListener { location: Location? ->
+                    if (cts.token.isCancellationRequested) return@addOnSuccessListener
                     if (location != null) {
                         val (nearest, distKm) = findNearestDistrict(location.latitude, location.longitude)
                         val accuracy = if (location.hasAccuracy()) location.accuracy else null
@@ -148,10 +172,14 @@ object LocationHelper {
                     }
                 }
                 .addOnFailureListener {
-                    fallbackLocationManager(context, onSuccess, onError)
+                    if (!cts.token.isCancellationRequested) {
+                        fallbackLocationManager(context, onSuccess, onError)
+                    }
                 }
         } catch (e: Exception) {
-            fallbackLocationManager(context, onSuccess, onError)
+            if (!cts.token.isCancellationRequested) {
+                fallbackLocationManager(context, onSuccess, onError)
+            }
         }
     }
 

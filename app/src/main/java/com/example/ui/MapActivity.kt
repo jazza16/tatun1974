@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -573,7 +574,7 @@ fun MukomukoInteractiveMapScreen(
                 FirmsHotspotOsmMapSection(
                     currentDistrict = MukomukoDistricts.defaultDistrict,
                     onCall117 = { EmergencyDialer.dial(context, "117") },
-                    isDark = true
+                    isDark = isSystemInDarkTheme()
                 )
             }
         } else {

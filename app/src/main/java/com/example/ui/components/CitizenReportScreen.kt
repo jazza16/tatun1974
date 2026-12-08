@@ -318,6 +318,8 @@ fun CitizenReportScreen(
     hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
     tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
     latestEarthquake: com.example.model.BmkgEarthquake? = null,
+    pendingHotspotFollowUpDraft: HotspotFollowUpDraft? = null,
+    onHotspotFollowUpConsumed: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -363,6 +365,7 @@ fun CitizenReportScreen(
     var showOfficerLoginDialog by remember { mutableStateOf(initialShowOfficerLogin || officerLoginRequestId > 0) }
     var showVolunteerCoordinationDialog by remember { mutableStateOf(false) }
     var showDailyReportFormDialog by remember { mutableStateOf(false) }
+    var activeDailyFormHotspotDraft by remember { mutableStateOf<HotspotFollowUpDraft?>(null) }
     var pendingStatusReportId by remember { mutableStateOf<String?>(null) }
     var pendingStatusTarget by remember { mutableStateOf<String?>(null) }
 
@@ -638,6 +641,42 @@ fun CitizenReportScreen(
     var reporterName by rememberSaveable { mutableStateOf("") }
     var reporterPhone by rememberSaveable { mutableStateOf("") }
     var additionalNotes by rememberSaveable { mutableStateOf("") }
+
+    // Autofill otomatis saat tombol "Tindak Lanjuti" diklik dari Rilis Resmi Hotspot BMKG / Sipongi
+    LaunchedEffect(pendingHotspotFollowUpDraft?.requestId) {
+        val draft = pendingHotspotFollowUpDraft ?: return@LaunchedEffect
+        val matchedDist = MukomukoDistricts.list.firstOrNull {
+            it.name.equals(draft.primaryDistrictName, ignoreCase = true)
+        } ?: currentDistrict
+
+        selectedDisasterType = draft.disasterTypeCitizen
+        selectedDistrict = matchedDist.name
+        selectedVillage = VILLAGES_MAP[matchedDist.name]?.firstOrNull() ?: selectedVillage
+        incidentLocation = "Kec. ${draft.dominantSubDistrictsText}, Kab. Mukomuko"
+        latitude = matchedDist.latitude
+        longitude = matchedDist.longitude
+        incidentTime = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
+        additionalNotes = draft.descriptionText
+        selectedTab = TAB_FORMULIR
+
+        if (officerAuthManager.isOfficerLoggedIn()) {
+            isOfficerLoggedIn = true
+            activeDailyFormHotspotDraft = draft
+            showDailyReportFormDialog = true
+            Toast.makeText(
+                context,
+                "Tindak lanjut Karhutla (Kec. ${matchedDist.name}) otomatis terisi di Form Laporan Harian & Log BPBD.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            Toast.makeText(
+                context,
+                "Formulir Laporan Warga Karhutla (Kec. ${matchedDist.name}) otomatis terisi dari Rilis Sipongi BMKG.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        onHotspotFollowUpConsumed?.invoke()
+    }
 
     // Submit progress & Dialog state (WAJIB menunggu upload foto selesai 100%)
     var isSubmittingReport by remember { mutableStateOf(false) }
@@ -4340,7 +4379,10 @@ fun CitizenReportScreen(
     // Full-Screen Dialog Form Laporan Harian Pusdalops (Multi-Tab + Sumber Data Resmi + Mode Rilis & Laporan Pimpinan)
     if (isOfficerLoggedIn && showDailyReportFormDialog) {
         Dialog(
-            onDismissRequest = { showDailyReportFormDialog = false },
+            onDismissRequest = {
+                showDailyReportFormDialog = false
+                activeDailyFormHotspotDraft = null
+            },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 decorFitsSystemWindows = false
@@ -4348,17 +4390,23 @@ fun CitizenReportScreen(
         ) {
             FormLaporanHarianScreen(
                 database = database,
-                onClose = { showDailyReportFormDialog = false },
+                onClose = {
+                    showDailyReportFormDialog = false
+                    activeDailyFormHotspotDraft = null
+                },
                 onSavedSuccess = {
                     showDailyReportFormDialog = false
+                    activeDailyFormHotspotDraft = null
                 },
                 currentDistrict = currentDistrict,
                 capSyncResult = capSyncResult,
                 hydroAnomalySnapshot = hydroAnomalySnapshot,
                 tmaObservations = tmaObservations,
                 latestEarthquake = latestEarthquake,
+                initialHotspotDraft = activeDailyFormHotspotDraft,
                 onOpenEOfficeWorkspace = {
                     showDailyReportFormDialog = false
+                    activeDailyFormHotspotDraft = null
                     selectedTab = TAB_RUANG_KERJA
                 }
             )

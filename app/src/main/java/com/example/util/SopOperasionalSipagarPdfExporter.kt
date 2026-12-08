@@ -395,7 +395,7 @@ object SopOperasionalSipagarPdfExporter {
                     details = listOf(
                         "1. Buka Firebase Console -> Firestore Database -> Koleksi app_settings -> Dokumen admin_config.",
                         "2. Perbarui kredensial master dan pastikan seluruh PIN petugas di koleksi officer_credentials tersimpan dalam bentuk Hash Kriptografi (Salted SHA-256 / PBKDF2), bukan teks biasa.",
-                        "3. Informasikan kredensial master baru hanya kepada Kalaksa BPBD dan Manajer Pusdalops secara lisan atau saluran terenkripsi (dilarang dikirim di grup WhatsApp umum)."
+                        "3. Informasikan kredensial master baru hanya kepada Admin IT dan Manajer Pusdalops secara lisan atau saluran terenkripsi (dilarang dikirim di grup WhatsApp umum)."
                     )
                 ),
                 SopSubSection(

@@ -152,6 +152,7 @@ fun FormLaporanHarianScreen(
     tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
     latestEarthquake: com.example.model.BmkgEarthquake? = null,
     onOpenEOfficeWorkspace: (() -> Unit)? = null,
+    initialHotspotDraft: HotspotFollowUpDraft? = null,
     modifier: Modifier = Modifier
 ) {
     val guardContext = LocalContext.current
@@ -195,21 +196,58 @@ fun FormLaporanHarianScreen(
         SimpleDateFormat("HH:mm 'WIB'", Locale.getDefault()).format(Date())
     }
 
-    // --- State Step 1: Data Kejadian (Default Bersih / Mode Kondusif - Tanpa Teks Contoh Fiktif) ---
-    val initialDistrictName = remember(currentDistrict) {
-        currentDistrict.name.ifBlank { "Kota Mukomuko" }
+    // --- State Step 1: Data Kejadian (Default Bersih / Mode Kondusif, atau Autofill Tindak Lanjut Hotspot Sipongi BMKG) ---
+    val initialDistrictName = remember(currentDistrict, initialHotspotDraft) {
+        initialHotspotDraft?.primaryDistrictName?.ifBlank { null }
+            ?: currentDistrict.name.ifBlank { "Kota Mukomuko" }
+    }
+    val initialMatchedDistrict = remember(initialDistrictName) {
+        MukomukoDistricts.list.firstOrNull { it.name.equals(initialDistrictName, ignoreCase = true) }
+            ?: MukomukoDistricts.list.first()
     }
     var tanggalLaporan by remember { mutableStateOf(todayFormatted) }
-    var jenisBencana by remember { mutableStateOf("Tidak Ada Bencana (Kondusif)") }
-    var lastNonKondusifDisasterType by remember { mutableStateOf("Banjir Luapan Sungai") }
+    var jenisBencana by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            initialHotspotDraft?.disasterTypeDailyForm ?: "Tidak Ada Bencana (Kondusif)"
+        )
+    }
+    var lastNonKondusifDisasterType by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            initialHotspotDraft?.disasterTypeDailyForm ?: "Banjir Luapan Sungai"
+        )
+    }
     val isKondusifMode = jenisBencana.contains("Kondusif", ignoreCase = true) ||
         jenisBencana.contains("Tidak Ada", ignoreCase = true)
-    var tanggalKejadian by remember { mutableStateOf("-") }
-    var waktuKejadian by remember { mutableStateOf("-") }
-    var kedalaman by remember { mutableStateOf("-") }
-    var selectedKecamatan by remember { mutableStateOf(initialDistrictName) }
-    var lokasi by remember { mutableStateOf("Kab. Mukomuko (Kec. $initialDistrictName)") }
-    var koordinat by remember { mutableStateOf("-") }
+    var tanggalKejadian by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(if (initialHotspotDraft != null) todayFormatted else "-")
+    }
+    var waktuKejadian by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(if (initialHotspotDraft != null) timeFormatted else "-")
+    }
+    var kedalaman by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(if (initialHotspotDraft != null) "" else "-")
+    }
+    var selectedKecamatan by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(initialDistrictName)
+    }
+    var lokasi by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) {
+                "Kec. ${initialHotspotDraft.dominantSubDistrictsText}, Kab. Mukomuko"
+            } else {
+                "Kab. Mukomuko (Kec. $initialDistrictName)"
+            }
+        )
+    }
+    var koordinat by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) {
+                "${initialMatchedDistrict.latitude}, ${initialMatchedDistrict.longitude}"
+            } else {
+                "-"
+            }
+        )
+    }
     var cuacaSaatKejadian by remember { mutableStateOf("Data cuaca tidak tersedia") }
     var kondisiCuaca by remember { mutableStateOf("Data cuaca tidak tersedia") }
 
@@ -244,17 +282,58 @@ fun FormLaporanHarianScreen(
         kondisiCuaca = weatherText
     }
 
-    // --- State Step 2: Dampak & Korban (Default Kondusif / Nihil) ---
-    var cakupanDampak by remember { mutableStateOf("Seluruh 15 Kecamatan Kabupaten Mukomuko dalam keadaan aman dan terkendali") }
+    // --- State Step 2: Dampak & Korban ---
+    var cakupanDampak by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            initialHotspotDraft?.descriptionText
+                ?: "Seluruh 15 Kecamatan Kabupaten Mukomuko dalam keadaan aman dan terkendali"
+        )
+    }
     var korbanLuka by remember { mutableIntStateOf(0) }
     var korbanMeninggal by remember { mutableIntStateOf(0) }
-    var kerusakan by remember { mutableStateOf("Nihil kerusakan fasilitas maupun infrastruktur") }
-    var penyebab by remember { mutableStateOf("-") }
+    var kerusakan by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) "" else "Nihil kerusakan fasilitas maupun infrastruktur"
+        )
+    }
+    var penyebab by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) {
+                "Indikasi titik panas satelit BMKG / Sipongi pada kawasan rawan Karhutla"
+            } else {
+                "-"
+            }
+        )
+    }
 
     // --- State Step 3: Upaya & Kondisi + Bukti Tindak Lanjut TRC (Proof of Work) ---
-    var upayaDilakukan by remember { mutableStateOf("Pusdalops-PB BPBD Mukomuko melaksanakan pemantauan rutin cuaca, piket siaga 24 jam, dan komunikasi radio VHF seluruh kecamatan") }
-    var kondisiMutakhir by remember { mutableStateOf("Situasi wilayah Kabupaten Mukomuko terpantau aman, kondusif, dan terkendali") }
-    var sumberInformasi by remember { mutableStateOf("Pantauan Pusdalops-PB BPBD Mukomuko & Stasiun BMKG") }
+    var upayaDilakukan by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) {
+                "Pusdalops-PB menindaklanjuti rilis titik panas BMKG / Sipongi dan berkoordinasi dengan Tim TRC, Damkar, serta Camat ${initialHotspotDraft.primaryDistrictName} untuk verifikasi lapangan (ground check)."
+            } else {
+                "Pusdalops-PB BPBD Mukomuko melaksanakan pemantauan rutin cuaca, piket siaga 24 jam, dan komunikasi radio VHF seluruh kecamatan"
+            }
+        )
+    }
+    var kondisiMutakhir by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) {
+                "Dalam pemantauan aktif dan tindak lanjut verifikasi darat (${initialHotspotDraft.hotspotCount} titik panas di Kec. ${initialHotspotDraft.dominantSubDistrictsText})."
+            } else {
+                "Situasi wilayah Kabupaten Mukomuko terpantau aman, kondusif, dan terkendali"
+            }
+        )
+    }
+    var sumberInformasi by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(
+            if (initialHotspotDraft != null) {
+                "Rilis Resmi Hotspot BMKG / Sipongi (${initialHotspotDraft.bulletinCode})"
+            } else {
+                "Pantauan Pusdalops-PB BPBD Mukomuko & Stasiun BMKG"
+            }
+        )
+    }
     var fotoBuktiTrcUri by remember { mutableStateOf("") }
     var catatanTindakLanjutTrc by remember { mutableStateOf("") }
 
@@ -326,9 +405,24 @@ fun FormLaporanHarianScreen(
         }
     }
 
-    // Temporary list for Log Komunikasi (Relasi One-to-Many) — mulai kosong bersih tanpa log contoh fiktif
-    val logsList = remember {
-        mutableStateListOf<LogKomunikasi>()
+    // Temporary list for Log Komunikasi (Relasi One-to-Many) — kosong bersih, atau terisi otomatis saat Tindak Lanjut Hotspot Sipongi
+    val logsList = remember(initialHotspotDraft?.requestId) {
+        mutableStateListOf<LogKomunikasi>().apply {
+            if (initialHotspotDraft != null) {
+                add(
+                    LogKomunikasi(
+                        id = 0,
+                        laporanId = 0,
+                        waktu = timeFormatted,
+                        stationIdFrom = "Pusdalops-PB (Sipongi BMKG)",
+                        stationIdTo = "TRC & Camat Kec. ${initialHotspotDraft.primaryDistrictName}",
+                        subjek = initialHotspotDraft.descriptionText,
+                        operatorNama = initialVerifiedUser.name,
+                        operatorNip = initialVerifiedUser.nip
+                    )
+                )
+            }
+        }
     }
 
     // Temporary list for Distribusi Logistik / Aset Bantuan (Relasi One-to-Many)

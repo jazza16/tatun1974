@@ -421,6 +421,9 @@ fun WeatherAppScreen(
     var targetTrcSubTabFromNotif by remember { mutableStateOf(0) }
     var targetIcInstructionIdFromNotif by remember { mutableStateOf<String?>(null) }
     var openPoskoLogisticsRequestId by remember { mutableStateOf(0) }
+    var pendingHotspotFollowUpDraft by remember {
+        mutableStateOf<com.example.ui.components.HotspotFollowUpDraft?>(null)
+    }
 
     LaunchedEffect(pendingNotificationIntent) {
         val notifIntent = pendingNotificationIntent ?: return@LaunchedEffect
@@ -1078,6 +1081,10 @@ fun WeatherAppScreen(
                                 hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
                                 tmaObservations = uiState.tmaObservations,
                                 latestEarthquake = uiState.latestEarthquake,
+                                pendingHotspotFollowUpDraft = pendingHotspotFollowUpDraft,
+                                onHotspotFollowUpConsumed = {
+                                    pendingHotspotFollowUpDraft = null
+                                },
                                 onBackClick = {
                                     viewModel.selectTab(0)
                                 }
@@ -1299,7 +1306,11 @@ fun WeatherAppScreen(
                                 item {
                                     com.example.ui.components.BmkgOfficialHotspotReleaseCard(
                                         currentDistrict = currentDistrict,
-                                        isDark = isActuallyDark
+                                        isDark = isActuallyDark,
+                                        onFollowUpHotspot = { draft ->
+                                            pendingHotspotFollowUpDraft = draft
+                                            viewModel.selectTab(1)
+                                        }
                                     )
                                 }
                             }

@@ -1,12 +1,15 @@
 package com.example.ui.components
 
+import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import android.graphics.drawable.BitmapDrawable
-import android.preference.PreferenceManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -14,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +37,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GpsNotFixed
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MyLocation
@@ -86,6 +92,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.api.FirmsSensorSource
 import com.example.data.api.HotspotConfidenceLevel
@@ -99,11 +108,14 @@ import com.example.service.KarhutlaSyncScheduler
 import com.example.ui.theme.OrangeOnPrimary
 import com.example.ui.theme.OrangePrimary
 import com.example.util.GoogleMapsHelper
+import com.example.util.LocationHelper
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.CustomZoomButtonsController
@@ -111,9 +123,11 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.TilesOverlay
+import java.io.File
 import java.util.Locale
 
 enum class OsmBaseLayerType(val label: String) {
+    AUTO_CARTO("Auto (CartoDB)"),
     MAPNIK("OSM Standar"),
     OPEN_TOPO("OpenTopoMap")
 }
@@ -139,24 +153,29 @@ enum class HotspotFilterCategory(val label: String) {
 fun FirmsHotspotOsmMapSection(
     currentDistrict: District,
     onCall117: () -> Unit,
-    isDark: Boolean = false,
+    isDark: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val repository = remember { KarhutlaHotspotRepository(context) }
 
-    // Configure osmdroid user-agent once
+    // Configure persistent local disk tile caching once (saves mobile data & avoids re-downloading tiles)
     remember {
-        val appCtx = context.applicationContext
-        Configuration.getInstance().load(appCtx, PreferenceManager.getDefaultSharedPreferences(appCtx))
-        Configuration.getInstance().userAgentValue = "${appCtx.packageName}/1.0.5 (BPBD-Mukomuko-SIPAGAR)"
+        configureOsmLocalTileCache(context.applicationContext)
         true
     }
 
+    // Automatic dark/light tile detection based on device/app brightness
+    val systemDarkTheme = isSystemInDarkTheme()
+    val useDarkCartoTiles = isDark || systemDarkTheme
+    val cartoDarkTileSource = remember { createCartoDarkMatterTileSource() }
+    val cartoLightTileSource = remember { createCartoPositronLightTileSource() }
+
     var selectedSensor by remember { mutableStateOf(FirmsSensorSource.VIIRS_SNPP) }
     var selectedDayRange by remember { mutableIntStateOf(2) } // 1 = 24h, 2 = 48h, 5 = 5 days
-    var selectedBaseLayer by remember { mutableStateOf(OsmBaseLayerType.MAPNIK) }
+    var selectedBaseLayer by remember { mutableStateOf(OsmBaseLayerType.AUTO_CARTO) }
     var showFirmsWmsOverlay by remember { mutableStateOf(true) }
     var showDistrictMarkers by remember { mutableStateOf(true) }
     var isSimulationMode by remember { mutableStateOf(false) }
@@ -172,7 +191,104 @@ fun FirmsHotspotOsmMapSection(
     var selectedHotspotId by remember { mutableStateOf<String?>(null) }
     var osmMapViewRef by remember { mutableStateOf<MapView?>(null) }
 
+    // Strictly On-Demand GPS State (OFF by default — zero background GPS battery drain!)
+    var userLocationGeoPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var isLocatingUserGps by remember { mutableStateOf(false) }
+    var activeGpsCancellation by remember { mutableStateOf<CancellationTokenSource?>(null) }
+
+    // Cache WMS tile provider per sensor so recompositions reuse memory/disk cache instead of leaking providers
+    val firmsWmsTileProvider = remember(selectedSensor) {
+        MapTileProviderBasic(context.applicationContext, createFirmsWmsTileSource(selectedSensor))
+    }
+    DisposableEffect(firmsWmsTileProvider) {
+        onDispose {
+            runCatching { firmsWmsTileProvider.detach() }
+        }
+    }
+
+    // Reusable cached marker icons to prevent per-recomposition Bitmap allocations
+    val cachedDistrictIcon = remember(context) {
+        createCircleMarkerDrawable(
+            context = context,
+            fillColor = android.graphics.Color.rgb(2, 132, 199),
+            strokeColor = android.graphics.Color.WHITE,
+            sizeDp = 12
+        )
+    }
+    val cachedMyLocationIcon = remember(context) {
+        createCircleMarkerDrawable(
+            context = context,
+            fillColor = android.graphics.Color.rgb(34, 197, 94),
+            strokeColor = android.graphics.Color.WHITE,
+            sizeDp = 16
+        )
+    }
+
     val mukomukoCenter = remember { GeoPoint(-2.7600, 101.3800) }
+
+    val stopAndResetMyLocation: () -> Unit = {
+        runCatching { activeGpsCancellation?.cancel() }
+        activeGpsCancellation = null
+        isLocatingUserGps = false
+        userLocationGeoPoint = null
+    }
+
+    val triggerOneShotMyLocation: () -> Unit = {
+        runCatching { activeGpsCancellation?.cancel() }
+        isLocatingUserGps = true
+        activeGpsCancellation = LocationHelper.fetchCurrentLocationCancellable(
+            context = context,
+            onSuccess = { lat, lon, nearestDistrict, _, _ ->
+                isLocatingUserGps = false
+                activeGpsCancellation = null
+                val point = GeoPoint(lat, lon)
+                userLocationGeoPoint = point
+                osmMapViewRef?.controller?.animateTo(point, 12.2, 650L)
+                Toast.makeText(
+                    context,
+                    "Lokasi ditemukan (${nearestDistrict.name}) • Ketuk lagi untuk matikan GPS",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onError = { errMsg ->
+                isLocatingUserGps = false
+                activeGpsCancellation = null
+                Toast.makeText(context, errMsg, Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            triggerOneShotMyLocation()
+        } else {
+            Toast.makeText(
+                context,
+                "Izin lokasi ditolak. Pelacakan GPS tetap nonaktif demi hemat baterai.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val onToggleFindMyLocation: () -> Unit = {
+        if (userLocationGeoPoint != null || isLocatingUserGps) {
+            stopAndResetMyLocation()
+            Toast.makeText(context, "Pelacakan Lokasi Saya dimatikan (Hemat Baterai)", Toast.LENGTH_SHORT).show()
+        } else if (LocationHelper.hasLocationPermission(context)) {
+            triggerOneShotMyLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
 
     val lookbackEpochMillisUtc = remember(selectedDayRange) {
         System.currentTimeMillis() - (selectedDayRange.toLong() * 24L * 3600_000L)
@@ -205,9 +321,34 @@ fun FirmsHotspotOsmMapSection(
         triggerSyncAndMatch(forceBmkg = false)
     }
 
-    DisposableEffect(Unit) {
+    // Strict lifecycle & memory management: pause/resume MapView, turn OFF GPS & fully dispose controller/cache on exit
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    runCatching { osmMapViewRef?.onResume() }
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    runCatching { activeGpsCancellation?.cancel() }
+                    activeGpsCancellation = null
+                    isLocatingUserGps = false
+                    runCatching { osmMapViewRef?.onPause() }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            osmMapViewRef?.onDetach()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stopAndResetMyLocation()
+            osmMapViewRef?.let { map ->
+                runCatching { map.controller.stopAnimation(false) }
+                runCatching { map.overlays.clear() }
+                runCatching { map.onPause() }
+                runCatching { map.tileProvider.clearTileCache() }
+                runCatching { map.onDetach() }
+            }
+            osmMapViewRef = null
         }
     }
 
@@ -641,6 +782,9 @@ fun FirmsHotspotOsmMapSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -670,12 +814,16 @@ fun FirmsHotspotOsmMapSection(
                                             text = layerType.label,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             color = if (isSelected) Color.White else primaryText
                                         )
                                     }
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(6.dp))
 
                         Surface(
                             color = if (showDistrictMarkers) Color(0xFF0284C7) else Color.Transparent,
@@ -758,9 +906,16 @@ fun FirmsHotspotOsmMapSection(
                         .fillMaxSize()
                         .testTag("osm_firms_map_view"),
                     factory = { ctx ->
+                        val initialTileSource = if (useDarkCartoTiles) {
+                            cartoDarkTileSource
+                        } else {
+                            cartoLightTileSource
+                        }
                         MapView(ctx).apply {
-                            setTileSource(TileSourceFactory.MAPNIK)
+                            setTileSource(initialTileSource)
                             setMultiTouchControls(true)
+                            isTilesScaledToDpi = true
+                            setUseDataConnection(true)
                             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
                             controller.setZoom(9.8)
                             controller.setCenter(mukomukoCenter)
@@ -769,20 +924,19 @@ fun FirmsHotspotOsmMapSection(
                     },
                     update = { mapView ->
                         val targetTileSource = when (selectedBaseLayer) {
+                            OsmBaseLayerType.AUTO_CARTO -> if (useDarkCartoTiles) cartoDarkTileSource else cartoLightTileSource
                             OsmBaseLayerType.MAPNIK -> TileSourceFactory.MAPNIK
                             OsmBaseLayerType.OPEN_TOPO -> TileSourceFactory.OpenTopo
                         }
-                        if (mapView.tileProvider.tileSource != targetTileSource) {
+                        if (mapView.tileProvider.tileSource.name() != targetTileSource.name()) {
                             mapView.setTileSource(targetTileSource)
                         }
 
                         mapView.overlays.clear()
 
-                        // Layer 1: NASA FIRMS / GIBS Satellite Thermal Anomaly WMS TilesOverlay
+                        // Layer 1: NASA FIRMS / GIBS Satellite Thermal Anomaly WMS TilesOverlay (reusing cached provider)
                         if (showFirmsWmsOverlay) {
-                            val firmsTileSource = createFirmsWmsTileSource(selectedSensor)
-                            val tileProvider = MapTileProviderBasic(mapView.context.applicationContext, firmsTileSource)
-                            val tilesOverlay = TilesOverlay(tileProvider, mapView.context).apply {
+                            val tilesOverlay = TilesOverlay(firmsWmsTileProvider, mapView.context).apply {
                                 loadingBackgroundColor = android.graphics.Color.TRANSPARENT
                                 loadingLineColor = android.graphics.Color.TRANSPARENT
                             }
@@ -808,24 +962,30 @@ fun FirmsHotspotOsmMapSection(
                         }
                         mapView.overlays.add(mukomukoPolygon)
 
-                        // Layer 3: 15 Kecamatan Reference Markers
+                        // Layer 3: 15 Kecamatan Reference Markers (reusing cached BitmapDrawable)
                         if (showDistrictMarkers) {
-                            val districtIcon = createCircleMarkerDrawable(
-                                context = mapView.context,
-                                fillColor = android.graphics.Color.rgb(2, 132, 199),
-                                strokeColor = android.graphics.Color.WHITE,
-                                sizeDp = 12
-                            )
                             NasaFirmsHotspotService.MUKOMUKO_15_DISTRICTS.forEach { dist ->
                                 val distMarker = Marker(mapView).apply {
                                     position = GeoPoint(dist.latitude, dist.longitude)
                                     title = "Kecamatan ${dist.name}"
                                     snippet = "Titik Pantau Wilayah BPBD Kab. Mukomuko"
-                                    icon = districtIcon
+                                    icon = cachedDistrictIcon
                                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                                 }
                                 mapView.overlays.add(distMarker)
                             }
+                        }
+
+                        // Layer 3B: On-Demand User GPS Marker (only rendered when user taps "Temukan Lokasi Saya")
+                        userLocationGeoPoint?.let { myPoint ->
+                            val myLocMarker = Marker(mapView).apply {
+                                position = myPoint
+                                title = "Lokasi Saya (GPS On-Demand)"
+                                snippet = String.format(Locale.US, "%.4f, %.4f", myPoint.latitude, myPoint.longitude)
+                                icon = cachedMyLocationIcon
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            }
+                            mapView.overlays.add(myLocMarker)
                         }
 
                         // Layer 4: Dynamically rendered Markers & Thermal Circles from stored coordinates/status
@@ -956,11 +1116,12 @@ fun FirmsHotspotOsmMapSection(
                     }
                 }
 
-                // Top-Right Quick Focus Controls
+                // Top-Right Quick Focus & On-Demand GPS ("Temukan Lokasi Saya") Controls
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
+                    horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
@@ -998,6 +1159,71 @@ fun FirmsHotspotOsmMapSection(
                             )
                         }
                     }
+
+                    // On-demand GPS toggle: OFF by default, activates only when user taps "Temukan Lokasi Saya"
+                    val isMyLocationActive = userLocationGeoPoint != null
+                    Surface(
+                        color = if (isMyLocationActive) Color(0xFF15803D) else Color(0xFF0F172A).copy(alpha = 0.88f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isMyLocationActive) Color(0xFF4ADE80) else Color(0xFF475569)
+                        ),
+                        modifier = Modifier
+                            .testTag("btn_osm_find_my_location")
+                            .clickable { onToggleFindMyLocation() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isLocatingUserGps) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = Color(0xFF4ADE80)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (isMyLocationActive) Icons.Default.GpsFixed else Icons.Default.GpsNotFixed,
+                                    contentDescription = "Temukan Lokasi Saya",
+                                    tint = if (isMyLocationActive) Color.White else Color(0xFF4ADE80),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isMyLocationActive) "Lokasi Aktif" else "Temukan Lokasi Saya",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                // Bottom-Left Compact Tile Cache & Auto-Theme Status Pill
+                Surface(
+                    color = Color(0xFF0F172A).copy(alpha = 0.84f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(0.8.dp, Color(0xFF334155)),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .testTag("osm_cache_and_theme_badge")
+                ) {
+                    Text(
+                        text = buildString {
+                            append("Cache Lokal Aktif")
+                            if (selectedBaseLayer == OsmBaseLayerType.AUTO_CARTO) {
+                                append(if (useDarkCartoTiles) " • Carto Dark" else " • Carto Light")
+                            }
+                        },
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF94A3B8),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    )
                 }
 
                 // Bottom-Right Zoom & Reset Controls
@@ -1374,6 +1600,72 @@ fun FirmsHotspotOsmMapSection(
             }
         }
     }
+}
+
+/**
+ * Configures persistent local disk tile caching for osmdroid so tiles visited in Mukomuko
+ * are stored in local app cache and reused offline/across sessions without re-downloading.
+ */
+private fun configureOsmLocalTileCache(appContext: Context) {
+    val config = Configuration.getInstance()
+    val prefs = appContext.getSharedPreferences("osmdroid_sipagar_prefs", Context.MODE_PRIVATE)
+    config.load(appContext, prefs)
+    config.userAgentValue = "${appContext.packageName}/1.4.5 (BPBD-Mukomuko-SIPAGAR)"
+
+    val baseDir = File(appContext.cacheDir, "osmdroid_sipagar").apply { mkdirs() }
+    val tileCacheDir = File(baseDir, "tiles").apply { mkdirs() }
+    config.osmdroidBasePath = baseDir
+    config.osmdroidTileCache = tileCacheDir
+
+    // 128 MB persistent local tile cache, trim at 96 MB, 14-day local tile reuse to save data & battery
+    config.tileFileSystemCacheMaxBytes = 128L * 1024L * 1024L
+    config.tileFileSystemCacheTrimBytes = 96L * 1024L * 1024L
+    config.expirationOverrideDuration = 14L * 24L * 60L * 60L * 1000L
+    config.tileDownloadThreads = 2
+    config.tileFileSystemThreads = 2
+    config.cacheMapTileCount = 18
+}
+
+/**
+ * Native CartoDB Dark Matter tile provider (for Dark Mode / nighttime viewing).
+ * URL pattern: https://{a-d}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png
+ */
+private fun createCartoDarkMatterTileSource(): XYTileSource {
+    return XYTileSource(
+        "CartoDB_DarkMatter",
+        0,
+        19,
+        256,
+        ".png",
+        arrayOf(
+            "https://a.basemaps.cartocdn.com/dark_all/",
+            "https://b.basemaps.cartocdn.com/dark_all/",
+            "https://c.basemaps.cartocdn.com/dark_all/",
+            "https://d.basemaps.cartocdn.com/dark_all/"
+        ),
+        "© OpenStreetMap contributors © CARTO"
+    )
+}
+
+/**
+ * Native CartoDB Positron Light tile provider (for Light Mode / daytime viewing).
+ * URL pattern: https://{a-d}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png
+ */
+private fun createCartoPositronLightTileSource(): XYTileSource {
+    return XYTileSource(
+        "CartoDB_PositronLight",
+        0,
+        19,
+        256,
+        ".png",
+        arrayOf(
+            "https://a.basemaps.cartocdn.com/light_all/",
+            "https://b.basemaps.cartocdn.com/light_all/",
+            "https://c.basemaps.cartocdn.com/light_all/",
+            "https://d.basemaps.cartocdn.com/light_all/"
+        ),
+        "© OpenStreetMap contributors © CARTO"
+    )
 }
 
 private fun createFirmsWmsTileSource(sensor: FirmsSensorSource): OnlineTileSourceBase {

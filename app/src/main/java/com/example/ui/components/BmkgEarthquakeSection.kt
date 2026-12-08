@@ -466,9 +466,7 @@ private fun WrsMainEarthquakeView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -485,14 +483,6 @@ private fun WrsMainEarthquakeView(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-
-                    Text(
-                        text = "Pinch Zoom & Pan Aktif",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        softWrap = false
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

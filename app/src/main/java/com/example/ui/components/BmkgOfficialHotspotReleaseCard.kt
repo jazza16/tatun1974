@@ -20,12 +20,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,6 +64,7 @@ import com.example.data.api.BmkgHotspotMonthlyRelease
 import com.example.data.api.BmkgOfficialHotspotReleaseSummary
 import com.example.data.repository.KarhutlaHotspotRepository
 import com.example.model.District
+import com.example.model.MukomukoDistricts
 import com.example.ui.theme.OrangePrimary
 
 // Official BMKG Signature Palette (Navy Atmosphere Blue, Ocean Blue, Emerald Climatology Green, Solar Gold)
@@ -79,15 +85,90 @@ private enum class BmkgReleaseDetailMode(val label: String) {
 }
 
 /**
+ * Payload autofill tindak lanjut titik panas dari Rilis Resmi Hotspot BMKG / Sipongi
+ * ke Form Laporan Warga atau Form Laporan Harian / Log BPBD.
+ */
+data class HotspotFollowUpDraft(
+    val requestId: Long = System.currentTimeMillis(),
+    val disasterTypeCitizen: String = "Kebakaran Hutan & Lahan (Karhutla)",
+    val disasterTypeDailyForm: String = "Kebakaran Hutan & Lahan",
+    val primaryDistrictName: String,
+    val dominantSubDistrictsText: String,
+    val releaseDateText: String,
+    val hotspotCount: Int,
+    val isHighConfidenceOnly: Boolean,
+    val bulletinCode: String,
+    val periodLabel: String,
+    val descriptionText: String
+)
+
+private fun resolvePrimaryMukomukoDistrictName(
+    dominantSubDistricts: String,
+    fallbackDistrict: District
+): String {
+    val tokens = dominantSubDistricts
+        .split(",", "/", "&", ";")
+        .map { it.trim().removePrefix("Kec.").removePrefix("Kecamatan").trim() }
+        .filter { it.isNotBlank() }
+
+    for (token in tokens) {
+        val exact = MukomukoDistricts.list.firstOrNull {
+            it.name.equals(token, ignoreCase = true)
+        }
+        if (exact != null) return exact.name
+    }
+    for (token in tokens) {
+        val partial = MukomukoDistricts.list.firstOrNull {
+            token.contains(it.name, ignoreCase = true) || it.name.contains(token, ignoreCase = true)
+        }
+        if (partial != null) return partial.name
+    }
+    return fallbackDistrict.name.ifBlank { "Kota Mukomuko" }
+}
+
+private fun buildHotspotFollowUpDraft(
+    dominantSubDistricts: String,
+    releaseDateFormatted: String,
+    periodLabel: String,
+    bulletinCode: String,
+    totalCount: Int,
+    highConfidenceCount: Int,
+    isHighConfidenceOnly: Boolean,
+    fallbackDistrict: District
+): HotspotFollowUpDraft {
+    val cleanDate = releaseDateFormatted.substringBefore(",").trim().ifBlank { periodLabel }
+    val cleanDominant = dominantSubDistricts.trim().ifBlank { fallbackDistrict.name }
+    val primaryDistrict = resolvePrimaryMukomukoDistrictName(cleanDominant, fallbackDistrict)
+    val effectiveCount = if (isHighConfidenceOnly) highConfidenceCount else totalCount
+    val description = if (isHighConfidenceOnly) {
+        "Berdasarkan Rilis Sipongi BMKG tanggal $cleanDate ($periodLabel, No. $bulletinCode), terdapat $effectiveCount titik panas kategori Tinggi (High Confidence >80%) yang dominan di Kec. $cleanDominant."
+    } else {
+        "Berdasarkan Rilis Sipongi BMKG tanggal $cleanDate ($periodLabel, No. $bulletinCode), terdapat $effectiveCount titik panas (High Conf >80%: $highConfidenceCount titik) yang dominan di Kec. $cleanDominant."
+    }
+    return HotspotFollowUpDraft(
+        requestId = System.currentTimeMillis(),
+        primaryDistrictName = primaryDistrict,
+        dominantSubDistrictsText = cleanDominant,
+        releaseDateText = cleanDate,
+        hotspotCount = effectiveCount,
+        isHighConfidenceOnly = isHighConfidenceOnly,
+        bulletinCode = bulletinCode,
+        periodLabel = periodLabel,
+        descriptionText = description
+    )
+}
+
+/**
  * Compact & Illustrated BMKG Official Hotspot Release Card (2025 – Saat Ini):
  * - Uses BMKG signature blue-green colors & custom atmospheric/climatology wave illustration
  *   on the "BMKG Stasiun Klimatologi Bengkulu & Satelit Cuaca Sipongi" strip with minimal footprint.
- * - Eliminates excess empty white space while displaying 2025–present hotspot counts and periodic sync status.
+ * - Supports High Confidence (>80%) filtering & quick "Tindak Lanjuti" autofill to Laporan Warga / Log BPBD.
  */
 @Composable
 fun BmkgOfficialHotspotReleaseCard(
     currentDistrict: District,
     isDark: Boolean = false,
+    onFollowUpHotspot: ((HotspotFollowUpDraft) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -95,6 +176,7 @@ fun BmkgOfficialHotspotReleaseCard(
 
     var releaseSummary by remember { mutableStateOf<BmkgOfficialHotspotReleaseSummary?>(null) }
     var selectedYearFilter by remember { mutableStateOf(BmkgReleaseYearFilter.ALL_SINCE_2025) }
+    var onlyHighConfidence by remember { mutableStateOf(false) }
     var selectedDetailMode by remember { mutableStateOf(BmkgReleaseDetailMode.MONTHLY_BULLETIN) }
     var selectedMonthIndex by remember { mutableIntStateOf(-1) }
     var showAllRows by remember { mutableStateOf(false) }
@@ -293,26 +375,40 @@ fun BmkgOfficialHotspotReleaseCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // 4. COMPACT YEAR FILTER PILLS & CHART HEADER IN ONE ROW
-                val filteredMonths = remember(summary.monthlyReleases, selectedYearFilter) {
+                // 4. COMPACT YEAR FILTER PILLS, HIGH-CONFIDENCE FILTER CHIP & CHART
+                val yearFilteredMonths = remember(summary.monthlyReleases, selectedYearFilter) {
                     when (selectedYearFilter) {
                         BmkgReleaseYearFilter.ALL_SINCE_2025 -> summary.monthlyReleases
                         BmkgReleaseYearFilter.YEAR_2025 -> summary.monthlyReleases.filter { it.year == 2025 }
                         BmkgReleaseYearFilter.YEAR_CURRENT -> summary.monthlyReleases.filter { it.year >= 2026 }
                     }
                 }
+                val displayedMonths = remember(yearFilteredMonths, onlyHighConfidence) {
+                    if (onlyHighConfidence) {
+                        yearFilteredMonths.filter { it.highConfidenceCount > 0 }
+                    } else {
+                        yearFilteredMonths
+                    }
+                }
 
                 Surface(
                     color = if (isDark) Color(0xFF132338) else Color(0xFFE6F4F1).copy(alpha = 0.65f),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF1E3A5F) else BmkgOceanBlue.copy(alpha = 0.25f)),
+                    border = BorderStroke(
+                        1.dp,
+                        if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.45f)
+                        else if (isDark) Color(0xFF1E3A5F)
+                        else BmkgOceanBlue.copy(alpha = 0.25f)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("bmkg_release_monthly_chart_box")
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         // Baris 1: Judul Grafik & Indikator Skala Puncak (Sejajar & Tidak Bertabrakan)
-                        val maxMonthlyCount = (filteredMonths.maxOfOrNull { it.totalHotspots } ?: 1).coerceAtLeast(1)
+                        val maxMonthlyCount = (displayedMonths.maxOfOrNull { month ->
+                            if (onlyHighConfidence) month.highConfidenceCount else month.totalHotspots
+                        } ?: 1).coerceAtLeast(1)
                         val midMonthlyCount = (maxMonthlyCount / 2).coerceAtLeast(1)
 
                         Row(
@@ -325,14 +421,18 @@ fun BmkgOfficialHotspotReleaseCard(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.BarChart,
+                                    imageVector = if (onlyHighConfidence) Icons.Default.LocalFireDepartment else Icons.Default.BarChart,
                                     contentDescription = null,
-                                    tint = BmkgOceanBlue,
+                                    tint = if (onlyHighConfidence) Color(0xFFDC2626) else BmkgOceanBlue,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = "Tren Bulanan (${filteredMonths.size} Bln)",
+                                    text = if (onlyHighConfidence) {
+                                        "Tren High Conf (>80%) (${displayedMonths.size} Bln)"
+                                    } else {
+                                        "Tren Bulanan (${displayedMonths.size} Bln)"
+                                    },
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -342,15 +442,18 @@ fun BmkgOfficialHotspotReleaseCard(
                             Spacer(modifier = Modifier.width(8.dp))
 
                             Surface(
-                                color = BmkgOceanBlue.copy(alpha = 0.14f),
+                                color = if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.14f) else BmkgOceanBlue.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(0.8.dp, BmkgOceanBlue.copy(alpha = 0.35f))
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.4f) else BmkgOceanBlue.copy(alpha = 0.35f)
+                                )
                             ) {
                                 Text(
-                                    text = "Maks: $maxMonthlyCount Titik",
+                                    text = if (onlyHighConfidence) "Maks: $maxMonthlyCount High" else "Maks: $maxMonthlyCount Titik",
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFF38BDF8) else BmkgNavyBlue,
+                                    color = if (onlyHighConfidence) Color(0xFFDC2626) else if (isDark) Color(0xFF38BDF8) else BmkgNavyBlue,
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
@@ -398,160 +501,271 @@ fun BmkgOfficialHotspotReleaseCard(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                        // Baris 3: Area Grafik Batang + Sumbu Y yang Sejajar dan Rapi
-                        Row(
+                        // Baris 2B: Chip Toggle Filter High Confidence (>80%) di atas Grafik
+                        FilterChip(
+                            selected = onlyHighConfidence,
+                            onClick = {
+                                onlyHighConfidence = !onlyHighConfidence
+                                selectedMonthIndex = -1
+                            },
+                            label = {
+                                Text(
+                                    text = "Hanya Tampilkan High Conf (>80%)",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (onlyHighConfidence) Icons.Default.Check else Icons.Default.LocalFireDepartment,
+                                    contentDescription = "Filter kategori tinggi di atas 80 persen",
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFDC2626),
+                                selectedLabelColor = Color.White,
+                                selectedLeadingIconColor = Color.White,
+                                containerColor = if (isDark) Color(0xFF0B1727) else Color.White.copy(alpha = 0.9f),
+                                labelColor = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+                                iconColor = Color(0xFFDC2626)
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = onlyHighConfidence,
+                                borderColor = Color(0xFFDC2626).copy(alpha = 0.5f),
+                                selectedBorderColor = Color(0xFFB91C1C)
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(100.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            // Sumbu Y (Kiri): Label Skala Sejajar (Maks, Tengah, 0) dengan lebar tetap agar tidak menumpuk
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(min = 26.dp)
-                                    .fillMaxHeight()
-                                    .padding(top = 4.dp, bottom = 16.dp, end = 6.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                                horizontalAlignment = Alignment.End
+                                .testTag("chip_filter_high_confidence")
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Baris 3: Area Grafik Batang + Sumbu Y yang Sejajar dan Rapi
+                        if (displayedMonths.isEmpty()) {
+                            Surface(
+                                color = if (isDark) Color(0xFF0B1727) else Color.White.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, Color(0xFFDC2626).copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "$maxMonthlyCount",
-                                    fontSize = 8.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text(
-                                    text = "$midMonthlyCount",
-                                    fontSize = 8.5.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    text = "Tidak ada titik panas kategori Tinggi (>80%) pada periode terpilih.",
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text(
-                                    text = "0",
-                                    fontSize = 8.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                    maxLines = 1,
-                                    softWrap = false
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 18.dp)
                                 )
                             }
-
-                            // Garis pembatas vertikal Sumbu Y
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .fillMaxHeight()
-                                    .padding(top = 4.dp, bottom = 16.dp)
-                                    .background(BmkgOceanBlue.copy(alpha = 0.28f))
-                            )
-
-                            Spacer(modifier = Modifier.width(6.dp))
-
-                            // Deretan Batang Bulanan (Scrollable dengan Padding Kanan Cukup)
+                        } else {
                             Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(end = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    .fillMaxWidth()
+                                    .height(100.dp),
                                 verticalAlignment = Alignment.Bottom
                             ) {
-                                filteredMonths.forEachIndexed { idx, monthItem ->
-                                    val isSelectedBar = selectedMonthIndex == idx
-                                    val ratio = (monthItem.totalHotspots.toFloat() / maxMonthlyCount.toFloat()).coerceIn(0.15f, 1f)
-                                    val barBrush = when {
-                                        isSelectedBar -> Brush.verticalGradient(listOf(OrangePrimary, Color(0xFFDC2626)))
-                                        monthItem.year >= 2026 -> Brush.verticalGradient(listOf(BmkgEmeraldGreen, BmkgOceanBlue))
-                                        else -> Brush.verticalGradient(listOf(BmkgOceanBlue, BmkgNavyBlue))
-                                    }
+                                // Sumbu Y (Kiri): Label Skala Sejajar (Maks, Tengah, 0) dengan lebar tetap agar tidak menumpuk
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(min = 26.dp)
+                                        .fillMaxHeight()
+                                        .padding(top = 4.dp, bottom = 16.dp, end = 6.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.End
+                                ) {
+                                    Text(
+                                        text = "$maxMonthlyCount",
+                                        fontSize = 8.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Text(
+                                        text = "$midMonthlyCount",
+                                        fontSize = 8.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Text(
+                                        text = "0",
+                                        fontSize = 8.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
 
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Bottom,
-                                        modifier = Modifier
-                                            .width(36.dp)
-                                            .fillMaxHeight()
-                                            .clickable {
-                                                selectedMonthIndex = if (selectedMonthIndex == idx) -1 else idx
-                                            }
-                                    ) {
-                                        Text(
-                                            text = "${monthItem.totalHotspots}",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSelectedBar) OrangePrimary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            softWrap = false
+                                // Garis pembatas vertikal Sumbu Y
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .padding(top = 4.dp, bottom = 16.dp)
+                                        .background(
+                                            if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.35f)
+                                            else BmkgOceanBlue.copy(alpha = 0.28f)
                                         )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Box(
+                                )
+
+                                Spacer(modifier = Modifier.width(6.dp))
+
+                                // Deretan Batang Bulanan (Scrollable dengan Padding Kanan Cukup)
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(end = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    displayedMonths.forEachIndexed { idx, monthItem ->
+                                        val isSelectedBar = selectedMonthIndex == idx
+                                        val barValue = if (onlyHighConfidence) monthItem.highConfidenceCount else monthItem.totalHotspots
+                                        val ratio = (barValue.toFloat() / maxMonthlyCount.toFloat()).coerceIn(0.15f, 1f)
+                                        val barBrush = when {
+                                            isSelectedBar -> Brush.verticalGradient(listOf(OrangePrimary, Color(0xFFDC2626)))
+                                            onlyHighConfidence -> Brush.verticalGradient(listOf(Color(0xFFEF4444), Color(0xFF991B1B)))
+                                            monthItem.year >= 2026 -> Brush.verticalGradient(listOf(BmkgEmeraldGreen, BmkgOceanBlue))
+                                            else -> Brush.verticalGradient(listOf(BmkgOceanBlue, BmkgNavyBlue))
+                                        }
+
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Bottom,
                                             modifier = Modifier
-                                                .width(20.dp)
-                                                .fillMaxHeight(ratio * 0.66f)
-                                                .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                                                .background(barBrush)
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = monthItem.periodCode.substringAfter("-").let { m ->
-                                                "$m/'${monthItem.year.toString().takeLast(2)}"
-                                            },
-                                            fontSize = 8.5.sp,
-                                            fontWeight = if (isSelectedBar) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                                .width(36.dp)
+                                                .fillMaxHeight()
+                                                .clickable {
+                                                    selectedMonthIndex = if (selectedMonthIndex == idx) -1 else idx
+                                                }
+                                        ) {
+                                            Text(
+                                                text = "$barValue",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = when {
+                                                    isSelectedBar -> OrangePrimary
+                                                    onlyHighConfidence -> Color(0xFFDC2626)
+                                                    else -> MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(20.dp)
+                                                    .fillMaxHeight(ratio * 0.66f)
+                                                    .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                                    .background(barBrush)
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = monthItem.periodCode.substringAfter("-").let { m ->
+                                                    "$m/'${monthItem.year.toString().takeLast(2)}"
+                                                },
+                                                fontSize = 8.5.sp,
+                                                fontWeight = if (isSelectedBar) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        // Highlighted Month Compact Strip
+                        // Highlighted Month Compact Strip + Tombol Aksi Cepat "Tindak Lanjuti"
                         val highlightedMonth: BmkgHotspotMonthlyRelease? =
-                            filteredMonths.getOrNull(selectedMonthIndex) ?: filteredMonths.lastOrNull()
+                            displayedMonths.getOrNull(selectedMonthIndex) ?: displayedMonths.lastOrNull()
 
                         if (highlightedMonth != null) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Surface(
-                                color = if (isDark) Color(0xFF0B1727) else Color.White.copy(alpha = 0.9f),
+                                color = if (isDark) Color(0xFF0B1727) else Color.White.copy(alpha = 0.92f),
                                 shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(0.8.dp, BmkgEmeraldGreen.copy(alpha = 0.4f)),
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.45f)
+                                    else BmkgEmeraldGreen.copy(alpha = 0.4f)
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text(
                                             text = "${highlightedMonth.monthName} (${highlightedMonth.releaseBulletinNumber})",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
                                         )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            ConfidenceMiniPill("H:${highlightedMonth.highConfidenceCount}", Color(0xFFDC2626))
+                                            if (!onlyHighConfidence) {
+                                                ConfidenceMiniPill("N:${highlightedMonth.nominalConfidenceCount}", Color(0xFFEA580C))
+                                                ConfidenceMiniPill("L:${highlightedMonth.lowConfidenceCount}", Color(0xFFD97706))
+                                            } else {
+                                                ConfidenceMiniPill("High >80%", Color(0xFF991B1B))
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text(
                                             text = "Dominan: Kec. ${highlightedMonth.dominantSubDistricts} • Verifikasi Darat: ${highlightedMonth.verifiedGroundCount}",
                                             fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                                            modifier = Modifier.weight(1f)
                                         )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        ConfidenceMiniPill("H:${highlightedMonth.highConfidenceCount}", Color(0xFFDC2626))
-                                        ConfidenceMiniPill("N:${highlightedMonth.nominalConfidenceCount}", Color(0xFFEA580C))
-                                        ConfidenceMiniPill("L:${highlightedMonth.lowConfidenceCount}", Color(0xFFD97706))
+                                        if (onFollowUpHotspot != null) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            HotspotFollowUpActionChip(
+                                                onClick = {
+                                                    onFollowUpHotspot(
+                                                        buildHotspotFollowUpDraft(
+                                                            dominantSubDistricts = highlightedMonth.dominantSubDistricts,
+                                                            releaseDateFormatted = summary.releaseFormattedWib,
+                                                            periodLabel = highlightedMonth.monthName,
+                                                            bulletinCode = highlightedMonth.releaseBulletinNumber,
+                                                            totalCount = highlightedMonth.totalHotspots,
+                                                            highConfidenceCount = highlightedMonth.highConfidenceCount,
+                                                            isHighConfidenceOnly = onlyHighConfidence,
+                                                            fallbackDistrict = currentDistrict
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("btn_tindak_lanjuti_hotspot_highlight")
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -627,24 +841,31 @@ fun BmkgOfficialHotspotReleaseCard(
                 val rowLimit = if (showAllRows) 12 else 4
                 if (selectedDetailMode == BmkgReleaseDetailMode.MONTHLY_BULLETIN) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        filteredMonths.reversed().take(rowLimit).forEach { item ->
+                        displayedMonths.reversed().take(rowLimit).forEach { item ->
                             Surface(
                                 color = if (isDark) Color(0xFF132338) else Color.White.copy(alpha = 0.85f),
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(
                                     0.8.dp,
-                                    if (item.isCurrentPeriodLive) BmkgEmeraldGreen
+                                    if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.5f)
+                                    else if (item.isCurrentPeriodLive) BmkgEmeraldGreen
                                     else if (isDark) Color(0xFF1E3A5F) else Color(0xFFCBD5E1)
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
                                             Text(
                                                 text = item.monthName,
                                                 fontSize = 10.5.sp,
@@ -657,32 +878,64 @@ fun BmkgOfficialHotspotReleaseCard(
                                                 fontSize = 9.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 color = BmkgOceanBlue,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        Text(
-                                            text = "Dominan: Kec. ${item.dominantSubDistricts}",
-                                            fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                                        )
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            ConfidenceMiniPill("H:${item.highConfidenceCount}", Color(0xFFDC2626))
+                                            if (!onlyHighConfidence) {
+                                                ConfidenceMiniPill("N:${item.nominalConfidenceCount}", Color(0xFFEA580C))
+                                            }
+                                            Surface(
+                                                color = if (onlyHighConfidence) Color(0xFFDC2626) else BmkgOceanBlue,
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (onlyHighConfidence) "${item.highConfidenceCount} High" else "${item.totalHotspots} Titik",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
 
                                     Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        ConfidenceMiniPill("H:${item.highConfidenceCount}", Color(0xFFDC2626))
-                                        ConfidenceMiniPill("N:${item.nominalConfidenceCount}", Color(0xFFEA580C))
-                                        Surface(
-                                            color = BmkgOceanBlue,
-                                            shape = RoundedCornerShape(6.dp)
-                                        ) {
-                                            Text(
-                                                text = "${item.totalHotspots} Titik",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        Text(
+                                            text = "Dominan: Kec. ${item.dominantSubDistricts}",
+                                            fontSize = 9.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (onFollowUpHotspot != null) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            HotspotFollowUpActionChip(
+                                                onClick = {
+                                                    onFollowUpHotspot(
+                                                        buildHotspotFollowUpDraft(
+                                                            dominantSubDistricts = item.dominantSubDistricts,
+                                                            releaseDateFormatted = summary.releaseFormattedWib,
+                                                            periodLabel = item.monthName,
+                                                            bulletinCode = item.releaseBulletinNumber,
+                                                            totalCount = item.totalHotspots,
+                                                            highConfidenceCount = item.highConfidenceCount,
+                                                            isHighConfidenceOnly = onlyHighConfidence,
+                                                            fallbackDistrict = currentDistrict
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("btn_tindak_lanjuti_hotspot_${item.periodCode}")
                                             )
                                         }
                                     }
@@ -691,8 +944,19 @@ fun BmkgOfficialHotspotReleaseCard(
                         }
                     }
                 } else {
+                    val displayedDistrictRecaps = remember(summary.districtRecaps, displayedMonths, onlyHighConfidence) {
+                        if (!onlyHighConfidence) {
+                            summary.districtRecaps
+                        } else {
+                            val highDominantJoined = displayedMonths.joinToString(",") { it.dominantSubDistricts }
+                            val matched = summary.districtRecaps.filter { recap ->
+                                highDominantJoined.contains(recap.subDistrictName, ignoreCase = true)
+                            }
+                            matched.ifEmpty { summary.districtRecaps.filter { it.totalCount > 0 } }
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        summary.districtRecaps.take(rowLimit).forEach { distRecap ->
+                        displayedDistrictRecaps.take(rowLimit).forEach { distRecap ->
                             val isCurrentDistrict = distRecap.subDistrictName.equals(currentDistrict.name, ignoreCase = true)
                             Surface(
                                 color = if (isCurrentDistrict) BmkgEmeraldGreen.copy(alpha = 0.14f)
@@ -700,47 +964,84 @@ fun BmkgOfficialHotspotReleaseCard(
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(
                                     0.8.dp,
-                                    if (isCurrentDistrict) BmkgEmeraldGreen
+                                    if (onlyHighConfidence) Color(0xFFDC2626).copy(alpha = 0.45f)
+                                    else if (isCurrentDistrict) BmkgEmeraldGreen
                                     else if (isDark) Color(0xFF1E3A5F) else Color(0xFFCBD5E1)
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text(
                                             text = "Kec. ${distRecap.subDistrictName}" +
                                                 if (isCurrentDistrict) " (Aktif)" else "",
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
                                         )
-                                        Text(
-                                            text = distRecap.highRiskZone,
-                                            fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                                        )
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            if (onlyHighConfidence) {
+                                                ConfidenceMiniPill("Prioritas >80%", Color(0xFFDC2626))
+                                            } else {
+                                                ConfidenceMiniPill("'25:${distRecap.count2025}", BmkgNavyBlue)
+                                                ConfidenceMiniPill("'26:${distRecap.count2026ToDate}", BmkgEmeraldGreen)
+                                            }
+                                            Surface(
+                                                color = if (onlyHighConfidence) Color(0xFFDC2626) else BmkgOceanBlue,
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Σ ${distRecap.totalCount}",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
 
                                     Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        ConfidenceMiniPill("'25:${distRecap.count2025}", BmkgNavyBlue)
-                                        ConfidenceMiniPill("'26:${distRecap.count2026ToDate}", BmkgEmeraldGreen)
-                                        Surface(
-                                            color = BmkgOceanBlue,
-                                            shape = RoundedCornerShape(6.dp)
-                                        ) {
-                                            Text(
-                                                text = "Σ ${distRecap.totalCount}",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        Text(
+                                            text = distRecap.highRiskZone,
+                                            fontSize = 9.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (onFollowUpHotspot != null) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            HotspotFollowUpActionChip(
+                                                onClick = {
+                                                    onFollowUpHotspot(
+                                                        buildHotspotFollowUpDraft(
+                                                            dominantSubDistricts = distRecap.subDistrictName,
+                                                            releaseDateFormatted = summary.releaseFormattedWib,
+                                                            periodLabel = "Rekap Sebaran Kecamatan",
+                                                            bulletinCode = summary.bulletinReferenceCode,
+                                                            totalCount = distRecap.totalCount,
+                                                            highConfidenceCount = summary.highConfidenceTotal.coerceAtMost(distRecap.totalCount),
+                                                            isHighConfidenceOnly = onlyHighConfidence,
+                                                            fallbackDistrict = currentDistrict
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("btn_tindak_lanjuti_dist_${distRecap.subDistrictName}")
                                             )
                                         }
                                     }
@@ -819,3 +1120,40 @@ private fun ConfidenceMiniPill(
         )
     }
 }
+
+@Composable
+private fun HotspotFollowUpActionChip(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        color = OrangePrimary,
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(0.8.dp, Color(0xFFC2410C)),
+        shadowElevation = 1.dp,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Send,
+                contentDescription = "Tindak Lanjuti Titik Panas",
+                tint = Color.White,
+                modifier = Modifier.size(11.dp)
+            )
+            Text(
+                text = "Tindak Lanjuti",
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
