@@ -100,6 +100,5 @@
 -keep class com.google.android.gms.auth.** { *; }
 -keep class com.google.android.gms.common.api.** { *; }
 -dontwarn com.google.android.gms.auth.**
-
-
-
+-keep class com.example.util.OfficialDailyTelemetryFormatter { *; }
+-keep class com.example.util.OfficialDailyTelemetryFormatter$** { *; }
