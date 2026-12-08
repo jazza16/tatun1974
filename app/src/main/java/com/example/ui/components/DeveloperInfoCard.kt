@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -322,25 +323,22 @@ fun DeveloperInfoCard(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    var noteFontSizeSp by remember(organization) { mutableStateOf(10.5f) }
                     Text(
                         text = organization,
-                        fontSize = noteFontSizeSp.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = (-0.15).sp,
-                        color = if (isDark) Color(0xFFE2D6CF) else Color(0xFF573E32),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        onTextLayout = { layoutResult ->
-                            if (layoutResult.didOverflowWidth && noteFontSizeSp > 7.5f) {
-                                noteFontSizeSp = (noteFontSizeSp - 0.5f).coerceAtLeast(7.5f)
-                            }
-                        },
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("developer_organization_single_line_note")
                     )
+
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 

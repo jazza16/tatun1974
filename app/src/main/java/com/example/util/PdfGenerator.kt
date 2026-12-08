@@ -2316,9 +2316,125 @@ object PdfGenerator {
 
         y = proofBoxBottom
 
+        // ==================== BAGIAN VI: SUMBER DATA RESMI & KALIBRASI TELEMETRI ====================
+        // Dicetak apabila laporan memuat data resmi (CAP BMKG, Anomali 30 Hari, TMA Sungai,
+        // Gempa Lokal Kab. Mukomuko, atau Status Kalibrasi Lapangan).
+        val hasOfficialTelemetryData =
+            laporan.referensiCapBmkg.isNotBlank() ||
+                laporan.ringkasanAnomali30Hari.isNotBlank() ||
+                laporan.ringkasanTmaSungai.isNotBlank() ||
+                laporan.referensiGempaBmkg.isNotBlank() ||
+                laporan.statusKalibrasiData.isNotBlank()
+
+        if (hasOfficialTelemetryData && (y + 92f) <= (PAGE_HEIGHT - 44f)) {
+            y += 14f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "VI. Sumber Data Resmi & Kalibrasi Telemetri (CAP BMKG • Anomali • TMA • Gempa Lokal Mukomuko)",
+                x = margin,
+                y = y,
+                maxWidth = contentWidth,
+                basePaint = sectionTitlePaint,
+                initialFontSize = 9.2f,
+                minFontSize = 7.4f
+            )
+            y += 7f
+
+            val labelColW = contentWidth * 0.27f
+            val valueColW = contentWidth - labelColW
+            val telemetryHeaderBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(219, 234, 254)
+                style = Paint.Style.FILL
+            }
+            val telemetryLabelBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(248, 250, 252)
+                style = Paint.Style.FILL
+            }
+            val telemetryHeaderText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 58, 138)
+                textSize = 7.3f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val telemetryLabelText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                textSize = 7.2f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val telemetryValuePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+                TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(15, 23, 42)
+                    textSize = 7.2f
+                },
+                letterSpacingEm = 0.01f
+            )
+
+            val syncLabel = laporan.waktuSinkronDataResmi.trim().ifBlank { "-" }
+            val telemetryRows = listOf(
+                "CAP XML BMKG" to laporan.referensiCapBmkg.trim().ifBlank {
+                    OfficialDailyTelemetryFormatter.NIHIL_CAP_BMKG
+                },
+                "Anomali 30 Hari" to laporan.ringkasanAnomali30Hari.trim().ifBlank {
+                    OfficialDailyTelemetryFormatter.NIHIL_ANOMALI_30_HARI
+                },
+                "TMA Sungai Nyata" to laporan.ringkasanTmaSungai.trim().ifBlank {
+                    OfficialDailyTelemetryFormatter.NIHIL_TMA_SUNGAI
+                },
+                "Gempa Lokal Mukomuko" to laporan.referensiGempaBmkg.trim().ifBlank {
+                    OfficialDailyTelemetryFormatter.NIHIL_GEMPA_MUKOMUKO
+                },
+                "Kalibrasi & Sync" to "${laporan.statusKalibrasiData.trim().ifBlank { "-" }} (Sinkron: $syncLabel)"
+            )
+
+            val headerH = 14f
+            canvas.drawRect(margin, y, margin + contentWidth, y + headerH, telemetryHeaderBg)
+            canvas.drawRect(margin, y, margin + contentWidth, y + headerH, borderPaint)
+            canvas.drawLine(margin + labelColW, y, margin + labelColW, y + headerH, borderPaint)
+            PdfTextAutoShrinkHelper.drawPdfText(canvas, "SUMBER TELEMETRI", margin + 6f, y + 9.8f, telemetryHeaderText)
+            PdfTextAutoShrinkHelper.drawPdfText(canvas, "DATA RESMI TERVALIDASI & CATATAN KALIBRASI", margin + labelColW + 6f, y + 9.8f, telemetryHeaderText)
+            y += headerH
+
+            val maxSectionBottomY = PAGE_HEIGHT - 44f
+            val valueAvailW = (valueColW - 12f).toInt().coerceAtLeast(80)
+            for ((rowLabel, rowValue) in telemetryRows) {
+                val normalizedVal = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rowValue)
+                val valLayout = StaticLayout.Builder
+                    .obtain(normalizedVal, 0, normalizedVal.length, telemetryValuePaint, valueAvailW)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(1.0f, 1.08f)
+                    .setIncludePad(false)
+                    .setMaxLines(2)
+                    .setEllipsize(TextUtils.TruncateAt.END)
+                    .build()
+                val rowH = (valLayout.height + 7f).coerceIn(15f, 25f)
+                if (y + rowH > maxSectionBottomY) break
+
+                canvas.drawRect(margin, y, margin + labelColW, y + rowH, telemetryLabelBg)
+                canvas.drawRect(margin, y, margin + labelColW, y + rowH, borderPaint)
+                canvas.drawRect(margin + labelColW, y, margin + contentWidth, y + rowH, borderPaint)
+
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = rowLabel,
+                    x = margin + 6f,
+                    y = y + 10.5f,
+                    maxWidth = labelColW - 10f,
+                    basePaint = telemetryLabelText,
+                    initialFontSize = 7.2f,
+                    minFontSize = 6.0f
+                )
+
+                canvas.save()
+                canvas.translate(margin + labelColW + 6f, y + 3.5f)
+                valLayout.draw(canvas)
+                canvas.restore()
+
+                y += rowH
+            }
+        }
+
         // Blok Tanda Tangan Pejabat (Tata Naskah Dinas — Piramida Terbalik 3 Kolom, Data-Driven + Auto-Shrink)
         // Ruang vertikal dijamin >= RESERVE_HEIGHT_PIRAMIDA_3_COL di atas garis footer (PAGE_HEIGHT - 36f).
-        val sigStartY = y + 20f
+        val sigStartY = y + 16f
         val estimatedSigBottomY = sigStartY + TteSignaturePlacementStandard.RESERVE_HEIGHT_PIRAMIDA_3_COL
         val canFitSignatureOnPage2 = estimatedSigBottomY <= PAGE_HEIGHT - 36f
         if (canFitSignatureOnPage2) {

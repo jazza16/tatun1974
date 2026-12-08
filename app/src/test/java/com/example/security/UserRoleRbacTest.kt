@@ -120,4 +120,56 @@ class UserRoleRbacTest {
         val rolesWithPersonnelAccess = allRoles.filter { UserRole.canManagePersonnel(it) }
         assertEquals(listOf("Manajer"), rolesWithPersonnelAccess)
     }
+
+    @Test
+    fun shareReportAsJpg_accessibleForTier1Tier2AndOnlyOperatorPusdalopsInTier3() {
+        val allowedRoles = listOf(
+            "Operator Pusdalops",
+            "Operator Pusdalops-PB",
+            "operator_pusdalops",
+            "Manajer",
+            "Manajer Pusdalops-PB",
+            "Pengawas",
+            "Pengawas BPBD",
+            "Supervisor",
+            "Supervisor BPBD",
+            "Koord. Administrasi",
+            "Sekretaris",
+            "Kabid KL",
+            "Kabid RR"
+        )
+        allowedRoles.forEach { role ->
+            assertTrue(
+                "Jabatan '$role' HARUS memiliki akses fitur Bagikan ke WA (JPG)",
+                UserRole.canShareReportAsJpg(role)
+            )
+        }
+
+        val deniedRoles: List<String?> = listOf(
+            "Petugas Jaga Siaga / Piket",
+            "Piket",
+            "Petugas Lapangan TRC / Logistik",
+            "Staf Logistik/TRC",
+            "Logistik",
+            "TRC",
+            "Petugas Posko",
+            "petugas_posko",
+            "Petugas DaLA",
+            "petugas_dala",
+            "Operator",
+            "Warga",
+            "Masyarakat",
+            "Tamu",
+            "Relawan",
+            null,
+            "",
+            "   "
+        )
+        deniedRoles.forEach { role ->
+            assertFalse(
+                "Jabatan '$role' TIDAK boleh mengakses fitur Bagikan ke WA (JPG)",
+                UserRole.canShareReportAsJpg(role)
+            )
+        }
+    }
 }

@@ -26,7 +26,7 @@ import androidx.room.RoomDatabase
         EmergencyGoBagItemEntity::class,
         OfflineEvacuationSopEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -109,13 +109,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `laporan_harian` ADD COLUMN `referensiCapBmkg` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `laporan_harian` ADD COLUMN `ringkasanAnomali30Hari` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `laporan_harian` ADD COLUMN `ringkasanTmaSungai` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `laporan_harian` ADD COLUMN `referensiGempaBmkg` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `laporan_harian` ADD COLUMN `statusKalibrasiData` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `laporan_harian` ADD COLUMN `waktuSinkronDataResmi` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                .addMigrations(
+                    MIGRATION_9_10,
+                    MIGRATION_10_11,
+                    MIGRATION_11_12,
+                    MIGRATION_12_13,
+                    MIGRATION_13_14,
+                    MIGRATION_14_15
+                )
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .allowMainThreadQueries()

@@ -314,6 +314,10 @@ fun CitizenReportScreen(
     openPoskoLogisticsRequestId: Int = 0,
     onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
     hasSpecialAssignment: Boolean = false,
+    capSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
+    hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
+    tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
+    latestEarthquake: com.example.model.BmkgEarthquake? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -358,6 +362,7 @@ fun CitizenReportScreen(
     // Officer Login & Status Gating Modal State
     var showOfficerLoginDialog by remember { mutableStateOf(initialShowOfficerLogin || officerLoginRequestId > 0) }
     var showVolunteerCoordinationDialog by remember { mutableStateOf(false) }
+    var showDailyReportFormDialog by remember { mutableStateOf(false) }
     var pendingStatusReportId by remember { mutableStateOf<String?>(null) }
     var pendingStatusTarget by remember { mutableStateOf<String?>(null) }
 
@@ -380,6 +385,7 @@ fun CitizenReportScreen(
         securityAccessResult = null
         isVerifyingSecurity = false
         showOfficerLoginDialog = false
+        showDailyReportFormDialog = false
         pendingStatusReportId = null
         pendingStatusTarget = null
         selectedTab = TAB_FORMULIR
@@ -948,8 +954,10 @@ fun CitizenReportScreen(
                     var showAppBarKeynoteDocDialog by remember { mutableStateOf(false) }
                     var showAppBarSopDocDialog by remember { mutableStateOf(false) }
                     var showAppBarRegionalNoteDialog by remember { mutableStateOf(false) }
+                    var showAppBarShareJpgDialog by remember { mutableStateOf(false) }
                     val isSandboxActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
                     val canExportFromAppBar = isSandboxActive || com.example.security.UserRole.canExportReports(officerRole)
+                    val canShareJpgFromAppBar = com.example.security.UserRole.canShareReportAsJpg(officerRole)
                     val canAccessTechnicalDoc = com.example.security.UserRole.canAccessTechnicalArchitectureDoc(officerRole)
                     val isAdminSessionForSop = isOfficerLoggedIn && officerAuthManager.isAdministratorSessionActive()
 
@@ -980,6 +988,15 @@ fun CitizenReportScreen(
                             officerName = officerName.ifBlank { authManager.getDisplayName() },
                             officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
                             onDismiss = { showAppBarRegionalNoteDialog = false }
+                        )
+                    }
+
+                    if (showAppBarShareJpgDialog && canShareJpgFromAppBar) {
+                        ShareReportAsJpgDialog(
+                            reports = reports,
+                            officerName = officerName.ifBlank { authManager.getDisplayName() },
+                            officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
+                            onDismiss = { showAppBarShareJpgDialog = false }
                         )
                     }
 
@@ -1153,6 +1170,31 @@ fun CitizenReportScreen(
                                             officerBadgeId.ifBlank { authManager.getBadgeOrUid() }
                                         )
                                     }
+                                )
+                            }
+                            if (canShareJpgFromAppBar) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isSandboxActive) "Bagikan ke WA (JPG • Latihan)" else "Bagikan ke WA (JPG)",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = "Bagikan Laporan sebagai Gambar (JPG) ke WhatsApp",
+                                            tint = Color(0xFF22C55E),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showAppBarOverflow = false
+                                        showAppBarShareJpgDialog = true
+                                    },
+                                    modifier = Modifier.testTag("menu_item_appbar_share_wa_jpg")
                                 )
                             }
                             DropdownMenuItem(
@@ -1488,8 +1530,7 @@ fun CitizenReportScreen(
                                 Card(
                                     onClick = {
                                         if (officerAuthManager.isOfficerLoggedIn()) {
-                                            val intent = Intent(context, com.example.FormLaporanActivity::class.java)
-                                            context.startActivity(intent)
+                                            showDailyReportFormDialog = true
                                         } else {
                                             isOfficerLoggedIn = false
                                             showOfficerLoginDialog = true
@@ -1556,8 +1597,7 @@ fun CitizenReportScreen(
                                         Button(
                                             onClick = {
                                                 if (officerAuthManager.isOfficerLoggedIn()) {
-                                                    val intent = Intent(context, com.example.FormLaporanActivity::class.java)
-                                                    context.startActivity(intent)
+                                                    showDailyReportFormDialog = true
                                                 } else {
                                                     isOfficerLoggedIn = false
                                                     showOfficerLoginDialog = true
@@ -1613,6 +1653,44 @@ fun CitizenReportScreen(
                                             )
                                         }
                                     }
+                                }
+                            }
+
+                            // Kartu Form Kop Resmi BPBD: Rilis & Laporan Berjenjang Pimpinan
+                            // Ditempatkan satu halaman bersama Form Laporan Harian Pusdalops dan menerapkan
+                            // aturan akses RBAC identik dengan tombol Bagikan ke WA (JPG):
+                            // Tier 1 (Manajer), Tier 2 (Pengawas/Pimpinan/Koord. Admin), dan Tier 3 KHUSUS Operator Pusdalops.
+                            val activeRawOfficerRole = officerAuthManager.getRawStoredRoleFromPrefs().ifBlank { officerRole }
+                            if (UserRole.canAccessOfficialReleaseAndLeadershipReport(activeRawOfficerRole)) {
+                                item(key = "official_bpbd_release_card_in_daily_report_tab") {
+                                    val resolvedCapSync = remember(capSyncResult) {
+                                        capSyncResult ?: runCatching {
+                                            com.example.data.api.BmkgNowcastingCapService.getCachedResult(context)
+                                        }.getOrNull()
+                                    }
+                                    val resolvedHydroSnapshot = remember(hydroAnomalySnapshot, currentDistrict) {
+                                        hydroAnomalySnapshot ?: runCatching {
+                                            com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(context, currentDistrict)
+                                        }.getOrNull()
+                                    }
+                                    val resolvedTmaObservations = remember(tmaObservations) {
+                                        if (tmaObservations.isNotEmpty()) {
+                                            tmaObservations
+                                        } else {
+                                            runCatching {
+                                                com.example.data.repository.TmaMonitoringRepository.getObservations(context)
+                                            }.getOrDefault(emptyList())
+                                        }
+                                    }
+                                    OfficialBpbdReleaseAccessCard(
+                                        currentDistrict = currentDistrict,
+                                        capSyncResult = resolvedCapSync,
+                                        hydroAnomalySnapshot = resolvedHydroSnapshot,
+                                        tmaObservations = resolvedTmaObservations,
+                                        latestEarthquake = latestEarthquake,
+                                        onRequestOfficerLogin = { showOfficerLoginDialog = true },
+                                        onOpenEOfficeWorkspace = { selectedTab = TAB_RUANG_KERJA }
+                                    )
                                 }
                             }
                         } else {
@@ -3113,7 +3191,11 @@ fun CitizenReportScreen(
                                 initialIcInstructionId = initialIcInstructionId,
                                 onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
                                 openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
-                                onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed
+                                onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
+                                capSyncResult = capSyncResult,
+                                hydroAnomalySnapshot = hydroAnomalySnapshot,
+                                tmaObservations = tmaObservations,
+                                latestEarthquake = latestEarthquake
                             )
                         }
                     } else {
@@ -4250,6 +4332,34 @@ fun CitizenReportScreen(
                     showVolunteerCoordinationDialog = false
                     selectedTab = TAB_RUANG_KERJA
                     showOfficerLoginDialog = true
+                }
+            )
+        }
+    }
+
+    // Full-Screen Dialog Form Laporan Harian Pusdalops (Multi-Tab + Sumber Data Resmi + Mode Rilis & Laporan Pimpinan)
+    if (isOfficerLoggedIn && showDailyReportFormDialog) {
+        Dialog(
+            onDismissRequest = { showDailyReportFormDialog = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            FormLaporanHarianScreen(
+                database = database,
+                onClose = { showDailyReportFormDialog = false },
+                onSavedSuccess = {
+                    showDailyReportFormDialog = false
+                },
+                currentDistrict = currentDistrict,
+                capSyncResult = capSyncResult,
+                hydroAnomalySnapshot = hydroAnomalySnapshot,
+                tmaObservations = tmaObservations,
+                latestEarthquake = latestEarthquake,
+                onOpenEOfficeWorkspace = {
+                    showDailyReportFormDialog = false
+                    selectedTab = TAB_RUANG_KERJA
                 }
             )
         }

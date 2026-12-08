@@ -105,11 +105,13 @@ import com.example.model.WeatherCodeHelper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.activity.result.PickVisualMediaRequest
 import com.example.R
 import com.example.ui.form.CitizenReportPhotoThumbnail
+import com.example.util.OfficialDailyTelemetryFormatter
 import com.example.util.PdfGenerator
 import com.example.util.SessionManager
 import com.example.ui.form.CitizenIncomingReportsModalBottomSheet
@@ -141,10 +143,17 @@ fun FormLaporanHarianScreen(
     database: AppDatabase,
     onClose: () -> Unit,
     onSavedSuccess: (Int) -> Unit = {},
+    currentDistrict: com.example.model.District = MukomukoDistricts.list.first(),
+    capSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
+    hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
+    tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
+    latestEarthquake: com.example.model.BmkgEarthquake? = null,
+    onOpenEOfficeWorkspace: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val guardContext = LocalContext.current
-    val isOfficerSessionActive = com.example.data.local.OfficerAuthManager(guardContext).isOfficerLoggedIn()
+    val guardOfficerAuth = remember { com.example.data.local.OfficerAuthManager(guardContext) }
+    val isOfficerSessionActive = guardOfficerAuth.isOfficerLoggedIn()
     if (!isOfficerSessionActive) {
         InternalModuleLockedScreen(
             moduleTitle = "Form Laporan Harian",
@@ -154,8 +163,16 @@ fun FormLaporanHarianScreen(
         )
         return
     }
+    val activeOfficerRole = remember(isOfficerSessionActive) {
+        guardOfficerAuth.getRawStoredRoleFromPrefs().ifBlank { guardOfficerAuth.getOfficerRole() }
+    }
+    val canAccessOfficialReleaseTab = remember(isOfficerSessionActive, activeOfficerRole) {
+        isOfficerSessionActive &&
+            com.example.security.UserRole.canAccessOfficialReleaseAndLeadershipReport(activeOfficerRole)
+    }
     val scope = rememberCoroutineScope()
     var showMonthlyArchiveDialog by remember { mutableStateOf(false) }
+    var activeWorkspaceMode by remember { mutableIntStateOf(0) } // 0 = Laporan Harian (4 Tahap), 1 = Rilis & Laporan Pimpinan
     var currentStep by remember { mutableIntStateOf(0) }
     val stepTitles = listOf(
         "1. Kejadian",
@@ -163,6 +180,10 @@ fun FormLaporanHarianScreen(
         "3. Upaya & Kondisi",
         "4. Administrasi & Log"
     )
+
+    androidx.activity.compose.BackHandler(enabled = activeWorkspaceMode == 1) {
+        activeWorkspaceMode = 0
+    }
 
     val todayFormatted = remember {
         SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")).format(Date())
@@ -238,6 +259,54 @@ fun FormLaporanHarianScreen(
     var operatorName by remember { mutableStateOf(initialVerifiedUser.name) }
     var operatorNip by remember { mutableStateOf(initialVerifiedUser.nip) }
     var stationId by remember { mutableStateOf(initialVerifiedUser.stationId) }
+
+    // --- State Sumber Data Resmi & Kalibrasi Telemetri (CAP BMKG • Anomali 30 Hari • TMA • Gempa Lokal Mukomuko) ---
+    fun buildOfficialTelemetryBundleFor(targetDistrictName: String): OfficialDailyTelemetryFormatter.DailyTelemetryBundle {
+        val resolvedDistrict = MukomukoDistricts.list.firstOrNull {
+            it.name.equals(targetDistrictName.trim(), ignoreCase = true)
+        } ?: currentDistrict
+        val resolvedCap = capSyncResult ?: runCatching {
+            com.example.data.api.BmkgNowcastingCapService.getCachedResult(context)
+        }.getOrNull()
+        val resolvedHydro = hydroAnomalySnapshot ?: runCatching {
+            com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(context, resolvedDistrict)
+        }.getOrNull()
+        val resolvedTma = if (tmaObservations.isNotEmpty()) {
+            tmaObservations
+        } else {
+            runCatching {
+                com.example.data.repository.TmaMonitoringRepository.getObservations(context)
+            }.getOrDefault(emptyList())
+        }
+        return OfficialDailyTelemetryFormatter.buildTelemetryBundle(
+            district = resolvedDistrict,
+            capSyncResult = resolvedCap,
+            hydroAnomalySnapshot = resolvedHydro,
+            tmaObservations = resolvedTma,
+            latestEarthquake = latestEarthquake
+        )
+    }
+
+    val initialTelemetryBundle = remember { buildOfficialTelemetryBundleFor(selectedKecamatan) }
+    var referensiCapBmkg by remember { mutableStateOf(initialTelemetryBundle.referensiCapBmkg) }
+    var ringkasanAnomali30Hari by remember { mutableStateOf(initialTelemetryBundle.ringkasanAnomali30Hari) }
+    var ringkasanTmaSungai by remember { mutableStateOf(initialTelemetryBundle.ringkasanTmaSungai) }
+    var referensiGempaBmkg by remember { mutableStateOf(initialTelemetryBundle.referensiGempaBmkg) }
+    var statusKalibrasiData by remember { mutableStateOf(initialTelemetryBundle.statusKalibrasiDefault) }
+    var waktuSinkronDataResmi by remember { mutableStateOf(initialTelemetryBundle.waktuSinkronDataResmi) }
+    var hasUserEditedTelemetry by remember { mutableStateOf(false) }
+
+    LaunchedEffect(capSyncResult, hydroAnomalySnapshot, tmaObservations, latestEarthquake, selectedKecamatan) {
+        if (!hasUserEditedTelemetry) {
+            val freshBundle = buildOfficialTelemetryBundleFor(selectedKecamatan)
+            referensiCapBmkg = freshBundle.referensiCapBmkg
+            ringkasanAnomali30Hari = freshBundle.ringkasanAnomali30Hari
+            ringkasanTmaSungai = freshBundle.ringkasanTmaSungai
+            referensiGempaBmkg = freshBundle.referensiGempaBmkg
+            statusKalibrasiData = freshBundle.statusKalibrasiDefault
+            waktuSinkronDataResmi = freshBundle.waktuSinkronDataResmi
+        }
+    }
 
     LaunchedEffect(Unit) {
         session.namaPetugasFlow.collect {
@@ -371,7 +440,13 @@ fun FormLaporanHarianScreen(
             operatorName = verifiedUser.name,
             stationId = verifiedUser.stationId,
             fotoBuktiTrcUri = fotoBuktiTrcUri,
-            catatanTindakLanjutTrc = catatanTindakLanjutTrc
+            catatanTindakLanjutTrc = catatanTindakLanjutTrc,
+            referensiCapBmkg = referensiCapBmkg,
+            ringkasanAnomali30Hari = ringkasanAnomali30Hari,
+            ringkasanTmaSungai = ringkasanTmaSungai,
+            referensiGempaBmkg = referensiGempaBmkg,
+            statusKalibrasiData = statusKalibrasiData,
+            waktuSinkronDataResmi = waktuSinkronDataResmi
         ).also {
             it.fotoDokumentasiUri = attachedCitizenReport?.photoUrl.orEmpty()
         }
@@ -474,12 +549,13 @@ fun FormLaporanHarianScreen(
             )
         },
         bottomBar = {
-            // Tombol Navigasi Bawah dengan Safe Area Adaptif agar tidak tertutup navigation bar / area gestur HP
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                shadowElevation = 8.dp
-            ) {
+            if (activeWorkspaceMode == 0) {
+                // Tombol Navigasi Bawah dengan Safe Area Adaptif agar tidak tertutup navigation bar / area gestur HP
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    shadowElevation = 8.dp
+                ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -559,7 +635,13 @@ fun FormLaporanHarianScreen(
                                         operatorName = namaOperator,
                                         stationId = idStasiun,
                                         fotoBuktiTrcUri = fotoBuktiTrcUri,
-                                        catatanTindakLanjutTrc = catatanTindakLanjutTrc
+                                        catatanTindakLanjutTrc = catatanTindakLanjutTrc,
+                                        referensiCapBmkg = referensiCapBmkg,
+                                        ringkasanAnomali30Hari = ringkasanAnomali30Hari,
+                                        ringkasanTmaSungai = ringkasanTmaSungai,
+                                        referensiGempaBmkg = referensiGempaBmkg,
+                                        statusKalibrasiData = statusKalibrasiData,
+                                        waktuSinkronDataResmi = waktuSinkronDataResmi
                                     ).also {
                                         it.fotoDokumentasiUri = attachedCitizenReport?.photoUrl.orEmpty()
                                     }
@@ -641,6 +723,7 @@ fun FormLaporanHarianScreen(
                     }
                 }
             }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -666,44 +749,171 @@ fun FormLaporanHarianScreen(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
 
-            // Tab Menu TabLayout
-            ScrollableTabRow(
-                selectedTabIndex = currentStep,
-                containerColor = Color.White,
-                contentColor = Color(0xFFFF9800),
-                edgePadding = 12.dp,
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[currentStep]),
-                        color = Color(0xFFFF9800),
-                        height = 3.dp
-                    )
-                }
-            ) {
-                stepTitles.forEachIndexed { index, title ->
-                    Tab(
-                        selected = currentStep == index,
-                        onClick = { currentStep = index },
-                        text = {
-                            Text(
-                                text = title,
-                                fontSize = 12.sp,
-                                fontWeight = if (currentStep == index) FontWeight.Bold else FontWeight.Medium,
-                                color = if (currentStep == index) Color(0xFFFF9800) else Color(0xFF757575),
-                                maxLines = 1,
-                                softWrap = false
-                            )
+            // Mode Switcher Terpadu: Hanya tampil untuk Tier 1, Tier 2, dan Tier 3 khusus Operator Pusdalops
+            // Disembunyikan total untuk Tier 3 lainnya (Piket/Jaga, Logistik, TRC, Posko, DaLA)
+            if (canAccessOfficialReleaseTab) {
+                Surface(
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("form_laporan_mode_switcher")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val isDailySelected = activeWorkspaceMode == 0
+                        val isReleaseSelected = activeWorkspaceMode == 1
+
+                        Surface(
+                            onClick = { activeWorkspaceMode = 0 },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isDailySelected) Color(0xFF1976D2) else Color(0xFFF1F5F9),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDailySelected) Color(0xFF1565C0) else Color(0xFFCBD5E1)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tab_mode_laporan_harian")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Laporan Harian",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDailySelected) Color.White else Color(0xFF334155),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                    )
+
+                        Surface(
+                            onClick = { activeWorkspaceMode = 1 },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isReleaseSelected) Color(0xFF1E40AF) else Color(0xFFF1F5F9),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isReleaseSelected) Color(0xFF1D4ED8) else Color(0xFFCBD5E1)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tab_mode_rilis_pimpinan")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Rilis & Laporan Pimpinan",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isReleaseSelected) Color.White else Color(0xFF334155),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // Body Form Container
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-            ) {
+            if (activeWorkspaceMode == 1 && canAccessOfficialReleaseTab) {
+                // Mode 2: Form Kop Resmi BPBD (Rilis Resmi & Laporan Berjenjang Pimpinan) — 100% Data Nyata
+                val resolvedDistrict = remember(selectedKecamatan, currentDistrict) {
+                    MukomukoDistricts.list.firstOrNull {
+                        it.name.equals(selectedKecamatan.trim(), ignoreCase = true)
+                    } ?: currentDistrict
+                }
+                val resolvedCapSync = remember(capSyncResult) {
+                    capSyncResult ?: runCatching {
+                        com.example.data.api.BmkgNowcastingCapService.getCachedResult(context)
+                    }.getOrNull()
+                }
+                val resolvedHydroSnapshot = remember(hydroAnomalySnapshot, resolvedDistrict) {
+                    hydroAnomalySnapshot ?: runCatching {
+                        com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(context, resolvedDistrict)
+                    }.getOrNull()
+                }
+                val resolvedTmaObservations = remember(tmaObservations) {
+                    if (tmaObservations.isNotEmpty()) {
+                        tmaObservations
+                    } else {
+                        runCatching {
+                            com.example.data.repository.TmaMonitoringRepository.getObservations(context)
+                        }.getOrDefault(emptyList())
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OfficialBpbdReleaseAccessCard(
+                        currentDistrict = resolvedDistrict,
+                        capSyncResult = resolvedCapSync,
+                        hydroAnomalySnapshot = resolvedHydroSnapshot,
+                        tmaObservations = resolvedTmaObservations,
+                        latestEarthquake = latestEarthquake,
+                        onRequestOfficerLogin = {},
+                        onOpenEOfficeWorkspace = onOpenEOfficeWorkspace
+                    )
+
+                    Spacer(modifier = Modifier.height(adaptiveInsets.effectiveBottomInset + 16.dp))
+                }
+            } else {
+                // Mode 1: Tab Menu TabLayout Form Laporan Harian (4 Tahap)
+                ScrollableTabRow(
+                    selectedTabIndex = currentStep,
+                    containerColor = Color.White,
+                    contentColor = Color(0xFFFF9800),
+                    edgePadding = 12.dp,
+                    indicator = { tabPositions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(tabPositions[currentStep]),
+                            color = Color(0xFFFF9800),
+                            height = 3.dp
+                        )
+                    }
+                ) {
+                    stepTitles.forEachIndexed { index, title ->
+                        Tab(
+                            selected = currentStep == index,
+                            onClick = { currentStep = index },
+                            text = {
+                                Text(
+                                    text = title,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (currentStep == index) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (currentStep == index) Color(0xFFFF9800) else Color(0xFF757575),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
+                }
+
+                // Body Form Container
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
                 when (currentStep) {
                     0 -> Step1DataKejadian(
                         officerName = "${operatorName.ifBlank { "HITATUN ARAZAK" }} (NIP. ${operatorNip.ifBlank { "197401282006041006" }})",
@@ -755,6 +965,28 @@ fun FormLaporanHarianScreen(
                                         }
                                         if (laporanKemarin.catatanTindakLanjutTrc.isNotBlank()) {
                                             catatanTindakLanjutTrc = laporanKemarin.catatanTindakLanjutTrc
+                                        }
+                                        if (laporanKemarin.referensiCapBmkg.isNotBlank()) {
+                                            referensiCapBmkg = laporanKemarin.referensiCapBmkg
+                                            hasUserEditedTelemetry = true
+                                        }
+                                        if (laporanKemarin.ringkasanAnomali30Hari.isNotBlank()) {
+                                            ringkasanAnomali30Hari = laporanKemarin.ringkasanAnomali30Hari
+                                            hasUserEditedTelemetry = true
+                                        }
+                                        if (laporanKemarin.ringkasanTmaSungai.isNotBlank()) {
+                                            ringkasanTmaSungai = laporanKemarin.ringkasanTmaSungai
+                                            hasUserEditedTelemetry = true
+                                        }
+                                        if (laporanKemarin.referensiGempaBmkg.isNotBlank()) {
+                                            referensiGempaBmkg = laporanKemarin.referensiGempaBmkg
+                                            hasUserEditedTelemetry = true
+                                        }
+                                        if (laporanKemarin.statusKalibrasiData.isNotBlank()) {
+                                            statusKalibrasiData = laporanKemarin.statusKalibrasiData
+                                        }
+                                        if (laporanKemarin.waktuSinkronDataResmi.isNotBlank()) {
+                                            waktuSinkronDataResmi = laporanKemarin.waktuSinkronDataResmi
                                         }
                                         val matchedDist = MukomukoDistricts.list.firstOrNull {
                                             laporanKemarin.lokasiBencana.contains(it.name, ignoreCase = true)
@@ -834,6 +1066,47 @@ fun FormLaporanHarianScreen(
                         onKondisiMutakhirChange = { kondisiMutakhir = it },
                         sumberInformasi = sumberInformasi,
                         onSumberInformasiChange = { sumberInformasi = it },
+                        referensiCapBmkg = referensiCapBmkg,
+                        onReferensiCapBmkgChange = {
+                            referensiCapBmkg = it
+                            hasUserEditedTelemetry = true
+                        },
+                        ringkasanAnomali30Hari = ringkasanAnomali30Hari,
+                        onRingkasanAnomali30HariChange = {
+                            ringkasanAnomali30Hari = it
+                            hasUserEditedTelemetry = true
+                        },
+                        ringkasanTmaSungai = ringkasanTmaSungai,
+                        onRingkasanTmaSungaiChange = {
+                            ringkasanTmaSungai = it
+                            hasUserEditedTelemetry = true
+                        },
+                        referensiGempaBmkg = referensiGempaBmkg,
+                        onReferensiGempaBmkgChange = {
+                            referensiGempaBmkg = it
+                            hasUserEditedTelemetry = true
+                        },
+                        statusKalibrasiData = statusKalibrasiData,
+                        onStatusKalibrasiDataChange = {
+                            statusKalibrasiData = it
+                            hasUserEditedTelemetry = true
+                        },
+                        waktuSinkronDataResmi = waktuSinkronDataResmi,
+                        onPullLiveOfficialTelemetry = {
+                            val freshBundle = buildOfficialTelemetryBundleFor(selectedKecamatan)
+                            referensiCapBmkg = freshBundle.referensiCapBmkg
+                            ringkasanAnomali30Hari = freshBundle.ringkasanAnomali30Hari
+                            ringkasanTmaSungai = freshBundle.ringkasanTmaSungai
+                            referensiGempaBmkg = freshBundle.referensiGempaBmkg
+                            statusKalibrasiData = freshBundle.statusKalibrasiDefault
+                            waktuSinkronDataResmi = freshBundle.waktuSinkronDataResmi
+                            hasUserEditedTelemetry = false
+                            Toast.makeText(
+                                context,
+                                "Data resmi CAP BMKG, Anomali 30 Hari, TMA & Gempa Lokal Mukomuko diperbarui.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
                         fotoBuktiTrcUri = fotoBuktiTrcUri,
                         onPickTrcProofPhoto = {
                             pickTrcProofPhotoLauncher.launch(
@@ -903,6 +1176,7 @@ fun FormLaporanHarianScreen(
                             explicitDistrict = selectedKecamatan
                         )
                     )
+                }
                 }
             }
         }
@@ -1574,6 +1848,7 @@ private fun Step2DampakDanKorban(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Step3UpayaDanKondisi(
     upayaDilakukan: String,
@@ -1582,6 +1857,18 @@ private fun Step3UpayaDanKondisi(
     onKondisiMutakhirChange: (String) -> Unit,
     sumberInformasi: String,
     onSumberInformasiChange: (String) -> Unit,
+    referensiCapBmkg: String = OfficialDailyTelemetryFormatter.NIHIL_CAP_BMKG,
+    onReferensiCapBmkgChange: (String) -> Unit = {},
+    ringkasanAnomali30Hari: String = OfficialDailyTelemetryFormatter.NIHIL_ANOMALI_30_HARI,
+    onRingkasanAnomali30HariChange: (String) -> Unit = {},
+    ringkasanTmaSungai: String = OfficialDailyTelemetryFormatter.NIHIL_TMA_SUNGAI,
+    onRingkasanTmaSungaiChange: (String) -> Unit = {},
+    referensiGempaBmkg: String = OfficialDailyTelemetryFormatter.NIHIL_GEMPA_MUKOMUKO,
+    onReferensiGempaBmkgChange: (String) -> Unit = {},
+    statusKalibrasiData: String = OfficialDailyTelemetryFormatter.CALIBRATION_STATUS_OPTIONS.last(),
+    onStatusKalibrasiDataChange: (String) -> Unit = {},
+    waktuSinkronDataResmi: String = "",
+    onPullLiveOfficialTelemetry: () -> Unit = {},
     fotoBuktiTrcUri: String = "",
     onPickTrcProofPhoto: () -> Unit = {},
     onClearTrcProofPhoto: () -> Unit = {},
@@ -1641,6 +1928,196 @@ private fun Step3UpayaDanKondisi(
                         .formScrollPadding(),
                     singleLine = true
                 )
+            }
+        }
+
+        // Kolom Khusus: Integrasi Sumber Data Resmi & Kalibrasi Telemetri
+        // (CAP XML BMKG, Anomali Hidrometeorologi 30 Hari, TMA Sungai Nyata, & Gempa BMKG WRS Khusus Lokal Kab. Mukomuko)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("card_official_telemetry_calibration")
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Verified,
+                        contentDescription = null,
+                        tint = Color(0xFF1D4ED8),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Sumber Data Resmi & Kalibrasi Telemetri",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1E3A8A)
+                        )
+                        Text(
+                            text = "CAP BMKG • Anomali 30 Hari • TMA Sungai • Gempa Lokal Kab. Mukomuko. Tercatat terstruktur di arsip & PDF untuk kalibrasi data kebencanaan.",
+                            fontSize = 11.sp,
+                            color = Color(0xFF475569),
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        color = Color(0xFFEFF6FF),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFDBEAFE)),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Text(
+                            text = "Sinkron: ${waktuSinkronDataResmi.ifBlank { "-" }}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF1D4ED8),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = onPullLiveOfficialTelemetry,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF2563EB)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_pull_live_official_telemetry")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Sync,
+                            contentDescription = "Tarik Data Resmi Live",
+                            tint = Color(0xFF1D4ED8),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Tarik Data Live",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1D4ED8)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = referensiCapBmkg,
+                    onValueChange = onReferensiCapBmkgChange,
+                    label = { Text("Input / Referensi Peringatan Dini CAP BMKG") },
+                    keyboardOptions = formNextKeyboardOptions(),
+                    keyboardActions = keyboardActions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .formScrollPadding()
+                        .testTag("input_referensi_cap_bmkg"),
+                    minLines = 2
+                )
+
+                OutlinedTextField(
+                    value = ringkasanAnomali30Hari,
+                    onValueChange = onRingkasanAnomali30HariChange,
+                    label = { Text("Anomali Hidrometeorologi 30 Hari") },
+                    keyboardOptions = formNextKeyboardOptions(),
+                    keyboardActions = keyboardActions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .formScrollPadding()
+                        .testTag("input_ringkasan_anomali_30hari"),
+                    minLines = 2
+                )
+
+                OutlinedTextField(
+                    value = ringkasanTmaSungai,
+                    onValueChange = onRingkasanTmaSungaiChange,
+                    label = { Text("Catatan TMA Sungai Nyata") },
+                    keyboardOptions = formNextKeyboardOptions(),
+                    keyboardActions = keyboardActions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .formScrollPadding()
+                        .testTag("input_ringkasan_tma_sungai"),
+                    minLines = 2
+                )
+
+                OutlinedTextField(
+                    value = referensiGempaBmkg,
+                    onValueChange = onReferensiGempaBmkgChange,
+                    label = { Text("Referensi Gempa BMKG WRS (Lokal Kab. Mukomuko)") },
+                    supportingText = {
+                        Text(
+                            text = "Hanya memuat event gempa lokal khusus wilayah Kabupaten Mukomuko. Otomatis menampilkan keterangan Nihil jika tidak ada kejadian.",
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp
+                        )
+                    },
+                    keyboardOptions = formNextKeyboardOptions(),
+                    keyboardActions = keyboardActions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .formScrollPadding()
+                        .testTag("input_referensi_gempa_mukomuko"),
+                    minLines = 2
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Status Kalibrasi Lapangan vs Data Resmi",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1E293B)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OfficialDailyTelemetryFormatter.CALIBRATION_STATUS_OPTIONS.forEachIndexed { idx, option ->
+                            val isSelected = statusKalibrasiData == option
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onStatusKalibrasiDataChange(option) },
+                                label = {
+                                    Text(
+                                        text = option,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                leadingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFFDBEAFE),
+                                    selectedLabelColor = Color(0xFF1E3A8A),
+                                    selectedLeadingIconColor = Color(0xFF1D4ED8)
+                                ),
+                                modifier = Modifier.testTag("chip_kalibrasi_$idx")
+                            )
+                        }
+                    }
+                }
             }
         }
 

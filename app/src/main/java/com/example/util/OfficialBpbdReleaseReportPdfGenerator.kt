@@ -609,7 +609,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
     fun requireVerifiedOfficerSession(context: Context) {
         if (!isAuthorizedOfficialOfficer(context)) {
             throw SecurityException(
-                "Akses Ditolak: Fitur Form Kop Resmi BPBD (Pemberitahuan/Rilis Resmi & Laporan Berjenjang Pimpinan) hanya dapat diakses oleh Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops."
+                "Akses Ditolak: Fitur Form Kop Resmi BPBD (Pemberitahuan/Rilis Resmi & Laporan Berjenjang Pimpinan) hanya dapat diakses oleh Tier 1 (Manajer), Tier 2 (Kalaksa/Pengawas, Sekretaris, Kabid, Supervisor, Koord. Administrasi), dan Tier 3 khusus Operator Pusdalops."
             )
         }
     }

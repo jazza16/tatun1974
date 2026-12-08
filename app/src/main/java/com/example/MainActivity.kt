@@ -1074,6 +1074,10 @@ fun WeatherAppScreen(
                                 onPoskoLogisticsRouteConsumed = {
                                     openPoskoLogisticsRequestId = 0
                                 },
+                                capSyncResult = uiState.bmkgCapSyncResult,
+                                hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
+                                tmaObservations = uiState.tmaObservations,
+                                latestEarthquake = uiState.latestEarthquake,
                                 onBackClick = {
                                     viewModel.selectTab(0)
                                 }

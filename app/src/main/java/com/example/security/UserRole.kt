@@ -207,6 +207,62 @@ enum class UserRole(
         fun canExportReports(role: String?): Boolean = fromRoleString(role).canExportReports
 
         /**
+         * Hak akses fitur "Bagikan ke WA (JPG)" (konversi PDF laporan resmi menjadi gambar JPG
+         * resolusi tinggi untuk pengiriman cepat ke WhatsApp Pimpinan / Masyarakat):
+         * - Tier 1 (Manajer / Manajer Pusdalops-PB / Administrator) -> DIIZINKAN
+         * - Tier 2 (Pengawas / Kalaksa / Sekretaris / Kabid / Supervisor / Koord. Administrasi) -> DIIZINKAN
+         * - Tier 3 -> HANYA berlaku untuk penugasan **Operator Pusdalops** ("Operator Pusdalops",
+         *   "Operator Pusdalops-PB", "operator_pusdalops").
+         *
+         * Tier 3 lainnya (Petugas Jaga Siaga / Piket, Staf Logistik / TRC, Petugas Lapangan,
+         * Petugas Posko, Petugas DaLA, role generik/kosong) serta Warga dan Relawan DITOLAK.
+         */
+        fun canShareReportAsJpg(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+
+            val compact = clean.lowercase()
+                .replace(".", "")
+                .replace("-", "")
+                .replace("_", "")
+                .replace(" ", "")
+
+            // Tolak eksplisit non-petugas (Warga / Relawan)
+            if (clean.contains("warga", ignoreCase = true) ||
+                clean.contains("tamu", ignoreCase = true) ||
+                clean.contains("masyarakat", ignoreCase = true) ||
+                clean.contains("relawan", ignoreCase = true) ||
+                clean.contains("volunteer", ignoreCase = true)
+            ) {
+                return false
+            }
+
+            // Tier 1 (Manajer) dan Tier 2 (Pengawas / Koordinator) memiliki akses penuh
+            val tier = fromRoleString(clean)
+            if (tier == MANAJER || tier == PENGAWAS_KOORDINATOR) {
+                return true
+            }
+
+            // Tier 3: Tolak eksplisit penugasan non-Operator Pusdalops (Piket, Jaga, Logistik, TRC, Lapangan, Posko, DaLA, Gudang)
+            if (clean.contains("piket", ignoreCase = true) ||
+                clean.contains("jaga", ignoreCase = true) ||
+                clean.contains("logistik", ignoreCase = true) ||
+                clean.contains("gudang", ignoreCase = true) ||
+                clean.contains("trc", ignoreCase = true) ||
+                clean.contains("lapangan", ignoreCase = true) ||
+                clean.contains("posko", ignoreCase = true) ||
+                clean.contains("dala", ignoreCase = true) ||
+                clean.contains("kaji cepat", ignoreCase = true)
+            ) {
+                return false
+            }
+
+            // Tier 3: HANYA izinkan penugasan Operator Pusdalops
+            return clean.contains("operator pusdalops", ignoreCase = true) ||
+                compact.startsWith("operatorpusdalops")
+        }
+
+        /**
          * Menu operasional (Laporan Warga, Input Form Harian/DALA, Peta) tersedia untuk semua tier petugas.
          */
         fun canAccessOperationalMenus(role: String?): Boolean = fromRoleString(role).canAccessOperationalMenus
@@ -330,82 +386,18 @@ enum class UserRole(
          * Hak mengakses tombol & formulir:
          * 1. "Pemberitahuan & Rilis Resmi"
          * 2. "Laporan & Saran Tindak Pimpinan"
-         * (Form Kop Resmi BPBD pada Peringatan & Gempa WRS maupun E-Office).
+         * (Form Kop Resmi BPBD yang terpusat di Form Laporan Harian Pusdalops maupun E-Office).
          *
-         * Dibatasi HANYA untuk 5 jabatan berikut:
-         * 1. Manajer ("Manajer", "Manajer Pusdalops-PB", "Kepala Pusdalops")
-         * 2. Koord. Administrasi ("Koord. Administrasi", "Koordinator Administrasi")
-         * 3. Supervisor ("Supervisor", "Supervisor BPBD")
-         * 4. Kalaksa ("Kalaksa", "Kalak", "Kalak BPBD", "Kepala Pelaksana", "Pengawas BPBD", "Pengawas")
-         * 5. Operator Pusdalops ("Operator Pusdalops", "Operator Pusdalops-PB", "operator_pusdalops")
+         * Diselaraskan penuh dengan aturan akses "Bagikan ke WA (JPG)" ([canShareReportAsJpg]):
+         * - Tier 1: Manajer / Manajer Pusdalops-PB / Kepala Pusdalops / Administrator -> DIIZINKAN
+         * - Tier 2: Pengawas/Kalaksa, Sekretaris, Kabid KL, Kabid RR, Supervisor, Koord. Administrasi -> DIIZINKAN
+         * - Tier 3: HANYA penugasan Operator Pusdalops ("Operator Pusdalops", "Operator Pusdalops-PB", "operator_pusdalops") -> DIIZINKAN
          *
-         * Jabatan lain (Staf Logistik/TRC, Petugas Lapangan TRC, Petugas Jaga/Piket,
-         * Sekretaris, Kabid KL, Kabid RR, Relawan, Warga, maupun role kosong) DITOLAK.
+         * Tier 3 lainnya (Petugas Jaga/Piket, Staf Logistik/TRC, Petugas Lapangan, Petugas Posko,
+         * Petugas DaLA, role generik/kosong) serta Relawan dan Warga DITOLAK.
          */
         fun canAccessOfficialReleaseAndLeadershipReport(role: String?): Boolean {
-            val clean = role?.trim().orEmpty()
-            if (clean.isBlank()) return false
-
-            val compact = clean.lowercase()
-                .replace(".", "")
-                .replace("-", "")
-                .replace("_", "")
-                .replace(" ", "")
-
-            // Tolak eksplisit jabatan di luar 5 role wajib
-            if (clean.contains("warga", ignoreCase = true) ||
-                clean.contains("tamu", ignoreCase = true) ||
-                clean.contains("masyarakat", ignoreCase = true) ||
-                clean.contains("relawan", ignoreCase = true) ||
-                clean.contains("volunteer", ignoreCase = true) ||
-                clean.contains("sekretaris", ignoreCase = true) ||
-                clean.contains("kabid", ignoreCase = true) ||
-                clean.contains("logistik", ignoreCase = true) ||
-                clean.contains("trc", ignoreCase = true) ||
-                clean.contains("lapangan", ignoreCase = true) ||
-                clean.contains("piket", ignoreCase = true) ||
-                clean.contains("jaga", ignoreCase = true) ||
-                clean.contains("posko", ignoreCase = true) ||
-                clean.contains("dala", ignoreCase = true) ||
-                clean.contains("kaji cepat", ignoreCase = true)
-            ) {
-                return false
-            }
-
-            // 1. Manajer
-            if (clean.contains("manajer", ignoreCase = true) ||
-                clean.contains("kepala pusdalops", ignoreCase = true) ||
-                compact == "kepalapusdalops"
-            ) {
-                return true
-            }
-
-            // 2. Koord. Administrasi
-            if (isKoordAdministrasi(clean)) {
-                return true
-            }
-
-            // 3. Supervisor
-            if (clean.contains("supervisor", ignoreCase = true)) {
-                return true
-            }
-
-            // 4. Kalaksa (termasuk canonical role "Pengawas BPBD" pada profil Kalaksa BPBD Mukomuko)
-            if (clean.contains("kalak", ignoreCase = true) ||
-                clean.contains("kepala pelaksana", ignoreCase = true) ||
-                clean.contains("pengawas", ignoreCase = true)
-            ) {
-                return true
-            }
-
-            // 5. Operator Pusdalops
-            if (clean.contains("operator pusdalops", ignoreCase = true) ||
-                compact.startsWith("operatorpusdalops")
-            ) {
-                return true
-            }
-
-            return false
+            return canShareReportAsJpg(role)
         }
     }
 }

@@ -32,8 +32,33 @@ object PdfToImageConverter {
     }
 
     /**
-     * Mengambil file PDF Laporan terakhir yang ada di direktori `exported_reports`,
-     * atau membuat ulang PDF Rekapitulasi terbaru apabila belum ada file PDF yang tersimpan.
+     * Mencari file PDF laporan resmi terbaru dari direktori cache ekspor maupun TTE
+     * (`exported_reports`, `tte_signed_output`, `tte_open_cache`, `tte_preview_cache`, dan root `cacheDir`).
+     */
+    fun findLatestAvailableReportPdf(context: Context): File? {
+        val candidateDirs = listOf(
+            getExportedReportsDir(context),
+            File(context.cacheDir, "tte_signed_output"),
+            File(context.cacheDir, "tte_open_cache"),
+            File(context.cacheDir, "tte_preview_cache"),
+            context.cacheDir
+        )
+        return candidateDirs
+            .filter { it.exists() && it.isDirectory }
+            .flatMap { dir ->
+                dir.listFiles { file ->
+                    file.isFile &&
+                        file.extension.equals("pdf", ignoreCase = true) &&
+                        file.length() > 256L
+                }?.toList().orEmpty()
+            }
+            .maxByOrNull { it.lastModified() }
+    }
+
+    /**
+     * Mengambil file PDF Laporan terakhir yang tersedia pada perangkat (baik dari `exported_reports`
+     * maupun dokumen TTE/Laporan Harian terakhir), atau membuat ulang PDF Rekapitulasi terbaru
+     * apabila belum ada file PDF yang tersimpan.
      */
     fun resolveLatestOrGenerateReportPdf(
         context: Context,
@@ -41,11 +66,7 @@ object PdfToImageConverter {
         officerName: String,
         officerNip: String
     ): File? {
-        val dir = getExportedReportsDir(context)
-        val latestExistingPdf = dir.listFiles { file ->
-            file.isFile && file.extension.equals("pdf", ignoreCase = true) && file.length() > 256L
-        }?.maxByOrNull { it.lastModified() }
-
+        val latestExistingPdf = findLatestAvailableReportPdf(context)
         if (latestExistingPdf != null && latestExistingPdf.exists()) {
             return latestExistingPdf
         }

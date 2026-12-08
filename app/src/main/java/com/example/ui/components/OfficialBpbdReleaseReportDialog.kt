@@ -204,7 +204,7 @@ fun OfficialBpbdReleaseAccessCard(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Form Pemberitahuan/Rilis Resmi & Laporan Berjenjang Pimpinan hanya dapat diakses oleh jabatan berwenang: Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops.",
+                            text = "Form Pemberitahuan/Rilis Resmi & Laporan Berjenjang Pimpinan hanya dapat diakses oleh Tier 1 (Manajer), Tier 2 (Kalaksa/Pengawas, Sekretaris, Kabid, Supervisor, Koord. Administrasi), serta Tier 3 khusus Operator Pusdalops.",
                             fontSize = 11.sp,
                             color = Color(0xFF78350F),
                             lineHeight = 15.sp
@@ -268,7 +268,7 @@ fun OfficialBpbdReleaseAccessCard(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Tombol Pemberitahuan & Rilis Resmi serta Laporan & Saran Tindak Pimpinan hanya dapat diakses oleh: Manajer, Koord. Administrasi, Supervisor, Kalaksa, dan Operator Pusdalops.",
+                            text = "Tombol Pemberitahuan & Rilis Resmi serta Laporan & Saran Tindak Pimpinan hanya dapat diakses oleh Tier 1 (Manajer), Tier 2 (Kalaksa/Pengawas, Sekretaris, Kabid, Supervisor, Koord. Administrasi), serta Tier 3 khusus Operator Pusdalops.",
                             fontSize = 11.sp,
                             color = Color(0xFF78350F),
                             lineHeight = 15.sp

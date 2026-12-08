@@ -521,6 +521,9 @@ class HydrometeorologyAndTmaRealDataTest {
             "Kepala Pelaksana",
             com.example.data.local.OfficerRoles.PENGAWAS,
             "Pengawas",
+            com.example.data.local.OfficerRoles.SEKRETARIS,
+            com.example.data.local.OfficerRoles.KABID_KL,
+            com.example.data.local.OfficerRoles.KABID_RR,
             com.example.data.local.OfficerRoles.OPERATOR,
             "Operator Pusdalops-PB",
             "operator_pusdalops"
@@ -541,9 +544,6 @@ class HydrometeorologyAndTmaRealDataTest {
             com.example.data.local.OfficialAsnBpbdPersonnel.ROLE_STAF_LOGISTIK_TRC,
             com.example.data.local.OfficerRoles.PETUGAS_LAPANGAN,
             com.example.data.local.OfficerRoles.PETUGAS_JAGA,
-            com.example.data.local.OfficerRoles.SEKRETARIS,
-            com.example.data.local.OfficerRoles.KABID_KL,
-            com.example.data.local.OfficerRoles.KABID_RR,
             "Petugas Posko & Logistik",
             "Petugas Kaji Cepat (DaLA)",
             com.example.data.local.OfficerRoles.RBAC_OPERATOR
@@ -568,12 +568,12 @@ class HydrometeorologyAndTmaRealDataTest {
             latestEarthquake = null
         )
 
-        // Pastikan login sebagai Staf Logistik/TRC, Sekretaris, Kabid KL, atau Petugas Jaga DITOLAK oleh generator & sesi PDF
+        // Pastikan login sebagai Tier 3 non-Operator Pusdalops (Staf Logistik/TRC, Petugas Lapangan, Petugas Jaga/Piket, Role Generik) DITOLAK oleh generator & sesi PDF
         listOf(
             com.example.data.local.OfficialAsnBpbdPersonnel.ROLE_STAF_LOGISTIK_TRC,
-            com.example.data.local.OfficerRoles.SEKRETARIS,
-            com.example.data.local.OfficerRoles.KABID_KL,
-            com.example.data.local.OfficerRoles.PETUGAS_JAGA
+            com.example.data.local.OfficerRoles.PETUGAS_LAPANGAN,
+            com.example.data.local.OfficerRoles.PETUGAS_JAGA,
+            com.example.data.local.OfficerRoles.RBAC_OPERATOR
         ).forEach { blockedRole ->
             officerAuth.loginOfficerDirectly(
                 name = "PETUGAS NON-WEWENANG",
@@ -594,12 +594,15 @@ class HydrometeorologyAndTmaRealDataTest {
             assertTrue("buildOfficialPdfBytes wajib melempar SecurityException untuk '$blockedRole'", deniedByException)
         }
 
-        // Pastikan ke-5 jabatan resmi yang diizinkan berhasil melewati gerbang sesi
+        // Pastikan Tier 1, Tier 2 (termasuk Sekretaris, Kabid KL, Kabid RR), dan Tier 3 khusus Operator Pusdalops berhasil melewati gerbang sesi
         listOf(
             com.example.data.local.OfficerRoles.MANAJER,
             com.example.data.local.OfficerRoles.KOORD_ADMINISTRASI,
             com.example.data.local.OfficerRoles.SUPERVISOR,
             com.example.data.local.OfficerRoles.PENGAWAS,
+            com.example.data.local.OfficerRoles.SEKRETARIS,
+            com.example.data.local.OfficerRoles.KABID_KL,
+            com.example.data.local.OfficerRoles.KABID_RR,
             com.example.data.local.OfficerRoles.OPERATOR
         ).forEach { permittedRole ->
             officerAuth.loginOfficerDirectly(

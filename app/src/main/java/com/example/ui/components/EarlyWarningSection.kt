@@ -199,17 +199,6 @@ fun EarlyWarningSection(
             onOpenOfficerWorkspace = onOpenOfficerWorkspace
         )
 
-        // Template / Form dengan Kop Resmi BPBD untuk Pemberitahuan/Rilis & Laporan kepada Pimpinan Secara Berjenjang (Khusus Petugas Resmi)
-        OfficialBpbdReleaseAccessCard(
-            currentDistrict = currentDistrict,
-            capSyncResult = capSyncResult,
-            hydroAnomalySnapshot = hydroAnomalySnapshot,
-            tmaObservations = tmaObservations,
-            latestEarthquake = latestEarthquake,
-            onRequestOfficerLogin = onOpenOfficerWorkspace,
-            onOpenEOfficeWorkspace = onOpenOfficerWorkspace
-        )
-
         if (warnings.isEmpty()) {
             Card(
                 modifier = Modifier

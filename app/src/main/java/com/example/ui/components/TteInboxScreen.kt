@@ -1205,30 +1205,55 @@ internal fun TtePdfPreviewViewer(
                     if (pageCount > 1) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = { if (pageIndex > 0) pageIndex-- },
                                 enabled = pageIndex > 0,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Sebelumnya")
-                                Text("Sebelumnya", fontSize = 11.sp)
+                                Icon(
+                                    Icons.AutoMirrored.Filled.NavigateBefore,
+                                    contentDescription = "Sebelumnya",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Sebelumnya",
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                             Text(
-                                text = "Halaman ${pageIndex + 1} / $pageCount",
+                                text = "Hal. ${pageIndex + 1} / $pageCount",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.weight(1f)
                             )
                             OutlinedButton(
                                 onClick = { if (pageIndex < pageCount - 1) pageIndex++ },
                                 enabled = pageIndex < pageCount - 1,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Berikutnya", fontSize = 11.sp)
-                                Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Berikutnya")
+                                Text(
+                                    text = "Berikutnya",
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Filled.NavigateNext,
+                                    contentDescription = "Berikutnya",
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }

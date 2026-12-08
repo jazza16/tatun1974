@@ -12,11 +12,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -70,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1017,25 +1019,34 @@ private fun MonthlyPdfVisualPreviewPanel(
                 .testTag("panel_monthly_pdf_visual_preview")
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = preview.title,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 17.sp
                         )
                         Text(
                             text = preview.subtitle,
-                            fontSize = 11.sp,
-                            color = Color(0xFF7DD3FC)
+                            fontSize = 10.5.sp,
+                            color = Color(0xFF7DD3FC),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 14.sp
                         )
                     }
                     OutlinedButton(
@@ -1044,14 +1055,16 @@ private fun MonthlyPdfVisualPreviewPanel(
                         border = BorderStroke(1.dp, Color(0xFF475569)),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 42.dp)
                             .testTag("btn_back_from_monthly_pdf_preview")
                     ) {
                         Text(
-                            text = "Kembali ke Folder",
+                            text = "Kembali",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFE2E8F0)
+                            color = Color(0xFFE2E8F0),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -1066,9 +1079,11 @@ private fun MonthlyPdfVisualPreviewPanel(
                             onClick = { if (preview.isBundleMode) onSwitchMode(false) },
                             label = {
                                 Text(
-                                    text = "1. Sampul (Cover) Bulanan",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    text = "1. Sampul Bulanan",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -1079,7 +1094,7 @@ private fun MonthlyPdfVisualPreviewPanel(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 40.dp)
                                 .testTag("chip_preview_mode_cover")
                         )
 
@@ -1088,9 +1103,11 @@ private fun MonthlyPdfVisualPreviewPanel(
                             onClick = { if (!preview.isBundleMode) onSwitchMode(true) },
                             label = {
                                 Text(
-                                    text = "2. Bundel Cetak Fisik Audit",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    text = "2. Bundel Audit",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -1101,7 +1118,7 @@ private fun MonthlyPdfVisualPreviewPanel(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 40.dp)
                                 .testTag("chip_preview_mode_audit_bundle")
                         )
                     }
@@ -1121,7 +1138,9 @@ private fun MonthlyPdfVisualPreviewPanel(
                                 text = "Folder ini belum memiliki dokumen TTE • Klik untuk lihat Contoh Simulasi 2 Dokumen TTE",
                                 fontSize = 10.5.sp,
                                 color = Color(0xFFFDE68A),
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1129,24 +1148,29 @@ private fun MonthlyPdfVisualPreviewPanel(
             }
         }
 
-        // Lembar Kertas A4 Visual
-        Box(
+        // Lembar Kertas A4 Visual (dibatasi proporsional agar tidak menumpuk header/tombol)
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Color(0xFF1E293B), RoundedCornerShape(12.dp))
-                .padding(10.dp),
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF1E293B))
+                .padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
             val activeBitmap = preview.pageBitmaps.getOrNull(currentPageIndex)
             if (activeBitmap != null) {
+                val a4Ratio = 595f / 842f
+                val maxW = maxWidth
+                val maxH = maxHeight
+                val paperWidth = if (maxH * a4Ratio <= maxW) maxH * a4Ratio else maxW
+                val paperHeight = paperWidth / a4Ratio
+
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = Color.White,
                     shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .aspectRatio(595f / 842f)
+                    modifier = Modifier.size(width = paperWidth, height = paperHeight)
                 ) {
                     Image(
                         bitmap = activeBitmap.asImageBitmap(),
@@ -1161,7 +1185,8 @@ private fun MonthlyPdfVisualPreviewPanel(
                 Text(
                     text = "Pratinjau halaman A4 siap dicetak (${preview.pdfBytes.size / 1024} KB).",
                     color = Color(0xFFCBD5E1),
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -1174,44 +1199,105 @@ private fun MonthlyPdfVisualPreviewPanel(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val canGoPrev = currentPageIndex > 0
+                val canGoNext = currentPageIndex < pageCount - 1
+
                 OutlinedButton(
-                    onClick = { if (currentPageIndex > 0) currentPageIndex -= 1 },
-                    enabled = currentPageIndex > 0,
+                    onClick = { if (canGoPrev) currentPageIndex -= 1 },
+                    enabled = canGoPrev,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFF1E293B),
+                        contentColor = Color(0xFFE2E8F0),
+                        disabledContainerColor = Color(0xFF0F172A),
+                        disabledContentColor = Color(0xFF64748B)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (canGoPrev) Color(0xFF38BDF8) else Color(0xFF334155)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_monthly_preview_prev_page")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        contentDescription = "Halaman Sebelumnya",
+                        modifier = Modifier.size(16.dp)
                     )
-                    Text("Sebelumnya", fontSize = 11.5.sp)
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        text = "Sebelumnya",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
-                Text(
-                    text = if (pageCount > 0) {
-                        "Halaman ${currentPageIndex + 1} / $pageCount (A4 Resmi)"
-                    } else {
-                        "Dokumen PDF A4"
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF1E293B),
+                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (pageCount > 0) {
+                                "Hal. ${currentPageIndex + 1} / $pageCount"
+                            } else {
+                                "PDF A4"
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
                 OutlinedButton(
-                    onClick = { if (currentPageIndex < pageCount - 1) currentPageIndex += 1 },
-                    enabled = currentPageIndex < pageCount - 1,
+                    onClick = { if (canGoNext) currentPageIndex += 1 },
+                    enabled = canGoNext,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFF1E293B),
+                        contentColor = Color(0xFF38BDF8),
+                        disabledContainerColor = Color(0xFF0F172A),
+                        disabledContentColor = Color(0xFF64748B)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (canGoNext) Color(0xFF38BDF8) else Color(0xFF334155)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_monthly_preview_next_page")
                 ) {
-                    Text("Berikutnya", fontSize = 11.5.sp)
+                    Text(
+                        text = "Berikutnya",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        contentDescription = "Halaman Berikutnya",
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -1227,6 +1313,7 @@ private fun MonthlyPdfVisualPreviewPanel(
                         containerColor = Color(0xFF15803D),
                         contentColor = Color.White
                     ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -1236,13 +1323,16 @@ private fun MonthlyPdfVisualPreviewPanel(
                     Icon(
                         imageVector = Icons.Default.Print,
                         contentDescription = null,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Cetak Fisik A4 (300 DPI)",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        text = "Cetak Fisik A4",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1254,6 +1344,7 @@ private fun MonthlyPdfVisualPreviewPanel(
                         contentColor = Color(0xFF38BDF8)
                     ),
                     border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -1267,9 +1358,12 @@ private fun MonthlyPdfVisualPreviewPanel(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Buka / Bagikan PDF",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "Buka / Bagikan",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

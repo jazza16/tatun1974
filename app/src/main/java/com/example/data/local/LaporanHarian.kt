@@ -43,7 +43,13 @@ class LaporanHarianEntity(
     var operatorName: String = "HITATUN ARAZAK",
     var stationId: String = "PUSDALOPS-MM-01",
     var fotoBuktiTrcUri: String = "",
-    var catatanTindakLanjutTrc: String = ""
+    var catatanTindakLanjutTrc: String = "",
+    var referensiCapBmkg: String = "",
+    var ringkasanAnomali30Hari: String = "",
+    var ringkasanTmaSungai: String = "",
+    var referensiGempaBmkg: String = "",
+    var statusKalibrasiData: String = "",
+    var waktuSinkronDataResmi: String = ""
 ) {
     @Ignore
     constructor(
@@ -70,7 +76,13 @@ class LaporanHarianEntity(
         tanggalLaporanDibuat: String = "",
         stationId: String = "PUSDALOPS-MM-01",
         fotoBuktiTrcUri: String = "",
-        catatanTindakLanjutTrc: String = ""
+        catatanTindakLanjutTrc: String = "",
+        referensiCapBmkg: String = "",
+        ringkasanAnomali30Hari: String = "",
+        ringkasanTmaSungai: String = "",
+        referensiGempaBmkg: String = "",
+        statusKalibrasiData: String = "",
+        waktuSinkronDataResmi: String = ""
     ) : this(
         id = id,
         tanggalLaporan = tanggalLaporanDibuat,
@@ -95,7 +107,13 @@ class LaporanHarianEntity(
         operatorName = petugasJaga,
         stationId = stationId,
         fotoBuktiTrcUri = fotoBuktiTrcUri,
-        catatanTindakLanjutTrc = catatanTindakLanjutTrc
+        catatanTindakLanjutTrc = catatanTindakLanjutTrc,
+        referensiCapBmkg = referensiCapBmkg,
+        ringkasanAnomali30Hari = ringkasanAnomali30Hari,
+        ringkasanTmaSungai = ringkasanTmaSungai,
+        referensiGempaBmkg = referensiGempaBmkg,
+        statusKalibrasiData = statusKalibrasiData,
+        waktuSinkronDataResmi = waktuSinkronDataResmi
     )
 
     @get:Ignore
@@ -167,7 +185,13 @@ class LaporanHarianEntity(
         stationId: String = this.stationId,
         fotoDokumentasiUri: String = this.fotoDokumentasiUri,
         fotoBuktiTrcUri: String = this.fotoBuktiTrcUri,
-        catatanTindakLanjutTrc: String = this.catatanTindakLanjutTrc
+        catatanTindakLanjutTrc: String = this.catatanTindakLanjutTrc,
+        referensiCapBmkg: String = this.referensiCapBmkg,
+        ringkasanAnomali30Hari: String = this.ringkasanAnomali30Hari,
+        ringkasanTmaSungai: String = this.ringkasanTmaSungai,
+        referensiGempaBmkg: String = this.referensiGempaBmkg,
+        statusKalibrasiData: String = this.statusKalibrasiData,
+        waktuSinkronDataResmi: String = this.waktuSinkronDataResmi
     ): LaporanHarianEntity {
         return LaporanHarianEntity(
             id = id,
@@ -193,7 +217,13 @@ class LaporanHarianEntity(
             operatorName = operatorName,
             stationId = stationId,
             fotoBuktiTrcUri = fotoBuktiTrcUri,
-            catatanTindakLanjutTrc = catatanTindakLanjutTrc
+            catatanTindakLanjutTrc = catatanTindakLanjutTrc,
+            referensiCapBmkg = referensiCapBmkg,
+            ringkasanAnomali30Hari = ringkasanAnomali30Hari,
+            ringkasanTmaSungai = ringkasanTmaSungai,
+            referensiGempaBmkg = referensiGempaBmkg,
+            statusKalibrasiData = statusKalibrasiData,
+            waktuSinkronDataResmi = waktuSinkronDataResmi
         ).also {
             it.fotoDokumentasiUri = fotoDokumentasiUri
         }

@@ -99,6 +99,19 @@ data class BmkgEarthquake(
             latitude = latitude,
             longitude = longitude
         )
+
+    /**
+     * Bernilai `true` HANYA apabila kejadian gempa bumi merupakan event lokal khusus
+     * wilayah Kabupaten Mukomuko (berpusat di wilayah/perairan Kabupaten Mukomuko atau
+     * tercatat dirasakan langsung di Kabupaten Mukomuko pada kolom `Dirasakan` BMKG).
+     */
+    val isMukomukoLocalEvent: Boolean
+        get() = BengkuluEarthquakeScope.isMukomukoLocalOrFelt(
+            region = region,
+            feltDescription = feltDescription,
+            latitude = latitude,
+            longitude = longitude
+        )
 }
 
 enum class EarthquakeUrgency {
@@ -265,6 +278,102 @@ object BengkuluEarthquakeScope {
         if (latitude == 0.0 && longitude == 0.0) return false
         return latitude in MIN_LAT_BENGKULU..MAX_LAT_BENGKULU &&
             longitude in MIN_LON_BENGKULU..MAX_LON_BENGKULU
+    }
+
+    // Keyword khusus 15 Kecamatan & wilayah Kabupaten Mukomuko
+    private val MUKOMUKO_LOCAL_KEYWORDS = listOf(
+        "mukomuko",
+        "muko-muko",
+        "muko muko",
+        "kota mukomuko",
+        "lubuk pinang",
+        "v koto",
+        "xiv koto",
+        "air manjunto",
+        "air dikit",
+        "selagan raya",
+        "selagan",
+        "penarik",
+        "teras terunjam",
+        "teramang jaya",
+        "pondok suguh",
+        "sungai rumbai",
+        "ipuh",
+        "air rami",
+        "malin deman"
+    )
+
+    // Penanda kabupaten/kota lain di Bengkulu (di luar Kabupaten Mukomuko)
+    private val OTHER_BENGKULU_REGENCY_MARKERS = listOf(
+        "enggano",
+        "arga makmur",
+        "argamakmur",
+        "bengkulu utara",
+        "bengkulu selatan",
+        "bengkulu tengah",
+        "kota bengkulu",
+        "ketahun",
+        "lais",
+        "putri hijau",
+        "manna",
+        "seluma",
+        "tais",
+        "kaur",
+        "bintuhan",
+        "rejang lebong",
+        "curup",
+        "kepahiang",
+        "lebong",
+        "muara aman",
+        "tubei",
+        "karang tinggi"
+    )
+
+    // Bounding box geografis ketat Kabupaten Mukomuko & perairan pesisirnya
+    private const val MIN_LAT_MUKOMUKO = -3.25
+    private const val MAX_LAT_MUKOMUKO = -2.25
+    private const val MIN_LON_MUKOMUKO = 100.80
+    private const val MAX_LON_MUKOMUKO = 101.85
+
+    fun containsMukomukoKeyword(text: String?): Boolean {
+        if (text.isNullOrBlank() || text.trim() == "-") return false
+        val normalized = text.lowercase(Locale.ROOT)
+        return MUKOMUKO_LOCAL_KEYWORDS.any { keyword ->
+            normalized.contains(keyword)
+        }
+    }
+
+    private fun explicitlyMentionsOutsideMukomuko(region: String?): Boolean {
+        if (region.isNullOrBlank()) return false
+        val normalized = region.lowercase(Locale.ROOT)
+        if (containsMukomukoKeyword(normalized)) return false
+        return OTHER_BENGKULU_REGENCY_MARKERS.any { marker -> normalized.contains(marker) } ||
+            OUTSIDE_PROVINCE_MARKERS.any { marker -> normalized.contains(marker) }
+    }
+
+    fun isInsideMukomukoGeoBox(latitude: Double, longitude: Double): Boolean {
+        if (latitude == 0.0 && longitude == 0.0) return false
+        return latitude in MIN_LAT_MUKOMUKO..MAX_LAT_MUKOMUKO &&
+            longitude in MIN_LON_MUKOMUKO..MAX_LON_MUKOMUKO
+    }
+
+    /**
+     * Menentukan apakah kejadian gempa bumi merupakan event lokal KHUSUS wilayah Kabupaten Mukomuko
+     * (episenter di Kabupaten Mukomuko / 15 Kecamatan, tercatat dirasakan di Kabupaten Mukomuko,
+     * atau koordinat berada langsung di dalam batas geografis Kabupaten Mukomuko tanpa menunjuk wilayah luar).
+     */
+    fun isMukomukoLocalOrFelt(
+        region: String?,
+        feltDescription: String?,
+        latitude: Double,
+        longitude: Double
+    ): Boolean {
+        if (containsMukomukoKeyword(region)) return true
+        if (containsMukomukoKeyword(feltDescription)) return true
+        if (isInsideMukomukoGeoBox(latitude, longitude) && !explicitlyMentionsOutsideMukomuko(region)) {
+            return true
+        }
+        return false
     }
 
     /**
