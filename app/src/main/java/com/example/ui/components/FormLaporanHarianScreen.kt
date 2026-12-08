@@ -495,6 +495,19 @@ fun FormLaporanHarianScreen(
     val weatherOptions = listOf("Cerah", "Cerah Berawan", "Berawan", "Hujan Ringan", "Hujan Lebat", "Angin Kencang")
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
 
+    com.example.ui.theme.MyApplicationTheme(darkTheme = false) {
+        val formBaseScheme = MaterialTheme.colorScheme
+        MaterialTheme(
+            colorScheme = formBaseScheme.copy(
+                background = Color(0xFFF5F7FA),
+                surface = Color.White,
+                onBackground = Color(0xFF0F172A),
+                onSurface = Color(0xFF0F172A),
+                onSurfaceVariant = Color(0xFF334155),
+                outline = Color(0xFF94A3B8),
+                outlineVariant = Color(0xFFCBD5E1)
+            )
+        ) {
     if (showMonthlyArchiveDialog) {
         MonthlyDailyReportArchiveDialog(
             onDismiss = { showMonthlyArchiveDialog = false }
@@ -1347,6 +1360,8 @@ fun FormLaporanHarianScreen(
             }
         )
     }
+        }
+    }
 }
 
 // ==========================================
@@ -1785,11 +1800,11 @@ private fun Step2DampakDanKorban(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { if (korbanMeninggal > 0) onKorbanMeninggalChange(korbanMeninggal - 1) }) {
-                                    Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF991B1B))
                                 }
                                 Text("$korbanMeninggal", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), maxLines = 1, softWrap = false)
                                 IconButton(onClick = { onKorbanMeninggalChange(korbanMeninggal + 1) }) {
-                                    Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF991B1B))
                                 }
                             }
                         }
@@ -1809,11 +1824,11 @@ private fun Step2DampakDanKorban(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { if (korbanLuka > 0) onKorbanLukaChange(korbanLuka - 1) }) {
-                                    Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
                                 }
                                 Text("$korbanLuka", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD97706), maxLines = 1, softWrap = false)
                                 IconButton(onClick = { onKorbanLukaChange(korbanLuka + 1) }) {
-                                    Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
                                 }
                             }
                         }
