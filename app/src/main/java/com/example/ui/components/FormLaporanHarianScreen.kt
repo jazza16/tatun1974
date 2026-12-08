@@ -66,6 +66,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -91,6 +93,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -192,15 +195,21 @@ fun FormLaporanHarianScreen(
         SimpleDateFormat("HH:mm 'WIB'", Locale.getDefault()).format(Date())
     }
 
-    // --- State Step 1: Data Kejadian ---
+    // --- State Step 1: Data Kejadian (Default Bersih / Mode Kondusif - Tanpa Teks Contoh Fiktif) ---
+    val initialDistrictName = remember(currentDistrict) {
+        currentDistrict.name.ifBlank { "Kota Mukomuko" }
+    }
     var tanggalLaporan by remember { mutableStateOf(todayFormatted) }
-    var jenisBencana by remember { mutableStateOf("Gempa Bumi Tektonik") }
-    var tanggalKejadian by remember { mutableStateOf(todayFormatted) }
-    var waktuKejadian by remember { mutableStateOf(timeFormatted) }
-    var kedalaman by remember { mutableStateOf("10 km") }
-    var selectedKecamatan by remember { mutableStateOf("Kota Mukomuko") }
-    var lokasi by remember { mutableStateOf("Kecamatan Kota Mukomuko, Pesisir Samudra Hindia") }
-    var koordinat by remember { mutableStateOf("-2.5830, 101.1240") }
+    var jenisBencana by remember { mutableStateOf("Tidak Ada Bencana (Kondusif)") }
+    var lastNonKondusifDisasterType by remember { mutableStateOf("Banjir Luapan Sungai") }
+    val isKondusifMode = jenisBencana.contains("Kondusif", ignoreCase = true) ||
+        jenisBencana.contains("Tidak Ada", ignoreCase = true)
+    var tanggalKejadian by remember { mutableStateOf("-") }
+    var waktuKejadian by remember { mutableStateOf("-") }
+    var kedalaman by remember { mutableStateOf("-") }
+    var selectedKecamatan by remember { mutableStateOf(initialDistrictName) }
+    var lokasi by remember { mutableStateOf("Kab. Mukomuko (Kec. $initialDistrictName)") }
+    var koordinat by remember { mutableStateOf("-") }
     var cuacaSaatKejadian by remember { mutableStateOf("Data cuaca tidak tersedia") }
     var kondisiCuaca by remember { mutableStateOf("Data cuaca tidak tersedia") }
 
@@ -235,17 +244,17 @@ fun FormLaporanHarianScreen(
         kondisiCuaca = weatherText
     }
 
-    // --- State Step 2: Dampak & Korban ---
-    var cakupanDampak by remember { mutableStateOf("3 Desa pesisir terdampak getaran dan genangan pasang air laut") }
+    // --- State Step 2: Dampak & Korban (Default Kondusif / Nihil) ---
+    var cakupanDampak by remember { mutableStateOf("Seluruh 15 Kecamatan Kabupaten Mukomuko dalam keadaan aman dan terkendali") }
     var korbanLuka by remember { mutableIntStateOf(0) }
     var korbanMeninggal by remember { mutableIntStateOf(0) }
-    var kerusakan by remember { mutableStateOf("Nihil korban jiwa. Retak rambut pada 1 pos ronda dan 2 perahu katir terseret ombak.") }
-    var penyebab by remember { mutableStateOf("Aktivitas subduksi megathrust lempeng tektonik Samudra Hindia dan pasang purnama laut") }
+    var kerusakan by remember { mutableStateOf("Nihil kerusakan fasilitas maupun infrastruktur") }
+    var penyebab by remember { mutableStateOf("-") }
 
     // --- State Step 3: Upaya & Kondisi + Bukti Tindak Lanjut TRC (Proof of Work) ---
-    var upayaDilakukan by remember { mutableStateOf("Tim Reaksi Cepat (TRC) Pusdalops BPBD Mukomuko melakukan kaji cepat (rapid assessment), monitoring pesisir Muara Manjunto, dan koordinasi dengan pos ronda desa.") }
-    var kondisiMutakhir by remember { mutableStateOf("Situasi kondusif, air pasang telah surut, warga kembali beraktivitas melaut dengan waspada.") }
-    var sumberInformasi by remember { mutableStateOf("BMKG Stasiun Geofisika Kepahiang & Laporan Camat Kota Mukomuko") }
+    var upayaDilakukan by remember { mutableStateOf("Pusdalops-PB BPBD Mukomuko melaksanakan pemantauan rutin cuaca, piket siaga 24 jam, dan komunikasi radio VHF seluruh kecamatan") }
+    var kondisiMutakhir by remember { mutableStateOf("Situasi wilayah Kabupaten Mukomuko terpantau aman, kondusif, dan terkendali") }
+    var sumberInformasi by remember { mutableStateOf("Pantauan Pusdalops-PB BPBD Mukomuko & Stasiun BMKG") }
     var fotoBuktiTrcUri by remember { mutableStateOf("") }
     var catatanTindakLanjutTrc by remember { mutableStateOf("") }
 
@@ -317,20 +326,9 @@ fun FormLaporanHarianScreen(
         }
     }
 
-    // Temporary list for Log Komunikasi (Relasi One-to-Many)
+    // Temporary list for Log Komunikasi (Relasi One-to-Many) — mulai kosong bersih tanpa log contoh fiktif
     val logsList = remember {
-        mutableStateListOf(
-            LogKomunikasi(
-                id = 0,
-                laporanId = 0,
-                waktu = timeFormatted,
-                stationIdFrom = "Radio VHF Ch.1",
-                stationIdTo = "Kalaksa BPBD Mukomuko",
-                subjek = "Laporan awal kejadian disampaikan. Tidak terdeteksi potensi tsunami.",
-                operatorNama = initialVerifiedUser.name,
-                operatorNip = initialVerifiedUser.nip
-            )
-        )
+        mutableStateListOf<LogKomunikasi>()
     }
 
     // Temporary list for Distribusi Logistik / Aset Bantuan (Relasi One-to-Many)
@@ -1024,8 +1022,87 @@ fun FormLaporanHarianScreen(
                         },
                         tanggalLaporan = tanggalLaporan,
                         onTanggalLaporanChange = { tanggalLaporan = it },
+                        isKondusifMode = isKondusifMode,
+                        onToggleKondusifMode = { enableKondusif ->
+                            if (enableKondusif) {
+                                if (!jenisBencana.contains("Kondusif", ignoreCase = true) &&
+                                    !jenisBencana.contains("Tidak Ada", ignoreCase = true) &&
+                                    jenisBencana.isNotBlank()
+                                ) {
+                                    lastNonKondusifDisasterType = jenisBencana
+                                }
+                                jenisBencana = "Tidak Ada Bencana (Kondusif)"
+                                selectedKecamatan = "Kota Mukomuko"
+                                tanggalKejadian = "-"
+                                waktuKejadian = "-"
+                                lokasi = "Kab. Mukomuko (Kec. Kota Mukomuko)"
+                                koordinat = "-"
+                                kedalaman = "-"
+                                cakupanDampak = "Seluruh 15 Kecamatan Kabupaten Mukomuko dalam keadaan aman dan terkendali"
+                                korbanMeninggal = 0
+                                korbanLuka = 0
+                                upayaDilakukan = "Pusdalops-PB BPBD Mukomuko melaksanakan pemantauan rutin cuaca, piket siaga 24 jam, dan komunikasi radio VHF seluruh kecamatan"
+                                kondisiMutakhir = "Situasi wilayah Kabupaten Mukomuko terpantau aman, kondusif, dan terkendali"
+                                kerusakan = "Nihil kerusakan fasilitas maupun infrastruktur"
+                                penyebab = "-"
+                                sumberInformasi = "Pantauan Pusdalops-PB BPBD Mukomuko & Stasiun BMKG"
+                                statusKalibrasiData = OfficialDailyTelemetryFormatter.CALIBRATION_STATUS_OPTIONS.last()
+                                Toast.makeText(context, "Mode Kondusif (Nihil Kejadian) Aktif", Toast.LENGTH_SHORT).show()
+                            } else {
+                                jenisBencana = lastNonKondusifDisasterType.ifBlank { "Banjir Luapan Sungai" }
+                                tanggalKejadian = todayFormatted
+                                waktuKejadian = timeFormatted
+                                val dist = MukomukoDistricts.list.firstOrNull { it.name == selectedKecamatan }
+                                    ?: MukomukoDistricts.list.first()
+                                lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
+                                koordinat = "${dist.latitude}, ${dist.longitude}"
+                                kedalaman = ""
+                                cakupanDampak = ""
+                                upayaDilakukan = ""
+                                kondisiMutakhir = ""
+                                kerusakan = ""
+                                penyebab = ""
+                                sumberInformasi = ""
+                                statusKalibrasiData = buildOfficialTelemetryBundleFor(selectedKecamatan).statusKalibrasiDefault
+                                Toast.makeText(context, "Mode Kejadian Bencana Aktif", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         jenisBencana = jenisBencana,
-                        onJenisBencanaChange = { jenisBencana = it },
+                        onJenisBencanaChange = { selectedType ->
+                            val wasKondusif = isKondusifMode
+                            jenisBencana = selectedType
+                            if (!selectedType.contains("Kondusif", ignoreCase = true) &&
+                                !selectedType.contains("Tidak Ada", ignoreCase = true)
+                            ) {
+                                lastNonKondusifDisasterType = selectedType
+                                if (wasKondusif) {
+                                    tanggalKejadian = todayFormatted
+                                    waktuKejadian = timeFormatted
+                                    val dist = MukomukoDistricts.list.firstOrNull { it.name == selectedKecamatan }
+                                        ?: MukomukoDistricts.list.first()
+                                    koordinat = "${dist.latitude}, ${dist.longitude}"
+                                    lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
+                                    kedalaman = ""
+                                    cakupanDampak = ""
+                                    upayaDilakukan = ""
+                                    kondisiMutakhir = ""
+                                    kerusakan = ""
+                                    penyebab = ""
+                                    sumberInformasi = ""
+                                    statusKalibrasiData = buildOfficialTelemetryBundleFor(selectedKecamatan).statusKalibrasiDefault
+                                } else {
+                                    if (tanggalKejadian == "-") tanggalKejadian = todayFormatted
+                                    if (waktuKejadian == "-") waktuKejadian = timeFormatted
+                                    if (koordinat == "-") {
+                                        val dist = MukomukoDistricts.list.firstOrNull { it.name == selectedKecamatan }
+                                            ?: MukomukoDistricts.list.first()
+                                        koordinat = "${dist.latitude}, ${dist.longitude}"
+                                        lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
+                                    }
+                                    if (kedalaman == "-") kedalaman = ""
+                                }
+                            }
+                        },
                         commonDisasterTypes = commonDisasterTypes,
                         tanggalKejadian = tanggalKejadian,
                         onTanggalKejadianChange = { tanggalKejadian = it },
@@ -1038,8 +1115,12 @@ fun FormLaporanHarianScreen(
                             selectedKecamatan = kec
                             val dist = MukomukoDistricts.list.firstOrNull { it.name == kec }
                             if (dist != null) {
-                                lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
-                                koordinat = "${dist.latitude}, ${dist.longitude}"
+                                if (isKondusifMode) {
+                                    lokasi = "Kab. Mukomuko (Kec. ${dist.name})"
+                                } else {
+                                    lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
+                                    koordinat = "${dist.latitude}, ${dist.longitude}"
+                                }
                             }
                         },
                         lokasi = lokasi,
@@ -1379,6 +1460,8 @@ private fun Step1DataKejadian(
     onTarikLaporanKemarin: () -> Unit,
     tanggalLaporan: String,
     onTanggalLaporanChange: (String) -> Unit,
+    isKondusifMode: Boolean,
+    onToggleKondusifMode: (Boolean) -> Unit,
     jenisBencana: String,
     onJenisBencanaChange: (String) -> Unit,
     commonDisasterTypes: List<String>,
@@ -1426,6 +1509,66 @@ private fun Step1DataKejadian(
             onClearAttachedCitizenReport = onClearAttachedCitizenReport
         )
 
+        // KARTU 2: SLIDE PENGALIH KEADAAN LAPORAN HARIAN (KEJADIAN BENCANA / KONDUSIF NIHIL)
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = if (isKondusifMode) Color(0xFFECFDF5) else Color(0xFFFFF7ED)
+            ),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(
+                1.2.dp,
+                if (isKondusifMode) Color(0xFF34D399) else Color(0xFFFDBA74)
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("card_mode_keadaan_switch")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleKondusifMode(!isKondusifMode) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (isKondusifMode) {
+                            "Keadaan: KONDUSIF (Nihil Kejadian)"
+                        } else {
+                            "Keadaan: ADA KEJADIAN BENCANA"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isKondusifMode) Color(0xFF065F46) else Color(0xFF9A3412)
+                    )
+                    Text(
+                        text = if (isKondusifMode) {
+                            "Otomatis terisi aman & terkendali. Geser ke kiri untuk mencatat kejadian bencana."
+                        } else {
+                            "Geser ke kanan untuk beralih ke Mode Kondusif (Nihil Kejadian Harian)."
+                        },
+                        fontSize = 11.sp,
+                        color = Color(0xFF334155),
+                        lineHeight = 15.sp
+                    )
+                }
+                Switch(
+                    checked = isKondusifMode,
+                    onCheckedChange = onToggleKondusifMode,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF16A34A),
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFFEA580C),
+                        uncheckedBorderColor = Color(0xFFC2410C)
+                    ),
+                    modifier = Modifier.testTag("switch_kondusif_mode")
+                )
+            }
+        }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(12.dp),
@@ -1446,27 +1589,67 @@ private fun Step1DataKejadian(
                     singleLine = true
                 )
 
-                Text(text = "Jenis Bencana:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF4B5563))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    commonDisasterTypes.forEach { type ->
-                        FilterChip(
-                            selected = jenisBencana == type,
-                            onClick = { onJenisBencanaChange(type) },
-                            label = {
-                                Text(
-                                    text = type,
-                                    fontSize = 11.sp
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFFF9800),
-                                selectedLabelColor = Color.White
-                            )
+                Text(text = "Jenis Bencana:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                if (isKondusifMode) {
+                    Surface(
+                        color = Color(0xFFDCFCE7),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF86EFAC)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Tidak Ada Bencana (Kondusif) — Pilih jenis bencana di bawah jika ingin beralih ke Mode Kejadian",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF065F46),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            lineHeight = 15.sp
                         )
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    commonDisasterTypes.chunked(2).forEach { rowTypes ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowTypes.forEach { type ->
+                                val isSelected = jenisBencana == type
+                                Surface(
+                                    onClick = { onJenisBencanaChange(type) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) Color(0xFFEA580C) else Color(0xFFF8FAFC),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) Color(0xFFC2410C) else Color(0xFFCBD5E1)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = type,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else Color(0xFF0F172A),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            if (rowTypes.size < 2) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
 
@@ -1485,27 +1668,53 @@ private fun Step1DataKejadian(
                     )
                 }
 
-                Text(text = "Pilih Kecamatan (15 Kecamatan Mukomuko):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF4B5563))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Text(text = "Pilih Kecamatan (15 Kecamatan Mukomuko):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("grid_15_kecamatan_mukomuko"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    MukomukoDistricts.list.forEach { dist ->
-                        FilterChip(
-                            selected = selectedKecamatan == dist.name,
-                            onClick = { onSelectedKecamatanChange(dist.name) },
-                            label = {
-                                Text(
-                                    text = dist.name,
-                                    fontSize = 11.sp
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF0284C7),
-                                selectedLabelColor = Color.White
-                            )
-                        )
+                    MukomukoDistricts.list.chunked(3).forEach { rowDistricts ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowDistricts.forEach { dist ->
+                                val isSelected = selectedKecamatan == dist.name
+                                Surface(
+                                    onClick = { onSelectedKecamatanChange(dist.name) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) Color(0xFF0284C7) else Color(0xFFF8FAFC),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) Color(0xFF0369A1) else Color(0xFFCBD5E1)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                        .testTag("chip_kecamatan_${dist.id}")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = dist.name,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else Color(0xFF0F172A),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(3 - rowDistricts.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
 

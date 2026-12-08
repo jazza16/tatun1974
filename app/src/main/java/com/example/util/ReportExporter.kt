@@ -493,7 +493,8 @@ object ReportExporter {
         pageWidth: Int,
         pageHeight: Int,
         margin: Float = STANDARD_MARGIN,
-        documentSettings: DocumentSettings? = null
+        documentSettings: DocumentSettings? = null,
+        textColor: Int? = null
     ) {
         val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(null)).clamped()
         val footerLineY = pageHeight - 28f
@@ -506,7 +507,7 @@ object ReportExporter {
         }
         val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
         val footerPaint = Paint().apply {
-            color = if (isSandbox) Color.rgb(180, 83, 9) else Color.rgb(100, 116, 139)
+            color = textColor ?: if (isSandbox) Color.rgb(180, 83, 9) else Color.rgb(100, 116, 139)
             textSize = 7.2f
             isFakeBoldText = isSandbox
             isAntiAlias = true
@@ -1766,13 +1767,13 @@ object ReportExporter {
         onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
     ) {
         val textPaint = Paint().apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 7.6f
             isAntiAlias = true
         }
 
         val boldTextPaint = Paint().apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.6f
             isFakeBoldText = true
             isAntiAlias = true
@@ -1795,7 +1796,7 @@ object ReportExporter {
             pageWidth = pageWidth,
             margin = margin,
             documentSettings = settings,
-            spacingAfterLine = 10f
+            spacingAfterLine = 22f
         )
 
         // Judul Dokumen & Nomor Naskah Dinas Resmi
@@ -1810,14 +1811,14 @@ object ReportExporter {
                 subTag = "PETA-CUACA",
                 documentKey = weatherMapDocKey
             )
-        val docTitlePaint = Paint().apply {
-            color = Color.rgb(194, 65, 12)
+        val docTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
             textSize = 10.8f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
         val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.4f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
@@ -1851,8 +1852,8 @@ object ReportExporter {
             context = context,
             settings = settings
         )
-        val metaPaint = Paint().apply {
-            color = Color.rgb(71, 85, 105)
+        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
             textSize = 7.8f
             textAlign = Paint.Align.CENTER
         }
@@ -1894,12 +1895,12 @@ object ReportExporter {
         val tableWidth = pageWidth - (margin * 2f) // 523f untuk A4 (595 - 72)
 
         val summaryTitlePaint = Paint(boldTextPaint).apply {
-            color = Color.rgb(153, 27, 27)
+            color = Color.BLACK
             textSize = 7.4f
             textAlign = Paint.Align.LEFT
         }
         val summaryBodyPaint = Paint(textPaint).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 7.0f
             textAlign = Paint.Align.LEFT
         }
@@ -1985,27 +1986,27 @@ object ReportExporter {
         fun colCenter(idx: Int) = (colBounds[idx] + colBounds[idx + 1]) / 2f
 
         val headerTextLeftPaint = Paint(boldTextPaint).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.1f
             textAlign = Paint.Align.LEFT
         }
         val headerTextCenterPaint = Paint(boldTextPaint).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.1f
             textAlign = Paint.Align.CENTER
         }
         val cellTextLeftPaint = Paint(textPaint).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 6.8f
             textAlign = Paint.Align.LEFT
         }
         val cellBoldLeftPaint = Paint(boldTextPaint).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 6.9f
             textAlign = Paint.Align.LEFT
         }
         val cellTextCenterPaint = Paint(textPaint).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 6.9f
             textAlign = Paint.Align.CENTER
         }
@@ -2041,7 +2042,7 @@ object ReportExporter {
         val sopLayout = buildAutoFitStaticLayout(
             text = sopNoteText,
             maxWidth = sopTextWidth,
-            paint = Paint(textPaint).apply { color = Color.rgb(120, 53, 15); textSize = 6.9f; textAlign = Paint.Align.LEFT },
+            paint = Paint(textPaint).apply { color = Color.BLACK; textSize = 6.9f; textAlign = Paint.Align.LEFT },
             maxLines = 3,
             minTextSize = 6.0f,
             lineSpacingExtra = 0.8f,
@@ -2103,11 +2104,11 @@ object ReportExporter {
             katLayout.draw(canvas)
             canvas.restore()
 
-            // Kolom 2: Hujan highlight (Rata Tengah)
+            // Kolom 2: Hujan highlight (Rata Tengah, hitam pekat sesuai tata naskah dinas)
             val rainPaint = if (item.precipitation >= 5.0) {
-                Paint(cellTextCenterPaint).apply { color = Color.rgb(220, 38, 38); isFakeBoldText = true }
+                Paint(cellTextCenterPaint).apply { color = Color.BLACK; isFakeBoldText = true }
             } else {
-                Paint(cellTextCenterPaint).apply { color = Color.rgb(3, 105, 161) }
+                Paint(cellTextCenterPaint).apply { color = Color.BLACK }
             }
             canvas.drawText("%.1f".format(item.precipitation), colCenter(2), rowBaselineY, rainPaint)
 
@@ -2151,7 +2152,7 @@ object ReportExporter {
             x = tableLeft + 10f,
             y = y + 11.5f,
             maxWidth = tableWidth - 20f,
-            basePaint = Paint(boldTextPaint).apply { color = Color.rgb(180, 83, 9); textAlign = Paint.Align.LEFT },
+            basePaint = Paint(boldTextPaint).apply { color = Color.BLACK; textAlign = Paint.Align.LEFT },
             initialFontSize = 7.3f,
             minFontSize = 6.2f
         )
@@ -2192,7 +2193,7 @@ object ReportExporter {
             x = tableLeft,
             topY = y + 4f,
             maxWidth = leftInfoW.toInt(),
-            paint = Paint(textPaint).apply { color = Color.rgb(100, 116, 139); textSize = 7.0f; textAlign = Paint.Align.LEFT },
+            paint = Paint(textPaint).apply { color = Color.BLACK; textSize = 7.0f; textAlign = Paint.Align.LEFT },
             maxLines = 5
         )
 
@@ -2272,7 +2273,14 @@ object ReportExporter {
             minFontSize = 5.0f
         )
 
-        drawFooterAtribusiResmi(canvas, pageWidth, pageHeight, margin, documentSettings = settings)
+        drawFooterAtribusiResmi(
+            canvas = canvas,
+            pageWidth = pageWidth,
+            pageHeight = pageHeight,
+            margin = margin,
+            documentSettings = settings,
+            textColor = Color.BLACK
+        )
     }
 
     /**
