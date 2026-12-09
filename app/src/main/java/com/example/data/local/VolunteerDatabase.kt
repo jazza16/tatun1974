@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import android.content.Context
+import android.provider.Settings
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -10,15 +11,18 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.model.DalaAssessmentState
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -317,6 +321,82 @@ object VolunteerPrivacyHelper {
 }
 
 /**
+ * Pengikat ID Perangkat (Device Binding) untuk Proteksi Akses Dokumen SPT Pribadi Relawan.
+ * Aturan Keamanan:
+ * - Saat relawan mendaftar, ID perangkat stabil (hash SHA-256 dari ANDROID_ID / ID lokal persisten)
+ *   disimpan pada kolom `registeredDeviceId` di SQLite & Cloud Firestore.
+ * - Dokumen SPT Pribadi (Pratinjau & Unduh PDF Surat Tugas Relawan) HANYA boleh diakses oleh:
+ *   1) Admin Pusdalops BPBD yang sedang login, ATAU
+ *   2) Relawan bersangkutan yang membuka aplikasi dari perangkat dengan `registeredDeviceId` yang cocok.
+ */
+object VolunteerDeviceBindingHelper {
+    private const val PREFS_NAME = "sipagar_volunteer_device_binding"
+    private const val KEY_FALLBACK_DEVICE_ID = "fallback_device_uuid"
+    private const val DOMAIN_SALT = "SIPAGAR_VOLUNTEER_SPT_BINDING_V1:"
+
+    fun getCurrentDeviceBindingId(context: Context): String {
+        val appCtx = context.applicationContext
+        val rawAndroidId = runCatching {
+            Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ANDROID_ID)
+        }.getOrNull()?.trim().orEmpty()
+
+        val validRawId = if (
+            rawAndroidId.length >= 6 &&
+            !rawAndroidId.equals("9774d56d682e549c", ignoreCase = true) &&
+            !rawAndroidId.equals("unknown", ignoreCase = true)
+        ) {
+            rawAndroidId
+        } else {
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getString(KEY_FALLBACK_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
+                ?: UUID.randomUUID().toString().also { generated ->
+                    prefs.edit().putString(KEY_FALLBACK_DEVICE_ID, generated).apply()
+                }
+        }
+
+        val digestHex = sha256Hex("$DOMAIN_SALT$validRawId").take(32).uppercase(Locale.US)
+        return "DEV-$digestHex"
+    }
+
+    fun isRegisteredOnCurrentDevice(
+        volunteer: VolunteerEntity,
+        currentDeviceId: String
+    ): Boolean {
+        val stored = volunteer.registeredDeviceId.trim()
+        val current = currentDeviceId.trim()
+        return stored.isNotEmpty() && current.isNotEmpty() && stored.equals(current, ignoreCase = false)
+    }
+
+    fun canAccessPrivateSpt(
+        volunteer: VolunteerEntity,
+        isAdminLoggedIn: Boolean,
+        currentDeviceId: String
+    ): Boolean {
+        if (isAdminLoggedIn) return true
+        return isRegisteredOnCurrentDevice(volunteer, currentDeviceId)
+    }
+
+    fun maskDeviceIdForDisplay(deviceId: String): String {
+        val cleaned = deviceId.trim()
+        if (cleaned.isEmpty()) return "Belum terikat perangkat"
+        return if (cleaned.length > 10) {
+            "${cleaned.take(8)}••••${cleaned.takeLast(4)}"
+        } else {
+            cleaned
+        }
+    }
+
+    private fun sha256Hex(input: String): String {
+        return try {
+            val md = MessageDigest.getInstance("SHA-256")
+            md.digest(input.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            input.hashCode().toUInt().toString(16).padStart(16, '0')
+        }
+    }
+}
+
+/**
  * Entity Room SQLite untuk penyimpanan Offline-First Data Relawan Kebencanaan.
  * NIK (16 digit) berfungsi sebagai Primary Key untuk menjamin Anti Data Ganda.
  */
@@ -346,7 +426,8 @@ data class VolunteerEntity(
     val registeredAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val verifiedByOfficer: String = "",
-    val isSyncedToCloud: Boolean = false
+    val isSyncedToCloud: Boolean = false,
+    val registeredDeviceId: String = "" // ID Perangkat Pendaftar (Device Binding Akses SPT Pribadi)
 ) {
     fun skillsList(): List<String> {
         return skillsCsv.split("|", ",")
@@ -708,7 +789,7 @@ object InitialDummyVolunteers {
 
 @Database(
     entities = [VolunteerEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class VolunteerDatabase : RoomDatabase() {
@@ -716,6 +797,14 @@ abstract class VolunteerDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "sipagar_volunteers.db"
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `bpbd_volunteers` ADD COLUMN `registeredDeviceId` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
 
         @Volatile
         private var INSTANCE: VolunteerDatabase? = null
@@ -732,6 +821,7 @@ abstract class VolunteerDatabase : RoomDatabase() {
                 VolunteerDatabase::class.java,
                 DATABASE_NAME
             )
+                .addMigrations(MIGRATION_2_3)
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .allowMainThreadQueries()
@@ -766,8 +856,9 @@ abstract class VolunteerDatabase : RoomDatabase() {
                             status, isActive, needsAssistance, assistanceNote,
                             selfiePhotoUri, certificatePhotoUri, waktuCheckIn, waktuCheckOut,
                             suratTugasNumber, suratTugasPdfPath,
-                            registeredAt, updatedAt, verifiedByOfficer, isSyncedToCloud
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            registeredAt, updatedAt, verifiedByOfficer, isSyncedToCloud,
+                            registeredDeviceId
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """.trimIndent()
                     db.execSQL(
                         sql,
@@ -795,7 +886,8 @@ abstract class VolunteerDatabase : RoomDatabase() {
                             v.registeredAt,
                             v.updatedAt,
                             v.verifiedByOfficer,
-                            if (v.isSyncedToCloud) 1 else 0
+                            if (v.isSyncedToCloud) 1 else 0,
+                            v.registeredDeviceId
                         )
                     )
                 }

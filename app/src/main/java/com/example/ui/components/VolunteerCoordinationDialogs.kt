@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TableChart
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.repository.PoskoLogisticsRepository
+import com.example.data.local.VolunteerDeviceBindingHelper
 import com.example.data.local.VolunteerEntity
 import com.example.data.local.VolunteerPrivacyHelper
 import com.example.data.local.VolunteerStatus
@@ -397,14 +399,18 @@ internal fun VolunteerAssignmentModalDialog(
 internal fun VolunteerDetailModalDialog(
     volunteer: VolunteerEntity,
     isAdminView: Boolean,
+    currentDeviceId: String = "",
     onDismiss: () -> Unit,
     onCheckInPosko: () -> Unit,
     onCheckOutPosko: () -> Unit,
     onDownloadSuratTugas: () -> Unit
 ) {
     val statusEnum = volunteer.statusEnum()
-    val displayedNik = VolunteerPrivacyHelper.maskNik(volunteer.nik, isAdminView)
-    val displayedPhone = VolunteerPrivacyHelper.maskPhone(volunteer.phoneNumber, isAdminView)
+    val isOwnedByThisDevice = VolunteerDeviceBindingHelper.isRegisteredOnCurrentDevice(volunteer, currentDeviceId)
+    val canAccessSpt = VolunteerDeviceBindingHelper.canAccessPrivateSpt(volunteer, isAdminView, currentDeviceId)
+    val showUnmaskedIdentity = isAdminView || isOwnedByThisDevice
+    val displayedNik = VolunteerPrivacyHelper.maskNik(volunteer.nik, showUnmaskedIdentity)
+    val displayedPhone = VolunteerPrivacyHelper.maskPhone(volunteer.phoneNumber, showUnmaskedIdentity)
     val isCheckedIn = volunteer.isCurrentlyCheckedInAtPosko()
 
     AlertDialog(
@@ -514,108 +520,141 @@ internal fun VolunteerDetailModalDialog(
                         }
                     }
 
-                    Button(
-                        onClick = onCheckInPosko,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 50.dp)
-                            .testTag("btn_detail_checkin_posko")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Login,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "[ CHECK-IN POSKO ]",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                    }
-
-                    Button(
-                        onClick = onCheckOutPosko,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 50.dp)
-                            .testTag("btn_detail_checkout_posko")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "[ CHECK-OUT POSKO ]",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                    }
-
-                    Button(
-                        onClick = onDownloadSuratTugas,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_detail_download_surat_tugas")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Pratinjau & Unduh Surat Tugas (PDF)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                    }
-
-                    val modalContext = LocalContext.current
-                    val modalLetterNo = remember(volunteer) {
-                        volunteer.suratTugasNumber.ifBlank {
-                            VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
-                        }
-                    }
-                    val modalTteSpec = com.example.model.TteDocumentDraftSpec(
-                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                            com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
-                            "${volunteer.nik}_$modalLetterNo"
-                        ),
-                        category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
-                        nomorSurat = modalLetterNo,
-                        docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
-                        perihal = "Penugasan Relawan ${volunteer.fullName} (NIK: ${volunteer.nik}) di ${volunteer.effectivePoskoName()}, Kec. ${volunteer.effectivePoskoDistrict()}",
-                        pengirimTujuan = "${volunteer.fullName} (${volunteer.organization})",
-                        generateDraftPdfFile = {
-                            VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
-                                context = modalContext,
-                                volunteer = volunteer,
-                                assignedDistrict = volunteer.effectivePoskoDistrict(),
-                                assignedPoskoName = volunteer.effectivePoskoName(),
-                                assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
-                                letterNumber = modalLetterNo,
-                                officerName = "Petugas Pusdalops-PB"
+                    if (canAccessSpt) {
+                        Button(
+                            onClick = onCheckInPosko,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .testTag("btn_detail_checkin_posko")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Login,
+                                contentDescription = null,
+                                tint = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "[ CHECK-IN POSKO ]",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
                             )
                         }
-                    )
-                    UniversalTteActionBar(
-                        spec = modalTteSpec,
-                        darkSurface = false,
-                        compact = true
-                    )
+
+                        Button(
+                            onClick = onCheckOutPosko,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .testTag("btn_detail_checkout_posko")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = null,
+                                tint = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "[ CHECK-OUT POSKO ]",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
+
+                        Button(
+                            onClick = onDownloadSuratTugas,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_detail_download_surat_tugas")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = null,
+                                tint = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Pratinjau & Unduh Surat Tugas (PDF)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
+
+                        if (isAdminView) {
+                            val modalContext = LocalContext.current
+                            val modalLetterNo = remember(volunteer) {
+                                volunteer.suratTugasNumber.ifBlank {
+                                    VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
+                                }
+                            }
+                            val modalTteSpec = com.example.model.TteDocumentDraftSpec(
+                                documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                    com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                                    "${volunteer.nik}_$modalLetterNo"
+                                ),
+                                category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                                nomorSurat = modalLetterNo,
+                                docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
+                                perihal = "Penugasan Relawan ${volunteer.fullName} (NIK: ${volunteer.nik}) di ${volunteer.effectivePoskoName()}, Kec. ${volunteer.effectivePoskoDistrict()}",
+                                pengirimTujuan = "${volunteer.fullName} (${volunteer.organization})",
+                                generateDraftPdfFile = {
+                                    VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
+                                        context = modalContext,
+                                        volunteer = volunteer,
+                                        assignedDistrict = volunteer.effectivePoskoDistrict(),
+                                        assignedPoskoName = volunteer.effectivePoskoName(),
+                                        assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
+                                        letterNumber = modalLetterNo,
+                                        officerName = "Petugas Pusdalops-PB"
+                                    )
+                                }
+                            )
+                            UniversalTteActionBar(
+                                spec = modalTteSpec,
+                                darkSurface = false,
+                                compact = true
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFEF2F2),
+                            border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("banner_detail_spt_device_locked")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Akses SPT Terkunci",
+                                    tint = Color(0xFFDC2626),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Dokumen SPT Pribadi & Absensi Posko terkunci. Hanya dapat diakses dari perangkat (ID Device) yang digunakan saat registrasi relawan atau oleh Admin Pusdalops BPBD.",
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF991B1B)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },

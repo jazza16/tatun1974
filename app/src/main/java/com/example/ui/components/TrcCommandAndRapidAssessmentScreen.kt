@@ -207,6 +207,11 @@ fun TrcCommandAndRapidAssessmentScreen(
                     }
                 },
                 actions = {
+                    ContextualSopInfoButton(
+                        moduleKey = if (selectedTab == 0) com.example.model.SopModuleKey.ICS else com.example.model.SopModuleKey.DALA,
+                        iconTint = Color.White,
+                        isDark = true
+                    )
                     Button(
                         onClick = {
                             val res = trcRepo.syncToDalaAndPoskoLogistics(

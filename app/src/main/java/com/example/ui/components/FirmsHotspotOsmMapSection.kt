@@ -436,6 +436,14 @@ fun FirmsHotspotOsmMapSection(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ContextualSopInfoButton(
+                        moduleKey = com.example.model.SopModuleKey.KARHUTLA,
+                        iconTint = OrangePrimary,
+                        containerColor = OrangePrimary.copy(alpha = 0.12f),
+                        buttonSize = 38.dp,
+                        iconSize = 19.dp,
+                        isDark = isDark
+                    )
                     IconButton(
                         onClick = { showWorkManagerConfig = !showWorkManagerConfig },
                         modifier = Modifier

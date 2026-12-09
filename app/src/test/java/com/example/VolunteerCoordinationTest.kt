@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.InitialDummyVolunteers
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.local.VolunteerDatabase
+import com.example.data.local.VolunteerDeviceBindingHelper
 import com.example.data.local.VolunteerPrivacyHelper
 import com.example.data.local.VolunteerSkills
 import com.example.data.local.VolunteerStatus
@@ -175,5 +176,73 @@ class VolunteerCoordinationTest {
         val fetchedDone = dao.getVolunteerByNik(uniqueNik)
         assertNotNull(fetchedDone)
         assertEquals(VolunteerStatus.DONE, fetchedDone!!.statusEnum())
+    }
+
+    @Test
+    fun deviceIdBinding_restrictsSptAccessToRegisteredDeviceAndAdminOnly() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = VolunteerRepository.getInstance(context)
+        val currentDeviceId = VolunteerDeviceBindingHelper.getCurrentDeviceBindingId(context)
+        assertTrue("Device Binding ID wajib terisi & berformat DEV-", currentDeviceId.startsWith("DEV-"))
+
+        val nik = "1706081503990088"
+        val registered = repository.registerVolunteer(
+            fullName = "Budi Santoso Relawan",
+            nik = nik,
+            phoneNumber = "081277001122",
+            organization = "Relawan Individu",
+            selectedSkills = listOf(VolunteerSkills.SAR),
+            homeDistrict = "Kota Mukomuko",
+            selfiePhotoUri = null,
+            certificatePhotoUri = null
+        )
+
+        // 1. Device ID saat registrasi wajib otomatis tersimpan dan cocok dengan perangkat pendaftar
+        assertEquals(currentDeviceId, registered.registeredDeviceId)
+        assertTrue(VolunteerDeviceBindingHelper.isRegisteredOnCurrentDevice(registered, currentDeviceId))
+
+        // 2. Relawan pendaftar (mode publik, perangkat sama) BOLEH mengakses SPT pribadinya
+        assertTrue(
+            VolunteerDeviceBindingHelper.canAccessPrivateSpt(
+                volunteer = registered,
+                isAdminLoggedIn = false,
+                currentDeviceId = currentDeviceId
+            )
+        )
+
+        // 3. Perangkat publik lain (Device ID berbeda) WAJIB DITOLAK mengakses SPT pribadi relawan
+        assertFalse(
+            VolunteerDeviceBindingHelper.canAccessPrivateSpt(
+                volunteer = registered,
+                isAdminLoggedIn = false,
+                currentDeviceId = "DEV-OTHERDEVICE00000000000000000000"
+            )
+        )
+
+        // 4. Data relawan tanpa Device ID (misal dummy publik) WAJIB DITOLAK pada mode publik
+        val dummyPublicVolunteer = InitialDummyVolunteers.getDummyVolunteers().first()
+        assertFalse(
+            VolunteerDeviceBindingHelper.canAccessPrivateSpt(
+                volunteer = dummyPublicVolunteer,
+                isAdminLoggedIn = false,
+                currentDeviceId = currentDeviceId
+            )
+        )
+
+        // 5. Admin Pusdalops yang login TETAP BOLEH mengakses SPT relawan dari perangkat manapun
+        assertTrue(
+            VolunteerDeviceBindingHelper.canAccessPrivateSpt(
+                volunteer = registered,
+                isAdminLoggedIn = true,
+                currentDeviceId = "DEV-ADMINTABLET99999999999999999999"
+            )
+        )
+        assertTrue(
+            VolunteerDeviceBindingHelper.canAccessPrivateSpt(
+                volunteer = dummyPublicVolunteer,
+                isAdminLoggedIn = true,
+                currentDeviceId = "DEV-ADMINTABLET99999999999999999999"
+            )
+        )
     }
 }

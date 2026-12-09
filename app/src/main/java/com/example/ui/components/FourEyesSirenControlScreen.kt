@@ -198,6 +198,11 @@ fun FourEyesSirenControlScreen(
                                 )
                             }
                         }
+                        ContextualSopInfoButton(
+                            moduleKey = com.example.model.SopModuleKey.SIRENE,
+                            iconTint = Color.White,
+                            isDark = true
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = if (activeSirenCount > 0) Color(0xFFB91C1C) else Color(0xFF0F172A)

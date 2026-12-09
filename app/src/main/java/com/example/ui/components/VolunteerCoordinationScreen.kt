@@ -132,6 +132,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.local.OfficerAuthManager
+import com.example.data.local.VolunteerDeviceBindingHelper
 import com.example.data.local.VolunteerEntity
 import com.example.data.local.VolunteerPoskoPoint
 import com.example.data.local.VolunteerPrivacyHelper
@@ -197,6 +198,7 @@ fun VolunteerCoordinationScreen(
     // Jika Admin sudah login, default tampilan membuka NIK/No. HP penuh.
     var simulatePublicPrivacyMask by rememberSaveable { mutableStateOf(false) }
     val isEffectiveAdminView = isOfficerLoggedIn && !simulatePublicPrivacyMask
+    val currentDeviceId = remember { repository.getCurrentDeviceBindingId() }
 
     // State Modal Penugasan Relawan
     var assigningVolunteer by remember { mutableStateOf<VolunteerEntity?>(null) }
@@ -227,43 +229,67 @@ fun VolunteerCoordinationScreen(
     val unsyncedLocalCount = volunteers.count { !it.isSyncedToCloud }
 
     val handleCheckInPosko: (VolunteerEntity) -> Unit = { volunteer ->
-        coroutineScope.launch {
-            val now = System.currentTimeMillis()
-            val updated = repository.checkInPosko(volunteer.nik, now)
-            val timeStr = VolunteerPrivacyHelper.formatWibTimeOnly(now)
+        if (!VolunteerDeviceBindingHelper.canAccessPrivateSpt(volunteer, isEffectiveAdminView, currentDeviceId)) {
             Toast.makeText(
                 context,
-                "CHECK-IN POSKO Berhasil: ${volunteer.fullName} sedang bertugas di ${updated?.effectivePoskoName() ?: volunteer.effectivePoskoName()} sejak $timeStr",
+                "Akses Ditolak: Check-in Posko hanya dapat dilakukan dari perangkat relawan pendaftar atau Admin Pusdalops.",
                 Toast.LENGTH_LONG
             ).show()
+        } else {
+            coroutineScope.launch {
+                val now = System.currentTimeMillis()
+                val updated = repository.checkInPosko(volunteer.nik, now)
+                val timeStr = VolunteerPrivacyHelper.formatWibTimeOnly(now)
+                Toast.makeText(
+                    context,
+                    "CHECK-IN POSKO Berhasil: ${volunteer.fullName} sedang bertugas di ${updated?.effectivePoskoName() ?: volunteer.effectivePoskoName()} sejak $timeStr",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     val handleCheckOutPosko: (VolunteerEntity) -> Unit = { volunteer ->
-        coroutineScope.launch {
-            val now = System.currentTimeMillis()
-            val updated = repository.checkOutPosko(volunteer.nik, now)
-            val timeStr = VolunteerPrivacyHelper.formatWibTimeOnly(now)
+        if (!VolunteerDeviceBindingHelper.canAccessPrivateSpt(volunteer, isEffectiveAdminView, currentDeviceId)) {
             Toast.makeText(
                 context,
-                "CHECK-OUT POSKO Tercatat: ${volunteer.fullName} keluar dari ${updated?.effectivePoskoName() ?: volunteer.effectivePoskoName()} pada $timeStr",
+                "Akses Ditolak: Check-out Posko hanya dapat dilakukan dari perangkat relawan pendaftar atau Admin Pusdalops.",
                 Toast.LENGTH_LONG
             ).show()
+        } else {
+            coroutineScope.launch {
+                val now = System.currentTimeMillis()
+                val updated = repository.checkOutPosko(volunteer.nik, now)
+                val timeStr = VolunteerPrivacyHelper.formatWibTimeOnly(now)
+                Toast.makeText(
+                    context,
+                    "CHECK-OUT POSKO Tercatat: ${volunteer.fullName} keluar dari ${updated?.effectivePoskoName() ?: volunteer.effectivePoskoName()} pada $timeStr",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     val handleDownloadSuratTugas: (VolunteerEntity) -> Unit = { volunteer ->
-        coroutineScope.launch {
-            repository.ensureAndGetSuratTugasPdf(
-                nikOrId = volunteer.nik,
-                officerName = officerName.ifBlank { volunteer.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } }
-            )
-            VolunteerAssignmentPdfGenerator.downloadAndShareAssignmentPdf(
-                context = context,
-                volunteer = volunteer,
-                officerName = officerName.ifBlank { volunteer.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } }
-            )
-            previewSuratTugasVolunteer = volunteer
+        if (!VolunteerDeviceBindingHelper.canAccessPrivateSpt(volunteer, isEffectiveAdminView, currentDeviceId)) {
+            Toast.makeText(
+                context,
+                "Akses SPT Ditolak: Dokumen SPT pribadi hanya dapat diakses oleh perangkat (ID Device) saat registrasi relawan atau Admin Pusdalops.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            coroutineScope.launch {
+                repository.ensureAndGetSuratTugasPdf(
+                    nikOrId = volunteer.nik,
+                    officerName = officerName.ifBlank { volunteer.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } }
+                )
+                VolunteerAssignmentPdfGenerator.downloadAndShareAssignmentPdf(
+                    context = context,
+                    volunteer = volunteer,
+                    officerName = officerName.ifBlank { volunteer.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } }
+                )
+                previewSuratTugasVolunteer = volunteer
+            }
         }
     }
 
@@ -437,6 +463,16 @@ fun VolunteerCoordinationScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.width(2.dp))
+
+                    ContextualSopInfoButton(
+                        moduleKey = com.example.model.SopModuleKey.RELAWAN,
+                        iconTint = Color.White,
+                        buttonSize = 36.dp,
+                        iconSize = 19.dp,
+                        isDark = true
+                    )
                 }
 
                 // Strip Status Offline-First SQLite + Kontrol Privasi NIK (1 Baris Ramping)
@@ -601,6 +637,7 @@ fun VolunteerCoordinationScreen(
                     totalButuhBantuan = totalButuhBantuan,
                     isOfficerLoggedIn = isOfficerLoggedIn,
                     isAdminView = isEffectiveAdminView,
+                    currentDeviceId = currentDeviceId,
                     officerName = officerName,
                     onExportAllVolunteersPdf = handleExportAllVolunteersPdf,
                     onExportAllVolunteersCsv = handleExportAllVolunteersCsv,
@@ -809,11 +846,12 @@ fun VolunteerCoordinationScreen(
         )
     }
 
-    // 3. Halaman / Modal Detail Relawan (Tombol Besar [ CHECK-IN POSKO ] Hijau & [ CHECK-OUT POSKO ] Merah + Unduh Surat Tugas)
+    // 3. Halaman / Modal Detail Relawan (Akses SPT & Absensi dikunci ketat ke Device ID pendaftar / Admin Pusdalops)
     if (selectedDetailVolunteer != null) {
         VolunteerDetailModalDialog(
             volunteer = selectedDetailVolunteer,
             isAdminView = isEffectiveAdminView,
+            currentDeviceId = currentDeviceId,
             onDismiss = { selectedDetailVolunteerNik = null },
             onCheckInPosko = { handleCheckInPosko(selectedDetailVolunteer) },
             onCheckOutPosko = { handleCheckOutPosko(selectedDetailVolunteer) },
@@ -821,21 +859,25 @@ fun VolunteerCoordinationScreen(
         )
     }
 
-    // 4. Dialog Pratinjau & Unduh Surat Tugas Digital (PDF)
+    // 4. Dialog Pratinjau & Unduh Surat Tugas Digital (PDF) — hanya tampil jika Device ID cocok atau Admin Pusdalops
     if (previewSuratTugasVolunteer != null) {
         val target = previewSuratTugasVolunteer!!
-        SuratTugasDigitalPreviewDialog(
-            volunteer = target,
-            officerName = officerName.ifBlank { target.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } },
-            onDismiss = { previewSuratTugasVolunteer = null },
-            onDownloadPdfFile = {
-                VolunteerAssignmentPdfGenerator.downloadAndShareAssignmentPdf(
-                    context = context,
-                    volunteer = target,
-                    officerName = officerName.ifBlank { target.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } }
-                )
-            }
-        )
+        if (VolunteerDeviceBindingHelper.canAccessPrivateSpt(target, isEffectiveAdminView, currentDeviceId)) {
+            SuratTugasDigitalPreviewDialog(
+                volunteer = target,
+                officerName = officerName.ifBlank { target.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } },
+                onDismiss = { previewSuratTugasVolunteer = null },
+                onDownloadPdfFile = {
+                    VolunteerAssignmentPdfGenerator.downloadAndShareAssignmentPdf(
+                        context = context,
+                        volunteer = target,
+                        officerName = officerName.ifBlank { target.verifiedByOfficer.ifBlank { "HITATUN ARAZAK" } }
+                    )
+                }
+            )
+        } else {
+            previewSuratTugasVolunteer = null
+        }
     }
 }
 
@@ -852,6 +894,7 @@ private fun VolunteerDashboardTabContent(
     totalButuhBantuan: Int,
     isOfficerLoggedIn: Boolean,
     isAdminView: Boolean,
+    currentDeviceId: String,
     officerName: String,
     onExportAllVolunteersPdf: (String) -> Unit,
     onExportAllVolunteersCsv: (String) -> Unit,
@@ -1275,6 +1318,7 @@ private fun VolunteerDashboardTabContent(
             VolunteerDirectoryCard(
                 volunteer = volunteer,
                 isAdminView = isAdminView,
+                currentDeviceId = currentDeviceId,
                 onOpenDetailClick = { onOpenDetailVolunteer(volunteer) },
                 onCheckInPosko = { onCheckInPosko(volunteer) },
                 onCheckOutPosko = { onCheckOutPosko(volunteer) },
@@ -2209,6 +2253,7 @@ private fun LegendDot(color: Color, label: String) {
 private fun VolunteerDirectoryCard(
     volunteer: VolunteerEntity,
     isAdminView: Boolean,
+    currentDeviceId: String,
     onOpenDetailClick: () -> Unit,
     onCheckInPosko: () -> Unit,
     onCheckOutPosko: () -> Unit,
@@ -2223,8 +2268,11 @@ private fun VolunteerDirectoryCard(
         VolunteerStatus.REJECTED -> Color(0xFFDC2626)
     }
 
-    val displayedNik = VolunteerPrivacyHelper.maskNik(volunteer.nik, isAdminView)
-    val displayedPhone = VolunteerPrivacyHelper.maskPhone(volunteer.phoneNumber, isAdminView)
+    val isOwnedByThisDevice = VolunteerDeviceBindingHelper.isRegisteredOnCurrentDevice(volunteer, currentDeviceId)
+    val canAccessSpt = VolunteerDeviceBindingHelper.canAccessPrivateSpt(volunteer, isAdminView, currentDeviceId)
+    val showUnmaskedIdentity = isAdminView || isOwnedByThisDevice
+    val displayedNik = VolunteerPrivacyHelper.maskNik(volunteer.nik, showUnmaskedIdentity)
+    val displayedPhone = VolunteerPrivacyHelper.maskPhone(volunteer.phoneNumber, showUnmaskedIdentity)
 
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -2477,123 +2525,187 @@ private fun VolunteerDirectoryCard(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         // Dua Tombol Besar: [ CHECK-IN POSKO ] (Hijau) dan [ CHECK-OUT POSKO ] (Merah)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = onCheckInPosko,
+                        if (canAccessSpt) {
+                            if (isOwnedByThisDevice && !isAdminView) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFDCFCE7),
+                                    border = BorderStroke(0.8.dp, Color(0xFF16A34A)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                        .testTag("badge_volunteer_device_matched_${volunteer.nik}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.VerifiedUser,
+                                            contentDescription = null,
+                                            tint = Color(0xFF15803D),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Perangkat Terverifikasi (ID Device Cocok • Akses SPT Pribadi Aktif)",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF166534)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Button(
+                                    onClick = onCheckInPosko,
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 40.dp)
+                                        .testTag("btn_checkin_${volunteer.nik}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Login,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "CHECK-IN POSKO",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                Button(
+                                    onClick = onCheckOutPosko,
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 40.dp)
+                                        .testTag("btn_checkout_${volunteer.nik}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "CHECK-OUT POSKO",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // Tombol "Unduh Surat Tugas" (PDF) — hanya terbuka untuk perangkat pendaftar atau Admin Pusdalops
+                            OutlinedButton(
+                                onClick = onDownloadSuratTugas,
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                border = BorderStroke(1.dp, Color(0xFF0284C7)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 40.dp)
-                                    .testTag("btn_checkin_${volunteer.nik}")
+                                    .fillMaxWidth()
+                                    .heightIn(min = 38.dp)
+                                    .testTag("btn_download_surat_tugas_${volunteer.nik}")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Login,
+                                    imageVector = Icons.Default.PictureAsPdf,
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                                    tint = Color(0xFF0284C7),
+                                    modifier = Modifier.size(15.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "CHECK-IN POSKO",
+                                    text = "Unduh Surat Tugas (PDF)",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF0284C7),
                                     maxLines = 1,
                                     softWrap = false
                                 )
                             }
 
-                            Button(
-                                onClick = onCheckOutPosko,
+                            if (isAdminView) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val cardContext = androidx.compose.ui.platform.LocalContext.current
+                                val cardLetterNo = volunteer.suratTugasNumber.ifBlank {
+                                    com.example.util.VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
+                                }
+                                val cardSuratTugasSpec = com.example.model.TteDocumentDraftSpec(
+                                    documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                                        com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                                        "${volunteer.nik}_$cardLetterNo"
+                                    ),
+                                    category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
+                                    nomorSurat = cardLetterNo,
+                                    docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
+                                    perihal = "Penugasan Relawan ${volunteer.fullName} (NIK ${volunteer.nik}) di ${volunteer.effectivePoskoName()}",
+                                    pengirimTujuan = "${volunteer.fullName} (${volunteer.organization.ifBlank { "Relawan TRC BPBD" }})",
+                                    generateDraftPdfFile = {
+                                        com.example.util.VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
+                                            context = cardContext,
+                                            volunteer = volunteer,
+                                            assignedDistrict = volunteer.effectivePoskoDistrict(),
+                                            assignedPoskoName = volunteer.effectivePoskoName(),
+                                            assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
+                                            letterNumber = cardLetterNo,
+                                            officerName = "Petugas Pusdalops-PB"
+                                        )
+                                    }
+                                )
+                                UniversalTteActionBar(
+                                    spec = cardSuratTugasSpec,
+                                    darkSurface = false,
+                                    compact = true
+                                )
+                            }
+                        } else {
+                            Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 40.dp)
-                                    .testTag("btn_checkout_${volunteer.nik}")
+                                    .fillMaxWidth()
+                                    .testTag("banner_card_spt_locked_${volunteer.nik}")
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "CHECK-OUT POSKO",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = "Dokumen SPT Terkunci",
+                                        tint = Color(0xFF64748B),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "SPT Pribadi Terkunci • Hanya dapat diakses dari perangkat pendaftar (ID Device cocok) atau Admin Pusdalops.",
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF475569)
+                                    )
+                                }
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        // Tombol "Unduh Surat Tugas" (PDF)
-                        OutlinedButton(
-                            onClick = onDownloadSuratTugas,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFF0284C7)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 38.dp)
-                                .testTag("btn_download_surat_tugas_${volunteer.nik}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PictureAsPdf,
-                                contentDescription = null,
-                                tint = Color(0xFF0284C7),
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Unduh Surat Tugas (PDF)",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0284C7),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-                        val cardContext = androidx.compose.ui.platform.LocalContext.current
-                        val cardLetterNo = volunteer.suratTugasNumber.ifBlank {
-                            com.example.util.VolunteerAssignmentPdfGenerator.buildLetterNumber(volunteer.nik)
-                        }
-                        val cardSuratTugasSpec = com.example.model.TteDocumentDraftSpec(
-                            documentKey = com.example.model.TteDocumentCategory.buildStableKey(
-                                com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
-                                "${volunteer.nik}_$cardLetterNo"
-                            ),
-                            category = com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
-                            nomorSurat = cardLetterNo,
-                            docTitle = "Surat Tugas Relawan • ${volunteer.fullName}",
-                            perihal = "Penugasan Relawan ${volunteer.fullName} (NIK ${volunteer.nik}) di ${volunteer.effectivePoskoName()}",
-                            pengirimTujuan = "${volunteer.fullName} (${volunteer.organization.ifBlank { "Relawan TRC BPBD" }})",
-                            generateDraftPdfFile = {
-                                com.example.util.VolunteerAssignmentPdfGenerator.generateAssignmentPdfFile(
-                                    context = cardContext,
-                                    volunteer = volunteer,
-                                    assignedDistrict = volunteer.effectivePoskoDistrict(),
-                                    assignedPoskoName = volunteer.effectivePoskoName(),
-                                    assignedShift = volunteer.assignedShift.ifBlank { "Shift Pagi (08:00 - 16:00 WIB)" },
-                                    letterNumber = cardLetterNo,
-                                    officerName = "Petugas Pusdalops-PB"
-                                )
-                            }
-                        )
-                        UniversalTteActionBar(
-                            spec = cardSuratTugasSpec,
-                            darkSurface = false,
-                            compact = true
-                        )
                     }
                 }
             }
@@ -2729,7 +2841,7 @@ private fun VolunteerRegistrationTabContent(
                             color = Color(0xFF0F172A)
                         )
                         Text(
-                            text = "Data NIK (Primary Key) & No. HP Anda dilindungi enkripsi privasi dan hanya dapat dilihat oleh Admin Pusdalops BPBD.",
+                            text = "Data NIK (Primary Key) & No. HP Anda dilindungi penyamaran privasi publik. ID Perangkat Anda otomatis ditautkan saat mendaftar sehingga dokumen SPT pribadi hanya dapat diakses dari perangkat ini atau oleh Admin Pusdalops BPBD.",
                             fontSize = 10.5.sp,
                             color = Color(0xFF64748B),
                             lineHeight = 14.sp

@@ -322,6 +322,11 @@ fun EOfficeSecretariatScreen(
                             tint = Color(0xFF6EE7B7)
                         )
                     }
+                    ContextualSopInfoButton(
+                        moduleKey = com.example.model.SopModuleKey.KESEKRETARIATAN,
+                        iconTint = Color.White,
+                        isDark = true
+                    )
                 }
             )
         }

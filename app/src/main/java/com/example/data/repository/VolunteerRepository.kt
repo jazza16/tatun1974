@@ -8,6 +8,7 @@ import android.util.Log
 import com.example.data.local.InitialDummyVolunteers
 import com.example.data.local.VolunteerDao
 import com.example.data.local.VolunteerDatabase
+import com.example.data.local.VolunteerDeviceBindingHelper
 import com.example.data.local.VolunteerEntity
 import com.example.data.local.VolunteerPrivacyHelper
 import com.example.data.local.VolunteerStatus
@@ -76,6 +77,7 @@ class VolunteerRepository private constructor(
             if (_isOnline.value && !SandboxTrainingManager.isSandboxModeActive()) {
                 syncPendingOfflineVolunteersToFirestore()
                 startRealtimeFirestoreListener()
+                syncOwnDeviceVolunteersFromFirestore()
             }
         }
         scope.launch {
@@ -143,6 +145,7 @@ class VolunteerRepository private constructor(
         val id = "REL-MMK-$shortCode"
         val onlineNow = checkNetworkOnline(appContext)
         _isOnline.value = onlineNow
+        val deviceBindingId = VolunteerDeviceBindingHelper.getCurrentDeviceBindingId(appContext)
 
         val entity = VolunteerEntity(
             nik = cleanedNik, // Primary Key
@@ -168,7 +171,8 @@ class VolunteerRepository private constructor(
             registeredAt = now,
             updatedAt = now,
             verifiedByOfficer = "",
-            isSyncedToCloud = false
+            isSyncedToCloud = false,
+            registeredDeviceId = deviceBindingId
         )
 
         // 1. Insert ke SQLite dengan OnConflictStrategy.ABORT (menjamin Primary Key NIK tidak ganda)
@@ -441,6 +445,8 @@ class VolunteerRepository private constructor(
                 val ok = pushSingleVolunteerToFirestore(volunteer)
                 if (ok) syncedCount++
             }
+            // Tarik juga pembaruan status/penugasan SPT milik perangkat relawan ini dari Cloud Firestore
+            syncOwnDeviceVolunteersFromFirestore()
             _lastSyncStatus.value = if (syncedCount > 0) {
                 "Auto-Sync Berhasil: $syncedCount data relawan lokal tersinkron ke Cloud Firestore"
             } else {
@@ -452,6 +458,103 @@ class VolunteerRepository private constructor(
             _isSyncing.value = false
         }
         return syncedCount
+    }
+
+    fun getCurrentDeviceBindingId(): String {
+        return VolunteerDeviceBindingHelper.getCurrentDeviceBindingId(appContext)
+    }
+
+    /**
+     * Menarik pembaruan status (Verified / Assigned / Nomor SPT) HANYA untuk relawan
+     * yang terdaftar menggunakan ID perangkat ini, agar relawan pendaftar dapat langsung
+     * mengakses SPT pribadinya setelah disahkan Admin Pusdalops tanpa mengunduh data orang lain.
+     */
+    suspend fun syncOwnDeviceVolunteersFromFirestore() {
+        if (SandboxTrainingManager.isSandboxModeActive()) return
+        if (!checkNetworkOnline(appContext)) return
+        val currentDeviceId = getCurrentDeviceBindingId()
+        if (currentDeviceId.isBlank()) return
+        try {
+            val firestore = com.example.data.local.FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull()
+                ?: return
+            val snapshot = firestore.collection(COLLECTION_VOLUNTEERS)
+                .whereEqualTo("registeredDeviceId", currentDeviceId)
+                .get()
+                .await()
+            for (doc in snapshot.documents) {
+                upsertVolunteerFromFirestoreDoc(doc)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Sinkronisasi SPT perangkat relawan dilewati: ${e.message}")
+        }
+    }
+
+    private suspend fun upsertVolunteerFromFirestoreDoc(doc: com.google.firebase.firestore.DocumentSnapshot) {
+        try {
+            val nik = doc.getString("nik") ?: return
+            val id = doc.getString("id") ?: doc.id
+            val fullName = doc.getString("fullName") ?: return
+            val phoneNumber = doc.getString("phoneNumber") ?: ""
+            val organization = doc.getString("organization") ?: "Relawan Individu"
+            val skillsCsv = doc.getString("skillsCsv") ?: ""
+            val homeDistrict = doc.getString("homeDistrict") ?: "Kota Mukomuko"
+            val assignedDistrict = doc.getString("assignedDistrict") ?: ""
+            val assignedPoskoName = doc.getString("assignedPoskoName") ?: ""
+            val assignedShift = doc.getString("assignedShift") ?: ""
+            val status = doc.getString("status") ?: VolunteerStatus.PENDING.code
+            val isActive = doc.getBoolean("isActive") ?: true
+            val needsAssistance = doc.getBoolean("needsAssistance") ?: false
+            val assistanceNote = doc.getString("assistanceNote") ?: ""
+            val selfiePhotoUri = doc.getString("selfiePhotoUri")
+            val certificatePhotoUri = doc.getString("certificatePhotoUri")
+            val waktuCheckIn = doc.getLong("waktu_checkin") ?: doc.getLong("waktuCheckIn")
+            val waktuCheckOut = doc.getLong("waktu_checkout") ?: doc.getLong("waktuCheckOut")
+            val suratTugasNumber = doc.getString("suratTugasNumber") ?: ""
+            val suratTugasPdfPath = doc.getString("suratTugasPdfPath")
+            val registeredAt = doc.getLong("registeredAt") ?: System.currentTimeMillis()
+            val remoteUpdatedAt = doc.getLong("updatedAt") ?: registeredAt
+            val verifiedByOfficer = doc.getString("verifiedByOfficer") ?: ""
+            val existingLocal = dao.getVolunteerByNik(nik)
+            val registeredDeviceId = doc.getString("registeredDeviceId")
+                ?.takeIf { it.isNotBlank() }
+                ?: existingLocal?.registeredDeviceId
+                ?: ""
+
+            if (existingLocal == null ||
+                (existingLocal.isSyncedToCloud && remoteUpdatedAt >= existingLocal.updatedAt)
+            ) {
+                dao.upsertVolunteer(
+                    VolunteerEntity(
+                        nik = nik,
+                        id = id,
+                        fullName = fullName,
+                        phoneNumber = phoneNumber,
+                        organization = organization,
+                        skillsCsv = skillsCsv,
+                        homeDistrict = homeDistrict,
+                        assignedDistrict = assignedDistrict,
+                        assignedPoskoName = assignedPoskoName,
+                        assignedShift = assignedShift,
+                        status = status,
+                        isActive = isActive,
+                        needsAssistance = needsAssistance,
+                        assistanceNote = assistanceNote,
+                        selfiePhotoUri = selfiePhotoUri,
+                        certificatePhotoUri = certificatePhotoUri,
+                        waktuCheckIn = waktuCheckIn,
+                        waktuCheckOut = waktuCheckOut,
+                        suratTugasNumber = suratTugasNumber,
+                        suratTugasPdfPath = existingLocal?.suratTugasPdfPath ?: suratTugasPdfPath,
+                        registeredAt = registeredAt,
+                        updatedAt = remoteUpdatedAt,
+                        verifiedByOfficer = verifiedByOfficer,
+                        isSyncedToCloud = true,
+                        registeredDeviceId = registeredDeviceId
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private suspend fun pushSingleVolunteerToFirestore(entity: VolunteerEntity): Boolean {
@@ -483,7 +586,8 @@ class VolunteerRepository private constructor(
                 "registeredAt" to entity.registeredAt,
                 "updatedAt" to entity.updatedAt,
                 "verifiedByOfficer" to entity.verifiedByOfficer,
-                "isSyncedToCloud" to true
+                "isSyncedToCloud" to true,
+                "registeredDeviceId" to entity.registeredDeviceId
             )
             // Gunakan NIK sebagai Document Primary Key di Cloud Firestore
             firestore.collection(COLLECTION_VOLUNTEERS)
@@ -513,66 +617,7 @@ class VolunteerRepository private constructor(
                     if (!com.example.data.local.OfficerAuthManager(appContext).isOfficerLoggedIn()) return@addSnapshotListener
                     scope.launch {
                         for (doc in snapshot.documents) {
-                            try {
-                                val nik = doc.getString("nik") ?: continue
-                                val id = doc.getString("id") ?: doc.id
-                                val fullName = doc.getString("fullName") ?: continue
-                                val phoneNumber = doc.getString("phoneNumber") ?: ""
-                                val organization = doc.getString("organization") ?: "Relawan Individu"
-                                val skillsCsv = doc.getString("skillsCsv") ?: ""
-                                val homeDistrict = doc.getString("homeDistrict") ?: "Kota Mukomuko"
-                                val assignedDistrict = doc.getString("assignedDistrict") ?: ""
-                                val assignedPoskoName = doc.getString("assignedPoskoName") ?: ""
-                                val assignedShift = doc.getString("assignedShift") ?: ""
-                                val status = doc.getString("status") ?: VolunteerStatus.PENDING.code
-                                val isActive = doc.getBoolean("isActive") ?: true
-                                val needsAssistance = doc.getBoolean("needsAssistance") ?: false
-                                val assistanceNote = doc.getString("assistanceNote") ?: ""
-                                val selfiePhotoUri = doc.getString("selfiePhotoUri")
-                                val certificatePhotoUri = doc.getString("certificatePhotoUri")
-                                val waktuCheckIn = doc.getLong("waktu_checkin") ?: doc.getLong("waktuCheckIn")
-                                val waktuCheckOut = doc.getLong("waktu_checkout") ?: doc.getLong("waktuCheckOut")
-                                val suratTugasNumber = doc.getString("suratTugasNumber") ?: ""
-                                val suratTugasPdfPath = doc.getString("suratTugasPdfPath")
-                                val registeredAt = doc.getLong("registeredAt") ?: System.currentTimeMillis()
-                                val remoteUpdatedAt = doc.getLong("updatedAt") ?: registeredAt
-                                val verifiedByOfficer = doc.getString("verifiedByOfficer") ?: ""
-
-                                val existingLocal = dao.getVolunteerByNik(nik)
-                                if (existingLocal == null ||
-                                    (existingLocal.isSyncedToCloud && remoteUpdatedAt >= existingLocal.updatedAt)
-                                ) {
-                                    dao.upsertVolunteer(
-                                        VolunteerEntity(
-                                            nik = nik,
-                                            id = id,
-                                            fullName = fullName,
-                                            phoneNumber = phoneNumber,
-                                            organization = organization,
-                                            skillsCsv = skillsCsv,
-                                            homeDistrict = homeDistrict,
-                                            assignedDistrict = assignedDistrict,
-                                            assignedPoskoName = assignedPoskoName,
-                                            assignedShift = assignedShift,
-                                            status = status,
-                                            isActive = isActive,
-                                            needsAssistance = needsAssistance,
-                                            assistanceNote = assistanceNote,
-                                            selfiePhotoUri = selfiePhotoUri,
-                                            certificatePhotoUri = certificatePhotoUri,
-                                            waktuCheckIn = waktuCheckIn,
-                                            waktuCheckOut = waktuCheckOut,
-                                            suratTugasNumber = suratTugasNumber,
-                                            suratTugasPdfPath = existingLocal?.suratTugasPdfPath ?: suratTugasPdfPath,
-                                            registeredAt = registeredAt,
-                                            updatedAt = remoteUpdatedAt,
-                                            verifiedByOfficer = verifiedByOfficer,
-                                            isSyncedToCloud = true
-                                        )
-                                    )
-                                }
-                            } catch (_: Exception) {
-                            }
+                            upsertVolunteerFromFirestoreDoc(doc)
                         }
                     }
                 }

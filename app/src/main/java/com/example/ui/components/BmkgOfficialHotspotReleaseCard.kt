@@ -247,6 +247,14 @@ fun BmkgOfficialHotspotReleaseCard(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
+
+                ContextualSopInfoButton(
+                    moduleKey = com.example.model.SopModuleKey.KARHUTLA,
+                    iconTint = if (isDark) Color(0xFF38BDF8) else BmkgOceanBlue,
+                    buttonSize = 40.dp,
+                    iconSize = 20.dp,
+                    isDark = isDark
+                )
             }
 
             Spacer(modifier = Modifier.height(7.dp))

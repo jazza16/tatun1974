@@ -166,6 +166,10 @@ fun DalaAssessmentScreen(
                         }
                     },
                     actions = {
+                        ContextualSopInfoButton(
+                            moduleKey = com.example.model.SopModuleKey.DALA,
+                            iconTint = Color.White
+                        )
                         Box {
                             IconButton(
                                 onClick = { showOverflowMenu = true },

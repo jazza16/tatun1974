@@ -214,6 +214,11 @@ fun PoskoLogisticsManagementScreen(
                     }
                 },
                 actions = {
+                    ContextualSopInfoButton(
+                        moduleKey = com.example.model.SopModuleKey.LOGISTIK,
+                        iconTint = Color.White,
+                        isDark = true
+                    )
                     IconButton(
                         onClick = { showStockOpnameExportDialog = true },
                         modifier = Modifier

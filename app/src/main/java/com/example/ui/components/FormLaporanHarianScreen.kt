@@ -635,6 +635,10 @@ fun FormLaporanHarianScreen(
                     }
                 },
                 actions = {
+                    ContextualSopInfoButton(
+                        moduleKey = com.example.model.SopModuleKey.LAPORAN_HARIAN,
+                        iconTint = Color.White
+                    )
                     IconButton(
                         onClick = { showMonthlyArchiveDialog = true },
                         modifier = Modifier

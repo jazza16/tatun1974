@@ -816,7 +816,8 @@ service cloud.firestore {
           && (!('registeredAt' in data) || data.registeredAt is int)
           && (!('updatedAt' in data) || data.updatedAt is int)
           && (!('verifiedByOfficer' in data) || (data.verifiedByOfficer is string && data.verifiedByOfficer.size() <= 150))
-          && (!('isSyncedToCloud' in data) || data.isSyncedToCloud is bool);
+          && (!('isSyncedToCloud' in data) || data.isSyncedToCloud is bool)
+          && (!('registeredDeviceId' in data) || (data.registeredDeviceId is string && data.registeredDeviceId.size() <= 128));
     }
 
     match /bpbd_volunteers/{volunteerId} {
@@ -830,13 +831,21 @@ service cloud.firestore {
                          'status', 'isActive', 'needsAssistance', 'assistanceNote',
                          'selfiePhotoUri', 'certificatePhotoUri', 'waktu_checkin', 'waktu_checkout',
                          'suratTugasNumber', 'suratTugasPdfPath', 'registeredAt', 'updatedAt',
-                         'verifiedByOfficer', 'isSyncedToCloud'
+                         'verifiedByOfficer', 'isSyncedToCloud', 'registeredDeviceId'
                        ])
                     && isValidBpbdVolunteer(incoming());
       allow update: if isValidId(volunteerId)
                     && incoming().nik == volunteerId
                     && incoming().nik == existing().nik
                     && (!('registeredAt' in existing()) || incoming().registeredAt == existing().registeredAt)
+                    && (
+                         !('registeredDeviceId' in existing())
+                         || existing().registeredDeviceId == ''
+                         || (
+                              'registeredDeviceId' in incoming()
+                              && incoming().registeredDeviceId == existing().registeredDeviceId
+                            )
+                       )
                     && incoming().keys().hasAll(['id', 'fullName', 'nik', 'phoneNumber', 'organization', 'skillsCsv', 'status'])
                     && incoming().keys().hasOnly([
                          'nik', 'id', 'fullName', 'phoneNumber', 'organization', 'skillsCsv',
@@ -844,7 +853,7 @@ service cloud.firestore {
                          'status', 'isActive', 'needsAssistance', 'assistanceNote',
                          'selfiePhotoUri', 'certificatePhotoUri', 'waktu_checkin', 'waktu_checkout',
                          'suratTugasNumber', 'suratTugasPdfPath', 'registeredAt', 'updatedAt',
-                         'verifiedByOfficer', 'isSyncedToCloud'
+                         'verifiedByOfficer', 'isSyncedToCloud', 'registeredDeviceId'
                        ])
                     && isValidBpbdVolunteer(incoming());
       allow delete: if isSignedIn() && isValidId(volunteerId);
