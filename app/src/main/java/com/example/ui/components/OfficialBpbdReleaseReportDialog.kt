@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -513,8 +514,11 @@ fun OfficialBpbdReleaseReportFormDialog(
 
         var isSavingEOffice by remember { mutableStateOf(false) }
         var autoSubmitTteOnArchive by remember { mutableStateOf(true) }
-        var submitDualTteSignatories by remember(selectedTier) {
-            mutableStateOf(selectedTier.usesDualHierarchicalSignature)
+        var includeLeftSignatureColumn by remember {
+            mutableStateOf(initialDraft.includeLeftSignatureColumn)
+        }
+        var submitDualTteSignatories by remember {
+            mutableStateOf(initialDraft.includeLeftSignatureColumn)
         }
         var hasArchivedAndSubmittedInSession by remember { mutableStateOf(false) }
 
@@ -633,6 +637,11 @@ fun OfficialBpbdReleaseReportFormDialog(
             penandatanganJabatan = fresh.penandatanganJabatan
             penandatanganNama = fresh.penandatanganNama
             penandatanganNip = fresh.penandatanganNip
+            includeLeftSignatureColumn = fresh.includeLeftSignatureColumn
+            submitDualTteSignatories = fresh.includeLeftSignatureColumn
+            if (!fresh.includeLeftSignatureColumn) {
+                pelaporDropdownExpanded = false
+            }
         }
 
         fun buildCurrentPayload(): OfficialBpbdReleaseReportPayload {
@@ -654,14 +663,15 @@ fun OfficialBpbdReleaseReportFormDialog(
                 section3ArahanDanTindakLanjut = section3.trim(),
                 section4Penutup = section4.trim(),
                 tembusanText = tembusanText.trim(),
-                pelaporJabatan = pelaporJabatan.trim(),
-                pelaporNama = pelaporNama.trim(),
-                pelaporNip = pelaporNip.trim(),
+                pelaporJabatan = if (includeLeftSignatureColumn) pelaporJabatan.trim() else "",
+                pelaporNama = if (includeLeftSignatureColumn) pelaporNama.trim() else "",
+                pelaporNip = if (includeLeftSignatureColumn) pelaporNip.trim() else "",
                 penandatanganJabatan = penandatanganJabatan.trim(),
                 penandatanganNama = penandatanganNama.trim(),
                 penandatanganNip = penandatanganNip.trim(),
                 preparednessLanguageMode = selectedLanguageMode,
-                preparednessFrameworkOption = selectedFrameworkOption
+                preparednessFrameworkOption = selectedFrameworkOption,
+                includeLeftSignatureColumn = includeLeftSignatureColumn
             )
         }
 
@@ -1337,101 +1347,156 @@ fun OfficialBpbdReleaseReportFormDialog(
                         fontWeight = FontWeight.ExtraBold
                     )
 
-                    if (selectedTier.usesDualHierarchicalSignature) {
-                        Text(
-                            text = "Kolom Kiri (Pejabat / Petugas Penyusun & Pelapor):",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F766E)
-                        )
-                        ExposedDropdownMenuBox(
-                            expanded = pelaporDropdownExpanded,
-                            onExpandedChange = { pelaporDropdownExpanded = !pelaporDropdownExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = "${pelaporNama.ifBlank { "Pilih Pejabat Pelapor" }} (NIP. ${pelaporNip.ifBlank { "-" }})",
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                label = { Text("Pilih Akun Pejabat / Petugas Pelapor (Kolom Kiri)") },
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = pelaporDropdownExpanded)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                    .testTag("dropdown_release_pelapor_signatory")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Kolom Kiri (Pejabat / Petugas Penyusun & Pelapor):",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (includeLeftSignatureColumn) Color(0xFF0F766E) else Color(0xFF64748B)
                             )
-                            ExposedDropdownMenu(
+                            Text(
+                                text = if (includeLeftSignatureColumn) {
+                                    "ON • Blok TTE sebelah kiri ditampilkan pada PDF & Cetak A4"
+                                } else {
+                                    "OFF • Kolom TTE sebelah kiri dikosongkan (hanya Kolom Kanan)"
+                                },
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                lineHeight = 13.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = includeLeftSignatureColumn,
+                            onCheckedChange = { enabled ->
+                                includeLeftSignatureColumn = enabled
+                                submitDualTteSignatories = enabled
+                                if (!enabled) {
+                                    pelaporDropdownExpanded = false
+                                }
+                            },
+                            modifier = Modifier.testTag("switch_release_left_tte_column")
+                        )
+                    }
+
+                    AnimatedVisibility(visible = includeLeftSignatureColumn) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ExposedDropdownMenuBox(
                                 expanded = pelaporDropdownExpanded,
-                                onDismissRequest = { pelaporDropdownExpanded = false }
+                                onExpandedChange = { pelaporDropdownExpanded = !pelaporDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                authorizedSignatories.forEach { officer ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(officer.fullName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                Text("${officer.role} • NIP. ${officer.nip}", fontSize = 10.sp)
+                                OutlinedTextField(
+                                    value = "${pelaporNama.ifBlank { "Pilih Pejabat Pelapor" }} (NIP. ${pelaporNip.ifBlank { "-" }})",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Pilih Akun Pejabat / Petugas Pelapor (Kolom Kiri)") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = pelaporDropdownExpanded)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                        .testTag("dropdown_release_pelapor_signatory")
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = pelaporDropdownExpanded,
+                                    onDismissRequest = { pelaporDropdownExpanded = false }
+                                ) {
+                                    authorizedSignatories.forEach { officer ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(officer.fullName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                    Text("${officer.role} • NIP. ${officer.nip}", fontSize = 10.sp)
+                                                }
+                                            },
+                                            onClick = {
+                                                pelaporNama = officer.fullName
+                                                pelaporNip = officer.nip
+                                                pelaporJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
+                                                    rawRole = officer.role,
+                                                    rawNip = officer.nip,
+                                                    rawName = officer.fullName,
+                                                    uppercase = false
+                                                )
+                                                pelaporDropdownExpanded = false
                                             }
-                                        },
-                                        onClick = {
-                                            pelaporNama = officer.fullName
-                                            pelaporNip = officer.nip
-                                            pelaporJabatan = com.example.data.local.OfficialAsnBpbdPersonnel.resolveOfficialNaskahJabatan(
-                                                rawRole = officer.role,
-                                                rawNip = officer.nip,
-                                                rawName = officer.fullName,
-                                                uppercase = false
-                                            )
-                                            pelaporDropdownExpanded = false
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
+                            OutlinedTextField(
+                                value = pelaporJabatan,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Jabatan Pelapor (Otomatis Sesuai Kewenangan ASN)") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("input_release_pelapor_jabatan")
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = pelaporNama,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Nama Lengkap Pelapor") },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("input_release_pelapor_nama")
+                                )
+                                OutlinedTextField(
+                                    value = pelaporNip,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("NIP Pelapor") },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("input_release_pelapor_nip")
+                                )
+                            }
                         }
-                        OutlinedTextField(
-                            value = pelaporJabatan,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Jabatan Pelapor (Otomatis Sesuai Kewenangan ASN)") },
-                            singleLine = true,
+                    }
+
+                    if (!includeLeftSignatureColumn) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("input_release_pelapor_jabatan")
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .testTag("banner_release_left_tte_empty")
                         ) {
-                            OutlinedTextField(
-                                value = pelaporNama,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Nama Lengkap Pelapor") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("input_release_pelapor_nama")
-                            )
-                            OutlinedTextField(
-                                value = pelaporNip,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("NIP Pelapor") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("input_release_pelapor_nip")
+                            Text(
+                                text = "Kolom TTE sebelah kiri dikosongkan. Geser tombol ke ON kapan saja bila ingin menampilkan Pejabat Pelapor di sisi kiri dokumen.",
+                                fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 14.5.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             )
                         }
                     }
 
                     Text(
-                        text = if (selectedTier.usesDualHierarchicalSignature) {
+                        text = if (includeLeftSignatureColumn) {
                             "Kolom Kanan (Mengetahui / Atasan Penerima Laporan):"
                         } else {
-                            "Kolom Kanan — Pejabat Penandatangan Utama (Kepala Pelaksana BPBD):"
+                            "Kolom Kanan — Pejabat Penandatangan Utama (Kolom Kiri Kosong):"
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -1449,7 +1514,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                             singleLine = true,
                             label = {
                                 Text(
-                                    if (selectedTier.usesDualHierarchicalSignature) {
+                                    if (includeLeftSignatureColumn) {
                                         "Pilih Akun Pejabat Mengetahui (Kolom Kanan)"
                                     } else {
                                         "Pilih Akun Pejabat Penandatangan TTE (Kolom Kanan)"
@@ -1582,7 +1647,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 )
                             }
 
-                            if (autoSubmitTteOnArchive && selectedTier.usesDualHierarchicalSignature) {
+                            if (autoSubmitTteOnArchive && includeLeftSignatureColumn) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1655,7 +1720,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     val res = repo.registerOfficialReleaseOrLeadershipReportToOutgoing(
                                         payload = payload,
                                         autoSubmitTte = autoSubmitTteOnArchive,
-                                        submitDualHierarchicalSignatories = submitDualTteSignatories
+                                        submitDualHierarchicalSignatories = includeLeftSignatureColumn && submitDualTteSignatories
                                     )
                                     isSavingEOffice = false
                                     res.onSuccess { record ->
@@ -1728,7 +1793,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                                 .registerOfficialReleaseOrLeadershipReportToOutgoing(
                                                     payload = payload,
                                                     autoSubmitTte = true,
-                                                    submitDualHierarchicalSignatories = submitDualTteSignatories
+                                                    submitDualHierarchicalSignatories = includeLeftSignatureColumn && submitDualTteSignatories
                                                 )
                                         }
                                     }
@@ -1778,7 +1843,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                                 .registerOfficialReleaseOrLeadershipReportToOutgoing(
                                                     payload = payload,
                                                     autoSubmitTte = true,
-                                                    submitDualHierarchicalSignatories = submitDualTteSignatories
+                                                    submitDualHierarchicalSignatories = includeLeftSignatureColumn && submitDualTteSignatories
                                                 )
                                         }
                                     }

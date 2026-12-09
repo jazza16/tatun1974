@@ -476,7 +476,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
     suspend fun registerOfficialReleaseOrLeadershipReportToOutgoing(
         payload: com.example.util.OfficialBpbdReleaseReportPayload,
         autoSubmitTte: Boolean = true,
-        submitDualHierarchicalSignatories: Boolean = payload.hierarchyTier.usesDualHierarchicalSignature
+        submitDualHierarchicalSignatories: Boolean = payload.includeLeftSignatureColumn
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
         val officerAuth = OfficerAuthManager(appContext)
         if (!officerAuth.isOfficerLoggedIn()) {
@@ -600,7 +600,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
 
             if (tteRepo != null) {
                 if (submitDualHierarchicalSignatories &&
-                    payload.hierarchyTier.usesDualHierarchicalSignature &&
+                    payload.includeLeftSignatureColumn &&
                     payload.pelaporNama.isNotBlank()
                 ) {
                     val pelaporOption = resolveSignatoryOption(

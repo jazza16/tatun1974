@@ -260,7 +260,8 @@ data class OfficialBpbdReleaseReportPayload(
     val penandatanganNama: String,
     val penandatanganNip: String,
     val preparednessLanguageMode: PreparednessLanguageMode = documentMode.defaultPreparednessLanguageMode(),
-    val preparednessFrameworkOption: PreparednessFrameworkOption = PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA
+    val preparednessFrameworkOption: PreparednessFrameworkOption = PreparednessFrameworkOption.LOKAL_MUKOMUKO_UTAMA,
+    val includeLeftSignatureColumn: Boolean = hierarchyTier.usesDualHierarchicalSignature
 )
 
 /**
@@ -1397,10 +1398,10 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         )
                     }
 
-                    if (payload.hierarchyTier.usesDualHierarchicalSignature) {
-                        // Standar Baku Berjenjang J1–J2:
-                        // - Kolom KIRI (SLOT_LEFT)  : Pejabat / Petugas Pelapor & Penyusun (Operator pada J1, Manajer pada J2)
-                        // - Kolom KANAN (SLOT_RIGHT): Pejabat Mengetahui / Atasan Penerima Laporan (Manajer pada J1, Kepala Pelaksana BPBD pada J2)
+                    if (payload.includeLeftSignatureColumn) {
+                        // Standar Baku 2 Kolom TTE (Kolom Kiri Aktif):
+                        // - Kolom KIRI (SLOT_LEFT)  : Pejabat / Petugas Pelapor & Penyusun
+                        // - Kolom KANAN (SLOT_RIGHT): Pejabat Mengetahui / Atasan Penerima Laporan
                         val leftHeaderCaption = "Yang Melaporkan / Penyusun,"
                         val rightHeaderCaption = "${payload.tempatSurat}, ${payload.tanggalSuratDisplay}"
 
@@ -1723,7 +1724,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
         val colThirdW = contentW / 3f
         val leftCx = MARGIN + (colThirdW * 0.55f)
         val rightCx = A4_WIDTH - MARGIN - (colThirdW * 0.55f)
-        val fallbackAnchors = if (payload.hierarchyTier.usesDualHierarchicalSignature) {
+        val fallbackAnchors = if (payload.includeLeftSignatureColumn) {
             listOf(
                 TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
                     slotTag = TteSignaturePlacementStandard.SLOT_LEFT,
