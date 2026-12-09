@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GpsFixed
@@ -96,7 +97,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.api.FirmsSensorSource
+import com.example.viewmodel.GeomimoUiState
+import com.example.viewmodel.GeomimoViewModel
 import com.example.data.api.HotspotConfidenceLevel
 import com.example.data.api.NasaFirmsHotspot
 import com.example.data.api.NasaFirmsHotspotService
@@ -122,6 +126,7 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 import java.util.Locale
@@ -154,6 +159,7 @@ fun FirmsHotspotOsmMapSection(
     currentDistrict: District,
     onCall117: () -> Unit,
     isDark: Boolean = isSystemInDarkTheme(),
+    geomimoViewModel: GeomimoViewModel = viewModel(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -179,6 +185,9 @@ fun FirmsHotspotOsmMapSection(
     var showFirmsWmsOverlay by remember { mutableStateOf(true) }
     var showDistrictMarkers by remember { mutableStateOf(true) }
     var isSimulationMode by remember { mutableStateOf(false) }
+    val isGeomimoAiPredictionActive by geomimoViewModel.isAiPredictionActive.collectAsStateWithLifecycle()
+    val geomimoUiState by geomimoViewModel.uiState.collectAsStateWithLifecycle()
+    val activeGeomimoData = (geomimoUiState as? GeomimoUiState.Success)?.data
     var showWorkManagerConfig by remember { mutableStateOf(false) }
     var selectedFilterCategory by remember { mutableStateOf(HotspotFilterCategory.ALL) }
 
@@ -885,6 +894,88 @@ fun FirmsHotspotOsmMapSection(
                 }
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 6B. TOGGLE PREDIKSI AI (SIMULASI GEOMIMO BRIN) — OFF SECARA DEFAULT
+            Surface(
+                color = if (isGeomimoAiPredictionActive) {
+                    if (isDark) Color(0xFF2D1216) else Color(0xFFFEF2F2)
+                } else {
+                    if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC)
+                },
+                contentColor = primaryText,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    width = if (isGeomimoAiPredictionActive) 1.5.dp else 1.dp,
+                    color = if (isGeomimoAiPredictionActive) Color(0xFFDC2626)
+                    else if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { geomimoViewModel.setAiPredictionEnabled(!isGeomimoAiPredictionActive) }
+                    .testTag("card_toggle_geomimo_brin_ai")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(
+                                    color = if (isGeomimoAiPredictionActive) Color(0xFFDC2626) else Color(0xFF7C3AED).copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(8.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Science,
+                                contentDescription = "Prediksi AI GEOMIMO BRIN",
+                                tint = if (isGeomimoAiPredictionActive) Color.White else Color(0xFF7C3AED),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Aktifkan Prediksi AI (Simulasi GEOMIMO BRIN)",
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isGeomimoAiPredictionActive) Color(0xFFDC2626) else primaryText
+                            )
+                            Text(
+                                text = if (isGeomimoAiPredictionActive) {
+                                    "Mode AI Aktif • Menampilkan vektor sebaran angin & estimasi risiko 24 jam"
+                                } else {
+                                    "Default: Peta menampilkan data titik panas FIRMS/BMKG"
+                                },
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                                color = secondaryText
+                            )
+                        }
+                    }
+
+                    SipagarSliderSwitch(
+                        checked = isGeomimoAiPredictionActive,
+                        onCheckedChange = { geomimoViewModel.setAiPredictionEnabled(it) },
+                        compactTouchTarget = true,
+                        checkedThumbColor = Color(0xFFDC2626),
+                        modifier = Modifier.testTag("switch_geomimo_brin_ai_prediction")
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             // 7. OPENSTREETMAP VIEWPORT WITH DYNAMICALLY RENDERED MARKERS FROM ROOM COORDINATES
@@ -1059,9 +1150,92 @@ fun FirmsHotspotOsmMapSection(
                             mapView.overlays.add(spotMarker)
                         }
 
+                        // Layer 4B: Simulasi Prediksi AI GEOMIMO BRIN (Zona Sebaran & Vektor Panah Angin/Asap dari ViewModel)
+                        if (isGeomimoAiPredictionActive && activeGeomimoData != null) {
+                            // Poligon zona estimasi sebaran asap/api 24 jam
+                            val spreadPlumePolygon = Polygon(mapView).apply {
+                                points = activeGeomimoData.spreadPlumePoints.map { (lat, lon) -> GeoPoint(lat, lon) }
+                                fillPaint.color = android.graphics.Color.argb(64, 220, 38, 38)
+                                outlinePaint.color = android.graphics.Color.argb(220, 249, 115, 22)
+                                outlinePaint.strokeWidth = 3.5f
+                                title = "Zona Estimasi Sebaran 24 Jam (GEOMIMO BRIN • ${activeGeomimoData.estimasiSebaran})"
+                            }
+                            mapView.overlays.add(spreadPlumePolygon)
+
+                            // Vektor panah arah sebaran angin & asap dari GeomimoResponse
+                            activeGeomimoData.windVectors.forEachIndexed { idx, vector ->
+                                val origin = GeoPoint(vector.originLat, vector.originLon)
+                                val tip = GeoPoint(vector.tipLat, vector.tipLon)
+                                val shaft = Polyline(mapView).apply {
+                                    setPoints(listOf(origin, tip))
+                                    outlinePaint.color = if (idx % 2 == 0) {
+                                        android.graphics.Color.rgb(251, 146, 60) // Neon Orange
+                                    } else {
+                                        android.graphics.Color.rgb(239, 68, 68) // Tactical Red
+                                    }
+                                    outlinePaint.strokeWidth = 5.5f
+                                    outlinePaint.strokeCap = Paint.Cap.ROUND
+                                }
+                                mapView.overlays.add(shaft)
+
+                                // Kepala panah (chevron) mengarah ke Barat Laut
+                                val wingLeft = GeoPoint(tip.latitude - 0.022, tip.longitude + 0.004)
+                                val wingRight = GeoPoint(tip.latitude - 0.004, tip.longitude + 0.022)
+                                val arrowHead = Polyline(mapView).apply {
+                                    setPoints(listOf(wingLeft, tip, wingRight))
+                                    outlinePaint.color = android.graphics.Color.rgb(254, 240, 138) // High-contrast Amber tip
+                                    outlinePaint.strokeWidth = 5.5f
+                                    outlinePaint.strokeCap = Paint.Cap.ROUND
+                                    outlinePaint.strokeJoin = Paint.Join.ROUND
+                                }
+                                mapView.overlays.add(arrowHead)
+                            }
+                        }
+
                         mapView.invalidate()
                     }
                 )
+
+                // Top Overlay Banner saat Mode Prediksi AI GEOMIMO BRIN aktif
+                if (isGeomimoAiPredictionActive) {
+                    Surface(
+                        color = Color(0xFFB91C1C).copy(alpha = 0.94f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("banner_geomimo_ai_active")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Science,
+                                contentDescription = "AI Prediction Active",
+                                tint = Color(0xFFFEF08A),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = activeGeomimoData?.bannerLabel ?: "AI PREDICTION ACTIVE: Data Simulasi BRIN",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                val topOverlayInset = if (isGeomimoAiPredictionActive) 40.dp else 8.dp
 
                 // Top-Left Satellite vs Ground-Based Quick Map Overlay Legend
                 Surface(
@@ -1070,7 +1244,7 @@ fun FirmsHotspotOsmMapSection(
                     border = BorderStroke(0.8.dp, Color(0xFF475569)),
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
+                        .padding(start = 8.dp, top = topOverlayInset)
                         .testTag("karhutla_map_overlay_mini_legend")
                 ) {
                     Column(
@@ -1120,7 +1294,7 @@ fun FirmsHotspotOsmMapSection(
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp),
+                        .padding(top = topOverlayInset, end = 8.dp),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1211,6 +1385,121 @@ fun FirmsHotspotOsmMapSection(
                     )
                 }
 
+                // Floating Card Prediksi AI GEOMIMO BRIN di atas peta (dikendalikan oleh GeomimoViewModel)
+                if (isGeomimoAiPredictionActive) {
+                    Surface(
+                        color = Color(0xFF0F172A).copy(alpha = 0.93f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.2.dp, Color(0xFFEF4444)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 8.dp, bottom = 36.dp, end = 52.dp)
+                            .testTag("card_geomimo_ai_prediction_floating")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Air,
+                                    contentDescription = "Sebaran Angin & Asap GEOMIMO",
+                                    tint = Color(0xFFFB923C),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "PREDIKSI AI GEOMIMO BRIN (SIMULASI)",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFFEF08A)
+                                )
+                            }
+
+                            when (val state = geomimoUiState) {
+                                is GeomimoUiState.Loading, GeomimoUiState.Idle -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .padding(vertical = 4.dp)
+                                            .testTag("geomimo_ai_loading_indicator")
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(15.dp),
+                                            strokeWidth = 2.dp,
+                                            color = Color(0xFFFB923C)
+                                        )
+                                        Text(
+                                            text = "Memuat prediksi AI GEOMIMO BRIN...",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFFE2E8F0)
+                                        )
+                                    }
+                                }
+
+                                is GeomimoUiState.Error -> {
+                                    Text(
+                                        text = state.message,
+                                        fontSize = 10.sp,
+                                        color = Color(0xFFFCA5A5)
+                                    )
+                                }
+
+                                is GeomimoUiState.Success -> {
+                                    val data = state.data
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Tingkat Risiko:",
+                                            fontSize = 10.sp,
+                                            color = Color(0xFFCBD5E1)
+                                        )
+                                        Surface(
+                                            color = Color(0xFFDC2626),
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                text = data.statusRisiko,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "• ${data.titikPanas} Titik",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFCA5A5)
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "Estimasi Sebaran (24j): ${data.estimasiSebaran}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+
+                                    Text(
+                                        text = "Arah Angin: ${data.arahAngin}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF38BDF8)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Bottom-Left Compact Tile Cache & Auto-Theme Status Pill
                 Surface(
                     color = Color(0xFF0F172A).copy(alpha = 0.84f),
@@ -1299,7 +1588,9 @@ fun FirmsHotspotOsmMapSection(
                         category
                     }
                 },
-                isDark = isDark
+                isDark = isDark,
+                isGeomimoAiActive = isGeomimoAiPredictionActive,
+                geomimoSourceLabel = activeGeomimoData?.sumberData
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1849,6 +2140,8 @@ fun KarhutlaHotspotLegendComponent(
     selectedFilterCategory: HotspotFilterCategory,
     onSelectFilterCategory: (HotspotFilterCategory) -> Unit,
     isDark: Boolean,
+    isGeomimoAiActive: Boolean = false,
+    geomimoSourceLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
@@ -2065,6 +2358,38 @@ fun KarhutlaHotspotLegendComponent(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Pos Pantau 15 Kecamatan", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 5. Sumber Data Peta (Otomatis diperbarui saat Mode Prediksi AI GEOMIMO BRIN aktif)
+            Surface(
+                color = if (isGeomimoAiActive) {
+                    if (isDark) Color(0xFF2D1216) else Color(0xFFFEF2F2)
+                } else {
+                    if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9)
+                },
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(
+                    width = 0.8.dp,
+                    color = if (isGeomimoAiActive) Color(0xFFDC2626).copy(alpha = 0.55f)
+                    else if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("karhutla_map_source_legend_text")
+            ) {
+                Text(
+                    text = if (isGeomimoAiActive) {
+                        geomimoSourceLabel ?: "Sumber: FIRMS, BMKG, & Prediksi AI GEOMIMO (Simulasi)"
+                    } else {
+                        "Sumber: FIRMS & BMKG"
+                    },
+                    fontSize = 10.5.sp,
+                    fontWeight = if (isGeomimoAiActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = if (isGeomimoAiActive) Color(0xFFDC2626) else secondaryText,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
             }
         }
     }
