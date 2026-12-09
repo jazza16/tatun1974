@@ -17,6 +17,8 @@ Rilis **SIPAGAR KITA v1.4.5 (Build 25)** menghadirkan **Fitur In-App SOP & Pandu
   - Ikon info (20–22dp) diletakkan di ujung paling kanan AppBar untuk modul ber-AppBar dan menggunakan overlay pojok kanan atas untuk kartu tanpa AppBar sehingga tata letak, font, padding, dan elemen yang sudah ada tetap utuh tanpa terpotong atau bergeser.
 - **Sinkronisasi Otomatis untuk Relawan Pendaftar: SPT pribadi relawan berbasis pencocokan ID Perangkat (*Device Binding*)**:
   - Memastikan hanya perangkat pendaftar yang cocok dengan ID Perangkat saat registrasi atau Admin Pusdalops yang dapat mengunduh dokumen SPT pribadi serta melakukan Check-in/Check-out Posko, disertai penyamaran otomatis NIK & No. HP di ruang publik.
+- **Integrasi Inovasi BRIN `"Aktifkan Prediksi AI (Simulasi GEOMIMO BRIN)"`**:
+  - Tersedia tombol toggle yang nonaktif secara bawaan di atas peta Monitoring Karhutla. Saat diaktifkan, peta menampilkan banner **`"AI PREDICTION ACTIVE: Data Simulasi BRIN"`**, vektor panah arah sebaran angin/asap beserta kartu prediksi risiko berbasis arsitektur *Abstraction Layer* (`GeomimoService` & `GeomimoViewModel`), serta memperbarui legenda sumber di bawah peta menjadi **`"Sumber: FIRMS, BMKG, & Prediksi AI GEOMIMO (Simulasi)"`**.
 - **Optimasi Peta Geospasial Taktis (WRS-NTWC & Karhutla) Hemat Baterai & Kuota**:
   - Aktivasi tile caching lokal persisten, pergantian otomatis CartoDB Positron Light / CartoDB Dark Matter sesuai tema perangkat, pelacakan GPS *on-demand* (nonaktif secara default demi hemat baterai), serta pembersihan memori controller saat keluar peta.
 - **Filter High Confidence (>80%) & Aksi Cepat "Tindak Lanjuti" Hotspot BMKG / Sipongi**:
