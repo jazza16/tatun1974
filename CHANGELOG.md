@@ -6,6 +6,18 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [1.4.5] — "In-App SOP Kontekstual, Telemetri Resmi & Kalibrasi Laporan Harian, Peta Taktis Hemat Baterai & Proteksi SPT Relawan" (8 Desember 2026 • Build 25)
+
+### ✨ Penambahan Fitur & Panduan Operasional
+- **Fitur In-App SOP & Panduan Kontekstual**: Menghadirkan panduan operasional kontekstual berbasis Bottom Sheet bernomor yang dapat di-scroll dengan tombol **Mengerti** serta penyimpanan teks SOP terpisah di seluruh 9 modul utama (**Laporan Warga, Logistik, Sirene, ICS, DALA & TRC, Laporan Harian, Kesekretariatan, Relawan, dan Karhutla**).
+- **Penempatan ikon info In-App SOP & Panduan Kontekstual telah disesuaikan secara ketat**: Ikon info (20–22dp) diletakkan di ujung paling kanan AppBar untuk modul ber-AppBar dan menggunakan overlay pojok kanan atas untuk kartu tanpa AppBar sehingga tata letak, font, padding, dan elemen yang sudah ada tetap utuh tanpa terpotong atau bergeser.
+- **Sinkronisasi Otomatis untuk Relawan Pendaftar: SPT pribadi relawan berbasis pencocokan ID Perangkat (*Device Binding*)**: Memastikan hanya perangkat relawan pendaftar yang cocok dengan ID Perangkat saat registrasi atau Admin Pusdalops yang dapat mengakses dokumen SPT pribadi serta Check-in/Check-out Posko, sambil menyamarkan NIK & No. HP di ruang publik.
+- **Optimasi Peta Geospasial Taktis (WRS-NTWC & Karhutla) Hemat Baterai**: Penerapan tile caching lokal, otomatisasi CartoDB Light/Dark sesuai tema perangkat, GPS *on-demand* (mati secara default), serta pembersihan memori otomatis saat halaman peta ditutup.
+- **Filter High Confidence (>80%) & Aksi Cepat "Tindak Lanjuti" Hotspot BMKG / Sipongi**: Penyaringan titik panas kategori Tinggi (>80%) dan autofill langsung ke Form Laporan Harian / Laporan Warga Karhutla.
+- **Form Laporan Harian Bersih (Default Kondusif), Telemetri Resmi & Pembaruan In-Place (Build 25)**: Form mulai bersih pada mode **Kondusif**, terintegrasi CAP BMKG, Anomali Hidrometeorologi, TMA Nyata, Gempa WRS, dan peningkatan ke `v1.4.5` (`versionCode = 25`).
+
+---
+
 ## [1.4.2] — "Privasi Data ASN, Arah Tepat Notifikasi Triase & Notifikasi Primer Komando Puncak IC" (4 Desember 2026 • Build 22)
 
 ### 🔒 Privasi & Perlindungan Data Publik

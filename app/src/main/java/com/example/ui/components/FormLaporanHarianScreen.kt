@@ -635,10 +635,6 @@ fun FormLaporanHarianScreen(
                     }
                 },
                 actions = {
-                    ContextualSopInfoButton(
-                        moduleKey = com.example.model.SopModuleKey.LAPORAN_HARIAN,
-                        iconTint = Color.White
-                    )
                     IconButton(
                         onClick = { showMonthlyArchiveDialog = true },
                         modifier = Modifier
@@ -651,6 +647,12 @@ fun FormLaporanHarianScreen(
                             tint = Color.White
                         )
                     }
+                    ContextualSopInfoButton(
+                        moduleKey = com.example.model.SopModuleKey.LAPORAN_HARIAN,
+                        iconTint = Color.White,
+                        buttonSize = 40.dp,
+                        iconSize = 22.dp
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xFF1976D2)

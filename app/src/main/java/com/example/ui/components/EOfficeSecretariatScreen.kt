@@ -325,6 +325,8 @@ fun EOfficeSecretariatScreen(
                     ContextualSopInfoButton(
                         moduleKey = com.example.model.SopModuleKey.KESEKRETARIATAN,
                         iconTint = Color.White,
+                        buttonSize = 40.dp,
+                        iconSize = 22.dp,
                         isDark = true
                     )
                 }

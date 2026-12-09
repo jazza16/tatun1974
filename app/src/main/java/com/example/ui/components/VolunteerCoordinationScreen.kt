@@ -470,7 +470,7 @@ fun VolunteerCoordinationScreen(
                         moduleKey = com.example.model.SopModuleKey.RELAWAN,
                         iconTint = Color.White,
                         buttonSize = 36.dp,
-                        iconSize = 19.dp,
+                        iconSize = 20.dp,
                         isDark = true
                     )
                 }

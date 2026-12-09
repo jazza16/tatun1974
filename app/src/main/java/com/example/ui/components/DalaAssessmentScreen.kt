@@ -166,10 +166,6 @@ fun DalaAssessmentScreen(
                         }
                     },
                     actions = {
-                        ContextualSopInfoButton(
-                            moduleKey = com.example.model.SopModuleKey.DALA,
-                            iconTint = Color.White
-                        )
                         Box {
                             IconButton(
                                 onClick = { showOverflowMenu = true },
@@ -205,6 +201,12 @@ fun DalaAssessmentScreen(
                                 )
                             }
                         }
+                        ContextualSopInfoButton(
+                            moduleKey = com.example.model.SopModuleKey.DALA,
+                            iconTint = Color.White,
+                            buttonSize = 40.dp,
+                            iconSize = 22.dp
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = DalaOrange,

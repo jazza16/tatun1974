@@ -986,14 +986,6 @@ fun CitizenReportScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                ContextualSopInfoButton(
-                    moduleKey = com.example.model.SopModuleKey.LAPORAN_WARGA,
-                    iconTint = Color.White,
-                    buttonSize = 44.dp,
-                    iconSize = 21.dp,
-                    isDark = isWarRoomTab
-                )
-
                 // Menu Titik Tiga (Opsi Tambahan: Dokumen Teknis PDF, Keynote Launching PDF, Dokumen SOP PDF, Ekspor PDF, Ekspor CSV, Mode Latihan) di pojok kanan atas AppBar
                 if (selectedTab == TAB_RUANG_KERJA && isOfficerLoggedIn) {
                     var showAppBarOverflow by remember { mutableStateOf(false) }
@@ -1314,6 +1306,14 @@ fun CitizenReportScreen(
                         }
                     }
                 }
+
+                ContextualSopInfoButton(
+                    moduleKey = com.example.model.SopModuleKey.LAPORAN_WARGA,
+                    iconTint = Color.White,
+                    buttonSize = 36.dp,
+                    iconSize = 21.dp,
+                    isDark = isWarRoomTab
+                )
             }
         }
 

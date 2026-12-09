@@ -201,6 +201,8 @@ fun FourEyesSirenControlScreen(
                         ContextualSopInfoButton(
                             moduleKey = com.example.model.SopModuleKey.SIRENE,
                             iconTint = Color.White,
+                            buttonSize = 40.dp,
+                            iconSize = 22.dp,
                             isDark = true
                         )
                     },

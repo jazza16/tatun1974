@@ -307,14 +307,6 @@ fun IncidentCommandSystemTab(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        ContextualSopInfoButton(
-                            moduleKey = com.example.model.SopModuleKey.ICS,
-                            iconTint = IcsAmber,
-                            buttonSize = 36.dp,
-                            iconSize = 20.dp,
-                            isDark = true
-                        )
                     }
 
                     OperationalLegalBasisBadge(
