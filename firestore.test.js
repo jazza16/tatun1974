@@ -1540,5 +1540,140 @@ test("Signature requests enforce auth-only access, PENDING creation, signatory r
   await assertFails(unauth.collection("signature_requests").doc("TTE_REQ_TEST_001").delete());
 });
 
+test("Citizen disaster reports: HOAX status marking, reporterDeviceId & blocked_citizen_reporters rules", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+  const reportId = "rep_hoax_test_001";
+  const deviceHash = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2";
+  const blockDocId = `device_${deviceHash}`;
+
+  // 1. Citizen creates report with hashed reporterDeviceId
+  await assertSucceeds(
+    unauth.collection("citizen_disaster_reports").doc(reportId).set({
+      id: reportId,
+      authorUid: "citizen_public_device",
+      disasterType: "Banjir",
+      incidentTime: "09/12/2026 20:00 WIB",
+      incidentLocation: "Desa Contoh",
+      district: "Kota Mukomuko",
+      village: "Koto Jaya",
+      latitude: -2.58,
+      longitude: 101.12,
+      casualtiesDead: 0,
+      casualtiesInjured: 0,
+      casualtiesMissing: 0,
+      reporterName: "Pelapor Uji",
+      reporterPhone: "081234567890",
+      reporterDeviceId: deviceHash,
+      additionalNotes: "Laporan awal uji coba",
+      timestamp: now,
+      updatedAt: now,
+      status: "Diproses",
+    })
+  );
+
+  // 2. Officer marks report as HOAX with NIP audit trail and structured note
+  await assertSucceeds(
+    alice.collection("citizen_disaster_reports").doc(reportId).update({
+      status: "HOAX",
+      additionalNotes: "[HOAX • 09/12/2026 20:05 WIB] Alasan: Foto tidak sesuai lokasi | Verifikator: YUDHA SOFRIANTO (Operator Pusdalops-PB, NIP 199001012020121001) | Tindak Lanjut: Perangkat/Pelapor DIBLOKIR",
+      updatedAt: now + 5000,
+      handledByOfficerName: "YUDHA SOFRIANTO",
+      handledByOfficerNip: "199001012020121001",
+      handledByOfficerRole: "Operator Pusdalops-PB",
+    })
+  );
+
+  // 2b. Full report sync update with reporterDeviceId & photoUri succeeds cleanly within expression budget
+  await assertSucceeds(
+    alice.collection("citizen_disaster_reports").doc(reportId).set({
+      id: reportId,
+      authorUid: "citizen_public_device",
+      disasterType: "Banjir",
+      incidentTime: "09/12/2026 20:00 WIB",
+      incidentLocation: "Desa Contoh Updated",
+      district: "Kota Mukomuko",
+      village: "Koto Jaya",
+      latitude: -2.58,
+      longitude: 101.12,
+      casualtiesDead: 0,
+      casualtiesInjured: 0,
+      casualtiesMissing: 0,
+      photoUri: "https://example.com/bukti.jpg",
+      reporterName: "Pelapor Uji",
+      reporterPhone: "081234567890",
+      reporterDeviceId: deviceHash,
+      additionalNotes: "[HOAX • 09/12/2026 20:05 WIB] Alasan: Foto tidak sesuai lokasi",
+      timestamp: now,
+      updatedAt: now + 5500,
+      status: "HOAX",
+      handledByOfficerName: "YUDHA SOFRIANTO",
+      handledByOfficerNip: "199001012020121001",
+      handledByOfficerRole: "Operator Pusdalops-PB",
+    })
+  );
+
+  // 3. Invalid status MUST fail
+  await assertFails(
+    alice.collection("citizen_disaster_reports").doc(reportId).update({
+      status: "INVALID_HOAX_STATE",
+      updatedAt: now + 6000,
+    })
+  );
+
+  // 4. Officer records hashed device block in blocked_citizen_reporters
+  const validBlock = {
+    blockId: blockDocId,
+    targetHash: deviceHash,
+    targetType: "DEVICE",
+    reportId: reportId,
+    reason: "Laporan fiktif / foto tidak sesuai lokasi kejadian",
+    blockedByOfficerName: "YUDHA SOFRIANTO",
+    blockedByOfficerNip: "199001012020121001",
+    blockedByOfficerRole: "Operator Pusdalops-PB",
+    isActive: true,
+    blockedAt: now + 5000,
+  };
+  await assertSucceeds(
+    alice.collection("blocked_citizen_reporters").doc(blockDocId).set(validBlock)
+  );
+
+  // 5. Exact hashed-ID lookup succeeds for citizen pre-submission check
+  await assertSucceeds(
+    unauth.collection("blocked_citizen_reporters").doc(blockDocId).get()
+  );
+
+  // 6. Collection list is blocked for unauthenticated callers (prevents enumeration)
+  await assertFails(
+    unauth.collection("blocked_citizen_reporters").get()
+  );
+
+  // 7. Authenticated officer can list blocked_citizen_reporters
+  await assertSucceeds(
+    alice.collection("blocked_citizen_reporters").get()
+  );
+
+  // 8. Invalid targetType or too-short reason MUST fail
+  await assertFails(
+    alice.collection("blocked_citizen_reporters").doc("invalid_target_001").set({
+      ...validBlock,
+      blockId: "invalid_target_001",
+      targetType: "RAW_NIK",
+    })
+  );
+  await assertFails(
+    alice.collection("blocked_citizen_reporters").doc("device_shortreason01").set({
+      ...validBlock,
+      blockId: "device_shortreason01",
+      reason: "ab",
+    })
+  );
+
+  // 9. Deletion of block records is permanently disallowed (audit integrity)
+  await assertFails(alice.collection("blocked_citizen_reporters").doc(blockDocId).delete());
+  await assertFails(unauth.collection("blocked_citizen_reporters").doc(blockDocId).delete());
+});
+
 
 

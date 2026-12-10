@@ -516,6 +516,7 @@ fun WeatherAppScreen(
     var isEmergencyPopupDismissed by remember { mutableStateOf(false) }
     var isSipagarKitaDismissed by remember { mutableStateOf(false) }
     var isPanduanEvakuasiOpen by remember { mutableStateOf(false) }
+    var isPreparednessSimQuizOpen by remember { mutableStateOf(false) }
     var isVolunteerModuleDialogOpen by remember { mutableStateOf(false) }
     val disclaimerConsentManager = remember { com.example.data.local.DisclaimerConsentManager(context) }
     var isDisclaimerAccepted by remember {
@@ -1358,6 +1359,15 @@ fun WeatherAppScreen(
                                         onOpenEvacuationGuide = { isPanduanEvakuasiOpen = true }
                                     )
                                 }
+
+                                // Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (15 Kecamatan Mukomuko)
+                                item {
+                                    com.example.ui.components.PreparednessSimulationEntryCard(
+                                        currentDistrictName = currentDistrict.name,
+                                        isDark = isActuallyDark,
+                                        onOpenSimulationQuiz = { isPreparednessSimQuizOpen = true }
+                                    )
+                                }
                             }
                         }
 
@@ -1654,6 +1664,28 @@ fun WeatherAppScreen(
         ) {
             com.example.ui.components.PanduanEvakuasiScreen(
                 onBackClick = { isPanduanEvakuasiOpen = false },
+                onCall117 = { EmergencyDialer.dial(context, "117") },
+                currentDistrictName = currentDistrict.name,
+                onOpenSimulationQuiz = {
+                    isPanduanEvakuasiOpen = false
+                    isPreparednessSimQuizOpen = true
+                }
+            )
+        }
+    }
+
+    // Layar Penuh Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (15 Kecamatan Mukomuko)
+    if (isPreparednessSimQuizOpen) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { isPreparednessSimQuizOpen = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            com.example.ui.components.PreparednessSimulationQuizScreen(
+                initialDistrictName = currentDistrict.name,
+                onBackClick = { isPreparednessSimQuizOpen = false },
                 onCall117 = { EmergencyDialer.dial(context, "117") }
             )
         }
@@ -1698,7 +1730,7 @@ fun WeatherAppScreen(
                     context
                 )
             },
-            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.4.5", context) },
+            onSimulatePublishNextVersion = { viewModel.simulatePublishNextVersion("1.4.6", context) },
             onResetLatestRelease = { viewModel.resetToLatestReleaseState() },
             onOpenOnboarding = { viewModel.setOnboardingOpen(true) },
             onOpenCompass = { viewModel.setCompassSheetOpen(true) },

@@ -27,29 +27,36 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.4.5",
-    releaseDate = "8 Desember 2026",
+    version = "1.4.6",
+    releaseDate = "10 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v1.4.5: In-App SOP & Panduan Kontekstual, Telemetri Resmi & Kalibrasi Laporan Harian, Slide Kejadian/Kondusif & Grid Presisi 15 Kecamatan",
+    releaseName = "Rilis v1.4.6: Validasi Anti-HOAX & Pembuktian Terbalik (Kades/Lurah/Camat), Simulasi & Kuis Kesiapsiagaan 15 Kecamatan, Slide Kolom TTE Kiri & Perapian Ruang Kerja",
     highlights = listOf(
-        "Fitur In-App SOP & Panduan Kontekstual: Menghadirkan panduan operasional kontekstual berbasis Bottom Sheet bernomor yang dapat di-scroll dengan tombol Mengerti serta penyimpanan teks SOP terpisah di seluruh 9 modul utama (Laporan Warga, Logistik, Sirene, ICS, DALA & TRC, Laporan Harian, Kesekretariatan, Relawan, dan Karhutla).",
-        "Penempatan ikon info In-App SOP & Panduan Kontekstual telah disesuaikan secara ketat: Ikon info (20–22dp) diletakkan di ujung paling kanan AppBar untuk modul ber-AppBar dan menggunakan overlay pojok kanan atas untuk kartu tanpa AppBar sehingga tata letak, font, padding, dan elemen yang sudah ada tetap utuh tanpa terpotong atau bergeser.",
-        "Sinkronisasi Otomatis untuk Relawan Pendaftar: SPT pribadi relawan berbasis pencocokan ID Perangkat (Device Binding), memastikan hanya perangkat pendaftar yang cocok dengan ID Perangkat saat registrasi atau Admin Pusdalops yang dapat mengakses dokumen SPT pribadi serta Check-in/Check-out Posko, dengan penyamaran otomatis NIK dan No. HP pada tampilan publik.",
-        "Integrasi Inovasi BRIN \"Aktifkan Prediksi AI (Simulasi GEOMIMO BRIN)\": Tersedia tombol toggle yang nonaktif secara bawaan di atas peta Monitoring Karhutla. Saat diaktifkan, peta menampilkan banner \"AI PREDICTION ACTIVE: Data Simulasi BRIN\", vektor panah arah sebaran angin/asap beserta kartu risiko (didukung arsitektur Abstraction Layer Service & ViewModel yang siap disambungkan ke API resmi BRIN), serta memperbarui legenda sumber di bawah peta menjadi \"Sumber: FIRMS, BMKG, & Prediksi AI GEOMIMO (Simulasi)\".",
-        "Integrasi Sumber Data Resmi & Kalibrasi Lapangan di Form & PDF Laporan Harian Pusdalops: Penambahan blok otomatis CAP XML BMKG, Anomali Hidrometeorologi 30 Hari, TMA Sungai Nyata, serta Referensi Gempa BMKG WRS tersaring ketat khusus wilayah lokal Kabupaten Mukomuko (dengan keterangan eksplisit Nihil jika tidak ada kejadian), lengkap dengan Status Kalibrasi Lapangan, penyimpanan terstruktur di database lokal, dan cetak otomatis Bagian VI dokumen PDF.",
-        "Pemulihan Slide Pengalih Keadaan (Kejadian/Kondusif), Grid Presisi 15 Kecamatan (3×5) & Penyatuan Form Rilis Berjenjang: Mengembalikan tombol slide pengalih cepat antara Mode Ada Kejadian Bencana dan Mode Kondusif (Nihil Kejadian), merapikan tombol pilih 15 Kecamatan Mukomuko ke dalam grid simetris 3×5 tanpa ruang mubazir, memusatkan tab 2 mode (Laporan Harian & Rilis/Laporan Pimpinan) beserta perbaikan kontras mode gelap dan cetak teks hitam penuh pada PDF Buletin Peta Cuaca.",
-        "Bagikan Laporan Resmi sebagai Gambar (JPG Resolusi Tinggi) ke WhatsApp: Konversi langsung dokumen PDF resmi Pusdalops menjadi gambar .jpg tajam (skala 2.5x) lengkap dengan opsi Bagikan Halaman 1 atau Semua Halaman di Ruang Kerja Pusdalops.",
-        "Standar Baku Penempatan TTE Lintas 14 Dokumen Resmi, Formasi Berjenjang J1–J4 & Folder Arsip Bulanan: Penyeragaman jangkar koordinat QR TTE, penempatan baku Pelapor (Kiri) dan Mengetahui/Kalaksa (Kanan), auto-lock Jabatan ASN, serta Folder Arsip Bulanan + Cover Audit.",
-        "Integrasi 7 Langkah Penguatan Lokal Kabupaten Mukomuko (Opsi Utama) & Pedoman Nasional 8 Langkah Kesiapsiagaan Musim Hujan 2026/2027 dalam 2 Mode Bahasa Resmi: Menempatkan 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko sebagai Opsi Pertama (Utama), Opsi Terpadu (Lokal + Nasional), dan Opsi Pedoman Nasional 8 Langkah dalam Mode Bahasa Rilis Resmi maupun Mode Bahasa Permohonan & Saran Tindak kepada Pimpinan.",
-        "Acuan Hukum Resmi Tata Naskah Dinas: Penyelarasan mengacu pada Permendagri No. 1 Tahun 2023, Permendagri No. 83 Tahun 2022, Peraturan BNPB No. 7 Tahun 2020 dan Pembaruan Kode Klasifikasi & Keseragaman Dokumen, serta Sinkronisasi Otomatis di E-Office Surat Keluar. Sistem penomoran surat dalam aplikasi ini telah mengadopsi aturan resmi pemerintah (UU No. 43/2009 & PP No. 28/2012 Kearsipan, Perpres No. 95/2018 SPBE, Peraturan ANRI No. 4/2021, serta Perka BNPB No. 9/2008, No. 13/2008, No. 15/2011, No. 17/2011, No. 15/2012, dan No. 3/2016) dengan hanya mengganti format kode penomoran surat tanpa mengubah tata letak tampilan maupun hasil cetak (print out) dokumen PDF resmi yang telah menjadi standar dokumen.",
-        "Standar Ruang Aman Navigasi, Notifikasi Triase Mode Warga vs Petugas & Notifikasi Primer Komando Puncak IC: Penerapan safe-area bebas tertutup bilah navigasi sistem, pemisahan Notifikasi Triase sesuai peran Warga vs Petugas Resmi, serta pengutamaan Notifikasi Primer Komando Puncak IC lintas perangkat secara real-time.",
-        "Pembaruan Langsung In-Place (Build 25): Meningkatkan versionCode menjadi 25 (v1.4.5) agar petugas mudah membedakan APK terbaru dan perangkat v1.4.4 maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus arsip laporan maupun sesi login lokal."
+        "Fitur Tandai Sebagai HOAX Terintegrasi Metode Pembuktian Terbalik (Cross-Check Wilayah): Petugas Pusdalops kini dapat menandai laporan palsu melalui dialog konfirmasi wajib yang dilengkapi tombol kirim ringkasan Cross-Check ke Kades, Lurah, atau Camat tanpa membuka identitas pelapor, pemilihan unsur perangkat wilayah & saluran konfirmasi, alasan wajib, jejak audit NIP petugas otomatis, serta sakelar pemblokiran perangkat/nomor pelapor berbasis hash SHA-256. Status HOAX / Ditolak beserta dasar pembuktian terbalik tampil transparan di riwayat & pelacakan warga.",
+        "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline): Menghadirkan skenario darurat berjenjang (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Pembuktian Terbalik & Posko Destana, serta Karhutla Lahan Gambut) dan kuis adaptif ber-pembahasan SOP BPBD untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, & Perangkat Desa/Destana) di 15 Kecamatan Kabupaten Mukomuko, dapat diakses langsung dari Tab Peta & SOP Evakuasi maupun Layar SOP Evakuasi Mandiri.",
+        "Opsi Slide ON/OFF Kolom TTE Sebelah Kiri pada Form Kop Resmi Rilis & Laporan Berjenjang BPBD: Memberikan fleksibilitas tata naskah dinas untuk menampilkan atau mengosongkan kolom pejabat pelapor (kiri) secara sinkron pada tampilan form, pratinjau, cetak PDF A4, dan arsip E-Office.",
+        "Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas: Penataan ulang tombol aksi kartu insiden menjadi baris simetris penuh sesuai urutan kerja (Bukti TRC, Validasi/Selesai, SPT/Rute, HOAX/Hapus) serta perampingan kartu metrik dan tombol menu Ruang Kerja menjadi proporsional satu baris (dengan perataan kiri-kanan otomatis bila dua baris).",
+        "Sinkronisasi Inovasi BRIN GEOMIMO & Relawan Device Binding: Arsitektur Repository/ViewModel siap-API untuk simulasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla (toggle nonaktif bawaan) serta SPT pribadi relawan berbasis pencocokan ID perangkat.",
+        "Pembaruan Langsung In-Place (Build 26): Meningkatkan versionCode menjadi 26 (v1.4.6) sehingga perangkat v1.4.5 maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus arsip laporan maupun sesi login lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.4.5",
+        releaseDate = "8 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis v1.4.5: In-App SOP & Panduan Kontekstual, Telemetri Resmi & Kalibrasi Laporan Harian, Slide Kejadian/Kondusif & Grid Presisi 15 Kecamatan",
+        highlights = listOf(
+            "Fitur In-App SOP & Panduan Kontekstual berbasis Bottom Sheet di 9 modul utama tanpa mengubah tata letak elemen lama.",
+            "Sinkronisasi Otomatis Relawan Pendaftar (Device Binding) serta Integrasi Simulasi Prediksi AI GEOMIMO BRIN di Monitoring Karhutla.",
+            "Integrasi Sumber Data Resmi (CAP BMKG, Anomali 30 Hari, TMA Sungai, WRS Gempa) & Kalibrasi Lapangan di Form & PDF Laporan Harian Pusdalops.",
+            "Slide Pengalih Keadaan (Kejadian/Kondusif) & Grid Presisi 15 Kecamatan (3×5)."
+        )
+    ),
     VersionChangelog(
         version = "1.4.4",
         releaseDate = "7 Desember 2026",
@@ -346,8 +353,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.4.5",
-    val latestVersion: String = "1.4.5",
+    val currentVersion: String = "1.4.6",
+    val latestVersion: String = "1.4.6",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -359,9 +366,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.4.5",
+    val lastCheckedVersion: String = "1.4.6",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.5 \"In-App SOP & Panduan Kontekstual, Telemetri Resmi & Kalibrasi, Slide Kejadian/Kondusif & Grid Presisi 15 Kecamatan\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.6 \"Anti-HOAX & Pembuktian Terbalik, Simulasi & Kuis Kesiapsiagaan 15 Kecamatan, Slide Kolom TTE Kiri & Perapian Ruang Kerja\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

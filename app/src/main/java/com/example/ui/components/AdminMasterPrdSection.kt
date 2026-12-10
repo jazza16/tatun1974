@@ -163,14 +163,15 @@ object AdminPrdChecklistStore {
             defaultCompleted = true
         ),
 
-        // --- BELUM SELESAI / DITUNDA / PRA-PLAY STORE ---
         PrdChecklistItem(
-            id = "pending_quiz_simulasi",
+            id = "prd_quiz_simulasi_v146",
             title = "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat",
-            category = "Backlog • Pra-Bencana",
-            note = "Edukasi skenario interaktif kebencanaan untuk masyarakat, pelajar, & perangkat desa 15 kecamatan.",
-            defaultCompleted = false
+            category = "v1.4.6 • Pra-Bencana & Edukasi",
+            note = "Skenario darurat berjenjang & kuis interaktif 100% offline untuk Masyarakat, Pelajar (SPAB), & Perangkat Desa (Destana) di 15 Kecamatan Mukomuko (aktif di Peta & SOP Evakuasi).",
+            defaultCompleted = true
         ),
+
+        // --- BELUM SELESAI / DITUNDA / PRA-PLAY STORE ---
         PrdChecklistItem(
             id = "pending_sms_fallback",
             title = "Mode Offline SMS Fallback Saat Jaringan Data Seluler Lumpuh",
@@ -410,7 +411,7 @@ fun AdminMasterPrdSection(
                             title = "Pilar 1 — Aplikasi Warga (Pra-Bencana & Darurat)",
                             body = "• Pemantauan Cuaca, Kualitas Udara, Maritim, Gempa WRS-BMKG & Hotspot Karhutla 24 jam tanpa login.\n" +
                                 "• Aksi Cepat Tanggap Darurat: Lapor Kejadian Bencana (GPS & foto offline-first) & panggilan cepat Pusdalops 117/112.\n" +
-                                "• SOP Evakuasi Mandiri 100% Offline (Gempa, Tsunami 20-20-20, Banjir, Longsor + Audio TTS), Tas Siaga Bencana, Kompas & Peta 11 Shelter.",
+                                "• SOP Evakuasi Mandiri 100% Offline (Gempa, Tsunami 20-20-20, Banjir, Longsor + Audio TTS), Tas Siaga Bencana, Kompas, Peta 11 Shelter & Modul Simulasi/Kuis Kesiapsiagaan 15 Kecamatan.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
@@ -422,7 +423,7 @@ fun AdminMasterPrdSection(
                         )
                         PrdSummaryBlock(
                             title = "Fokus Antrean Berikutnya & Pra-Play Store",
-                            body = "• Backlog pengembangan lanjutan: Kuis Kesiapsiagaan Interaktif Warga dan Mode Offline SMS Fallback.\n" +
+                            body = "• Backlog pengembangan lanjutan: Mode Offline SMS Fallback saat jaringan data seluler lumpuh total.\n" +
                                 "• Pra-rilis Google Play Store: Finalisasi applicationId instansi, migrasi Play In-App Updates API, kelengkapan Play Console (.go.id Privasi, Surat Tugas, Data Safety, Akun Uji App Access).",
                             isDark = isDark
                         )

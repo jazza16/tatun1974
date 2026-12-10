@@ -435,6 +435,25 @@ class WeatherRepository(
             )
         }
 
+        // Anti-HOAX Block Check: Tolak pengiriman bila perangkat atau nomor pelapor sedang diblokir Pusdalops BPBD
+        if (context != null) {
+            val blockCheck = com.example.security.CitizenHoaxBlockManager.checkSubmissionBlocked(
+                context = context,
+                reporterPhone = report.reporterPhone
+            )
+            if (blockCheck.isBlocked) {
+                return@withContext CitizenReportSubmitResult(
+                    reportId = report.id,
+                    savedLocally = false,
+                    syncedToCloud = false,
+                    hasPhoto = false,
+                    deferredOffline = false,
+                    rejectedOutsideCoverage = true,
+                    message = blockCheck.userMessage
+                )
+            }
+        }
+
         // Anti-Spam Geofence (Defense-in-Depth): Tolak laporan warga jika koordinat perangkat di luar Wilayah Administrasi Kab. Mukomuko
         val geofenceCheck = com.example.util.MukomukoGeofenceValidator.evaluate(report.latitude, report.longitude)
         if (!geofenceCheck.isInsideMukomuko) {
@@ -469,11 +488,19 @@ class WeatherRepository(
 
         // 1. Simpan segera ke Room SQLite lokal (teks + path foto lokal) dengan isSyncedToCloud = false
         //    agar jika sinyal putus atau aplikasi ditutup di tengah jalan, data + foto warga TIDAK pernah hilang.
+        val resolvedDeviceHash = report.reporterDeviceId.trim().ifBlank {
+            if (context != null) {
+                com.example.security.CitizenHoaxBlockManager.resolveDeviceBindingHash(context)
+            } else {
+                ""
+            }
+        }
         val initialLocalReport = report.copy(
             photoUri = rawPhoto,
             status = normalizedStatus,
             updatedAt = effectiveUpdatedAt,
-            isSyncedToCloud = false
+            isSyncedToCloud = false,
+            reporterDeviceId = resolvedDeviceHash
         )
         weatherDao.insertCitizenDisasterReport(mapCitizenModelToEntity(initialLocalReport, isSyncedOverride = false))
 

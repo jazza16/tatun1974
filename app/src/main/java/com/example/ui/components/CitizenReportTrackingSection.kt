@@ -264,6 +264,12 @@ fun mapReportToTrackingProgress(report: CitizenDisasterReport): CitizenReportTra
     val hasOfficerAssigned = report.handledByOfficerName.isNotBlank()
 
     val (stageIdx, badgeLabel, headline, desc) = when {
+        normStatus == CitizenReportStatusHelper.STATUS_HOAX -> listOf(
+            0,
+            "HOAX",
+            "HOAX / Ditolak • Laporan Terindikasi Palsu / Tidak Valid",
+            "Berdasarkan hasil verifikasi petugas Pusdalops BPBD, laporan ini ditandai sebagai HOAX dan tidak ditindaklanjuti sebagai kejadian bencana resmi."
+        )
         !isSynced -> listOf(
             0,
             "PENDING",
@@ -363,6 +369,111 @@ fun CitizenReportVerticalFeedbackStepper(
     }
     val responseSpeedText = remember(liveReport) {
         calculateGovernmentResponseSpeed(liveReport.timestamp, liveReport.effectiveUpdatedAt())
+    }
+
+    if (CitizenReportStatusHelper.isHoax(liveReport.status)) {
+        val parsedHoaxAudit = remember(liveReport.additionalNotes) {
+            com.example.security.CitizenHoaxBlockManager.parseHoaxAuditSummary(liveReport.additionalNotes)
+        }
+        Surface(
+            color = Color(0xFFFEF2F2),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.2.dp, Color(0xFFFCA5A5)),
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag("hoax_status_banner_${liveReport.id}")
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Block,
+                        contentDescription = "Status HOAX",
+                        tint = Color(0xFFDC2626),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "LAPORAN DITANDAI HOAX / DITOLAK",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF991B1B)
+                        )
+                        Text(
+                            text = "Diverifikasi: $updatedTimeFormatted",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFB91C1C)
+                        )
+                    }
+                }
+                if (!parsedHoaxAudit?.crossCheckSummary.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFFFFFBEB),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "DASAR KEPUTUSAN: PEMBUKTIAN TERBALIK (CROSS-CHECK WILAYAH)",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF92400E)
+                            )
+                            Text(
+                                text = "Dikonfirmasi melalui: ${parsedHoaxAudit?.crossCheckSummary}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF78350F),
+                                lineHeight = 14.sp
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = parsedHoaxAudit?.reasonSummary?.let { "Hasil Verifikasi: $it" }
+                        ?: parsedHoaxAudit?.rawLine
+                        ?: "Laporan ini dinyatakan tidak valid / palsu berdasarkan pemeriksaan silang (Pembuktian Terbalik) Pusdalops BPBD bersama perangkat wilayah setempat.",
+                    fontSize = 11.sp,
+                    color = Color(0xFF7F1D1D),
+                    lineHeight = 15.sp
+                )
+                Text(
+                    text = "Pusdalops-PB BPBD menindaklanjuti setiap laporan warga melalui pemeriksaan silang (Pembuktian Terbalik) kepada Kepala Desa, Lurah, atau Camat setempat. Jika terdapat bukti tambahan atau kondisi darurat nyata, segera hubungi Call Center 117.",
+                    fontSize = 9.8.sp,
+                    color = Color(0xFF991B1B),
+                    lineHeight = 13.5.sp
+                )
+                if (liveReport.handledByOfficerName.isNotBlank() || liveReport.handledByOfficerNip.isNotBlank()) {
+                    val maskedNip = if (liveReport.handledByOfficerNip.isNotBlank()) {
+                        " • NIP ${com.example.model.DigitalSignatureRecord.maskPublicNipLast8(liveReport.handledByOfficerNip)}"
+                    } else {
+                        ""
+                    }
+                    val rolePart = if (liveReport.handledByOfficerRole.isNotBlank()) {
+                        " (${liveReport.handledByOfficerRole})"
+                    } else {
+                        ""
+                    }
+                    Text(
+                        text = "Verifikator: ${liveReport.handledByOfficerName.ifBlank { "Petugas Pusdalops BPBD" }}$rolePart$maskedNip",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF991B1B)
+                    )
+                }
+            }
+        }
+        return
     }
 
     Surface(

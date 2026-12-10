@@ -724,6 +724,7 @@ object FirestoreHelper {
         val handledByOfficerName = if (isPreResetDummyModification) "" else (doc.getString("handledByOfficerName") ?: "")
         val handledByOfficerNip = if (isPreResetDummyModification) "" else (doc.getString("handledByOfficerNip") ?: "")
         val handledByOfficerRole = if (isPreResetDummyModification) "" else (doc.getString("handledByOfficerRole") ?: "")
+        val reporterDeviceId = doc.getString("reporterDeviceId")?.trim().orEmpty()
         val proofPhotoUri = if (isPreResetDummyModification) {
             null
         } else {
@@ -757,7 +758,8 @@ object FirestoreHelper {
             handledByOfficerName = handledByOfficerName,
             handledByOfficerNip = handledByOfficerNip,
             handledByOfficerRole = handledByOfficerRole,
-            isSyncedToCloud = true
+            isSyncedToCloud = true,
+            reporterDeviceId = reporterDeviceId
         )
     }
 
@@ -863,6 +865,10 @@ object FirestoreHelper {
         }
         sanitizeCloudPhotoUri(report.proofPhotoUri)?.let { safeProofPhoto ->
             map["proofPhotoUri"] = safeProofPhoto
+        }
+        val safeDeviceId = report.reporterDeviceId.trim().take(128)
+        if (safeDeviceId.isNotBlank()) {
+            map["reporterDeviceId"] = safeDeviceId
         }
         return map
     }

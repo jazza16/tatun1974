@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -289,7 +290,7 @@ internal fun KpiMetricCard(
     val subtitleTextColor = if (isDarkHud) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     Card(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = bgColor),
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier.wrapContentHeight()
@@ -298,20 +299,20 @@ internal fun KpiMetricCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight()
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "$count",
-                fontSize = 22.sp,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 color = badgeColor
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = title,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = titleTextColor,
                 maxLines = 1,
@@ -320,7 +321,7 @@ internal fun KpiMetricCard(
             )
             Text(
                 text = subtitle,
-                fontSize = 9.5.sp,
+                fontSize = 9.sp,
                 color = subtitleTextColor,
                 maxLines = 1,
                 softWrap = false,
@@ -345,6 +346,7 @@ internal fun OfficerIncidentReportCard(
     onDeleteReport: (() -> Unit)? = null,
     onOpenNoteEditor: () -> Unit,
     onViewPhoto: (String) -> Unit,
+    onMarkHoax: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -354,12 +356,14 @@ internal fun OfficerIncidentReportCard(
 
     val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(report.status)
     val statusColor = when (normalizedStatus) {
+        com.example.model.CitizenReportStatusHelper.STATUS_HOAX -> Color(0xFFEF4444)
         com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Color(0xFF00E676)
         com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Color(0xFF38BDF8)
         else -> Color(0xFFFFB300)
     }
 
     val statusBg = when (normalizedStatus) {
+        com.example.model.CitizenReportStatusHelper.STATUS_HOAX -> Color(0xFFEF4444).copy(alpha = 0.16f)
         com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Color(0xFF00E676).copy(alpha = 0.14f)
         com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Color(0xFF38BDF8).copy(alpha = 0.14f)
         else -> Color(0xFFFFB300).copy(alpha = 0.14f)
@@ -1002,219 +1006,321 @@ internal fun OfficerIncidentReportCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (canValidate && !report.status.equals("Divalidasi", ignoreCase = true)) {
-                    Button(
-                        onClick = { onUpdateStatus("Divalidasi") },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .testTag("btn_validate_report_${report.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Validasi Laporan",
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(text = "Validasi Laporan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+            val showValidateButton = canValidate && !report.status.equals("Divalidasi", ignoreCase = true)
+            val showMarkHoaxButton = onMarkHoax != null &&
+                !com.example.model.CitizenReportStatusHelper.isHoax(report.status) &&
+                !com.example.model.CitizenReportStatusHelper.isResolved(report.status)
 
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Baris 1: Aksi Utama SOP Bukti Penanganan TRC (Full-Width, tepat di bawah info SOP)
                 Button(
                     onClick = onOpenNoteEditor,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (hasTrcProofPhoto) Color(0xFF0F766E) else Color(0xFFD97706)
                     ),
                     shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
                         .testTag("btn_take_trc_proof_${report.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhotoCamera,
                         contentDescription = "Ambil Foto Bukti Penanganan TRC",
                         tint = Color.White,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (hasTrcProofPhoto) "Bukti TRC & Catatan" else "Ambil Foto Bukti Penanganan",
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                if (canComplete) {
-                    if (!report.status.equals("Selesai", ignoreCase = true)) {
-                        Button(
-                            onClick = { onUpdateStatus("Selesai") },
-                            enabled = hasTrcProofPhoto,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2563EB),
-                                disabledContainerColor = Color(0xFF1E293B),
-                                disabledContentColor = Color(0xFF64748B)
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier
-                                .heightIn(min = 40.dp)
-                                .testTag("btn_complete_report_${report.id}")
-                        ) {
-                            Icon(
-                                imageVector = if (hasTrcProofPhoto) Icons.Default.CheckCircle else Icons.Default.Lock,
-                                contentDescription = "Tandai Selesai",
-                                tint = if (hasTrcProofPhoto) Color.White else Color(0xFF64748B),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "Selesai",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                // Baris 2: Progres Status Laporan (Validasi Laporan | Selesai / Buka Kembali)
+                if (showValidateButton || canComplete) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showValidateButton) {
+                            Button(
+                                onClick = { onUpdateStatus("Divalidasi") },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .testTag("btn_validate_report_${report.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Validasi Laporan",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Validasi Laporan",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                    } else {
-                        OutlinedButton(
-                            onClick = { onUpdateStatus("Diproses") },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 40.dp)
-                        ) {
-                            Text(text = "Buka Kembali", fontSize = 11.sp)
+
+                        if (canComplete) {
+                            if (!report.status.equals("Selesai", ignoreCase = true)) {
+                                Button(
+                                    onClick = { onUpdateStatus("Selesai") },
+                                    enabled = hasTrcProofPhoto,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF2563EB),
+                                        disabledContainerColor = Color(0xFF1E293B),
+                                        disabledContentColor = Color(0xFF64748B)
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                        .testTag("btn_complete_report_${report.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = if (hasTrcProofPhoto) Icons.Default.CheckCircle else Icons.Default.Lock,
+                                        contentDescription = "Tandai Selesai",
+                                        tint = if (hasTrcProofPhoto) Color.White else Color(0xFF64748B),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Selesai",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { onUpdateStatus("Diproses") },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                ) {
+                                    Text(
+                                        text = "Buka Kembali",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                if (canDelete) {
+                // Baris 3: Operasional Lapangan & Navigasi (Cetak SPT TRC | Rute Lokasi)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
-                        onClick = { onDeleteReport?.invoke() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                        onClick = {
+                            val officerRole = com.example.data.local.OfficerAuthManager(context).getOfficerRole()
+                            if (!com.example.security.UserRole.canGenerateTrcAssignmentOrder(officerRole)) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Akses Ditolak: Hanya Pejabat Tier 1 & Tier 2 yang berwenang menerbitkan SPT TRC.",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                                return@Button
+                            }
+                            com.example.data.repository.VolunteerRepository.getInstance(context)
+                            val trcRepo = com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
+                            val roster = trcRepo.loadAllAsnTrcRoster()
+                            val volunteers = com.example.util.PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
+                            val deployment = com.example.util.PersonnelAutoSyncResolver.recommendSptDeployment(
+                                assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                                disasterType = report.disasterType,
+                                district = report.district,
+                                notes = "${report.incidentLocation} ${report.village} ${report.additionalNotes}",
+                                allAsnRoster = roster,
+                                volunteers = volunteers
+                            )
+                            val (kalaksaName, kalaksaNip) = com.example.util.TrcAssignmentPdfGenerator.resolveKalaksaIdentity(context)
+                            val todayStr = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date())
+                            val nowWib = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date()) + " WIB"
+                            val coordText = String.format(java.util.Locale.US, "%.4f, %.4f", report.latitude, report.longitude)
+                            val incidentRef = "WARGA-${report.id.takeLast(7)}"
+                            val order = com.example.data.repository.TrcAssignmentOrder(
+                                orderId = "SPT-${System.currentTimeMillis().toString().takeLast(6)}",
+                                letterNumber = com.example.util.TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
+                                    sequenceTail = report.id,
+                                    assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
+                                ),
+                                incidentCode = incidentRef,
+                                disasterTitle = report.disasterType,
+                                locationDistrict = report.district,
+                                locationDetail = "${report.incidentLocation.ifBlank { "Desa ${report.village}" }}, Desa ${report.village} (GPS: $coordText)",
+                                startDate = todayStr,
+                                endDate = "$todayStr (s.d. selesai)",
+                                missionSummary = "Tindak Lanjut & Verifikasi Laporan Warga #${report.id.takeLast(7)} (Pelapor: ${report.reporterName.ifBlank { "Warga" }}) di Desa ${report.village}, Kec. ${report.district}. ${report.additionalNotes}",
+                                alertLevel = report.status,
+                                assignedPersonnel = deployment.assignedPersonnel,
+                                kalaksaName = kalaksaName,
+                                kalaksaNip = kalaksaNip,
+                                issuedAtWib = nowWib,
+                                assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
+                                assignedVolunteers = deployment.assignedVolunteers,
+                                assignmentBasisSummary = deployment.basisSummary
+                            )
+                            trcRepo.issueAssignmentOrderAuthorized(officerRole, order)
+                            com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
+                                context = context,
+                                order = order,
+                                launchShareIntent = true
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .testTag("btn_delete_report_${report.id}")
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .testTag("btn_print_citizen_spt_${report.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Hapus Laporan",
+                            imageVector = Icons.AutoMirrored.Filled.Assignment,
+                            contentDescription = "Cetak SPT Tindak Lanjut Laporan Warga",
                             tint = Color.White,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(text = "Hapus Laporan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Cetak SPT TRC",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            GoogleMapsHelper.openNavigationRoute(
+                                context = context,
+                                destLat = report.latitude,
+                                destLon = report.longitude,
+                                destName = "Bencana ${report.disasterType} - ${report.village}"
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .testTag("btn_route_maps_${report.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Navigation,
+                            contentDescription = "Rute Google Maps",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Rute Lokasi",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
-                Button(
-                    onClick = {
-                        val officerRole = com.example.data.local.OfficerAuthManager(context).getOfficerRole()
-                        if (!com.example.security.UserRole.canGenerateTrcAssignmentOrder(officerRole)) {
-                            android.widget.Toast.makeText(
-                                context,
-                                "Akses Ditolak: Hanya Pejabat Tier 1 & Tier 2 yang berwenang menerbitkan SPT TRC.",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                            return@Button
+                // Baris 4: Moderasi & Tindakan Tegas (Tandai Sebagai HOAX | Hapus Laporan)
+                if (showMarkHoaxButton || canDelete) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showMarkHoaxButton) {
+                            OutlinedButton(
+                                onClick = { onMarkHoax?.invoke() },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0xFF450A0A),
+                                    contentColor = Color(0xFFFCA5A5)
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .testTag("btn_mark_hoax_report_${report.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Block,
+                                    contentDescription = "Tandai Sebagai HOAX",
+                                    tint = Color(0xFFF87171),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Tandai Sebagai HOAX",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                        com.example.data.repository.VolunteerRepository.getInstance(context)
-                        val trcRepo = com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context)
-                        val roster = trcRepo.loadAllAsnTrcRoster()
-                        val volunteers = com.example.util.PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
-                        val deployment = com.example.util.PersonnelAutoSyncResolver.recommendSptDeployment(
-                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
-                            disasterType = report.disasterType,
-                            district = report.district,
-                            notes = "${report.incidentLocation} ${report.village} ${report.additionalNotes}",
-                            allAsnRoster = roster,
-                            volunteers = volunteers
-                        )
-                        val (kalaksaName, kalaksaNip) = com.example.util.TrcAssignmentPdfGenerator.resolveKalaksaIdentity(context)
-                        val todayStr = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date())
-                        val nowWib = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date()) + " WIB"
-                        val coordText = String.format(java.util.Locale.US, "%.4f, %.4f", report.latitude, report.longitude)
-                        val incidentRef = "WARGA-${report.id.takeLast(7)}"
-                        val order = com.example.data.repository.TrcAssignmentOrder(
-                            orderId = "SPT-${System.currentTimeMillis().toString().takeLast(6)}",
-                            letterNumber = com.example.util.TrcAssignmentPdfGenerator.buildOfficialLetterNumber(
-                                sequenceTail = report.id,
-                                assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP
-                            ),
-                            incidentCode = incidentRef,
-                            disasterTitle = report.disasterType,
-                            locationDistrict = report.district,
-                            locationDetail = "${report.incidentLocation.ifBlank { "Desa ${report.village}" }}, Desa ${report.village} (GPS: $coordText)",
-                            startDate = todayStr,
-                            endDate = "$todayStr (s.d. selesai)",
-                            missionSummary = "Tindak Lanjut & Verifikasi Laporan Warga #${report.id.takeLast(7)} (Pelapor: ${report.reporterName.ifBlank { "Warga" }}) di Desa ${report.village}, Kec. ${report.district}. ${report.additionalNotes}",
-                            alertLevel = report.status,
-                            assignedPersonnel = deployment.assignedPersonnel,
-                            kalaksaName = kalaksaName,
-                            kalaksaNip = kalaksaNip,
-                            issuedAtWib = nowWib,
-                            assignmentType = com.example.data.repository.TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP,
-                            assignedVolunteers = deployment.assignedVolunteers,
-                            assignmentBasisSummary = deployment.basisSummary
-                        )
-                        trcRepo.issueAssignmentOrderAuthorized(officerRole, order)
-                        com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
-                            context = context,
-                            order = order,
-                            launchShareIntent = true
-                        )
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .testTag("btn_print_citizen_spt_${report.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Assignment,
-                        contentDescription = "Cetak SPT Tindak Lanjut Laporan Warga",
-                        tint = Color.White,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Cetak SPT TRC",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
 
-                Button(
-                    onClick = {
-                        GoogleMapsHelper.openNavigationRoute(
-                            context = context,
-                            destLat = report.latitude,
-                            destLon = report.longitude,
-                            destName = "Bencana ${report.disasterType} - ${report.village}"
-                        )
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Navigation,
-                        contentDescription = "Rute Google Maps",
-                        tint = Color.White,
-                        modifier = Modifier.size(13.dp)
-                    )
+                        if (canDelete) {
+                            Button(
+                                onClick = { onDeleteReport?.invoke() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .testTag("btn_delete_report_${report.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Hapus Laporan",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Hapus Laporan",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

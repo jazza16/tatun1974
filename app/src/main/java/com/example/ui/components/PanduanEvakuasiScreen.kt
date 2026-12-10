@@ -236,7 +236,9 @@ private fun OfflineEvacuationSopEntity.toPanduanEvakuasiBencana(): PanduanEvakua
 @Composable
 fun PanduanEvakuasiScreen(
     onBackClick: () -> Unit,
-    onCall117: () -> Unit = {}
+    onCall117: () -> Unit = {},
+    currentDistrictName: String = "Kota Mukomuko",
+    onOpenSimulationQuiz: (() -> Unit)? = null
 ) {
     // Pastikan tombol Back sistem Android menutup layar panduan ini
     BackHandler(onBack = onBackClick)
@@ -610,6 +612,15 @@ fun PanduanEvakuasiScreen(
                             )
                         }
                     }
+                }
+            }
+
+            if (onOpenSimulationQuiz != null) {
+                item {
+                    PreparednessSimulationEntryCard(
+                        currentDistrictName = currentDistrictName,
+                        onOpenSimulationQuiz = onOpenSimulationQuiz
+                    )
                 }
             }
         }

@@ -32,7 +32,8 @@ data class CitizenDisasterReport(
     val handledByOfficerName: String = "",
     val handledByOfficerNip: String = "",
     val handledByOfficerRole: String = "",
-    val isSyncedToCloud: Boolean = true
+    val isSyncedToCloud: Boolean = true,
+    val reporterDeviceId: String = ""
 ) {
     fun effectiveUpdatedAt(): Long = maxOf(updatedAt, timestamp)
 }
@@ -46,10 +47,14 @@ object CitizenReportStatusHelper {
     const val STATUS_DIPROSES = "Diproses"
     const val STATUS_DIVALIDASI = "Divalidasi"
     const val STATUS_SELESAI = "Selesai"
+    const val STATUS_HOAX = "HOAX"
 
     fun normalizeStatus(rawStatus: String?): String {
         val trimmed = rawStatus?.trim().orEmpty()
         return when {
+            trimmed.equals(STATUS_HOAX, ignoreCase = true) ||
+                trimmed.contains("Hoax", ignoreCase = true) ||
+                trimmed.contains("Palsu", ignoreCase = true) -> STATUS_HOAX
             trimmed.equals(STATUS_SELESAI, ignoreCase = true) ||
                 trimmed.contains("Selesai", ignoreCase = true) -> STATUS_SELESAI
             trimmed.equals(STATUS_DIVALIDASI, ignoreCase = true) ||
@@ -61,6 +66,7 @@ object CitizenReportStatusHelper {
     }
 
     fun statusRank(rawStatus: String?): Int = when (normalizeStatus(rawStatus)) {
+        STATUS_HOAX -> 4
         STATUS_SELESAI -> 3
         STATUS_DIVALIDASI -> 2
         else -> 1
@@ -69,6 +75,7 @@ object CitizenReportStatusHelper {
     fun isPending(rawStatus: String?): Boolean = normalizeStatus(rawStatus) == STATUS_DIPROSES
     fun isValidated(rawStatus: String?): Boolean = normalizeStatus(rawStatus) == STATUS_DIVALIDASI
     fun isResolved(rawStatus: String?): Boolean = normalizeStatus(rawStatus) == STATUS_SELESAI
+    fun isHoax(rawStatus: String?): Boolean = normalizeStatus(rawStatus) == STATUS_HOAX
 
     fun matchesFilter(rawStatus: String?, selectedFilter: String): Boolean {
         return when (selectedFilter.trim()) {
@@ -76,6 +83,7 @@ object CitizenReportStatusHelper {
             STATUS_DIPROSES -> isPending(rawStatus)
             STATUS_DIVALIDASI -> isValidated(rawStatus)
             STATUS_SELESAI -> isResolved(rawStatus)
+            STATUS_HOAX -> isHoax(rawStatus)
             else -> normalizeStatus(rawStatus).equals(normalizeStatus(selectedFilter), ignoreCase = true)
         }
     }

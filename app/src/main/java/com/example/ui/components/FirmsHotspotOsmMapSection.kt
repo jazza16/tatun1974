@@ -1910,7 +1910,7 @@ private fun configureOsmLocalTileCache(appContext: Context) {
     val config = Configuration.getInstance()
     val prefs = appContext.getSharedPreferences("osmdroid_sipagar_prefs", Context.MODE_PRIVATE)
     config.load(appContext, prefs)
-    config.userAgentValue = "${appContext.packageName}/1.4.5 (BPBD-Mukomuko-SIPAGAR)"
+    config.userAgentValue = "${appContext.packageName}/1.4.6 (BPBD-Mukomuko-SIPAGAR)"
 
     val baseDir = File(appContext.cacheDir, "osmdroid_sipagar").apply { mkdirs() }
     val tileCacheDir = File(baseDir, "tiles").apply { mkdirs() }

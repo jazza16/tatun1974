@@ -32,14 +32,7 @@ service cloud.firestore {
       return val == null || (
         val is string
         && val.size() <= 400000
-        && (
-          val == ''
-          || val.matches('^https://.*')
-          || val.matches('^data:image/.*')
-          || val.matches('^android\\.resource://.*')
-          || val.matches('^content://.*')
-          || val.matches('^file://.*')
-        )
+        && val.matches('^(|https://.*|data:image/.*|android\\.resource://.*|content://.*|file://.*)$')
       );
     }
 
@@ -75,7 +68,7 @@ service cloud.firestore {
           && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
           && data.disasterType is string && data.disasterType.size() >= 1 && data.disasterType.size() <= 120
           && data.district is string && data.district.size() >= 1 && data.district.size() <= 100
-          && data.status is string && data.status in ['Diproses', 'Divalidasi', 'Selesai', 'DIHAPUS_RESET_V110']
+          && data.status is string && data.status in ['Diproses', 'Divalidasi', 'Selesai', 'HOAX', 'DIHAPUS_RESET_V110']
           && (!('incidentTime' in data) || (data.incidentTime is string && data.incidentTime.size() <= 80))
           && (!('incidentLocation' in data) || (data.incidentLocation is string && data.incidentLocation.size() <= 300))
           && (!('village' in data) || (data.village is string && data.village.size() <= 120))
@@ -92,6 +85,7 @@ service cloud.firestore {
           && (!('fotoLampiran' in data) || isSafeMediaUri(data.fotoLampiran))
           && (!('reporterName' in data) || (data.reporterName is string && data.reporterName.size() <= 120))
           && (!('reporterPhone' in data) || (data.reporterPhone is string && data.reporterPhone.size() <= 40))
+          && (!('reporterDeviceId' in data) || (data.reporterDeviceId is string && data.reporterDeviceId.size() <= 128))
           && (!('additionalNotes' in data) || (data.additionalNotes is string && data.additionalNotes.size() <= 2000))
           && (!('timestamp' in data) || data.timestamp is int)
           && (!('updatedAt' in data) || data.updatedAt is int)
@@ -385,7 +379,7 @@ service cloud.firestore {
                          'id', 'authorUid', 'disasterType', 'incidentTime', 'incidentLocation',
                          'district', 'village', 'latitude', 'longitude', 'gpsAccuracyMeters',
                          'isGpsVerified', 'casualtiesDead', 'casualtiesInjured', 'casualtiesMissing',
-                         'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'additionalNotes',
+                         'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'reporterDeviceId', 'additionalNotes',
                          'timestamp', 'updatedAt', 'status',
                          'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                        ])
@@ -395,7 +389,7 @@ service cloud.firestore {
                     && (!('authorUid' in existing()) || existing().authorUid == '' || incoming().authorUid == existing().authorUid)
                     && (!('timestamp' in existing()) || !('timestamp' in incoming()) || incoming().timestamp == existing().timestamp)
                     && (
-                      // Action: Officer status / follow-up / TRC proof photo / tombstone update
+                      // Action: Officer status / follow-up / TRC proof photo / HOAX / tombstone update
                       (
                         incoming().diff(existing()).affectedKeys().hasOnly([
                           'status', 'additionalNotes', 'updatedAt',
@@ -403,7 +397,7 @@ service cloud.firestore {
                           'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                         ])
                         && incoming().status is string
-                        && incoming().status in ['Diproses', 'Divalidasi', 'Selesai', 'DIHAPUS_RESET_V110']
+                        && incoming().status in ['Diproses', 'Divalidasi', 'Selesai', 'HOAX', 'DIHAPUS_RESET_V110']
                         && (!('additionalNotes' in incoming()) || (incoming().additionalNotes is string && incoming().additionalNotes.size() <= 2000))
                         && (!('updatedAt' in incoming()) || incoming().updatedAt is int)
                         && (!('photoUri' in incoming()) || isSafeMediaUri(incoming().photoUri))
@@ -422,13 +416,47 @@ service cloud.firestore {
                              'disasterType', 'incidentTime', 'incidentLocation', 'district', 'village',
                              'latitude', 'longitude', 'gpsAccuracyMeters', 'isGpsVerified',
                              'casualtiesDead', 'casualtiesInjured', 'casualtiesMissing',
-                             'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'additionalNotes',
+                             'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'reporterDeviceId', 'additionalNotes',
                              'timestamp', 'updatedAt', 'status',
                              'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
                            ])
                       )
                     );
       allow delete: if isSignedIn() && isValidId(reportId) && existing().authorUid == request.auth.uid;
+    }
+
+    // 3b. Blocked Citizen Reporters / Devices (Anti-HOAX Enforcement — Hashed IDs only)
+    function isValidBlockedCitizenReporter(data) {
+      return data.blockId is string && data.blockId.size() >= 4 && data.blockId.size() <= 128
+          && data.targetHash is string && data.targetHash.size() >= 8 && data.targetHash.size() <= 128
+          && data.targetType is string && data.targetType in ['DEVICE', 'PHONE', 'REPORT_REF']
+          && data.reportId is string && data.reportId.size() >= 1 && data.reportId.size() <= 128
+          && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500
+          && data.blockedByOfficerName is string && data.blockedByOfficerName.size() >= 1 && data.blockedByOfficerName.size() <= 150
+          && data.blockedByOfficerNip is string && data.blockedByOfficerNip.size() >= 1 && data.blockedByOfficerNip.size() <= 64
+          && data.blockedByOfficerRole is string && data.blockedByOfficerRole.size() >= 1 && data.blockedByOfficerRole.size() <= 80
+          && data.isActive is bool
+          && data.blockedAt is int && data.blockedAt > 0;
+    }
+
+    match /blocked_citizen_reporters/{blockId} {
+      // Lookup by hashed device/phone ID only (no raw PII stored); collection list requires sign-in
+      allow get: if isValidId(blockId);
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(blockId)
+                    && incoming().blockId == blockId
+                    && incoming().keys().hasAll([
+                         'blockId', 'targetHash', 'targetType', 'reportId', 'reason',
+                         'blockedByOfficerName', 'blockedByOfficerNip', 'blockedByOfficerRole',
+                         'isActive', 'blockedAt'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'blockId', 'targetHash', 'targetType', 'reportId', 'reason',
+                         'blockedByOfficerName', 'blockedByOfficerNip', 'blockedByOfficerRole',
+                         'isActive', 'blockedAt'
+                       ])
+                    && isValidBlockedCitizenReporter(incoming());
+      allow delete: if false;
     }
 
     // 4. Pusdalops & TRC Official Officers Directory

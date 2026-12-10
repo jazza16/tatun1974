@@ -255,6 +255,7 @@ internal fun CitizenReportItemCard(
 
     val normalizedStatus = com.example.model.CitizenReportStatusHelper.normalizeStatus(report.status)
     val (statusContainer, statusContent, statusLabel) = when (normalizedStatus) {
+        com.example.model.CitizenReportStatusHelper.STATUS_HOAX -> Triple(Color(0xFFFEE2E2), Color(0xFFDC2626), "HOAX / Ditolak")
         com.example.model.CitizenReportStatusHelper.STATUS_DIVALIDASI -> Triple(Color(0xFFDCFCE7), Color(0xFF15803D), "Divalidasi")
         com.example.model.CitizenReportStatusHelper.STATUS_SELESAI -> Triple(Color(0xFFDBEAFE), Color(0xFF2563EB), "Selesai")
         else -> Triple(Color(0xFFFEF3C7), Color(0xFFD97706), "Diproses")
