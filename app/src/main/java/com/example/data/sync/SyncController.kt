@@ -190,7 +190,8 @@ class SyncController(
         setupNetworkCallback()
         attachRealtimeReportsListener()
         startHeartbeatAndLatencyMonitoring()
-        if (OfficerAuthManager(context).isOfficerLoggedIn()) {
+        val initOfficerAuth = OfficerAuthManager(context)
+        if (initOfficerAuth.isOfficerLoggedIn() && !initOfficerAuth.isDemoSession()) {
             attachRealtimeHeartbeatsListener()
         }
         try {
@@ -313,7 +314,8 @@ class SyncController(
      */
     fun sendHeartbeatNow() {
         scope.launch {
-            if (OfficerAuthManager(context).isOfficerLoggedIn()) {
+            val officerAuth = OfficerAuthManager(context)
+            if (officerAuth.isOfficerLoggedIn() && !officerAuth.isDemoSession()) {
                 if (heartbeatsListener == null) {
                     attachRealtimeHeartbeatsListener()
                 }
@@ -328,10 +330,11 @@ class SyncController(
 
     /**
      * Menyelaraskan listener perangkat internal dengan status login petugas.
-     * Saat berada di Mode Warga, listener `device_heartbeats` dilepas agar data perangkat petugas tidak ditarik ke HP warga.
+     * Saat berada di Mode Warga atau Mode Demo Sandbox, listener `device_heartbeats` dilepas agar data perangkat petugas tidak ditarik.
      */
     fun syncModeWithOfficerSession() {
-        if (OfficerAuthManager(context).isOfficerLoggedIn()) {
+        val officerAuth = OfficerAuthManager(context)
+        if (officerAuth.isOfficerLoggedIn() && !officerAuth.isDemoSession()) {
             attachRealtimeHeartbeatsListener()
             sendHeartbeatNow()
         } else {
@@ -343,6 +346,9 @@ class SyncController(
 
     private suspend fun sendHeartbeat() = withContext(Dispatchers.IO) {
         val officerAuth = OfficerAuthManager(context)
+        if (officerAuth.isDemoSession()) {
+            return@withContext
+        }
         val isOfficerActive = officerAuth.isOfficerLoggedIn()
         val officerName = if (isOfficerActive) {
             officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops" }
@@ -402,7 +408,8 @@ class SyncController(
     }
 
     private fun attachRealtimeHeartbeatsListener() {
-        if (!OfficerAuthManager(context).isOfficerLoggedIn()) {
+        val officerAuth = OfficerAuthManager(context)
+        if (!officerAuth.isOfficerLoggedIn() || officerAuth.isDemoSession()) {
             heartbeatsListener?.remove()
             heartbeatsListener = null
             _activeDevices.value = emptyList()

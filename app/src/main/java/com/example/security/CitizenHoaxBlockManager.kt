@@ -270,6 +270,20 @@ object CitizenHoaxBlockManager {
             timestampMillis = now
         )
 
+        // Isolasi total Mode Demo / Sandbox Latihan: jangan pernah menulis audit/pemblokiran ke Firestore produksi atau memblokir perangkat nyata
+        if (com.example.data.local.OfficerAuthManager.isDemoSessionActive(context) ||
+            com.example.training.SandboxTrainingManager.isSandboxModeActive() ||
+            com.example.training.SandboxTrainingManager.isSandboxReportId(report.id)
+        ) {
+            return@withContext HoaxMarkingOutcome(
+                formattedAuditNote = formattedNote,
+                auditRecorded = true,
+                reporterBlocked = blockReporter,
+                blockedTargetCount = if (blockReporter) 1 else 0,
+                syncedBlockToCloud = false
+            )
+        }
+
         // 1. Catat jejak audit NIP petugas & Pembuktian Terbalik ke Room + Cloud Firestore (`admin_access_audit_logs`)
         val crossCheckAuditPart = if (crossCheckCompact.isNotBlank()) {
             " | Pembuktian Terbalik: $crossCheckCompact"

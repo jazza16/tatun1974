@@ -420,7 +420,8 @@ fun CitizenReportScreen(
 
     DisposableEffect(isOfficerLoggedIn, officerBadgeId) {
         val activeNip = officerBadgeId.trim()
-        val registration = if (isOfficerLoggedIn && officerAuthManager.isOfficerLoggedIn() && activeNip.isNotBlank()) {
+        val isDemo = officerAuthManager.isDemoSession()
+        val registration = if (isOfficerLoggedIn && officerAuthManager.isOfficerLoggedIn() && !isDemo && activeNip.isNotBlank()) {
             securityManager.listenSecuritySessionsRealtime(
                 officerNipFilter = activeNip,
                 onActiveSessionRevoked = {
@@ -443,6 +444,15 @@ fun CitizenReportScreen(
 
     LaunchedEffect(selectedTab, isOfficerLoggedIn, officerBadgeId) {
         if (selectedTab == TAB_RUANG_KERJA && isOfficerLoggedIn && officerAuthManager.isOfficerLoggedIn()) {
+            if (officerAuthManager.isDemoSession()) {
+                com.example.training.SandboxTrainingManager.setDemoGuestMode(context.applicationContext, true)
+                securityAccessResult = SecurityAccessResult(
+                    isAuthorized = true,
+                    message = "Mode Demo BPBD (Sandbox Terisolasi) aktif."
+                )
+                isVerifyingSecurity = false
+                return@LaunchedEffect
+            }
             val targetNip = officerBadgeId.ifBlank { officerAuthManager.getOfficerBadgeId() }.trim()
             if (targetNip.isNotBlank()) {
                 val localTs = securityManager.getLocalVerifiedSessionTimestamp(targetNip)
@@ -489,7 +499,8 @@ fun CitizenReportScreen(
     }
 
     DisposableEffect(isOfficerLoggedIn) {
-        val activeOfficer = isOfficerLoggedIn && officerAuthManager.isOfficerLoggedIn()
+        val isDemo = officerAuthManager.isDemoSession()
+        val activeOfficer = isOfficerLoggedIn && officerAuthManager.isOfficerLoggedIn() && !isDemo
         runCatching {
             com.example.data.sync.SyncController.getInstance(context, database).syncModeWithOfficerSession()
         }
@@ -830,8 +841,9 @@ fun CitizenReportScreen(
                 isGpsLocked = true
                 isFetchingGps = false
                 val geofence = com.example.util.MukomukoGeofenceValidator.evaluate(lat, lon)
-                isInsideMukomukoCoverage = geofence.isInsideMukomuko
-                geofenceRejectionMessage = geofence.rejectionMessage
+                val isSandboxBypass = com.example.training.SandboxTrainingManager.isSandboxModeActive()
+                isInsideMukomukoCoverage = geofence.isInsideMukomuko || isSandboxBypass
+                geofenceRejectionMessage = if (isSandboxBypass) "" else geofence.rejectionMessage
                 if (geofence.isInsideMukomuko) {
                     selectedDistrict = nearestDistrict.name
                     val villageList = VILLAGES_MAP[nearestDistrict.name]
@@ -848,6 +860,18 @@ fun CitizenReportScreen(
                     Toast.makeText(
                         context,
                         "Titik GPS terkunci di wilayah Kab. Mukomuko (${nearestDistrict.name})!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else if (isSandboxBypass) {
+                    gpsStatusMessage = String.format(
+                        Locale.US,
+                        "GPS Terkunci: %.5f, %.5f (Mode Demo Sandbox • Geofence dibuka khusus simulasi lokal)",
+                        lat,
+                        lon
+                    )
+                    Toast.makeText(
+                        context,
+                        "Titik GPS terkunci di Mode Demo Sandbox (Geofence dibuka khusus simulasi lokal).",
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
@@ -3793,6 +3817,29 @@ fun CitizenReportScreen(
             }
         }
 
+        val launchDemoSandboxLogin: () -> Unit = {
+            officerAuthManager.loginDemoSandboxOfficer()
+            securityAccessResult = SecurityAccessResult(
+                isAuthorized = true,
+                message = "Mode Demo BPBD (Sandbox Terisolasi) aktif."
+            )
+            isOfficerLoggedIn = true
+            officerName = OfficerAuthManager.DEMO_OFFICER_NAME
+            officerBadgeId = OfficerAuthManager.DEMO_OFFICER_NIP
+            officerShift = OfficerAuthManager.DEMO_OFFICER_SHIFT
+            officerRole = OfficerAuthManager.DEMO_OFFICER_ROLE
+            showOfficerLoginDialog = false
+            onOfficerLoginDismissed?.invoke()
+            selectedTab = TAB_RUANG_KERJA
+            pendingStatusReportId = null
+            pendingStatusTarget = null
+            Toast.makeText(
+                context,
+                "Masuk Mode Demo BPBD (Sandbox). Data simulasi lokal — server BPBD Mukomuko terlindungi.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
         val submitOfficerLogin: () -> Unit = submitLogin@{
             val trimmedPin = inputPin.trim()
             if (hasSavedNip) {
@@ -3812,6 +3859,14 @@ fun CitizenReportScreen(
                 if (trimmedPin.isEmpty()) {
                     isError = true
                     errorMessage = "Silakan masukkan PIN Anda"
+                    return@submitLogin
+                }
+                // Akses Akun Demo Bersama BPBD (Mode Sandbox Terisolasi, tanpa menyentuh server produksi)
+                if (OfficerAuthManager.isDemoCredentials(inputNipOrName, trimmedPin)) {
+                    isError = false
+                    errorMessage = ""
+                    syncStatusMessage = ""
+                    launchDemoSandboxLogin()
                     return@submitLogin
                 }
             }
@@ -4313,6 +4368,48 @@ fun CitizenReportScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // ADDITIVE: Opsi Akun Demo Bersama BPBD (Mode Sandbox Terisolasi untuk Rekan BPBD Se-Indonesia)
+                    OutlinedButton(
+                        onClick = { launchDemoSandboxLogin() },
+                        enabled = !isSubmitting && !isSyncingCloud && !isBiometricScanning,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.2.dp, Color(0xFF0284C7)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFFF0F9FF),
+                            contentColor = Color(0xFF0369A1)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("officer_demo_sandbox_login_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = "Masuk Akun Demo BPBD Sandbox",
+                            tint = Color(0xFF0284C7),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Masuk Akun Demo BPBD (Sandbox)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Kredensial Demo Bersama: ${OfficerAuthManager.DEMO_OFFICER_NIP} • PIN: ${OfficerAuthManager.DEMO_OFFICER_PIN} (Simulasi Lokal Aman)",
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
 

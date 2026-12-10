@@ -134,12 +134,47 @@ class OfficerAuthManager(private val context: Context) {
         // Forbidden default PINs that must NEVER be accepted or auto-seeded
         val FORBIDDEN_DEFAULT_PINS = listOf("117", "BPBD117", "ADMIN117", "TRC2026", "PUSDALOPS117", "0000", "1234")
 
+        private const val PREF_IS_DEMO_SESSION = "is_demo_sandbox_session"
+        const val DEMO_OFFICER_NAME = "Tamu Demo BPBD (Sandbox)"
+        const val DEMO_OFFICER_NIP = "DEMO-BPBD-2026"
+        const val DEMO_OFFICER_PIN = "DEMO117"
+        const val DEMO_OFFICER_ROLE = "Supervisor BPBD (Demo)"
+        const val DEMO_OFFICER_SHIFT = "Mode Demo Sandbox • Terisolasi"
+
+        fun isDemoCredentials(nipOrName: String, pin: String): Boolean {
+            val cleanIdentity = nipOrName.trim().uppercase()
+            val cleanPin = pin.trim().uppercase()
+            val identityMatches = cleanIdentity == DEMO_OFFICER_NIP ||
+                cleanIdentity == "DEMO" ||
+                cleanIdentity == "DEMO BPBD" ||
+                cleanIdentity == "DEMO-BPBD" ||
+                cleanIdentity == "TAMU DEMO BPBD" ||
+                cleanIdentity == "TAMU DEMO"
+            return identityMatches && cleanPin == DEMO_OFFICER_PIN
+        }
+
+        fun isDemoSessionActive(context: Context): Boolean {
+            return try {
+                val prefs = context.applicationContext.getSharedPreferences(
+                    "bpbd_officer_auth_prefs",
+                    Context.MODE_PRIVATE
+                )
+                prefs.getBoolean(PREF_IS_OFFICER_LOGGED_IN, false) &&
+                    prefs.getBoolean(PREF_IS_DEMO_SESSION, false)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
         // Roster is pre-populated with official ASN BPBD Mukomuko Pusdalops operators
         val DEFAULT_ROSTER: List<OfficerProfile> = OfficialAsnBpbdPersonnel.toOfficerProfiles()
     }
 
     init {
         ensureUpdateSafeStorageMigration()
+        if (isDemoSession()) {
+            com.example.training.SandboxTrainingManager.setDemoGuestMode(context.applicationContext, true)
+        }
     }
 
     /**
@@ -206,6 +241,15 @@ class OfficerAuthManager(private val context: Context) {
     fun isOfficerLoggedIn(): Boolean {
         return try {
             sharedPrefs.getBoolean(PREF_IS_OFFICER_LOGGED_IN, false)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isDemoSession(): Boolean {
+        return try {
+            sharedPrefs.getBoolean(PREF_IS_OFFICER_LOGGED_IN, false) &&
+                sharedPrefs.getBoolean(PREF_IS_DEMO_SESSION, false)
         } catch (_: Exception) {
             false
         }
@@ -278,6 +322,7 @@ class OfficerAuthManager(private val context: Context) {
     }
 
     fun getOfficerName(): String {
+        if (isDemoSession()) return DEMO_OFFICER_NAME
         val rawName = SecureStorageHelper.getDecrypted(sharedPrefs, PREF_OFFICER_NAME)?.trim().orEmpty()
         if (rawName.isNotBlank()) return rawName
         val rawNip = SecureStorageHelper.getDecrypted(sharedPrefs, PREF_SAVED_NIP)?.trim().orEmpty()
@@ -287,6 +332,7 @@ class OfficerAuthManager(private val context: Context) {
     }
 
     fun getOfficerBadgeId(): String {
+        if (isDemoSession()) return DEMO_OFFICER_NIP
         val rawNip = SecureStorageHelper.getDecrypted(sharedPrefs, PREF_OFFICER_BADGE_ID)?.trim().orEmpty()
             .ifBlank { SecureStorageHelper.getDecrypted(sharedPrefs, PREF_SAVED_NIP)?.trim().orEmpty() }
         if (rawNip.isNotBlank()) return rawNip
@@ -300,6 +346,7 @@ class OfficerAuthManager(private val context: Context) {
      * without consulting any hardcoded local roster.
      */
     fun getRawStoredRoleFromPrefs(): String {
+        if (isDemoSession()) return DEMO_OFFICER_ROLE
         return SecureStorageHelper.getDecrypted(sharedPrefs, PREF_OFFICER_ROLE)?.trim().orEmpty()
     }
 
@@ -308,6 +355,7 @@ class OfficerAuthManager(private val context: Context) {
      * Defaults to 'Operator' if no role is stored. Never looks up hardcoded NIP/Name roles.
      */
     fun getOfficerRole(): String {
+        if (isDemoSession()) return DEMO_OFFICER_ROLE
         val rawRole = getRawStoredRoleFromPrefs()
         return rawRole.ifBlank { OfficerRoles.RBAC_OPERATOR }
     }
@@ -316,6 +364,7 @@ class OfficerAuthManager(private val context: Context) {
      * Returns the canonical RBAC role ('SuperAdmin' or 'Operator') based dynamically on the stored role.
      */
     fun getRbacRole(): String {
+        if (isDemoSession()) return OfficerRoles.RBAC_OPERATOR
         return com.example.security.OfficerRbacManager.normalizeDynamicRole(getRawStoredRoleFromPrefs())
     }
 
@@ -323,10 +372,12 @@ class OfficerAuthManager(private val context: Context) {
      * Returns true if the stored officer role is 'SuperAdmin'.
      */
     fun isSuperAdmin(): Boolean {
+        if (isDemoSession()) return false
         return com.example.security.OfficerRbacManager.isSuperAdminRole(getRawStoredRoleFromPrefs())
     }
 
     fun getOfficerShift(): String {
+        if (isDemoSession()) return DEMO_OFFICER_SHIFT
         return SecureStorageHelper.getDecrypted(sharedPrefs, PREF_OFFICER_SHIFT) ?: "Shift Siaga 24 Jam"
     }
 
@@ -1117,6 +1168,7 @@ class OfficerAuthManager(private val context: Context) {
         val resolvedShift = shift.ifBlank { "Shift Siaga 24 Jam" }
         val editor = sharedPrefs.edit()
             .putBoolean(PREF_IS_OFFICER_LOGGED_IN, true)
+            .putBoolean(PREF_IS_DEMO_SESSION, false)
             .remove(PREF_OFFICER_PIN)
             .remove(PREF_OFFICER_PIN_HASH)
             .remove(PREF_OFFICER_PIN_SALT)
@@ -1126,10 +1178,36 @@ class OfficerAuthManager(private val context: Context) {
         SecureStorageHelper.putEncrypted(editor, PREF_OFFICER_ROLE, resolvedRole)
         SecureStorageHelper.putEncrypted(editor, PREF_OFFICER_SHIFT, resolvedShift)
         editor.commit()
+        com.example.training.SandboxTrainingManager.setDemoGuestMode(context.applicationContext, false)
         com.example.util.SessionManager(context).setPetugasLogin(resolvedName, cleanNip, resolvedRole)
         com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(
             context = context,
             forceOfficerActive = true
+        )
+    }
+
+    /**
+     * Memulai Sesi Akun Demo Bersama BPBD dalam Mode Sandbox 100% Terisolasi.
+     * - Tidak menimpa `saved_nip` milik petugas resmi BPBD Mukomuko (aman bila petugas mencoba Demo).
+     * - Tidak berlangganan topik FCM petugas dan tidak menyentuh Cloud Firestore produksi.
+     * - Mengunci `SandboxTrainingManager` aktif penuh sepanjang sesi Demo berlangsung.
+     */
+    fun loginDemoSandboxOfficer() {
+        sharedPrefs.edit()
+            .putBoolean(PREF_IS_OFFICER_LOGGED_IN, true)
+            .putBoolean(PREF_IS_DEMO_SESSION, true)
+            .putBoolean(PREF_IS_ADMIN_LOGGED_IN, false)
+            .commit()
+        com.example.security.AdminAccessSecurityManager.revokeToken()
+        com.example.training.SandboxTrainingManager.setDemoGuestMode(context.applicationContext, true)
+        com.example.util.SessionManager(context).setPetugasLogin(
+            DEMO_OFFICER_NAME,
+            DEMO_OFFICER_NIP,
+            DEMO_OFFICER_ROLE
+        )
+        com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(
+            context = context,
+            forceOfficerActive = false
         )
     }
 
@@ -1212,6 +1290,7 @@ class OfficerAuthManager(private val context: Context) {
     fun clearSavedOfficerIdentity() {
         sharedPrefs.edit()
             .putBoolean(PREF_IS_OFFICER_LOGGED_IN, false)
+            .putBoolean(PREF_IS_DEMO_SESSION, false)
             .putBoolean(PREF_IS_ADMIN_LOGGED_IN, false)
             .remove(PREF_SAVED_NIP)
             .remove(PREF_OFFICER_NAME)
@@ -1219,6 +1298,7 @@ class OfficerAuthManager(private val context: Context) {
             .remove(PREF_OFFICER_ROLE)
             .remove(PREF_OFFICER_SHIFT)
             .commit()
+        com.example.training.SandboxTrainingManager.setDemoGuestMode(context.applicationContext, false)
         com.example.util.SessionManager(context).clearSession()
         SecurityManager.getInstance(context).clearLocalSession()
         com.example.data.repository.EOfficeRepository.clearConfidentialCacheIfInitialized(context)
@@ -1234,8 +1314,10 @@ class OfficerAuthManager(private val context: Context) {
     fun logoutOfficer() {
         sharedPrefs.edit()
             .putBoolean(PREF_IS_OFFICER_LOGGED_IN, false)
+            .putBoolean(PREF_IS_DEMO_SESSION, false)
             .putBoolean(PREF_IS_ADMIN_LOGGED_IN, false)
             .commit()
+        com.example.training.SandboxTrainingManager.setDemoGuestMode(context.applicationContext, false)
         com.example.util.SessionManager(context).clearSession()
         SecurityManager.getInstance(context).clearLocalSession()
         com.example.security.AdminAccessSecurityManager.revokeToken()
@@ -1298,6 +1380,7 @@ class OfficerAuthManager(private val context: Context) {
      * Checks if Application Administrator is currently logged in.
      */
     fun isAdminLoggedIn(): Boolean {
+        if (isDemoSession()) return false
         return sharedPrefs.getBoolean(PREF_IS_ADMIN_LOGGED_IN, false)
     }
 
@@ -1318,9 +1401,10 @@ class OfficerAuthManager(private val context: Context) {
      * Returns true ONLY when an active Administrator login session is verified:
      * - An officer is actively logged in (`isOfficerLoggedIn() == true`) with Tier 1 / Manajer / SuperAdmin / Admin authority, OR
      * - Application Administrator is actively logged in (`isAdminLoggedIn() == true`).
-     * In Mode Warga (Guest Mode) or non-Administrator sessions, this strictly returns false.
+     * In Mode Warga (Guest Mode), Mode Demo Sandbox, or non-Administrator sessions, this strictly returns false.
      */
     fun isAdministratorSessionActive(): Boolean {
+        if (isDemoSession()) return false
         if (isAdminLoggedIn()) return true
         if (!isOfficerLoggedIn()) return false
         val currentRole = getOfficerRole().trim()

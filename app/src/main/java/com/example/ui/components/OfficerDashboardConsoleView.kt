@@ -222,6 +222,7 @@ fun OfficerDashboardConsoleView(
     val context = LocalContext.current
     val officerAuthManager = remember { OfficerAuthManager(context) }
     val hasVerifiedOfficerSession = isOfficerLoggedIn && officerAuthManager.isOfficerLoggedIn()
+    val isDemoSessionActive = hasVerifiedOfficerSession && officerAuthManager.isDemoSession()
 
     // Multi-Tier RBAC BPBD Kabupaten Mukomuko (Tier 1 Manajer, Tier 2 Pengawas/Koordinator, Tier 3 Operator/Lapangan)
     val currentUserRole = remember(officerRole) { UserRole.fromRoleString(officerRole) }
@@ -322,8 +323,8 @@ fun OfficerDashboardConsoleView(
 
     // StreamBuilder equivalent: Real-Time Firestore SnapshotListener on citizen_disaster_reports
     // filtered by status Pending and ordered by timestamp descending, plus full collection stream
-    DisposableEffect(hasVerifiedOfficerSession) {
-        if (!hasVerifiedOfficerSession) {
+    DisposableEffect(hasVerifiedOfficerSession, isDemoSessionActive) {
+        if (!hasVerifiedOfficerSession || isDemoSessionActive) {
             realtimeCloudReports = emptyList()
             onDispose {
                 OfficerAlarmPlayer.stopActiveRingtone()
@@ -354,8 +355,8 @@ fun OfficerDashboardConsoleView(
     }
 
     // Gentle fallback sync (every 60 seconds; real-time Firestore listeners already push updates instantly)
-    LaunchedEffect(isOfficerLoggedIn) {
-        if (isOfficerLoggedIn) {
+    LaunchedEffect(isOfficerLoggedIn, isDemoSessionActive) {
+        if (isOfficerLoggedIn && !isDemoSessionActive) {
             while (isActive) {
                 delay(60_000L)
                 onSyncReports?.invoke { _ -> }
@@ -564,7 +565,7 @@ fun OfficerDashboardConsoleView(
     }
 
     suspend fun runFullSecurityActivitySync() {
-        if (!hasVerifiedOfficerSession || !officerAuthManager.isOfficerLoggedIn()) {
+        if (!hasVerifiedOfficerSession || !officerAuthManager.isOfficerLoggedIn() || isDemoSessionActive) {
             securitySessionsList = emptyList()
             loginActivitiesList = emptyList()
             return
@@ -612,8 +613,8 @@ fun OfficerDashboardConsoleView(
         }
     }
 
-    DisposableEffect(currentFirebaseUid, hasVerifiedOfficerSession, officerBadgeId) {
-        if (!hasVerifiedOfficerSession) {
+    DisposableEffect(currentFirebaseUid, hasVerifiedOfficerSession, officerBadgeId, isDemoSessionActive) {
+        if (!hasVerifiedOfficerSession || isDemoSessionActive) {
             securitySessionsList = emptyList()
             loginActivitiesList = emptyList()
             onDispose { }
@@ -848,6 +849,75 @@ fun OfficerDashboardConsoleView(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // 0-DEMO. BANNER MODE DEMO BPBD (SANDBOX TERISOLASI — ADDITIVE ONLY, HANYA TAMPIL SAAT SESI DEMO AKTIF)
+        if (isDemoSessionActive) {
+            item(key = "demo_sandbox_mode_banner") {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF0C4A6E),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF38BDF8)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("banner_demo_sandbox_mode")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF38BDF8).copy(alpha = 0.22f),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = "Mode Demo BPBD Sandbox",
+                                    tint = Color(0xFF7DD3FC),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "MODE DEMO BPBD • SANDBOX TERISOLASI",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFBAE6FD),
+                                letterSpacing = 0.3.sp
+                            )
+                            Text(
+                                text = "Data simulasi lokal aman. Database & arsip BPBD Mukomuko 100% terlindungi (tanpa kirim ke server).",
+                                fontSize = 10.5.sp,
+                                lineHeight = 14.sp,
+                                color = Color.White.copy(alpha = 0.92f)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onLogoutClick,
+                            shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .testTag("btn_exit_demo_banner")
+                        ) {
+                            Text(
+                                text = "Keluar",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFCA5A5),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // 0. REAL-TIME RED ALERT BANNER ("🚨 LAPORAN WARGA BARU! Segera Cek!")
         activeRealtimeAlertReport?.let { alertReport ->
             item(key = "realtime_red_alert_${alertReport.id}") {
@@ -1104,8 +1174,11 @@ fun OfficerDashboardConsoleView(
                             if (isOfficerLoggedIn) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF14241B),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
+                                    color = if (isDemoSessionActive) Color(0xFF0C4A6E) else Color(0xFF14241B),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        if (isDemoSessionActive) Color(0xFF38BDF8) else Color(0xFF22C55E)
+                                    ),
                                     modifier = Modifier.heightIn(min = 30.dp)
                                 ) {
                                     Box(
@@ -1119,13 +1192,16 @@ fun OfficerDashboardConsoleView(
                                             Box(
                                                 modifier = Modifier
                                                     .size(6.dp)
-                                                    .background(Color(0xFF00E676), CircleShape)
+                                                    .background(
+                                                        if (isDemoSessionActive) Color(0xFF38BDF8) else Color(0xFF00E676),
+                                                        CircleShape
+                                                    )
                                             )
                                             Text(
-                                                text = "Sesi Resmi",
+                                                text = if (isDemoSessionActive) "Mode Demo" else "Sesi Resmi",
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF86EFAC),
+                                                color = if (isDemoSessionActive) Color(0xFFBAE6FD) else Color(0xFF86EFAC),
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
@@ -1332,7 +1408,11 @@ fun OfficerDashboardConsoleView(
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    text = if (isSandboxModeActive) "Mode Latihan (AKTIF)" else "Mode Latihan",
+                                                    text = when {
+                                                        isDemoSessionActive -> "Sandbox Demo (TERKUNCI AKTIF)"
+                                                        isSandboxModeActive -> "Mode Latihan (AKTIF)"
+                                                        else -> "Mode Latihan"
+                                                    },
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (isSandboxModeActive) Color(0xFFFBBF24) else Color.White
@@ -1353,33 +1433,35 @@ fun OfficerDashboardConsoleView(
                                             modifier = Modifier.testTag("btn_toggle_sandbox_panel")
                                         )
                                         HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+                                        if (!isDemoSessionActive) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = "Ubah PIN",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color(0xFFFBBF24)
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Lock,
+                                                        contentDescription = "Ubah PIN",
+                                                        tint = Color(0xFFFBBF24),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    showChangePinDialog = true
+                                                },
+                                                modifier = Modifier.testTag("menu_item_ubah_pin")
+                                            )
+                                        }
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    text = "Ubah PIN",
-                                                    fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFFBBF24)
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Default.Lock,
-                                                    contentDescription = "Ubah PIN",
-                                                    tint = Color(0xFFFBBF24),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            },
-                                            onClick = {
-                                                showOverflowMenu = false
-                                                showChangePinDialog = true
-                                            },
-                                            modifier = Modifier.testTag("menu_item_ubah_pin")
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = "Keluar",
+                                                    text = if (isDemoSessionActive) "Keluar Mode Demo" else "Keluar",
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color(0xFFFCA5A5)

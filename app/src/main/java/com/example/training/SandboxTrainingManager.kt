@@ -135,6 +135,9 @@ object SandboxTrainingManager {
     private val _isSandboxEnabled = MutableStateFlow(false)
     val isSandboxEnabled: StateFlow<Boolean> = _isSandboxEnabled.asStateFlow()
 
+    private val _isDemoGuestSession = MutableStateFlow(false)
+    val isDemoGuestSession: StateFlow<Boolean> = _isDemoGuestSession.asStateFlow()
+
     private val _sandboxReports = MutableStateFlow<List<CitizenDisasterReport>>(emptyList())
     val sandboxReports: StateFlow<List<CitizenDisasterReport>> = _sandboxReports.asStateFlow()
 
@@ -147,7 +150,29 @@ object SandboxTrainingManager {
     private val _lastActionSummary = MutableStateFlow<String?>(null)
     val lastActionSummary: StateFlow<String?> = _lastActionSummary.asStateFlow()
 
-    fun isSandboxModeActive(): Boolean = _isSandboxEnabled.value
+    fun isSandboxModeActive(): Boolean = _isSandboxEnabled.value || _isDemoGuestSession.value
+
+    fun isDemoGuestModeActive(): Boolean = _isDemoGuestSession.value
+
+    /**
+     * Mengunci atau melepas Mode Demo Tamu BPBD (Sandbox Terisolasi).
+     * Selama sesi Demo aktif, Sandbox tidak dapat dimatikan ke mode produksi nyata.
+     */
+    @Synchronized
+    fun setDemoGuestMode(context: Context? = null, enabled: Boolean) {
+        _isDemoGuestSession.value = enabled
+        if (enabled) {
+            _isSandboxEnabled.value = true
+            if (_sandboxReports.value.isEmpty()) {
+                seedInitialTrainingReports(context)
+            }
+            _lastActionSummary.value =
+                "Mode Demo BPBD (Sandbox Terisolasi) Aktif — Database & Arsip BPBD Mukomuko 100% Terlindungi."
+        } else {
+            _isSandboxEnabled.value = false
+            _lastActionSummary.value = null
+        }
+    }
 
     fun isSandboxReportId(reportId: String?): Boolean {
         return !reportId.isNullOrBlank() && reportId.trim().startsWith(SANDBOX_ID_PREFIX, ignoreCase = true)
@@ -170,6 +195,11 @@ object SandboxTrainingManager {
      */
     @Synchronized
     fun setSandboxModeEnabled(context: Context? = null, enabled: Boolean) {
+        if (!enabled && _isDemoGuestSession.value) {
+            _lastActionSummary.value =
+                "Mode Demo BPBD wajib berjalan di Sandbox Terisolasi. Keluar dari sesi Demo untuk kembali ke Mode Warga."
+            return
+        }
         if (_isSandboxEnabled.value == enabled) return
         _isSandboxEnabled.value = enabled
         if (enabled) {

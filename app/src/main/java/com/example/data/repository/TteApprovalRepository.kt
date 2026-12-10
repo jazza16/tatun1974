@@ -52,7 +52,14 @@ class TteApprovalRepository private constructor(private val appContext: Context)
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _allRequests = MutableStateFlow<List<SignatureRequestRecord>>(
-        if (OfficerAuthManager(appContext).isOfficerLoggedIn()) loadLocalCache() else emptyList()
+        run {
+            val auth = OfficerAuthManager(appContext)
+            when {
+                auth.isDemoSession() -> buildDemoSignatureRequests()
+                auth.isOfficerLoggedIn() -> loadLocalCache()
+                else -> emptyList()
+            }
+        }
     )
     val allRequests: StateFlow<List<SignatureRequestRecord>> = _allRequests.asStateFlow()
 
@@ -90,9 +97,14 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         try {
             val auth = FirebaseAuth.getInstance()
             val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                val officerAuth = OfficerAuthManager(appContext)
+                if (officerAuth.isDemoSession()) {
+                    loadDemoSandboxRequests()
+                    return@AuthStateListener
+                }
                 val signedIn = firebaseAuth.currentUser != null
                 _requiresFirebaseAuth.value = !signedIn
-                if (signedIn && OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+                if (signedIn && officerAuth.isOfficerLoggedIn()) {
                     startRealtimeListener()
                 } else if (!signedIn) {
                     detachRequestListener()
@@ -126,8 +138,75 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         }
     }
 
+    private fun buildDemoSignatureRequests(): List<SignatureRequestRecord> {
+        val now = System.currentTimeMillis()
+        val today = EOfficeMailRecord.todayIsoDate(now)
+        val demoNip = SignatureRequestRecord.normalizeNip(OfficerAuthManager.DEMO_OFFICER_NIP)
+        return listOf(
+            SignatureRequestRecord(
+                id = "DEMO_TTE_REQ_001",
+                docId = "demo-tte-001",
+                docTitle = "[CONTOH DEMO] Laporan Harian Pusdalops-PB • 300.2.3/024/DEMO/2026",
+                pdfUrl = "",
+                requestedBy = demoNip,
+                targetSignatory = demoNip,
+                status = SignatureRequestStatus.PENDING,
+                timestampMillis = now - 1_800_000L,
+                mailId = "DEMO_OUT_001",
+                mailType = TteDocumentCategory.LAPORAN_HARIAN,
+                nomorSurat = "300.2.3/024/DEMO/2026",
+                perihal = "[CONTOH DEMO] Pengesahan Berjenjang Laporan Harian Situasi & Peringatan Dini Cuaca",
+                pengirimTujuan = "Pimpinan BPBD (Simulasi Sandbox)",
+                tanggal = today,
+                requestedByName = "Operator Pusdalops (Simulasi)",
+                requestedByRole = "Operator Pusdalops-PB",
+                targetSignatoryName = OfficerAuthManager.DEMO_OFFICER_NAME,
+                targetSignatoryJabatan = "Supervisor BPBD (Demo Sandbox)",
+                targetSignatoryRole = OfficerAuthManager.DEMO_OFFICER_ROLE,
+                createdAtMillis = now - 1_800_000L
+            ),
+            SignatureRequestRecord(
+                id = "DEMO_TTE_REQ_002",
+                docId = "demo-tte-002",
+                docTitle = "[CONTOH DEMO] SPT Respon Cepat TRC • 090/011/SPT-DEMO/2026",
+                pdfUrl = "",
+                requestedBy = demoNip,
+                targetSignatory = demoNip,
+                status = SignatureRequestStatus.APPROVED,
+                timestampMillis = now - 7_200_000L,
+                mailId = "DEMO_SPT_001",
+                mailType = TteDocumentCategory.SPT_TRC,
+                nomorSurat = "090/011/SPT-DEMO/2026",
+                perihal = "[CONTOH DEMO] Surat Perintah Tugas Kaji Cepat Lapangan Tim Reaksi Cepat (TRC)",
+                pengirimTujuan = "Regu TRC BPBD (Simulasi)",
+                tanggal = today,
+                requestedByName = "Koord. Administrasi (Simulasi)",
+                requestedByRole = "Koord. Administrasi",
+                targetSignatoryName = OfficerAuthManager.DEMO_OFFICER_NAME,
+                targetSignatoryJabatan = "Supervisor BPBD (Demo Sandbox)",
+                targetSignatoryRole = OfficerAuthManager.DEMO_OFFICER_ROLE,
+                approvedAtMillis = now - 5_400_000L,
+                authFactor = "SANDBOX_DEMO",
+                createdAtMillis = now - 7_200_000L
+            )
+        )
+    }
+
+    private fun loadDemoSandboxRequests() {
+        detachRequestListener()
+        _requiresFirebaseAuth.value = false
+        val demoList = buildDemoSignatureRequests()
+        _allRequests.value = demoList
+        recomputeForActiveOfficer(demoList)
+    }
+
     fun startRealtimeListener() {
-        if (!OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+        val officerAuth = OfficerAuthManager(appContext)
+        if (officerAuth.isDemoSession()) {
+            loadDemoSandboxRequests()
+            return
+        }
+        if (!officerAuth.isOfficerLoggedIn()) {
             detachRequestListener()
             return
         }
@@ -204,6 +283,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorNip: String,
         actorRole: String
     ): Result<List<SignatureRequestRecord>> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pengajuan TTE ke server dokumen resmi BPBD Mukomuko dinonaktifkan.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -373,6 +457,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorNip: String,
         actorRole: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pengajuan TTE ke server dokumen resmi BPBD Mukomuko dinonaktifkan.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -488,6 +577,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorNip: String,
         actorRole: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pengajuan TTE ke server dokumen resmi BPBD Mukomuko dinonaktifkan.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -621,6 +715,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorRole: String,
         authFactor: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Penandatanganan TTE resmi dinonaktifkan agar tidak memodifikasi server BPBD Mukomuko.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -849,6 +948,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         actorNip: String,
         actorRole: String
     ): Result<SignatureRequestRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Penolakan TTE pada server BPBD Mukomuko dinonaktifkan.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -957,6 +1061,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         mailId: String = "",
         mailType: String = ""
     ): Result<DigitalSignatureRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pembatalan dokumen resmi TTE dinonaktifkan.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -1109,7 +1218,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         _historyForCurrentSignatory.value = mySignatoryHistory
         _mySubmittedRequests.value = mySubmitted
 
-        if (isLoggedIn && activeNip.isNotBlank()) {
+        if (isLoggedIn && !auth.isDemoSession() && activeNip.isNotBlank()) {
             // Notifikasi Permintaan TTE HANYA dimunculkan secara dinamis pada akun ASN/Pejabat
             // sesuai peruntukan tujuan pengajuan (NIP cocok & slot/jabatan tujuan sesuai kewenangan).
             if (!isExcludedAdminSession) {

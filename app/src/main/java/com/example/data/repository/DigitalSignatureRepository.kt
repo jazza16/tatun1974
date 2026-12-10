@@ -65,6 +65,11 @@ class DigitalSignatureRepository private constructor(private val appContext: Con
             createdBy = createdBy.trim().ifBlank { namaPejabat.trim() },
             createdByRole = createdByRole.trim().ifBlank { "Operator Pusdalops-PB" }
         )
+        if (com.example.data.local.OfficerAuthManager.isDemoSessionActive(appContext) ||
+            com.example.training.SandboxTrainingManager.isSandboxModeActive()
+        ) {
+            return@withContext Result.success(record)
+        }
         saveToLocalCache(record)
 
         return@withContext try {
@@ -147,6 +152,13 @@ class DigitalSignatureRepository private constructor(private val appContext: Con
         actorNip: String,
         actorRole: String
     ): Result<DigitalSignatureRecord> = withContext(Dispatchers.IO) {
+        if (com.example.data.local.OfficerAuthManager.isDemoSessionActive(appContext) ||
+            com.example.training.SandboxTrainingManager.isSandboxModeActive()
+        ) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pembatalan dokumen resmi dinonaktifkan agar arsip produksi BPBD Mukomuko tetap terlindungi.")
+            )
+        }
         val signedIn = runCatching { FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false)
         if (!signedIn) {
             return@withContext Result.failure(

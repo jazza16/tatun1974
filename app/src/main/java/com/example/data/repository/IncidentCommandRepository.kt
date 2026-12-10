@@ -645,6 +645,12 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
     }
 
     private fun syncToFirestoreAsync(record: IncidentCommandRecord) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext) ||
+            com.example.training.SandboxTrainingManager.isSandboxModeActive()
+        ) {
+            _lastCloudSyncStatus.value = "Mode Demo/Sandbox — Perubahan hanya simulasi lokal (Cloud terlindungi)"
+            return
+        }
         ioScope.launch {
             try {
                 val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull()

@@ -39,12 +39,26 @@ class EOfficeRepository private constructor(private val appContext: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _incomingMails = MutableStateFlow<List<EOfficeMailRecord>>(
-        if (OfficerAuthManager(appContext).isOfficerLoggedIn()) loadLocalCache(EOfficeMailType.INCOMING) else emptyList()
+        run {
+            val auth = OfficerAuthManager(appContext)
+            when {
+                auth.isDemoSession() -> buildDemoIncomingMails()
+                auth.isOfficerLoggedIn() -> loadLocalCache(EOfficeMailType.INCOMING)
+                else -> emptyList()
+            }
+        }
     )
     val incomingMails: StateFlow<List<EOfficeMailRecord>> = _incomingMails.asStateFlow()
 
     private val _outgoingMails = MutableStateFlow<List<EOfficeMailRecord>>(
-        if (OfficerAuthManager(appContext).isOfficerLoggedIn()) loadLocalCache(EOfficeMailType.OUTGOING) else emptyList()
+        run {
+            val auth = OfficerAuthManager(appContext)
+            when {
+                auth.isDemoSession() -> buildDemoOutgoingMails()
+                auth.isOfficerLoggedIn() -> loadLocalCache(EOfficeMailType.OUTGOING)
+                else -> emptyList()
+            }
+        }
     )
     val outgoingMails: StateFlow<List<EOfficeMailRecord>> = _outgoingMails.asStateFlow()
 
@@ -83,9 +97,14 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         try {
             val auth = FirebaseAuth.getInstance()
             val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                val officerAuth = OfficerAuthManager(appContext)
+                if (officerAuth.isDemoSession()) {
+                    loadDemoSandboxSampleData()
+                    return@AuthStateListener
+                }
                 val signedIn = firebaseAuth.currentUser != null
                 _requiresFirebaseAuth.value = !signedIn
-                if (signedIn && OfficerAuthManager(appContext).isOfficerLoggedIn()) {
+                if (signedIn && officerAuth.isOfficerLoggedIn()) {
                     startRealtimeListeners()
                 } else if (!signedIn) {
                     detachMailListeners()
@@ -133,8 +152,75 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         }
     }
 
+    private fun buildDemoIncomingMails(): List<EOfficeMailRecord> {
+        val now = System.currentTimeMillis()
+        val today = EOfficeMailRecord.todayIsoDate(now)
+        return listOf(
+            EOfficeMailRecord(
+                id = "DEMO_IN_001",
+                mailType = EOfficeMailType.INCOMING,
+                nomorSurat = "300.2.1/015/SIM-BPBD/2026",
+                tanggal = today,
+                pengirimTujuan = "BMKG Stasiun Meteorologi Fatmawati (Contoh Demo)",
+                perihal = "[CONTOH DEMO] Peringatan Dini Cuaca Ekstrem & Potensi Hujan Lebat Wilayah Pesisir",
+                status = EOfficeMailStatus.DIDISPOSISI,
+                disposisiPenerimaNama = "Regu Piket Pusdalops-PB (Simulasi)",
+                disposisiPenerimaNip = OfficerAuthManager.DEMO_OFFICER_NIP,
+                disposisiPenerimaRole = "Operator Pusdalops-PB",
+                disposisiInstruksi = "[SIMULASI DISPOSISI] Monitor TMA Sungai secara berkala, siagakan Tim TRC, dan teruskan informasi kewaspadaan ke Camat & Kades.",
+                disposisiBy = "Pimpinan BPBD (Simulasi)",
+                disposisiByNip = OfficerAuthManager.DEMO_OFFICER_NIP,
+                disposisiByRole = "Supervisor BPBD (Demo)",
+                disposisiAtMillis = now - 3_600_000L,
+                createdAtMillis = now - 7_200_000L,
+                createdBy = "Tamu Demo BPBD (Sandbox)",
+                createdByNip = OfficerAuthManager.DEMO_OFFICER_NIP,
+                createdByRole = OfficerAuthManager.DEMO_OFFICER_ROLE,
+                updatedAtMillis = now - 3_600_000L
+            )
+        )
+    }
+
+    private fun buildDemoOutgoingMails(): List<EOfficeMailRecord> {
+        val now = System.currentTimeMillis()
+        val today = EOfficeMailRecord.todayIsoDate(now)
+        return listOf(
+            EOfficeMailRecord(
+                id = "DEMO_OUT_001",
+                mailType = EOfficeMailType.OUTGOING,
+                nomorSurat = "300.2.3/024/PUSDALOPS-DEMO/2026",
+                tanggal = today,
+                pengirimTujuan = "Camat & Kepala Desa Se-Wilayah Rawan (Contoh Demo)",
+                perihal = "[CONTOH DEMO] Laporan Harian Kesiapsiagaan & Imbauan Antisipasi Hidrometeorologi",
+                status = EOfficeMailStatus.SELESAI,
+                createdAtMillis = now - 5_400_000L,
+                createdBy = "Tamu Demo BPBD (Sandbox)",
+                createdByNip = OfficerAuthManager.DEMO_OFFICER_NIP,
+                createdByRole = OfficerAuthManager.DEMO_OFFICER_ROLE,
+                updatedAtMillis = now - 1_800_000L,
+                tteStatus = com.example.model.TteWorkflowStatus.APPROVED,
+                tteTargetSignatory = OfficerAuthManager.DEMO_OFFICER_NIP,
+                tteTargetSignatoryName = OfficerAuthManager.DEMO_OFFICER_NAME
+            )
+        )
+    }
+
+    private fun loadDemoSandboxSampleData() {
+        detachMailListeners()
+        _requiresFirebaseAuth.value = false
+        _incomingMails.value = buildDemoIncomingMails()
+        _outgoingMails.value = buildDemoOutgoingMails()
+        _myPendingDispositions.value = emptyList()
+        _syncStatus.value = "Mode Demo Sandbox • Data contoh simulasi (Arsip asli BPBD Mukomuko terlindungi)"
+    }
+
     fun startRealtimeListeners() {
-        val officerLoggedIn = OfficerAuthManager(appContext).isOfficerLoggedIn()
+        val officerAuth = OfficerAuthManager(appContext)
+        if (officerAuth.isDemoSession()) {
+            loadDemoSandboxSampleData()
+            return
+        }
+        val officerLoggedIn = officerAuth.isOfficerLoggedIn()
         if (!officerLoggedIn) {
             detachMailListeners()
             _syncStatus.value = "Login Petugas diperlukan untuk mengakses arsip E-Office"
@@ -270,6 +356,11 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         createdByNip: String,
         createdByRole: String
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Penambahan surat ke server E-Office BPBD Mukomuko dinonaktifkan demi keamanan arsip asli.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -362,6 +453,11 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         pejabatJabatan: String = "",
         pejabatNip: String = ""
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Penyimpanan Surat Keluar ke server E-Office BPBD Mukomuko dinonaktifkan demi keamanan arsip asli.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -479,6 +575,11 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         submitDualHierarchicalSignatories: Boolean = payload.includeLeftSignatureColumn
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
         val officerAuth = OfficerAuthManager(appContext)
+        if (officerAuth.isDemoSession()) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pengarsipan otomatis ke E-Office & TTE server dinonaktifkan. Gunakan Pratinjau/Cetak PDF lokal bertanda Sandbox.")
+            )
+        }
         if (!officerAuth.isOfficerLoggedIn()) {
             return@withContext Result.failure(
                 SecurityException("Akses Ditolak: Hanya Petugas Resmi BPBD yang telah login yang dapat menerbitkan dan mengarsipkan Pemberitahuan/Rilis & Laporan Berjenjang Pimpinan.")
@@ -725,6 +826,11 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         actorNip: String,
         actorRole: String
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Pengiriman Disposisi ke server E-Office BPBD Mukomuko dinonaktifkan demi keamanan arsip asli.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
@@ -817,6 +923,11 @@ class EOfficeRepository private constructor(private val appContext: Context) {
         actorNip: String,
         actorRole: String
     ): Result<EOfficeMailRecord> = withContext(Dispatchers.IO) {
+        if (OfficerAuthManager.isDemoSessionActive(appContext)) {
+            return@withContext Result.failure(
+                SecurityException("Mode Demo Sandbox: Perubahan status arsip E-Office server dinonaktifkan demi keamanan data asli.")
+            )
+        }
         if (!isFirebaseSignedIn()) {
             _requiresFirebaseAuth.value = true
             return@withContext Result.failure(
