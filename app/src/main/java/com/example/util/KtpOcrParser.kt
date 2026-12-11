@@ -7,12 +7,27 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
+ * Kotak pembatas teks OCR murni Kotlin agar mudah diuji pada JVM maupun di perangkat.
+ */
+data class OcrBox(
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int
+) {
+    fun height(): Int = (bottom - top).coerceAtLeast(0)
+    fun centerY(): Int = (top + bottom) / 2
+}
+
+private fun Rect.toOcrBox(): OcrBox = OcrBox(left = left, top = top, right = right, bottom = bottom)
+
+/**
  * Representasi satu baris teks hasil OCR beserta koordinat spasialnya (jika tersedia)
  * untuk mencocokkan kolom kiri ("NIK", "Nama") dengan kolom kanan pada e-KTP Indonesia.
  */
 data class OcrTextLineItem(
     val text: String,
-    val boundingBox: Rect? = null
+    val boundingBox: OcrBox? = null
 )
 
 /**
@@ -24,6 +39,7 @@ data class KtpOcrExtractionResult(
     val extractedName: String = "",
     val estimatedAgeYears: Int? = null,
     val isLikelySenior: Boolean = false,
+    val headerIndicatesMukomuko: Boolean = false,
     val confidenceScore: Int = 0
 )
 
@@ -31,21 +47,38 @@ data class KtpOcrExtractionResult(
  * Parser cerdas e-KTP Indonesia yang dirancang khusus untuk kondisi lapangan darurat ("chaos"):
  * - Memperbaiki salah baca karakter khas OCR font e-KTP (O→0, I/l→1, S→5, B→8, b/G→6, Z→2).
  * - Memvalidasi setiap kandidat terhadap struktur resmi Kemendagri (170601–170615 Mukomuko & nasional).
- * - Mencocokkan kolom label "Nama" dan nilai nama berbasis posisi spasial (Y-band) maupun baris berurutan.
+ * - Mencocokkan kolom label "Nama" dan nilai nama di kolom KANAN berbasis geometri e-KTP serta menolak
+ *   seluruh label standar e-KTP (termasuk variasi OCR seperti "Tempat Tg Lahir", "Jenis kelamin", dll.).
  * - Mendeteksi otomatis perkiraan usia Lansia (>= 60 tahun) dari struktur tanggal lahir NIK.
  */
 object KtpOcrParser {
 
-    private val NON_NAME_KEYWORDS = setOf(
-        "PROVINSI", "KABUPATEN", "KOTA", "MUKOMUKO", "BENGKULU",
-        "NIK", "NAMA", "NARNA", "NEMA", "TEMPAT", "TGL", "LAHIR",
-        "JENIS", "KELAMIN", "LAKI", "PEREMPUAN", "GOL", "DARAH",
-        "ALAMAT", "RT", "RW", "KEL", "DESA", "KECAMATAN", "AGAMA",
+    /**
+     * Kata-kata label/field wajib e-KTP yang TIDAK BOLEH muncul sebagai nama pemilik e-KTP.
+     */
+    private val STRICT_KTP_LABEL_WORDS = setOf(
+        "PROVINSI", "KABUPATEN", "KOTA", "NIK", "NAMA", "NARNA", "NEMA", "NANA",
+        "TEMPAT", "TMPT", "TMP", "TGL", "TG", "LAHIR", "LAHR",
+        "JENIS", "KELAMIN", "KELAMN", "GOL", "DARAH", "ALAMAT", "ALM",
+        "KELURAHAN", "DESA", "KECAMATAN", "AGAMA", "STATUS",
+        "PERKAWINAN", "PEKERJAAN", "KEWARGANEGARAAN", "BERLAKU", "HINGGA",
+        "SEUMUR", "HIDUP", "GOLONGAN"
+    )
+
+    private val NON_NAME_KEYWORDS = STRICT_KTP_LABEL_WORDS + setOf(
+        "MUKOMUKO", "BENGKULU", "LAKI", "PEREMPUAN", "RT", "RW", "KEL",
         "ISLAM", "KRISTEN", "KATOLIK", "HINDU", "BUDDHA", "KONGHUCU",
-        "STATUS", "PERKAWINAN", "KAWIN", "BELUM", "CERAI", "PEKERJAAN",
-        "KEWARGANEGARAAN", "WNI", "BERLAKU", "HINGGA", "SEUMUR", "HIDUP",
+        "KAWIN", "BELUM", "CERAI", "WNI",
         "PETANI", "PEKEBUN", "PELAJAR", "MAHASISWA", "SWASTA", "WIRASWASTA",
-        "MENGURUS", "RUMAH", "TANGGA", "PNS", "ASN", "TNI", "POLRI", "BURUH"
+        "MENGURUS", "RUMAH", "TANGGA", "PNS", "ASN", "TNI", "POLRI", "BURUH",
+        "PEGAWAI", "NEGERI", "SIPIL"
+    )
+
+    private val FORBIDDEN_PHRASE_REGEX = Regex(
+        "(?i).*(\\bTEMPAT\\b|\\bTGL\\b|\\bTG\\b|\\bLAHIR\\b|\\bJENIS\\b|\\bKELAMIN\\b|" +
+            "\\bGOL\\s*DARAH\\b|\\bALAMAT\\b|\\bSTATUS\\b|\\bPERKAWINAN\\b|\\bPEKERJAAN\\b|" +
+            "\\bKEWARGANEGARAAN\\b|\\bBERLAKU\\b|\\bSEUMUR\\s*HIDUP\\b|\\bPROVINSI\\b|" +
+            "\\bKABUPATEN\\b|\\bKECAMATAN\\b|\\bKEL/DESA\\b|\\bRT/RW\\b|\\bPEGAWAI\\s+NEGERI\\b).*"
     )
 
     fun parseFromMlKitText(visionText: Text): KtpOcrExtractionResult? {
@@ -54,7 +87,7 @@ object KtpOcrParser {
             for (line in block.lines) {
                 val cleaned = line.text.trim()
                 if (cleaned.isNotEmpty()) {
-                    lines.add(OcrTextLineItem(text = cleaned, boundingBox = line.boundingBox))
+                    lines.add(OcrTextLineItem(text = cleaned, boundingBox = line.boundingBox?.toOcrBox()))
                 }
             }
         }
@@ -71,6 +104,13 @@ object KtpOcrParser {
                 { it.boundingBox?.left ?: Int.MAX_VALUE }
             )
         )
+
+        val headerIndicatesMukomuko = sortedLines.take(6).any { line ->
+            val upper = line.text.uppercase(Locale.ROOT)
+            upper.contains("KABUPATEN MUKOMUKO") ||
+                upper.contains("KAB. MUKOMUKO") ||
+                (upper.contains("MUKOMUKO") && !upper.contains(",") && !upper.contains(":"))
+        }
 
         var bestNik: String? = null
         var bestValidation: NikValidationResult? = null
@@ -122,6 +162,7 @@ object KtpOcrParser {
             extractedName = extractedName,
             estimatedAgeYears = age,
             isLikelySenior = age != null && age >= 60,
+            headerIndicatesMukomuko = headerIndicatesMukomuko,
             confidenceScore = bestScore
         )
     }
@@ -134,6 +175,11 @@ object KtpOcrParser {
     private fun isNamaLabel(text: String): Boolean {
         val upper = text.uppercase(Locale.ROOT)
         return Regex("\\b(NAMA|NARNA|NEMA|NANA)\\b").containsMatchIn(upper)
+    }
+
+    private fun isBirthPlaceDateLabel(text: String): Boolean {
+        val upper = text.uppercase(Locale.ROOT)
+        return upper.contains("TEMPAT") || upper.contains("LAHIR") || upper.contains("TGL")
     }
 
     /**
@@ -210,6 +256,9 @@ object KtpOcrParser {
         sortedLines: List<OcrTextLineItem>,
         nikLineIndex: Int
     ): String {
+        val nikItem = if (nikLineIndex in sortedLines.indices) sortedLines[nikLineIndex] else null
+        val nikBox = nikItem?.boundingBox
+
         // Strategi 1: Cari baris yang mengandung label "Nama"
         val namaLabelIdx = sortedLines.indexOfFirst { isNamaLabel(it.text) }
         if (namaLabelIdx >= 0) {
@@ -221,36 +270,80 @@ object KtpOcrParser {
                 .trim()
             sanitizeExtractedName(inlineCandidate)?.let { return it }
 
-            // 1b. Nilai nama berada di blok kanan pada pita vertikal (Y) yang sama dengan label "Nama"
+            // 1b. Nilai nama berada di kolom KANAN pada pita vertikal (Y) yang sama dengan label "Nama"
+            // Penting: wajib di sebelah kanan akhir kata "Nama" (labelBox.right) agar tidak mengambil "Tempat/Tgl Lahir" di bawahnya!
             val labelBox = labelLine.boundingBox
             if (labelBox != null) {
+                val labelCenterY = (labelBox.top + labelBox.bottom) / 2
+                val minRightX = labelBox.right - (labelBox.height() * 0.2f).toInt()
                 val rightCandidates = sortedLines
                     .filterIndexed { idx, other ->
+                        val box = other.boundingBox ?: return@filterIndexed false
+                        val startsWithColon = other.text.trim().startsWith(":") || other.text.trim().startsWith(";")
                         idx != namaLabelIdx &&
-                            other.boundingBox != null &&
-                            other.boundingBox.left >= labelBox.left &&
-                            isSameHorizontalBand(labelBox, other.boundingBox)
+                            (box.left >= minRightX || (startsWithColon && box.left > labelBox.left)) &&
+                            isSameHorizontalBand(labelBox, box, toleranceMultiplier = 1.05f)
                     }
-                    .sortedBy { it.boundingBox?.left ?: Int.MAX_VALUE }
+                    .sortedWith(
+                        compareBy<OcrTextLineItem>(
+                            { item ->
+                                val b = item.boundingBox!!
+                                abs(((b.top + b.bottom) / 2) - labelCenterY)
+                            },
+                            { it.boundingBox?.left ?: Int.MAX_VALUE }
+                        )
+                    )
 
                 for (cand in rightCandidates) {
                     sanitizeExtractedName(cand.text)?.let { return it }
                 }
             }
 
-            // 1c. Nilai nama berada tepat 1 baris di bawah label "Nama"
+            // 1c. Fallback jika tidak ada boundingBox atau baris tepat di bawah label "Nama" adalah nilainya
             if (namaLabelIdx + 1 < sortedLines.size) {
-                sanitizeExtractedName(sortedLines[namaLabelIdx + 1].text)?.let { return it }
+                val nextLine = sortedLines[namaLabelIdx + 1]
+                val nextBox = nextLine.boundingBox
+                val isNextInValueColumn = labelBox == null || nextBox == null ||
+                    nextLine.text.trim().startsWith(":") ||
+                    nextBox.left >= (labelBox.right - (labelBox.height() * 0.2f).toInt())
+                if (isNextInValueColumn) {
+                    sanitizeExtractedName(nextLine.text)?.let { return it }
+                }
             }
         }
 
-        // Strategi 2: Jika label "Nama" terpotong, cek 1–2 baris tepat di bawah baris NIK
+        // Strategi 2: Geometri kolom nilai e-KTP tepat di antara baris NIK dan baris Tempat/Tgl Lahir
+        if (nikBox != null) {
+            val ttlLabelBox = sortedLines.firstOrNull { isBirthPlaceDateLabel(it.text) }?.boundingBox
+            val nikHeight = nikBox.height().coerceAtLeast(18)
+            val maxBottomSearch = ttlLabelBox?.bottom?.plus(nikHeight / 2)
+                ?: (nikBox.bottom + (nikHeight * 3.0f).toInt())
+
+            val betweenCandidates = sortedLines
+                .filterIndexed { idx, item ->
+                    val box = item.boundingBox ?: return@filterIndexed false
+                    val centerY = (box.top + box.bottom) / 2
+                    val startsWithColon = item.text.trim().startsWith(":") || item.text.trim().startsWith(";")
+                    idx != nikLineIndex &&
+                        centerY > nikBox.bottom - (nikHeight * 0.15f) &&
+                        centerY <= maxBottomSearch &&
+                        (box.left >= nikBox.left - (nikHeight * 2.5f) || startsWithColon)
+                }
+                .sortedBy { it.boundingBox?.top ?: Int.MAX_VALUE }
+
+            for (cand in betweenCandidates) {
+                if (isNamaLabel(cand.text) || isBirthPlaceDateLabel(cand.text)) continue
+                sanitizeExtractedName(cand.text)?.let { return it }
+            }
+        }
+
+        // Strategi 3: Fallback berurutan tanpa koordinat (mis. teks polos) 1–3 baris di bawah NIK
         if (nikLineIndex >= 0) {
-            for (offset in 1..2) {
+            for (offset in 1..3) {
                 val idx = nikLineIndex + offset
                 if (idx < sortedLines.size) {
                     val candidateText = sortedLines[idx].text
-                    if (!isNamaLabel(candidateText)) {
+                    if (!isNamaLabel(candidateText) && !isBirthPlaceDateLabel(candidateText)) {
                         sanitizeExtractedName(candidateText)?.let { return it }
                     }
                 }
@@ -260,15 +353,24 @@ object KtpOcrParser {
         return ""
     }
 
-    private fun isSameHorizontalBand(a: Rect, b: Rect): Boolean {
-        val centerA = (a.top + a.bottom) / 2
-        val centerB = (b.top + b.bottom) / 2
+    private fun isSameHorizontalBand(
+        a: OcrBox,
+        b: OcrBox,
+        toleranceMultiplier: Float = 0.85f
+    ): Boolean {
+        val centerA = a.centerY()
+        val centerB = b.centerY()
         val avgHeight = ((a.height() + b.height()) / 2).coerceAtLeast(24)
-        return abs(centerA - centerB) <= (avgHeight * 0.85f)
+        return abs(centerA - centerB) <= (avgHeight * toleranceMultiplier)
     }
 
-    private fun sanitizeExtractedName(raw: String): String? {
-        val stripped = raw
+    internal fun sanitizeExtractedName(raw: String): String? {
+        val trimmedRaw = raw.trim()
+        // Nama di e-KTP tidak pernah berisi angka maupun garis miring (tidak seperti Tempat/Tgl Lahir, RT/RW, Kel/Desa)
+        if (trimmedRaw.any { it.isDigit() } || trimmedRaw.contains('/')) return null
+        if (FORBIDDEN_PHRASE_REGEX.matches(trimmedRaw)) return null
+
+        val stripped = trimmedRaw
             .replace(Regex("^[:;.,\\-\\s]+"), "")
             .replace(Regex("[^A-Za-z'.,\\s]"), " ")
             .replace(Regex("\\s+"), " ")
@@ -279,13 +381,13 @@ object KtpOcrParser {
         val tokens = stripped.split(" ").filter { it.isNotBlank() }
         if (tokens.isEmpty()) return null
 
-        // Tolak jika seluruh atau mayoritas kata adalah kata kunci header/field e-KTP
+        // Tolak bila mengandung kata label wajib e-KTP atau seluruh token adalah kata kunci KTP
         val upperTokens = tokens.map { it.uppercase(Locale.ROOT).trim('.', ',', '\'') }
+        if (upperTokens.any { it in STRICT_KTP_LABEL_WORDS }) return null
         val nonKeywordTokens = upperTokens.filter { it !in NON_NAME_KEYWORDS }
         if (nonKeywordTokens.isEmpty()) return null
-        if (upperTokens.first() in NON_NAME_KEYWORDS && upperTokens.size <= 2) return null
 
-        // Format Title Case rapi (mis. "RAHMAT HIDAYAT" -> "Rahmat Hidayat")
+        // Format Title Case rapi (mis. "HITATUN" -> "Hitatun", "RAHMAT HIDAYAT" -> "Rahmat Hidayat")
         return tokens.joinToString(" ") { word ->
             val cleanWord = word.trim()
             if (cleanWord.length <= 2 && cleanWord.endsWith(".")) {
@@ -310,11 +412,13 @@ object KtpOcrParser {
 }
 
 /**
- * Pelacak konsensus multi-frame untuk mencegah salah baca 1 frame saat tangan bergetar
- * dalam antrian distribusi bantuan yang ramai ("chaos").
+ * Pelacak konsensus multi-frame untuk mencegah salah baca 1–2 frame akibat silau/getaran
+ * dalam antrian distribusi bantuan yang ramai ("chaos"):
+ * - Mewajibkan 3 frame identik (atau 4 frame jika header KTP terbaca Mukomuko namun NIK terdeteksi non-1706 akibat silau pada digit ke-4).
+ * - Memprioritaskan penguncian saat Nama pemilik e-KTP juga sudah ikut tertangkap dengan benar.
  */
 class KtpFrameConsensusTracker(
-    private val requiredMatches: Int = 2
+    private val requiredMatches: Int = 3
 ) {
     private var lastNik: String? = null
     private var consecutiveCount: Int = 0
@@ -332,10 +436,23 @@ class KtpFrameConsensusTracker(
             bestNameForNik = result.extractedName
         }
 
-        return if (consecutiveCount >= requiredMatches) {
-            result.copy(
-                extractedName = bestNameForNik.ifBlank { result.extractedName }
-            )
+        val resolvedName = bestNameForNik.ifBlank { result.extractedName }
+        // Kunci Anti-Kecurangan: karena kolom NIK & Nama dikunci (non-manual),
+        // pemindai wajib memastikan Nama pemilik e-KTP juga terbaca sebelum mengunci frame.
+        if (resolvedName.length < 3) {
+            return null
+        }
+
+        // Jika header jelas bertuliskan KABUPATEN MUKOMUKO tetapi OCR membaca non-1706 (rawan salah baca 6↔1/0),
+        // naikkan ambang konsensus menjadi 4 frame agar tidak terburu-buru mengunci digit yang silau.
+        val effectiveThreshold = if (result.headerIndicatesMukomuko && !result.nikValidation.isMukomukoResident) {
+            maxOf(requiredMatches + 1, 4)
+        } else {
+            requiredMatches
+        }
+
+        return if (consecutiveCount >= effectiveThreshold) {
+            result.copy(extractedName = resolvedName)
         } else {
             null
         }

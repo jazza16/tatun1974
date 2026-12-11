@@ -1,4 +1,4 @@
-# Catatan Rilis Resmi SIPAGAR KITA v1.4.6 — "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi & Kuis Kesiapsiagaan 15 Kecamatan, Slide Kolom TTE Kiri & Perapian Ruang Kerja"
+# Catatan Rilis Resmi SIPAGAR KITA v1.4.6 — "Scan Cepat e-KTP/NIK & Validasi Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi 15 Kecamatan & Perapian Ruang Kerja"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
 *Versi Rilis: **v1.4.6** (versionCode 26) | Tanggal Rilis: **10 Desember 2026***
@@ -6,11 +6,15 @@
 ---
 
 ## Ringkasan Rilis
-Rilis **SIPAGAR KITA v1.4.6 (Build 26)** menghadirkan **Pengembangan Skema Khusus Sistem Komando Penanganan Darurat Bencana (SKPDB) sesuai Perka BNPB No. 3 Tahun 2016** beserta **Penegakan Aturan Mutlak Lintas Modul & Cloud Firestore**, penguatan **Validasi Anti-HOAX & Metode Pembuktian Terbalik (*Cross-Check* Wilayah)**, modul **Simulasi & Kuis Kesiapsiagaan Interaktif 15 Kecamatan (100% Offline)**, **Opsi Slide ON/OFF Kolom TTE Sebelah Kiri** pada Form Kop Resmi Rilis, serta **Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas**.
+Rilis **SIPAGAR KITA v1.4.6 (Build 26)** menghadirkan fitur **Scan Cepat e-KTP / NIK Cerdas (On-Device OCR via CameraX & ML Kit Play Services)** disertai **Validasi Kode Wilayah Kemendagri 15 Kecamatan Kabupaten Mukomuko (`170601–170615`) & Pengaman KTP Luar Daerah** pada modul Distribusi Posko & Logistik, **Pengembangan Skema Khusus SKPDB sesuai Perka BNPB No. 3 Tahun 2016** beserta **Penegakan Aturan Mutlak Lintas Modul & Cloud Firestore**, penguatan **Validasi Anti-HOAX & Metode Pembuktian Terbalik (*Cross-Check* Wilayah)**, modul **Simulasi & Kuis Kesiapsiagaan Interaktif 15 Kecamatan (100% Offline)**, **Opsi Slide ON/OFF Kolom TTE Sebelah Kiri**, serta **Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas**.
 
 ---
 
 ## ✨ Pembaruan Terbaru pada v1.4.6 (Build 26)
+- **Scan Cepat e-KTP / NIK Cerdas & Validasi Kode Wilayah Mukomuko (`170601–170615`) pada Distribusi Posko & Logistik**:
+  - **Pemindaian Cepat e-KTP Anti-Salah Ketik untuk Antrian Darurat ("Chaos")**: Mengisi otomatis **NIK 16 Digit**, **Nama Lengkap**, deteksi perkiraan kategori **Lansia**, dan peringatan instan **Anti-Data Ganda** lewat kamera langsung (bingkai e-KTP, senter/flash, ketuk-fokus, konsensus 2 frame identik, tampilan adaptif layar penuh aman gestur HP) maupun opsi baca **Dari Foto** (Photo Picker tanpa izin penyimpanan), menggunakan **ML Kit Play Services OCR** yang ringan di APK serta memproses gambar murni di RAM tanpa menyimpan foto KTP warga (UU PDP No. 27/2022).
+  - **Validasi Kode Wilayah Kemendagri (`170601–170615`) & Jalur Siap-API PKS Disdukcapil**: Mengenali otomatis 15 Kecamatan resmi Kabupaten Mukomuko beserta validitas struktur tanggal lahir dan jenis kelamin pada NIK, serta menyiapkan antarmuka siap-sambung apabila PKS hak akses Disdukcapil tersedia.
+  - **Pengaman KTP Luar Daerah (Non-`1706`)**: Menolak distribusi KTP luar daerah secara bawaan, dengan opsi **Bantuan Bersyarat (UU 24/2007)** yang mewajibkan pemilihan verifikator wilayah (Kades/Lurah, RT/RW, atau Pengungsi Terdampak) dan catatan domisili (min. 10 karakter) yang langsung tercatat pada **Log Audit Distribusi** serta **Berita Acara Stock Opname (CSV & PDF)**.
 - **Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul**:
   - **Penugasan Khusus Darurat `IC` & `SKPDB` di Direktori Personil**: Penambahan penugasan `IC` (*Incident Commander*) dan `SKPDB` (Tim SKPDB) lengkap dengan tab filter, lencana khusus, dan sinkronisasi langsung ke modul Komando.
   - **Panel 2B. Posko Utama & Staf Komando SKPDB**: Pengelolaan **Pos Komando Utama (Posko Utama)**, **Pos Komando Lapangan (Poslap)**, **Wakil Komandan**, serta **3 Staf Komando** (*Safety Officer*/Keselamatan, *PIO*/Humas, dan *Liaison Officer*/Penghubung Lintas Sektor), disertai pemrioritasan otomatis personil berstatus `IC`/`SKPDB` paling atas di seluruh dropdown komando.

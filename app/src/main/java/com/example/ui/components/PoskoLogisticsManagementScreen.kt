@@ -489,7 +489,7 @@ fun PoskoLogisticsManagementScreen(
                     poskoUnits = poskoUnits,
                     distributionLedger = distributionLedger,
                     officerName = officerName,
-                    onDistribute = { nik, kk, name, vuln, commodityCode, qty, poskoCode, allowOutside, verifierRole, domicileReason ->
+                    onDistribute = { nik, kk, name, vuln, commodityCode, qty, poskoCode, allowOutside, verifierRole, domicileReason, verifiedByScan, scanSource ->
                         repository.distributeLogisticToNik(
                             recipientNik = nik,
                             recipientNoKk = kk,
@@ -501,7 +501,9 @@ fun PoskoLogisticsManagementScreen(
                             officerName = officerName,
                             allowNonMukomukoOverride = allowOutside,
                             domicileVerifierRole = verifierRole,
-                            nonMukomukoDomicileReason = domicileReason
+                            nonMukomukoDomicileReason = domicileReason,
+                            isVerifiedByKtpScan = verifiedByScan,
+                            ktpScanSource = scanSource
                         )
                     }
                 )
@@ -2093,12 +2095,14 @@ private fun PoskoNikAidDistributionTab(
     poskoUnits: List<PoskoRefugeeUnit>,
     distributionLedger: List<com.example.data.repository.NikAidDistributionRecord>,
     officerName: String,
-    onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
+    onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String, Boolean, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
 ) {
     val context = LocalContext.current
     var nikInput by rememberSaveable { mutableStateOf("") }
     var kkInput by rememberSaveable { mutableStateOf("") }
     var nameInput by rememberSaveable { mutableStateOf("") }
+    var isVerifiedByKtpScan by rememberSaveable { mutableStateOf(false) }
+    var ktpScanSource by rememberSaveable { mutableStateOf("") }
     var selectedVuln by rememberSaveable { mutableStateOf("Lansia") }
     var selectedCommodityCode by rememberSaveable {
         mutableStateOf(logisticStocks.firstOrNull()?.code ?: "LOG-SEMBAKO")
@@ -2119,42 +2123,42 @@ private fun PoskoNikAidDistributionTab(
     var isProcessingPhotoOcr by remember { mutableStateOf(false) }
     var lastOcrStatusNote by remember { mutableStateOf<String?>(null) }
 
-    val applyKtpExtraction: (KtpOcrExtractionResult) -> Unit = { extracted ->
-        nikInput = extracted.nik
-        if (extracted.extractedName.isNotBlank()) {
-            nameInput = extracted.extractedName
-        }
-        if (extracted.isLikelySenior) {
-            selectedVuln = "Lansia"
-        }
-        allowNonMukomukoOverride = false
-        nonMukomukoDomicileReason = ""
+    val applyKtpExtraction: (KtpOcrExtractionResult, String) -> Unit = { extracted, sourceTag ->
+        if (extracted.extractedName.trim().length < 3) {
+            errorBannerText = "NIK (${extracted.nik}) terbaca, namun Nama pemilik e-KTP belum terbaca utuh. Silakan scan ulang lebih dekat/terang karena input manual dikunci."
+        } else {
+            nikInput = extracted.nik
+            nameInput = extracted.extractedName.trim()
+            isVerifiedByKtpScan = true
+            ktpScanSource = sourceTag
+            if (extracted.isLikelySenior) {
+                selectedVuln = "Lansia"
+            }
+            allowNonMukomukoOverride = false
+            nonMukomukoDomicileReason = ""
 
-        val existingDuplicate = distributionLedger.firstOrNull {
-            it.recipientNik == extracted.nik && it.commodityCode == selectedCommodityCode
-        }
-        if (existingDuplicate != null) {
-            errorBannerText = "ANTI-DATA GANDA (DETEKSI SCAN): NIK ${extracted.nik} (${existingDuplicate.recipientName}) SUDAH MENERIMA ${existingDuplicate.commodityName} di ${existingDuplicate.poskoCode}!"
-        } else {
-            errorBannerText = null
-        }
+            val existingDuplicate = distributionLedger.firstOrNull {
+                it.recipientNik == extracted.nik && it.commodityCode == selectedCommodityCode
+            }
+            if (existingDuplicate != null) {
+                errorBannerText = "ANTI-DATA GANDA (DETEKSI SCAN): NIK ${extracted.nik} (${existingDuplicate.recipientName}) SUDAH MENERIMA ${existingDuplicate.commodityName} di ${existingDuplicate.poskoCode}!"
+            } else {
+                errorBannerText = null
+            }
 
-        val seniorHint = if (extracted.isLikelySenior && extracted.estimatedAgeYears != null) {
-            " • Usia ±${extracted.estimatedAgeYears} th (Kategori Lansia otomatis)"
-        } else {
-            ""
+            val seniorHint = if (extracted.isLikelySenior && extracted.estimatedAgeYears != null) {
+                " • Usia ±${extracted.estimatedAgeYears} th (Lansia otomatis)"
+            } else {
+                ""
+            }
+            val sourceLabel = if (sourceTag == "SCAN_FOTO_EKTP") "Foto e-KTP" else "Kamera e-KTP"
+            lastOcrStatusNote = "🔒 Terkunci Hasil Scan $sourceLabel: NIK & Nama terisi otomatis$seniorHint"
+            Toast.makeText(
+                context,
+                "e-KTP terkunci: ${extracted.nik} • ${extracted.extractedName}",
+                Toast.LENGTH_SHORT
+            ).show()
         }
-        val nameHint = if (extracted.extractedName.isNotBlank()) {
-            "NIK & Nama terisi otomatis"
-        } else {
-            "NIK terisi otomatis (lengkapi Nama jika buram)"
-        }
-        lastOcrStatusNote = "✓ Scan e-KTP Offline: $nameHint$seniorHint"
-        Toast.makeText(
-            context,
-            "e-KTP terbaca: NIK ${extracted.nik}${if (extracted.extractedName.isNotBlank()) " • ${extracted.extractedName}" else ""}",
-            Toast.LENGTH_SHORT
-        ).show()
     }
 
     val ktpPhotoPickerLauncher = rememberLauncherForActivityResult(
@@ -2167,7 +2171,7 @@ private fun PoskoNikAidDistributionTab(
                 uri = uri,
                 onSuccess = { extracted ->
                     isProcessingPhotoOcr = false
-                    applyKtpExtraction(extracted)
+                    applyKtpExtraction(extracted, "SCAN_FOTO_EKTP")
                 },
                 onError = { errMsg ->
                     isProcessingPhotoOcr = false
@@ -2182,7 +2186,7 @@ private fun PoskoNikAidDistributionTab(
             onDismiss = { showKtpScannerDialog = false },
             onKtpCaptured = { extracted ->
                 showKtpScannerDialog = false
-                applyKtpExtraction(extracted)
+                applyKtpExtraction(extracted, "SCAN_KAMERA_EKTP")
             }
         )
     }
@@ -2340,6 +2344,36 @@ private fun PoskoNikAidDistributionTab(
                         }
                     }
 
+                    // Banner Kunci Anti-Kecurangan: Wajib Scan e-KTP (Non-Manual)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFF172554),
+                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("banner_anti_fraud_scan_only_lock")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Terkunci Anti-Kecurangan",
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "MODE ANTI-KECURANGAN AKTIF: Kolom NIK & Nama dikunci (tidak dapat diketik manual) dan wajib berasal dari hasil Scan Cepat e-KTP.",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFE0F2FE),
+                                lineHeight = 14.sp
+                            )
+                        }
+                    }
+
                     if (lastOcrStatusNote != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -2349,31 +2383,83 @@ private fun PoskoNikAidDistributionTab(
                                 .fillMaxWidth()
                                 .testTag("banner_ktp_ocr_autofill_info")
                         ) {
-                            Text(
-                                text = lastOcrStatusNote.orEmpty(),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFE0F2FE),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = lastOcrStatusNote.orEmpty(),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFE0F2FE),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        nikInput = ""
+                                        nameInput = ""
+                                        isVerifiedByKtpScan = false
+                                        ktpScanSource = ""
+                                        lastOcrStatusNote = null
+                                        errorBannerText = null
+                                        allowNonMukomukoOverride = false
+                                        nonMukomukoDomicileReason = ""
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.testTag("btn_reset_scanned_ktp")
+                                ) {
+                                    Text(
+                                        text = "Scan Ulang",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFFFBBF24)
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    PoskoDigitInputField(
-                        label = "NIK Penerima Bantuan (Wajib 16 Digit • Mukomuko 170601–170615)",
+                    // Kolom NIK Penerima Bantuan — TERKUNCI (readOnly = true, hanya terisi dari Scan Cepat e-KTP)
+                    OutlinedTextField(
                         value = nikInput,
-                        onValueChange = { updated ->
-                            if (updated.length <= 16) {
-                                nikInput = updated
-                                errorBannerText = null
-                                lastOcrStatusNote = null
-                                if (updated.startsWith(MukomukoNikValidator.MUKOMUKO_PREFIX_4) || updated.length < 16) {
-                                    allowNonMukomukoOverride = false
-                                    nonMukomukoDomicileReason = ""
-                                }
-                            }
+                        onValueChange = { /* Dikunci: wajib hasil Scan Cepat e-KTP */ },
+                        readOnly = true,
+                        singleLine = true,
+                        label = {
+                            Text(
+                                "NIK Penerima Bantuan (Terkunci • Hasil Scan e-KTP)",
+                                fontSize = 11.sp
+                            )
                         },
-                        testTag = "input_dist_recipient_nik"
+                        placeholder = {
+                            Text(
+                                "Tekan SCAN CEPAT e-KTP atau Dari Foto di atas",
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Kolom NIK terkunci hasil scan e-KTP",
+                                tint = if (isVerifiedByKtpScan) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = Color(0xFF38BDF8),
+                            unfocusedLabelColor = Color(0xFF94A3B8),
+                            focusedBorderColor = if (isVerifiedByKtpScan) SafeGreen else Color(0xFF475569),
+                            unfocusedBorderColor = if (isVerifiedByKtpScan) SafeGreen.copy(alpha = 0.75f) else Color(0xFF475569)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_dist_recipient_nik")
                     )
 
                     NikKemendagriLiveStatusPanel(
@@ -2396,16 +2482,40 @@ private fun PoskoNikAidDistributionTab(
                         }
                     )
 
+                    // Kolom Nama Lengkap Kepala Keluarga / Pengungsi — TERKUNCI (readOnly = true, hanya terisi dari Scan Cepat e-KTP)
                     OutlinedTextField(
                         value = nameInput,
-                        onValueChange = { nameInput = it },
-                        label = { Text("Nama Lengkap Kepala Keluarga / Pengungsi") },
+                        onValueChange = { /* Dikunci: wajib hasil Scan Cepat e-KTP */ },
+                        readOnly = true,
+                        label = {
+                            Text(
+                                "Nama Lengkap Kepala Keluarga (Terkunci • Hasil Scan e-KTP)",
+                                fontSize = 11.sp
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                "Terisi otomatis dari hasil pemindaian e-KTP",
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Kolom Nama terkunci hasil scan e-KTP",
+                                tint = if (isVerifiedByKtpScan) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
                             focusedLabelColor = Color(0xFF38BDF8),
-                            unfocusedLabelColor = Color(0xFF94A3B8)
+                            unfocusedLabelColor = Color(0xFF94A3B8),
+                            focusedBorderColor = if (isVerifiedByKtpScan) SafeGreen else Color(0xFF475569),
+                            unfocusedBorderColor = if (isVerifiedByKtpScan) SafeGreen.copy(alpha = 0.75f) else Color(0xFF475569)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2509,13 +2619,17 @@ private fun PoskoNikAidDistributionTab(
                                 selectedPoskoCode,
                                 allowNonMukomukoOverride,
                                 domicileVerifierRole,
-                                nonMukomukoDomicileReason
+                                nonMukomukoDomicileReason,
+                                isVerifiedByKtpScan,
+                                ktpScanSource
                             )
                             res.onSuccess { rec ->
                                 errorBannerText = null
                                 lastOcrStatusNote = null
                                 nikInput = ""
                                 nameInput = ""
+                                isVerifiedByKtpScan = false
+                                ktpScanSource = ""
                                 allowNonMukomukoOverride = false
                                 nonMukomukoDomicileReason = ""
                                 val regionToast = if (rec.isMukomukoNik) {
@@ -2525,7 +2639,7 @@ private fun PoskoNikAidDistributionTab(
                                 }
                                 Toast.makeText(
                                     context,
-                                    "Distribusi ${rec.commodityName} ke NIK ${rec.recipientNik} [$regionToast] berhasil dicatat!",
+                                    "Distribusi ${rec.commodityName} ke NIK ${rec.recipientNik} [$regionToast • Terkunci Scan e-KTP] berhasil dicatat!",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }.onFailure { err ->
@@ -2533,9 +2647,10 @@ private fun PoskoNikAidDistributionTab(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = when (nikValidation.status) {
-                                NikRegionStatus.VALID_MUKOMUKO -> SafeGreen
-                                NikRegionStatus.VALID_OUTSIDE_MUKOMUKO -> if (allowNonMukomukoOverride) WarningAmber else BpbdOrange
+                            containerColor = when {
+                                !isVerifiedByKtpScan -> Color(0xFF475569)
+                                nikValidation.status == NikRegionStatus.VALID_MUKOMUKO -> SafeGreen
+                                nikValidation.status == NikRegionStatus.VALID_OUTSIDE_MUKOMUKO -> if (allowNonMukomukoOverride) WarningAmber else BpbdOrange
                                 else -> BpbdOrange
                             }
                         ),
@@ -2545,10 +2660,16 @@ private fun PoskoNikAidDistributionTab(
                             .heightIn(min = 48.dp)
                             .testTag("btn_submit_nik_distribution")
                     ) {
-                        Icon(Icons.Default.LocalShipping, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(
+                            imageVector = if (isVerifiedByKtpScan) Icons.Default.LocalShipping else Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = when {
+                                !isVerifiedByKtpScan ->
+                                    "WAJIB SCAN e-KTP DULU UNTUK MENYERAHKAN BANTUAN"
                                 nikValidation.status == NikRegionStatus.VALID_MUKOMUKO ->
                                     "VERIFIKASI KTP MUKOMUKO & SERAHKAN BANTUAN"
                                 nikValidation.status == NikRegionStatus.VALID_OUTSIDE_MUKOMUKO && allowNonMukomukoOverride ->

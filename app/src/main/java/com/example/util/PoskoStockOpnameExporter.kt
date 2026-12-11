@@ -428,10 +428,15 @@ object PoskoStockOpnameExporter {
         sb.appendLine()
 
         // BAGIAN III: BUKU BESAR (LEDGER) MUTASI KELUAR & DISTRIBUSI BANTUAN BERBASIS NIK 16 DIGIT
-        sb.appendLine("BAGIAN III: BUKU BESAR PERTANGGUNGJAWABAN DISTRIBUSI BANTUAN WARGA (TERVERIFIKASI NIK 16 DIGIT & KODE WILAYAH MUKOMUKO 170601-170615)")
-        sb.appendLine("No,ID Transaksi,NIK Penerima (16 Digit PK),Status Wilayah KTP,Kode & Wilayah Asal NIK,Catatan Audit Domisili Non-1706,Nama Penerima Bantuan,Kelompok Rentan,Kode Barang,Nama Komoditas,Jumlah Disalurkan,Satuan,Posko Penyalur,Petugas Penyalur,Waktu Penyerahan")
+        sb.appendLine("BAGIAN III: BUKU BESAR PERTANGGUNGJAWABAN DISTRIBUSI BANTUAN WARGA (TERKUNCI SCAN e-KTP & KODE WILAYAH MUKOMUKO 170601-170615)")
+        sb.appendLine("No,ID Transaksi,NIK Penerima (16 Digit PK),Status Wilayah KTP,Kode & Wilayah Asal NIK,Sumber Verifikasi (Anti-Kecurangan),Catatan Audit Domisili Non-1706,Nama Penerima Bantuan,Kelompok Rentan,Kode Barang,Nama Komoditas,Jumlah Disalurkan,Satuan,Posko Penyalur,Petugas Penyalur,Waktu Penyerahan")
         distributionLedger.forEachIndexed { idx, log ->
             val regionStatusLabel = if (log.isMukomukoNik) "KTP MUKOMUKO (1706)" else "KTP LUAR DAERAH (BERSYARAT)"
+            val scanAuditLabel = when {
+                !log.isVerifiedByKtpScan -> "NON-SCAN"
+                log.ktpScanSource == "SCAN_FOTO_EKTP" -> "TERKUNCI SCAN FOTO e-KTP"
+                else -> "TERKUNCI SCAN KAMERA e-KTP"
+            }
             val domicileAuditCell = if (log.isMukomukoNik) {
                 "-"
             } else {
@@ -444,6 +449,7 @@ object PoskoStockOpnameExporter {
                     sanitizeCsvCell("'${log.recipientNik}"),
                     sanitizeCsvCell(regionStatusLabel),
                     sanitizeCsvCell(log.originRegionLabel.ifBlank { log.originRegionCode }),
+                    sanitizeCsvCell(scanAuditLabel),
                     sanitizeCsvCell(domicileAuditCell),
                     sanitizeCsvCell(log.recipientName),
                     sanitizeCsvCell(log.vulnerabilityGroup),
@@ -943,10 +949,11 @@ object PoskoStockOpnameExporter {
                 } else {
                     "LUAR-1706/AUDIT"
                 }
+                val scanTag = if (log.isVerifiedByKtpScan) "SCAN" else "MANUAL"
                 val cells = arrayOf(
                     log.distributionId,
                     log.recipientNik,
-                    "${log.recipientName} (${log.vulnerabilityGroup} • $regionTag)",
+                    "${log.recipientName} (${log.vulnerabilityGroup} • $regionTag • $scanTag)",
                     log.commodityName,
                     "${log.quantity} ${log.unit}",
                     log.timestampIso.takeLast(11)

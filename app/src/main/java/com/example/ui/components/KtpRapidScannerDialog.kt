@@ -127,10 +127,16 @@ fun extractKtpFromPhotoUri(
         recognizer.process(inputImage)
             .addOnSuccessListener { visionText ->
                 val parsed = KtpOcrParser.parseFromMlKitText(visionText)
-                if (parsed != null) {
-                    onSuccess(parsed)
-                } else {
-                    onError("NIK 16 digit valid tidak terbaca pada foto. Pastikan foto e-KTP terang, tidak buram, dan angka NIK terlihat utuh.")
+                when {
+                    parsed == null -> {
+                        onError("NIK 16 digit valid tidak terbaca pada foto. Pastikan foto e-KTP terang, tidak buram, dan angka NIK terlihat utuh.")
+                    }
+                    parsed.extractedName.length < 3 -> {
+                        onError("NIK (${parsed.nik}) terbaca, namun Nama pemilik e-KTP belum terbaca jelas. Karena input manual dikunci, pastikan area NIK & Nama pada foto e-KTP terlihat fokus dan terang.")
+                    }
+                    else -> {
+                        onSuccess(parsed)
+                    }
                 }
             }
             .addOnFailureListener { exc ->
@@ -211,10 +217,11 @@ fun KtpRapidScannerDialog(
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
 
     var candidatePreviewNik by remember { mutableStateOf<String?>(null) }
+    var candidatePreviewName by remember { mutableStateOf<String?>(null) }
     var lockedResult by remember { mutableStateOf<KtpOcrExtractionResult?>(null) }
     var cameraErrorText by remember { mutableStateOf<String?>(null) }
 
-    val consensusTracker = remember { KtpFrameConsensusTracker(requiredMatches = 2) }
+    val consensusTracker = remember { KtpFrameConsensusTracker(requiredMatches = 3) }
     val isAnalyzingFrame = remember { AtomicBoolean(false) }
     val hasDeliveredAutoResult = remember { AtomicBoolean(false) }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -302,7 +309,7 @@ fun KtpRapidScannerDialog(
                                     val resolutionSelector = ResolutionSelector.Builder()
                                         .setResolutionStrategy(
                                             ResolutionStrategy(
-                                                Size(1280, 720),
+                                                Size(1920, 1080),
                                                 ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
                                             )
                                         )
@@ -339,6 +346,9 @@ fun KtpRapidScannerDialog(
                                                         val mainExecutor = ContextCompat.getMainExecutor(ctx)
                                                         mainExecutor.execute {
                                                             candidatePreviewNik = parsed.nik
+                                                            if (parsed.extractedName.isNotBlank()) {
+                                                                candidatePreviewName = parsed.extractedName
+                                                            }
                                                             val consensus = consensusTracker.pushFrameResult(parsed)
                                                             if (consensus != null) {
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -667,6 +677,7 @@ fun KtpRapidScannerDialog(
                                     onClick = {
                                         lockedResult = null
                                         candidatePreviewNik = null
+                                        candidatePreviewName = null
                                         consensusTracker.reset()
                                     },
                                     border = BorderStroke(1.dp, Color(0xFF94A3B8)),
@@ -722,9 +733,13 @@ fun KtpRapidScannerDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (candidatePreviewNik != null) {
-                                    "Menstabilkan NIK $candidatePreviewNik (verifikasi 2 frame identik)..."
+                                    if (candidatePreviewName != null) {
+                                        "Menstabilkan NIK $candidatePreviewNik • Nama: $candidatePreviewName (verifikasi 3 frame)..."
+                                    } else {
+                                        "NIK $candidatePreviewNik terdeteksi • Memfokuskan kolom Nama pemilik e-KTP..."
+                                    }
                                 } else {
-                                    "Posisikan e-KTP di dalam kotak • Ketuk layar untuk fokus • Nyalakan senter jika gelap."
+                                    "Posisikan e-KTP di dalam kotak hingga NIK & Nama terbaca • Ketuk layar untuk fokus • Nyalakan senter jika gelap."
                                 },
                                 fontSize = 11.sp,
                                 color = Color.White,

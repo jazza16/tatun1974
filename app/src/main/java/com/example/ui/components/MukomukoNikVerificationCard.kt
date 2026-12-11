@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.FilterChip
@@ -435,6 +436,31 @@ fun NikRegionAuditBadge(
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (record.isMukomukoNik) Color(0xFF86EFAC) else Color(0xFFFDE68A)
+                )
+            }
+        }
+
+        if (record.isVerifiedByKtpScan) {
+            val scanSourceText = when (record.ktpScanSource) {
+                "SCAN_FOTO_EKTP" -> "Terkunci Scan Foto e-KTP (Anti-Manual)"
+                else -> "Terkunci Scan Kamera e-KTP (Anti-Manual)"
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = scanSourceText,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF7DD3FC)
                 )
             }
         }

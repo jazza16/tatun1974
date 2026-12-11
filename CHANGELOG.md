@@ -6,7 +6,11 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
-## [1.4.6] — "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi & Kuis Kesiapsiagaan 15 Kecamatan, Slide Kolom TTE Kiri & Perapian Ruang Kerja" (10 Desember 2026 • Build 26)
+## [1.4.6] — "Scan Cepat e-KTP/NIK & Validasi Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi 15 Kecamatan & Perapian Ruang Kerja" (10 Desember 2026 • Build 26)
+
+### 🪪 Distribusi Logistik Cerdas: Scan Cepat e-KTP/NIK & Validasi Wilayah Mukomuko (`170601–170615`)
+- **Scan Cepat e-KTP / NIK Cerdas (CameraX + ML Kit Play Services OCR On-Device)**: Pemindaian cepat e-KTP via kamera langsung (bingkai rasio e-KTP, senter/flash, ketuk-fokus, konsensus 2 frame identik anti-salah baca untuk antrian darurat/"chaos", layar penuh adaptif aman gestur & navigasi 3-tombol) maupun opsi baca **Dari Foto** (Android Photo Picker tanpa izin penyimpanan). Mengisi otomatis **NIK 16 Digit**, **Nama Lengkap**, deteksi perkiraan kategori **Lansia**, serta peringatan instan **Anti-Data Ganda** tanpa pernah menyimpan atau mengunggah foto KTP warga (**UU PDP No. 27/2022**), dengan optimasi ukuran APK ringan melalui Play Services OCR.
+- **Validasi Kode Wilayah Kemendagri (`170601–170615`) & Pengaman KTP Luar Daerah**: Verifikasi otomatis 15 Kecamatan resmi Kabupaten Mukomuko beserta validitas struktur tanggal lahir & jenis kelamin pada NIK, dilengkapi jalur siap-sambung API PKS Disdukcapil. KTP non-`1706` ditolak secara bawaan kecuali petugas mengaktifkan **Bantuan Bersyarat (UU 24/2007)** dengan wajib memilih verifikator wilayah (Kades/Lurah, RT/RW, atau Pengungsi Terdampak) dan mengisi catatan domisili (min. 10 karakter) yang terekam pada **Log Audit Distribusi** serta **Berita Acara Stock Opname (CSV & PDF)**.
 
 ### 🚨 Skema Khusus Komando Darurat (SKPDB — Perka BNPB No. 3 Tahun 2016)
 - **Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul**:

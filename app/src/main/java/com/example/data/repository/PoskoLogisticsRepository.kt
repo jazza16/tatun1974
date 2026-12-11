@@ -379,7 +379,9 @@ data class NikAidDistributionRecord(
     val originRegionLabel: String = "", // Label wilayah asal (mis. Kec. Kota Mukomuko, Kab. Mukomuko (170602))
     val isMukomukoNik: Boolean = true,
     val domicileVerifierRole: String = "", // Wajib terisi jika KTP luar 1706 disetujui bersyarat
-    val nonMukomukoDomicileReason: String = "" // Alasan domisili / catatan audit kemanusiaan UU 24/2007
+    val nonMukomukoDomicileReason: String = "", // Alasan domisili / catatan audit kemanusiaan UU 24/2007
+    val isVerifiedByKtpScan: Boolean = true, // Kunci anti-kecurangan: wajib berasal dari Scan Cepat e-KTP
+    val ktpScanSource: String = "SCAN_KAMERA_EKTP" // SCAN_KAMERA_EKTP atau SCAN_FOTO_EKTP
 ) {
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("distributionId", distributionId)
@@ -400,6 +402,8 @@ data class NikAidDistributionRecord(
         put("isMukomukoNik", isMukomukoNik)
         put("domicileVerifierRole", domicileVerifierRole)
         put("nonMukomukoDomicileReason", nonMukomukoDomicileReason)
+        put("isVerifiedByKtpScan", isVerifiedByKtpScan)
+        put("ktpScanSource", ktpScanSource)
     }
 
     companion object {
@@ -440,7 +444,9 @@ data class NikAidDistributionRecord(
                 originRegionLabel = regionLabel,
                 isMukomukoNik = isMkm,
                 domicileVerifierRole = obj.optString("domicileVerifierRole", ""),
-                nonMukomukoDomicileReason = obj.optString("nonMukomukoDomicileReason", "")
+                nonMukomukoDomicileReason = obj.optString("nonMukomukoDomicileReason", ""),
+                isVerifiedByKtpScan = obj.optBoolean("isVerifiedByKtpScan", true),
+                ktpScanSource = obj.optString("ktpScanSource", "SCAN_KAMERA_EKTP")
             )
         }
     }
@@ -1501,8 +1507,19 @@ class PoskoLogisticsRepository internal constructor(
         officerName: String,
         allowNonMukomukoOverride: Boolean = false,
         domicileVerifierRole: String = "",
-        nonMukomukoDomicileReason: String = ""
+        nonMukomukoDomicileReason: String = "",
+        isVerifiedByKtpScan: Boolean = false,
+        ktpScanSource: String = ""
     ): Result<NikAidDistributionRecord> {
+        // Kunci Anti-Kecurangan Mutlak: NIK & Nama wajib berasal dari hasil Scan Cepat e-KTP
+        if (!isVerifiedByKtpScan) {
+            return Result.failure(
+                IllegalStateException(
+                    "KUNCI ANTI-KECURANGAN: NIK dan Nama Penerima Bantuan WAJIB diisi melalui hasil Scan Cepat e-KTP (Kamera atau Foto e-KTP). Penginputan manual dikunci oleh sistem."
+                )
+            )
+        }
+
         val cleanNik = recipientNik.trim()
         val nikCheck = MukomukoNikValidator.verifyNikStructure(cleanNik)
         if (!nikCheck.isValidStructure) {
@@ -1543,7 +1560,7 @@ class PoskoLogisticsRepository internal constructor(
 
         if (recipientName.isBlank()) {
             return Result.failure(
-                IllegalArgumentException("Nama lengkap penerima bantuan wajib diisi.")
+                IllegalArgumentException("Nama lengkap penerima bantuan wajib terbaca dari hasil Scan Cepat e-KTP.")
             )
         }
         if (quantity <= 0) {
@@ -1585,6 +1602,7 @@ class PoskoLogisticsRepository internal constructor(
             newStock = stockAfter
         )
 
+        val resolvedScanSource = ktpScanSource.ifBlank { "SCAN_KAMERA_EKTP" }
         val record = NikAidDistributionRecord(
             distributionId = "DIST-${System.currentTimeMillis().toString().takeLast(6)}",
             recipientNik = cleanNik,
@@ -1603,7 +1621,9 @@ class PoskoLogisticsRepository internal constructor(
             originRegionLabel = nikCheck.regionSummaryLabel,
             isMukomukoNik = nikCheck.isMukomukoResident,
             domicileVerifierRole = if (nikCheck.isMukomukoResident) "" else cleanVerifierRole,
-            nonMukomukoDomicileReason = if (nikCheck.isMukomukoResident) "" else cleanDomicileReason
+            nonMukomukoDomicileReason = if (nikCheck.isMukomukoResident) "" else cleanDomicileReason,
+            isVerifiedByKtpScan = true,
+            ktpScanSource = resolvedScanSource
         )
 
         _distributionLedger.value = listOf(record) + _distributionLedger.value
@@ -1630,7 +1650,7 @@ class PoskoLogisticsRepository internal constructor(
                 rackBinLocation = commodity.rackBinLocation,
                 sourceOrDestination = "NIK ${cleanNik.take(6)}****** • ${record.recipientName} ($poskoCode)",
                 referenceDocNo = record.distributionId,
-                notes = "Distribusi langsung ke warga (${record.vulnerabilityGroup}) di $poskoCode • $regionAuditNote",
+                notes = "Distribusi langsung [TERKUNCI $resolvedScanSource] ke warga (${record.vulnerabilityGroup}) di $poskoCode • $regionAuditNote",
                 officerName = record.distributedByOfficer,
                 timestampIso = now
             )
