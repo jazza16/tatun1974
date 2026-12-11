@@ -118,11 +118,13 @@ object SopOperasionalSipagarPdfExporter {
             sections = listOf(
                 SopSubSection(
                     code = "1.1",
-                    title = "Latar Belakang",
-                    summary = "Kabupaten Mukomuko memiliki karakteristik geografis yang rawan terhadap berbagai potensi bencana, mulai dari gempa bumi, tsunami di wilayah pesisir, hingga banjir dan kebakaran hutan/lahan (Karhutla). Dalam situasi darurat, kecepatan informasi dan koordinasi adalah kunci utama untuk menyelamatkan nyawa.",
+                    title = "Latar Belakang, Urgensi Lapangan & Filosofi Pengelolaan",
+                    summary = "Bentang Wilayah Luas dengan Risiko Multibahaya Tinggi: Berdasarkan Dokumen KRB Kabupaten Mukomuko 2026–2030, Kabupaten Mukomuko memiliki skor Indeks Risiko Bencana Indonesia (IRBI) 164,32 (Kelas Risiko TINGGI) dengan 205.602 jiwa penduduk terpapar di 15 kecamatan (151 desa/kelurahan) dan potensi kerugian multibahaya mencapai Rp 6,74 Triliun.",
                     details = listOf(
-                        "Aplikasi SIPAGAR KITA (Sistem Informasi & Komando Terpadu Kebencanaan) dibangun sebagai Sistem Komando Terpadu yang menghubungkan masyarakat dengan Pusat Pengendalian Operasi (Pusdalops-PB) BPBD Kabupaten Mukomuko secara real-time.",
-                        "Mengedepankan prinsip 'Satu Data, Satu Langkah, Siaga Mukomuko', memastikan setiap laporan warga ditindaklanjuti dengan cepat, akurat, dan dapat dipertanggungjawabkan secara hukum maupun administratif."
+                        "• Realitas Keterbatasan Sarana & Prasarana (Sarpras) BPBD Mukomuko: Di tengah ancaman tersebut, Indeks Kapasitas Daerah (IKD) Kabupaten Mukomuko masih berada di angka 0,29 (Kategori RENDAH). BPBD Mukomuko menghadapi keterbatasan nyata dari sisi Sarpras fisik—mulai dari terbatasnya jumlah sensor peringatan dini (Early Warning System / EWS) di lapangan, keterbatasan armada dan alat komunikasi jarak jauh, hingga keterbatasan jangkauan pantau simultan dari pesisir Samudra Hindia sampai perbukitan TNKS.",
+                        "• Solusi Inovatif Tanpa Beban Pengadaan Alat Mahal: SIPAGAR KITA menjawab keterbatasan sarpras tersebut dengan mengubah ponsel Android yang sudah ada di genggaman setiap petugas dan warga menjadi jaringan sensor pelaporan bergeotag GPS, penerima alarm peringatan dini 24 jam, dan pusat komando bergerak (mobile command center).",
+                        "• Prinsip Operasional: Mengedepankan prinsip 'Satu Data, Satu Langkah, Siaga Mukomuko', memastikan setiap laporan warga ditindaklanjuti dengan cepat, akurat, dan dapat dipertanggungjawabkan secara hukum maupun administratif.",
+                        "• Filosofi Kemandirian (Zero APBD) & Penguatan Peran ASN: SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko."
                     )
                 ),
                 SopSubSection(
@@ -144,8 +146,8 @@ object SopOperasionalSipagarPdfExporter {
                     details = listOf(
                         "1. Aplikasi Mobile Native Android (Kotlin 2.0 & Jetpack Compose): Antarmuka yang digunakan oleh Warga dan Petugas BPBD. Dirancang ringan, responsif di HP maupun Tablet, dilengkapi database lokal Room SQLite untuk mode Offline-First (tanpa internet), serta Pengunci Skala Huruf & Tampilan Standar (Display & Font Scale Lock 1.0x) agar tata letak tidak rusak meskipun huruf HP pengguna disetel ukuran Besar (Large).",
                         "2. Database Awan (Cloud Firebase — Firestore, Storage & Auth): Jantung penyimpanan data real-time dan terenkripsi untuk laporan warga (citizen_disaster_reports), data korban (DALA), posko, logistik FEFO, dan kredensial petugas (officers & officer_credentials).",
-                        "3. Integrasi Multi-Sensor Resmi: Terhubung secara otomatis dengan sensor gempa/tsunami BMKG InaTEWS (WRS-NTWC) dan pemantauan titik panas (hotspot) satelit NASA FIRMS.",
-                        "4. Distribusi Mandiri (OTA GitHub Releases): Sistem pembaruan aplikasi (Over-The-Air Update melalui repositori jazza16/tatun1974) yang memungkinkan petugas mengunduh APK versi terbaru secara langsung dengan verifikasi tanda tangan digital resmi BPBD."
+                        "3. Integrasi Multi-Sensor Resmi & Kesiapan AI: Terhubung otomatis dengan sensor gempa/tsunami BMKG InaTEWS (WRS-NTWC), CAP XML Peringatan Dini BMKG Bengkulu, Tinggi Muka Air (TMA) Sungai nyata, titik panas (hotspot) satelit NASA FIRMS, serta arsitektur siap-API AI GEOMIMO BRIN pada Monitoring Karhutla, dilengkapi In-App SOP Kontekstual di setiap layar utama.",
+                        "4. Distribusi Mandiri (OTA GitHub Releases): Sistem pembaruan aplikasi (Over-The-Air Update melalui repositori jazza16/tatun1974) yang memungkinkan petugas mengunduh APK versi terbaru secara langsung (in-place update) dengan verifikasi tanda tangan digital resmi BPBD."
                     )
                 ),
                 SopSubSection(
@@ -177,7 +179,8 @@ object SopOperasionalSipagarPdfExporter {
                         "A. Prosedur Pelaporan Kejadian Biasa (Non-Darurat): (1) Buka SIPAGAR KITA -> pilih 'Masuk Sebagai Tamu / Warga'. (2) Pilih tab 'Laporan Warga' / tombol 'Lapor Bencana Cepat'. (3) Pilih Jenis Bencana, lampirkan Foto Kejadian (kamera langsung ber-watermark GPS), dan isi deskripsi singkat. (4) Pastikan GPS HP menyala agar titik koordinat terkunci otomatis. (5) Tekan 'Kirim Laporan' dan pantau progres 4 tahap (Pending -> Diproses -> Divalidasi -> Selesai) menggunakan ID Laporan.",
                         "B. Prosedur Penggunaan Tombol SOS (Darurat Nyawa): HANYA untuk kondisi mengancam nyawa (terjebak banjir, tertimbun, butuh evakuasi medis darurat). (1) Temukan Tombol Merah SOS di halaman utama. (2) Tekan dan Tahan selama 3 detik. (3) Aplikasi otomatis mengirim Titik Koordinat GPS, Sisa Baterai HP, dan Waktu Kejadian ke Pusdalops BPBD (jika tanpa sinyal, laporan diantrekan otomatis).",
                         "C. Prosedur Kompas Evakuasi & Panduan Mandiri 20-20-20: Buka tombol 'SOP Evakuasi' di bagian atas layar untuk membaca panduan evakuasi tsunami 20-20-20 serta menggunakan Kompas Geodesik (tetap aktif 100% tanpa internet) menuju 11 Shelter / Titik Kumpul Resmi RPB terdekat.",
-                        "D. Prosedur Panggilan Darurat 1-Sentuhan: Gunakan panel Call Center Darurat untuk menghubungi 117 (BNPB / BPBD), 112 Nomor Tetap / Tunggal Panggilan Darurat (NTPD - Diskominfo Kab. Mukomuko), Posko Pusdalops BPBD Mukomuko, atau IGD RSUD Mukomuko secara instan."
+                        "D. Prosedur Panggilan Darurat 1-Sentuhan: Gunakan panel Call Center Darurat untuk menghubungi 117 (BNPB / BPBD), 112 Nomor Tetap / Tunggal Panggilan Darurat (NTPD - Diskominfo Kab. Mukomuko), Posko Pusdalops BPBD Mukomuko, atau IGD RSUD Mukomuko secara instan.",
+                        "E. Edukasi, In-App SOP & Simulasi Kuis Kesiapsiagaan (100% Offline): Warga, Pelajar/SPAB, dan Perangkat Desa/Destana dapat menjalankan Modul Simulasi & Kuis Kesiapsiagaan Interaktif (Gempa & Tsunami 20-20-20, Banjir DAS, Posko Destana, Karhutla Gambut) tanpa kuota internet, serta memantau status transparansi laporan termasuk keterangan resmi bila laporan berstatus HOAX/Ditolak."
                     )
                 ),
                 SopSubSection(
@@ -192,10 +195,11 @@ object SopOperasionalSipagarPdfExporter {
                 SopSubSection(
                     code = "2.3",
                     title = "SOP Penggunaan untuk Operator Pusdalops-PB",
-                    summary = "Tujuan: Memastikan petugas piket jaga dapat memverifikasi laporan warga, menyusun Laporan Harian Pusdalops, dan mendata kaji cepat pascabencana (DALA) secara terpusat.",
+                    summary = "Tujuan: Memastikan petugas piket jaga dapat memverifikasi laporan warga (termasuk Anti-HOAX), menyusun Laporan Harian Pusdalops, mengelola TTE/Arsip Bulanan, dan mendata kaji cepat pascabencana (DALA) secara terpusat.",
                     details = listOf(
-                        "A. Prosedur Validasi Laporan Warga, SPT Respon Cepat & Laporan Harian: (1) Login menggunakan akun Operator Pusdalops. (2) Saat alarm laporan baru berbunyi, buka menu 'Ruang Kerja'. (3) Periksa foto ber-stempel GPS dan lakukan cross-check kepada Kepala Desa, Lurah, atau Camat setempat. (4) Jika valid, ubah status menjadi 'Diproses'/'Divalidasi' dan siapkan SPT Tindak Lanjut Laporan Warga (penerbitan SPT oleh Pejabat Tier 1/2 dengan auto-sinkron Nama & NIP ASN serta Relawan terverifikasi sesuai keahlian). (5) Pada 'Form Harian', pastikan Foto Capture Satelit, Foto GPS Pelapor, serta kolom khusus Foto Proof of Work & Catatan Tindak Lanjut TRC di Halaman 2 (Bagian V) telah terverifikasi sebelum ekspor PDF.",
-                        "B. Prosedur Pengisian Data DALA / JITUPASNA (Pasca-Bencana): (1) Buka menu 'Pasca Bencana / DALA'. (2) Pada tab 'Korban & Pengungsi', input jumlah korban (Meninggal, Luka, Hilang) dan pengungsi (tersinkronisasi otomatis dengan Posko). (3) Pada tab 'Kerusakan & Kerugian', input kerusakan rumah (RB/RS/RR) dan fasilitas umum. (4) Pada tab 'Kebutuhan Mendesak', input logistik darurat. (5) Tekan 'Simpan Draft' atau 'Ekspor PDF' (lengkap dengan Kop Resmi 2 Logo Pemkab & BPBD Mukomuko)."
+                        "A. Prosedur Validasi Laporan Warga, SPT Respon Cepat & Laporan Harian: (1) Login menggunakan akun Operator Pusdalops (PIN/Biometrik/Google Sign-In). (2) Saat alarm laporan baru berbunyi, buka menu 'Ruang Kerja'. (3) Periksa foto ber-stempel GPS dan lakukan cross-check kepada Kepala Desa, Lurah, atau Camat setempat. (4) Jika valid, ubah status menjadi 'Diproses'/'Divalidasi' dan siapkan SPT Tindak Lanjut Laporan Warga (penerbitan SPT oleh Pejabat Tier 1/2 dengan auto-sinkron Nama & NIP ASN serta Relawan terverifikasi sesuai keahlian). (5) Pada 'Form Harian' & Rilis Berjenjang, manfaatkan opsi Slide ON/OFF Kolom TTE Kiri sesuai struktur penandatangan, verifikasi Bagian V Foto Proof of Work & Catatan TRC, ekspor PDF/Bagikan WA (JPG Resolusi Tinggi), dan pastikan Rollover Arsip Bulanan + Halaman Cover Audit tersimpan tertib setiap pergantian bulan.",
+                        "B. Prosedur Validasi Anti-HOAX & Metode Pembuktian Terbalik: (1) Jika laporan warga terindikasi palsu/tidak sesuai fakta lapangan, tekan tombol 'HOAX' pada kartu insiden. (2) Gunakan tombol kirim ringkasan Cross-Check kepada Kades, Lurah, atau Camat (identitas pelapor tetap dilindungi/dirahasiakan). (3) Pilih unsur perangkat wilayah & saluran konfirmasi, isi alasan wajib penolakan, dan aktifkan sakelar pemblokiran perangkat/nomor berbasis hash SHA-256 bila terjadi penyalahgunaan berulang. (4) Setiap penandaan HOAX otomatis mencatat jejak audit NIP petugas dan menampilkan status HOAX/Ditolak beserta dasar pembuktian terbalik secara transparan di riwayat pelacakan warga.",
+                        "C. Prosedur Pengisian Data DALA / JITUPASNA (Pasca-Bencana): (1) Buka menu 'Pasca Bencana / DALA'. (2) Pada tab 'Korban & Pengungsi', input jumlah korban (Meninggal, Luka, Hilang) dan pengungsi (tersinkronisasi otomatis dengan Posko). (3) Pada tab 'Kerusakan & Kerugian', input kerusakan rumah (RB/RS/RR) dan fasilitas umum. (4) Pada tab 'Kebutuhan Mendesak', input logistik darurat. (5) Tekan 'Simpan Draft' atau 'Ekspor PDF' (lengkap dengan Kop Resmi 2 Logo Pemkab & BPBD Mukomuko serta TTE QR Code berjenjang)."
                     )
                 ),
                 SopSubSection(
@@ -219,12 +223,13 @@ object SopOperasionalSipagarPdfExporter {
                 ),
                 SopSubSection(
                     code = "2.6",
-                    title = "SOP Mode Latihan (Sandbox Simulasi) — Wajib Saat Gladi / Uji Coba",
-                    summary = "Tujuan: Mencegah data latihan atau simulasi petugas mencemari database laporan bencana nyata maupun memicu kepanikan publik.",
+                    title = "SOP Mode Latihan (Sandbox Simulasi) & Akun Demo Bersama BPBD",
+                    summary = "Tujuan: Mencegah data latihan petugas maupun uji coba/studi tiru BPBD luar daerah mencemari database laporan bencana nyata maupun memicu kepanikan publik.",
                     details = listOf(
-                        "1. Sebelum melaksanakan pelatihan petugas, gladi posko, atau demonstrasi pimpinan, buka menu titik tiga di pojok kanan atas Ruang Kerja lalu aktifkan 'Mode Latihan (Sandbox)'.",
+                        "1. Mode Latihan Petugas Internal: Sebelum melaksanakan pelatihan petugas, gladi posko, atau demonstrasi pimpinan, buka menu titik tiga di pojok kanan atas Ruang Kerja lalu aktifkan 'Mode Latihan (Sandbox)'.",
                         "2. Seluruh laporan simulasi dan cetakan PDF selama Mode Latihan otomatis diberi penanda/watermark '[SIMULASI LATIHAN]' dan terisolasi sepenuhnya dari database produksi.",
-                        "3. Setelah sesi latihan selesai, matikan kembali 'Mode Latihan' agar aplikasi kembali ke mode pemantauan operasional nyata."
+                        "3. Akun Demo Bersama BPBD (Sandbox Terisolasi): Untuk studi tiru oleh pegiat kebencanaan & BPBD se-Indonesia, gunakan tombol 'Masuk Akun Demo BPBD (Sandbox)' (NIP: DEMO-BPBD-2026). Sesi Demo terkunci penuh di Mode Sandbox, memblokir seluruh tulis/baca data rahasia Cloud Firestore produksi, menyajikan data contoh E-Office/TTE, dan membuka izin uji lokal Geofence agar alur Lapor–Tanggap dapat dicoba dari luar wilayah Mukomuko dengan aman.",
+                        "4. Setelah sesi latihan internal selesai, matikan kembali 'Mode Latihan' agar aplikasi kembali ke mode pemantauan operasional nyata."
                     )
                 )
             )
@@ -284,7 +289,7 @@ object SopOperasionalSipagarPdfExporter {
                     summary = "Gejala: Petugas tidak menerima pop-up pembaruan meskipun APK versi baru telah diunggah ke GitHub Releases.",
                     details = listOf(
                         "• Kemungkinan Penyebab: Format tag rilis di GitHub tidak sesuai, repositori berubah menjadi Private, atau angka versi di kode belum dinaikkan.",
-                        "• Langkah Penanganan Admin IT: (1) Pastikan rilis di GitHub (jazza16/tatun1974) menggunakan tag versi standar tanpa spasi (contoh: v1.3.5). (2) Pastikan repositori GitHub berstatus Public agar endpoint API Releases dapat diakses oleh aplikasi tanpa token rahasia. (3) Pastikan versionCode dan versionName di file app/build.gradle.kts telah dinaikkan sebelum mem-build APK rilis."
+                        "• Langkah Penanganan Admin IT: (1) Pastikan rilis di GitHub (jazza16/tatun1974) menggunakan tag versi standar tanpa spasi (contoh: v${com.example.BuildConfig.VERSION_NAME}). (2) Pastikan repositori GitHub berstatus Public agar endpoint API Releases dapat diakses oleh aplikasi tanpa token rahasia. (3) Pastikan versionCode dan versionName di file app/build.gradle.kts telah dinaikkan sebelum mem-build APK rilis."
                     )
                 ),
                 SopSubSection(
@@ -372,18 +377,18 @@ object SopOperasionalSipagarPdfExporter {
                     title = "Prosedur Rilis Versi Baru (Update OTA via GitHub Releases)",
                     summary = "Setiap kali ada perbaikan bug atau penambahan fitur baru, Admin IT wajib mengikuti urutan rilis resmi berikut:",
                     details = listOf(
-                        "1. Naikkan Versi di Kode: Buka file app/build.gradle.kts di Android Studio. Naikkan angka versionCode (wajib bertambah setiap rilis, misal dari 17 ke 18) dan versionName (misal dari '1.3.4' menjadi '1.3.5').",
-                        "2. Build Signed APK: Lakukan build APK rilis menggunakan file Keystore (.jks) resmi BPBD.",
-                        "3. Publikasi di GitHub Releases: Buka repositori GitHub -> menu Releases -> Draft a new release -> buat Tag versi baru (contoh: v1.3.5) -> unggah file APK -> klik Publish Release.",
+                        "1. Naikkan Versi di Kode: Buka file app/build.gradle.kts di Android Studio. Naikkan angka versionCode (wajib bertambah setiap rilis, saat ini Build ${com.example.BuildConfig.VERSION_CODE}) dan versionName (saat ini v${com.example.BuildConfig.VERSION_NAME}).",
+                        "2. Build Signed APK: Lakukan build APK rilis menggunakan file Keystore (.jks) resmi BPBD agar pembaruan berlangsung langsung (in-place update) tanpa menghapus arsip lokal.",
+                        "3. Publikasi di GitHub Releases: Buka repositori GitHub -> menu Releases -> Draft a new release -> buat Tag versi baru (contoh: v${com.example.BuildConfig.VERSION_NAME}) -> unggah file APK -> klik Publish Release.",
                         "4. Sosialisasi Pembaruan: Aplikasi di HP petugas akan mendeteksi rilis terbaru secara otomatis melalui OTA API dan menampilkan dialog pembaruan."
                     )
                 ),
                 SopSubSection(
                     code = "5.2",
-                    title = "Prosedur Manajemen Personil & Hak Akses (8-Role RBAC)",
+                    title = "Prosedur Manajemen Personil, Google Sign-In & Hak Akses (8-Role RBAC)",
                     summary = "Penambahan, penghapusan, atau rotasi jabatan petugas dilakukan secara terpusat melalui panel Kelola Personil (Sesi Admin) atau Firebase Console:",
                     details = listOf(
-                        "1. Tambah Petugas Baru: Buka menu 'Kelola Personil' di aplikasi (menggunakan Master PIN Admin) atau koleksi Firestore 'officers' & 'officer_credentials'. Masukkan Nama Lengkap, NIP/Reg TRC, Jabatan (Manajer/Supervisor/Operator/TRC/Logistik), Unit, dan PIN Awal.",
+                        "1. Tambah Petugas Baru: Buka menu 'Kelola Personil' di aplikasi (menggunakan Master PIN Admin) atau koleksi Firestore 'officers' & 'officer_credentials'. Masukkan Nama Lengkap, NIP/Reg TRC, Jabatan (Manajer/Supervisor/Operator/TRC/Logistik), Unit, dan PIN Awal (mendukung Google Sign-In Petugas & Device Binding bagi Relawan).",
                         "2. Rotasi Jabatan / Ubah Hak Akses: Ubah field 'role' petugas terkait. Hak akses RBAC akan otomatis diperbarui secara real-time di perangkat petugas.",
                         "3. Hapus Personil (Mutasi / Pensiun): Gunakan fitur Hapus Personil Permanen dengan memilih alasan resmi (Mutasi/Pensiun/Koreksi) agar tercatat di Audit Log."
                     )
@@ -831,13 +836,13 @@ object SopOperasionalSipagarPdfExporter {
         val metaInnerMaxW = (contentWidth - 20f).coerceAtLeast(160f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Nomor Dokumen : $DOCUMENT_NUMBER • Waktu Cetak : $timestampStr",
+            text = "Nomor : $DOCUMENT_NUMBER • Versi : v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • $timestampStr",
             x = marginH + 10f,
             y = y + 13.5f,
             maxWidth = metaInnerMaxW,
             basePaint = metaTextPaint,
-            initialFontSize = 8.2f,
-            minFontSize = 6.2f
+            initialFontSize = 8.0f,
+            minFontSize = 5.8f
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,

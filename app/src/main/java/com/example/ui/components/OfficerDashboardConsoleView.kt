@@ -1016,6 +1016,7 @@ fun OfficerDashboardConsoleView(
             var showKeynoteDocDialog by remember { mutableStateOf(false) }
             var showSopOperasionalDialog by remember { mutableStateOf(false) }
             var showRegionalReplicationDialog by remember { mutableStateOf(false) }
+            var showExecutiveSummaryDialog by remember { mutableStateOf(false) }
             val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
             val canShareReportJpg = isOfficerLoggedIn && UserRole.canShareReportAsJpg(officerRole)
             val canAccessTechnicalDoc = isOfficerLoggedIn &&
@@ -1057,6 +1058,14 @@ fun OfficerDashboardConsoleView(
                     officerName = officerName,
                     officerNip = officerBadgeId,
                     onDismiss = { showRegionalReplicationDialog = false }
+                )
+            }
+
+            if (showExecutiveSummaryDialog && isAdminSessionForSop) {
+                com.example.util.ExecutiveSummaryPresentationPdfExporter.ExecutiveSummaryPreviewDialog(
+                    officerName = officerName,
+                    officerNip = officerBadgeId,
+                    onDismiss = { showExecutiveSummaryDialog = false }
                 )
             }
 
@@ -1323,6 +1332,29 @@ fun OfficerDashboardConsoleView(
                                                         showRegionalReplicationDialog = true
                                                     },
                                                     modifier = Modifier.testTag("menu_item_export_regional_replication_pdf")
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = "5. Naskah Ringkas Presentasi (PDF Admin)",
+                                                            fontSize = 12.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color(0xFFC4B5FD)
+                                                        )
+                                                    },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            imageVector = Icons.Default.PictureAsPdf,
+                                                            contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Khusus Admin)",
+                                                            tint = Color(0xFFC4B5FD),
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showOverflowMenu = false
+                                                        showExecutiveSummaryDialog = true
+                                                    },
+                                                    modifier = Modifier.testTag("menu_item_export_executive_summary_pdf")
                                                 )
                                             }
                                             HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
@@ -2533,6 +2565,37 @@ fun OfficerDashboardConsoleView(
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFE2E8F0)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        OutlinedButton(
+                                            onClick = { showExecutiveSummaryDialog = true },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = Color(0xFF1A1432),
+                                                contentColor = Color(0xFFDDD6FE)
+                                            ),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6)),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 40.dp)
+                                                .testTag("btn_open_executive_summary_pdf_dialog")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Khusus Admin)",
+                                                tint = Color(0xFFC4B5FD),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "5. Naskah Ringkas Presentasi Pimpinan (PDF)",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFE2E8F0),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }

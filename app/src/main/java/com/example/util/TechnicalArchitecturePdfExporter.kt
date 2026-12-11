@@ -84,9 +84,15 @@ object TechnicalArchitecturePdfExporter {
 
     val pipelineItems: List<DocSectionItem> = listOf(
         DocSectionItem(
+            badgeCode = "KONTEKS",
+            title = "Rasional Strategis KRB 2026–2030, Keterbatasan Sarpras & Solusi Mobile Command Center (Zero APBD)",
+            body = "Bentang Wilayah Luas dengan Risiko Multibahaya Tinggi: Berdasarkan Dokumen KRB Kabupaten Mukomuko 2026–2030, Kabupaten Mukomuko memiliki skor Indeks Risiko Bencana Indonesia (IRBI) 164,32 (Kelas Risiko TINGGI) dengan 205.602 jiwa penduduk terpapar di 15 kecamatan (151 desa/kelurahan) dan potensi kerugian multibahaya mencapai Rp 6,74 Triliun. Realitas Keterbatasan Sarana & Prasarana (Sarpras) BPBD Mukomuko: Di tengah ancaman tersebut, Indeks Kapasitas Daerah (IKD) Kabupaten Mukomuko masih berada di angka 0,29 (Kategori RENDAH), disertai keterbatasan nyata Sarpras fisik—mulai dari terbatasnya jumlah sensor peringatan dini (Early Warning System / EWS) di lapangan, armada dan alat komunikasi jarak jauh, hingga jangkauan pantau simultan dari pesisir Samudra Hindia sampai perbukitan TNKS. Solusi Inovatif Tanpa Beban Pengadaan Alat Mahal: SIPAGAR KITA menjawab keterbatasan sarpras tersebut dengan mengubah ponsel Android yang sudah ada di genggaman setiap petugas dan warga menjadi jaringan sensor pelaporan bergeotag GPS, penerima alarm peringatan dini 24 jam, dan pusat komando bergerak (mobile command center).",
+            accentRgb = Color.rgb(30, 64, 175)
+        ),
+        DocSectionItem(
             badgeCode = "TAHAP 1",
             title = "Input Laporan Warga, Akuisisi GPS Presisi & Geofence Anti-Spam Kab. Mukomuko",
-            body = "Warga mengisi Formulir Laporan Bencana (jenis bencana, kecamatan, desa/kelurahan, patokan lokasi, jumlah korban meninggal/luka/hilang, serta foto bukti kamera/galeri). Sistem mengakuisisi titik koordinat GPS (Latitude, Longitude, dan akurasi meter) lalu menjalankan Geofence Anti-Spam untuk memverifikasi bahwa posisi perangkat maupun lokasi kejadian berada di dalam cakupan 15 Kecamatan administratif Kabupaten Mukomuko. Laporan dari luar wilayah otomatis ditolak dengan notifikasi Toast untuk menjaga kemurnian data Pusdalops.",
+            body = "Warga mengisi Formulir Laporan Bencana (jenis bencana, kecamatan, desa/kelurahan, patokan lokasi, jumlah korban meninggal/luka/hilang, serta foto bukti kamera/galeri). Sistem mengakuisisi titik koordinat GPS (Latitude, Longitude, dan akurasi meter) lalu menjalankan Geofence Anti-Spam untuk memverifikasi bahwa posisi perangkat maupun lokasi kejadian berada di dalam cakupan 15 Kecamatan administratif Kabupaten Mukomuko. Laporan dari luar wilayah otomatis ditolak pada Mode Publik/Warga guna menjaga kemurnian data Pusdalops (khusus Akun Demo Bersama BPBD Sandbox, Geofence diberi izin uji lokal agar BPBD/pegiat luar daerah dapat menguji alur Lapor–Tanggap secara terisolasi tanpa menyentuh server produksi).",
             accentRgb = Color.rgb(22, 163, 74)
         ),
         DocSectionItem(
@@ -103,8 +109,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "TAHAP 4",
-            title = "Triase, Auto-Pin Mini-Map, Cross-Check Lapangan & Validasi Berjenjang (RBAC)",
-            body = "Laporan baru otomatis menambah angka pada kotak Metrik Triage 'Diproses' (Neon Red). Petugas Piket menekan 'Tinjau Peta' untuk memfokuskan titik GPS pada Auto-Pin Mini-Map ber-radar atau membuka rute Google Maps. Sesuai SOP Pembuktian Terbalik (Cross-Check), petugas mengonfirmasi kebenaran laporan kepada Kades, Lurah, atau Camat setempat. Setelah terkonfirmasi sah, pejabat berwenang (Tier 1 Manajer / Tier 2 Pengawas & Supervisor) menekan tombol 'Validasi Laporan' sehingga status berubah menjadi 'Divalidasi' (Neon Amber — TRC Meluncur).",
+            title = "Triase, Auto-Pin Mini-Map, Cross-Check Anti-HOAX (Pembuktian Terbalik) & Validasi RBAC",
+            body = "Laporan baru otomatis menambah angka pada kotak Metrik Triage 'Diproses' (Neon Red). Petugas Piket menekan 'Tinjau Peta' untuk memfokuskan titik GPS pada Auto-Pin Mini-Map ber-radar atau membuka rute Google Maps. Sesuai SOP Metode Pembuktian Terbalik (Cross-Check), petugas mengonfirmasi kebenaran laporan kepada Kades, Lurah, atau Camat setempat tanpa membuka identitas pelapor. Jika terbukti palsu, petugas menandai 'HOAX' disertai unsur/saluran konfirmasi, alasan wajib, jejak audit NIP, serta opsi pemblokiran hash SHA-256 perangkat/nomor pelapor (status HOAX/Ditolak beserta dasar pembuktiannya tampil transparan di riwayat warga). Jika sah, pejabat berwenang (Tier 1/Tier 2) menekan 'Validasi Laporan' sehingga status berubah menjadi 'Divalidasi' (Neon Amber — TRC Meluncur).",
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
@@ -154,8 +160,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 7",
-            title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & 3 Dokumen PDF Komando di Menu Titik Tiga",
-            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh tombol dokumentasi dan sesi ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', 'Ekspor PDF', 'Ekspor CSV', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
+            title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & 5 Dokumen PDF Komando di Sesi Administrator",
+            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh 5 dokumen komando & manajemen sistem ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching & Keunggulan (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', '4. Catatan Replikasi Kab/Kota Lain (PDF)', dan '5. Naskah Ringkas Presentasi Pimpinan (PDF)', serta 'Ekspor PDF', 'Ekspor CSV', 'Bagikan WA (JPG)', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
             accentRgb = Color.rgb(185, 28, 28)
         ),
         DocSectionItem(
@@ -172,9 +178,27 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 10",
-            title = "Penerapan TTE Internal BPBD Berjenjang pada Semua Dokumen Pengesahan, Landing Page 3-Zona & Google Sign-In",
-            body = "Seluruh dokumen pengesahan BPBD (Surat Keluar, SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Logistik, Laporan Harian Pusdalops 4 penandatangan, Rekap Bencana, Laporan DaLA, hingga Berita Acara Stock Opname) menerapkan TTE Internal BPBD QR Code secara berjenjang. Dokumen dengan 2, 3, 4 atau lebih penandatangan otomatis mengirim permohonan TTE sekaligus ke masing-masing akun ASN terkait sesuai NIP (Operator Pusdalops, Koord. Administrasi, Manajer Pusdalops-PB, hingga Pengawas/Kalaksa) dengan notifikasi dinamis khusus ASN tertuju, ukuran kolom tanda tangan seragam standar SPT, serta halaman verifikasi QR Code terbuka untuk publik tanpa login. Didukung pembaruan Landing Page 3-Zona ramah pengguna dan Google Sign-In Petugas.",
+            title = "TTE Internal BPBD Berjenjang + Slide Kolom TTE Kiri, Bagikan WA (JPG) & Rollover Arsip Bulanan",
+            body = "Seluruh 14 kategori dokumen pengesahan BPBD menerapkan TTE Internal BPBD QR Code berjenjang dengan opsi Slide ON/OFF Kolom TTE Sebelah Kiri pada Rilis & Laporan Berjenjang (sinkron di form, pratinjau, cetak PDF, dan E-Office), serta verifikasi QR terbuka untuk publik. Dilengkapi pembaruan Landing Page 3-Zona ramah pengguna, Google Sign-In Petugas, fitur Bagikan Laporan Cepat format gambar JPG resolusi tinggi ke WhatsApp, serta Rollover Arsip Bulanan Otomatis lengkap dengan Halaman Sampul (Cover) Rekapitulasi Bulanan siap audit.",
             accentRgb = Color.rgb(30, 64, 175)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 11",
+            title = "In-App SOP Kontekstual, Validasi Anti-HOAX (Pembuktian Terbalik) & Simulasi Kuis Offline 15 Kecamatan",
+            body = "Menghadirkan tombol In-App SOP & Panduan Kontekstual di setiap layar utama, mekanisme penandaan laporan HOAX berbasis Metode Pembuktian Terbalik (Cross-Check ke Kades/Lurah/Camat tanpa membuka identitas pelapor, alasan wajib, audit NIP, dan sakelar pemblokiran hash SHA-256), serta Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline) mencakup skenario darurat lokal (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Peringatan Tertulis & Posko Destana, Karhutla Lahan Gambut) untuk 3 jalur peran: Masyarakat Umum, Pelajar/SPAB, dan Perangkat Desa/Destana.",
+            accentRgb = Color.rgb(15, 118, 110)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 12",
+            title = "Akun Demo Bersama BPBD (Sandbox Terisolasi), Kesiapan AI GEOMIMO BRIN & Relawan Device Binding",
+            body = "Menyediakan Akun Demo Bersama BPBD (NIP: DEMO-BPBD-2026) ber-mode Sandbox Terisolasi 100% agar BPBD & pegiat kebencanaan se-Indonesia dapat menjajal Ruang Kerja Komando, simulasi Lapor–Tanggap (dengan bypass Geofence lokal khusus sesi Demo), serta data contoh E-Office/TTE tanpa menyentuh database maupun dokumen produksi BPBD Kab. Mukomuko. Di sisi teknis lanjutan, arsitektur Repository/ViewModel telah siap-API untuk integrasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla (toggle nonaktif bawaan) serta SPT pribadi relawan berbasis Device Binding.",
+            accentRgb = Color.rgb(109, 40, 217)
+        ),
+        DocSectionItem(
+            badgeCode = "MANDAT",
+            title = "Filosofi Kemandirian (Zero APBD) & Komitmen Penguatan Pengabdian ASN Pusdalops-PB",
+            body = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
+            accentRgb = Color.rgb(15, 118, 110)
         )
     )
 
@@ -1549,15 +1573,21 @@ object TechnicalArchitecturePdfExporter {
             accentRgb = Color.rgb(30, 64, 175)
         ),
         DocSectionItem(
+            badgeCode = "URGENSI & REALITAS",
+            title = "Risiko Multibahaya Tinggi (IRBI 164,32), Keterbatasan Sarpras (IKD 0,29) & Solusi Tanpa Beban Alat Mahal",
+            body = "Bentang Wilayah Luas dengan Risiko Multibahaya Tinggi: Berdasarkan Dokumen KRB Kabupaten Mukomuko 2026–2030, Kabupaten Mukomuko memiliki skor Indeks Risiko Bencana Indonesia (IRBI) 164,32 (Kelas Risiko TINGGI) dengan 205.602 jiwa penduduk terpapar di 15 kecamatan (151 desa/kelurahan) dan potensi kerugian multibahaya mencapai Rp 6,74 Triliun.\nRealitas Keterbatasan Sarana & Prasarana (Sarpras) BPBD Mukomuko: Di tengah ancaman tersebut, Indeks Kapasitas Daerah (IKD) Kabupaten Mukomuko masih berada di angka 0,29 (Kategori RENDAH). BPBD Mukomuko menghadapi keterbatasan nyata dari sisi Sarpras fisik—mulai dari terbatasnya jumlah sensor peringatan dini (Early Warning System / EWS) di lapangan, keterbatasan armada dan alat komunikasi jarak jauh, hingga keterbatasan jangkauan pantau simultan dari pesisir Samudra Hindia sampai perbukitan TNKS.\nSolusi Inovatif Tanpa Beban Pengadaan Alat Mahal: SIPAGAR KITA menjawab keterbatasan sarpras tersebut dengan mengubah ponsel Android yang sudah ada di genggaman setiap petugas dan warga menjadi jaringan sensor pelaporan bergeotag GPS, penerima alarm peringatan dini 24 jam, dan pusat komando bergerak (mobile command center).",
+            accentRgb = Color.rgb(185, 28, 28)
+        ),
+        DocSectionItem(
             badgeCode = "KEUNGGULAN 1",
-            title = "Perlindungan Dini di Ujung Jari Warga: CAP XML BMKG, Anomali Hidrometeorologi, TMA Sungai Nyata & Evakuasi",
-            body = "Selama ini masyarakat sering bertanya: ke mana harus mencari informasi resmi saat cuaca ekstrem atau gelombang pasang mengancam? Melalui SIPAGAR KITA, warga dan petugas dapat memantau cuaca lokal 15 kecamatan, umpan peringatan dini resmi Common Alerting Protocol (CAP XML) BMKG Provinsi Bengkulu, indeks kejenuhan tanah (API) & akumulasi hujan multi-hari, hingga Tinggi Muka Air (TMA / Peilschaal) nyata pada Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal secara 100% faktual (Zero Dummy), lengkap dengan Panduan Evakuasi Mandiri dan navigasi rute aman ke shelter terdekat.",
+            title = "Perlindungan Dini, Edukasi Kesiapsiagaan Offline & Telemetri Nyata (CAP XML BMKG, TMA Sungai & Evakuasi)",
+            body = "Selama ini masyarakat sering bertanya: ke mana harus mencari informasi resmi saat cuaca ekstrem atau gelombang pasang mengancam? Melalui SIPAGAR KITA, warga dan petugas dapat memantau cuaca lokal 15 kecamatan, umpan peringatan dini resmi Common Alerting Protocol (CAP XML) BMKG Provinsi Bengkulu, indeks kejenuhan tanah (API), hingga Tinggi Muka Air (TMA / Peilschaal) nyata pada Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal secara 100% faktual (Zero Dummy), lengkap dengan In-App SOP Kontekstual, Panduan Evakuasi Mandiri 20-20-20, navigasi shelter, serta Modul Simulasi & Kuis Kesiapsiagaan Interaktif (100% Offline) untuk Masyarakat Umum, Pelajar/SPAB, dan Perangkat Desa/Destana.",
             accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 2",
-            title = "Suara Warga 24 Jam (Tangguh Sinyal Lemah) hingga Bukti Penanganan Lapangan TRC (Proof of Work)",
-            body = "Ketika banjir, tanah longsor, atau pohon tumbang terjadi di desa, warga cukup membuka SIPAGAR KITA, memotret kejadian, dan mengirim laporan. Meskipun sinyal seluler di lokasi bencana sedang terputus, laporan tetap tersimpan aman (Offline-First) dan otomatis terkirim begitu koneksi pulih, lalu seketika membunyikan alarm siaga di ruang piket Pusdalops-PB 24 jam. Lebih dari itu, sistem menerapkan Validasi Keras: laporan warga tidak dapat dinyatakan 'Selesai' sebelum Petugas TRC di lapangan memotret dan mengunggah Foto Bukti Penanganan (Proof of Work) yang otomatis ber-watermark koordinat GPS, waktu nyata, serta identitas petugas.",
+            title = "Suara Warga 24 Jam, Validasi Anti-HOAX (Pembuktian Terbalik) hingga Bukti Penanganan TRC (Proof of Work)",
+            body = "Ketika banjir, tanah longsor, atau pohon tumbang terjadi di desa, warga cukup memotret dan mengirim laporan; meski sinyal lemah, laporan tersimpan aman (Offline-First) dan otomatis terkirim begitu koneksi pulih untuk membunyikan alarm di Pusdalops-PB. Sistem dilengkapi Validasi Anti-HOAX terintegrasi Metode Pembuktian Terbalik (Cross-Check ke Kades, Lurah, atau Camat tanpa membuka identitas pelapor, alasan wajib, audit NIP, dan blokir hash SHA-256) serta Validasi Keras Proof of Work: laporan tidak dapat ditutup 'Selesai' sebelum Petugas TRC mengunggah Foto Bukti Penanganan ber-watermark GPS permanen, lengkap dengan fitur Bagikan Laporan ke WhatsApp dalam format JPG resolusi tinggi.",
             accentRgb = Color.rgb(22, 163, 74)
         ),
         DocSectionItem(
@@ -1586,14 +1616,14 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 7",
-            title = "Standar 1-Klik Arsip/Cetak + Auto-Request TTE Berjenjang Presisi (J1–J4) & Verifikasi Publik",
-            body = "Seluruh 14 kategori dokumen pengesahan BPBD Kabupaten Mukomuko menerapkan TTE Internal BPBD QR Code berjenjang dengan standar penempatan koordinat presisi (`TteSignaturePlacementStandard`): pada laporan berjenjang J1–J4, Pejabat/Petugas Pelapor (Operator/Manajer) selalu menempati Kolom Kiri dan Pejabat Mengetahui/Atasan (Manajer/Kepala Pelaksana BPBD) selalu menempati Kolom Kanan. Cukup dengan 1 klik pada tombol Arsipkan/Unduh/Cetak, draf dokumen langsung tersimpan di E-Office sekaligus mengirim permohonan TTE ke Kotak Masuk Pejabat terkait, dengan verifikasi QR Code langsung ke server Cloud Firestore yang terbuka bagi publik.",
+            title = "Standar 1-Klik Arsip/Cetak + TTE Berjenjang (Slide Kolom Kiri) & Akun Demo Bersama BPBD se-Indonesia",
+            body = "Seluruh 14 kategori dokumen pengesahan BPBD Kabupaten Mukomuko menerapkan TTE Internal BPBD QR Code berjenjang dengan standar penempatan koordinat presisi (`TteSignaturePlacementStandard`) serta opsi Slide ON/OFF Kolom TTE Kiri pada Rilis & Laporan Berjenjang J1–J4, dengan verifikasi QR Code terbuka bagi publik. Selain itu, SIPAGAR KITA menyediakan Akun Demo Bersama BPBD ber-mode Sandbox Terisolasi penuh sehingga BPBD dan pegiat kebencanaan se-Indonesia dapat melakukan studi tiru dan menguji seluruh alur Lapor–Tanggap secara aman tanpa menyentuh server operasional Mukomuko.",
             accentRgb = Color.rgb(30, 64, 175)
         ),
         DocSectionItem(
             badgeCode = "PENUTUP & RILIS",
-            title = "Pernyataan Rilis Perdana: Satu Komitmen agar Tak Ada Warga yang Sendirian",
-            body = "Hadirin yang kami muliakan, kehebatan terbesar SIPAGAR KITA bukanlah pada barisan teknologinya, melainkan pada satu janji kemanusiaan: memastikan tidak ada satu pun warga Kabupaten Mukomuko yang merasa sendirian saat bencana melanda. Dari desa terjauh hingga meja komando pimpinan daerah, hari ini kita berdiri dalam satu barisan yang sama — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama. Dengan penuh rasa syukur, aplikasi SIPAGAR KITA resmi kami nyatakan RILIS untuk seluruh masyarakat Kabupaten Mukomuko!",
+            title = "Filosofi Pengabdian (Zero APBD) & Pernyataan Rilis: Perisai yang Memperkuat ASN dan Melindungi Warga",
+            body = "Hadirin yang kami muliakan, SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko. Dari desa terjauh hingga meja komando pimpinan daerah, kita berdiri dalam satu barisan — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama!",
             accentRgb = Color.rgb(15, 118, 110)
         )
     )
@@ -1793,13 +1823,13 @@ object TechnicalArchitecturePdfExporter {
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Nomor : $officialKeynoteNo • Kabupaten Mukomuko • $launchDate",
+                text = "Nomor : $officialKeynoteNo • SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • Kab. Mukomuko • $launchDate",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = roleMetaPaint,
-                initialFontSize = 8.2f,
-                minFontSize = 6.2f
+                initialFontSize = 8.0f,
+                minFontSize = 5.8f
             )
             y += 12f
 

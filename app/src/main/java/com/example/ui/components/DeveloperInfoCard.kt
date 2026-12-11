@@ -102,6 +102,7 @@ fun DeveloperInfoCard(
     var showKeynoteDocDialog by remember { mutableStateOf(false) }
     var showSopOperasionalDialog by remember { mutableStateOf(false) }
     var showRegionalReplicationDialog by remember { mutableStateOf(false) }
+    var showExecutiveSummaryDialog by remember { mutableStateOf(false) }
 
     if (showTechnicalDocDialog && isAdminActive) {
         val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
@@ -133,6 +134,15 @@ fun DeveloperInfoCard(
             officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
             officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
             onDismiss = { showRegionalReplicationDialog = false }
+        )
+    }
+
+    if (showExecutiveSummaryDialog && isAdminActive) {
+        val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
+        com.example.util.ExecutiveSummaryPresentationPdfExporter.ExecutiveSummaryPreviewDialog(
+            officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+            officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+            onDismiss = { showExecutiveSummaryDialog = false }
         )
     }
 
@@ -942,6 +952,131 @@ fun DeveloperInfoCard(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Naskah Ringkas Presentasi Pimpinan (v1.4.6) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
+                Surface(
+                    color = if (isDark) Color(0xFF1A1432) else Color(0xFFF5F3FF),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.2.dp,
+                        if (isDark) Color(0xFF8B5CF6) else Color(0xFF7C3AED)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .testTag("developer_admin_executive_summary_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PictureAsPdf,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Naskah Ringkas Presentasi Pimpinan (Khusus Admin)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) Color(0xFFDDD6FE) else Color(0xFF4C1D95)
+                                )
+                                Text(
+                                    text = "SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • Ringkasan Eksekutif Siap Cetak",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Naskah presentasi eksekutif ringkas untuk paparan kepada Pimpinan Daerah & Kepala Pelaksana BPBD: mencakup seluruh fitur hingga v${com.example.BuildConfig.VERSION_NAME} (UI/UX 3-Zona, Simulasi Kuis Offline, Anti-HOAX Pembuktian Terbalik, TTE QR Berjenjang, Telemetri Real-Time & Akun Demo BPBD).",
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showExecutiveSummaryDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF6D28D9)
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("btn_admin_preview_executive_summary")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "Baca Naskah Ringkas Presentasi PDF",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "5. Baca Naskah Ringkas",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val auth = com.example.data.local.OfficerAuthManager(context)
+                                    com.example.util.ExecutiveSummaryPresentationPdfExporter.exportExecutiveSummaryToPdf(
+                                        context = context,
+                                        officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
+                                        officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+                                        preferDirectView = true
+                                    )
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("btn_admin_direct_download_executive_summary")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Unduh Langsung PDF Naskah Ringkas",
+                                    tint = if (isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Unduh PDF Ringkas",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFFEDE9FE) else Color(0xFF4C1D95),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

@@ -1017,6 +1017,7 @@ fun CitizenReportScreen(
                     var showAppBarKeynoteDocDialog by remember { mutableStateOf(false) }
                     var showAppBarSopDocDialog by remember { mutableStateOf(false) }
                     var showAppBarRegionalNoteDialog by remember { mutableStateOf(false) }
+                    var showAppBarExecutiveSummaryDialog by remember { mutableStateOf(false) }
                     var showAppBarShareJpgDialog by remember { mutableStateOf(false) }
                     val isSandboxActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
                     val canExportFromAppBar = isSandboxActive || com.example.security.UserRole.canExportReports(officerRole)
@@ -1051,6 +1052,14 @@ fun CitizenReportScreen(
                             officerName = officerName.ifBlank { authManager.getDisplayName() },
                             officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
                             onDismiss = { showAppBarRegionalNoteDialog = false }
+                        )
+                    }
+
+                    if (showAppBarExecutiveSummaryDialog && isAdminSessionForSop) {
+                        com.example.util.ExecutiveSummaryPresentationPdfExporter.ExecutiveSummaryPreviewDialog(
+                            officerName = officerName.ifBlank { authManager.getDisplayName() },
+                            officerNip = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
+                            onDismiss = { showAppBarExecutiveSummaryDialog = false }
                         )
                     }
 
@@ -1169,6 +1178,28 @@ fun CitizenReportScreen(
                                         onClick = {
                                             showAppBarOverflow = false
                                             showAppBarRegionalNoteDialog = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "5. Naskah Ringkas Presentasi (PDF Admin)",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFC4B5FD)
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Khusus Admin)",
+                                                tint = Color(0xFFC4B5FD),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            showAppBarOverflow = false
+                                            showAppBarExecutiveSummaryDialog = true
                                         }
                                     )
                                 }

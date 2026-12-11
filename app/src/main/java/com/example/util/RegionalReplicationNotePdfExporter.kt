@@ -134,6 +134,16 @@ object RegionalReplicationNotePdfExporter {
                         "1. Apabila hanya Nama Aplikasi dan Semboyan yang diubah tanpa mengganti lapisan data di belakangnya, sistem akan menampilkan prakiraan cuaca kecamatan Mukomuko, jarak gempa terhadap Kota Mukomuko, titik shelter Mukomuko, hingga Perda RTRW Mukomuko di daerah pemesan.",
                         "2. Oleh karena itu, prinsip adopsi yang benar dan profesional adalah: REPLIKASI KERANGKA SISTEMNYA, namun MANDIRIKAN DATA WILAYAH, DASAR HUKUM DAERAH, DAN INFRASTRUKTUR CLOUD-NYA."
                     )
+                ),
+                NoteSubSection(
+                    code = "1.3",
+                    title = "Latar Empiris Inovasi Mukomuko: Risiko Tinggi (IRBI 164,32), Keterbatasan Sarpras & Solusi Mobile",
+                    summary = "Relevansi tinggi bagi banyak BPBD Kabupaten/Kota se-Indonesia yang menghadapi tantangan geografis serta keterbatasan sarpras fisik yang serupa:",
+                    points = listOf(
+                        "• Bentang Wilayah Luas dengan Risiko Multibahaya Tinggi: Berdasarkan Dokumen KRB Kabupaten Mukomuko 2026–2030, Kabupaten Mukomuko memiliki skor IRBI 164,32 (Kelas Risiko TINGGI) dengan 205.602 jiwa penduduk terpapar di 15 kecamatan (151 desa/kelurahan) dan potensi kerugian multibahaya mencapai Rp 6,74 Triliun.",
+                        "• Realitas Keterbatasan Sarana & Prasarana (Sarpras) BPBD Mukomuko: Di tengah ancaman tersebut, Indeks Kapasitas Daerah (IKD) masih berada di angka 0,29 (Kategori RENDAH)—mulai dari terbatasnya sensor peringatan dini (EWS) di lapangan, keterbatasan armada dan alat komunikasi jarak jauh, hingga keterbatasan jangkauan pantau simultan dari pesisir Samudra Hindia sampai perbukitan TNKS.",
+                        "• Solusi Inovatif Tanpa Beban Pengadaan Alat Mahal: SIPAGAR KITA menjawab keterbatasan sarpras tersebut dengan mengubah ponsel Android yang sudah ada di genggaman setiap petugas dan warga menjadi jaringan sensor pelaporan bergeotag GPS, penerima alarm peringatan dini 24 jam, dan pusat komando bergerak (mobile command center)."
+                    )
                 )
             )
         ),
@@ -152,10 +162,11 @@ object RegionalReplicationNotePdfExporter {
                     title = "Komponen Universal (Langsung Pakai Tanpa Ubah Alur)",
                     summary = "Sekitar 80–85% logika aplikasi bersifat generik dan berlaku di seluruh Indonesia:",
                     points = listOf(
-                        "• Antarmuka Two-Tier (Ruang Publik tanpa login vs Ruang Kerja Petugas berbasis 8 Role RBAC).",
-                        "• Mesin pelaporan warga offline-first (Room SQLite + antrean sinkronisasi otomatis + kamera watermark GPS) dan tombol SOS tahan 3 detik.",
-                        "• Manajemen Posko pengungsi (anti-duplikasi NIK 16 digit), gudang logistik FEFO (alarm kedaluwarsa & stok kritis), serta modul DaLA/JITUPASNA.",
-                        "• Sistem Sirene Peringatan Dini Four-Eyes Principle, E-Office tata naskah dinas, alur persetujuan TTE Internal QR + verifikasi publik dengan masking 8 digit akhir NIP ASN.",
+                        "• Antarmuka Two-Tier (Ruang Publik 3-Zona tanpa login vs Ruang Kerja Petugas berbasis 8 Role RBAC & Google Sign-In) lengkap dengan In-App SOP Kontekstual di setiap layar.",
+                        "• Mesin pelaporan warga offline-first (Room SQLite + antrean sinkronisasi otomatis + kamera watermark GPS), tombol SOS tahan 3 detik, Validasi Anti-HOAX Metode Pembuktian Terbalik (Cross-Check Kades/Lurah/Camat + blokir hash SHA-256), serta Validasi Keras Proof of Work TRC.",
+                        "• Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline) untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, Perangkat Desa/Destana).",
+                        "• Manajemen Posko pengungsi (anti-duplikasi NIK 16 digit), gudang logistik FEFO (alarm kedaluwarsa & stok kritis), modul DaLA/JITUPASNA, Relawan Device Binding, serta arsitektur siap-API prediksi AI GEOMIMO BRIN untuk Karhutla.",
+                        "• Sistem Sirene Peringatan Dini Four-Eyes Principle, E-Office tata naskah dinas, alur persetujuan TTE Internal QR (dengan opsi Slide ON/OFF Kolom TTE Kiri & verifikasi publik bermasking NIP), Bagikan Laporan WA (JPG Resolusi Tinggi), Rollover Arsip Bulanan Otomatis + Cover Audit, serta Akun Demo Bersama BPBD (Mode Sandbox Terisolasi) untuk studi tiru antar-daerah.",
                         "• Literasi regulasi nasional (UU 24/2007, UU 43/2009 Kearsipan, UU ITE & PP 71/2019, Perpres 95/2018 SPBE, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7/2020)."
                     )
                 ),
@@ -254,7 +265,7 @@ object RegionalReplicationNotePdfExporter {
                         "Tahap 2 — Pengumpulan Paket Data Daerah: Pengisian lembar isian data oleh BPBD pemesan (daftar kecamatan + kode BMKG, shelter, KRB/RPB/RTRW, logo, daftar ASN awal, nomor darurat).",
                         "Tahap 3 — Refaktorisasi White-Label: Pemisahan variabel Mukomuko ke modul konfigurasi pusat sehingga profil Mukomuko dan profil Daerah B memakai mesin aplikasi yang identik.",
                         "Tahap 4 — Provisioning Cloud Mandiri: Penyiapan project Firebase terpisah, Firestore Security Rules, OAuth Client ID (SHA-1 keystore baru), dan bucket penyimpanan.",
-                        "Tahap 5 — Uji Coba Lapangan (UAT): Pengujian end-to-end oleh admin dan TRC BPBD pemesan memakai mode latihan Sandbox dan Test Users sebelum digunakan pada kejadian nyata.",
+                        "Tahap 5 — Uji Coba Lapangan (UAT): Pengujian awal & studi tiru langsung dapat menggunakan Akun Demo Bersama BPBD (Mode Sandbox Terisolasi + bypass Geofence lokal untuk uji Lapor–Tanggap), dilanjutkan UAT end-to-end pada cloud mandiri BPBD pemesan memakai Mode Latihan Sandbox sebelum operasional nyata.",
                         "Tahap 6 — Serah Terima & Pelatihan Admin: Penyerahan dokumen SOP operasional, panduan backup database, dan pelatihan admin Pusdalops daerah tujuan."
                     )
                 )
@@ -272,11 +283,12 @@ object RegionalReplicationNotePdfExporter {
             sections = listOf(
                 NoteSubSection(
                     code = "6.1",
-                    title = "Posisi Strategis sebagai Role Model Inovasi Daerah",
-                    summary = "Replikasi sistem ke luar daerah bukan sekadar proyek teknis, melainkan pengakuan atas kematangan konsep yang dibangun di Kabupaten Mukomuko:",
+                    title = "Posisi Strategis sebagai Role Model Inovasi Daerah & Filosofi Zero APBD",
+                    summary = "Replikasi sistem ke luar daerah bukan sekadar proyek teknis, melainkan pengakuan atas kematangan konsep dan ketulusan inovasi yang lahir di Kabupaten Mukomuko:",
                     points = listOf(
                         "1. Kekuatan terbesar SIPAGAR KITA adalah kesatuan arsitektur hulu-ke-hilir yang patuh terhadap regulasi penanggulangan bencana, kearsipan digital, dan SPBE.",
-                        "2. Menjaga Mukomuko tetap sebagai versi acuan utama (reference implementation) akan memudahkan perawatan jangka panjang, sekaligus membuka peluang replikasi resmi ke BPBD lain tingkat Provinsi maupun Nasional."
+                        "2. Menjaga Mukomuko tetap sebagai versi acuan utama (reference implementation) akan memudahkan perawatan jangka panjang, sekaligus membuka peluang replikasi resmi ke BPBD lain tingkat Provinsi maupun Nasional.",
+                        "3. Prinsip Etis Pengabdian (Zero APBD): SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko."
                     )
                 )
             )
