@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
@@ -82,6 +83,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Storage
@@ -1721,10 +1723,16 @@ fun OfficerDashboardConsoleView(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    val canToggleIcsBannerStatus = remember(officerRole) {
+                                        com.example.security.UserRole.canEditIncidentCommanderAndSk(officerRole)
+                                    }
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
                                         color = Color(0xFF1E1E1E),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, bannerBorderColor.copy(alpha = 0.6f)),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            if (canToggleIcsBannerStatus) bannerBorderColor.copy(alpha = 0.6f) else Color(0xFF475569)
+                                        ),
                                         modifier = Modifier
                                             .clickable {
                                                 val nextStatus = if (isKondusif) {
@@ -1732,7 +1740,7 @@ fun OfficerDashboardConsoleView(
                                                 } else {
                                                     com.example.data.repository.IncidentCommandRecord.STATUS_KONDUSIF
                                                 }
-                                                icsRepo.updateIncidentHeaderAndStatus(
+                                                val statusRes = icsRepo.updateIncidentHeaderAndStatus(
                                                     incidentName = commandRecord.incidentName,
                                                     location = commandRecord.location,
                                                     status = nextStatus,
@@ -1740,14 +1748,31 @@ fun OfficerDashboardConsoleView(
                                                     officerNip = officerBadgeId,
                                                     officerRole = officerRole
                                                 )
+                                                statusRes.onSuccess { updated ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Status Komando SKPDB diperbarui ke ${updated.status}.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }.onFailure { err ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        err.message ?: "Perubahan status ditolak oleh Aturan Mutlak SKPDB.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
                                             }
                                             .testTag("btn_toggle_ics_banner_status")
                                     ) {
                                         Text(
-                                            text = if (isKondusif) "Ubah ke Darurat ⇄" else "Ubah ke Kondusif ⇄",
+                                            text = when {
+                                                !canToggleIcsBannerStatus -> "🔒 Status SKPDB"
+                                                isKondusif -> "Ubah ke Darurat ⇄"
+                                                else -> "Ubah ke Kondusif ⇄"
+                                            },
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFE2E8F0),
+                                            color = if (canToggleIcsBannerStatus) Color(0xFFE2E8F0) else Color(0xFF94A3B8),
                                             maxLines = 1,
                                             softWrap = false,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -4121,6 +4146,8 @@ fun OfficerDashboardConsoleView(
             val matchesRole = when (selectedRoleTab) {
                 "Semua" -> true
                 "Pengawas" -> off.role.contains("Pengawas", ignoreCase = true)
+                OfficerRoles.IC -> OfficerRoles.isIcRole(off.role)
+                OfficerRoles.SKPDB -> OfficerRoles.isSkpdbRole(off.role)
                 "Sekretaris" -> off.role.contains("Sekretaris", ignoreCase = true)
                 "Kabid KL" -> off.role.contains("Kabid KL", ignoreCase = true)
                 "Kabid RR" -> off.role.contains("Kabid RR", ignoreCase = true)
@@ -4385,6 +4412,8 @@ fun OfficerDashboardConsoleView(
                                 val roleTabs = listOf(
                                     "Semua" to "Semua (${rosterList.size})",
                                     "Pengawas" to "Pengawas (${rosterList.count { it.role.contains("Pengawas", ignoreCase = true) }})",
+                                    OfficerRoles.IC to "IC (${rosterList.count { OfficerRoles.isIcRole(it.role) }})",
+                                    OfficerRoles.SKPDB to "SKPDB (${rosterList.count { OfficerRoles.isSkpdbRole(it.role) }})",
                                     "Sekretaris" to "Sekretaris (${rosterList.count { it.role.contains("Sekretaris", ignoreCase = true) }})",
                                     "Kabid KL" to "Kabid KL (${rosterList.count { it.role.contains("Kabid KL", ignoreCase = true) }})",
                                     "Kabid RR" to "Kabid RR (${rosterList.count { it.role.contains("Kabid RR", ignoreCase = true) }})",
@@ -4737,6 +4766,8 @@ fun OfficerDashboardConsoleView(
                                         val (roleBg, roleColor) = com.example.data.local.OfficialAsnBpbdPersonnel.getRoleBadgeColor(off.role)
                                         val roleBorder = roleColor.copy(alpha = 0.35f)
                                         val roleIcon = when {
+                                            OfficerRoles.isIcRole(off.role) -> Icons.Default.MilitaryTech
+                                            OfficerRoles.isSkpdbRole(off.role) -> Icons.Default.Security
                                             off.role.contains("Pengawas", ignoreCase = true) || off.role.contains("Kalaksa", ignoreCase = true) -> Icons.Default.AdminPanelSettings
                                             off.role.contains("Sekretaris", ignoreCase = true) -> Icons.Default.AdminPanelSettings
                                             off.role.contains("Supervisor", ignoreCase = true) || off.role.contains("Kabid", ignoreCase = true) -> Icons.Default.Shield
@@ -5119,6 +5150,8 @@ fun OfficerDashboardConsoleView(
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val roleChoices = listOf(
                                     Triple(OfficerRoles.PENGAWAS, "🏛️ Pengawas BPBD", "Pimpinan pengawasan siaga & koordinasi komando kebijakan bencana"),
+                                    Triple(OfficerRoles.IC, "🚨 IC • Incident Commander (Tanggap Darurat)", "Penugasan komandan penanganan darurat saat status Tanggap Darurat aktif"),
+                                    Triple(OfficerRoles.SKPDB, "🛡️ SKPDB (Tanggap Darurat)", "Penugasan Tim Sistem Komando Penanganan Darurat Bencana (Operasi, Perencanaan, Logistik, Admin)"),
                                     Triple(OfficerRoles.SEKRETARIS, "📑 Sekretaris", "Koordinasi kesekretariatan, administrasi umum, & tata kelola BPBD"),
                                     Triple(OfficerRoles.KABID_KL, "🚨 Kabid KL", "Kepala Bidang Kedaruratan dan Logistik penanggulangan bencana"),
                                     Triple(OfficerRoles.KABID_RR, "🏗️ Kabid RR", "Kepala Bidang Rehabilitasi dan Rekonstruksi pasca bencana"),
@@ -5308,6 +5341,8 @@ fun OfficerDashboardConsoleView(
 
                             val editRolePresets = listOf(
                                 OfficerRoles.PENGAWAS,
+                                OfficerRoles.IC,
+                                OfficerRoles.SKPDB,
                                 OfficerRoles.SEKRETARIS,
                                 OfficerRoles.KABID_KL,
                                 OfficerRoles.KABID_RR,

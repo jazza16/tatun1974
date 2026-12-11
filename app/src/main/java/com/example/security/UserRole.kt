@@ -148,7 +148,9 @@ enum class UserRole(
                 clean.contains("Kepala Pelaksana", ignoreCase = true) ||
                 clean.contains("Sekretaris", ignoreCase = true) ||
                 clean.contains("Kabid", ignoreCase = true) ||
-                clean.contains("Supervisor", ignoreCase = true)
+                clean.contains("Supervisor", ignoreCase = true) ||
+                com.example.data.local.OfficerRoles.isIcRole(clean) ||
+                com.example.data.local.OfficerRoles.isSkpdbRole(clean)
         }
 
         /**
@@ -310,7 +312,9 @@ enum class UserRole(
             val clean = role?.trim().orEmpty()
             if (clean.isBlank()) return false
             if (isManajer(clean)) return true
-            return clean.contains("pusdalops", ignoreCase = true)
+            return clean.contains("pusdalops", ignoreCase = true) ||
+                com.example.data.local.OfficerRoles.isIcRole(clean) ||
+                com.example.data.local.OfficerRoles.isSkpdbRole(clean)
         }
 
         /**
@@ -348,7 +352,9 @@ enum class UserRole(
                 clean.contains("pengawas", ignoreCase = true) ||
                 clean.contains("supervisor", ignoreCase = true) ||
                 clean.contains("kabid", ignoreCase = true) ||
-                clean.contains("kepala pusdalops", ignoreCase = true)
+                clean.contains("kepala pusdalops", ignoreCase = true) ||
+                com.example.data.local.OfficerRoles.isIcRole(clean) ||
+                com.example.data.local.OfficerRoles.isSkpdbRole(clean)
         }
 
         /**
@@ -511,7 +517,9 @@ enum class PrdOperationalRole(
                 clean == "kepala_pusdalops" || clean.contains("manajer") || clean.contains("kepala pusdalops") -> KEPALA_PUSDALOPS
                 clean == "kalak" || clean.contains("kalaksa") || clean.contains("pengawas") ||
                     clean.contains("sekretaris") || clean.contains("kabid") || clean.contains("supervisor") ||
-                    clean.contains("koord") -> KALAK
+                    clean.contains("koord") ||
+                    com.example.data.local.OfficerRoles.isIcRole(rawRole) ||
+                    com.example.data.local.OfficerRoles.isSkpdbRole(rawRole) -> KALAK
                 clean == "petugas_posko" || clean.contains("posko") || clean.contains("logistik") -> PETUGAS_POSKO
                 clean == "petugas_dala" || clean.contains("dala") || clean.contains("kaji cepat") -> PETUGAS_DALA
                 clean == "trc" || clean.contains("reaksi cepat") -> TRC

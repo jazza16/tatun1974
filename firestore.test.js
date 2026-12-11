@@ -950,10 +950,20 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     icTitleAgency: "Bupati Mukomuko / Komandan Tanggap Darurat",
     skNumber: "188.45/312/KPTS/BPBD/2026",
     skDate: "2026-11-29",
-    sectionOperationsOfficer: "Hitatun Arazak, S.Sos (NIP. 197401282006041006)",
-    sectionPlanningOfficer: "Drs. H. Ruri Irwandi, M.T. (NIP. 196905121995031002)",
-    sectionLogisticsOfficer: "Ahmad Hidayat, S.IP (NIP. 198204152009011004)",
-    sectionAdminOfficer: "Yudha Sofrianto, S.A.P. (NIP. 199807202025061002)",
+    sectionOperationsOfficer: "HITATUN ARAZAK (Manajer Pusdalops-PB • NIP. 197401282006041006)",
+    sectionPlanningOfficer: "DESTRI GANDALIA, S.STP, M.A.P (Supervisor BPBD • NIP. 198812242010102001)",
+    sectionLogisticsOfficer: "AHMAD HIDAYAT SYAH (Staf Logistik/TRC • NIP. 197302182006041005)",
+    sectionAdminOfficer: "AAN FITRADINATA, SE (Koord. Administrasi • NIP. 197903122006041007)",
+    poskoUtamaName: "Pos Komando Utama Penanganan Darurat Bencana Kab. Mukomuko",
+    poskoUtamaLocation: "Kantor BPBD Kab. Mukomuko",
+    poskoLapanganSummary: "Pos Lapangan Kec. Kota Mukomuko & Air Dikit",
+    deputyCommander: "RURI IRWANDI, ST, MT (Pengawas BPBD • NIP. 197906072006041011)",
+    commandStaffSafety: "DESTRI GANDALIA, S.STP, M.A.P (Supervisor BPBD • NIP. 198812242010102001)",
+    commandStaffHumas: "YUDHA SOFRIANTO, S.A.P. (Operator Pusdalops • NIP. 199807202025061002)",
+    commandStaffLiaison: "AAN FITRADINATA, SE (Koord. Administrasi • NIP. 197903122006041007)",
+    skSkpdbNumber: "300.2.6/001-SKPDB/BPBD-MMK/XII/2026",
+    skpdbActivatedAt: "2026-11-29",
+    skSkpdbActiveDurationDays: 14,
     casualtiesSummary: "110 Pengungsi • 0 MD • 2 LB • 5 LR",
     volunteersSummary: "18 Relawan Aktif di 5 Posko",
     logisticsSummary: "61 Rumah Terdampak • 4 Kebutuhan Mendesak",
@@ -986,7 +996,7 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     alice.collection("incident_commands").doc("ics_active_mukomuko").set(validCommandByManajer)
   );
 
-  // Pusdalops account holder (e.g. Operator Pusdalops-PB) can update IC & Nomor SK
+  // Pusdalops / IC / SKPDB role can update IC, Nomor SK, & SK Aktivasi SKPDB
   await assertSucceeds(
     unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
       ...validCommandByManajer,
@@ -996,12 +1006,12 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
       skDate: "2026-11-30",
       updatedByName: "YUDHA SOFRIANTO, S.A.P.",
       updatedByNip: "199807202025061002",
-      updatedByRole: "Operator Pusdalops-PB",
+      updatedByRole: "SKPDB",
       updatedAt: Date.now(),
     })
   );
 
-  // Non-Manajer / Non-Pusdalops role (e.g. TRC) CANNOT modify icName, icTitleAgency, skNumber, or skDate
+  // Non-authorized role (TRC) CANNOT change IC/SK, status, or skSkpdbNumber
   await assertFails(
     unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
       ...validCommandByManajer,
@@ -1013,8 +1023,42 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
       updatedAt: Date.now(),
     })
   );
+  await assertFails(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      status: "Kondusif",
+      updatedByRole: "Tim Reaksi Cepat (TRC)",
+      updatedAt: Date.now(),
+    })
+  );
+  await assertFails(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      skSkpdbNumber: "300.2.6/PALSU/2026",
+      updatedByRole: "Tim Reaksi Cepat (TRC)",
+      updatedAt: Date.now(),
+    })
+  );
 
-  // Invalid status outside ['Siaga', 'Tanggap Darurat', 'Pemulihan'] is rejected
+  // Warga / Relawan cannot write to incident_commands
+  await assertFails(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      updatedByRole: "Warga",
+      updatedAt: Date.now(),
+    })
+  );
+
+  // Blank section officer is rejected by mandatory SKPDB schema
+  await assertFails(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      sectionOperationsOfficer: "",
+      updatedAt: Date.now(),
+    })
+  );
+
+  // Invalid status outside ['Kondusif', 'Siaga', 'Tanggap Darurat', 'Pemulihan'] is rejected
   await assertFails(
     alice.collection("incident_commands").doc("ics_active_mukomuko").set({
       ...validCommandByManajer,

@@ -898,22 +898,43 @@ service cloud.firestore {
           && (
                role.matches('(?i).*manajer.*')
                || role.matches('(?i).*pusdalops.*')
+               || role.matches('(?i).*\\bic\\b.*')
+               || role.matches('(?i).*incident commander.*')
+               || role.matches('(?i).*skpdb.*')
              );
     }
 
     function isValidIncidentCommand(data) {
       return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
-          && data.incidentName is string && data.incidentName.size() >= 1 && data.incidentName.size() <= 200
-          && data.location is string && data.location.size() >= 1 && data.location.size() <= 200
+          && data.incidentName is string && data.incidentName.size() >= 3 && data.incidentName.size() <= 200
+          && data.location is string && data.location.size() >= 3 && data.location.size() <= 200
           && data.status is string && data.status in ['Kondusif', 'Siaga', 'Tanggap Darurat', 'Pemulihan']
           && data.icName is string && data.icName.size() >= 1 && data.icName.size() <= 150
           && data.icTitleAgency is string && data.icTitleAgency.size() >= 1 && data.icTitleAgency.size() <= 150
           && data.skNumber is string && data.skNumber.size() >= 1 && data.skNumber.size() <= 120
-          && data.skDate is string && data.skDate.size() >= 1 && data.skDate.size() <= 40
-          && data.sectionOperationsOfficer is string && data.sectionOperationsOfficer.size() <= 150
-          && data.sectionPlanningOfficer is string && data.sectionPlanningOfficer.size() <= 150
-          && data.sectionLogisticsOfficer is string && data.sectionLogisticsOfficer.size() <= 150
-          && data.sectionAdminOfficer is string && data.sectionAdminOfficer.size() <= 150
+          && data.skDate is string && data.skDate.size() >= 8 && data.skDate.size() <= 40
+          && data.sectionOperationsOfficer is string && data.sectionOperationsOfficer.size() >= 1 && data.sectionOperationsOfficer.size() <= 150
+          && data.sectionPlanningOfficer is string && data.sectionPlanningOfficer.size() >= 1 && data.sectionPlanningOfficer.size() <= 150
+          && data.sectionLogisticsOfficer is string && data.sectionLogisticsOfficer.size() >= 1 && data.sectionLogisticsOfficer.size() <= 150
+          && data.sectionAdminOfficer is string && data.sectionAdminOfficer.size() >= 1 && data.sectionAdminOfficer.size() <= 150
+          && (!('poskoUtamaName' in data) || (data.poskoUtamaName is string && data.poskoUtamaName.size() >= 3 && data.poskoUtamaName.size() <= 200))
+          && (!('poskoUtamaLocation' in data) || (data.poskoUtamaLocation is string && data.poskoUtamaLocation.size() >= 3 && data.poskoUtamaLocation.size() <= 250))
+          && (!('poskoLapanganSummary' in data) || (data.poskoLapanganSummary is string && data.poskoLapanganSummary.size() >= 1 && data.poskoLapanganSummary.size() <= 300))
+          && (!('deputyCommander' in data) || (data.deputyCommander is string && data.deputyCommander.size() >= 1 && data.deputyCommander.size() <= 180))
+          && (!('commandStaffSafety' in data) || (data.commandStaffSafety is string && data.commandStaffSafety.size() >= 1 && data.commandStaffSafety.size() <= 180))
+          && (!('commandStaffHumas' in data) || (data.commandStaffHumas is string && data.commandStaffHumas.size() >= 1 && data.commandStaffHumas.size() <= 180))
+          && (!('commandStaffLiaison' in data) || (data.commandStaffLiaison is string && data.commandStaffLiaison.size() >= 1 && data.commandStaffLiaison.size() <= 180))
+          && (!('skSkpdbNumber' in data) || (data.skSkpdbNumber is string && data.skSkpdbNumber.size() >= 3 && data.skSkpdbNumber.size() <= 120))
+          && (!('skpdbActivatedAt' in data) || (data.skpdbActivatedAt is string && data.skpdbActivatedAt.size() >= 8 && data.skpdbActivatedAt.size() <= 40))
+          && (!('skSkpdbActiveDurationDays' in data) || (data.skSkpdbActiveDurationDays is int && data.skSkpdbActiveDurationDays >= 1 && data.skSkpdbActiveDurationDays <= 365))
+          && (
+               data.status != 'Tanggap Darurat'
+               || (
+                    data.icName != 'Belum Ditunjuk'
+                    && data.skNumber != '-'
+                    && (!('skSkpdbNumber' in data) || data.skSkpdbNumber != '-')
+                  )
+             )
           && (!('casualtiesSummary' in data) || (data.casualtiesSummary is string && data.casualtiesSummary.size() <= 400))
           && (!('volunteersSummary' in data) || (data.volunteersSummary is string && data.volunteersSummary.size() <= 400))
           && (!('logisticsSummary' in data) || (data.logisticsSummary is string && data.logisticsSummary.size() <= 400))
@@ -921,6 +942,7 @@ service cloud.firestore {
           && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 150
           && (!('updatedByNip' in data) || (data.updatedByNip is string && data.updatedByNip.size() <= 64))
           && data.updatedByRole is string && data.updatedByRole.size() >= 1 && data.updatedByRole.size() <= 80
+          && !data.updatedByRole.matches('(?i)^(warga|tamu|masyarakat|relawan|volunteer).*')
           && data.updatedAt is int;
     }
 
@@ -940,6 +962,9 @@ service cloud.firestore {
                          'icName', 'icTitleAgency', 'skNumber', 'skDate',
                          'sectionOperationsOfficer', 'sectionPlanningOfficer',
                          'sectionLogisticsOfficer', 'sectionAdminOfficer',
+                         'poskoUtamaName', 'poskoUtamaLocation', 'poskoLapanganSummary',
+                         'deputyCommander', 'commandStaffSafety', 'commandStaffHumas', 'commandStaffLiaison',
+                         'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
                          'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
                          'icInstructions',
                          'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
@@ -961,20 +986,27 @@ service cloud.firestore {
                          'icName', 'icTitleAgency', 'skNumber', 'skDate',
                          'sectionOperationsOfficer', 'sectionPlanningOfficer',
                          'sectionLogisticsOfficer', 'sectionAdminOfficer',
+                         'poskoUtamaName', 'poskoUtamaLocation', 'poskoLapanganSummary',
+                         'deputyCommander', 'commandStaffSafety', 'commandStaffHumas', 'commandStaffLiaison',
+                         'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
                          'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
                          'icInstructions',
                          'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
                        ])
                     && isValidIncidentCommand(incoming())
                     && (
-                         // Full edit (including IC & Nomor SK) allowed ONLY for Manajer or Pusdalops account holders
+                         // Full edit (Status Bencana, IC, SK IC & SK Aktivasi SKPDB) HANYA untuk Manajer, Pusdalops, IC, atau Tim SKPDB
                          isAuthorizedIcEditorRole(incoming().updatedByRole)
-                         // Non-Manajer / Non-Pusdalops roles can only update operational sections/status/logs if IC & SK fields remain unchanged
+                         // Petugas operasional lain hanya boleh memperbarui seksi/papan status bila Status, IC, SK IC & SK SKPDB tidak diubah
                          || (
-                              incoming().icName == existing().icName
+                              incoming().status == existing().status
+                              && incoming().icName == existing().icName
                               && incoming().icTitleAgency == existing().icTitleAgency
                               && incoming().skNumber == existing().skNumber
                               && incoming().skDate == existing().skDate
+                              && incoming().get('skSkpdbNumber', '') == existing().get('skSkpdbNumber', '')
+                              && incoming().get('skpdbActivatedAt', '') == existing().get('skpdbActivatedAt', '')
+                              && incoming().get('skSkpdbActiveDurationDays', 14) == existing().get('skSkpdbActiveDurationDays', 14)
                             )
                        );
       allow delete: if isSignedIn() && isValidId(commandId) && isAuthorizedIcEditorRole(existing().updatedByRole);

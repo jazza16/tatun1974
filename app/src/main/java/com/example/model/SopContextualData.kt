@@ -156,7 +156,7 @@ object SopContextualCatalog {
             poinSop = listOf(
                 "Pantau sebaran titik panas gabungan satelit NASA FIRMS (VIIRS/MODIS) dan Rilis Resmi Hotspot BMKG / Sipongi secara berkala.",
                 "Aktifkan chip filter \"Hanya Tampilkan High Conf (>80%)\" untuk memprioritaskan titik panas kategori Tinggi yang rawan kebakaran aktif.",
-                "Klik tombol aksi cepat \"Tindak Lanjuti\" pada kecamatan dominan untuk autofill langsung ke Form Laporan Warga atau Laporan Harian BPBD.",
+                "Klik tombol aksi cepat \"Tindak Lanjuti\" (tampil khusus pada sesi login Petugas) pada kecamatan dominan untuk autofill langsung ke Form Laporan atau Laporan Harian BPBD.",
                 "Gunakan peta ber-cache lokal hemat kuota dan aktifkan \"Temukan Lokasi Saya\" hanya saat melakukan verifikasi lapangan (groundcheck)."
             ),
             catatanPenting = "Segera eskalasi ke TRC, Manggala Agni, TNI/Polri, dan Call Center 117 jika terdeteksi hotspot High Confidence (>80%) mendekati pemukiman."

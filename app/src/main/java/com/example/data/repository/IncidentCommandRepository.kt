@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.data.local.FirestoreHelper
 import com.example.data.local.OfficerAuthManager
 import com.example.data.local.OfficerProfile
+import com.example.data.local.OfficerRoles
 import com.example.data.local.OfficialAsnBpbdPersonnel
 import com.example.security.UserRole
 import com.google.firebase.firestore.ListenerRegistration
@@ -43,11 +44,50 @@ data class IcsOfficerOption(
     val roleTitle: String,
     val unit: String
 ) {
+    val isIcAssigned: Boolean
+        get() = OfficerRoles.isIcRole(roleTitle)
+
+    val isSkpdbAssigned: Boolean
+        get() = OfficerRoles.isSkpdbRole(roleTitle)
+
+    val isEmergencyCommandAssigned: Boolean
+        get() = isIcAssigned || isSkpdbAssigned
+
+    val emergencyTag: String
+        get() = when {
+            isIcAssigned -> "🚨 IC"
+            isSkpdbAssigned -> "🛡️ SKPDB"
+            else -> ""
+        }
+
     val dropdownDisplayLabel: String
-        get() = if (nip.isNotBlank()) {
-            "$fullName ($roleTitle • NIP. $nip)"
+        get() {
+            val base = if (nip.isNotBlank()) {
+                "$fullName ($roleTitle • NIP. $nip)"
+            } else {
+                "$fullName ($roleTitle)"
+            }
+            return if (emergencyTag.isNotBlank()) "$emergencyTag • $base" else base
+        }
+}
+
+/**
+ * Hasil evaluasi kepatuhan Aturan Mutlak SKPDB (Perka BNPB No. 3 Tahun 2016).
+ */
+data class SkpdbMandatoryValidationResult(
+    val isCompliant: Boolean,
+    val violations: List<String>,
+    val assignedIcOfficerCount: Int,
+    val assignedSkpdbOfficerCount: Int
+) {
+    val hasEmergencyRoleAdvisory: Boolean
+        get() = assignedIcOfficerCount == 0 && assignedSkpdbOfficerCount == 0
+
+    val summaryHeadline: String
+        get() = if (isCompliant) {
+            "ATURAN MUTLAK SKPDB TERPENUHI • IC, SK, Posko Utama, Staf Komando & 4 Seksi Lengkap"
         } else {
-            "$fullName ($roleTitle)"
+            "BELUM MEMENUHI SYARAT MUTLAK SKPDB (${violations.size} item wajib belum lengkap)"
         }
 }
 
@@ -79,6 +119,17 @@ data class IncidentCommandRecord(
     val sectionPlanningOfficer: String = DEFAULT_SECTION_PLANNING_OFFICER,
     val sectionLogisticsOfficer: String = DEFAULT_SECTION_LOGISTICS_OFFICER,
     val sectionAdminOfficer: String = DEFAULT_SECTION_ADMIN_OFFICER,
+    // 3B. Skema Khusus SKPDB (Perka BNPB No. 3/2016): Posko Utama, Pos Lapangan, Wakil Komandan & Staf Komando
+    val poskoUtamaName: String = DEFAULT_POSKO_UTAMA_NAME,
+    val poskoUtamaLocation: String = DEFAULT_POSKO_UTAMA_LOCATION,
+    val poskoLapanganSummary: String = DEFAULT_POSKO_LAPANGAN_SUMMARY,
+    val deputyCommander: String = DEFAULT_DEPUTY_COMMANDER,
+    val commandStaffSafety: String = DEFAULT_STAFF_SAFETY,
+    val commandStaffHumas: String = DEFAULT_STAFF_HUMAS,
+    val commandStaffLiaison: String = DEFAULT_STAFF_LIAISON,
+    val skSkpdbNumber: String = DEFAULT_SK_SKPDB_NUMBER,
+    val skpdbActivatedAt: String = "2026-11-29",
+    val skSkpdbActiveDurationDays: Int = 14,
     // 4. Bagian Papan Status & Timeline Instruksi IC
     val casualtiesSummary: String = "110 Pengungsi • 0 Meninggal • 2 Luka Berat • 5 Luka Ringan",
     val volunteersSummary: String = "18 Relawan Terverifikasi Aktif di 5 Posko Kecamatan",
@@ -94,6 +145,24 @@ data class IncidentCommandRecord(
         const val COLLECTION_INCIDENT_COMMANDS = "incident_commands"
         const val DEFAULT_COMMAND_DOC_ID = "ics_active_mukomuko"
         const val DEFAULT_BUPATI_IC_NAME = "H. Choirul Huda, S.H."
+
+        const val DEFAULT_POSKO_UTAMA_NAME =
+            "Pos Komando Utama Penanganan Darurat Bencana Kab. Mukomuko"
+        const val DEFAULT_POSKO_UTAMA_LOCATION =
+            "Kantor BPBD Kab. Mukomuko (Komp. Perkantoran Pemda, Kec. Kota Mukomuko)"
+        const val DEFAULT_POSKO_LAPANGAN_SUMMARY =
+            "Pos Lapangan Kecamatan Terdampak & Titik Pengungsian Terpadu"
+        const val DEFAULT_SK_SKPDB_NUMBER =
+            "300.2.6/001-SKPDB/BPBD-MMK/XII/2026"
+
+        const val DEFAULT_DEPUTY_COMMANDER =
+            "RURI IRWANDI, ST, MT (Pengawas BPBD • NIP. 197906072006041011)"
+        const val DEFAULT_STAFF_SAFETY =
+            "DESTRI GANDALIA, S.STP, M.A.P (Supervisor BPBD • NIP. 198812242010102001)"
+        const val DEFAULT_STAFF_HUMAS =
+            "YUDHA SOFRIANTO, S.A.P. (Operator Pusdalops • NIP. 199807202025061002)"
+        const val DEFAULT_STAFF_LIAISON =
+            "AAN FITRADINATA, SE (Koord. Administrasi • NIP. 197903122006041007)"
 
         const val DEFAULT_SECTION_OPERATIONS_OFFICER =
             "HITATUN ARAZAK (Manajer Pusdalops-PB • NIP. 197401282006041006)"
@@ -208,6 +277,95 @@ data class IncidentCommandRecord(
         )
     }
 
+    /**
+     * Memvalidasi kepatuhan Aturan Mutlak SKPDB (Perka BNPB No. 3 Tahun 2016):
+     * 1. Identitas insiden & lokasi terdampak wajib terisi.
+     * 2. Incident Commander (IC) & SK Penunjukan IC (Nomor + Tanggal YYYY-MM-DD) wajib valid.
+     * 3. Pos Komando Utama, lokasi Posko Utama, dan Pos Lapangan wajib ditetapkan.
+     * 4. SK Aktivasi SKPDB (300.2.6), tanggal aktivasi, & durasi 1-365 hari wajib valid.
+     * 5. Wakil Komandan, 3 Staf Komando (Keselamatan, Humas, LO), serta 4 Seksi Komando wajib terisi lengkap.
+     */
+    fun validateMandatorySkpdbRules(
+        officersDirectory: List<IcsOfficerOption> = emptyList()
+    ): SkpdbMandatoryValidationResult {
+        val violations = mutableListOf<String>()
+        val cleanIc = icName.trim()
+        val cleanSk = skNumber.trim()
+        val cleanSkDate = skDate.trim()
+        val cleanSkpdbNo = skSkpdbNumber.trim()
+
+        if (incidentName.trim().length < 3) {
+            violations.add("Nama Insiden Komando wajib diisi (min. 3 karakter).")
+        }
+        if (location.trim().length < 3) {
+            violations.add("Lokasi / Cakupan Wilayah Insiden wajib diisi.")
+        }
+        if (cleanIc.isBlank() || cleanIc.equals("Belum Ditunjuk", ignoreCase = true)) {
+            violations.add("Nama Incident Commander (IC) wajib ditetapkan.")
+        }
+        if (icTitleAgency.trim().isBlank()) {
+            violations.add("Jabatan / Instansi Incident Commander (IC) wajib diisi.")
+        }
+        if (cleanSk.isBlank() || cleanSk == "-") {
+            violations.add("Nomor SK Penunjukan IC wajib diisi sebagai legalitas komando.")
+        }
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(cleanSkDate)) {
+            violations.add("Tanggal SK Penunjukan IC wajib berformat YYYY-MM-DD.")
+        }
+        if (poskoUtamaName.trim().length < 3) {
+            violations.add("Nama Pos Komando Utama (Posko Utama SKPDB) wajib diisi.")
+        }
+        if (poskoUtamaLocation.trim().length < 3) {
+            violations.add("Alamat / Lokasi Posko Utama wajib diisi.")
+        }
+        if (poskoLapanganSummary.trim().isBlank()) {
+            violations.add("Pos Lapangan & Sektor Terdampak wajib diisi.")
+        }
+        if (cleanSkpdbNo.isBlank() || cleanSkpdbNo == "-") {
+            violations.add("Nomor SK Aktivasi SKPDB (300.2.6) wajib ditetapkan.")
+        }
+        if (skpdbActivatedAt.trim().isBlank()) {
+            violations.add("Tanggal Aktivasi SKPDB wajib diisi.")
+        }
+        if (skSkpdbActiveDurationDays !in 1..365) {
+            violations.add("Masa berlaku SK Aktivasi SKPDB wajib antara 1 s.d. 365 hari.")
+        }
+        if (deputyCommander.trim().isBlank()) {
+            violations.add("Wakil Komandan (Wadan SKPDB) wajib ditunjuk.")
+        }
+        if (commandStaffSafety.trim().isBlank()) {
+            violations.add("Perwira Keselamatan & Keamanan (Safety Officer) wajib ditunjuk.")
+        }
+        if (commandStaffHumas.trim().isBlank()) {
+            violations.add("Staf Humas & Informasi Publik (PIO) wajib ditunjuk.")
+        }
+        if (commandStaffLiaison.trim().isBlank()) {
+            violations.add("Perwira Penghubung / LO Lintas Sektor wajib ditunjuk.")
+        }
+        if (sectionOperationsOfficer.trim().isBlank()) {
+            violations.add("Kepala Seksi Operasi (TRC) wajib ditunjuk.")
+        }
+        if (sectionPlanningOfficer.trim().isBlank()) {
+            violations.add("Kepala Seksi Perencanaan (DALA) wajib ditunjuk.")
+        }
+        if (sectionLogisticsOfficer.trim().isBlank()) {
+            violations.add("Kepala Seksi Logistik wajib ditunjuk.")
+        }
+        if (sectionAdminOfficer.trim().isBlank()) {
+            violations.add("Kepala Seksi Administrasi wajib ditunjuk.")
+        }
+
+        val icCount = officersDirectory.count { it.isIcAssigned }
+        val skpdbCount = officersDirectory.count { it.isSkpdbAssigned }
+
+        return SkpdbMandatoryValidationResult(
+            isCompliant = violations.isEmpty(),
+            violations = violations,
+            assignedIcOfficerCount = icCount,
+            assignedSkpdbOfficerCount = skpdbCount
+        )
+    }
+
     fun toFirestoreMap(): Map<String, Any> {
         val instructionsList = icInstructions.take(100).map { entry ->
             mapOf(
@@ -232,6 +390,16 @@ data class IncidentCommandRecord(
             "sectionPlanningOfficer" to sectionPlanningOfficer.trim().take(150),
             "sectionLogisticsOfficer" to sectionLogisticsOfficer.trim().take(150),
             "sectionAdminOfficer" to sectionAdminOfficer.trim().take(150),
+            "poskoUtamaName" to poskoUtamaName.trim().ifBlank { DEFAULT_POSKO_UTAMA_NAME }.take(200),
+            "poskoUtamaLocation" to poskoUtamaLocation.trim().ifBlank { DEFAULT_POSKO_UTAMA_LOCATION }.take(250),
+            "poskoLapanganSummary" to poskoLapanganSummary.trim().ifBlank { DEFAULT_POSKO_LAPANGAN_SUMMARY }.take(300),
+            "deputyCommander" to deputyCommander.trim().take(180),
+            "commandStaffSafety" to commandStaffSafety.trim().take(180),
+            "commandStaffHumas" to commandStaffHumas.trim().take(180),
+            "commandStaffLiaison" to commandStaffLiaison.trim().take(180),
+            "skSkpdbNumber" to skSkpdbNumber.trim().ifBlank { DEFAULT_SK_SKPDB_NUMBER }.take(120),
+            "skpdbActivatedAt" to skpdbActivatedAt.trim().ifBlank { skDate.ifBlank { "2026-11-29" } }.take(40),
+            "skSkpdbActiveDurationDays" to skSkpdbActiveDurationDays.coerceIn(1, 365),
             "casualtiesSummary" to casualtiesSummary.trim().take(400),
             "volunteersSummary" to volunteersSummary.trim().take(400),
             "logisticsSummary" to logisticsSummary.trim().take(400),
@@ -358,8 +526,19 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         return result
     }
 
+    private fun isValidOfficerTier(role: String): Boolean {
+        return com.example.security.PrdOperationalRole.fromRoleString(role).isOfficerTier
+    }
+
     /**
      * Memperbarui Bagian Header & Status Bencana (`incidentName`, `location`, `status`).
+     *
+     * ATURAN MUTLAK:
+     * 1. Non-petugas (Warga/Relawan) dilarang mengubah status komando.
+     * 2. Perubahan status bencana (terutama ke/dari `Tanggap Darurat`) wajib dilakukan oleh pejabat
+     *    berwenang (`Manajer`, `Pusdalops`, `IC`, atau `SKPDB`).
+     * 3. Penetapan status `Tanggap Darurat` ditolak apabila syarat mutlak SKPDB (IC, SK IC, SK SKPDB,
+     *    Posko Utama, Wadan/Staf Komando, dan 4 Seksi Komando) belum lengkap.
      */
     fun updateIncidentHeaderAndStatus(
         incidentName: String,
@@ -369,31 +548,68 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         officerNip: String,
         officerRole: String
     ): Result<IncidentCommandRecord> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(
+                SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang berwenang mengubah data Insiden Komando.")
+            )
+        }
         val cleanStatus = if (status in IncidentCommandRecord.VALID_STATUSES) {
             status
         } else {
-            IncidentCommandRecord.STATUS_TANGGAP_DARURAT
+            return Result.failure(IllegalArgumentException("Status bencana '$status' tidak valid sesuai standar SKPDB."))
         }
-        val updated = _incidentCommand.value.copy(
-            incidentName = incidentName.trim().ifBlank { _incidentCommand.value.incidentName },
-            location = location.trim().ifBlank { _incidentCommand.value.location },
+
+        val current = _incidentCommand.value
+        val statusChanged = !cleanStatus.equals(current.status, ignoreCase = true)
+        if (statusChanged && !UserRole.canEditIncidentCommanderAndSk(officerRole)) {
+            return Result.failure(
+                SecurityException(
+                    "ATURAN MUTLAK RBAC: Perubahan Status Komando Bencana ($cleanStatus) hanya dapat ditetapkan oleh Manajer, pemegang akun Pusdalops, IC, atau Tim SKPDB."
+                )
+            )
+        }
+
+        val cleanIncidentName = incidentName.trim()
+        val cleanLocation = location.trim()
+        if (cleanIncidentName.isBlank()) {
+            return Result.failure(IllegalArgumentException("Nama Insiden Komando tidak boleh kosong."))
+        }
+        if (cleanLocation.isBlank()) {
+            return Result.failure(IllegalArgumentException("Lokasi / Cakupan Wilayah Insiden tidak boleh kosong."))
+        }
+
+        val candidate = current.copy(
+            incidentName = cleanIncidentName,
+            location = cleanLocation,
             status = cleanStatus,
             updatedByName = officerName.trim().ifBlank { "Petugas BPBD" },
             updatedByNip = officerNip.trim(),
             updatedByRole = officerRole.trim().ifBlank { "Operator Pusdalops-PB" },
             updatedAt = System.currentTimeMillis()
         )
-        _incidentCommand.value = updated
-        persistLocalCommand(updated)
-        syncToFirestoreAsync(updated)
-        return Result.success(updated)
+
+        if (cleanStatus == IncidentCommandRecord.STATUS_TANGGAP_DARURAT) {
+            val validation = candidate.validateMandatorySkpdbRules(_officersDirectory.value)
+            if (!validation.isCompliant) {
+                return Result.failure(
+                    IllegalStateException(
+                        "ATURAN MUTLAK TANGGAP DARURAT (Perka BNPB 3/2016): Status Tanggap Darurat ditolak karena belum lengkap — ${validation.violations.first()}"
+                    )
+                )
+            }
+        }
+
+        _incidentCommand.value = candidate
+        persistLocalCommand(candidate)
+        syncToFirestoreAsync(candidate)
+        return Result.success(candidate)
     }
 
     /**
      * Memperbarui Bagian Penunjukan Incident Commander (IC) & Nomor/Tanggal SK Penunjukan.
      *
      * KETENTUAN HAK AKSES (RBAC):
-     * Hanya user dengan role Manajer (atau pemegang akun Pusdalops) yang bisa mengedit data IC dan Nomor SK ini.
+     * Hanya user dengan role Manajer, Pusdalops, IC, atau SKPDB yang bisa mengedit data IC dan Nomor SK ini.
      */
     fun updateIncidentCommanderAndSk(
         icName: String,
@@ -407,7 +623,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         if (!UserRole.canEditIncidentCommanderAndSk(officerRole)) {
             return Result.failure(
                 SecurityException(
-                    "Akses Ditolak: Hanya user dengan role Manajer atau pemegang akun Pusdalops yang berwenang mengedit data Incident Commander (IC) dan Nomor SK Penunjukan."
+                    "Akses Ditolak: Hanya user dengan role Manajer, pemegang akun Pusdalops, IC, atau SKPDB yang berwenang mengedit data Incident Commander (IC) dan Nomor SK Penunjukan."
                 )
             )
         }
@@ -416,17 +632,17 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         val cleanSkNumber = skNumber.trim()
         val cleanSkDate = skDate.trim()
 
-        if (cleanIcName.isBlank()) {
-            return Result.failure(IllegalArgumentException("Nama Incident Commander (IC) wajib diisi."))
+        if (cleanIcName.isBlank() || cleanIcName.equals("Belum Ditunjuk", ignoreCase = true)) {
+            return Result.failure(IllegalArgumentException("Nama Incident Commander (IC) wajib diisi secara sah."))
         }
         if (cleanIcTitle.isBlank()) {
             return Result.failure(IllegalArgumentException("Jabatan / Instansi Incident Commander (IC) wajib diisi."))
         }
-        if (cleanSkNumber.isBlank()) {
+        if (cleanSkNumber.isBlank() || cleanSkNumber == "-") {
             return Result.failure(IllegalArgumentException("Nomor SK Penunjukan IC wajib diisi sebagai dasar legalitas komando."))
         }
-        if (cleanSkDate.isBlank()) {
-            return Result.failure(IllegalArgumentException("Tanggal SK Penunjukan IC wajib dipilih."))
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(cleanSkDate)) {
+            return Result.failure(IllegalArgumentException("Tanggal SK Penunjukan IC wajib dipilih dengan format YYYY-MM-DD."))
         }
 
         val updated = _incidentCommand.value.copy(
@@ -448,6 +664,8 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
     /**
      * Memperbarui Bagian Struktur Seksi (Seksi Operasi TRC, Seksi Perencanaan DALA, Seksi Logistik, Seksi Administrasi)
      * yang dipilih dari database `officers`.
+     *
+     * ATURAN MUTLAK: Seluruh 4 Seksi Komando wajib terisi pejabat aktif (tidak boleh dikosongkan).
      */
     fun updateSectionOfficers(
         sectionOperationsOfficer: String,
@@ -458,11 +676,29 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         officerNip: String,
         officerRole: String
     ): Result<IncidentCommandRecord> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(
+                SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang berwenang memperbarui Struktur Seksi Komando.")
+            )
+        }
+        val cleanOps = sectionOperationsOfficer.trim()
+        val cleanPlan = sectionPlanningOfficer.trim()
+        val cleanLog = sectionLogisticsOfficer.trim()
+        val cleanAdm = sectionAdminOfficer.trim()
+
+        if (cleanOps.isBlank() || cleanPlan.isBlank() || cleanLog.isBlank() || cleanAdm.isBlank()) {
+            return Result.failure(
+                IllegalArgumentException(
+                    "ATURAN MUTLAK SKPDB: Keempat Seksi Komando (Operasi, Perencanaan, Logistik, Administrasi) wajib terisi lengkap dan tidak boleh kosong."
+                )
+            )
+        }
+
         val updated = _incidentCommand.value.copy(
-            sectionOperationsOfficer = sectionOperationsOfficer.trim(),
-            sectionPlanningOfficer = sectionPlanningOfficer.trim(),
-            sectionLogisticsOfficer = sectionLogisticsOfficer.trim(),
-            sectionAdminOfficer = sectionAdminOfficer.trim(),
+            sectionOperationsOfficer = cleanOps,
+            sectionPlanningOfficer = cleanPlan,
+            sectionLogisticsOfficer = cleanLog,
+            sectionAdminOfficer = cleanAdm,
             updatedByName = officerName.trim().ifBlank { "Petugas BPBD" },
             updatedByNip = officerNip.trim(),
             updatedByRole = officerRole.trim().ifBlank { "Operator Pusdalops-PB" },
@@ -475,11 +711,107 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
     }
 
     /**
-     * Menyimpan pembaruan lengkap dokumen `incident_commands` ke Firestore dengan penegakan RBAC:
-     * - Jika `UserRole.canEditIncidentCommanderAndSk(officerRole)` bernilai `true`, seluruh field termasuk
-     *   IC dan Nomor/Tanggal SK disimpan.
-     * - Jika `false` dan ada upaya mengubah `icName`, `icTitleAgency`, `skNumber`, atau `skDate`,
-     *   maka ditolak dengan `SecurityException`.
+     * Memperbarui Skema Khusus SKPDB (Pos Komando Utama, Pos Lapangan, Wakil Komandan,
+     * Staf Komando Keselamatan/Humas/Penghubung, dan Nomor/Durasi SK Aktivasi SKPDB).
+     *
+     * ATURAN MUTLAK:
+     * 1. Seluruh field Posko Utama, Pos Lapangan, Wadan, 3 Staf Komando, & SK Aktivasi wajib terisi sah.
+     * 2. Perubahan Nomor SK SKPDB, Tanggal Aktivasi, atau Durasi Berlaku wajib oleh pejabat berwenang
+     *    (`Manajer`, `Pusdalops`, `IC`, atau `SKPDB`).
+     */
+    fun updateSkpdbPoskoAndCommandStaff(
+        poskoUtamaName: String,
+        poskoUtamaLocation: String,
+        poskoLapanganSummary: String,
+        deputyCommander: String,
+        commandStaffSafety: String,
+        commandStaffHumas: String,
+        commandStaffLiaison: String,
+        skSkpdbNumber: String,
+        skpdbActivatedAt: String,
+        skSkpdbActiveDurationDays: Int,
+        officerName: String,
+        officerNip: String,
+        officerRole: String
+    ): Result<IncidentCommandRecord> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(
+                SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang berwenang mengatur Posko & Staf Komando SKPDB.")
+            )
+        }
+
+        val cleanPoskoName = poskoUtamaName.trim()
+        val cleanPoskoLocation = poskoUtamaLocation.trim()
+        val cleanPosLapangan = poskoLapanganSummary.trim()
+        val cleanDeputy = deputyCommander.trim()
+        val cleanSafety = commandStaffSafety.trim()
+        val cleanHumas = commandStaffHumas.trim()
+        val cleanLiaison = commandStaffLiaison.trim()
+        val cleanSkSkpdb = skSkpdbNumber.trim()
+        val cleanActivatedAt = skpdbActivatedAt.trim()
+
+        if (cleanPoskoName.length < 3) {
+            return Result.failure(IllegalArgumentException("ATURAN MUTLAK SKPDB: Nama Pos Komando Utama wajib diisi (min. 3 karakter)."))
+        }
+        if (cleanPoskoLocation.length < 3) {
+            return Result.failure(IllegalArgumentException("ATURAN MUTLAK SKPDB: Lokasi Pos Komando Utama wajib diisi."))
+        }
+        if (cleanPosLapangan.isBlank()) {
+            return Result.failure(IllegalArgumentException("ATURAN MUTLAK SKPDB: Pos Lapangan & Sektor Terdampak wajib diisi."))
+        }
+        if (cleanDeputy.isBlank() || cleanSafety.isBlank() || cleanHumas.isBlank() || cleanLiaison.isBlank()) {
+            return Result.failure(
+                IllegalArgumentException("ATURAN MUTLAK SKPDB: Wakil Komandan serta Staf Keselamatan, Humas, dan LO wajib ditunjuk lengkap.")
+            )
+        }
+        if (cleanSkSkpdb.isBlank() || cleanSkSkpdb == "-") {
+            return Result.failure(IllegalArgumentException("ATURAN MUTLAK SKPDB: Nomor SK Aktivasi SKPDB (300.2.6) wajib diisi."))
+        }
+        if (cleanActivatedAt.isBlank()) {
+            return Result.failure(IllegalArgumentException("ATURAN MUTLAK SKPDB: Tanggal Aktivasi SKPDB wajib diisi."))
+        }
+        if (skSkpdbActiveDurationDays !in 1..365) {
+            return Result.failure(IllegalArgumentException("ATURAN MUTLAK SKPDB: Masa berlaku SK SKPDB harus antara 1 hingga 365 hari."))
+        }
+
+        val current = _incidentCommand.value
+        val canEditSkAndStatus = UserRole.canEditIncidentCommanderAndSk(officerRole)
+        val skSkpdbChanged = cleanSkSkpdb != current.skSkpdbNumber.trim() ||
+            cleanActivatedAt != current.skpdbActivatedAt.trim() ||
+            skSkpdbActiveDurationDays != current.skSkpdbActiveDurationDays
+
+        if (skSkpdbChanged && !canEditSkAndStatus) {
+            return Result.failure(
+                SecurityException(
+                    "ATURAN MUTLAK RBAC: Perubahan Nomor/Tanggal/Durasi SK Aktivasi SKPDB hanya dapat dilakukan oleh Manajer, pemegang akun Pusdalops, IC, atau Tim SKPDB."
+                )
+            )
+        }
+
+        val updated = current.copy(
+            poskoUtamaName = cleanPoskoName,
+            poskoUtamaLocation = cleanPoskoLocation,
+            poskoLapanganSummary = cleanPosLapangan,
+            deputyCommander = cleanDeputy,
+            commandStaffSafety = cleanSafety,
+            commandStaffHumas = cleanHumas,
+            commandStaffLiaison = cleanLiaison,
+            skSkpdbNumber = if (canEditSkAndStatus) cleanSkSkpdb else current.skSkpdbNumber,
+            skpdbActivatedAt = if (canEditSkAndStatus) cleanActivatedAt else current.skpdbActivatedAt,
+            skSkpdbActiveDurationDays = if (canEditSkAndStatus) skSkpdbActiveDurationDays else current.skSkpdbActiveDurationDays,
+            updatedByName = officerName.trim().ifBlank { "Petugas BPBD" },
+            updatedByNip = officerNip.trim(),
+            updatedByRole = officerRole.trim().ifBlank { "Operator Pusdalops-PB" },
+            updatedAt = System.currentTimeMillis()
+        )
+        _incidentCommand.value = updated
+        persistLocalCommand(updated)
+        syncToFirestoreAsync(updated)
+        return Result.success(updated)
+    }
+
+    /**
+     * Menyimpan pembaruan lengkap dokumen `incident_commands` ke Firestore dengan penegakan RBAC & SKPDB mutlak.
      */
     fun saveFullIncidentCommand(
         draft: IncidentCommandRecord,
@@ -487,6 +819,9 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         officerNip: String,
         officerRole: String
     ): Result<IncidentCommandRecord> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang berwenang."))
+        }
         val current = _incidentCommand.value
         val canEditIc = UserRole.canEditIncidentCommanderAndSk(officerRole)
 
@@ -495,10 +830,15 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             draft.skNumber.trim() != current.skNumber.trim() ||
             draft.skDate.trim() != current.skDate.trim()
 
-        if (icChanged && !canEditIc) {
+        val statusChanged = !draft.status.trim().equals(current.status.trim(), ignoreCase = true)
+        val skSkpdbChanged = draft.skSkpdbNumber.trim() != current.skSkpdbNumber.trim() ||
+            draft.skpdbActivatedAt.trim() != current.skpdbActivatedAt.trim() ||
+            draft.skSkpdbActiveDurationDays != current.skSkpdbActiveDurationDays
+
+        if ((icChanged || statusChanged || skSkpdbChanged) && !canEditIc) {
             return Result.failure(
                 SecurityException(
-                    "Akses Ditolak: Hanya user dengan role Manajer atau pemegang akun Pusdalops yang berwenang mengubah data Incident Commander (IC) dan Nomor SK Penunjukan."
+                    "ATURAN MUTLAK RBAC: Perubahan Status Darurat, Data IC, Nomor SK IC, atau SK Aktivasi SKPDB hanya dapat dilakukan oleh Manajer, Pusdalops, IC, atau Tim SKPDB."
                 )
             )
         }
@@ -506,23 +846,37 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         val cleanStatus = if (draft.status in IncidentCommandRecord.VALID_STATUSES) {
             draft.status
         } else {
-            IncidentCommandRecord.STATUS_TANGGAP_DARURAT
+            return Result.failure(IllegalArgumentException("Status bencana '${draft.status}' tidak valid."))
         }
 
         val finalRecord = draft.copy(
             id = draft.id.ifBlank { IncidentCommandRecord.DEFAULT_COMMAND_DOC_ID },
-            incidentName = draft.incidentName.trim().ifBlank { current.incidentName },
-            location = draft.location.trim().ifBlank { current.location },
+            incidentName = draft.incidentName.trim(),
+            location = draft.location.trim(),
             status = cleanStatus,
-            icName = if (canEditIc) draft.icName.trim().ifBlank { current.icName } else current.icName,
-            icTitleAgency = if (canEditIc) draft.icTitleAgency.trim().ifBlank { current.icTitleAgency } else current.icTitleAgency,
-            skNumber = if (canEditIc) draft.skNumber.trim().ifBlank { current.skNumber } else current.skNumber,
-            skDate = if (canEditIc) draft.skDate.trim().ifBlank { current.skDate } else current.skDate,
+            icName = if (canEditIc) draft.icName.trim() else current.icName,
+            icTitleAgency = if (canEditIc) draft.icTitleAgency.trim() else current.icTitleAgency,
+            skNumber = if (canEditIc) draft.skNumber.trim() else current.skNumber,
+            skDate = if (canEditIc) draft.skDate.trim() else current.skDate,
+            skSkpdbNumber = if (canEditIc) draft.skSkpdbNumber.trim() else current.skSkpdbNumber,
+            skpdbActivatedAt = if (canEditIc) draft.skpdbActivatedAt.trim() else current.skpdbActivatedAt,
+            skSkpdbActiveDurationDays = if (canEditIc) draft.skSkpdbActiveDurationDays else current.skSkpdbActiveDurationDays,
             updatedByName = officerName.trim().ifBlank { "Petugas Pusdalops" },
             updatedByNip = officerNip.trim(),
             updatedByRole = officerRole.trim().ifBlank { "Operator Pusdalops-PB" },
             updatedAt = System.currentTimeMillis()
         )
+
+        if (cleanStatus == IncidentCommandRecord.STATUS_TANGGAP_DARURAT) {
+            val validation = finalRecord.validateMandatorySkpdbRules(_officersDirectory.value)
+            if (!validation.isCompliant) {
+                return Result.failure(
+                    IllegalStateException(
+                        "ATURAN MUTLAK TANGGAP DARURAT: Data tidak dapat disimpan karena ${validation.violations.first()}"
+                    )
+                )
+            }
+        }
 
         _incidentCommand.value = finalRecord
         persistLocalCommand(finalRecord)
@@ -532,6 +886,11 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
 
     /**
      * Menambahkan instruksi baru ke Timeline Instruksi Incident Commander (IC) dan menyinkronkan ke `incident_commands`.
+     *
+     * ATURAN MUTLAK:
+     * 1. Non-petugas ditolak.
+     * 2. Siaran prioritas `"MANDAT IC"` hanya dapat dikirim oleh pejabat Komando (`canEditIncidentCommanderAndSk` atau Tier 1/2).
+     * 3. IC & Nomor SK aktif wajib sudah ditetapkan sebelum menyiarkan instruksi komando.
      */
     fun addIcInstruction(
         instructionText: String,
@@ -543,11 +902,37 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         officerNip: String,
         officerRole: String
     ): Result<IcInstructionEntry> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(
+                SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang dapat mencatat instruksi komando.")
+            )
+        }
+        val cleanPriority = priority.trim().ifBlank { "MANDAT IC" }
+        val isMandatIc = cleanPriority.equals("MANDAT IC", ignoreCase = true) ||
+            cleanPriority.equals("KOMANDO UTAMA", ignoreCase = true)
+        if (isMandatIc &&
+            !UserRole.canEditIncidentCommanderAndSk(officerRole) &&
+            UserRole.fromRoleString(officerRole) == UserRole.OPERATOR_LAPANGAN
+        ) {
+            return Result.failure(
+                SecurityException(
+                    "ATURAN MUTLAK KOMANDO: Siaran prioritas 'MANDAT IC' hanya berhak diterbitkan oleh IC, Tim SKPDB, Pusdalops, atau Pejabat Tier 1/2."
+                )
+            )
+        }
+
         val cleanText = instructionText.trim()
         if (cleanText.isBlank()) {
             return Result.failure(IllegalArgumentException("Isi instruksi Incident Commander tidak boleh kosong."))
         }
         val current = _incidentCommand.value
+        if (current.icName.isBlank() || current.icName.equals("Belum Ditunjuk", ignoreCase = true) ||
+            current.skNumber.isBlank() || current.skNumber == "-"
+        ) {
+            return Result.failure(
+                IllegalStateException("ATURAN MUTLAK SKPDB: Tetapkan Incident Commander (IC) & Nomor SK Penunjukan terlebih dahulu sebelum menyiarkan instruksi.")
+            )
+        }
         val nowMs = System.currentTimeMillis()
         val nowWib = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale("id", "ID")).format(Date(nowMs))
         val newEntry = IcInstructionEntry(
@@ -556,7 +941,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             icName = current.icName,
             icTitleAgency = current.icTitleAgency,
             instructionText = cleanText,
-            priority = priority.trim().ifBlank { "KOMANDO UTAMA" }
+            priority = cleanPriority
         )
         val updatedList = (listOf(newEntry) + current.icInstructions).take(60)
         val updatedRecord = current.copy(
@@ -677,11 +1062,27 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         }
     }
 
+    private fun sortDirectoryWithSkpdbPriority(list: List<IcsOfficerOption>): List<IcsOfficerOption> {
+        return list.sortedWith(
+            compareBy<IcsOfficerOption>(
+                {
+                    when {
+                        it.isIcAssigned -> 0
+                        it.isSkpdbAssigned -> 1
+                        else -> 2
+                    }
+                },
+                { OfficerRoles.getRoleRank(it.roleTitle) },
+                { it.fullName }
+            )
+        )
+    }
+
     private fun loadLocalOfficersDirectory(): List<IcsOfficerOption> {
         val mapByNip = linkedMapOf<String, IcsOfficerOption>()
         val authManager = runCatching { OfficerAuthManager(appContext) }.getOrNull()
 
-        // Utamakan data kredensial riil personil ASN BPBD Kabupaten Mukomuko
+        // 1. Muat baseline ASN resmi BPBD Kab. Mukomuko
         OfficialAsnBpbdPersonnel.ALL_OFFICIAL_PERSONNEL.forEach { asn ->
             val nip = asn.nip.trim()
             if (authManager?.isNipDeleted(nip) == true) return@forEach
@@ -694,6 +1095,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             )
         }
 
+        // 2. Timpa dengan penugasan hidup dari Direktori Personil (mis. IC / SKPDB Tanggap Darurat)
         try {
             val authRoster = authManager?.getOfficerRoster().orEmpty()
             authRoster.forEach { profile ->
@@ -703,22 +1105,20 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 val matchedOfficial = OfficialAsnBpbdPersonnel.findByNipOrName(nip.ifBlank { fullName })
                 val canonicalNip = matchedOfficial?.nip ?: nip
                 val canonicalName = matchedOfficial?.name ?: fullName
-                val canonicalRole = matchedOfficial?.role ?: profile.role.trim().ifBlank { "Personil BPBD" }
-                val canonicalUnit = matchedOfficial?.unit ?: profile.unit.trim().ifBlank { "BPBD Kab. Mukomuko" }
+                val liveRole = profile.role.trim().ifBlank { matchedOfficial?.role ?: "Personil BPBD" }
+                val liveUnit = profile.unit.trim().ifBlank { matchedOfficial?.unit ?: "BPBD Kab. Mukomuko" }
                 val key = canonicalNip.ifBlank { canonicalName.lowercase(Locale.ROOT) }
-                if (!mapByNip.containsKey(key)) {
-                    mapByNip[key] = IcsOfficerOption(
-                        nip = canonicalNip,
-                        fullName = canonicalName,
-                        roleTitle = canonicalRole,
-                        unit = canonicalUnit
-                    )
-                }
+                mapByNip[key] = IcsOfficerOption(
+                    nip = canonicalNip,
+                    fullName = canonicalName,
+                    roleTitle = liveRole,
+                    unit = liveUnit
+                )
             }
         } catch (e: Exception) {
             Log.w(TAG, "Fallback loading OfficialAsnBpbdPersonnel for officers directory: ${e.message}")
         }
-        return mapByNip.values.toList()
+        return sortDirectoryWithSkpdbPriority(mapByNip.values.toList())
     }
 
     private fun mergeOfficersFromCloudAndLocal(cloudProfiles: List<OfficerProfile>): List<IcsOfficerOption> {
@@ -734,19 +1134,24 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             val matchedOfficial = OfficialAsnBpbdPersonnel.findByNipOrName(nip.ifBlank { fullName })
             val canonicalNip = matchedOfficial?.nip ?: nip
             val canonicalName = matchedOfficial?.name ?: fullName
-            val canonicalRole = matchedOfficial?.role ?: profile.role.trim().ifBlank { "Personil BPBD" }
-            val canonicalUnit = matchedOfficial?.unit ?: profile.unit.trim().ifBlank { "BPBD Kab. Mukomuko" }
+            val liveRole = profile.role.trim().ifBlank { matchedOfficial?.role ?: "Personil BPBD" }
+            val liveUnit = profile.unit.trim().ifBlank { matchedOfficial?.unit ?: "BPBD Kab. Mukomuko" }
             val key = canonicalNip.ifBlank { canonicalName.lowercase(Locale.ROOT) }
-            if (!mapByNip.containsKey(key)) {
-                mapByNip[key] = IcsOfficerOption(
-                    nip = canonicalNip,
-                    fullName = canonicalName,
-                    roleTitle = canonicalRole,
-                    unit = canonicalUnit
-                )
+            // Prioritaskan role emergency command (IC/SKPDB) jika cloud/lokal salah satunya sudah di-assign
+            val existing = mapByNip[key]
+            val finalRole = when {
+                existing != null && (OfficerRoles.isIcRole(existing.roleTitle) || OfficerRoles.isSkpdbRole(existing.roleTitle)) ->
+                    if (OfficerRoles.isIcRole(liveRole) || OfficerRoles.isSkpdbRole(liveRole)) liveRole else existing.roleTitle
+                else -> liveRole
             }
+            mapByNip[key] = IcsOfficerOption(
+                nip = canonicalNip,
+                fullName = canonicalName,
+                roleTitle = finalRole,
+                unit = liveUnit
+            )
         }
-        return mapByNip.values.toList()
+        return sortDirectoryWithSkpdbPriority(mapByNip.values.toList())
     }
 
     private fun parseFromFirestoreMap(docId: String, map: Map<String, Any>): IncidentCommandRecord {
@@ -799,6 +1204,34 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 (map["sectionAdminOfficer"] as? String).orEmpty(),
                 IncidentCommandRecord.DEFAULT_SECTION_ADMIN_OFFICER
             ),
+            poskoUtamaName = (map["poskoUtamaName"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_POSKO_UTAMA_NAME
+            },
+            poskoUtamaLocation = (map["poskoUtamaLocation"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_POSKO_UTAMA_LOCATION
+            },
+            poskoLapanganSummary = (map["poskoLapanganSummary"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_POSKO_LAPANGAN_SUMMARY
+            },
+            deputyCommander = (map["deputyCommander"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_DEPUTY_COMMANDER
+            },
+            commandStaffSafety = (map["commandStaffSafety"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_STAFF_SAFETY
+            },
+            commandStaffHumas = (map["commandStaffHumas"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_STAFF_HUMAS
+            },
+            commandStaffLiaison = (map["commandStaffLiaison"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_STAFF_LIAISON
+            },
+            skSkpdbNumber = (map["skSkpdbNumber"] as? String).orEmpty().ifBlank {
+                IncidentCommandRecord.DEFAULT_SK_SKPDB_NUMBER
+            },
+            skpdbActivatedAt = (map["skpdbActivatedAt"] as? String).orEmpty().ifBlank {
+                (map["skDate"] as? String).orEmpty().ifBlank { "2026-11-29" }
+            },
+            skSkpdbActiveDurationDays = ((map["skSkpdbActiveDurationDays"] as? Number)?.toInt() ?: 14).coerceIn(1, 365),
             casualtiesSummary = (map["casualtiesSummary"] as? String).orEmpty(),
             volunteersSummary = (map["volunteersSummary"] as? String).orEmpty(),
             logisticsSummary = (map["logisticsSummary"] as? String).orEmpty(),
@@ -837,6 +1270,16 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 .put("sectionPlanningOfficer", record.sectionPlanningOfficer)
                 .put("sectionLogisticsOfficer", record.sectionLogisticsOfficer)
                 .put("sectionAdminOfficer", record.sectionAdminOfficer)
+                .put("poskoUtamaName", record.poskoUtamaName)
+                .put("poskoUtamaLocation", record.poskoUtamaLocation)
+                .put("poskoLapanganSummary", record.poskoLapanganSummary)
+                .put("deputyCommander", record.deputyCommander)
+                .put("commandStaffSafety", record.commandStaffSafety)
+                .put("commandStaffHumas", record.commandStaffHumas)
+                .put("commandStaffLiaison", record.commandStaffLiaison)
+                .put("skSkpdbNumber", record.skSkpdbNumber)
+                .put("skpdbActivatedAt", record.skpdbActivatedAt)
+                .put("skSkpdbActiveDurationDays", record.skSkpdbActiveDurationDays)
                 .put("casualtiesSummary", record.casualtiesSummary)
                 .put("volunteersSummary", record.volunteersSummary)
                 .put("logisticsSummary", record.logisticsSummary)
@@ -911,6 +1354,16 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                     obj.optString("sectionAdminOfficer", d.sectionAdminOfficer),
                     IncidentCommandRecord.DEFAULT_SECTION_ADMIN_OFFICER
                 ),
+                poskoUtamaName = obj.optString("poskoUtamaName", d.poskoUtamaName).ifBlank { d.poskoUtamaName },
+                poskoUtamaLocation = obj.optString("poskoUtamaLocation", d.poskoUtamaLocation).ifBlank { d.poskoUtamaLocation },
+                poskoLapanganSummary = obj.optString("poskoLapanganSummary", d.poskoLapanganSummary).ifBlank { d.poskoLapanganSummary },
+                deputyCommander = obj.optString("deputyCommander", d.deputyCommander).ifBlank { d.deputyCommander },
+                commandStaffSafety = obj.optString("commandStaffSafety", d.commandStaffSafety).ifBlank { d.commandStaffSafety },
+                commandStaffHumas = obj.optString("commandStaffHumas", d.commandStaffHumas).ifBlank { d.commandStaffHumas },
+                commandStaffLiaison = obj.optString("commandStaffLiaison", d.commandStaffLiaison).ifBlank { d.commandStaffLiaison },
+                skSkpdbNumber = obj.optString("skSkpdbNumber", d.skSkpdbNumber).ifBlank { d.skSkpdbNumber },
+                skpdbActivatedAt = obj.optString("skpdbActivatedAt", d.skpdbActivatedAt).ifBlank { d.skpdbActivatedAt },
+                skSkpdbActiveDurationDays = obj.optInt("skSkpdbActiveDurationDays", d.skSkpdbActiveDurationDays).coerceIn(1, 365),
                 casualtiesSummary = obj.optString("casualtiesSummary", d.casualtiesSummary),
                 volunteersSummary = obj.optString("volunteersSummary", d.volunteersSummary),
                 logisticsSummary = obj.optString("logisticsSummary", d.logisticsSummary),

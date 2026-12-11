@@ -173,6 +173,10 @@ fun BmkgOfficialHotspotReleaseCard(
 ) {
     val context = LocalContext.current
     val repository = remember { KarhutlaHotspotRepository(context) }
+    val isOfficerSessionActive = remember(context, onFollowUpHotspot) {
+        com.example.data.local.OfficerAuthManager(context).isOfficerLoggedIn()
+    }
+    val effectiveOnFollowUpHotspot = if (isOfficerSessionActive) onFollowUpHotspot else null
 
     var releaseSummary by remember { mutableStateOf<BmkgOfficialHotspotReleaseSummary?>(null) }
     var selectedYearFilter by remember { mutableStateOf(BmkgReleaseYearFilter.ALL_SINCE_2025) }
@@ -755,11 +759,11 @@ fun BmkgOfficialHotspotReleaseCard(
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                                             modifier = Modifier.weight(1f)
                                         )
-                                        if (onFollowUpHotspot != null) {
+                                        if (effectiveOnFollowUpHotspot != null) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             HotspotFollowUpActionChip(
                                                 onClick = {
-                                                    onFollowUpHotspot(
+                                                    effectiveOnFollowUpHotspot(
                                                         buildHotspotFollowUpDraft(
                                                             dominantSubDistricts = highlightedMonth.dominantSubDistricts,
                                                             releaseDateFormatted = summary.releaseFormattedWib,
@@ -927,11 +931,11 @@ fun BmkgOfficialHotspotReleaseCard(
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
                                             modifier = Modifier.weight(1f)
                                         )
-                                        if (onFollowUpHotspot != null) {
+                                        if (effectiveOnFollowUpHotspot != null) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             HotspotFollowUpActionChip(
                                                 onClick = {
-                                                    onFollowUpHotspot(
+                                                    effectiveOnFollowUpHotspot(
                                                         buildHotspotFollowUpDraft(
                                                             dominantSubDistricts = item.dominantSubDistricts,
                                                             releaseDateFormatted = summary.releaseFormattedWib,
@@ -1033,11 +1037,11 @@ fun BmkgOfficialHotspotReleaseCard(
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                                             modifier = Modifier.weight(1f)
                                         )
-                                        if (onFollowUpHotspot != null) {
+                                        if (effectiveOnFollowUpHotspot != null) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             HotspotFollowUpActionChip(
                                                 onClick = {
-                                                    onFollowUpHotspot(
+                                                    effectiveOnFollowUpHotspot(
                                                         buildHotspotFollowUpDraft(
                                                             dominantSubDistricts = distRecap.subDistrictName,
                                                             releaseDateFormatted = summary.releaseFormattedWib,

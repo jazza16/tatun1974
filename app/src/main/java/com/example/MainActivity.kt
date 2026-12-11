@@ -1305,12 +1305,19 @@ fun WeatherAppScreen(
                                 }
 
                                 item {
+                                    val isOfficerLoggedInKarhutla = remember(context, uiState.selectedTab) {
+                                        com.example.data.local.OfficerAuthManager(context).isOfficerLoggedIn()
+                                    }
                                     com.example.ui.components.BmkgOfficialHotspotReleaseCard(
                                         currentDistrict = currentDistrict,
                                         isDark = isActuallyDark,
-                                        onFollowUpHotspot = { draft ->
-                                            pendingHotspotFollowUpDraft = draft
-                                            viewModel.selectTab(1)
+                                        onFollowUpHotspot = if (isOfficerLoggedInKarhutla) {
+                                            { draft ->
+                                                pendingHotspotFollowUpDraft = draft
+                                                viewModel.selectTab(1)
+                                            }
+                                        } else {
+                                            null
                                         }
                                     )
                                 }

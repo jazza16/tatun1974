@@ -144,6 +144,12 @@ fun IncidentCommandSystemTab(
     var location by rememberSaveable(commandRecord.id) { mutableStateOf(commandRecord.location) }
     var status by rememberSaveable(commandRecord.id) { mutableStateOf(commandRecord.status) }
 
+    LaunchedEffect(commandRecord.status, commandRecord.incidentName, commandRecord.location) {
+        status = commandRecord.status
+        incidentName = commandRecord.incidentName
+        location = commandRecord.location
+    }
+
     // 2. State Penunjukan Incident Commander (IC) - Input Manual & Date Picker Tanggal SK
     var icName by rememberSaveable(commandRecord.icName) { mutableStateOf(commandRecord.icName) }
     var icTitleAgency by rememberSaveable(commandRecord.icTitleAgency) { mutableStateOf(commandRecord.icTitleAgency) }
@@ -360,8 +366,7 @@ fun IncidentCommandSystemTab(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = {
-                                    status = optionStatus
-                                    icsRepo.updateIncidentHeaderAndStatus(
+                                    val res = icsRepo.updateIncidentHeaderAndStatus(
                                         incidentName = incidentName,
                                         location = location,
                                         status = optionStatus,
@@ -369,6 +374,21 @@ fun IncidentCommandSystemTab(
                                         officerNip = officerNip,
                                         officerRole = officerRole
                                     )
+                                    res.onSuccess { updated ->
+                                        status = updated.status
+                                        Toast.makeText(
+                                            context,
+                                            "Status Komando diperbarui ke ${updated.status}.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }.onFailure { err ->
+                                        status = commandRecord.status
+                                        Toast.makeText(
+                                            context,
+                                            err.message ?: "Perubahan status ditolak oleh Aturan Mutlak SKPDB.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 },
                                 label = {
                                     Text(
@@ -400,6 +420,15 @@ fun IncidentCommandSystemTab(
                                     .testTag("chip_ics_status_${optionStatus.replace(" ", "_")}")
                             )
                         }
+                    }
+
+                    if (!canEditIcAndSk) {
+                        Text(
+                            text = "🔒 Perubahan Status Darurat Bencana terkunci khusus Manajer, Pusdalops, IC, atau Tim SKPDB.",
+                            fontSize = 9.8.sp,
+                            color = Color(0xFFFCA5A5),
+                            lineHeight = 13.5.sp
+                        )
                     }
 
                     Row(
@@ -475,7 +504,7 @@ fun IncidentCommandSystemTab(
                                 )
                             ) {
                                 Text(
-                                    text = if (canEditIcAndSk) "AKSES EDIT: MANAJER" else "TERKUNCI (READ-ONLY)",
+                                    text = if (canEditIcAndSk) "AKSES EDIT: KOMANDO" else "TERKUNCI (READ-ONLY)",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (canEditIcAndSk) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
@@ -673,8 +702,7 @@ fun IncidentCommandSystemTab(
                                     officerRole = officerRole
                                 )
                                 res.onSuccess {
-                                    // Sinkronkan juga header jika berubah
-                                    icsRepo.updateIncidentHeaderAndStatus(
+                                    val headerRes = icsRepo.updateIncidentHeaderAndStatus(
                                         incidentName = incidentName,
                                         location = location,
                                         status = status,
@@ -682,11 +710,19 @@ fun IncidentCommandSystemTab(
                                         officerNip = officerNip,
                                         officerRole = officerRole
                                     )
-                                    Toast.makeText(
-                                        context,
-                                        "Penunjukan Incident Commander (IC) & Nomor SK berhasil disimpan ke Firestore incident_commands!",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    headerRes.onSuccess {
+                                        Toast.makeText(
+                                            context,
+                                            "Penunjukan Incident Commander (IC) & Nomor SK berhasil disimpan ke Firestore incident_commands!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(
+                                            context,
+                                            err.message ?: "IC tersimpan, namun header/status belum valid.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }.onFailure { err ->
                                     Toast.makeText(
                                         context,
@@ -718,9 +754,27 @@ fun IncidentCommandSystemTab(
         }
 
         // =========================================================================================
-        // 3. BAGIAN STRUKTUR SEKSI KOMANDO (KREDENSIAL RESMI PERSONIL BPBD)
+        // 2B. SKEMA KHUSUS SKPDB — POSKO UTAMA, POS LAPANGAN, WADAN, STAF KOMANDO & SK AKTIVASI
         // =========================================================================================
         item {
+            SkpdbPoskoAndCommandStaffCard(
+                commandRecord = commandRecord,
+                officersDirectory = officersDirectory,
+                icsRepo = icsRepo,
+                officerName = officerName,
+                officerNip = officerNip,
+                officerRole = officerRole,
+                canEditIcAndSk = canEditIcAndSk
+            )
+        }
+
+        // =========================================================================================
+        // 3. BAGIAN STRUKTUR SEKSI KOMANDO (STAF UMUM SKPDB — KREDENSIAL RESMI PERSONIL BPBD)
+        // =========================================================================================
+        item {
+            val emergencyAssignedCount = remember(officersDirectory) {
+                officersDirectory.count { it.isEmergencyCommandAssigned }
+            }
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = IcsCard),
@@ -743,8 +797,8 @@ fun IncidentCommandSystemTab(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "3. STRUKTUR SEKSI KOMANDO",
-                                fontSize = 12.sp,
+                                text = "3. STRUKTUR SEKSI KOMANDO (STAF UMUM SKPDB)",
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IcsCyan,
                                 maxLines = 1,
@@ -752,9 +806,13 @@ fun IncidentCommandSystemTab(
                             )
                         }
                         Text(
-                            text = "Terhubung dengan ${officersDirectory.size} personil kredensial resmi BPBD Kab. Mukomuko",
+                            text = if (emergencyAssignedCount > 0) {
+                                "${officersDirectory.size} personil terhubung • $emergencyAssignedCount berstatus IC/SKPDB otomatis diprioritaskan paling atas"
+                            } else {
+                                "Terhubung dengan ${officersDirectory.size} personil kredensial resmi BPBD Kab. Mukomuko"
+                            },
                             fontSize = 10.sp,
-                            color = Color(0xFF94A3B8)
+                            color = if (emergencyAssignedCount > 0) Color(0xFF86EFAC) else Color(0xFF94A3B8)
                         )
                     }
 
@@ -804,15 +862,7 @@ fun IncidentCommandSystemTab(
 
                     Button(
                         onClick = {
-                            icsRepo.updateIncidentHeaderAndStatus(
-                                incidentName = incidentName,
-                                location = location,
-                                status = status,
-                                officerName = officerName,
-                                officerNip = officerNip,
-                                officerRole = officerRole
-                            )
-                            val res = icsRepo.updateSectionOfficers(
+                            val secRes = icsRepo.updateSectionOfficers(
                                 sectionOperationsOfficer = sectionOps,
                                 sectionPlanningOfficer = sectionPlan,
                                 sectionLogisticsOfficer = sectionLog,
@@ -821,11 +871,33 @@ fun IncidentCommandSystemTab(
                                 officerNip = officerNip,
                                 officerRole = officerRole
                             )
-                            res.onSuccess {
+                            secRes.onSuccess {
+                                val headerRes = icsRepo.updateIncidentHeaderAndStatus(
+                                    incidentName = incidentName,
+                                    location = location,
+                                    status = status,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    officerRole = officerRole
+                                )
+                                headerRes.onSuccess {
+                                    Toast.makeText(
+                                        context,
+                                        "Struktur 4 Seksi Komando & status berhasil disimpan ke koleksi incident_commands!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.message ?: "Seksi tersimpan, namun status/header ditolak.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }.onFailure { err ->
                                 Toast.makeText(
                                     context,
-                                    "Struktur 4 Seksi Komando berhasil disimpan ke koleksi incident_commands!",
-                                    Toast.LENGTH_SHORT
+                                    err.message ?: "Gagal menyimpan Struktur 4 Seksi Komando.",
+                                    Toast.LENGTH_LONG
                                 ).show()
                             }
                         },
@@ -1043,7 +1115,7 @@ fun IncidentCommandSystemTab(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun IcsOfficerDropdownField(
+internal fun IcsOfficerDropdownField(
     label: String,
     selectedOfficer: String,
     officers: List<IcsOfficerOption>,
@@ -1080,16 +1152,40 @@ private fun IcsOfficerDropdownField(
                 val optionText = officer.dropdownDisplayLabel
                 DropdownMenuItem(
                     text = {
-                        Column {
-                            Text(
-                                text = officer.fullName,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = officer.fullName,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (officer.isEmergencyCommandAssigned) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (officer.isIcAssigned) Color(0xFFFCE7F3) else Color(0xFFDCFCE7),
+                                        border = BorderStroke(
+                                            0.8.dp,
+                                            if (officer.isIcAssigned) Color(0xFFBE123C) else Color(0xFF166534)
+                                        )
+                                    ) {
+                                        Text(
+                                            text = if (officer.isIcAssigned) "IC DARURAT" else "TIM SKPDB",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (officer.isIcAssigned) Color(0xFFBE123C) else Color(0xFF166534),
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Text(
                                 text = "${officer.roleTitle} • NIP: ${officer.nip.ifBlank { "-" }}",
                                 fontSize = 10.sp,
-                                color = Color(0xFF64748B)
+                                color = if (officer.isEmergencyCommandAssigned) Color(0xFF0F766E) else Color(0xFF64748B)
                             )
                         }
                     },
@@ -1238,7 +1334,7 @@ private fun IcInstructionTimelineCard(
 }
 
 @Composable
-private fun icsInputColors() = OutlinedTextFieldDefaults.colors(
+internal fun icsInputColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
     disabledTextColor = Color(0xFF94A3B8),

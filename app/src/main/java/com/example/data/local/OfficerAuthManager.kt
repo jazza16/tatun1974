@@ -47,11 +47,32 @@ object OfficerRoles {
     const val OPERATOR = "Operator Pusdalops"
     const val PETUGAS_JAGA = "Petugas Jaga Siaga / Piket"
     const val PETUGAS_LAPANGAN = "Petugas Lapangan TRC / Logistik"
+    const val IC = "IC (Incident Commander • Tanggap Darurat)"
+    const val SKPDB = "SKPDB (Tanggap Darurat)"
+
+    private val IC_WORD_REGEX = Regex("\\bIC\\b", RegexOption.IGNORE_CASE)
+
+    fun isIcRole(role: String?): Boolean {
+        val clean = role?.trim().orEmpty()
+        if (clean.isBlank()) return false
+        return clean.equals("IC", ignoreCase = true) ||
+            IC_WORD_REGEX.containsMatchIn(clean) ||
+            clean.contains("Incident Commander", ignoreCase = true) ||
+            clean.contains("Komandan Penanganan", ignoreCase = true)
+    }
+
+    fun isSkpdbRole(role: String?): Boolean {
+        val clean = role?.trim().orEmpty()
+        if (clean.isBlank()) return false
+        return clean.contains("SKPDB", ignoreCase = true)
+    }
 
     val ALL_ROLES = listOf(
         SUPER_ADMIN,
         RBAC_OPERATOR,
         PENGAWAS,
+        IC,
+        SKPDB,
         SEKRETARIS,
         KABID_KL,
         KABID_RR,
@@ -71,15 +92,17 @@ object OfficerRoles {
         role.equals(SUPER_ADMIN, ignoreCase = true) -> 0
         role.contains("Pengawas", ignoreCase = true) -> 1
         role.contains("Manajer", ignoreCase = true) || role.contains("Manager", ignoreCase = true) -> 2
-        role.contains("Sekretaris", ignoreCase = true) -> 3
-        role.contains("Kabid KL", ignoreCase = true) -> 4
-        role.contains("Kabid RR", ignoreCase = true) -> 5
-        role.contains("Supervisor", ignoreCase = true) -> 6
-        role.contains("Koord", ignoreCase = true) || role.contains("Administrasi", ignoreCase = true) -> 7
-        role.contains("Operator", ignoreCase = true) -> 8
-        role.contains("Piket", ignoreCase = true) || role.contains("Jaga", ignoreCase = true) -> 9
-        role.contains("Lapangan", ignoreCase = true) || role.contains("Logistik", ignoreCase = true) || role.contains("TRC", ignoreCase = true) -> 10
-        else -> 11
+        isIcRole(role) -> 3
+        isSkpdbRole(role) -> 4
+        role.contains("Sekretaris", ignoreCase = true) -> 5
+        role.contains("Kabid KL", ignoreCase = true) -> 6
+        role.contains("Kabid RR", ignoreCase = true) -> 7
+        role.contains("Supervisor", ignoreCase = true) -> 8
+        role.contains("Koord", ignoreCase = true) || role.contains("Administrasi", ignoreCase = true) -> 9
+        role.contains("Operator", ignoreCase = true) -> 10
+        role.contains("Piket", ignoreCase = true) || role.contains("Jaga", ignoreCase = true) -> 11
+        role.contains("Lapangan", ignoreCase = true) || role.contains("Logistik", ignoreCase = true) || role.contains("TRC", ignoreCase = true) -> 12
+        else -> 13
     }
 }
 

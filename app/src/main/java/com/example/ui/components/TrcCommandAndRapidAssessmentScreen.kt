@@ -81,6 +81,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.local.OfficerAuthManager
+import com.example.data.repository.IncidentCommandRecord
+import com.example.data.repository.IncidentCommandRepository
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.TrcLogisticsFollowUpRequest
@@ -415,6 +417,14 @@ private fun TrcRapidAssessmentInputTab(
     assessment: TrcRapidAssessmentState,
     onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit
 ) {
+    val context = LocalContext.current
+    val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
+    val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
+    val icsOfficers by icsRepo.officersDirectory.collectAsStateWithLifecycle()
+    val skpdbValidation = remember(commandRecord, icsOfficers) {
+        commandRecord.validateMandatorySkpdbRules(icsOfficers)
+    }
+
     var hazardExpanded by remember { mutableStateOf(false) }
     var districtExpanded by remember { mutableStateOf(false) }
     var accessExpanded by remember { mutableStateOf(false) }
@@ -501,6 +511,41 @@ private fun TrcRapidAssessmentInputTab(
                                     selectedLabelColor = Color.White
                                 ),
                                 modifier = Modifier.heightIn(min = 40.dp)
+                            )
+                        }
+                    }
+
+                    // Sinkronisasi Komando SKPDB Aktif (Perka BNPB 3/2016)
+                    val isDaruratConflict = assessment.alertLevel.contains("TANGGAP DARURAT", ignoreCase = true) && !skpdbValidation.isCompliant
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isDaruratConflict) Color(0xFF450A0A) else CmdNavy,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDaruratConflict) CmdRed else Color(0xFF4ADE80).copy(alpha = 0.6f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("banner_trc_skpdb_sync")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (skpdbValidation.isCompliant) {
+                                    "✓ SINKRON SKPDB (${commandRecord.status.uppercase()}): IC ${commandRecord.icName}"
+                                } else {
+                                    "⛔ ATURAN MUTLAK SKPDB: ${skpdbValidation.violations.first()}"
+                                },
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (skpdbValidation.isCompliant) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                            )
+                            Text(
+                                text = "Posko Utama: ${commandRecord.poskoUtamaName} • SK SKPDB: ${commandRecord.skSkpdbNumber}",
+                                fontSize = 9.6.sp,
+                                color = Color(0xFFCBD5E1)
                             )
                         }
                     }

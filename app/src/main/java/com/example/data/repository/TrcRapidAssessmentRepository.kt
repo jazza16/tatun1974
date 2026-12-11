@@ -1072,9 +1072,12 @@ class TrcRapidAssessmentRepository internal constructor(
     }
 
     /**
-     * Menerbitkan Surat Perintah Tugas (SPT) TRC dengan penegakan RBAC ketat:
-     * HANYA Pejabat Tier 1 (Manajer Pusdalops-PB) dan Tier 2 (Kalaksa/Pengawas/Supervisor/Koord. Administrasi)
-     * yang berwenang men-generate Surat Tugas TRC agar tidak disalahgunakan dalam tugas dan kewenangan.
+     * Menerbitkan Surat Perintah Tugas (SPT) TRC dengan penegakan RBAC & Aturan Mutlak SKPDB:
+     * 1. HANYA Pejabat Tier 1 (Manajer Pusdalops-PB) dan Tier 2 (Kalaksa/Pengawas/Supervisor/Koord. Administrasi/IC/SKPDB)
+     *    yang berwenang men-generate Surat Tugas TRC guna mencegah penyalahgunaan tugas dan kewenangan.
+     * 2. Dalam status Tanggap Darurat (atau saat SKPDB Tanggap Darurat aktif) untuk SPT TRC/DALA,
+     *    penerbitan SPT wajib tervalidasi terhadap kelengkapan SKPDB (IC, SK IC, SK SKPDB, Posko Utama, 4 Seksi)
+     *    dan menautkan referensi legalitas SKPDB aktif.
      */
     fun issueAssignmentOrderAuthorized(
         officerRole: String?,
@@ -1084,12 +1087,38 @@ class TrcRapidAssessmentRepository internal constructor(
             val resolvedTier = com.example.security.UserRole.fromRoleString(officerRole)
             return Result.failure(
                 SecurityException(
-                    "Akses Ditolak (${resolvedTier.tierCode}): Fungsi Generate Surat Perintah Tugas (SPT) TRC mutlak hanya dapat diakses oleh Pejabat Tier 1 (Manajer) dan Tier 2 (Kalaksa/Pengawas/Supervisor/Koordinator) guna mencegah penyalahgunaan tugas dan kewenangan."
+                    "Akses Ditolak (${resolvedTier.tierCode}): Fungsi Generate Surat Perintah Tugas (SPT) TRC mutlak hanya dapat diakses oleh Pejabat Tier 1 (Manajer) dan Tier 2 (Kalaksa/Pengawas/Supervisor/Koordinator/IC/SKPDB) guna mencegah penyalahgunaan tugas dan kewenangan."
                 )
             )
         }
-        recordAssignmentOrder(order)
-        return Result.success(order)
+        val ctx = appContext
+        var finalOrder = order
+        if (ctx != null && order.assignmentType != TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP) {
+            val icsRepo = IncidentCommandRepository.getInstance(ctx)
+            val icsRecord = icsRepo.incidentCommand.value
+            val isTanggapDarurat = order.alertLevel.contains("TANGGAP DARURAT", ignoreCase = true) ||
+                icsRecord.status.equals(IncidentCommandRecord.STATUS_TANGGAP_DARURAT, ignoreCase = true)
+            if (isTanggapDarurat) {
+                val validation = icsRecord.validateMandatorySkpdbRules(icsRepo.officersDirectory.value)
+                if (!validation.isCompliant) {
+                    return Result.failure(
+                        IllegalStateException(
+                            "ATURAN MUTLAK SKPDB TANGGAP DARURAT: Penerbitan SPT ${TrcStandards.sptTypeShortBadge(order.assignmentType)} ditolak karena kelengkapan SKPDB belum sah — ${validation.violations.first()}"
+                        )
+                    )
+                }
+                if (!order.assignmentBasisSummary.contains("Acuan SKPDB:", ignoreCase = true)) {
+                    val skpdbRef = "Acuan SKPDB: SK ${icsRecord.skSkpdbNumber} • IC: ${icsRecord.icName} • Posko Utama: ${icsRecord.poskoUtamaName}"
+                    finalOrder = order.copy(
+                        assignmentBasisSummary = listOf(order.assignmentBasisSummary.trim(), skpdbRef)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • ")
+                    )
+                }
+            }
+        }
+        recordAssignmentOrder(finalOrder)
+        return Result.success(finalOrder)
     }
 
     private fun defaultInitialAssessment(): TrcRapidAssessmentState {

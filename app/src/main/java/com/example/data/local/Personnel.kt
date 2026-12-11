@@ -54,6 +54,8 @@ object OfficialAsnBpbdPersonnel {
     const val ROLE_MANAJER = "Manajer Pusdalops-PB"
     const val ROLE_OPERATOR = "Operator Pusdalops"
     const val ROLE_STAF_LOGISTIK_TRC = "Staf Logistik/TRC"
+    const val ROLE_IC = OfficerRoles.IC
+    const val ROLE_SKPDB = OfficerRoles.SKPDB
 
     val ASN_MUKOMUKO_2026_LIST: List<Pair<String, String>> = listOf(
         "A. RAHMAN" to "197906132005021002",
@@ -339,6 +341,10 @@ object OfficialAsnBpbdPersonnel {
                 }
             }
         val formatted = when {
+            OfficerRoles.isIcRole(effectiveRole) ->
+                "Incident Commander (IC) Penanganan Darurat Bencana Kabupaten Mukomuko"
+            OfficerRoles.isSkpdbRole(effectiveRole) ->
+                "Tim Sistem Komando Penanganan Darurat Bencana (SKPDB) Kabupaten Mukomuko"
             effectiveRole.contains("Pengawas", ignoreCase = true) ||
                 effectiveRole.contains("Kalak", ignoreCase = true) ||
                 effectiveRole.contains("Kepala Pelaksana", ignoreCase = true) ->
@@ -396,6 +402,10 @@ object OfficialAsnBpbdPersonnel {
 
     fun getRoleBadgeColor(role: String): Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color> {
         return when {
+            OfficerRoles.isIcRole(role) ->
+                Pair(androidx.compose.ui.graphics.Color(0xFFFCE7F3), androidx.compose.ui.graphics.Color(0xFFBE123C)) // Crimson Komando Darurat IC
+            OfficerRoles.isSkpdbRole(role) ->
+                Pair(androidx.compose.ui.graphics.Color(0xFFDCFCE7), androidx.compose.ui.graphics.Color(0xFF166534)) // Hijau Taktis Komando SKPDB
             role.contains("Pengawas", ignoreCase = true) ->
                 Pair(androidx.compose.ui.graphics.Color(0xFFEDE9FE), androidx.compose.ui.graphics.Color(0xFF6D28D9)) // Ungu
             role.contains("Sekretaris", ignoreCase = true) ->

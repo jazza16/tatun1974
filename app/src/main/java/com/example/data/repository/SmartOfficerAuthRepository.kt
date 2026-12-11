@@ -663,6 +663,8 @@ class SmartOfficerAuthRepository(private val context: Context) {
             )
         )
 
+        runCatching { IncidentCommandRepository.getInstance(context).refreshOfficersDirectory() }
+
         return@withContext Result.success(
             ManualOfficerRegistrationResult(
                 profile = savedProfile,
@@ -763,6 +765,8 @@ class SmartOfficerAuthRepository(private val context: Context) {
             false
         }
 
+        runCatching { IncidentCommandRepository.getInstance(context).refreshOfficersDirectory() }
+
         return@withContext Result.success(cloudSynced)
     }
 
@@ -839,6 +843,8 @@ class SmartOfficerAuthRepository(private val context: Context) {
                     deviceInfo = "Tersimpan Permanen Lokal & Cloud=$cloudSynced (${Build.MANUFACTURER} ${Build.MODEL})"
                 )
             )
+
+            runCatching { IncidentCommandRepository.getInstance(context).refreshOfficersDirectory() }
 
             Result.success(restoredRoster to cloudSynced)
         } catch (e: Exception) {
@@ -923,6 +929,8 @@ class SmartOfficerAuthRepository(private val context: Context) {
                 )
             )
 
+            runCatching { IncidentCommandRepository.getInstance(context).refreshOfficersDirectory() }
+
             Result.success(officerAuthManager.getOfficerRoster() to cloudSynced)
         } catch (e: Exception) {
             Log.e(TAG, "Gagal memulihkan personil ASN ${profile.nip}: ${e.message}", e)
@@ -992,6 +1000,8 @@ class SmartOfficerAuthRepository(private val context: Context) {
                     deviceInfo = "Tersimpan Permanen Lokal & Cloud=$cloudSynced (${Build.MANUFACTURER} ${Build.MODEL})"
                 )
             )
+
+            runCatching { IncidentCommandRepository.getInstance(context).refreshOfficersDirectory() }
 
             Result.success(savedList to cloudSynced)
         } catch (e: Exception) {

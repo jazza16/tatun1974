@@ -63,8 +63,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
 import com.example.data.local.CitizenDisasterReportEntity
+import com.example.data.repository.IncidentCommandRecord
+import com.example.data.repository.IncidentCommandRepository
 import com.example.data.repository.TrcAppointedVolunteer
 import com.example.data.repository.TrcAsnMember
 import com.example.data.repository.TrcAssignmentOrder
@@ -127,6 +130,12 @@ fun TrcPersonnelAssignmentTab(
     val allVolunteers by volunteerRepo.allVolunteers.collectAsState(
         initial = PersonnelAutoSyncResolver.getCachedOrSeededVolunteers()
     )
+    val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
+    val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
+    val icsOfficers by icsRepo.officersDirectory.collectAsStateWithLifecycle()
+    val skpdbValidation = remember(commandRecord, icsOfficers) {
+        commandRecord.validateMandatorySkpdbRules(icsOfficers)
+    }
     LaunchedEffect(allVolunteers) {
         if (allVolunteers.isNotEmpty()) {
             PersonnelAutoSyncResolver.updateCachedVolunteers(allVolunteers)
@@ -387,6 +396,44 @@ fun TrcPersonnelAssignmentTab(
                                 text = "Menggunakan KOP Surat Standar Resmi BPBD • Perka BNPB No. 9/2008 (TRC) & Perka BNPB No. 15/2011 (DALA).",
                                 fontSize = 10.5.sp,
                                 color = Color(0xFF94A3B8)
+                            )
+                        }
+                    }
+
+                    // Status Tautan Legalitas SKPDB (Perka BNPB No. 3/2016)
+                    val sptNeedsSkpdbCheck = selectedSptType != TrcStandards.SPT_TYPE_CITIZEN_FOLLOWUP &&
+                        (assessment.alertLevel.contains("TANGGAP DARURAT", ignoreCase = true) ||
+                            commandRecord.status.equals(IncidentCommandRecord.STATUS_TANGGAP_DARURAT, ignoreCase = true))
+                    val sptSkpdbBlocked = sptNeedsSkpdbCheck && !skpdbValidation.isCompliant
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (sptSkpdbBlocked) Color(0xFF450A0A) else TrcSurfaceDark,
+                        border = BorderStroke(
+                            1.dp,
+                            if (sptSkpdbBlocked) TrcRed else TrcCyan.copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_trc_spt_skpdb_anchor")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (sptSkpdbBlocked) {
+                                    "⛔ ATURAN MUTLAK SKPDB: ${skpdbValidation.violations.first()}"
+                                } else {
+                                    "✓ TAUTAN SKPDB AKTIF (${commandRecord.status.uppercase()}): SK ${commandRecord.skSkpdbNumber}"
+                                },
+                                fontSize = 9.8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (sptSkpdbBlocked) Color(0xFFFCA5A5) else TrcCyan
+                            )
+                            Text(
+                                text = "IC: ${commandRecord.icName} • Posko Utama: ${commandRecord.poskoUtamaName}",
+                                fontSize = 9.8.sp,
+                                color = Color(0xFFCBD5E1)
                             )
                         }
                     }
@@ -773,13 +820,13 @@ fun TrcPersonnelAssignmentTab(
                                     tteDocId = UUID.randomUUID().toString()
                                 )
                                 val authResult = onOrderIssued(order)
-                                authResult.onSuccess {
+                                authResult.onSuccess { issuedOrder ->
                                     val pdfFile = TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
                                         context = context,
-                                        order = order,
+                                        order = issuedOrder,
                                         launchShareIntent = true
                                     )
-                                    onOrderIssued(order.copy(pdfFilePath = pdfFile.absolutePath))
+                                    onOrderIssued(issuedOrder.copy(pdfFilePath = pdfFile.absolutePath))
                                 }.onFailure { err ->
                                     Toast.makeText(
                                         context,
