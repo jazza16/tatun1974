@@ -1,35 +1,36 @@
-# Catatan Rilis Resmi SIPAGAR KITA v1.4.5 — "In-App SOP Kontekstual, Telemetri Resmi & Kalibrasi Laporan Harian, Peta Taktis Hemat Baterai & Proteksi SPT Relawan"
+# Catatan Rilis Resmi SIPAGAR KITA v1.4.6 — "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi & Kuis Kesiapsiagaan 15 Kecamatan, Slide Kolom TTE Kiri & Perapian Ruang Kerja"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
-*Versi Rilis: **v1.4.5** (versionCode 25) | Tanggal Rilis: **8 Desember 2026***
+*Versi Rilis: **v1.4.6** (versionCode 26) | Tanggal Rilis: **10 Desember 2026***
 
 ---
 
 ## Ringkasan Rilis
-Rilis **SIPAGAR KITA v1.4.5 (Build 25)** menghadirkan **Fitur In-App SOP & Panduan Kontekstual** lintas seluruh modul utama dengan penempatan ikon info yang disesuaikan secara ketat tanpa mengubah tata letak UI, penguatan keamanan akses SPT Relawan berbasis **ID Perangkat (Device-ID Binding)**, optimasi **Peta Taktis WRS-NTWC & Karhutla Hemat Baterai** dengan tile caching lokal dan Dark Mode otomatis, aksi cepat tindak lanjut **Rilis Resmi Hotspot BMKG / Sipongi**, serta integrasi **Telemetri Resmi & Kalibrasi Lapangan** pada Form Laporan Harian Pusdalops.
+Rilis **SIPAGAR KITA v1.4.6 (Build 26)** menghadirkan **Pengembangan Skema Khusus Sistem Komando Penanganan Darurat Bencana (SKPDB) sesuai Perka BNPB No. 3 Tahun 2016** beserta **Penegakan Aturan Mutlak Lintas Modul & Cloud Firestore**, penguatan **Validasi Anti-HOAX & Metode Pembuktian Terbalik (*Cross-Check* Wilayah)**, modul **Simulasi & Kuis Kesiapsiagaan Interaktif 15 Kecamatan (100% Offline)**, **Opsi Slide ON/OFF Kolom TTE Sebelah Kiri** pada Form Kop Resmi Rilis, serta **Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas**.
 
 ---
 
-## ✨ Pembaruan Terbaru pada v1.4.5 (Build 25)
-- **Fitur In-App SOP & Panduan Kontekstual**:
-  - Menghadirkan panduan operasional kontekstual berbasis Bottom Sheet bernomor yang dapat di-scroll dengan tombol **Mengerti** serta penyimpanan teks SOP terpisah di seluruh 9 modul utama (Laporan Warga, Logistik, Sirene, ICS, DALA & TRC, Laporan Harian, Kesekretariatan, Relawan, dan Karhutla).
-- **Penempatan ikon info In-App SOP & Panduan Kontekstual telah disesuaikan secara ketat**:
-  - Ikon info (20–22dp) diletakkan di ujung paling kanan AppBar untuk modul ber-AppBar dan menggunakan overlay pojok kanan atas untuk kartu tanpa AppBar sehingga tata letak, font, padding, dan elemen yang sudah ada tetap utuh tanpa terpotong atau bergeser.
-- **Sinkronisasi Otomatis untuk Relawan Pendaftar: SPT pribadi relawan berbasis pencocokan ID Perangkat (*Device Binding*)**:
-  - Memastikan hanya perangkat pendaftar yang cocok dengan ID Perangkat saat registrasi atau Admin Pusdalops yang dapat mengunduh dokumen SPT pribadi serta melakukan Check-in/Check-out Posko, disertai penyamaran otomatis NIK & No. HP di ruang publik.
-- **Integrasi Inovasi BRIN `"Aktifkan Prediksi AI (Simulasi GEOMIMO BRIN)"`**:
-  - Tersedia tombol toggle yang nonaktif secara bawaan di atas peta Monitoring Karhutla. Saat diaktifkan, peta menampilkan banner **`"AI PREDICTION ACTIVE: Data Simulasi BRIN"`**, vektor panah arah sebaran angin/asap beserta kartu prediksi risiko berbasis arsitektur *Abstraction Layer* (`GeomimoService` & `GeomimoViewModel`), serta memperbarui legenda sumber di bawah peta menjadi **`"Sumber: FIRMS, BMKG, & Prediksi AI GEOMIMO (Simulasi)"`**.
-- **Optimasi Peta Geospasial Taktis (WRS-NTWC & Karhutla) Hemat Baterai & Kuota**:
-  - Aktivasi tile caching lokal persisten, pergantian otomatis CartoDB Positron Light / CartoDB Dark Matter sesuai tema perangkat, pelacakan GPS *on-demand* (nonaktif secara default demi hemat baterai), serta pembersihan memori controller saat keluar peta.
-- **Filter High Confidence (>80%) & Aksi Cepat "Tindak Lanjuti" Hotspot BMKG / Sipongi**:
-  - Penyaringan titik panas kategori Tinggi (>80%) dan autofill langsung ke Form Laporan Harian / Laporan Warga Karhutla berdasarkan kecamatan dominan dan data rilis Sipongi BMKG.
-- **Integrasi Sumber Data Resmi, Mode Kondusif Bersih & Grid Presisi 15 Kecamatan (3×5)**:
-  - Form Laporan Harian dimulai bersih dalam mode default **Kondusif**, dilengkapi blok otomatis CAP XML BMKG, Anomali Hidrometeorologi 30 Hari, TMA Sungai Nyata, Referensi Gempa WRS, serta ekspor PDF/JPG resolusi tinggi berstandar TTE QR Code berjenjang.
-- **Pembaruan Langsung (*In-Place Upgrade* Build 25)**:
-  - Meningkatkan `versionCode` menjadi **25** (`v1.4.5`) agar petugas mudah membedakan APK terbaru dan perangkat versi sebelumnya dapat langsung memperbarui tanpa menghapus arsip laporan maupun sesi login lokal.
+## ✨ Pembaruan Terbaru pada v1.4.6 (Build 26)
+- **Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul**:
+  - **Penugasan Khusus Darurat `IC` & `SKPDB` di Direktori Personil**: Penambahan penugasan `IC` (*Incident Commander*) dan `SKPDB` (Tim SKPDB) lengkap dengan tab filter, lencana khusus, dan sinkronisasi langsung ke modul Komando.
+  - **Panel 2B. Posko Utama & Staf Komando SKPDB**: Pengelolaan **Pos Komando Utama (Posko Utama)**, **Pos Komando Lapangan (Poslap)**, **Wakil Komandan**, serta **3 Staf Komando** (*Safety Officer*/Keselamatan, *PIO*/Humas, dan *Liaison Officer*/Penghubung Lintas Sektor), disertai pemrioritasan otomatis personil berstatus `IC`/`SKPDB` paling atas di seluruh dropdown komando.
+  - **Penerbitan SK Aktivasi SKPDB (`300.2.6`)**: Ekspor dokumen PDF A4 & Cetak langsung **Surat Keputusan Aktivasi SKPDB** berstandar Permendagri No. 1/2023 & 83/2022.
+  - **Aturan Mutlak Lintas Modul & Cloud Firestore**: Validasi kelengkapan wajib (`IC`, Nomor SK, Posko Utama, Wadan/Staf Komando, dan 4 Seksi Komando) sebelum penetapan status **Tanggap Darurat**, ekspor SK PDF, maupun penerbitan **SPT TRC/DALA** saat Tanggap Darurat, lengkap dengan penguncian **RBAC Cloud Firestore** atas perubahan status darurat, data IC/SKPDB, dan siaran **MANDAT IC**.
+- **Fitur Tandai Sebagai HOAX Terintegrasi Metode Pembuktian Terbalik (*Cross-Check* Wilayah)**:
+  - Petugas Pusdalops dapat menandai laporan palsu melalui dialog konfirmasi wajib dengan tombol kirim ringkasan *Cross-Check* ke **Kades, Lurah, atau Camat** tanpa membuka identitas pelapor, pemilihan unsur perangkat wilayah & saluran konfirmasi, alasan wajib, jejak audit NIP petugas otomatis, serta sakelar pemblokiran perangkat/nomor pelapor berbasis hash SHA-256.
+- **Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline)**:
+  - Menghadirkan skenario darurat berjenjang (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Pembuktian Terbalik & Posko Destana, serta Karhutla Lahan Gambut) dan kuis adaptif ber-pembahasan SOP BPBD untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, & Perangkat Desa/Destana) di 15 Kecamatan Kabupaten Mukomuko.
+- **Opsi Slide ON/OFF Kolom TTE Sebelah Kiri pada Form Kop Resmi Rilis & Laporan Berjenjang BPBD**:
+  - Fleksibilitas tata naskah dinas untuk menampilkan atau mengosongkan kolom pejabat pelapor (kiri) secara sinkron pada form, pratinjau, cetak PDF A4, dan arsip E-Office.
+- **Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas**:
+  - Penataan ulang tombol aksi kartu insiden menjadi baris simetris penuh sesuai urutan kerja (`Bukti TRC`, `Validasi/Selesai`, `SPT/Rute`, `HOAX/Hapus`) serta perampingan kartu metrik dan tombol menu Ruang Kerja.
+- **Sinkronisasi Inovasi BRIN GEOMIMO & Relawan *Device Binding***:
+  - Arsitektur siap-API simulasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla (toggle nonaktif bawaan) serta SPT pribadi relawan berbasis pencocokan ID perangkat.
+- **Pembaruan Langsung (*In-Place Upgrade* Build 26)**:
+  - Meningkatkan `versionCode` menjadi **26** (`v1.4.6`) agar perangkat `v1.4.5` maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus arsip laporan maupun sesi login lokal.
 
 ---
 
-> 📄 **Riwayat lengkap seluruh versi (v1.0.0 – v1.4.5)** tersedia di berkas [`CHANGELOG.md`](./CHANGELOG.md) serta pada menu **Info Aplikasi → Riwayat Catatan Rilis Versi** di dalam aplikasi.
+> 📄 **Riwayat lengkap seluruh versi (v1.0.0 – v1.4.6)** tersedia di berkas [`CHANGELOG.md`](./CHANGELOG.md) serta pada menu **Info Aplikasi → Riwayat Catatan Rilis Versi** di dalam aplikasi.
 
 *Pusdalops-PB BPBD Kabupaten Mukomuko — Siaga, Tanggap, Tangguh Menghadapi Bencana.*

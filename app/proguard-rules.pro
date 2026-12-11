@@ -102,3 +102,10 @@
 -dontwarn com.google.android.gms.auth.**
 -keep class com.example.util.OfficialDailyTelemetryFormatter { *; }
 -keep class com.example.util.OfficialDailyTelemetryFormatter$** { *; }
+
+# 10. CameraX & ML Kit On-Device OCR (Pemindaian Cepat e-KTP/NIK Offline)
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+-keep class androidx.camera.** { *; }
+-dontwarn androidx.camera.**
+

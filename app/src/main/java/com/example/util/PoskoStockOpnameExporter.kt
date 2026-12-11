@@ -428,14 +428,23 @@ object PoskoStockOpnameExporter {
         sb.appendLine()
 
         // BAGIAN III: BUKU BESAR (LEDGER) MUTASI KELUAR & DISTRIBUSI BANTUAN BERBASIS NIK 16 DIGIT
-        sb.appendLine("BAGIAN III: BUKU BESAR PERTANGGUNGJAWABAN DISTRIBUSI BANTUAN WARGA (TERVERIFIKASI NIK 16 DIGIT)")
-        sb.appendLine("No,ID Transaksi,NIK Penerima (16 Digit PK),Nama Penerima Bantuan,Kelompok Rentan,Kode Barang,Nama Komoditas,Jumlah Disalurkan,Satuan,Posko Penyalur,Petugas Penyalur,Waktu Penyerahan")
+        sb.appendLine("BAGIAN III: BUKU BESAR PERTANGGUNGJAWABAN DISTRIBUSI BANTUAN WARGA (TERVERIFIKASI NIK 16 DIGIT & KODE WILAYAH MUKOMUKO 170601-170615)")
+        sb.appendLine("No,ID Transaksi,NIK Penerima (16 Digit PK),Status Wilayah KTP,Kode & Wilayah Asal NIK,Catatan Audit Domisili Non-1706,Nama Penerima Bantuan,Kelompok Rentan,Kode Barang,Nama Komoditas,Jumlah Disalurkan,Satuan,Posko Penyalur,Petugas Penyalur,Waktu Penyerahan")
         distributionLedger.forEachIndexed { idx, log ->
+            val regionStatusLabel = if (log.isMukomukoNik) "KTP MUKOMUKO (1706)" else "KTP LUAR DAERAH (BERSYARAT)"
+            val domicileAuditCell = if (log.isMukomukoNik) {
+                "-"
+            } else {
+                "[${log.domicileVerifierRole.ifBlank { "Verifikasi Posko" }}] ${log.nonMukomukoDomicileReason}"
+            }
             sb.appendLine(
                 listOf(
                     (idx + 1).toString(),
                     sanitizeCsvCell(log.distributionId),
                     sanitizeCsvCell("'${log.recipientNik}"),
+                    sanitizeCsvCell(regionStatusLabel),
+                    sanitizeCsvCell(log.originRegionLabel.ifBlank { log.originRegionCode }),
+                    sanitizeCsvCell(domicileAuditCell),
                     sanitizeCsvCell(log.recipientName),
                     sanitizeCsvCell(log.vulnerabilityGroup),
                     sanitizeCsvCell(log.commodityCode),
@@ -929,10 +938,15 @@ object PoskoStockOpnameExporter {
                 }
                 canvas.drawRect(MARGIN, rowTop, A4_WIDTH - MARGIN, rowBottom, gridLinePaint)
 
+                val regionTag = if (log.isMukomukoNik) {
+                    "MKM-${log.originRegionCode.takeLast(2).ifBlank { "1706" }}"
+                } else {
+                    "LUAR-1706/AUDIT"
+                }
                 val cells = arrayOf(
                     log.distributionId,
                     log.recipientNik,
-                    "${log.recipientName} (${log.vulnerabilityGroup})",
+                    "${log.recipientName} (${log.vulnerabilityGroup} • $regionTag)",
                     log.commodityName,
                     "${log.quantity} ${log.unit}",
                     log.timestampIso.takeLast(11)

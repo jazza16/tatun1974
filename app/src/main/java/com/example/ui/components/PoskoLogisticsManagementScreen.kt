@@ -2,6 +2,9 @@ package com.example.ui.components
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
@@ -39,6 +43,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
@@ -96,6 +101,9 @@ import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.PoskoRefugeeUnit
 import com.example.data.repository.WarehouseAnalyticsSummary
 import com.example.data.repository.WarehouseStandards
+import com.example.util.KtpOcrExtractionResult
+import com.example.util.MukomukoNikValidator
+import com.example.util.NikRegionStatus
 import com.example.util.PoskoStockOpnameExporter
 
 private val CommandNavy = Color(0xFF0F172A)
@@ -481,7 +489,7 @@ fun PoskoLogisticsManagementScreen(
                     poskoUnits = poskoUnits,
                     distributionLedger = distributionLedger,
                     officerName = officerName,
-                    onDistribute = { nik, kk, name, vuln, commodityCode, qty, poskoCode ->
+                    onDistribute = { nik, kk, name, vuln, commodityCode, qty, poskoCode, allowOutside, verifierRole, domicileReason ->
                         repository.distributeLogisticToNik(
                             recipientNik = nik,
                             recipientNoKk = kk,
@@ -490,7 +498,10 @@ fun PoskoLogisticsManagementScreen(
                             commodityCode = commodityCode,
                             quantity = qty,
                             poskoCode = poskoCode,
-                            officerName = officerName
+                            officerName = officerName,
+                            allowNonMukomukoOverride = allowOutside,
+                            domicileVerifierRole = verifierRole,
+                            nonMukomukoDomicileReason = domicileReason
                         )
                     }
                 )
@@ -2082,7 +2093,7 @@ private fun PoskoNikAidDistributionTab(
     poskoUnits: List<PoskoRefugeeUnit>,
     distributionLedger: List<com.example.data.repository.NikAidDistributionRecord>,
     officerName: String,
-    onDistribute: (String, String, String, String, String, Int, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
+    onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
 ) {
     val context = LocalContext.current
     var nikInput by rememberSaveable { mutableStateOf("") }
@@ -2096,9 +2107,89 @@ private fun PoskoNikAidDistributionTab(
     var selectedPoskoCode by rememberSaveable {
         mutableStateOf(poskoUnits.firstOrNull()?.poskoCode ?: "POSKO-MM-001")
     }
+    var allowNonMukomukoOverride by rememberSaveable { mutableStateOf(false) }
+    var domicileVerifierRole by rememberSaveable {
+        mutableStateOf(MukomukoNikValidator.NON_MUKOMUKO_VERIFIER_OPTIONS.first())
+    }
+    var nonMukomukoDomicileReason by rememberSaveable { mutableStateOf("") }
     var errorBannerText by remember { mutableStateOf<String?>(null) }
     var commodityDropdownExpanded by remember { mutableStateOf(false) }
     var poskoDropdownExpanded by remember { mutableStateOf(false) }
+    var showKtpScannerDialog by remember { mutableStateOf(false) }
+    var isProcessingPhotoOcr by remember { mutableStateOf(false) }
+    var lastOcrStatusNote by remember { mutableStateOf<String?>(null) }
+
+    val applyKtpExtraction: (KtpOcrExtractionResult) -> Unit = { extracted ->
+        nikInput = extracted.nik
+        if (extracted.extractedName.isNotBlank()) {
+            nameInput = extracted.extractedName
+        }
+        if (extracted.isLikelySenior) {
+            selectedVuln = "Lansia"
+        }
+        allowNonMukomukoOverride = false
+        nonMukomukoDomicileReason = ""
+
+        val existingDuplicate = distributionLedger.firstOrNull {
+            it.recipientNik == extracted.nik && it.commodityCode == selectedCommodityCode
+        }
+        if (existingDuplicate != null) {
+            errorBannerText = "ANTI-DATA GANDA (DETEKSI SCAN): NIK ${extracted.nik} (${existingDuplicate.recipientName}) SUDAH MENERIMA ${existingDuplicate.commodityName} di ${existingDuplicate.poskoCode}!"
+        } else {
+            errorBannerText = null
+        }
+
+        val seniorHint = if (extracted.isLikelySenior && extracted.estimatedAgeYears != null) {
+            " • Usia ±${extracted.estimatedAgeYears} th (Kategori Lansia otomatis)"
+        } else {
+            ""
+        }
+        val nameHint = if (extracted.extractedName.isNotBlank()) {
+            "NIK & Nama terisi otomatis"
+        } else {
+            "NIK terisi otomatis (lengkapi Nama jika buram)"
+        }
+        lastOcrStatusNote = "✓ Scan e-KTP Offline: $nameHint$seniorHint"
+        Toast.makeText(
+            context,
+            "e-KTP terbaca: NIK ${extracted.nik}${if (extracted.extractedName.isNotBlank()) " • ${extracted.extractedName}" else ""}",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    val ktpPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            isProcessingPhotoOcr = true
+            extractKtpFromPhotoUri(
+                context = context,
+                uri = uri,
+                onSuccess = { extracted ->
+                    isProcessingPhotoOcr = false
+                    applyKtpExtraction(extracted)
+                },
+                onError = { errMsg ->
+                    isProcessingPhotoOcr = false
+                    errorBannerText = errMsg
+                }
+            )
+        }
+    }
+
+    if (showKtpScannerDialog) {
+        KtpRapidScannerDialog(
+            onDismiss = { showKtpScannerDialog = false },
+            onKtpCaptured = { extracted ->
+                showKtpScannerDialog = false
+                applyKtpExtraction(extracted)
+            }
+        )
+    }
+
+    val nikValidation = remember(nikInput) {
+        MukomukoNikValidator.verifyNikStructure(nikInput)
+    }
 
     val selectedCommodity = logisticStocks.firstOrNull { it.code == selectedCommodityCode }
         ?: logisticStocks.firstOrNull()
@@ -2139,7 +2230,7 @@ private fun PoskoNikAidDistributionTab(
                         )
                     }
                     Text(
-                        text = "Sistem menolak otomatis apabila NIK 16 Digit yang sama sudah pernah menerima komoditas bantuan yang sama dan otomatis mencatat mutasi stok gudang.",
+                        text = "Dilengkapi verifikasi kode wilayah Kemendagri Kab. Mukomuko (170601–170615), pengaman KTP luar daerah, anti-data ganda NIK per komoditas, dan mutasi stok gudang otomatis.",
                         fontSize = 11.sp,
                         color = Color(0xFF94A3B8)
                     )
@@ -2187,11 +2278,122 @@ private fun PoskoNikAidDistributionTab(
                         }
                     }
 
+                    // Tombol Capture Cepat e-KTP/NIK (Kamera Live Offline & Foto Galeri) untuk situasi antrian darurat ("chaos")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = { showKtpScannerDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1.65f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_open_ktp_rapid_scanner")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DocumentScanner,
+                                contentDescription = "Scan Cepat e-KTP dengan Kamera",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "SCAN CEPAT e-KTP",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                ktpPhotoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = !isProcessingPhotoOcr,
+                            border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_pick_ktp_photo_ocr")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoLibrary,
+                                contentDescription = "Baca NIK dari Foto e-KTP",
+                                tint = Color(0xFF38BDF8),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (isProcessingPhotoOcr) "Membaca..." else "Dari Foto",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF38BDF8),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    if (lastOcrStatusNote != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF0C4A6E),
+                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("banner_ktp_ocr_autofill_info")
+                        ) {
+                            Text(
+                                text = lastOcrStatusNote.orEmpty(),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFE0F2FE),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
                     PoskoDigitInputField(
-                        label = "NIK Penerima Bantuan (Wajib 16 Digit Angka)",
+                        label = "NIK Penerima Bantuan (Wajib 16 Digit • Mukomuko 170601–170615)",
                         value = nikInput,
-                        onValueChange = { if (it.length <= 16) nikInput = it },
+                        onValueChange = { updated ->
+                            if (updated.length <= 16) {
+                                nikInput = updated
+                                errorBannerText = null
+                                lastOcrStatusNote = null
+                                if (updated.startsWith(MukomukoNikValidator.MUKOMUKO_PREFIX_4) || updated.length < 16) {
+                                    allowNonMukomukoOverride = false
+                                    nonMukomukoDomicileReason = ""
+                                }
+                            }
+                        },
                         testTag = "input_dist_recipient_nik"
+                    )
+
+                    NikKemendagriLiveStatusPanel(
+                        nikInput = nikInput,
+                        validation = nikValidation,
+                        allowNonMukomukoOverride = allowNonMukomukoOverride,
+                        onAllowNonMukomukoChange = { checked ->
+                            allowNonMukomukoOverride = checked
+                            errorBannerText = null
+                        },
+                        selectedVerifierRole = domicileVerifierRole,
+                        onSelectVerifierRole = { role ->
+                            domicileVerifierRole = role
+                            errorBannerText = null
+                        },
+                        domicileReason = nonMukomukoDomicileReason,
+                        onDomicileReasonChange = { reason ->
+                            nonMukomukoDomicileReason = reason
+                            errorBannerText = null
+                        }
                     )
 
                     OutlinedTextField(
@@ -2304,22 +2506,39 @@ private fun PoskoNikAidDistributionTab(
                                 selectedVuln,
                                 selectedCommodityCode,
                                 quantityInput.toIntOrNull() ?: 1,
-                                selectedPoskoCode
+                                selectedPoskoCode,
+                                allowNonMukomukoOverride,
+                                domicileVerifierRole,
+                                nonMukomukoDomicileReason
                             )
                             res.onSuccess { rec ->
                                 errorBannerText = null
+                                lastOcrStatusNote = null
                                 nikInput = ""
                                 nameInput = ""
+                                allowNonMukomukoOverride = false
+                                nonMukomukoDomicileReason = ""
+                                val regionToast = if (rec.isMukomukoNik) {
+                                    "KTP Mukomuko (${rec.originRegionCode})"
+                                } else {
+                                    "KTP Luar Daerah (Audit Domisili)"
+                                }
                                 Toast.makeText(
                                     context,
-                                    "Distribusi ${rec.commodityName} ke NIK ${rec.recipientNik} berhasil dicatat!",
+                                    "Distribusi ${rec.commodityName} ke NIK ${rec.recipientNik} [$regionToast] berhasil dicatat!",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }.onFailure { err ->
                                 errorBannerText = err.message
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = BpbdOrange),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = when (nikValidation.status) {
+                                NikRegionStatus.VALID_MUKOMUKO -> SafeGreen
+                                NikRegionStatus.VALID_OUTSIDE_MUKOMUKO -> if (allowNonMukomukoOverride) WarningAmber else BpbdOrange
+                                else -> BpbdOrange
+                            }
+                        ),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2329,9 +2548,16 @@ private fun PoskoNikAidDistributionTab(
                         Icon(Icons.Default.LocalShipping, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "VERIFIKASI NIK 16 DIGIT & SERAHKAN BANTUAN",
+                            text = when {
+                                nikValidation.status == NikRegionStatus.VALID_MUKOMUKO ->
+                                    "VERIFIKASI KTP MUKOMUKO & SERAHKAN BANTUAN"
+                                nikValidation.status == NikRegionStatus.VALID_OUTSIDE_MUKOMUKO && allowNonMukomukoOverride ->
+                                    "SERAHKAN BANTUAN BERSYARAT (AUDIT KTP LUAR)"
+                                else ->
+                                    "VERIFIKASI NIK 16 DIGIT & SERAHKAN BANTUAN"
+                            },
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -2388,6 +2614,8 @@ private fun PoskoNikAidDistributionTab(
                         color = Color(0xFF86EFAC),
                         fontWeight = FontWeight.SemiBold
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    NikRegionAuditBadge(record = log)
                 }
             }
         }

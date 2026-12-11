@@ -6,6 +6,7 @@ import com.example.data.local.VolunteerPoskoPoint
 import com.example.model.DalaAssessmentState
 import com.example.model.UrgentNeedCategory
 import com.example.model.UrgentNeedStatus
+import com.example.util.MukomukoNikValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -373,7 +374,12 @@ data class NikAidDistributionRecord(
     val poskoCode: String,
     val distributedByOfficer: String,
     val timestampIso: String,
-    val isSyncedOfflineFirst: Boolean = false
+    val isSyncedOfflineFirst: Boolean = false,
+    val originRegionCode: String = "", // 6 digit Kemendagri (mis. 170602)
+    val originRegionLabel: String = "", // Label wilayah asal (mis. Kec. Kota Mukomuko, Kab. Mukomuko (170602))
+    val isMukomukoNik: Boolean = true,
+    val domicileVerifierRole: String = "", // Wajib terisi jika KTP luar 1706 disetujui bersyarat
+    val nonMukomukoDomicileReason: String = "" // Alasan domisili / catatan audit kemanusiaan UU 24/2007
 ) {
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("distributionId", distributionId)
@@ -389,24 +395,54 @@ data class NikAidDistributionRecord(
         put("distributedByOfficer", distributedByOfficer)
         put("timestampIso", timestampIso)
         put("isSyncedOfflineFirst", isSyncedOfflineFirst)
+        put("originRegionCode", originRegionCode)
+        put("originRegionLabel", originRegionLabel)
+        put("isMukomukoNik", isMukomukoNik)
+        put("domicileVerifierRole", domicileVerifierRole)
+        put("nonMukomukoDomicileReason", nonMukomukoDomicileReason)
     }
 
     companion object {
-        fun fromJsonObject(obj: JSONObject): NikAidDistributionRecord = NikAidDistributionRecord(
-            distributionId = obj.optString("distributionId", ""),
-            recipientNik = obj.optString("recipientNik", ""),
-            recipientNoKk = obj.optString("recipientNoKk", ""),
-            recipientName = obj.optString("recipientName", ""),
-            vulnerabilityGroup = obj.optString("vulnerabilityGroup", "Lansia"),
-            commodityCode = obj.optString("commodityCode", ""),
-            commodityName = obj.optString("commodityName", ""),
-            quantity = obj.optInt("quantity", 1),
-            unit = obj.optString("unit", "Paket"),
-            poskoCode = obj.optString("poskoCode", "POSKO-MM-001"),
-            distributedByOfficer = obj.optString("distributedByOfficer", "Petugas Posko"),
-            timestampIso = obj.optString("timestampIso", ""),
-            isSyncedOfflineFirst = obj.optBoolean("isSyncedOfflineFirst", false)
-        )
+        fun fromJsonObject(obj: JSONObject): NikAidDistributionRecord {
+            val rawNik = obj.optString("recipientNik", "")
+            val parsedNik = MukomukoNikValidator.verifyNikStructure(rawNik)
+            val regionCode = obj.optString("originRegionCode", "").ifBlank {
+                parsedNik.regionCode6.ifBlank { rawNik.take(6) }
+            }
+            val regionLabel = obj.optString("originRegionLabel", "").ifBlank {
+                parsedNik.regionSummaryLabel.ifBlank {
+                    MukomukoNikValidator.getMukomukoDistrictName(regionCode)?.let {
+                        "Kec. $it, Kab. Mukomuko ($regionCode)"
+                    } ?: "Kode Wilayah $regionCode"
+                }
+            }
+            val isMkm = if (obj.has("isMukomukoNik")) {
+                obj.optBoolean("isMukomukoNik", regionCode.startsWith(MukomukoNikValidator.MUKOMUKO_PREFIX_4))
+            } else {
+                regionCode.startsWith(MukomukoNikValidator.MUKOMUKO_PREFIX_4) &&
+                    MukomukoNikValidator.getMukomukoDistrictName(regionCode) != null
+            }
+            return NikAidDistributionRecord(
+                distributionId = obj.optString("distributionId", ""),
+                recipientNik = rawNik,
+                recipientNoKk = obj.optString("recipientNoKk", ""),
+                recipientName = obj.optString("recipientName", ""),
+                vulnerabilityGroup = obj.optString("vulnerabilityGroup", "Lansia"),
+                commodityCode = obj.optString("commodityCode", ""),
+                commodityName = obj.optString("commodityName", ""),
+                quantity = obj.optInt("quantity", 1),
+                unit = obj.optString("unit", "Paket"),
+                poskoCode = obj.optString("poskoCode", "POSKO-MM-001"),
+                distributedByOfficer = obj.optString("distributedByOfficer", "Petugas Posko"),
+                timestampIso = obj.optString("timestampIso", ""),
+                isSyncedOfflineFirst = obj.optBoolean("isSyncedOfflineFirst", false),
+                originRegionCode = regionCode,
+                originRegionLabel = regionLabel,
+                isMukomukoNik = isMkm,
+                domicileVerifierRole = obj.optString("domicileVerifierRole", ""),
+                nonMukomukoDomicileReason = obj.optString("nonMukomukoDomicileReason", "")
+            )
+        }
     }
 }
 
@@ -1462,14 +1498,49 @@ class PoskoLogisticsRepository internal constructor(
         commodityCode: String,
         quantity: Int,
         poskoCode: String,
-        officerName: String
+        officerName: String,
+        allowNonMukomukoOverride: Boolean = false,
+        domicileVerifierRole: String = "",
+        nonMukomukoDomicileReason: String = ""
     ): Result<NikAidDistributionRecord> {
         val cleanNik = recipientNik.trim()
-        if (!Regex("^[0-9]{16}$").matches(cleanNik)) {
+        val nikCheck = MukomukoNikValidator.verifyNikStructure(cleanNik)
+        if (!nikCheck.isValidStructure) {
             return Result.failure(
-                IllegalArgumentException("Validasi NIK Gagal: NIK Penerima wajib 16 digit angka murni sesuai standar Dukcapil.")
+                IllegalArgumentException(
+                    nikCheck.errorMessage
+                        ?: "Validasi NIK Gagal: NIK Penerima wajib 16 digit angka valid sesuai standar wilayah Kemendagri/Dukcapil."
+                )
             )
         }
+
+        // Pengaman KTP Luar Daerah (Non-170601..170615 Kab. Mukomuko)
+        val cleanVerifierRole = domicileVerifierRole.trim()
+        val cleanDomicileReason = nonMukomukoDomicileReason.trim()
+        if (!nikCheck.isMukomukoResident) {
+            if (!allowNonMukomukoOverride) {
+                return Result.failure(
+                    IllegalStateException(
+                        "PENGAMAN KTP LUAR DAERAH: NIK $cleanNik terdeteksi sebagai ${nikCheck.regionSummaryLabel} (bukan KTP Kab. Mukomuko 170601–170615). Aktifkan opsi Bantuan Bersyarat & isi verifikasi domisili Kades/Lurah jika penerima benar berdomisili/terdampak di Mukomuko."
+                    )
+                )
+            }
+            if (cleanVerifierRole.isBlank()) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        "Audit KTP Luar Daerah: Pilih dasar verifikasi domisili (Kades/Lurah, RT/RW, atau Pengungsi Terdampak UU 24/2007)."
+                    )
+                )
+            }
+            if (cleanDomicileReason.length < 10) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        "Audit KTP Luar Daerah: Wajib mengisi catatan alamat domisili di Mukomuko & nama verifikator (minimal 10 karakter) untuk jejak audit bantuan."
+                    )
+                )
+            }
+        }
+
         if (recipientName.isBlank()) {
             return Result.failure(
                 IllegalArgumentException("Nama lengkap penerima bantuan wajib diisi.")
@@ -1527,11 +1598,22 @@ class PoskoLogisticsRepository internal constructor(
             poskoCode = poskoCode,
             distributedByOfficer = officerName.ifBlank { "Petugas Posko" },
             timestampIso = now,
-            isSyncedOfflineFirst = false
+            isSyncedOfflineFirst = false,
+            originRegionCode = nikCheck.regionCode6,
+            originRegionLabel = nikCheck.regionSummaryLabel,
+            isMukomukoNik = nikCheck.isMukomukoResident,
+            domicileVerifierRole = if (nikCheck.isMukomukoResident) "" else cleanVerifierRole,
+            nonMukomukoDomicileReason = if (nikCheck.isMukomukoResident) "" else cleanDomicileReason
         )
 
         _distributionLedger.value = listOf(record) + _distributionLedger.value
         saveDistributionLedger()
+
+        val regionAuditNote = if (record.isMukomukoNik) {
+            "KTP Mukomuko Terverifikasi (${record.originRegionLabel})"
+        } else {
+            "KTP Luar Daerah (${record.originRegionLabel}) • Disetujui Bersyarat [${record.domicileVerifierRole}]: ${record.nonMukomukoDomicileReason}"
+        }
 
         appendMovement(
             WarehouseMovementRecord(
@@ -1548,7 +1630,7 @@ class PoskoLogisticsRepository internal constructor(
                 rackBinLocation = commodity.rackBinLocation,
                 sourceOrDestination = "NIK ${cleanNik.take(6)}****** • ${record.recipientName} ($poskoCode)",
                 referenceDocNo = record.distributionId,
-                notes = "Distribusi langsung ke warga (${record.vulnerabilityGroup}) di $poskoCode",
+                notes = "Distribusi langsung ke warga (${record.vulnerabilityGroup}) di $poskoCode • $regionAuditNote",
                 officerName = record.distributedByOfficer,
                 timestampIso = now
             )
@@ -1841,7 +1923,7 @@ class PoskoLogisticsRepository internal constructor(
     private fun defaultDistributionSeed(): List<NikAidDistributionRecord> = listOf(
         NikAidDistributionRecord(
             distributionId = "DIST-890112",
-            recipientNik = "1706021985030004",
+            recipientNik = "1706021503600004",
             recipientNoKk = "1706020101100001",
             recipientName = "Rahmat Hidayat",
             vulnerabilityGroup = "Lansia",
@@ -1852,7 +1934,10 @@ class PoskoLogisticsRepository internal constructor(
             poskoCode = "POSKO-MM-001",
             distributedByOfficer = "Petugas Posko Koto Jaya",
             timestampIso = nowIsoString(),
-            isSyncedOfflineFirst = true
+            isSyncedOfflineFirst = true,
+            originRegionCode = "170602",
+            originRegionLabel = "Kec. Kota Mukomuko, Kab. Mukomuko (170602)",
+            isMukomukoNik = true
         )
     )
 

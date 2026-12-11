@@ -6,6 +6,27 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [1.4.6] — "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi & Kuis Kesiapsiagaan 15 Kecamatan, Slide Kolom TTE Kiri & Perapian Ruang Kerja" (10 Desember 2026 • Build 26)
+
+### 🚨 Skema Khusus Komando Darurat (SKPDB — Perka BNPB No. 3 Tahun 2016)
+- **Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul**:
+  - **Penugasan Khusus Darurat `IC` & `SKPDB` di Direktori Personil Pusdalops & TRC**: Penambahan penugasan `IC` (*Incident Commander*) dan `SKPDB` (Tim SKPDB) lengkap dengan tab filter, lencana khusus, serta sinkronisasi langsung ke modul Komando.
+  - **Panel `2B. Posko Utama & Staf Komando SKPDB`**: Pengelolaan **Pos Komando Utama (Posko Utama)**, **Pos Komando Lapangan (Poslap)**, **Wakil Komandan**, dan **3 Staf Komando** (*Safety Officer*/Keselamatan, *PIO*/Humas, serta *Liaison Officer*/Penghubung Lintas Sektor), dengan pemrioritasan otomatis personil berstatus `IC`/`SKPDB` paling atas pada seluruh dropdown komando.
+  - **Penerbitan SK Aktivasi SKPDB (`300.2.6`)**: Ekspor PDF A4 dan Cetak langsung **Surat Keputusan Aktivasi SKPDB** berstandar Permendagri No. 1/2023 & 83/2022.
+  - **Aturan Mutlak Lintas Modul & Cloud Firestore**: Penegakan validasi wajib kelengkapan (`IC`, Nomor SK, Posko Utama, Wadan/Staf Komando, dan 4 Seksi Komando) sebelum penetapan status **Tanggap Darurat**, ekspor SK PDF, maupun penerbitan **SPT TRC/DALA** saat Tanggap Darurat, disertai penguncian **RBAC Cloud Firestore** atas perubahan status darurat, data IC/SKPDB, dan siaran **MANDAT IC**.
+
+### ✨ Penambahan Fitur & Keamanan Operasional
+- **Fitur Tandai Sebagai HOAX Terintegrasi Metode Pembuktian Terbalik (*Cross-Check* Wilayah)**: Petugas Pusdalops kini dapat menandai laporan palsu melalui dialog konfirmasi wajib dengan tombol kirim ringkasan *Cross-Check* ke **Kades, Lurah, atau Camat** tanpa membuka identitas pelapor, pemilihan unsur perangkat wilayah & saluran konfirmasi, alasan wajib, jejak audit NIP petugas otomatis, serta sakelar pemblokiran perangkat/nomor pelapor berbasis hash SHA-256.
+- **Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline)**: Menghadirkan skenario darurat berjenjang (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Pembuktian Terbalik & Posko Destana, serta Karhutla Lahan Gambut) dan kuis adaptif ber-pembahasan SOP BPBD untuk 3 jalur peran di **15 Kecamatan Kabupaten Mukomuko**.
+- **Opsi Slide ON/OFF Kolom TTE Sebelah Kiri pada Form Kop Resmi Rilis & Laporan Berjenjang BPBD**: Fleksibilitas tata naskah dinas untuk menampilkan atau mengosongkan kolom pejabat pelapor (kiri) secara sinkron pada tampilan form, pratinjau, cetak PDF A4, dan arsip E-Office.
+
+### ⚡ Peningkatan Tata Letak & Pembaruan Sistem
+- **Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas**: Penataan ulang tombol aksi kartu insiden menjadi baris simetris penuh (`Bukti TRC`, `Validasi/Selesai`, `SPT/Rute`, `HOAX/Hapus`) serta perampingan kartu metrik dan tombol menu Ruang Kerja.
+- **Sinkronisasi Inovasi BRIN GEOMIMO & Relawan *Device Binding***: Arsitektur siap-API simulasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla dan penguncian SPT pribadi relawan berbasis ID perangkat.
+- **Pembaruan Langsung (*In-Place Upgrade* Build 26)**: Peningkatan ke `v1.4.6` (`versionCode = 26`) agar perangkat `v1.4.5` maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa menghapus arsip laporan maupun sesi login lokal.
+
+---
+
 ## [1.4.5] — "In-App SOP Kontekstual, Telemetri Resmi & Kalibrasi Laporan Harian, Peta Taktis Hemat Baterai & Proteksi SPT Relawan" (8 Desember 2026 • Build 25)
 
 ### ✨ Penambahan Fitur & Panduan Operasional
