@@ -103,9 +103,11 @@
 -keep class com.example.util.OfficialDailyTelemetryFormatter { *; }
 -keep class com.example.util.OfficialDailyTelemetryFormatter$** { *; }
 
-# 10. CameraX & ML Kit On-Device OCR (Pemindaian Cepat e-KTP/NIK Offline)
+# 10. CameraX & ML Kit On-Device OCR (Pemindaian Cepat e-KTP/NIK via Play Services)
 -keep class com.google.mlkit.** { *; }
 -dontwarn com.google.mlkit.**
+-keep class com.google.android.gms.mlkit.** { *; }
+-dontwarn com.google.android.gms.mlkit.**
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**
 

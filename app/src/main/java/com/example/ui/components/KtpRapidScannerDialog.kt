@@ -36,14 +36,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -236,14 +237,28 @@ fun KtpRapidScannerDialog(
         }
     }
 
+    // Ambil inset aman dari Activity induk sebelum membuka jendela Dialog agar akurat untuk mode gestur & 3-tombol
+    val hostSafeDrawing = WindowInsets.safeDrawing.asPaddingValues()
+    val hostTopInset = hostSafeDrawing.calculateTopPadding()
+    val hostBottomInset = hostSafeDrawing.calculateBottomPadding()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             dismissOnBackPress = true,
             dismissOnClickOutside = false
         )
     ) {
+        val dialogSafeDrawing = WindowInsets.safeDrawing.asPaddingValues()
+        val effectiveTopInset = maxOf(dialogSafeDrawing.calculateTopPadding(), hostTopInset)
+        val effectiveBottomInset = maxOf(
+            dialogSafeDrawing.calculateBottomPadding(),
+            hostBottomInset,
+            28.dp
+        )
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -463,7 +478,7 @@ fun KtpRapidScannerDialog(
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .background(Color(0xCC020617))
-                    .statusBarsPadding()
+                    .padding(top = effectiveTopInset)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -560,13 +575,18 @@ fun KtpRapidScannerDialog(
             }
 
             // Panel Bawah Taktis (Status Real-Time, Toggle Mode Cepat, & Konfirmasi Data Terkunci)
+            // Disesuaikan penuh terhadap area aman gestur swipe-up & bilah navigasi 3-tombol
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .background(Color(0xE6020617))
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 12.dp,
+                        bottom = effectiveBottomInset + 14.dp
+                    ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (cameraErrorText != null) {
@@ -796,10 +816,10 @@ private fun KtpCardGuideOverlay(
     }
 
     Canvas(modifier = modifier) {
-        val frameWidth = (size.width * 0.88f).coerceAtMost(size.height * 0.72f * 1.586f)
+        val frameWidth = (size.width * 0.88f).coerceAtMost(size.height * 0.68f * 1.586f)
         val frameHeight = frameWidth / 1.586f
         val left = (size.width - frameWidth) / 2f
-        val top = (size.height - frameHeight) / 2f - (size.height * 0.04f)
+        val top = (size.height - frameHeight) / 2f - (size.height * 0.06f)
         val right = left + frameWidth
         val bottom = top + frameHeight
         val radius = 18.dp.toPx()
