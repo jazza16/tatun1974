@@ -962,7 +962,7 @@ fun DeveloperInfoCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Naskah Ringkas Presentasi Pimpinan (v1.4.6) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
+                // Naskah Ringkas Presentasi Pimpinan (v2.0.0) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
                 Surface(
                     color = if (isDark) Color(0xFF1A1432) else Color(0xFFF5F3FF),
                     shape = RoundedCornerShape(14.dp),
@@ -1007,7 +1007,7 @@ fun DeveloperInfoCard(
                         }
 
                         Text(
-                            text = "Naskah presentasi eksekutif ringkas untuk paparan kepada Pimpinan Daerah & Kepala Pelaksana BPBD: mencakup seluruh fitur hingga v${com.example.BuildConfig.VERSION_NAME} (UI/UX 3-Zona, Simulasi Kuis Offline, Anti-HOAX Pembuktian Terbalik, TTE QR Berjenjang, Telemetri Real-Time & Akun Demo BPBD).",
+                            text = "Naskah presentasi eksekutif ringkas untuk paparan kepada Pimpinan Daerah & Kepala Pelaksana BPBD: mencakup seluruh fitur hingga v${com.example.BuildConfig.VERSION_NAME} (Scan Cepat e-KTP Terkunci Anti-Kecurangan, SKPDB Perka BNPB 3/2016, UI/UX 3-Zona, Simulasi Kuis Offline, Anti-HOAX Pembuktian Terbalik, TTE QR Berjenjang, Telemetri Real-Time & Akun Demo BPBD).",
                             fontSize = 10.5.sp,
                             lineHeight = 15.sp,
                             color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)

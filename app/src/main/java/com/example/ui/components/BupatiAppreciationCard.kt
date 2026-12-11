@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -99,7 +101,7 @@ fun BupatiAppreciationCard(
 
     val bodyText = stringResource(id = R.string.bupati_appreciation_body)
     val styledBody = remember(bodyText) {
-        val highlightName = "CHOIRUL HUDA"
+        val highlightName = "CHOIRUL HUDA - RAHMADI AB"
         val highlightApp = "SIPAGAR KITA"
         buildAnnotatedString {
             var cursor = 0
@@ -127,7 +129,11 @@ fun BupatiAppreciationCard(
                             color = Color(0xFF0F172A)
                         )
                     ) {
-                        append(highlightName.replace(' ', '\u00A0'))
+                        append(
+                            highlightName
+                                .replace("CHOIRUL HUDA", "CHOIRUL\u00A0HUDA")
+                                .replace("RAHMADI AB", "RAHMADI\u00A0AB")
+                        )
                     }
                     cursor = nextPos + highlightName.length
                     if (cursor < bodyText.length && bodyText[cursor] == ' ') {
@@ -243,17 +249,22 @@ fun BupatiAppreciationCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // 2. CircleAvatar Foto Bupati Mukomuko di Atas Teks
+                // 2. Bingkai Emas Foto Pasangan Bupati & Wakil Bupati Mukomuko Presisi di Tengah
+                val outerPhotoShape = RoundedCornerShape(22.dp)
+                val matPhotoShape = RoundedCornerShape(19.dp)
+                val innerPhotoShape = RoundedCornerShape(17.dp)
                 Box(
                     modifier = Modifier
-                        .size(108.dp)
-                        .clip(CircleShape)
-                        .border(2.5.dp, goldBorderBrush, CircleShape)
+                        .widthIn(max = 236.dp)
+                        .fillMaxWidth(0.86f)
+                        .aspectRatio(1.68f)
+                        .clip(outerPhotoShape)
+                        .border(2.5.dp, goldBorderBrush, outerPhotoShape)
                         .padding(3.dp)
-                        .clip(CircleShape)
+                        .clip(matPhotoShape)
                         .background(Color.White)
                         .padding(2.dp)
-                        .clip(CircleShape)
+                        .clip(innerPhotoShape)
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(
@@ -263,16 +274,17 @@ fun BupatiAppreciationCard(
                             )
                         )
                         .testTag("bupati_circle_avatar"),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.BottomCenter
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_bupati_choirul_huda),
+                        painter = painterResource(id = R.drawable.img_bupati_wakil_mukomuko),
                         contentDescription = stringResource(id = R.string.bupati_appreciation_photo_desc),
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.BottomCenter,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(CircleShape)
+                            .padding(top = 6.dp, start = 4.dp, end = 4.dp)
+                            .clip(innerPhotoShape)
                     )
                 }
 

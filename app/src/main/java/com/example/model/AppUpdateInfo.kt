@@ -27,25 +27,35 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "1.4.6",
-    releaseDate = "10 Desember 2026",
+    version = "2.0.0",
+    releaseDate = "11 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v1.4.6: Scan Cepat e-KTP/NIK & Validasi Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Validasi Anti-HOAX, Simulasi 15 Kecamatan & Perapian Ruang Kerja",
+    releaseName = "Rilis Besar v2.0.0 (Generasi Baru): Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Validasi Anti-HOAX, Simulasi 15 Kecamatan & Arsitektur Ringan",
     highlights = listOf(
-        "Scan Cepat e-KTP / NIK Cerdas (100% On-Device OCR) & Validasi Kode Wilayah Mukomuko (170601–170615) pada Modul Distribusi Logistik: Petugas posko kini dapat langsung memindai e-KTP warga dengan kamera (dilengkapi bingkai e-KTP, senter/flash, ketuk-fokus, kunci konsensus 2 frame identik anti-salah ketik untuk situasi antrian darurat, tampilan layar penuh aman gestur HP, serta opsi baca Dari Foto tanpa izin penyimpanan) untuk mengisi otomatis NIK 16 Digit, Nama Lengkap, deteksi perkiraan Lansia, dan peringatan instan Anti-Data Ganda tanpa menyimpan foto KTP (UU PDP No. 27/2022). Terintegrasi validasi otomatis 15 Kecamatan resmi Mukomuko (170601–170615), jalur siap-sambung API PKS Disdukcapil, serta Pengaman KTP Luar Daerah (tolak bawaan atau izin bersyarat UU 24/2007 wajib verifikasi domisili Kades/Lurah yang terekam pada Log Audit & Berita Acara CSV/PDF).",
-        "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul: Penambahan penugasan darurat khusus IC (Incident Commander) dan SKPDB pada Direktori Personil Pusdalops & TRC (tab filter & lencana khusus), Panel 2B. Posko Utama & Staf Komando SKPDB (Pos Komando Utama, Pos Lapangan, Wakil Komandan, Safety Officer, PIO/Humas, & Liaison Officer Lintas Sektor) dengan pemrioritasan otomatis personil berstatus IC/SKPDB paling atas pada seluruh dropdown komando, penerbitan SK Aktivasi SKPDB (300.2.6) format PDF A4 & Cetak resmi, serta penegakan Aturan Mutlak lintas modul dan Cloud Firestore (wajib kelengkapan IC, No. SK, Posko Utama, Wadan/Staf Komando, dan 4 Seksi sebelum penetapan status Tanggap Darurat, ekspor SK PDF, maupun penerbitan SPT TRC/DALA saat Tanggap Darurat, disertai penguncian RBAC atas perubahan status darurat, data IC/SKPDB, & siaran MANDAT IC).",
-        "Fitur Tandai Sebagai HOAX Terintegrasi Metode Pembuktian Terbalik (Cross-Check Wilayah): Petugas Pusdalops kini dapat menandai laporan palsu melalui dialog konfirmasi wajib yang dilengkapi tombol kirim ringkasan Cross-Check ke Kades, Lurah, atau Camat tanpa membuka identitas pelapor, pemilihan unsur perangkat wilayah & saluran konfirmasi, alasan wajib, jejak audit NIP petugas otomatis, serta sakelar pemblokiran perangkat/nomor pelapor berbasis hash SHA-256. Status HOAX / Ditolak beserta dasar pembuktian terbalik tampil transparan di riwayat & pelacakan warga.",
-        "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline): Menghadirkan skenario darurat berjenjang (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Pembuktian Terbalik & Posko Destana, serta Karhutla Lahan Gambut) dan kuis adaptif ber-pembahasan SOP BPBD untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, & Perangkat Desa/Destana) di 15 Kecamatan Kabupaten Mukomuko, dapat diakses langsung dari Tab Peta & SOP Evakuasi maupun Layar SOP Evakuasi Mandiri.",
-        "Opsi Slide ON/OFF Kolom TTE Sebelah Kiri pada Form Kop Resmi Rilis & Laporan Berjenjang BPBD: Memberikan fleksibilitas tata naskah dinas untuk menampilkan atau mengosongkan kolom pejabat pelapor (kiri) secara sinkron pada tampilan form, pratinjau, cetak PDF A4, dan arsip E-Office.",
-        "Perapian Tata Letak Tombol Ruang Kerja & Kartu Insiden Petugas: Penataan ulang tombol aksi kartu insiden menjadi baris simetris penuh sesuai urutan kerja (Bukti TRC, Validasi/Selesai, SPT/Rute, HOAX/Hapus) serta perampingan kartu metrik dan tombol menu Ruang Kerja menjadi proporsional satu baris (dengan perataan kiri-kanan otomatis bila dua baris).",
-        "Sinkronisasi Inovasi BRIN GEOMIMO & Relawan Device Binding: Arsitektur Repository/ViewModel siap-API untuk simulasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla (toggle nonaktif bawaan) serta SPT pribadi relawan berbasis pencocokan ID perangkat.",
-        "Pembaruan Langsung In-Place (Build 26): Meningkatkan versionCode menjadi 26 (v1.4.6) sehingga perangkat v1.4.5 maupun versi sebelumnya dapat langsung memperbarui aplikasi tanpa konflik dan tanpa menghapus arsip laporan maupun sesi login lokal."
+        "Pembaruan Generasi Baru SIPAGAR KITA v2.0.0 (Build 27): Mengonsolidasikan seluruh modul strategis lintas lini (Distribusi Logistik Cerdas Anti-Kecurangan, Komando SKPDB Perka BNPB 3/2016, Validasi Anti-HOAX Pembuktian Terbalik, Simulasi Kesiapsiagaan 15 Kecamatan Offline, serta Optimasi Arsitektur APK Ringan) dengan kompatibilitas Pembaruan Langsung In-Place penuh dari seluruh versi v1.0.0–v1.4.6 tanpa menghapus data maupun sesi login petugas.",
+        "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko (170601–170615): Kolom NIK Penerima Bantuan dan Nama Lengkap Kepala Keluarga dikunci ketat (read-only / tidak dapat diketik manual) dan wajib terisi dari hasil Scan Cepat e-KTP (CameraX + ML Kit Play Services OCR ringan, bingkai e-KTP, senter/flash, ketuk-fokus, konsensus 3 frame identik, pembacaan presisi Nama kolom kanan sejajar label Nama, layar penuh aman gestur HP, maupun opsi baca Dari Foto tanpa izin penyimpanan) tanpa pernah menyimpan foto KTP warga (UU PDP No. 27/2022). Terintegrasi deteksi otomatis 15 Kecamatan resmi Mukomuko, perkiraan Lansia, peringatan instan Anti-Data Ganda, jalur siap-API PKS Disdukcapil, Pengaman KTP Luar Daerah (UU 24/2007), serta stempel audit Terkunci Scan e-KTP pada Log Audit & Berita Acara Stock Opname (CSV/PDF).",
+        "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul: Penugasan darurat khusus IC & SKPDB di Direktori Personil, Panel 2B. Posko Utama & Staf Komando SKPDB (Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, & Liaison Officer) dengan pemrioritasan personil IC/SKPDB paling atas, penerbitan SK Aktivasi SKPDB (300.2.6) format PDF A4 & Cetak resmi, serta penegakan Aturan Mutlak lintas modul dan penguncian RBAC Cloud Firestore atas status Tanggap Darurat, data IC/SKPDB, SPT TRC/DALA, & siaran MANDAT IC.",
+        "Fitur Tandai Sebagai HOAX Terintegrasi Metode Pembuktian Terbalik (Cross-Check Wilayah): Dialog konfirmasi wajib dilengkapi tombol kirim ringkasan Cross-Check ke Kades/Lurah/Camat tanpa membuka identitas pelapor, jejak audit NIP petugas otomatis, serta sakelar pemblokiran perangkat/nomor pelapor berbasis hash SHA-256.",
+        "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline): Skenario darurat berjenjang (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Pembuktian Terbalik & Posko Destana, serta Karhutla Lahan Gambut) dan kuis adaptif ber-pembahasan SOP BPBD untuk 3 jalur peran di 15 Kecamatan Kabupaten Mukomuko.",
+        "Opsi Slide ON/OFF Kolom TTE Sebelah Kiri, Perapian Tata Letak Ruang Kerja & Optimasi APK Ringan: Fleksibilitas kolom TTE pejabat pelapor pada Form/PDF Kop Resmi, penataan tombol aksi kartu insiden yang simetris, arsitektur siap-API GEOMIMO BRIN & Relawan Device Binding, serta pemangkasan ukuran APK melalui ML Kit Play Services OCR."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "1.4.6",
+        releaseDate = "10 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis v1.4.6: Pra-Konsolidasi Scan Cepat e-KTP/NIK Terkunci, SKPDB (Perka BNPB 3/2016), Anti-HOAX & Simulasi 15 Kecamatan",
+        highlights = listOf(
+            "Penerapan awal Validasi Kode Wilayah NIK Mukomuko (170601–170615), Pengaman KTP Luar Daerah, Scan Cepat e-KTP/NIK offline (ML Kit Play Services OCR), serta penguncian anti-kecurangan kolom NIK & Nama.",
+            "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Panel 2B Posko Utama & Staf Komando, SK Aktivasi SKPDB (300.2.6), serta Aturan Mutlak lintas modul & RBAC Firestore.",
+            "Fitur Tandai Sebagai HOAX (Cross-Check Wilayah), Modul Simulasi & Kuis 15 Kecamatan Offline, Opsi Slide ON/OFF Kolom TTE Kiri, serta perapian Ruang Kerja (Build 26)."
+        )
+    ),
     VersionChangelog(
         version = "1.4.5",
         releaseDate = "8 Desember 2026",
@@ -355,8 +365,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "1.4.6",
-    val latestVersion: String = "1.4.6",
+    val currentVersion: String = "2.0.0",
+    val latestVersion: String = "2.0.0",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -368,9 +378,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "1.4.6",
+    val lastCheckedVersion: String = "2.0.0",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v1.4.6 \"Scan Cepat e-KTP/NIK & Validasi Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Anti-HOAX & Pembuktian Terbalik, Simulasi 15 Kecamatan & Perapian Ruang Kerja\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Besar Stabil v2.0.0 \"Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Anti-HOAX, Simulasi 15 Kecamatan & Arsitektur Ringan\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
