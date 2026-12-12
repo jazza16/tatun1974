@@ -1374,5 +1374,48 @@ service cloud.firestore {
                        );
       allow delete: if false;
     }
+
+    function isValidPreparednessEducationMessage(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+          && data.title is string && data.title.size() >= 5 && data.title.size() <= 120
+          && data.body is string && data.body.size() >= 15 && data.body.size() <= 600
+          && data.category is string && data.category in [
+               'EARLY_ACTION', 'TAS_SIAGA', 'GEMPA_TSUNAMI',
+               'BANJIR_LONGSOR', 'KARHUTLA', 'KELUARGA_RENTAN', 'ANTI_HOAX'
+             ]
+          && data.actionTip is string && data.actionTip.size() <= 220
+          && data.isActive is bool
+          && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 150
+          && data.createdByNip is string && data.createdByNip.size() <= 64
+          && data.createdByRole is string && isEOfficeOfficerRole(data.createdByRole)
+          && data.createdAt is int && data.createdAt > 0
+          && data.updatedAt is int && data.updatedAt > 0;
+    }
+
+    match /preparedness_education_messages/{msgId} {
+      // Public citizen read: every citizen receives Cloud-synced preparedness education without login
+      allow read: if true;
+      allow create: if isValidId(msgId)
+                    && incoming().id == msgId
+                    && incoming().keys().hasOnly([
+                         'id', 'title', 'body', 'category', 'actionTip', 'isActive',
+                         'createdByName', 'createdByNip', 'createdByRole', 'createdAt', 'updatedAt'
+                       ])
+                    && isValidPreparednessEducationMessage(incoming());
+      allow update: if isValidId(msgId)
+                    && incoming().id == msgId
+                    && incoming().id == existing().id
+                    && incoming().keys().hasOnly([
+                         'id', 'title', 'body', 'category', 'actionTip', 'isActive',
+                         'createdByName', 'createdByNip', 'createdByRole', 'createdAt', 'updatedAt'
+                       ])
+                    && !incoming().diff(existing()).affectedKeys().hasAny([
+                         'id', 'createdAt', 'createdByName', 'createdByNip', 'createdByRole'
+                       ])
+                    && isValidPreparednessEducationMessage(incoming());
+      allow delete: if isSignedIn()
+                    && isValidId(msgId)
+                    && isEOfficeOfficerRole(existing().createdByRole);
+    }
   }
 }

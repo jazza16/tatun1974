@@ -1792,5 +1792,101 @@ test("Citizen disaster reports: HOAX status marking, reporterDeviceId & blocked_
   await assertFails(unauth.collection("blocked_citizen_reporters").doc(blockDocId).delete());
 });
 
+// 14. Preparedness Education Messages (preparedness_education_messages): Public citizen read, Pusdalops officer RBAC write/toggle/delete
+test("Preparedness education messages allow public citizen reads and enforce Pusdalops officer RBAC & schema validation", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+  const msgId = "edu_cloud_mukomuko_001";
+
+  const validMessage = {
+    id: msgId,
+    title: "Early Warning harus menghasilkan Early Action",
+    body: "Peringatan yang berhasil bukan sekadar peringatan yang dikirim, melainkan yang diterima, dipahami, dipercaya dan ditindaklanjuti. Tujuan akhirnya adalah menyelamatkan jiwa.",
+    category: "EARLY_ACTION",
+    actionTip: "Bagikan peringatan resmi BPBD kepada keluarga dan siapkan jalur evakuasi sekarang.",
+    isActive: true,
+    createdByName: "HITATUN ARAZAK",
+    createdByNip: "197401282006041006",
+    createdByRole: "Manajer Pusdalops-PB",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  // 1. Warga / Relawan roles MUST be rejected
+  await assertFails(
+    unauth.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      createdByRole: "Warga",
+    })
+  );
+  await assertFails(
+    unauth.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      createdByRole: "Relawan",
+    })
+  );
+
+  // 2. Too-short title, too-short body, or invalid category MUST fail
+  await assertFails(
+    alice.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      title: "Hai",
+    })
+  );
+  await assertFails(
+    alice.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      body: "Terlalu pendek",
+    })
+  );
+  await assertFails(
+    alice.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      category: "INVALID_TOPIC",
+    })
+  );
+
+  // 3. Pusdalops / BPBD officer can publish valid preparedness message to Cloud
+  await assertSucceeds(
+    alice.collection("preparedness_education_messages").doc(msgId).set(validMessage)
+  );
+
+  // 4. Unauthenticated citizens can read the Cloud preparedness messages
+  await assertSucceeds(
+    unauth.collection("preparedness_education_messages").doc(msgId).get()
+  );
+  await assertSucceeds(
+    unauth.collection("preparedness_education_messages").get()
+  );
+
+  // 5. Officer can toggle isActive without modifying immutable author metadata
+  await assertSucceeds(
+    unauth.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      isActive: false,
+      updatedAt: now + 5000,
+    })
+  );
+
+  // 6. Tampering with immutable creator metadata on update MUST fail
+  await assertFails(
+    alice.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      createdByName: "Penyamaran",
+      updatedAt: now + 6000,
+    })
+  );
+
+  // 7. Unauthenticated delete MUST fail; authenticated officer delete succeeds
+  await assertFails(
+    unauth.collection("preparedness_education_messages").doc(msgId).delete()
+  );
+  await assertSucceeds(
+    alice.collection("preparedness_education_messages").doc(msgId).delete()
+  );
+});
+
+
 
 

@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.OfflineEvacuationSopEntity
 import com.example.data.repository.CitizenPreparednessRepository
 import com.example.ui.theme.OrangePrimary
+import com.example.util.EmergencySirenPattern
 import com.example.util.EmergencyTonePlayer
 import com.example.util.IndonesianTtsHelper
 import kotlinx.coroutines.Job
@@ -271,6 +272,7 @@ fun PanduanEvakuasiScreen(
         onDispose {
             sirenTestJob?.cancel()
             EmergencyTonePlayer.stop()
+            EmergencyTonePlayer.stopEmergencySirenVibration(context)
             ttsHelper.shutdown()
         }
     }
@@ -436,6 +438,8 @@ fun PanduanEvakuasiScreen(
                                             sirenTestJob?.cancel()
                                             sirenTestJob = null
                                             EmergencyTonePlayer.stop()
+                                            EmergencyTonePlayer.stopEmergencySirenVibration(context)
+                                            ttsHelper.stop()
                                         } else {
                                             ttsHelper.stop()
                                             isTestingLocalSiren = true
@@ -443,25 +447,43 @@ fun PanduanEvakuasiScreen(
                                             sirenTestJob = coroutineScope.launch {
                                                 try {
                                                     while (isActive) {
-                                                        EmergencyTonePlayer.playToneSuspend(
-                                                            freqHz1 = 920.0,
-                                                            freqHz2 = 1240.0,
-                                                            durationMs = 550,
-                                                            usage = AudioAttributes.USAGE_ALARM,
-                                                            volume = 0.85f
+                                                        // 1. Sirine Darurat Wail (Naik-Turun Khas Sirine Tsunami / Civil Defense)
+                                                        EmergencyTonePlayer.triggerEmergencySirenVibration(context)
+                                                        EmergencyTonePlayer.playEmergencySirenCycleSuspend(
+                                                            context = context,
+                                                            pattern = EmergencySirenPattern.CIVIL_DEFENSE_WAIL,
+                                                            cycles = 2,
+                                                            usage = AudioAttributes.USAGE_MEDIA,
+                                                            volume = 0.96f
                                                         )
-                                                        delay(180L)
-                                                        EmergencyTonePlayer.playToneSuspend(
-                                                            freqHz1 = 680.0,
-                                                            freqHz2 = 960.0,
-                                                            durationMs = 450,
-                                                            usage = AudioAttributes.USAGE_ALARM,
-                                                            volume = 0.85f
-                                                        )
+                                                        if (!isActive) break
                                                         delay(220L)
+
+                                                        // 2. Pengumuman Audio Warning Suara Darurat (Bahasa Indonesia Offline)
+                                                        ttsHelper.speakAndAwait(
+                                                            key = "local_siren_warning_voice",
+                                                            text = "Perhatian! Perhatian! Ini adalah uji coba alarm sirine peringatan dini darurat B P B D Kabupaten Mukomuko. Jika sirine darurat berbunyi pada kondisi nyata, tetap tenang dan segera lakukan evakuasi mandiri menuju tempat aman.",
+                                                            maxWaitMs = 14_000L
+                                                        )
+                                                        if (!isActive) break
+                                                        delay(180L)
+
+                                                        // 3. Sirine Darurat Yelp Cepat (Irama Evakuasi Mendesak)
+                                                        EmergencyTonePlayer.triggerEmergencySirenVibration(context)
+                                                        EmergencyTonePlayer.playEmergencySirenCycleSuspend(
+                                                            context = context,
+                                                            pattern = EmergencySirenPattern.EMERGENCY_YELP,
+                                                            cycles = 2,
+                                                            usage = AudioAttributes.USAGE_MEDIA,
+                                                            volume = 0.96f
+                                                        )
+                                                        if (!isActive) break
+                                                        delay(260L)
                                                     }
                                                 } finally {
                                                     EmergencyTonePlayer.stop()
+                                                    EmergencyTonePlayer.stopEmergencySirenVibration(context)
+                                                    ttsHelper.stop()
                                                 }
                                             }
                                         }
@@ -491,7 +513,7 @@ fun PanduanEvakuasiScreen(
                                     )
                                 }
 
-                                if (activeSpeakingKey != null) {
+                                if (activeSpeakingKey != null && !isTestingLocalSiren) {
                                     OutlinedButton(
                                         onClick = { ttsHelper.stop() },
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
@@ -546,6 +568,7 @@ fun PanduanEvakuasiScreen(
                             sirenTestJob?.cancel()
                             sirenTestJob = null
                             EmergencyTonePlayer.stop()
+                            EmergencyTonePlayer.stopEmergencySirenVibration(context)
                         }
                         ttsHelper.toggleSpeak(key, text)
                     },

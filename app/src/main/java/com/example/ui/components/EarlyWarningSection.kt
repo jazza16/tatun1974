@@ -132,6 +132,11 @@ fun EarlyWarningSection(
             onDetailClick = onOpenCallCenterInfo
         )
 
+        // Notifikasi & Kartu Edukasi Kesiapsiagaan Acak (Offline-first 36+ pesan & Cloud Pusdalops)
+        PreparednessEducationCitizenCard(
+            onOpenEvacuationGuide = onOpenEvacuationGuide
+        )
+
         // Section Header Banner
         Card(
             modifier = Modifier.fillMaxWidth(),

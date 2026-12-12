@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material.icons.filled.ImageNotSupported
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
@@ -1019,6 +1020,7 @@ fun OfficerDashboardConsoleView(
             var showSopOperasionalDialog by remember { mutableStateOf(false) }
             var showRegionalReplicationDialog by remember { mutableStateOf(false) }
             var showExecutiveSummaryDialog by remember { mutableStateOf(false) }
+            var showPreparednessCloudPanel by remember { mutableStateOf(false) }
             val isExportAuthorized = isOfficerLoggedIn && (isSandboxModeActive || UserRole.canExportReports(officerRole))
             val canShareReportJpg = isOfficerLoggedIn && UserRole.canShareReportAsJpg(officerRole)
             val canAccessTechnicalDoc = isOfficerLoggedIn &&
@@ -1068,6 +1070,15 @@ fun OfficerDashboardConsoleView(
                     officerName = officerName,
                     officerNip = officerBadgeId,
                     onDismiss = { showExecutiveSummaryDialog = false }
+                )
+            }
+
+            if (showPreparednessCloudPanel && isOfficerLoggedIn) {
+                PusdalopsPreparednessCloudPanelDialog(
+                    officerName = officerName,
+                    officerNip = officerBadgeId,
+                    officerRole = officerRole,
+                    onDismiss = { showPreparednessCloudPanel = false }
                 )
             }
 
@@ -1437,6 +1448,31 @@ fun OfficerDashboardConsoleView(
                                                     showShareJpgDialog = true
                                                 },
                                                 modifier = Modifier.testTag("menu_item_share_wa_jpg")
+                                            )
+                                        }
+                                        if (isOfficerLoggedIn) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = "Edukasi Kesiapsiagaan (Cloud)",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color(0xFF38BDF8)
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.TipsAndUpdates,
+                                                        contentDescription = "Kelola Pesan Edukasi Kesiapsiagaan Cloud Pusdalops",
+                                                        tint = Color(0xFFFBBF24),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    showPreparednessCloudPanel = true
+                                                },
+                                                modifier = Modifier.testTag("menu_item_pusdalops_preparedness_cloud")
                                             )
                                         }
                                         DropdownMenuItem(

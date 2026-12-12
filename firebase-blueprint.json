@@ -569,6 +569,34 @@
         "id", "doc_id", "doc_title", "pdf_url", "requested_by", "target_signatory",
         "status", "timestamp", "requested_by_role", "target_signatory_role", "created_at"
       ]
+    },
+    "PreparednessEducationMessage": {
+      "title": "PreparednessEducationMessage",
+      "description": "Cloud-curated disaster preparedness education message published by Pusdalops-PB BPBD Mukomuko for citizen random notifications",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "EARLY_ACTION", "TAS_SIAGA", "GEMPA_TSUNAMI",
+            "BANJIR_LONGSOR", "KARHUTLA", "KELUARGA_RENTAN", "ANTI_HOAX"
+          ]
+        },
+        "actionTip": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "createdByName": { "type": "string" },
+        "createdByNip": { "type": "string" },
+        "createdByRole": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": [
+        "id", "title", "body", "category", "actionTip", "isActive",
+        "createdByName", "createdByNip", "createdByRole", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -651,6 +679,10 @@
     "/signature_requests/{requestId}": {
       "schema": "SignatureRequest",
       "description": "TTE QR approval workflow requests routed to target ASN signatories for 2FA-verified signing"
+    },
+    "/preparedness_education_messages/{msgId}": {
+      "schema": "PreparednessEducationMessage",
+      "description": "Publicly readable disaster preparedness education messages curated by Pusdalops-PB officers for periodic non-repeating citizen notifications"
     }
   }
 }

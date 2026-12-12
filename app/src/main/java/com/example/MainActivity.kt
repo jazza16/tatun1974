@@ -280,6 +280,7 @@ class MainActivity : FragmentActivity() {
         // serta Pemantauan Latar Belakang 24 Jam SIPAGAR KITA (Laporan Warga, Potensi Ancaman & Kejadian Bencana tanpa perlu login)
         try {
             com.example.service.KarhutlaSyncScheduler.schedulePeriodicSync(this)
+            com.example.service.PreparednessEducationScheduler.schedulePeriodic(this)
             com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
                 context = this,
                 triggerImmediateCheck = false,
@@ -298,6 +299,7 @@ class MainActivity : FragmentActivity() {
             com.example.util.WeatherNotificationHelper.initAppUpdateNotificationChannel(this)
             com.example.util.EOfficeNotificationHelper.initNotificationChannel(this)
             com.example.util.IcCommandNotificationHelper.initNotificationChannel(this)
+            com.example.util.PreparednessEducationNotificationHelper.initNotificationChannel(this)
             com.example.data.sync.OfficerPushNotificationHelper.registerAppContext(applicationContext)
             com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(applicationContext)
             com.example.data.sync.SyncController.getInstance(
@@ -424,6 +426,9 @@ fun WeatherAppScreen(
     var pendingHotspotFollowUpDraft by remember {
         mutableStateOf<com.example.ui.components.HotspotFollowUpDraft?>(null)
     }
+    var activePreparednessMessageDialog by remember {
+        mutableStateOf<com.example.model.PreparednessEducationMessage?>(null)
+    }
 
     LaunchedEffect(pendingNotificationIntent) {
         val notifIntent = pendingNotificationIntent ?: return@LaunchedEffect
@@ -460,11 +465,22 @@ fun WeatherAppScreen(
             !openReportId.isNullOrBlank() || openOfficerReports -> 1
             else -> -1
         }
+        val openPreparednessMsgId = notifIntent.getStringExtra(
+            com.example.util.PreparednessEducationNotificationHelper.EXTRA_OPEN_PREPAREDNESS_MESSAGE_ID
+        )?.takeIf { it.isNotBlank() }
         val openUpdate = notifIntent.getBooleanExtra("EXTRA_OPEN_UPDATE_SHEET", false)
         val autoStartUpdate = notifIntent.getBooleanExtra("EXTRA_AUTO_START_UPDATE", false)
         val hasValidUpdate = uiState.updateState.isUpdateAvailable && !uiState.updateState.isUpdated
-        if (navTab >= 0 || (openUpdate && hasValidUpdate) || (autoStartUpdate && hasValidUpdate)) {
+        if (navTab >= 0 || openPreparednessMsgId != null || (openUpdate && hasValidUpdate) || (autoStartUpdate && hasValidUpdate)) {
             viewModel.dismissStartupWallpaper()
+        }
+        if (openPreparednessMsgId != null) {
+            val eduRepo = com.example.data.repository.PreparednessEducationRepository.getInstance(context)
+            activePreparednessMessageDialog = eduRepo.findMessageById(openPreparednessMsgId)
+                ?: eduRepo.currentFeaturedMessage.value
+            notifIntent.removeExtra(
+                com.example.util.PreparednessEducationNotificationHelper.EXTRA_OPEN_PREPAREDNESS_MESSAGE_ID
+            )
         }
         if (navTab >= 0) {
             viewModel.selectTab(navTab)
@@ -555,6 +571,18 @@ fun WeatherAppScreen(
         }
         if (initialTab >= 0) {
             viewModel.selectTab(initialTab)
+        }
+        val launchPreparednessId = launchIntent?.getStringExtra(
+            com.example.util.PreparednessEducationNotificationHelper.EXTRA_OPEN_PREPAREDNESS_MESSAGE_ID
+        )?.takeIf { it.isNotBlank() }
+        if (launchPreparednessId != null) {
+            viewModel.dismissStartupWallpaper()
+            val eduRepo = com.example.data.repository.PreparednessEducationRepository.getInstance(context)
+            activePreparednessMessageDialog = eduRepo.findMessageById(launchPreparednessId)
+                ?: eduRepo.currentFeaturedMessage.value
+            launchIntent.removeExtra(
+                com.example.util.PreparednessEducationNotificationHelper.EXTRA_OPEN_PREPAREDNESS_MESSAGE_ID
+            )
         }
         if (shouldOpenUpdate && uiState.updateState.isUpdateAvailable && !uiState.updateState.isUpdated) {
             viewModel.setAppUpdateSheetOpen(true)
@@ -1873,6 +1901,19 @@ fun WeatherAppScreen(
             onDismiss = { viewModel.setCompassSheetOpen(false) },
             onOpenEvacuationMap = { viewModel.selectTab(7) },
             onCall117 = { EmergencyDialer.dial(context, "117") }
+        )
+    }
+
+    // Dialog Pembaca Pesan Edukasi Kesiapsiagaan (Deep Link dari Notifikasi Edukasi Acak)
+    activePreparednessMessageDialog?.let { eduMsg ->
+        com.example.ui.components.PreparednessMessageReaderDialog(
+            message = eduMsg,
+            onNextRandom = {
+                val eduRepo = com.example.data.repository.PreparednessEducationRepository.getInstance(context)
+                activePreparednessMessageDialog = eduRepo.pickNextNonRepeatingMessage(recordAsDelivered = false)
+            },
+            onOpenEvacuationGuide = { isPanduanEvakuasiOpen = true },
+            onDismiss = { activePreparednessMessageDialog = null }
         )
     }
 

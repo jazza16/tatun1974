@@ -110,9 +110,9 @@ class WeatherReportAggregator(
             if (anomalyDetected) {
                 val timeStr = SimpleDateFormat("HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date(System.currentTimeMillis() + 3 * 3600 * 1000L))
                 val warning = DetailedEarlyWarning(
-                    id = "ANOMALY-${System.currentTimeMillis()}",
+                    id = "ANOMALY_${primaryDistrict.id}_$severity",
                     title = anomalyTitle,
-                    category = "Anomali Meteorologi",
+                    category = "Monitor Anomali Cuaca & Hidrometeorologi",
                     severity = severity,
                     validUntil = timeStr,
                     description = anomalyDesc,
@@ -132,6 +132,7 @@ class WeatherReportAggregator(
                 )
                 if (dispatched != com.example.util.TriageDispatchResult.POSTED &&
                     dispatched != com.example.util.TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE &&
+                    dispatched != com.example.util.TriageDispatchResult.SKIPPED_CONDITIONAL_NON_PRIMARY &&
                     dispatched != com.example.util.TriageDispatchResult.SKIPPED_BELOW_THRESHOLD &&
                     dispatched != com.example.util.TriageDispatchResult.SKIPPED_DISABLED
                 ) {

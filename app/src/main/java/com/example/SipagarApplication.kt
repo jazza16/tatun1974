@@ -4,11 +4,13 @@ import android.app.Application
 import android.util.Log
 import com.example.data.sync.OfficerPushNotificationHelper
 import com.example.service.KarhutlaSyncScheduler
+import com.example.service.PreparednessEducationScheduler
 import com.example.service.SipagarBackgroundAlertScheduler
 import com.example.util.DisasterTriageNotificationManager
 import com.example.util.EOfficeNotificationHelper
 import com.example.util.EarthquakeNotificationHelper
 import com.example.util.IcCommandNotificationHelper
+import com.example.util.PreparednessEducationNotificationHelper
 import com.example.util.WeatherNotificationHelper
 
 /**
@@ -38,6 +40,7 @@ class SipagarApplication : Application() {
             WeatherNotificationHelper.initAppUpdateNotificationChannel(this)
             EOfficeNotificationHelper.initNotificationChannel(this)
             IcCommandNotificationHelper.initNotificationChannel(this)
+            PreparednessEducationNotificationHelper.initNotificationChannel(this)
             OfficerPushNotificationHelper.registerAppContext(this)
             OfficerPushNotificationHelper.syncOfficerTopicSubscription(this)
         } catch (t: Throwable) {
@@ -47,6 +50,7 @@ class SipagarApplication : Application() {
         try {
             SipagarBackgroundAlertScheduler.ensureBackgroundMonitoringArmed(this)
             KarhutlaSyncScheduler.schedulePeriodicSync(this)
+            PreparednessEducationScheduler.schedulePeriodic(this)
         } catch (t: Throwable) {
             Log.w(TAG, "Penjadwalan pemantauan latar belakang di Application dilewati: ${t.message}")
         }

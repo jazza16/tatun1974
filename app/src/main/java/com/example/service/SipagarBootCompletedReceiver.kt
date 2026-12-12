@@ -7,6 +7,7 @@ import android.util.Log
 import com.example.data.sync.OfficerPushNotificationHelper
 import com.example.util.DisasterTriageNotificationManager
 import com.example.util.EarthquakeNotificationHelper
+import com.example.util.PreparednessEducationNotificationHelper
 import com.example.util.WeatherNotificationHelper
 
 /**
@@ -36,6 +37,7 @@ class SipagarBootCompletedReceiver : BroadcastReceiver() {
                 OfficerPushNotificationHelper.ensureNotificationChannels(appCtx)
                 EarthquakeNotificationHelper.initNotificationChannel(appCtx)
                 WeatherNotificationHelper.initNotificationChannel(appCtx)
+                PreparednessEducationNotificationHelper.initNotificationChannel(appCtx)
                 OfficerPushNotificationHelper.registerAppContext(appCtx)
                 OfficerPushNotificationHelper.syncOfficerTopicSubscription(appCtx)
                 SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
@@ -44,6 +46,10 @@ class SipagarBootCompletedReceiver : BroadcastReceiver() {
                     replaceExisting = isPackageReplaced
                 )
                 KarhutlaSyncScheduler.schedulePeriodicSync(
+                    context = appCtx,
+                    replaceExisting = isPackageReplaced
+                )
+                PreparednessEducationScheduler.schedulePeriodic(
                     context = appCtx,
                     replaceExisting = isPackageReplaced
                 )

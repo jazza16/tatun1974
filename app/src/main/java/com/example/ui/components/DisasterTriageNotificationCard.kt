@@ -409,9 +409,9 @@ fun DisasterTriageNotificationCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         TriageLegendPill("Hijau • Aman (Hening)", Color(DisasterTriageLevel.HIJAU_AMAN.colorHex))
-                        TriageLegendPill("Kuning • Waspada", Color(DisasterTriageLevel.KUNING_WASPADA.colorHex))
-                        TriageLegendPill("Oranye • Siaga", Color(DisasterTriageLevel.ORANYE_SIAGA.colorHex))
-                        TriageLegendPill("Merah • Awas", Color(DisasterTriageLevel.MERAH_AWAS.colorHex))
+                        TriageLegendPill("Kuning • Waspada (Kondisional 2 Jam)", Color(DisasterTriageLevel.KUNING_WASPADA.colorHex))
+                        TriageLegendPill("Oranye • Siaga (Kondisional 2 Jam)", Color(DisasterTriageLevel.ORANYE_SIAGA.colorHex))
+                        TriageLegendPill("Merah • Awas (Segera)", Color(DisasterTriageLevel.MERAH_AWAS.colorHex))
                     }
                 }
             }
@@ -582,6 +582,53 @@ fun DisasterTriageNotificationCard(
                         },
                         checkedThumbColor = headerAccentColor,
                         modifier = Modifier.testTag("switch_district_relevance")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Mode Kondisional Anti-Spam (Jeda 2 Jam • Fokus Nowcasting BMKG & Anomali Cuaca/Hidrometeorologi)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Fokus Anti-Spam Kuning & Oranye (Jeda 2 Jam)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (settings.focusNowcastingAndHydroAnomalyForKuningOranye) {
+                                "Kondisional (min. jeda 2 jam) khusus Nowcasting BMKG & Monitor Anomali Cuaca/Hidrometeorologi. Status Merah & Gempa Bengkulu tetap langsung tayang."
+                            } else {
+                                "Seluruh modul dapat mengirim Kuning/Oranye dengan jarak jeda minimal 2 jam per peringatan."
+                            },
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 15.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+                    SipagarSliderSwitch(
+                        checked = settings.focusNowcastingAndHydroAnomalyForKuningOranye,
+                        onCheckedChange = {
+                            onUpdateSettings(
+                                settings.copy(focusNowcastingAndHydroAnomalyForKuningOranye = it)
+                            )
+                        },
+                        checkedThumbColor = headerAccentColor,
+                        modifier = Modifier.testTag("switch_focus_nowcasting_hydro_anti_spam")
                     )
                 }
             }

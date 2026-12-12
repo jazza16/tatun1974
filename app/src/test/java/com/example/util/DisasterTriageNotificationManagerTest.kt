@@ -312,13 +312,13 @@ class DisasterTriageNotificationManagerTest {
             TriageNotificationSettings(minimumLevel = DisasterTriageLevel.ORANYE_SIAGA)
         )
         val yellowSignal = DisasterTriageSignal(
-            source = TriageFeatureSource.MARITIM_GELOMBANG,
+            source = TriageFeatureSource.CUACA_EKSTREM,
             level = DisasterTriageLevel.KUNING_WASPADA,
             districtOrLocation = "Kota Mukomuko",
-            headline = "Waspada Gelombang Sedang",
-            metricSummary = "Gelombang 1.6 m",
+            headline = "Waspada Anomali Akumulasi Hujan",
+            metricSummary = "Hujan 3 Hari 65.0 mm • Indeks API 52.0 mm",
             safetyAdvice = "Waspada",
-            signatureKey = "marine_kuning_1"
+            signatureKey = "weather_kuning_1"
         )
         assertEquals(
             TriageDispatchResult.SKIPPED_BELOW_THRESHOLD,
@@ -335,38 +335,42 @@ class DisasterTriageNotificationManagerTest {
             DisasterTriageNotificationManager.evaluateAndNotify(context, yellowSignal, nowMillis = baseTime)
         )
 
-        // Duplicate within cooldown (5 minutes later) -> skipped
+        // Duplicate within 2-hour cooldown (90 minutes later, even if minor metric signature changed) -> skipped!
         assertEquals(
             TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE,
-            DisasterTriageNotificationManager.evaluateAndNotify(context, yellowSignal, nowMillis = baseTime + 5 * 60_000L)
+            DisasterTriageNotificationManager.evaluateAndNotify(
+                context,
+                yellowSignal.copy(signatureKey = "weather_kuning_minor_drift"),
+                nowMillis = baseTime + 90 * 60_000L
+            )
         )
 
         // Escalation to ORANYE_SIAGA 1 minute later -> immediately bypasses cooldown and posts!
         val orangeSignal = yellowSignal.copy(
             level = DisasterTriageLevel.ORANYE_SIAGA,
-            headline = "Siaga Gelombang Tinggi",
-            metricSummary = "Gelombang 2.8 m",
-            signatureKey = "marine_oranye_2"
+            headline = "Siaga Tanah Jenuh Air & Hujan Lebat",
+            metricSummary = "Hujan 3 Hari 125.0 mm • Indeks API 95.0 mm",
+            signatureKey = "weather_oranye_2"
         )
         assertEquals(
             TriageDispatchResult.POSTED,
-            DisasterTriageNotificationManager.evaluateAndNotify(context, orangeSignal, nowMillis = baseTime + 6 * 60_000L)
+            DisasterTriageNotificationManager.evaluateAndNotify(context, orangeSignal, nowMillis = baseTime + 91 * 60_000L)
         )
 
         // Escalation to MERAH_AWAS 1 minute later -> immediately bypasses cooldown and posts on RED channel!
         val redSignal = yellowSignal.copy(
             level = DisasterTriageLevel.MERAH_AWAS,
-            headline = "Awas Gelombang Ekstrem",
-            metricSummary = "Gelombang 4.3 m",
-            signatureKey = "marine_merah_3"
+            headline = "Awas Kejenuhan Tanah Kritis",
+            metricSummary = "Hujan 3 Hari 210.0 mm • Indeks API 150.0 mm",
+            signatureKey = "weather_merah_3"
         )
         assertEquals(
             TriageDispatchResult.POSTED,
-            DisasterTriageNotificationManager.evaluateAndNotify(context, redSignal, nowMillis = baseTime + 7 * 60_000L)
+            DisasterTriageNotificationManager.evaluateAndNotify(context, redSignal, nowMillis = baseTime + 92 * 60_000L)
         )
 
         val postedNotif = Shadows.shadowOf(notificationManager).getNotification(
-            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.MARITIM_GELOMBANG)
+            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.CUACA_EKSTREM)
         )
         assertNotNull("Notifikasi Triase Merah harus terpasang di NotificationManager", postedNotif)
         assertEquals(DisasterTriageNotificationManager.CHANNEL_TRIAGE_MERAH, postedNotif.channelId)
@@ -429,7 +433,7 @@ class DisasterTriageNotificationManagerTest {
             )
         )
         val yellowNotif = Shadows.shadowOf(notificationManager).getNotification(
-            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.KUALITAS_UDARA)
+            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.CUACA_EKSTREM)
         )
         assertNotNull(yellowNotif)
         assertEquals(DisasterTriageNotificationManager.CHANNEL_TRIAGE_KUNING, yellowNotif.channelId)
@@ -443,7 +447,7 @@ class DisasterTriageNotificationManagerTest {
             )
         )
         val orangeNotif = Shadows.shadowOf(notificationManager).getNotification(
-            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.MARITIM_GELOMBANG)
+            DisasterTriageNotificationManager.notificationIdForSource(TriageFeatureSource.PERINGATAN_CUACA)
         )
         assertNotNull(orangeNotif)
         assertEquals(DisasterTriageNotificationManager.CHANNEL_TRIAGE_ORANYE, orangeNotif.channelId)
@@ -1197,6 +1201,142 @@ class DisasterTriageNotificationManagerTest {
         assertEquals("Peta & SOP Evakuasi", citizenAction.title.toString())
         val citizenActionIntent = Shadows.shadowOf(citizenAction.actionIntent).savedIntent
         assertEquals(7, citizenActionIntent.getIntExtra(DisasterTriageNotificationManager.EXTRA_NAVIGATE_TAB, -1))
+    }
+
+    @Test
+    fun conditionalTwoHourAntiSpamPolicy_focusesKuningOranyeOnNowcastingAndHydroAnomaly() {
+        val t0 = 1_760_000_000_000L
+        val twoHoursMs = 2L * 60L * 60_000L
+
+        // 1. Durasi cooldown Kuning & Oranye wajib 2 jam (anti-spam), Merah tetap 15 menit
+        assertEquals(twoHoursMs, DisasterTriageLevel.KUNING_WASPADA.cooldownMillis)
+        assertEquals(twoHoursMs, DisasterTriageLevel.ORANYE_SIAGA.cooldownMillis)
+        assertEquals(15L * 60_000L, DisasterTriageLevel.MERAH_AWAS.cooldownMillis)
+
+        // Default fokus aktif: Nowcasting BMKG + Monitor Anomali Cuaca & Hidrometeorologi
+        assertTrue(DisasterTriageNotificationManager.getSettings(context).focusNowcastingAndHydroAnomalyForKuningOranye)
+
+        // 2. Modul sekunder (Maritim / AQI / Pasang Rob) pada level Kuning & Oranye ditahan (anti-spam)
+        val marineOrange = DisasterTriageNotificationManager.evaluateMarineWave(
+            MarineWeather(2.8, "Tinggi", 18.0, "Pasang", "Tunda Melaut", "Tunda berlayar"),
+            "Kota Mukomuko"
+        )
+        assertEquals(DisasterTriageLevel.ORANYE_SIAGA, marineOrange.level)
+        assertEquals(
+            TriageDispatchResult.SKIPPED_CONDITIONAL_NON_PRIMARY,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, marineOrange, nowMillis = t0)
+        )
+
+        val aqiYellow = DisasterTriageNotificationManager.evaluateAirQuality(
+            AirQuality(115, 42.0, 70.0, "Sensitif", "Kurangi paparan"),
+            "Kota Mukomuko"
+        )
+        assertEquals(DisasterTriageLevel.KUNING_WASPADA, aqiYellow.level)
+        assertEquals(
+            TriageDispatchResult.SKIPPED_CONDITIONAL_NON_PRIMARY,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, aqiYellow, nowMillis = t0)
+        )
+
+        // Namun jika modul sekunder eskalasi ke MERAH (Awas), WAJIB langsung tayang tanpa hambatan!
+        val marineRed = DisasterTriageNotificationManager.evaluateMarineWave(
+            MarineWeather(4.5, "Sangat Tinggi", 26.0, "Pasang", "Bahaya Melaut", "Larangan melaut"),
+            "Kota Mukomuko"
+        )
+        assertEquals(DisasterTriageLevel.MERAH_AWAS, marineRed.level)
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, marineRed, nowMillis = t0)
+        )
+
+        // 3. Prioritas evaluateEarlyWarnings memilih Nowcasting BMKG di atas peringatan umum pada level sama
+        val genericSiaga = DetailedEarlyWarning(
+            id = "real_live_marine_kota_28",
+            title = "Peringatan Gelombang Pesisir",
+            severity = "SIAGA",
+            category = "Telemetri Maritim",
+            affectedDistricts = listOf("Kota Mukomuko"),
+            validUntil = "18:00 WIB",
+            description = "Gelombang tinggi 2.8 m",
+            safetyInstructions = listOf("Tunda melaut")
+        )
+        val nowcastingBmkgSiaga = DetailedEarlyWarning(
+            id = "bmkg_cap_bengkulu_001",
+            title = "Nowcasting BMKG: Hujan Lebat & Petir Mukomuko",
+            severity = "SIAGA",
+            category = "Nowcasting CAP Resmi BMKG",
+            affectedDistricts = listOf("Kota Mukomuko"),
+            validUntil = "18:30 WIB",
+            description = "Hujan intensitas sedang hingga lebat disertai kilat/petir di wilayah Mukomuko.",
+            safetyInstructions = listOf("Waspadai genangan dan pohon tumbang")
+        )
+        val prioritizedSignal = DisasterTriageNotificationManager.evaluateEarlyWarnings(
+            warnings = listOf(genericSiaga, nowcastingBmkgSiaga),
+            districtName = "Kota Mukomuko",
+            onlySelectedDistrict = true
+        )
+        assertTrue(prioritizedSignal.headline.contains("Nowcasting BMKG"))
+
+        // 4. Jarak tayang 2 jam lintas modul Kuning/Oranye (Nowcasting BMKG + Anomali Hidrometeorologi)
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, prioritizedSignal, nowMillis = t0)
+        )
+
+        // 45 menit kemudian, sinyal Anomali Hidrometeorologi level SIAGA (sama level) ditahan karena < 2 jam!
+        val anomalyOrange = DisasterTriageSignal(
+            source = TriageFeatureSource.CUACA_EKSTREM,
+            level = DisasterTriageLevel.ORANYE_SIAGA,
+            districtOrLocation = "Kota Mukomuko",
+            headline = "Siaga Tanah Jenuh Air (Akumulasi Hujan Multi-Hari)",
+            metricSummary = "Hujan 3 Hari 118.0 mm • Indeks API 88.0 mm",
+            safetyAdvice = "Pantau TMA sungai",
+            signatureKey = "weather_kota_ORANYE_65_SIAGA_0"
+        )
+        assertEquals(
+            TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE,
+            DisasterTriageNotificationManager.evaluateAndNotify(
+                context,
+                anomalyOrange,
+                nowMillis = t0 + 45L * 60_000L
+            )
+        )
+
+        // Setelah >= 2 jam penuh (121 menit), sinyal Anomali Hidrometeorologi diizinkan tayang kembali!
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(
+                context,
+                anomalyOrange,
+                nowMillis = t0 + 121L * 60_000L
+            )
+        )
+
+        // 5. Bila pengguna menonaktifkan sakelar fokus, modul sekunder tetap boleh tayang (tetap dengan jeda 2 jam)
+        DisasterTriageNotificationManager.clearCooldownHistory(context)
+        DisasterTriageNotificationManager.saveSettings(
+            context,
+            TriageNotificationSettings(focusNowcastingAndHydroAnomalyForKuningOranye = false)
+        )
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(context, marineOrange, nowMillis = t0)
+        )
+        assertEquals(
+            TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE,
+            DisasterTriageNotificationManager.evaluateAndNotify(
+                context,
+                marineOrange.copy(signatureKey = "marine_changed_minor"),
+                nowMillis = t0 + 119L * 60_000L
+            )
+        )
+        assertEquals(
+            TriageDispatchResult.POSTED,
+            DisasterTriageNotificationManager.evaluateAndNotify(
+                context,
+                marineOrange,
+                nowMillis = t0 + 121L * 60_000L
+            )
+        )
     }
 }
 

@@ -1,12 +1,16 @@
 package com.example.util
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 /**
@@ -34,6 +38,14 @@ class IndonesianTtsHelper(context: Context) {
                     val langResult = tts?.setLanguage(indonesianLocale)
                     if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                         runCatching { tts?.setLanguage(Locale.getDefault()) }
+                    }
+                    runCatching {
+                        tts?.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
                     }
                     tts?.setSpeechRate(0.95f)
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -95,6 +107,38 @@ class IndonesianTtsHelper(context: Context) {
             return
         }
         speakNow(key, cleanText)
+    }
+
+    /**
+     * Memutar pengumuman suara darurat dan menunggu hingga pembacaan selesai (atau melewati [maxWaitMs]).
+     * Mengembalikan `false` tanpa memblokir lama jika mesin TTS tidak tersedia pada perangkat.
+     */
+    suspend fun speakAndAwait(
+        key: String,
+        text: String,
+        maxWaitMs: Long = 13_000L
+    ): Boolean {
+        val cleanText = text.trim()
+        if (cleanText.isBlank()) return false
+
+        if (!isReady) {
+            var waited = 0L
+            while (!isReady && waited < 1_200L) {
+                delay(100L)
+                waited += 100L
+            }
+            if (!isReady) return false
+        }
+
+        speakNow(key, cleanText)
+        withTimeoutOrNull(maxWaitMs) {
+            // Tunggu hingga utterance selesai atau dibatalkan oleh stop()
+            activeSpeakingKey.first { it != key }
+        }
+        if (_activeSpeakingKey.value == key) {
+            stop()
+        }
+        return true
     }
 
     private fun speakNow(key: String, text: String) {

@@ -64,7 +64,7 @@ enum class DisasterTriageLevel(
         colorHex = 0xFFD97706,
         emoji = "🟡",
         priorityScore = 1,
-        cooldownMillis = 60L * 60_000L // 60 menit
+        cooldownMillis = 2L * 60L * 60_000L // 2 jam (Kondisional Anti-Spam)
     ),
     ORANYE_SIAGA(
         code = "ORANYE",
@@ -74,7 +74,7 @@ enum class DisasterTriageLevel(
         colorHex = 0xFFEA580C,
         emoji = "🟠",
         priorityScore = 2,
-        cooldownMillis = 30L * 60_000L // 30 menit
+        cooldownMillis = 2L * 60L * 60_000L // 2 jam (Kondisional Anti-Spam)
     ),
     MERAH_AWAS(
         code = "MERAH",
@@ -84,7 +84,7 @@ enum class DisasterTriageLevel(
         colorHex = 0xFFDC2626,
         emoji = "🔴",
         priorityScore = 3,
-        cooldownMillis = 15L * 60_000L // 15 menit
+        cooldownMillis = 15L * 60_000L // 15 menit (Prioritas Darurat)
     );
 
     companion object {
@@ -103,11 +103,27 @@ enum class TriageFeatureSource(
     val key: String,
     val displayName: String,
     val targetTabIndex: Int,
-    val requiresOfficerSession: Boolean = false
+    val requiresOfficerSession: Boolean = false,
+    val isPrimaryNowcastingOrHydroFocus: Boolean = false
 ) {
-    PERINGATAN_CUACA("peringatan_cuaca", "Peringatan Dini Cuaca", targetTabIndex = 5),
-    CUACA_EKSTREM("cuaca_ekstrem", "Telemetri Cuaca Ekstrem", targetTabIndex = 5),
-    GEMPA_TSUNAMI("gempa_tsunami", "Gempa Bumi & Tsunami WRS", targetTabIndex = 5),
+    PERINGATAN_CUACA(
+        key = "peringatan_cuaca",
+        displayName = "Nowcasting BMKG & Peringatan Dini",
+        targetTabIndex = 5,
+        isPrimaryNowcastingOrHydroFocus = true
+    ),
+    CUACA_EKSTREM(
+        key = "cuaca_ekstrem",
+        displayName = "Anomali Cuaca & Hidrometeorologi",
+        targetTabIndex = 5,
+        isPrimaryNowcastingOrHydroFocus = true
+    ),
+    GEMPA_TSUNAMI(
+        key = "gempa_tsunami",
+        displayName = "Gempa Bumi & Tsunami WRS",
+        targetTabIndex = 5,
+        isPrimaryNowcastingOrHydroFocus = true
+    ),
     MARITIM_GELOMBANG("maritim_gelombang", "Maritim & Gelombang Laut", targetTabIndex = 10),
     PASANG_ROB("pasang_rob", "Pasang Surut & Banjir Rob", targetTabIndex = 10),
     KARHUTLA_HOTSPOT("karhutla_hotspot", "Monitoring Karhutla (FIRMS/BMKG)", targetTabIndex = 6),
@@ -203,7 +219,8 @@ data class TriageNotificationSettings(
     val enableKarhutlaAndAirQuality: Boolean = true,
     val enableDisasterReportEscalation: Boolean = true,
     val enableOfficerPoskoAlerts: Boolean = true,
-    val rolePortion: NotificationRolePortion = NotificationRolePortion.AUTO_DETECT
+    val rolePortion: NotificationRolePortion = NotificationRolePortion.AUTO_DETECT,
+    val focusNowcastingAndHydroAnomalyForKuningOranye: Boolean = true
 ) {
     fun isSourceEnabled(source: TriageFeatureSource): Boolean {
         if (!isEnabled) return false
@@ -227,6 +244,7 @@ enum class TriageDispatchResult {
     SKIPPED_DISABLED,
     SKIPPED_BELOW_THRESHOLD,
     SKIPPED_OFFICER_SESSION_REQUIRED,
+    SKIPPED_CONDITIONAL_NON_PRIMARY,
     SKIPPED_COOLDOWN_DUPLICATE,
     SKIPPED_NO_PERMISSION
 }
@@ -275,10 +293,14 @@ object DisasterTriageNotificationManager {
     private const val KEY_ENABLE_SURGE = "triage_enable_surge"
     private const val KEY_ENABLE_POSKO = "triage_enable_posko"
     private const val KEY_ROLE_PORTION = "triage_role_portion"
+    private const val KEY_FOCUS_NOWCASTING_HYDRO_ONLY = "triage_focus_nowcasting_hydro_only"
     private const val KEY_SELECTED_DISTRICT_ID = "triage_selected_district_id"
     private const val KEY_LAST_BG_CHECK_EPOCH_MS = "triage_last_bg_check_epoch_ms"
+    private const val KEY_LAST_CONDITIONAL_YO_TIME = "last_conditional_yo_time_ms"
+    private const val KEY_LAST_CONDITIONAL_YO_SCORE = "last_conditional_yo_score"
     private const val KEY_PREFIX_EQ_LEDGER = "eq_ledger_"
     private const val EQ_LEDGER_RETENTION_MS = 7L * 24L * 60L * 60_000L
+    const val CONDITIONAL_YELLOW_ORANGE_INTERVAL_MS = 2L * 60L * 60_000L // 2 jam jarak tayang Kuning/Oranye
 
     private const val NOTIFICATION_ID_BASE = 74000
 
@@ -315,10 +337,10 @@ object DisasterTriageNotificationManager {
 
         val orangeChannel = NotificationChannel(
             CHANNEL_TRIAGE_ORANYE,
-            "Triase Oranye • Siaga Bencana",
+            "Triase Oranye • Siaga Bencana (Kondisional 2 Jam)",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Peringatan prioritas tinggi saat modul pemantauan mencatat status SIAGA / ORANYE (Gelombang Tinggi, Banjir Rob, Hujan Lebat, Titik Panas)."
+            description = "Peringatan Siaga kondisional (jeda minimal 2 jam anti-spam) berfokus pada Nowcasting BMKG serta Monitor Anomali Cuaca & Hidrometeorologi."
             enableLights(true)
             lightColor = DisasterTriageLevel.ORANYE_SIAGA.colorInt
             enableVibration(true)
@@ -330,10 +352,10 @@ object DisasterTriageNotificationManager {
 
         val yellowChannel = NotificationChannel(
             CHANNEL_TRIAGE_KUNING,
-            "Triase Kuning • Waspada Bencana",
-            NotificationManager.IMPORTANCE_HIGH
+            "Triase Kuning • Waspada Bencana (Kondisional 2 Jam)",
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Pemberitahuan kesiapsiagaan aktif saat modul aplikasi mencatat tingkat WASPADA / KUNING di latar belakang."
+            description = "Pemberitahuan Waspada kondisional (jeda minimal 2 jam anti-spam) berfokus pada Nowcasting BMKG serta Monitor Anomali Cuaca & Hidrometeorologi."
             enableLights(true)
             lightColor = DisasterTriageLevel.KUNING_WASPADA.colorInt
             enableVibration(true)
@@ -379,7 +401,8 @@ object DisasterTriageNotificationManager {
             enableKarhutlaAndAirQuality = prefs.getBoolean(KEY_ENABLE_KARHUTLA, true),
             enableDisasterReportEscalation = prefs.getBoolean(KEY_ENABLE_SURGE, true),
             enableOfficerPoskoAlerts = prefs.getBoolean(KEY_ENABLE_POSKO, true),
-            rolePortion = NotificationRolePortion.fromCode(rolePortionCode)
+            rolePortion = NotificationRolePortion.fromCode(rolePortionCode),
+            focusNowcastingAndHydroAnomalyForKuningOranye = prefs.getBoolean(KEY_FOCUS_NOWCASTING_HYDRO_ONLY, true)
         )
     }
 
@@ -401,6 +424,7 @@ object DisasterTriageNotificationManager {
             .putBoolean(KEY_ENABLE_SURGE, settings.enableDisasterReportEscalation)
             .putBoolean(KEY_ENABLE_POSKO, settings.enableOfficerPoskoAlerts)
             .putString(KEY_ROLE_PORTION, settings.rolePortion.code)
+            .putBoolean(KEY_FOCUS_NOWCASTING_HYDRO_ONLY, settings.focusNowcastingAndHydroAnomalyForKuningOranye)
             .apply()
         try {
             com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(context.applicationContext)
@@ -458,6 +482,8 @@ object DisasterTriageNotificationManager {
             editor.remove("last_score_${src.key}")
             editor.remove("last_sig_${src.key}")
         }
+        editor.remove(KEY_LAST_CONDITIONAL_YO_TIME)
+        editor.remove(KEY_LAST_CONDITIONAL_YO_SCORE)
         prefs.all.keys.forEach { key ->
             if (key.startsWith(KEY_PREFIX_EQ_LEDGER)) {
                 editor.remove(key)
@@ -520,7 +546,12 @@ object DisasterTriageNotificationManager {
                 }
             }
         }
-        val prioritized = relevantWarnings.maxByOrNull { severityToTriageLevel(it.severity).priorityScore }
+        val prioritized = relevantWarnings.maxWithOrNull(
+            compareBy<DetailedEarlyWarning>(
+                { severityToTriageLevel(it.severity).priorityScore },
+                { warningFocusWeight(it) }
+            )
+        )
         if (prioritized == null) {
             val emptySummary = if (onlySelectedDistrict && warnings.isNotEmpty()) {
                 "Tidak ada peringatan dini cuaca aktif khusus wilayah $districtName."
@@ -556,6 +587,33 @@ object DisasterTriageNotificationManager {
             eventDateTimeLabel = eventWindowLabel,
             timeoutAfterMillis = DEFAULT_ALERT_DISPLAY_TIMEOUT_MS
         )
+    }
+
+    /**
+     * Bobot prioritas fokus notifikasi peringatan dini:
+     * 3 = Nowcasting BMKG (CAP XML resmi)
+     * 2 = Monitor Anomali Cuaca, Hidrometeorologi (Kejenuhan Tanah/HTH) & TMA Sungai
+     * 1 = Peringatan telemetri umum lainnya
+     */
+    fun warningFocusWeight(warning: DetailedEarlyWarning): Int {
+        val idLower = warning.id.lowercase(Locale.ROOT)
+        val catLower = warning.category.lowercase(Locale.ROOT)
+        val titleLower = warning.title.lowercase(Locale.ROOT)
+        return when {
+            idLower.startsWith("bmkg_cap") ||
+                catLower.contains("nowcasting") ||
+                titleLower.contains("nowcasting") ||
+                (catLower.contains("bmkg") && !catLower.contains("maritim")) -> 3
+            idLower.startsWith("real_cum_rain") ||
+                idLower.startsWith("real_hth") ||
+                idLower.startsWith("tma_") ||
+                idLower.startsWith("anomaly") ||
+                catLower.contains("anomali") ||
+                catLower.contains("hidrometeorologi") ||
+                catLower.contains("tma") ||
+                catLower.contains("meteorologi") -> 2
+            else -> 1
+        }
     }
 
     private fun buildEarlyWarningIndicatorSummary(warning: DetailedEarlyWarning): String {
@@ -1189,7 +1247,21 @@ object DisasterTriageNotificationManager {
             return TriageDispatchResult.SKIPPED_BELOW_THRESHOLD
         }
 
-        // 5. Cek Deduplikasi & Eskalasi
+        // 4B. Kebijakan Kondisional Anti-Spam Kuning & Oranye:
+        // Fokus utama notifikasi Kuning & Oranye diarahkan ke Nowcasting BMKG, Monitor Anomali Cuaca
+        // & Hidrometeorologi, serta Gempa lokal Bengkulu. Modul sekunder tetap tampil di status aplikasi
+        // dan langsung mengirim notifikasi darurat bila eskalasi ke MERAH (Awas).
+        val isYellowOrOrange = signal.level == DisasterTriageLevel.KUNING_WASPADA ||
+            signal.level == DisasterTriageLevel.ORANYE_SIAGA
+        if (!forceBypassCooldown &&
+            isYellowOrOrange &&
+            settings.focusNowcastingAndHydroAnomalyForKuningOranye &&
+            !signal.source.isPrimaryNowcastingOrHydroFocus
+        ) {
+            return TriageDispatchResult.SKIPPED_CONDITIONAL_NON_PRIMARY
+        }
+
+        // 5. Cek Deduplikasi, Jarak Durasi 2 Jam (Kuning/Oranye) & Eskalasi
         val lastTime = prefs.getLong(timeKey, 0L)
         val lastScore = prefs.getInt(scoreKey, 0)
         val lastSig = prefs.getString(sigKey, null)
@@ -1206,6 +1278,23 @@ object DisasterTriageNotificationManager {
             val ledgerRaw = prefs.getString(KEY_PREFIX_EQ_LEDGER + eqEventUniqueKey.hashCode(), null)
             val prevEqScore = ledgerRaw?.substringBefore("|")?.toIntOrNull() ?: -1
             if (prevEqScore >= signal.level.priorityScore) {
+                return TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE
+            }
+        } else if (!forceBypassCooldown && isYellowOrOrange) {
+            // Per-source cooldown 2 jam ketat untuk Kuning/Oranye (tidak re-trigger meski angka minor berubah)
+            if (!isEscalation &&
+                lastTime > 0L &&
+                (nowMillis - lastTime) < CONDITIONAL_YELLOW_ORANGE_INTERVAL_MS
+            ) {
+                return TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE
+            }
+            // Global pacing kondisional 2 jam lintas modul Kuning/Oranye agar tidak terasa spam;
+            // tetap langsung tembus bila terjadi eskalasi level (mis. Kuning -> Oranye)
+            val lastGlobalYoTime = prefs.getLong(KEY_LAST_CONDITIONAL_YO_TIME, 0L)
+            val lastGlobalYoScore = prefs.getInt(KEY_LAST_CONDITIONAL_YO_SCORE, 0)
+            val withinGlobalYoWindow = lastGlobalYoTime > 0L &&
+                (nowMillis - lastGlobalYoTime) < CONDITIONAL_YELLOW_ORANGE_INTERVAL_MS
+            if (withinGlobalYoWindow && signal.level.priorityScore <= lastGlobalYoScore) {
                 return TriageDispatchResult.SKIPPED_COOLDOWN_DUPLICATE
             }
         } else if (!forceBypassCooldown &&
@@ -1228,11 +1317,19 @@ object DisasterTriageNotificationManager {
             return TriageDispatchResult.SKIPPED_NO_PERMISSION
         }
 
-        // 8. Simpan jejak deduplikasi + buku besar persisten event gempa
+        // 8. Simpan jejak deduplikasi, jeda kondisional 2 jam Kuning/Oranye & buku besar persisten gempa
         val editor = prefs.edit()
             .putLong(timeKey, nowMillis)
             .putInt(scoreKey, signal.level.priorityScore)
             .putString(sigKey, signal.signatureKey)
+
+        if (!forceBypassCooldown &&
+            isYellowOrOrange &&
+            signal.source != TriageFeatureSource.GEMPA_TSUNAMI
+        ) {
+            editor.putLong(KEY_LAST_CONDITIONAL_YO_TIME, nowMillis)
+            editor.putInt(KEY_LAST_CONDITIONAL_YO_SCORE, signal.level.priorityScore)
+        }
 
         if (!forceBypassCooldown &&
             signal.source == TriageFeatureSource.GEMPA_TSUNAMI &&
@@ -1271,25 +1368,25 @@ object DisasterTriageNotificationManager {
                 level = DisasterTriageLevel.MERAH_AWAS,
                 districtOrLocation = districtName,
                 headline = "Simulasi Status AWAS (Triase Merah)",
-                metricSummary = "Contoh indikasi darurat: Cuaca ekstrem / Gempa kuat / Gelombang >= 4.0 m / Karhutla kritis.",
+                metricSummary = "Contoh indikasi darurat: Nowcasting BMKG Awas / Gempa kuat / Gelombang >= 4.0 m / Karhutla kritis.",
                 safetyAdvice = "Segera lakukan langkah evakuasi aman sesuai SOP BPBD Mukomuko dan hubungi Call Center 117.",
                 signatureKey = "test_merah_${System.currentTimeMillis()}"
             )
             DisasterTriageLevel.ORANYE_SIAGA -> DisasterTriageSignal(
-                source = TriageFeatureSource.MARITIM_GELOMBANG,
+                source = TriageFeatureSource.PERINGATAN_CUACA,
                 level = DisasterTriageLevel.ORANYE_SIAGA,
                 districtOrLocation = districtName,
-                headline = "Simulasi Status SIAGA (Triase Oranye)",
-                metricSummary = "Contoh indikasi siaga: Hujan lebat / Gelombang >= 2.5 m / Rob Siaga / AQI Tidak Sehat.",
-                safetyAdvice = "Tingkatkan kesiapsiagaan keluarga, tunda aktivitas berisiko, dan pantau rilis Pusdalops BPBD.",
+                headline = "Simulasi Nowcasting BMKG • SIAGA (Triase Oranye)",
+                metricSummary = "Fokus Kondisional (Jeda 2 Jam): Peringatan Dini Nowcasting BMKG Hujan Lebat & Anomali Hidrometeorologi Siaga.",
+                safetyAdvice = "Tingkatkan kesiapsiagaan keluarga, pantau TMA sungai & rilis resmi Pusdalops BPBD.",
                 signatureKey = "test_oranye_${System.currentTimeMillis()}"
             )
             DisasterTriageLevel.KUNING_WASPADA -> DisasterTriageSignal(
-                source = TriageFeatureSource.KUALITAS_UDARA,
+                source = TriageFeatureSource.CUACA_EKSTREM,
                 level = DisasterTriageLevel.KUNING_WASPADA,
                 districtOrLocation = districtName,
-                headline = "Simulasi Status WASPADA (Triase Kuning)",
-                metricSummary = "Contoh indikasi waspada: Perubahan cuaca signifikan / Gelombang sedang / Hotspot awal.",
+                headline = "Simulasi Anomali Cuaca & Hidrometeorologi • WASPADA (Kuning)",
+                metricSummary = "Fokus Kondisional (Jeda 2 Jam): Monitor Anomali Hujan Kumulatif / Kejenuhan Tanah / Nowcasting BMKG Waspada.",
                 safetyAdvice = "Pantau perkembangan informasi secara berkala pada aplikasi SIPAGAR KITA.",
                 signatureKey = "test_kuning_${System.currentTimeMillis()}"
             )
@@ -1436,7 +1533,7 @@ object DisasterTriageNotificationManager {
         val priority = when (signal.level) {
             DisasterTriageLevel.MERAH_AWAS -> NotificationCompat.PRIORITY_MAX
             DisasterTriageLevel.ORANYE_SIAGA -> NotificationCompat.PRIORITY_HIGH
-            DisasterTriageLevel.KUNING_WASPADA -> NotificationCompat.PRIORITY_HIGH
+            DisasterTriageLevel.KUNING_WASPADA -> NotificationCompat.PRIORITY_DEFAULT
             DisasterTriageLevel.HIJAU_AMAN -> NotificationCompat.PRIORITY_LOW
         }
 

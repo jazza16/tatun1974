@@ -34,6 +34,7 @@ import com.example.siren.FourEyesSirenDraft
 import com.example.siren.FourEyesSirenManager
 import com.example.siren.FourEyesSirenState
 import com.example.siren.SirenAlertType
+import com.example.util.EmergencySirenPattern
 import com.example.util.EmergencyTonePlayer
 import com.example.util.IndonesianTtsHelper
 import kotlinx.coroutines.Dispatchers
@@ -103,32 +104,41 @@ fun FourEyesSirenControlScreen(
             sirenAudioJob = null
             isAudioSirenPlaying = false
             EmergencyTonePlayer.stop()
+            EmergencyTonePlayer.stopEmergencySirenVibration(context)
             ttsHelper.stop()
         }
 
         fun playActivatedSirenAudio(draft: FourEyesSirenDraft) {
             stopAudioSiren()
             isAudioSirenPlaying = true
-            ttsHelper.speak(
-                key = "siren_${draft.draftId}",
-                text = "Perhatian. ${draft.title}. Wilayah sasaran: ${draft.targetDistricts.joinToString(", ")}. ${draft.message}"
-            )
             sirenAudioJob = coroutineScope.launch(Dispatchers.IO) {
                 try {
-                    repeat(4) {
-                        if (!isActive || !isAudioSirenPlaying) return@repeat
-                        EmergencyTonePlayer.playToneSuspend(
-                            freqHz1 = 920.0,
-                            freqHz2 = 1380.0,
-                            durationMs = 550,
-                            usage = AudioAttributes.USAGE_ALARM,
-                            volume = 0.85f
-                        )
-                        delay(200)
-                    }
+                    EmergencyTonePlayer.triggerEmergencySirenVibration(context)
+                    EmergencyTonePlayer.playEmergencySirenCycleSuspend(
+                        context = context,
+                        pattern = EmergencySirenPattern.CIVIL_DEFENSE_WAIL,
+                        cycles = 2,
+                        usage = AudioAttributes.USAGE_ALARM,
+                        volume = 0.96f
+                    )
+                    if (!isActive || !isAudioSirenPlaying) return@launch
+                    ttsHelper.speakAndAwait(
+                        key = "siren_${draft.draftId}",
+                        text = "Perhatian! ${draft.title}. Wilayah sasaran: ${draft.targetDistricts.joinToString(", ")}. ${draft.message}",
+                        maxWaitMs = 15_000L
+                    )
+                    if (!isActive || !isAudioSirenPlaying) return@launch
+                    EmergencyTonePlayer.playEmergencySirenCycleSuspend(
+                        context = context,
+                        pattern = EmergencySirenPattern.EMERGENCY_YELP,
+                        cycles = 2,
+                        usage = AudioAttributes.USAGE_ALARM,
+                        volume = 0.96f
+                    )
                 } finally {
                     isAudioSirenPlaying = false
                     EmergencyTonePlayer.stop()
+                    EmergencyTonePlayer.stopEmergencySirenVibration(context)
                 }
             }
         }
