@@ -419,22 +419,22 @@ object DalaPdfExportWrapper {
         )
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(194, 65, 12) // BPBD Orange Dark
+            color = Color.BLACK
             textSize = 11.2f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val metaTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
+            color = Color.BLACK
             textSize = 7.8f
         }
         val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 9.0f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = settings.bodyFontSize.coerceIn(7.4f, 8.2f)
         }
         val boldBodyPaint = Paint(bodyPaint).apply {
@@ -460,7 +460,7 @@ object DalaPdfExportWrapper {
         // Judul, Nomor Naskah Dinas Resmi & Metadata (multi-baris penuh tanpa pemotongan)
         val officialDalaNumber = resolveOfficialDalaNumber(context, assessment)
         val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.6f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -528,8 +528,8 @@ object DalaPdfExportWrapper {
         val colW = contentWidth / kpiItems.size
         kpiItems.forEachIndexed { i, (label, value) ->
             val cx = MARGIN + colW * (i + 0.5f)
-            val lPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 7.2f; color = Color.rgb(100, 116, 139) }
-            val vPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 9.0f; color = Color.rgb(194, 65, 12) }
+            val lPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 7.2f; color = Color.BLACK }
+            val vPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 9.0f; color = Color.BLACK }
             PdfTextAutoShrinkHelper.drawPdfText(canvas, label, cx, y + 12f, lPaint)
             PdfTextAutoShrinkHelper.drawPdfText(canvas, value, cx, y + 25f, vPaint)
         }
@@ -638,7 +638,7 @@ object DalaPdfExportWrapper {
             val h = (count.toFloat() / maxVal.toFloat()) * barAreaMaxH
             val barRect = RectF(barCx - barW / 2f, barAreaBottom - h, barCx + barW / 2f, barAreaBottom)
             canvas.drawRoundRect(barRect, 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorInt })
-            val valPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 7.5f; color = colorInt }
+            val valPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 7.5f; color = Color.BLACK }
             PdfTextAutoShrinkHelper.drawPdfText(canvas, "$count", barCx, barRect.top - 3f, valPaint)
             val lblPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER; textSize = 7.2f }
             PdfTextAutoShrinkHelper.drawPdfText(canvas, label, barCx, barAreaBottom + 11f, lblPaint)
@@ -700,11 +700,7 @@ object DalaPdfExportWrapper {
                         textSize = cellBaseTextSize
                         if (colIdx == 3) {
                             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                            color = if (need.status == UrgentNeedStatus.MENDESAK) {
-                                Color.rgb(220, 38, 38)
-                            } else {
-                                Color.rgb(21, 128, 61)
-                            }
+                            color = Color.BLACK
                         } else if (colIdx == 0) {
                             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                         }

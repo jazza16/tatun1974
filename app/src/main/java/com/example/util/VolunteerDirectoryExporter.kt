@@ -573,38 +573,38 @@ object VolunteerDirectoryExporter {
                         textAlign = Paint.Align.CENTER
                     }
                     val subTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(30, 41, 59)
+                        color = Color.BLACK
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                         textSize = 8.5f
                         textAlign = Paint.Align.CENTER
                     }
                     val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(30, 41, 59)
+                        color = Color.BLACK
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                         textSize = 8.0f
                     }
                     val metaBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(15, 23, 42)
+                        color = Color.BLACK
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                         textSize = 8.0f
                     }
                     val cellTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(15, 23, 42)
+                        color = Color.BLACK
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                         textSize = 7.4f
                     }
                     val cellBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(15, 23, 42)
+                        color = Color.BLACK
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                         textSize = 7.4f
                     }
                     val headerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.WHITE
+                        color = Color.BLACK
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                         textSize = 7.6f
                     }
                     val tableHeaderBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(15, 23, 42)
+                        color = Color.rgb(226, 232, 240)
                         style = Paint.Style.FILL
                     }
                     val zebraBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1000,7 +1000,7 @@ object VolunteerDirectoryExporter {
         }
         canvas.drawLine(MARGIN, lineY, A4_WIDTH - MARGIN, lineY, linePaint)
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(100, 116, 139)
+            color = Color.BLACK
             textSize = 7.2f
         }
         val baseFooter = settings?.footerText?.takeIf { it.isNotBlank() }

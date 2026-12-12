@@ -208,7 +208,7 @@ object SopOperasionalSipagarPdfExporter {
                     title = "SOP Penggunaan untuk Manajer (Incident Commander / Kalaksa) & Skema SKPDB",
                     summary = "Tujuan: Memastikan pengambil kebijakan tertinggi (Tier 1) mengendalikan operasi melalui sistem komando terpusat (SKPDB/ICS Perka BNPB No. 3/2016) dan otorisasi berlapis.",
                     details = listOf(
-                        "A. Prosedur Aktivasi SKPDB / Insiden Komando (Perka BNPB No. 3/2016) & Upload SK Setda: (1) Login sebagai Manajer (Tier 1). Pada Ruang Perang, buka Banner Insiden Komando -> 'Kelola Insiden' -> Panel 2B. Posko Utama & Staf Komando SKPDB. (2) Tetapkan Incident Commander (IC) dinamis sesuai kebijakan Kepala Daerah (contoh: CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), catat Nomor & Tanggal SK, serta lengkapi struktur Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, Liaison Officer, dan 4 Seksi (personil berstatus penugasan khusus IC/SKPDB otomatis diprioritaskan paling atas). (3) Cetak PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila (tanpa logo Daerah & BPBD, tinta nomor hitam, blok tanda tangan Bupati lega tanpa gelar/NIP sesuai Perbup No. 16/2024 Pasal 22–44 & Permendagri No. 1/2023). (4) Apabila SK resmi difasilitasi oleh Sekretariat Daerah, gunakan fitur 'Upload SK Resmi Setda' (PDF/Foto Scan maks. 2 MB) agar terarsip & tersinkron Cloud sebagai dokumen acuan resmi.",
+                        "A. Prosedur Aktivasi SKPDB / Insiden Komando (Perka BNPB No. 3/2016) & Upload SK Setda: (1) Login sebagai Manajer (Tier 1). Pada Ruang Perang, buka Banner Insiden Komando -> 'Kelola Insiden' -> Panel 2B. Posko Utama & Staf Komando SKPDB. (2) Penetapan status bencana (Siaga / Tanggap Darurat) didasarkan pada hasil Kaji Cepat TRC; sedangkan penunjukan Incident Commander (IC) mutlak merupakan kewenangan Kepala Daerah (Kalaksa BPBD hanya mengusulkan, misal CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD) — catat nama IC sesuai SK Kepala Daerah, Nomor & Tanggal SK, serta lengkapi struktur Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, Liaison Officer, dan 4 Seksi (personil berstatus penugasan khusus IC/SKPDB otomatis diprioritaskan paling atas). (3) Cetak PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila (tanpa logo Daerah & BPBD, tinta nomor hitam, blok tanda tangan Bupati lega tanpa gelar/NIP sesuai Perbup No. 16/2024 Pasal 22–44 & Permendagri No. 1/2023). (4) Apabila SK resmi difasilitasi oleh Sekretariat Daerah, gunakan fitur 'Upload SK Resmi Setda' (PDF/Foto Scan maks. 2 MB) agar terarsip & tersinkron Cloud sebagai dokumen acuan resmi.",
                         "B. Prosedur Aktivasi Sirene Peringatan Dini (Prinsip Four-Eyes / 4-Mata): Operator tidak dapat membunyikan sirene secara sepihak. (1) Operator mengajukan draf peringatan dini. (2) Manajer/Supervisor (dengan NIP berbeda dari pembuat draf) membuka modul 'Persetujuan Sirene', memeriksa draf, lalu menekan 'Setujui & Bunyikan Sirene' yang memutar audio sirine darurat autentik (Wail/Yelp + pengumuman suara Bahasa Indonesia + getaran). (Pengecualian: Untuk sinyal otomatis gempa/tsunami BMKG lokal Bengkulu, alarm peringatan darurat tetap segera berbunyi tanpa jeda)."
                     )
                 ),
@@ -470,35 +470,35 @@ object SopOperasionalSipagarPdfExporter {
 
         val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 11.5f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         )
         val subHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 58, 138)
+                color = Color.BLACK
                 textSize = 9.5f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         )
         val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 textSize = 8.8f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             }
         )
         val boldBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 9.0f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         )
         val footerPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
+                color = Color.BLACK
                 textSize = 7.8f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
             }
@@ -538,14 +538,30 @@ object SopOperasionalSipagarPdfExporter {
             ensureSpace(44f)
             val bannerRect = RectF(marginH, cursorY, pageWidth - marginH, cursorY + 24f)
             val bannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(241, 245, 249)
+                style = Paint.Style.FILL
+            }
+            val bannerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.9f
+            }
+            val bannerAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = chapter.accentHex
                 style = Paint.Style.FILL
             }
             canvas.drawRoundRect(bannerRect, 5f, 5f, bannerPaint)
+            canvas.drawRoundRect(bannerRect, 5f, 5f, bannerBorderPaint)
+            canvas.drawRoundRect(
+                RectF(marginH, cursorY, marginH + 4.5f, cursorY + 24f),
+                3f,
+                3f,
+                bannerAccentPaint
+            )
 
             val chapterBannerTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
+                    color = Color.BLACK
                     textSize = 9.8f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
@@ -553,9 +569,9 @@ object SopOperasionalSipagarPdfExporter {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = "${chapter.chapterNumber}: ${chapter.chapterTitle}",
-                x = marginH + 10f,
+                x = marginH + 12f,
                 y = cursorY + 15.5f,
-                maxWidth = contentWidth - 20f,
+                maxWidth = contentWidth - 22f,
                 basePaint = chapterBannerTextPaint,
                 initialFontSize = 9.8f,
                 minFontSize = 7.0f
@@ -781,7 +797,7 @@ object SopOperasionalSipagarPdfExporter {
 
         val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 11.5f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
@@ -789,7 +805,7 @@ object SopOperasionalSipagarPdfExporter {
         )
         val docSubtitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(21, 128, 61)
+                color = Color.BLACK
                 textSize = 8.6f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
@@ -797,7 +813,7 @@ object SopOperasionalSipagarPdfExporter {
         )
         val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
+                color = Color.BLACK
                 textSize = 8.2f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             }

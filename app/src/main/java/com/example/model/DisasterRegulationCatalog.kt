@@ -465,10 +465,10 @@ object DisasterRegulationCatalog {
             categoryGroup = "Ruang Kerja & Komando (Petugas)",
             targetTabIndex = 1,
             featureName = "Insiden Komando (Incident Command System / ICS) & Banner Status",
-            functionSummary = "Penetapan status bencana (Kondusif / Siaga / Tanggap Darurat / Pemulihan), penunjukan Incident Commander dinamis (Bupati/TNI/Polri/Kalaksa) beserta Nomor & Tanggal SK, 4 Seksi Komando, dan Timeline Instruksi.",
+            functionSummary = "Penetapan status bencana berdasarkan hasil Kaji Cepat TRC (Kondusif / Siaga / Tanggap Darurat / Pemulihan), pencatatan Incident Commander yang ditunjuk Kepala Daerah atas usulan Kalaksa BPBD (Bupati/TNI/Polri/Kalaksa) beserta Nomor & Tanggal SK, 4 Seksi Komando, dan Timeline Instruksi.",
             uu24Articles = "UU No. 24 Tahun 2007 Pasal 9 huruf b, Pasal 48 & Pasal 50",
             perkaBnpbRefs = "Perka BNPB No. 3 Tahun 2016 (Sistem Komando Penanganan Darurat Bencana / SKPDB) & No. 10/2008",
-            literacyNote = "Memastikan kesatuan komando (unity of command) lintas instansi yang sah secara hukum melalui pencatatan SK Penunjukan IC berdasarkan kebijakan Kepala Daerah."
+            literacyNote = "Memastikan kesatuan komando (unity of command) lintas instansi yang sah secara hukum: status berdasar Kaji Cepat TRC dan penunjukan IC mutlak kewenangan Kepala Daerah (Kalaksa hanya mengusulkan)."
         ),
         FeatureLegalMapping(
             code = "MODUL TRC",

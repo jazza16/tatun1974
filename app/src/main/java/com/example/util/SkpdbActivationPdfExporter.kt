@@ -302,7 +302,7 @@ object SkpdbActivationPdfExporter {
             typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
         val sectionHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.BLACK
             textSize = 8.6f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
@@ -327,7 +327,7 @@ object SkpdbActivationPdfExporter {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val headerBannerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.rgb(226, 232, 240)
         }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(100, 116, 139)
@@ -390,6 +390,7 @@ object SkpdbActivationPdfExporter {
         fun drawSectionBar(title: String) {
             ensureSpace(34f)
             canvas.drawRect(LEFT_MARGIN, y, LEFT_MARGIN + contentWidth, y + 17f, headerBannerBg)
+            canvas.drawRect(LEFT_MARGIN, y, LEFT_MARGIN + contentWidth, y + 17f, borderPaint)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = title,
@@ -671,7 +672,7 @@ object SkpdbActivationPdfExporter {
      * Lambang Negara Garuda Pancasila (2,5 cm) di tengah atas diikuti teks BUPATI MUKOMUKO,
      * tanpa logo Pemerintah Daerah maupun logo BPBD.
      */
-    private fun drawBupatiGarudaHeader(
+    internal fun drawBupatiGarudaHeader(
         context: Context?,
         canvas: Canvas,
         centerX: Float

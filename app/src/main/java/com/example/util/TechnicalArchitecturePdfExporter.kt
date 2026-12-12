@@ -131,7 +131,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 2",
             title = "Modul Insiden Komando (ICS), Skema Khusus SKPDB (Perka BNPB 3/2016) & Upload SK Resmi Setda",
-            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Mendukung Skema Khusus SKPDB sesuai Perka BNPB No. 3 Tahun 2016: penugasan khusus IC & SKPDB di Direktori Personil, Panel 2B. Posko Utama & Staf Komando SKPDB (Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, Liaison Officer) dengan prioritas urutan personil IC/SKPDB teratas, penetapan IC dinamis sesuai kebijakan Kepala Daerah (Bupati Mukomuko CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), serta siaran MANDAT IC di koleksi Firestore 'incident_commands'. Dilengkapi penerbitan & cetak PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila (tanpa logo Daerah & BPBD), nomor surat tinta hitam, blok tanda tangan Bupati lega tanpa gelar/NIP (CHOIRUL HUDA) sesuai Perbup Mukomuko No. 16 Tahun 2024 Pasal 22–44 & Permendagri No. 1/2023, fitur Upload SK Resmi Setda (PDF/Foto Scan maks. 2 MB) tersinkron Cloud sebagai antisipasi fasilitasi SK oleh Sekretariat Daerah, serta penegakan Aturan Mutlak & penguncian RBAC Firestore.",
+            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Penetapan status bencana didasarkan pada hasil Kaji Cepat TRC, dan mendukung Skema Khusus SKPDB sesuai Perka BNPB No. 3 Tahun 2016: penugasan khusus IC & SKPDB di Direktori Personil, Panel 2B. Posko Utama & Staf Komando SKPDB (Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, Liaison Officer) dengan prioritas urutan personil IC/SKPDB teratas, pencatatan IC yang penunjukannya merupakan kewenangan mutlak Kepala Daerah atas usulan Kalaksa BPBD (Bupati Mukomuko CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), serta siaran MANDAT IC di koleksi Firestore 'incident_commands'. Dilengkapi penerbitan & cetak PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila (tanpa logo Daerah & BPBD), nomor surat tinta hitam, blok tanda tangan Bupati lega tanpa gelar/NIP (CHOIRUL HUDA) sesuai Perbup Mukomuko No. 16 Tahun 2024 Pasal 22–44 & Permendagri No. 1/2023, fitur Upload SK Resmi Setda (PDF/Foto Scan maks. 2 MB) tersinkron Cloud sebagai antisipasi fasilitasi SK oleh Sekretariat Daerah, serta penegakan Aturan Mutlak & penguncian RBAC Firestore.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
@@ -248,7 +248,7 @@ object TechnicalArchitecturePdfExporter {
 
             val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 11.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -256,7 +256,7 @@ object TechnicalArchitecturePdfExporter {
             )
             val docSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(21, 128, 61)
+                    color = Color.BLACK
                     textSize = 8.8f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -264,14 +264,14 @@ object TechnicalArchitecturePdfExporter {
             )
             val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                     textSize = 8.0f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
             )
             val techFooterPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(100, 116, 139)
+                    color = Color.BLACK
                     textSize = 7.6f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.CENTER
@@ -279,21 +279,21 @@ object TechnicalArchitecturePdfExporter {
             )
             val sectionHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
+                    color = Color.BLACK
                     textSize = 9.2f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val itemTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 8.8f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val itemBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     textSize = 8.0f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
@@ -341,13 +341,24 @@ object TechnicalArchitecturePdfExporter {
             fun drawSectionBanner(title: String, bgColor: Int) {
                 startNewPageIfNeeded(30f)
                 val rect = RectF(margin, y, pageWidth - margin, y + 22f)
-                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor })
+                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(241, 245, 249) })
+                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(148, 163, 184)
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.9f
+                })
+                canvas.drawRoundRect(
+                    RectF(margin, y, margin + 4.5f, y + 22f),
+                    3f,
+                    3f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+                )
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = title,
-                    x = margin + 10f,
+                    x = margin + 12f,
                     y = y + 14.5f,
-                    maxWidth = contentWidth - 20f,
+                    maxWidth = contentWidth - 22f,
                     basePaint = sectionHeaderPaint,
                     initialFontSize = 9.0f,
                     minFontSize = 7.2f
@@ -545,13 +556,13 @@ object TechnicalArchitecturePdfExporter {
                 approvedTte = approvedTechTte
             )
             val sigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 7.2f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val sigSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
+                color = Color.BLACK
                 textSize = 6.5f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
@@ -1130,7 +1141,7 @@ object TechnicalArchitecturePdfExporter {
 
             val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 11.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -1138,7 +1149,7 @@ object TechnicalArchitecturePdfExporter {
             )
             val docSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 64, 175)
+                    color = Color.BLACK
                     textSize = 8.8f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -1146,28 +1157,28 @@ object TechnicalArchitecturePdfExporter {
             )
             val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                     textSize = 8.0f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
             )
             val sectionHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
+                    color = Color.BLACK
                     textSize = 9.0f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val itemTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 8.6f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val itemBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     textSize = 7.9f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
@@ -1198,13 +1209,24 @@ object TechnicalArchitecturePdfExporter {
             fun drawSectionBanner(title: String, bgColor: Int) {
                 startNewPageIfNeeded(30f)
                 val rect = RectF(margin, y, pageWidth - margin, y + 22f)
-                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor })
+                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(241, 245, 249) })
+                canvas.drawRoundRect(rect, 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(148, 163, 184)
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.9f
+                })
+                canvas.drawRoundRect(
+                    RectF(margin, y, margin + 4.5f, y + 22f),
+                    3f,
+                    3f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+                )
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = title,
-                    x = margin + 10f,
+                    x = margin + 12f,
                     y = y + 14.5f,
-                    maxWidth = contentWidth - 20f,
+                    maxWidth = contentWidth - 22f,
                     basePaint = sectionHeaderPaint,
                     initialFontSize = 8.8f,
                     minFontSize = 7.0f
@@ -1420,13 +1442,13 @@ object TechnicalArchitecturePdfExporter {
             val legalSigCenterX = legalSigBox.centerX()
             val legalSigMaxW = (legalSigW - 12f).coerceAtLeast(80f)
             val legalSigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 7.2f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val legalSigSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
+                color = Color.BLACK
                 textSize = 6.5f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
@@ -1599,7 +1621,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "KEUNGGULAN 3",
             title = "Ruang Komando Terpadu ('Ruang Perang'), Skema Khusus SKPDB (Perka BNPB 3/2016) & Upload SK Setda",
-            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar jernih di ponsel maupun Tablet. Saat status tanggap darurat ditetapkan, Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) langsung aktif mencakup Panel 2B Posko Utama & Staf Komando, penunjukan Incident Commander (IC) dinamis oleh Kepala Daerah (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), penerbitan PDF Keputusan Bupati Aktivasi SKPDB ber-Kop Lambang Negara Garuda Pancasila (sesuai Perbup Mukomuko No. 16 Tahun 2024 tanpa gelar/NIP Bupati) beserta fitur Upload SK Resmi Setda tersinkron Cloud, penyiaran Notifikasi Primer Komando Puncak IC real-time, dan Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) bersuara sirine darurat autentik.",
+            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar jernih di ponsel maupun Tablet. Saat status tanggap darurat ditetapkan berdasarkan hasil Kaji Cepat TRC, Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) langsung aktif mencakup Panel 2B Posko Utama & Staf Komando, penunjukan Incident Commander (IC) yang mutlak menjadi kewenangan Kepala Daerah atas usulan Kalaksa BPBD (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), penerbitan PDF Keputusan Bupati Aktivasi SKPDB ber-Kop Lambang Negara Garuda Pancasila (sesuai Perbup Mukomuko No. 16 Tahun 2024 tanpa gelar/NIP Bupati) beserta fitur Upload SK Resmi Setda tersinkron Cloud, penyiaran Notifikasi Primer Komando Puncak IC real-time, dan Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) bersuara sirine darurat autentik.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
@@ -1677,7 +1699,7 @@ object TechnicalArchitecturePdfExporter {
 
             val overlinePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 64, 175)
+                    color = Color.BLACK
                     textSize = 8.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -1686,7 +1708,7 @@ object TechnicalArchitecturePdfExporter {
             )
             val mainTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 15.0f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -1694,7 +1716,7 @@ object TechnicalArchitecturePdfExporter {
             )
             val subTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                     textSize = 9.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -1702,7 +1724,7 @@ object TechnicalArchitecturePdfExporter {
             )
             val roleMetaPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(100, 116, 139)
+                    color = Color.BLACK
                     textSize = 8.2f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.CENTER
@@ -1710,21 +1732,21 @@ object TechnicalArchitecturePdfExporter {
             )
             val itemTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 9.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val itemBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     textSize = 8.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
             )
             val plainFooterPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(100, 116, 139)
+                    color = Color.BLACK
                     textSize = 7.8f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.CENTER
@@ -1978,13 +2000,13 @@ object TechnicalArchitecturePdfExporter {
             val keynoteSigCenterX = keynoteSigBox.centerX()
             val keynoteSigMaxW = (keynoteSigW - 12f).coerceAtLeast(80f)
             val keynoteSigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 7.2f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val keynoteSigSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
+                color = Color.BLACK
                 textSize = 6.5f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER

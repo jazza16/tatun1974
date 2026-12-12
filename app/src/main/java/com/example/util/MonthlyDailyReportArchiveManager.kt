@@ -811,30 +811,36 @@ object MonthlyDailyReportArchiveManager {
         val bannerHeight = 82f
         val bannerRect = RectF(MARGIN, y, A4_WIDTH - MARGIN, y + bannerHeight)
         val bannerFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.rgb(241, 245, 249)
             style = Paint.Style.FILL
+        }
+        val bannerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(148, 163, 184)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
         }
         val bannerAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(22, 163, 74)
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(bannerRect, 6f, 6f, bannerFillPaint)
+        canvas.drawRoundRect(bannerRect, 6f, 6f, bannerBorderPaint)
         canvas.drawRect(MARGIN, y, MARGIN + 6f, y + bannerHeight, bannerAccentPaint)
 
         val bannerKickerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(134, 239, 172)
+            color = Color.BLACK
             textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val bannerTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.BLACK
             textSize = 14.5f
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val bannerMonthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(254, 240, 138)
+            color = Color.BLACK
             textSize = 15.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -880,12 +886,12 @@ object MonthlyDailyReportArchiveManager {
         canvas.drawRoundRect(metaRect, 4f, 4f, metaBorderPaint)
 
         val metaLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val metaValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
@@ -920,12 +926,13 @@ object MonthlyDailyReportArchiveManager {
             Triple("KECAMATAN TERCATAT", "${folder.districtBreakdown.size}", Color.rgb(124, 58, 237))
         )
         val kpiTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
+            color = Color.BLACK
             textSize = 7.2f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val kpiValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
             textSize = 13.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -945,7 +952,7 @@ object MonthlyDailyReportArchiveManager {
             canvas.drawRoundRect(cardRect, 4f, 4f, cardFill)
             canvas.drawRoundRect(cardRect, 4f, 4f, cardStroke)
             canvas.drawText(label, left + kpiWidth / 2f, y + 15f, kpiTitlePaint)
-            kpiValuePaint.color = accentColor
+            kpiValuePaint.color = Color.BLACK
             canvas.drawText(value, left + kpiWidth / 2f, y + 36f, kpiValuePaint)
         }
         y += kpiHeight + 14f
@@ -957,14 +964,14 @@ object MonthlyDailyReportArchiveManager {
             folder.disasterBreakdown.entries.joinToString("  •  ") { "${it.key}: ${it.value}" }
         }
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 10f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         canvas.drawText("RINGKASAN KEJADIAN & DAFTAR INDEKS DOKUMEN TTE", MARGIN, y, sectionTitlePaint)
         y += 12f
         val summaryLinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 8.2f
         }
         val fullSummaryText = "Rincian Jenis Bencana: $breakdownText"
@@ -988,15 +995,21 @@ object MonthlyDailyReportArchiveManager {
         fun drawTableHeader(startY: Float): Float {
             val headerH = 22f
             val hPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.rgb(226, 232, 240)
                 style = Paint.Style.FILL
             }
+            val hBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+            }
             val hText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
+                color = Color.BLACK
                 textSize = 8f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
             canvas.drawRect(MARGIN, startY, A4_WIDTH - MARGIN, startY + headerH, hPaint)
+            canvas.drawRect(MARGIN, startY, A4_WIDTH - MARGIN, startY + headerH, hBorderPaint)
             canvas.drawText("No", MARGIN + 6f, startY + 14f, hText)
             canvas.drawText("Tanggal", MARGIN + colNoW + 4f, startY + 14f, hText)
             canvas.drawText("Nomor Dokumen, Kejadian & Lokasi", MARGIN + colNoW + colDateW + 4f, startY + 14f, hText)
@@ -1012,7 +1025,7 @@ object MonthlyDailyReportArchiveManager {
             strokeWidth = 0.7f
         }
         val cellTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.6f
         }
         val rowStripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1108,7 +1121,7 @@ object MonthlyDailyReportArchiveManager {
         if (folder.pendingOrUnsignedCount > 0) {
             y += 6f
             val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(146, 64, 14)
+                color = Color.BLACK
                 textSize = 7.8f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
             }
@@ -1139,12 +1152,12 @@ object MonthlyDailyReportArchiveManager {
         canvas.drawRoundRect(leftRect, 4f, 4f, metaBorderPaint)
 
         val auditHeadingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.4f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val auditBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 7.8f
         }
         canvas.drawText("CHECKLIST KELENGKAPAN AUDIT FISIK", MARGIN + 10f, y + 16f, auditHeadingPaint)
@@ -1158,12 +1171,12 @@ object MonthlyDailyReportArchiveManager {
         val rightX = MARGIN + leftAuditW + 14f
         val rightCenterX = (rightX + (A4_WIDTH - MARGIN)) / 2f
         val sigTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.4f
             textAlign = Paint.Align.CENTER
         }
         val sigBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -1270,7 +1283,7 @@ object MonthlyDailyReportArchiveManager {
                 )
 
                 val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 13f
                     typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
@@ -1279,12 +1292,12 @@ object MonthlyDailyReportArchiveManager {
                 y += 22f
 
                 val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                     textSize = 9.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
                 val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 9.5f
                 }
 

@@ -477,10 +477,20 @@ object PdfGenerator {
             badgeRect,
             6f,
             6f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(190, 15, 23, 42) }
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 255, 255, 255) }
+        )
+        canvas.drawRoundRect(
+            badgeRect,
+            6f,
+            6f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
+            }
         )
         val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.BLACK
             textSize = 11f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -548,14 +558,14 @@ object PdfGenerator {
             compassCx,
             compassCy,
             15f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(180, 15, 23, 42) }
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 255, 255, 255) }
         )
         c.drawText(
             "N▲",
             compassCx,
             compassCy + 4f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(250, 204, 21)
+                color = Color.BLACK
                 textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
@@ -568,14 +578,14 @@ object PdfGenerator {
             topLabelRect,
             5f,
             5f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(175, 15, 23, 42) }
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 255, 255, 255) }
         )
         c.drawText(
             lokasiLabel.take(48),
             14f,
             22f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(226, 232, 240)
+                color = Color.BLACK
                 textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
@@ -1312,13 +1322,13 @@ object PdfGenerator {
 
         // 2. Judul Laporan, Nomor Resmi (Permendagri 1/2023 & 83/2022) & Paragraf Pengantar
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 11.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 8.6f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -1357,7 +1367,7 @@ object PdfGenerator {
         val introText =
             "Dilaporkan kejadian alam dan bencana di Kabupaten Mukomuko pukul 08.00 WIB sampai dengan pukul 08.00 WIB, yang diperoleh Pusdalops-PB BPBD Kabupaten Mukomuko sebagai berikut :"
         val bodyTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.2f
         }
         val introLayout = StaticLayout.Builder
@@ -1374,7 +1384,7 @@ object PdfGenerator {
 
         // 3. Bagian I: Kejadian Bencana
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 9.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -1403,12 +1413,12 @@ object PdfGenerator {
             strokeWidth = 0.8f
         }
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = settings.bodyFontSize
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = settings.bodyFontSize
         }
 
@@ -1530,7 +1540,7 @@ object PdfGenerator {
         }
         val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 7.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -1601,13 +1611,13 @@ object PdfGenerator {
                 style = Paint.Style.FILL
             }
             val placeholderTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
+                color = Color.BLACK
                 textSize = 8.2f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val placeholderSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
+                color = Color.BLACK
                 textSize = 7.2f
                 textAlign = Paint.Align.CENTER
             }
@@ -1652,7 +1662,7 @@ object PdfGenerator {
             style = Paint.Style.FILL
         }
         val tableHeaderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.8f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -1676,7 +1686,7 @@ object PdfGenerator {
             val emptyRowH = 18f
             canvas.drawRect(margin, y, margin + contentWidth, y + emptyRowH, borderPaint)
             val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
+                color = Color.BLACK
                 textSize = 8.0f
                 textAlign = Paint.Align.CENTER
             }
@@ -1791,7 +1801,7 @@ object PdfGenerator {
             val sigMaxTextW = (rightSigW - 16f).coerceAtLeast(120f)
             val sptRoleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                     textSize = 9.0f
@@ -1799,7 +1809,7 @@ object PdfGenerator {
             )
             val sptRoleSubPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.CENTER
                     textSize = 8.6f
@@ -1807,7 +1817,7 @@ object PdfGenerator {
             )
             val sptNamePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     isUnderlineText = true
                     textAlign = Paint.Align.CENTER
@@ -1816,7 +1826,7 @@ object PdfGenerator {
             )
             val sptNipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textAlign = Paint.Align.CENTER
                     textSize = 8.8f
@@ -1824,7 +1834,7 @@ object PdfGenerator {
             )
             val sptQrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(6, 95, 70)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                     textSize = 6.8f
@@ -1972,12 +1982,12 @@ object PdfGenerator {
         )
 
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 10.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 8.5f
         }
 
@@ -2003,21 +2013,21 @@ object PdfGenerator {
             style = Paint.Style.FILL
         }
         val tableHeaderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.2f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val cellTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 8.2f
             },
             letterSpacingEm = 0.03f
         )
         val cellCenterPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 8.2f
                 textAlign = Paint.Align.CENTER
             },
@@ -2042,7 +2052,7 @@ object PdfGenerator {
             val emptyRowH = 22f
             canvas.drawRect(margin, y, margin + contentWidth, y + emptyRowH, borderPaint)
             val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(71, 85, 105)
+                color = Color.BLACK
                 textSize = 8.5f
                 textAlign = Paint.Align.CENTER
             }
@@ -2146,7 +2156,7 @@ object PdfGenerator {
             style = Paint.Style.FILL
         }
         val proofLeftHeaderText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(6, 95, 70)
+            color = Color.BLACK
             textSize = 7.8f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -2193,7 +2203,7 @@ object PdfGenerator {
                 style = Paint.Style.FILL
             }
             val placeholderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
+                color = Color.BLACK
                 textSize = 8.0f
                 textAlign = Paint.Align.CENTER
             }
@@ -2208,7 +2218,7 @@ object PdfGenerator {
             )
         }
         val proofCaptionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 7.2f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
             textAlign = Paint.Align.CENTER
@@ -2241,7 +2251,7 @@ object PdfGenerator {
         while (true) {
             val notesBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = notesFontSize
                 },
                 letterSpacingEm = 0.02f
@@ -2285,12 +2295,12 @@ object PdfGenerator {
             settings = settings
         )
         val metaLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 7.4f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val metaSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
+            color = Color.BLACK
             textSize = 7.2f
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -2351,18 +2361,18 @@ object PdfGenerator {
                 style = Paint.Style.FILL
             }
             val telemetryHeaderText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 58, 138)
+                color = Color.BLACK
                 textSize = 7.3f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val telemetryLabelText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 textSize = 7.2f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val telemetryValuePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 7.2f
                 },
                 letterSpacingEm = 0.01f
@@ -2509,7 +2519,7 @@ object PdfGenerator {
 
         val rolePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textSize = roleFontSize
                 textAlign = Paint.Align.CENTER
@@ -2517,7 +2527,7 @@ object PdfGenerator {
         )
         val roleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textSize = roleFontSize
                 textAlign = Paint.Align.CENTER
@@ -2525,7 +2535,7 @@ object PdfGenerator {
         )
         val namePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = nameFontSize
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 isUnderlineText = true
@@ -2534,7 +2544,7 @@ object PdfGenerator {
         )
         val nipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textSize = nipFontSize
                 textAlign = Paint.Align.CENTER
@@ -2542,7 +2552,7 @@ object PdfGenerator {
         )
         val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(6, 95, 70)
+                color = Color.BLACK
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
                 textSize = 6.8f

@@ -137,8 +137,10 @@ fun TrcCommandAndRapidAssessmentScreen(
 
     val trcRepo = remember(context) { TrcRapidAssessmentRepository.getInstance(context) }
     val poskoRepo = remember(context) { PoskoLogisticsRepository.getInstance(context) }
+    val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
 
     val assessment by trcRepo.assessment.collectAsStateWithLifecycle()
+    val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
     val periodicLogs by trcRepo.periodicLogs.collectAsStateWithLifecycle()
     val assignmentOrders by trcRepo.assignmentOrders.collectAsStateWithLifecycle()
     val warehouseStocks by poskoRepo.logisticStocks.collectAsStateWithLifecycle()
@@ -383,6 +385,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                     onOpenDalaModule = onOpenDalaModule
                 )
                 3 -> TrcPoskoAndCoordinationTab(
+                    commandRecord = commandRecord,
                     assessment = assessment,
                     periodicLogs = periodicLogs,
                     onUpdate = { trcRepo.updateAssessment(it) },
@@ -1264,6 +1267,7 @@ private fun TrcNeedsDalaAndLogisticsTab(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrcPoskoAndCoordinationTab(
+    commandRecord: com.example.data.repository.IncidentCommandRecord,
     assessment: TrcRapidAssessmentState,
     periodicLogs: List<TrcPeriodicUpdateLog>,
     onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit,
@@ -1272,6 +1276,15 @@ private fun TrcPoskoAndCoordinationTab(
 ) {
     val context = LocalContext.current
     var periodicInput by rememberSaveable { mutableStateOf("") }
+    var showStatusStatementDialog by remember { mutableStateOf(false) }
+
+    if (showStatusStatementDialog) {
+        DisasterStatusStatementDialog(
+            commandRecord = commandRecord,
+            assessment = assessment,
+            onDismiss = { showStatusStatementDialog = false }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -1439,6 +1452,24 @@ private fun TrcPoskoAndCoordinationTab(
                         colors = trcInputColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedButton(
+                        onClick = { showStatusStatementDialog = true },
+                        border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_trc_open_status_statement")
+                    ) {
+                        Text(
+                            text = "DRAF SURAT PERNYATAAN STATUS BENCANA (BUPATI)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CmdCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

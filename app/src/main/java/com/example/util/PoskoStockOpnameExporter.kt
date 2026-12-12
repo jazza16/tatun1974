@@ -514,38 +514,38 @@ object PoskoStockOpnameExporter {
         val centerX = A4_WIDTH / 2f
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 10.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val subHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 8.2f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
         val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 9.0f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 7.8f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
         val boldBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.8f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val tableHeaderBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.rgb(226, 232, 240)
             style = Paint.Style.FILL
         }
         val tableHeaderTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.BLACK
             textSize = 7.4f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -1032,23 +1032,23 @@ object PoskoStockOpnameExporter {
         val sigRolePaint = Paint(bodyPaint).apply {
             textAlign = Paint.Align.CENTER
             textSize = 7.8f
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
         }
         val sigRoleBoldPaint = Paint(boldBodyPaint).apply {
             textAlign = Paint.Align.CENTER
             textSize = 8.0f
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
         }
         val sigNamePaint = Paint(boldBodyPaint).apply {
             textAlign = Paint.Align.CENTER
             textSize = 8.2f
             isUnderlineText = true
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
         }
         val sigNipPaint = Paint(bodyPaint).apply {
             textAlign = Paint.Align.CENTER
             textSize = 7.6f
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
         }
 
         val approvedTteList = runCatching {

@@ -81,15 +81,15 @@ object SopContextualCatalog {
         SopModuleKey.ICS to ContextualSopContent(
             key = SopModuleKey.ICS,
             judul = "SOP Sistem Komando Darurat (ICS)",
-            subJudulPeran = "Manajer Pusdalops, Kalaksa & Incident Commander",
+            subJudulPeran = "Kepala Daerah, Kalaksa BPBD, Manajer Pusdalops & IC",
             nomorSop = "SOP-04 • Insiden Komando",
             poinSop = listOf(
-                "Tetapkan status bencana (Siaga / Tanggap Darurat) beserta Nama Insiden dan cakupan lokasi wilayah terdampak.",
-                "Manajer / Kalaksa wajib menunjuk Incident Commander (IC) serta mengisi Nomor dan Tanggal SK Penetapan Komando.",
-                "Tentukan pejabat 4 Seksi Komando dari personil ASN resmi: Seksi Operasi (TRC), Perencanaan (DALA), Logistik, dan Administrasi.",
+                "Penetapan status bencana (Siaga / Tanggap Darurat) didasarkan pada hasil Kaji Cepat (Rapid Assessment) TRC beserta Nama Insiden dan cakupan lokasi wilayah terdampak.",
+                "Penunjukan Incident Commander (IC) mutlak kewenangan Kepala Daerah (Bupati), sedangkan Kalaksa BPBD hanya mengusulkan; catat nama IC beserta Nomor dan Tanggal SK Penetapan Komando dari Kepala Daerah.",
+                "Lengkapi pejabat Posko Utama, Staf Komando (Wadan, Safety, PIO, LO), dan 4 Seksi Komando dari personil ASN resmi: Seksi Operasi (TRC), Perencanaan (DALA), Logistik, dan Administrasi.",
                 "Terbitkan instruksi resmi melalui papan mandat IC agar seluruh unsur lapangan bergerak dalam komando satu pintu."
             ),
-            catatanPenting = "Pengubahan Incident Commander (IC) dan Nomor SK hanya terbuka bagi pejabat berwenang (Manajer Pusdalops / Kalaksa)."
+            catatanPenting = "Penunjukan IC mutlak merupakan kewenangan Kepala Daerah (Kalaksa hanya mengusulkan) dan penetapan status darurat wajib berdasar hasil Kaji Cepat TRC. Pencatatan/pengubahan data IC dan Nomor SK Kepala Daerah di sistem hanya terbuka bagi pejabat berwenang (Manajer Pusdalops / Kalaksa)."
         ),
 
         SopModuleKey.DALA to ContextualSopContent(

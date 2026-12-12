@@ -154,6 +154,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -167,7 +168,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -189,6 +193,7 @@ import com.example.security.UserRole
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import coil.compose.AsyncImage
 import com.example.data.local.AppDatabase
 import com.example.data.local.OfficialAsnBpbdPersonnel
@@ -4558,7 +4563,6 @@ fun CitizenReportScreen(
         val hasBothPhotos = !activeRep.photoUri.isNullOrBlank() && !activeRep.proofPhotoUri.isNullOrBlank()
         var zoomScale by remember(previewPhotoUri) { mutableStateOf(1f) }
         var panOffset by remember(previewPhotoUri) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        val photoAdaptiveInsets = rememberAdaptiveSystemBarInsets()
         Dialog(
             onDismissRequest = {
                 previewPhotoUri = null
@@ -4569,260 +4573,294 @@ fun CitizenReportScreen(
                 decorFitsSystemWindows = false
             )
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.96f))
-                    .testTag("fullscreen_photo_dialog"),
-                color = Color.Black.copy(alpha = 0.96f)
-            ) {
-                Column(
+            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                dialogWindow?.let { win ->
+                    WindowCompat.setDecorFitsSystemWindows(win, false)
+                    win.setLayout(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        win.attributes = win.attributes.apply {
+                            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                            } else {
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            }
+                        }
+                    }
+                    @Suppress("DEPRECATION")
+                    run {
+                        win.statusBarColor = android.graphics.Color.TRANSPARENT
+                        win.navigationBarColor = android.graphics.Color.TRANSPARENT
+                    }
+                    win.setDimAmount(0f)
+                }
+            }
+
+            com.example.util.ProvideStandardDisplayDensity {
+                val photoAdaptiveInsets = rememberAdaptiveSystemBarInsets()
+                val safeBottomPadding = maxOf(photoAdaptiveInsets.effectiveBottomInset, 40.dp) + 12.dp
+
+                Surface(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            top = photoAdaptiveInsets.topBarInset,
-                            bottom = photoAdaptiveInsets.effectiveBottomInset
-                        )
-                        .padding(16.dp)
+                        .testTag("fullscreen_photo_dialog"),
+                    color = Color.Black.copy(alpha = 0.96f)
                 ) {
-                    // Top Bar with Zoom Controls & Close Button (48dp touch target)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                top = photoAdaptiveInsets.topBarInset + 4.dp,
+                                bottom = safeBottomPadding,
+                                start = 12.dp + photoAdaptiveInsets.leftSafeInset,
+                                end = 12.dp + photoAdaptiveInsets.rightSafeInset
+                            )
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = if (isViewingTrcProofPhoto) {
-                                    "2. Foto Bukti Tindak Lanjut TRC (Work of Proof)"
-                                } else {
-                                    "1. Foto Bukti Kejadian dari Warga (GPS)"
-                                },
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "ID: ${activeRep.id} • ${activeRep.village}, ${activeRep.district}",
-                                color = Color(0xFFD1D5DB),
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = {
-                                    zoomScale = if (zoomScale > 1.05f) 1f else 2.2f
-                                    panOffset = androidx.compose.ui.geometry.Offset.Zero
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("btn_fullscreen_toggle_zoom")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .background(Color.White.copy(alpha = 0.18f), CircleShape)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ZoomIn,
-                                        contentDescription = "Perbesar atau Reset Zoom",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    previewPhotoUri = null
-                                    previewPhotoReport = null
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("btn_close_fullscreen_photo")
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .background(Color.White.copy(alpha = 0.22f), CircleShape)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Tutup Layar Penuh",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (hasBothPhotos) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        // Top Bar with Zoom Controls & Close Button (48dp touch target)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (!isViewingTrcProofPhoto) Color(0xFF15803D) else Color(0xFF1E293B),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (!isViewingTrcProofPhoto) Color(0xFF4ADE80) else Color(0xFF475569)
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { previewPhotoUri = activeRep.photoUri }
-                            ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "1. Foto Laporan Warga",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isViewingTrcProofPhoto) Color(0xFF047857) else Color(0xFF1E293B),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isViewingTrcProofPhoto) Color(0xFF34D399) else Color(0xFF475569)
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { previewPhotoUri = activeRep.proofPhotoUri }
-                            ) {
-                                Text(
-                                    text = "2. Foto Bukti TRC",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Full Photo Container
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF111827))
-                            .pointerInput(previewPhotoUri) {
-                                detectTransformGestures { _, pan, zoom, _ ->
-                                    val newScale = (zoomScale * zoom).coerceIn(1f, 4f)
-                                    zoomScale = newScale
-                                    panOffset = if (newScale > 1f) {
-                                        panOffset + pan
+                                    text = if (isViewingTrcProofPhoto) {
+                                        "2. Foto Bukti Tindak Lanjut TRC (Work of Proof)"
                                     } else {
-                                        Offset.Zero
+                                        "1. Foto Bukti Kejadian dari Warga (GPS)"
+                                    },
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "ID: ${activeRep.id} • ${activeRep.village}, ${activeRep.district}",
+                                    color = Color(0xFFD1D5DB),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        zoomScale = if (zoomScale > 1.05f) 1f else 2.2f
+                                        panOffset = androidx.compose.ui.geometry.Offset.Zero
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("btn_fullscreen_toggle_zoom")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(Color.White.copy(alpha = 0.18f), CircleShape)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ZoomIn,
+                                            contentDescription = "Perbesar atau Reset Zoom",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val zoomContext = LocalContext.current
-                        val fullPhotoModel = remember(previewPhotoUri) {
-                            decodeCitizenPhotoModel(previewPhotoUri)
-                        }
-                        val cacheKeyForZoom = if (isViewingTrcProofPhoto) "${activeRep.id}_TRC_PROOF" else activeRep.id
-                        val fallbackFullBitmap = rememberCitizenReportPhotoBitmap(previewPhotoUri, cacheKeyForZoom)
-                        var isZoomPhotoError by remember(previewPhotoUri) {
-                            mutableStateOf(fullPhotoModel == null && fallbackFullBitmap == null)
-                        }
-                        if (fallbackFullBitmap != null && isZoomPhotoError) {
-                            isZoomPhotoError = false
-                        }
-                        val zoomModifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(
-                                scaleX = zoomScale,
-                                scaleY = zoomScale,
-                                translationX = panOffset.x,
-                                translationY = panOffset.y
-                            )
-
-                        if (fallbackFullBitmap != null) {
-                            Image(
-                                bitmap = fallbackFullBitmap.asImageBitmap(),
-                                contentDescription = "Foto Bencana Resolusi Penuh",
-                                contentScale = ContentScale.Fit,
-                                modifier = zoomModifier
-                            )
-                        } else if (isZoomPhotoError || fullPhotoModel == null) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color(0xFFE5E7EB))
-                                    .testTag("fullscreen_photo_error_placeholder")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.BrokenImage,
-                                    contentDescription = "Foto tidak dapat dimuat",
-                                    tint = Color(0xFF6B7280),
-                                    modifier = Modifier.size(56.dp)
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Foto tidak dapat dimuat",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF374151)
-                                )
+                                IconButton(
+                                    onClick = {
+                                        previewPhotoUri = null
+                                        previewPhotoReport = null
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("btn_close_fullscreen_photo")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(Color.White.copy(alpha = 0.22f), CircleShape)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Tutup Layar Penuh",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                             }
-                        } else if (fullPhotoModel is Bitmap) {
-                            Image(
-                                bitmap = fullPhotoModel.asImageBitmap(),
-                                contentDescription = "Foto Bencana Resolusi Penuh",
-                                contentScale = ContentScale.Fit,
-                                modifier = zoomModifier
-                            )
-                        } else {
-                            AsyncImage(
-                                model = coil.request.ImageRequest.Builder(zoomContext)
-                                    .data(fullPhotoModel)
-                                    .crossfade(true)
-                                    .build(),
-                                contentDescription = "Foto Bencana Resolusi Penuh",
-                                onSuccess = { isZoomPhotoError = false },
-                                onError = {
-                                    if (fallbackFullBitmap == null) {
-                                        isZoomPhotoError = true
+                        }
+
+                        if (hasBothPhotos) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (!isViewingTrcProofPhoto) Color(0xFF15803D) else Color(0xFF1E293B),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (!isViewingTrcProofPhoto) Color(0xFF4ADE80) else Color(0xFF475569)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { previewPhotoUri = activeRep.photoUri }
+                                ) {
+                                    Text(
+                                        text = "1. Foto Laporan Warga",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isViewingTrcProofPhoto) Color(0xFF047857) else Color(0xFF1E293B),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isViewingTrcProofPhoto) Color(0xFF34D399) else Color(0xFF475569)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { previewPhotoUri = activeRep.proofPhotoUri }
+                                ) {
+                                    Text(
+                                        text = "2. Foto Bukti TRC",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        // Full Photo Container — tampil utuh tanpa terhalang kotak kosong atas maupun overlay bawah
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clipToBounds()
+                                .pointerInput(previewPhotoUri) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        val newScale = (zoomScale * zoom).coerceIn(1f, 4f)
+                                        zoomScale = newScale
+                                        panOffset = if (newScale > 1f) {
+                                            panOffset + pan
+                                        } else {
+                                            Offset.Zero
+                                        }
                                     }
                                 },
-                                contentScale = ContentScale.Fit,
-                                modifier = zoomModifier
-                            )
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val zoomContext = LocalContext.current
+                            val fullPhotoModel = remember(previewPhotoUri) {
+                                decodeCitizenPhotoModel(previewPhotoUri)
+                            }
+                            val cacheKeyForZoom = if (isViewingTrcProofPhoto) "${activeRep.id}_TRC_PROOF" else activeRep.id
+                            val fallbackFullBitmap = rememberCitizenReportPhotoBitmap(previewPhotoUri, cacheKeyForZoom)
+                            var isZoomPhotoError by remember(previewPhotoUri) {
+                                mutableStateOf(fullPhotoModel == null && fallbackFullBitmap == null)
+                            }
+                            if (fallbackFullBitmap != null && isZoomPhotoError) {
+                                isZoomPhotoError = false
+                            }
+                            val zoomModifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = zoomScale,
+                                    scaleY = zoomScale,
+                                    translationX = panOffset.x,
+                                    translationY = panOffset.y
+                                )
+
+                            if (fallbackFullBitmap != null) {
+                                Image(
+                                    bitmap = fallbackFullBitmap.asImageBitmap(),
+                                    contentDescription = "Foto Bencana Resolusi Penuh",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = zoomModifier
+                                )
+                            } else if (isZoomPhotoError || fullPhotoModel == null) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFFE5E7EB))
+                                        .testTag("fullscreen_photo_error_placeholder")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.BrokenImage,
+                                        contentDescription = "Foto tidak dapat dimuat",
+                                        tint = Color(0xFF6B7280),
+                                        modifier = Modifier.size(56.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = "Foto tidak dapat dimuat",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF374151)
+                                    )
+                                }
+                            } else if (fullPhotoModel is Bitmap) {
+                                Image(
+                                    bitmap = fullPhotoModel.asImageBitmap(),
+                                    contentDescription = "Foto Bencana Resolusi Penuh",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = zoomModifier
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = coil.request.ImageRequest.Builder(zoomContext)
+                                        .data(fullPhotoModel)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = "Foto Bencana Resolusi Penuh",
+                                    onSuccess = { isZoomPhotoError = false },
+                                    onError = {
+                                        if (fallbackFullBitmap == null) {
+                                            isZoomPhotoError = true
+                                        }
+                                    },
+                                    contentScale = ContentScale.Fit,
+                                    modifier = zoomModifier
+                                )
+                            }
                         }
 
-                        // GPS Satellite Geotag Watermark Overlay (Bottom)
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // GPS Satellite Geotag Metadata Card (di bawah foto agar foto & watermark terlihat penuh)
                         Surface(
-                            color = Color.Black.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp),
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            color = Color(0xFF0F172A),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, Color(0xFF1E293B)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Default.Shield,
                                         contentDescription = null,
                                         tint = Color(0xFF22C55E),
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
@@ -4836,7 +4874,7 @@ fun CitizenReportScreen(
                                         color = Color(0xFF86EFAC)
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "📍 Koordinat: %.5f, %.5f (Akurasi: ${activeRep.gpsAccuracyMeters?.let { "%.1f m".format(it) } ?: "Terkunci Satelit"})".format(activeRep.latitude, activeRep.longitude),
                                     fontSize = 11.sp,
@@ -4854,37 +4892,37 @@ fun CitizenReportScreen(
                                 )
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                    // Bottom Navigation Button: Open route in Google Maps
-                    Button(
-                        onClick = {
-                            GoogleMapsHelper.openNavigationRoute(
-                                context = context,
-                                destLat = activeRep.latitude,
-                                destLon = activeRep.longitude,
-                                destName = "${activeRep.disasterType} - ${activeRep.village}"
+                        // Bottom Navigation Button: Open route in Google Maps (di atas bilah gestur & nav 3-tombol)
+                        Button(
+                            onClick = {
+                                GoogleMapsHelper.openNavigationRoute(
+                                    context = context,
+                                    destLat = activeRep.latitude,
+                                    destLon = activeRep.longitude,
+                                    destName = "${activeRep.disasterType} - ${activeRep.village}"
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Navigation,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Navigation,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Buka Rute Evakuasi di Google Maps",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Buka Rute Evakuasi di Google Maps",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }

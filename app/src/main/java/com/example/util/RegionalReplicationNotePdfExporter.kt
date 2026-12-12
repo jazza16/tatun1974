@@ -317,35 +317,35 @@ object RegionalReplicationNotePdfExporter {
 
         val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 11.2f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         )
         val subHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 118, 110)
+                color = Color.BLACK
                 textSize = 10.2f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         )
         val boldBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 textSize = 9.0f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         )
         val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
+                color = Color.BLACK
                 textSize = 8.9f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             }
         )
         val footerPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(100, 116, 139)
+                color = Color.BLACK
                 textSize = 7.6f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             }
@@ -383,14 +383,30 @@ object RegionalReplicationNotePdfExporter {
             ensureSpace(44f)
             val bannerRect = RectF(marginH, cursorY, pageWidth - marginH, cursorY + 24f)
             val bannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(241, 245, 249)
+                style = Paint.Style.FILL
+            }
+            val bannerBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.9f
+            }
+            val bannerAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = chapter.accentHex
                 style = Paint.Style.FILL
             }
             canvas.drawRoundRect(bannerRect, 5f, 5f, bannerPaint)
+            canvas.drawRoundRect(bannerRect, 5f, 5f, bannerBorderPaint)
+            canvas.drawRoundRect(
+                RectF(marginH, cursorY, marginH + 4.5f, cursorY + 24f),
+                3f,
+                3f,
+                bannerAccentPaint
+            )
 
             val chapterBannerTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
+                    color = Color.BLACK
                     textSize = 9.5f
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
@@ -398,9 +414,9 @@ object RegionalReplicationNotePdfExporter {
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
                 text = "${chapter.chapterNumber}: ${chapter.chapterTitle}",
-                x = marginH + 10f,
+                x = marginH + 12f,
                 y = cursorY + 15.5f,
-                maxWidth = contentWidth - 20f,
+                maxWidth = contentWidth - 22f,
                 basePaint = chapterBannerTextPaint,
                 initialFontSize = 9.5f,
                 minFontSize = 6.8f
@@ -549,7 +565,7 @@ object RegionalReplicationNotePdfExporter {
 
         val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 11.0f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
@@ -557,7 +573,7 @@ object RegionalReplicationNotePdfExporter {
         )
         val docSubtitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 118, 110)
+                color = Color.BLACK
                 textSize = 8.4f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
@@ -565,7 +581,7 @@ object RegionalReplicationNotePdfExporter {
         )
         val metaTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(51, 65, 85)
+                color = Color.BLACK
                 textSize = 8.1f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             }

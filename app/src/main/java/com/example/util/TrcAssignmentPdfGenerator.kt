@@ -404,7 +404,7 @@ object TrcAssignmentPdfGenerator {
                     )
                     val subTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(30, 41, 59)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textAlign = Paint.Align.CENTER
                             textSize = 8.8f
@@ -412,25 +412,25 @@ object TrcAssignmentPdfGenerator {
                     )
                     val bodyTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(30, 41, 59)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                             textSize = 9.5f
                         }
                     )
                     val boldTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textSize = 9.5f
                         }
                     )
                     val tableHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(15, 23, 42)
+                        color = Color.rgb(226, 232, 240)
                         style = Paint.Style.FILL
                     }
                     val tableHeaderTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.WHITE
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textSize = 8.5f
                         }
@@ -561,6 +561,7 @@ object TrcAssignmentPdfGenerator {
                     fun drawPersonnelTableHeader() {
                         val headerH = if (isDensePersonnelList) 18f else 20f
                         canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, tableHeaderPaint)
+                        canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, borderPaint)
                         val textY = if (isDensePersonnelList) y + 12f else y + 13f
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "No", MARGIN + 5f, textY, colNoW - 8f, tableHeaderTextPaint, 8.5f, 6.2f)
                         PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Nama Lengkap & NIP", MARGIN + colNoW + 5f, textY, colNameW - 10f, tableHeaderTextPaint, 8.5f, 6.2f)
@@ -653,6 +654,7 @@ object TrcAssignmentPdfGenerator {
                         fun drawVolunteerTableHeader() {
                             val headerH = 19f
                             canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, tableHeaderPaint)
+                            canvas.drawRect(MARGIN, y, MARGIN + contentWidth, y + headerH, borderPaint)
                             val textY = y + 12.5f
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "No", MARGIN + 5f, textY, colNoW - 8f, tableHeaderTextPaint, 8.3f, 6.0f)
                             PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Nama & ID Relawan", MARGIN + colNoW + 5f, textY, colNameW - 10f, tableHeaderTextPaint, 8.3f, 6.0f)
@@ -1127,7 +1129,7 @@ object TrcAssignmentPdfGenerator {
             )
             val subTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                     textSize = 8.8f
@@ -1135,14 +1137,14 @@ object TrcAssignmentPdfGenerator {
             )
             val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textSize = 9.0f
                 }
             )
             val boldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textSize = 9.0f
                 }
@@ -1249,12 +1251,12 @@ object TrcAssignmentPdfGenerator {
             val headers = arrayOf("NO", "NAMA BARANG / KOMODITAS", "KUANTITAS", "POSKO TUJUAN", "NO. SURAT JALAN & CATATAN")
             val headerH = 20f
             val headerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.rgb(226, 232, 240)
                 style = Paint.Style.FILL
             }
             val headerTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textSize = 8.0f
                     textAlign = Paint.Align.CENTER
@@ -1457,7 +1459,7 @@ object TrcAssignmentPdfGenerator {
                 Paint(bodyPaint).apply {
                     textAlign = Paint.Align.CENTER
                     textSize = 7.0f
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                 }
             )
 
@@ -1525,7 +1527,7 @@ object TrcAssignmentPdfGenerator {
 
             val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(6, 95, 70)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textAlign = Paint.Align.CENTER
                     textSize = 6.2f

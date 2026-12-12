@@ -453,7 +453,7 @@ object ReportExporter {
             strokeWidth = 1.2f
         }
         val bannerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(180, 83, 9)
+            color = Color.BLACK
             textSize = 8.5f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
@@ -471,7 +471,7 @@ object ReportExporter {
         canvas.save()
         canvas.rotate(-32f, pageWidth / 2f, pageHeight / 2f)
         val watermarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(34, 217, 119, 6)
+            color = Color.argb(34, 0, 0, 0)
             textSize = 26f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
@@ -507,7 +507,7 @@ object ReportExporter {
         }
         val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
         val footerPaint = Paint().apply {
-            color = textColor ?: if (isSandbox) Color.rgb(180, 83, 9) else Color.rgb(100, 116, 139)
+            color = textColor ?: Color.BLACK
             textSize = 7.2f
             isFakeBoldText = isSandbox
             isAntiAlias = true
@@ -665,7 +665,7 @@ object ReportExporter {
 
         val rolePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
                 textSize = roleFontSize
                 textAlign = Paint.Align.CENTER
@@ -673,7 +673,7 @@ object ReportExporter {
         )
         val roleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
                 textSize = roleFontSize
                 textAlign = Paint.Align.CENTER
@@ -681,7 +681,7 @@ object ReportExporter {
         )
         val namePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
                 textSize = nameFontSize
                 isUnderlineText = true
@@ -690,7 +690,7 @@ object ReportExporter {
         )
         val nipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
                 textSize = nipFontSize
                 textAlign = Paint.Align.CENTER
@@ -698,7 +698,7 @@ object ReportExporter {
         )
         val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(6, 95, 70)
+                color = Color.BLACK
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
                 textSize = 6.8f
@@ -977,19 +977,19 @@ object ReportExporter {
             var currentCanvas = startPage(currentPageNumber)
 
             val titlePaint = Paint().apply {
-                color = Color.rgb(15, 23, 42) // Slate 900
+                color = Color.BLACK
                 textSize = 13f
                 isFakeBoldText = true
                 textAlign = Paint.Align.CENTER
             }
 
             val textPaint = Paint().apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 textSize = 8.5f
             }
 
             val boldPaint = Paint().apply {
-                color = Color.rgb(15, 23, 42)
+                color = Color.BLACK
                 textSize = 8.5f
                 isFakeBoldText = true
             }
@@ -2530,7 +2530,7 @@ object ReportExporter {
         val margin = STANDARD_MARGIN
 
         val titlePaint = Paint().apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 11.5f
             isFakeBoldText = true
             isAntiAlias = true
@@ -2538,20 +2538,20 @@ object ReportExporter {
         }
 
         val sectionHeaderPaint = Paint().apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 9f
             isFakeBoldText = true
             isAntiAlias = true
         }
 
         val textPaint = Paint().apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 7.8f
             isAntiAlias = true
         }
 
         val boldTextPaint = Paint().apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.8f
             isFakeBoldText = true
             isAntiAlias = true
@@ -2579,11 +2579,11 @@ object ReportExporter {
             documentKey = analyticsDocKey
         )
         val docTitlePaint = Paint(titlePaint).apply {
-            color = Color.rgb(30, 58, 138)
+            color = Color.BLACK
             textSize = 10.5f
         }
         val docNumberPaint = Paint(titlePaint).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textAlign = Paint.Align.CENTER
             textSize = 8.4f
         }
@@ -2614,7 +2614,7 @@ object ReportExporter {
         val printDateStr = sdf.format(Date())
         val metaPaint = Paint(textPaint).apply {
             textAlign = Paint.Align.CENTER
-            color = Color.rgb(71, 85, 105)
+            color = Color.BLACK
         }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
@@ -2714,7 +2714,7 @@ object ReportExporter {
             x = margin + kpiPad,
             y = y + 12f,
             maxWidth = usableWidth - (kpiPad * 2f),
-            basePaint = Paint(boldTextPaint).apply { color = Color.rgb(30, 64, 175); textSize = 7.4f },
+            basePaint = Paint(boldTextPaint).apply { color = Color.BLACK; textSize = 7.4f },
             initialFontSize = 7.4f,
             minFontSize = 6.2f
         )
@@ -2775,7 +2775,7 @@ object ReportExporter {
         val axisLabelPaint = Paint(textPaint).apply {
             textSize = 6.5f
             textAlign = Paint.Align.RIGHT
-            color = Color.rgb(100, 116, 139)
+            color = Color.BLACK
         }
         for (step in 0..3) {
             val frac = step / 3f
@@ -3010,11 +3010,7 @@ object ReportExporter {
                 m.totalIncidents >= 6 -> "WASPADA"
                 else -> "TERKENDALI"
             }
-            val statusColor = when {
-                m.totalIncidents >= 10 -> Color.rgb(220, 38, 38)
-                m.totalIncidents >= 6 -> Color.rgb(217, 119, 6)
-                else -> Color.rgb(22, 163, 74)
-            }
+            val statusColor = Color.BLACK
 
             canvas.drawText("${idx + 1}", colNoCenter, ry, cellCenterPaint)
             canvas.drawText(m.monthFull, colBulanText, ry, cellBoldPaint)
@@ -3141,7 +3137,7 @@ object ReportExporter {
         val totStatusLayout = buildAutoFitStaticLayout(
             text = "$resolvedPct% TUNTAS",
             maxWidth = wStatus,
-            paint = Paint(boldTextPaint).apply { color = Color.rgb(21, 128, 61); textSize = 5.9f },
+            paint = Paint(boldTextPaint).apply { color = Color.BLACK; textSize = 5.9f },
             maxLines = 1,
             minTextSize = 5.0f
         )
@@ -3195,7 +3191,7 @@ object ReportExporter {
         val noteHeaderHeight = 11f
         val noteGapAfterHeader = 4f
         val noteBodyPaint = Paint(cellPaint).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 7.0f
         }
         val noteBodyLayout = buildAutoFitStaticLayout(
@@ -3220,7 +3216,7 @@ object ReportExporter {
             x = margin + notePaddingHorizontal,
             y = y + notePaddingTop + 8.0f,
             maxWidth = leftNoteW - notePaddingHorizontal * 2,
-            basePaint = Paint(boldTextPaint).apply { color = Color.rgb(180, 83, 9); textSize = 7.2f },
+            basePaint = Paint(boldTextPaint).apply { color = Color.BLACK; textSize = 7.2f },
             initialFontSize = 7.2f,
             minFontSize = 6.0f
         )
@@ -3236,12 +3232,12 @@ object ReportExporter {
         val sigCenterX = sigBox.centerX()
         val sigInnerMaxW = (rightSigW - 12f).coerceAtLeast(80f)
         val sigTitlePaint = Paint(boldTextPaint).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.0f
             textAlign = Paint.Align.CENTER
         }
         val sigSubPaint = Paint(cellPaint).apply {
-            color = Color.rgb(51, 65, 85)
+            color = Color.BLACK
             textSize = 6.5f
             textAlign = Paint.Align.CENTER
         }
@@ -3509,13 +3505,13 @@ object ReportExporter {
             documentKey = bmkgDocKey
         )
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 58, 138)
+            color = Color.BLACK
             textSize = 11f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
         val docNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 8.5f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
@@ -3546,7 +3542,7 @@ object ReportExporter {
         val sdf = SimpleDateFormat("EEEE, dd MMMM yyyy - HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
         val printDateStr = sdf.format(Date())
         val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
+            color = Color.BLACK
             textSize = 8f
             textAlign = Paint.Align.CENTER
         }
@@ -3593,11 +3589,11 @@ object ReportExporter {
         fun colCenter(idx: Int) = (colBounds[idx] + colBounds[idx + 1]) / 2f
 
         val headerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 58, 138)
+            color = Color.rgb(226, 232, 240)
             style = Paint.Style.FILL
         }
         val headerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.BLACK
             textSize = 7.4f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
@@ -3610,16 +3606,16 @@ object ReportExporter {
             strokeWidth = 0.8f
         }
         val cellBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(15, 23, 42)
+            color = Color.BLACK
             textSize = 7.2f
             isFakeBoldText = true
         }
         val cellSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(71, 85, 105)
+            color = Color.BLACK
             textSize = 6.3f
         }
         val cellTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(30, 41, 59)
+            color = Color.BLACK
             textSize = 7.0f
         }
         val cellCenterPaint = Paint(cellTextPaint).apply {
@@ -3629,6 +3625,8 @@ object ReportExporter {
         val tableTopY = y
         val thHeight = 22f
         canvas.drawRect(RectF(tableLeft, y, tableRight, y + thHeight), headerBgPaint)
+        canvas.drawLine(tableLeft, y, tableRight, y, linePaint)
+        canvas.drawLine(tableLeft, y + thHeight, tableRight, y + thHeight, linePaint)
 
         val thBaseline = y + 14f
         PdfTextAutoShrinkHelper.drawPdfText(canvas, "No", colCenter(0), thBaseline, headerTextPaint)
@@ -3686,18 +3684,10 @@ object ReportExporter {
             )
             slots.forEachIndexed { sIdx, (condText, code) ->
                 val colIdx = 2 + sIdx
-                val badgeColor = when (code) {
-                    0 -> Color.rgb(217, 119, 6)
-                    1 -> Color.rgb(2, 132, 199)
-                    51, 53, 55, 61, 80 -> Color.rgb(37, 99, 235)
-                    63, 65, 81, 82 -> Color.rgb(29, 78, 216)
-                    95, 96, 99 -> Color.rgb(220, 38, 38)
-                    else -> Color.rgb(51, 65, 85)
-                }
                 val condLayout = buildAutoFitStaticLayout(
                     text = condText,
                     maxWidth = (colWidth(colIdx) - 4f).toInt(),
-                    paint = Paint(cellBoldPaint).apply { color = badgeColor; textSize = 6.7f },
+                    paint = Paint(cellBoldPaint).apply { color = Color.BLACK; textSize = 6.7f },
                     maxLines = 2,
                     minTextSize = 5.5f
                 )
@@ -3739,7 +3729,7 @@ object ReportExporter {
             val windDirLayout = buildAutoFitStaticLayout(
                 text = "➤ ${row.windDirectionLabel}",
                 maxWidth = (colWidth(7) - 4f).toInt(),
-                paint = Paint(cellBoldPaint).apply { color = Color.rgb(3, 105, 161); textSize = 6.6f },
+                paint = Paint(cellBoldPaint).apply { color = Color.BLACK; textSize = 6.6f },
                 maxLines = 1,
                 minTextSize = 5.4f
             )
@@ -3807,7 +3797,7 @@ object ReportExporter {
             text = "Prakiraan cuaca harian 15 Kecamatan Kabupaten Mukomuko ini digunakan sebagai acuan kesiapsiagaan personil TRC Pusdalops-PB BPBD terhadap potensi hujan lebat, angin kencang pesisir Samudra Hindia, serta kenaikan muka air sungai.",
             maxWidth = (leftNoteW - notePaddingH * 2).toInt(),
             paint = Paint(cellTextPaint).apply {
-                color = Color.rgb(30, 41, 59)
+                color = Color.BLACK
                 textSize = 7.0f
             },
             maxLines = 5,
@@ -3832,7 +3822,7 @@ object ReportExporter {
             x = tableLeft + notePaddingH,
             y = y + notePaddingV + 8.0f,
             maxWidth = leftNoteW - notePaddingH * 2,
-            basePaint = Paint(cellBoldPaint).apply { color = Color.rgb(30, 64, 175); textSize = 7.2f },
+            basePaint = Paint(cellBoldPaint).apply { color = Color.BLACK; textSize = 7.2f },
             initialFontSize = 7.2f,
             minFontSize = 6.0f
         )

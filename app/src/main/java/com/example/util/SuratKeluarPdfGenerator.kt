@@ -1219,21 +1219,21 @@ object SuratKeluarPdfGenerator {
 
                     val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(30, 41, 59)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                             textSize = 10.5f
                         }
                     )
                     val boldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                             textSize = 10.5f
                         }
                     )
                     val sansSmallPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(51, 65, 85)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                             textSize = 8.4f
                         }

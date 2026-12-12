@@ -230,12 +230,12 @@ object VolunteerAssignmentPdfGenerator {
                     textAlign = Paint.Align.CENTER
                 }
                 val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                     textSize = 11f
                 }
                 val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     textSize = 11f
                 }
@@ -271,7 +271,7 @@ object VolunteerAssignmentPdfGenerator {
                 val numberPaint = Paint(boldPaint).apply {
                     textAlign = Paint.Align.CENTER
                     textSize = 10.5f
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                 }
                 PdfTextAutoShrinkHelper.drawPdfText(canvas, "Nomor: $letterNumber", centerX, y, numberPaint)
 

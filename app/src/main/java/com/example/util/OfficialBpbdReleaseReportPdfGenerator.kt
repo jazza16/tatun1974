@@ -1044,28 +1044,28 @@ object OfficialBpbdReleaseReportPdfGenerator {
 
                     val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(20, 30, 48)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
                             textSize = 9.6f
                         }
                     )
                     val boldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                             textSize = 9.8f
                         }
                     )
                     val sectionHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textSize = 9.4f
                         }
                     )
                     val smallSansPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(71, 85, 105)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                             textSize = 8.2f
                         }
@@ -1137,7 +1137,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                         Paint(smallSansPaint).apply {
                             textAlign = Paint.Align.CENTER
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                            color = Color.rgb(3, 105, 161)
+                            color = Color.BLACK
                         }
                     )
                     PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -1302,7 +1302,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
 
                     val sigRoleNormalCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                             textSize = roleFontSize
                             textAlign = Paint.Align.CENTER
@@ -1310,7 +1310,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     )
                     val sigRoleBoldCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textSize = roleFontSize
                             textAlign = Paint.Align.CENTER
@@ -1318,7 +1318,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     )
                     val sigNameBoldUnderlined = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(15, 23, 42)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textSize = nameFontSize
                             isUnderlineText = true
@@ -1327,7 +1327,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     )
                     val sigNipCentered = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(30, 41, 59)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                             textSize = nipFontSize
                             textAlign = Paint.Align.CENTER
@@ -1335,7 +1335,7 @@ object OfficialBpbdReleaseReportPdfGenerator {
                     )
                     val qrCaptionPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.rgb(6, 95, 70)
+                            color = Color.BLACK
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                             textAlign = Paint.Align.CENTER
                             textSize = 6.8f

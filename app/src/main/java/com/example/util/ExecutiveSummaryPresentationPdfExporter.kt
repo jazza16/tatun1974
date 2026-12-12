@@ -190,7 +190,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ),
                 ExecutivePoint(
                     label = "Skema Khusus SKPDB (Perka BNPB No. 3/2016), SK Bupati Garuda Pancasila & Upload SK Setda",
-                    description = "Mendukung aktivasi Tanggap Darurat dengan Panel 2B Posko Utama & Staf Komando SKPDB (Wadan, Safety Officer, PIO/Humas, Liaison Officer), penetapan IC dinamis sesuai kebijakan Kepala Daerah (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa), penerbitan PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila tanpa gelar/NIP Bupati sesuai Perbup Mukomuko No. 16/2024, fitur Upload SK Resmi Setda (PDF/Foto maks. 2 MB) tersinkron Cloud, serta siaran MANDAT IC real-time."
+                    description = "Mendukung aktivasi Tanggap Darurat berdasar hasil Kaji Cepat TRC dengan Panel 2B Posko Utama & Staf Komando SKPDB (Wadan, Safety Officer, PIO/Humas, Liaison Officer), pencatatan IC yang penunjukannya mutlak kewenangan Kepala Daerah atas usulan Kalaksa BPBD (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa), penerbitan PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila tanpa gelar/NIP Bupati sesuai Perbup Mukomuko No. 16/2024, fitur Upload SK Resmi Setda (PDF/Foto maks. 2 MB) tersinkron Cloud, serta siaran MANDAT IC real-time."
                 ),
                 ExecutivePoint(
                     label = "Manajemen Posko, Logistik FEFO, Auto-Sinkron ASN/Relawan & Kaji Cepat (DALA)",
@@ -237,77 +237,77 @@ object ExecutiveSummaryPresentationPdfExporter {
 
             val docTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 13.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val appSubTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 64, 175)
+                    color = Color.BLACK
                     textSize = 11.5f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val metaPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(51, 65, 85)
+                    color = Color.BLACK
                     textSize = 8.6f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
             )
             val metaBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 8.6f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val focusTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 58, 138)
+                    color = Color.BLACK
                     textSize = 8.8f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
                 }
             )
             val focusBodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     textSize = 8.7f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
                 }
             )
             val sectionHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
+                    color = Color.BLACK
                     textSize = 9.4f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val bodyPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(30, 41, 59)
+                    color = Color.BLACK
                     textSize = 8.8f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
             )
             val boldPointLabelPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 8.9f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
             )
             val quotePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
+                    color = Color.BLACK
                     textSize = 9.0f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
                 }
             )
             val footerPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(100, 116, 139)
+                    color = Color.BLACK
                     textSize = 7.6f
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 }
@@ -475,14 +475,30 @@ object ExecutiveSummaryPresentationPdfExporter {
                     headerRect,
                     5f,
                     5f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(241, 245, 249) }
+                )
+                canvas.drawRoundRect(
+                    headerRect,
+                    5f,
+                    5f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(148, 163, 184)
+                        style = Paint.Style.STROKE
+                        strokeWidth = 0.9f
+                    }
+                )
+                canvas.drawRoundRect(
+                    RectF(marginH, cursorY, marginH + 4.5f, cursorY + 21f),
+                    3f,
+                    3f,
                     Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sec.accentHex }
                 )
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = sec.numberTitle,
-                    x = marginH + 10f,
+                    x = marginH + 12f,
                     y = cursorY + 14f,
-                    maxWidth = contentWidth - 20f,
+                    maxWidth = contentWidth - 22f,
                     basePaint = sectionHeaderPaint,
                     initialFontSize = 9.4f,
                     minFontSize = 7.0f

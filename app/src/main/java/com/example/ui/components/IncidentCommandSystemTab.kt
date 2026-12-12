@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
@@ -156,6 +157,7 @@ fun IncidentCommandSystemTab(
     var skNumber by rememberSaveable(commandRecord.skNumber) { mutableStateOf(commandRecord.skNumber) }
     var skDate by rememberSaveable(commandRecord.skDate) { mutableStateOf(commandRecord.skDate) }
     var showSkDatePicker by remember { mutableStateOf(false) }
+    var showStatusStatementDialog by remember { mutableStateOf(false) }
 
     // 3. State Struktur Seksi Komando (Kredensial Resmi Personil BPBD)
     var sectionOps by rememberSaveable(commandRecord.sectionOperationsOfficer) {
@@ -255,6 +257,14 @@ fun IncidentCommandSystemTab(
         }
     }
 
+    if (showStatusStatementDialog) {
+        DisasterStatusStatementDialog(
+            commandRecord = commandRecord,
+            assessment = assessment,
+            onDismiss = { showStatusStatementDialog = false }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -349,6 +359,12 @@ fun IncidentCommandSystemTab(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFCBD5E1)
+                    )
+                    Text(
+                        text = "Penetapan status bencana (Siaga / Tanggap Darurat) wajib didasarkan pada hasil Kaji Cepat (Rapid Assessment) TRC.",
+                        fontSize = 10.sp,
+                        color = Color(0xFF94A3B8),
+                        lineHeight = 13.5.sp
                     )
 
                     FlowRow(
@@ -447,6 +463,32 @@ fun IncidentCommandSystemTab(
                             color = Color(0xFF86EFAC)
                         )
                     }
+
+                    OutlinedButton(
+                        onClick = { showStatusStatementDialog = true },
+                        border = BorderStroke(1.dp, IcsCyan.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_ics_open_status_statement")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = null,
+                            tint = IcsCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "SURAT PERNYATAAN STATUS BENCANA (BUPATI)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = IcsCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -515,7 +557,7 @@ fun IncidentCommandSystemTab(
                             }
                         }
                         Text(
-                            text = "Penunjukan Dinamis Berdasarkan Kebijakan Kepala Daerah",
+                            text = "Kewenangan Mutlak Kepala Daerah • Kalaksa Mengusulkan",
                             fontSize = 10.5.sp,
                             color = Color(0xFFCBD5E1),
                             maxLines = 1,
@@ -535,13 +577,13 @@ fun IncidentCommandSystemTab(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "MEKANISME PENUNJUKAN IC (LINTAS INSTANSI):",
+                                text = "MEKANISME PENUNJUKAN IC (KEWENANGAN MUTLAK KEPALA DAERAH):",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IcsCyan
                             )
                             Text(
-                                text = "Nama IC diinput secara manual (bukan dropdown ASN BPBD) karena Komandan Insiden dapat ditunjuk langsung oleh Kepala Daerah dari unsur Kepala BPBD, Bupati/Wakil Bupati, Dandim (TNI), atau Kapolres (Polri) sesuai skala kedaruratan bencana.",
+                                text = "Penunjukan Incident Commander (IC) mutlak merupakan kewenangan Kepala Daerah (Bupati), sedangkan Kalaksa BPBD hanya mengusulkan. Nama IC diinput manual sesuai SK Kepala Daerah (dapat berasal dari unsur Bupati/Wakil Bupati, Dandim/TNI, Kapolres/Polri, atau Kalaksa BPBD) setelah penetapan status berdasarkan hasil Kaji Cepat TRC.",
                                 fontSize = 10.sp,
                                 color = Color(0xFFCBD5E1),
                                 lineHeight = 14.sp
@@ -570,7 +612,7 @@ fun IncidentCommandSystemTab(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Hak Akses Terbatas: Hanya user dengan role Manajer atau pemegang akun Pusdalops yang dapat mengedit data Incident Commander (IC) dan Nomor SK ini. Role Anda saat ini: ${officerRole.ifBlank { "Petugas Lapangan" }}.",
+                                    text = "Hak Akses Terbatas: Pencatatan/pembaruan data Incident Commander (IC) sesuai SK Kepala Daerah dan Nomor SK hanya terbuka bagi user dengan role Manajer atau pemegang akun Pusdalops. Role Anda saat ini: ${officerRole.ifBlank { "Petugas Lapangan" }}.",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color(0xFFFECACA),
@@ -713,7 +755,7 @@ fun IncidentCommandSystemTab(
                                     headerRes.onSuccess {
                                         Toast.makeText(
                                             context,
-                                            "Penunjukan Incident Commander (IC) & Nomor SK berhasil disimpan ke Firestore incident_commands!",
+                                            "Data Incident Commander (IC) & Nomor SK Kepala Daerah berhasil disimpan ke Firestore incident_commands!",
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }.onFailure { err ->
@@ -741,7 +783,7 @@ fun IncidentCommandSystemTab(
                             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "SIMPAN PENUNJUKAN IC & NOMOR SK",
+                                text = "SIMPAN DATA IC & NOMOR SK",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
