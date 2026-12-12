@@ -130,6 +130,14 @@ data class IncidentCommandRecord(
     val skSkpdbNumber: String = DEFAULT_SK_SKPDB_NUMBER,
     val skpdbActivatedAt: String = "2026-11-29",
     val skSkpdbActiveDurationDays: Int = 14,
+    // 3C. Lampiran Berkas SK Aktivasi SKPDB Resmi dari Sekretariat Daerah (Setda) — Opsional
+    val skSkpdbSource: String = SK_SOURCE_SYSTEM,
+    val uploadedSkSetdaUrl: String = "",
+    val uploadedSkSetdaFileName: String = "",
+    val uploadedSkSetdaMimeType: String = "",
+    val uploadedSkSetdaSizeBytes: Long = 0L,
+    val uploadedSkSetdaUploadedBy: String = "",
+    val uploadedSkSetdaUploadedAt: Long = 0L,
     // 4. Bagian Papan Status & Timeline Instruksi IC
     val casualtiesSummary: String = "110 Pengungsi • 0 Meninggal • 2 Luka Berat • 5 Luka Ringan",
     val volunteersSummary: String = "18 Relawan Terverifikasi Aktif di 5 Posko Kecamatan",
@@ -141,10 +149,14 @@ data class IncidentCommandRecord(
     val updatedByRole: String = "Manajer Pusdalops-PB",
     val updatedAt: Long = System.currentTimeMillis()
 ) {
+    val hasUploadedSetdaSk: Boolean
+        get() = uploadedSkSetdaUrl.trim().startsWith("https://", ignoreCase = true) &&
+            uploadedSkSetdaFileName.isNotBlank()
+
     companion object {
         const val COLLECTION_INCIDENT_COMMANDS = "incident_commands"
         const val DEFAULT_COMMAND_DOC_ID = "ics_active_mukomuko"
-        const val DEFAULT_BUPATI_IC_NAME = "H. Choirul Huda, S.H."
+        const val DEFAULT_BUPATI_IC_NAME = "CHOIRUL HUDA"
 
         const val DEFAULT_POSKO_UTAMA_NAME =
             "Pos Komando Utama Penanganan Darurat Bencana Kab. Mukomuko"
@@ -152,8 +164,10 @@ data class IncidentCommandRecord(
             "Kantor BPBD Kab. Mukomuko (Komp. Perkantoran Pemda, Kec. Kota Mukomuko)"
         const val DEFAULT_POSKO_LAPANGAN_SUMMARY =
             "Pos Lapangan Kecamatan Terdampak & Titik Pengungsian Terpadu"
-        const val DEFAULT_SK_SKPDB_NUMBER =
+        const val LEGACY_DEFAULT_SK_SKPDB_NUMBER =
             "300.2.6/001-SKPDB/BPBD-MMK/XII/2026"
+        const val DEFAULT_SK_SKPDB_NUMBER =
+            "300.2.6/001-SKPDB/BUPATI-MMK/XII/2026"
 
         const val DEFAULT_DEPUTY_COMMANDER =
             "RURI IRWANDI, ST, MT (Pengawas BPBD • NIP. 197906072006041011)"
@@ -190,10 +204,45 @@ data class IncidentCommandRecord(
             STATUS_PEMULIHAN
         )
 
+        const val SK_SOURCE_SYSTEM = "SISTEM"
+        const val SK_SOURCE_SETDA = "SETDA"
+        val VALID_SK_SOURCES = setOf(SK_SOURCE_SYSTEM, SK_SOURCE_SETDA)
+        val ALLOWED_SETDA_SK_MIME_TYPES = setOf(
+            "application/pdf",
+            "image/jpeg",
+            "image/jpg",
+            "image/png",
+            "image/webp"
+        )
+        const val MAX_SETDA_SK_SIZE_BYTES = 2L * 1024L * 1024L
+
+        fun hasLegacyBupatiNameFormat(rawText: String): Boolean {
+            if (rawText.contains("Sapuan", ignoreCase = true)) return true
+            if (rawText.contains("H. Choirul", ignoreCase = true)) return true
+            if (rawText.contains("Choirul Huda", ignoreCase = false)) return true
+            if (rawText.contains("CHOIRUL HUDA, S.H", ignoreCase = true)) return true
+            if (rawText.contains("CHOIRUL HUDA, SH", ignoreCase = true)) return true
+            return false
+        }
+
         fun normalizeLegacyBupatiIcName(rawName: String): String {
             val trimmed = rawName.trim()
-            return if (trimmed.isBlank() || trimmed.contains("Sapuan", ignoreCase = true)) {
-                DEFAULT_BUPATI_IC_NAME
+            if (trimmed.isBlank() || trimmed.contains("Sapuan", ignoreCase = true)) {
+                return DEFAULT_BUPATI_IC_NAME
+            }
+            // Seluruh penamaan Bupati Mukomuko wajib kapital tanpa gelar & tanpa NIP: "CHOIRUL HUDA"
+            if (trimmed.contains("choirul huda", ignoreCase = true) &&
+                !trimmed.contains("rahmadi", ignoreCase = true)
+            ) {
+                return DEFAULT_BUPATI_IC_NAME
+            }
+            return trimmed
+        }
+
+        fun normalizeLegacySkSkpdbNumber(rawSkNumber: String): String {
+            val trimmed = rawSkNumber.trim()
+            return if (trimmed.isBlank() || trimmed.equals(LEGACY_DEFAULT_SK_SKPDB_NUMBER, ignoreCase = true)) {
+                DEFAULT_SK_SKPDB_NUMBER
             } else {
                 trimmed
             }
@@ -400,6 +449,17 @@ data class IncidentCommandRecord(
             "skSkpdbNumber" to skSkpdbNumber.trim().ifBlank { DEFAULT_SK_SKPDB_NUMBER }.take(120),
             "skpdbActivatedAt" to skpdbActivatedAt.trim().ifBlank { skDate.ifBlank { "2026-11-29" } }.take(40),
             "skSkpdbActiveDurationDays" to skSkpdbActiveDurationDays.coerceIn(1, 365),
+            "skSkpdbSource" to (if (skSkpdbSource in VALID_SK_SOURCES) skSkpdbSource else SK_SOURCE_SYSTEM),
+            "uploadedSkSetdaUrl" to uploadedSkSetdaUrl.trim().let {
+                if (it.startsWith("https://", ignoreCase = true)) it.take(2048) else ""
+            },
+            "uploadedSkSetdaFileName" to uploadedSkSetdaFileName.trim().take(160),
+            "uploadedSkSetdaMimeType" to uploadedSkSetdaMimeType.trim().lowercase(Locale.ROOT).let {
+                if (it in ALLOWED_SETDA_SK_MIME_TYPES) it else ""
+            },
+            "uploadedSkSetdaSizeBytes" to uploadedSkSetdaSizeBytes.coerceIn(0L, MAX_SETDA_SK_SIZE_BYTES),
+            "uploadedSkSetdaUploadedBy" to uploadedSkSetdaUploadedBy.trim().take(150),
+            "uploadedSkSetdaUploadedAt" to uploadedSkSetdaUploadedAt.coerceAtLeast(0L),
             "casualtiesSummary" to casualtiesSummary.trim().take(400),
             "volunteersSummary" to volunteersSummary.trim().take(400),
             "logisticsSummary" to logisticsSummary.trim().take(400),
@@ -436,7 +496,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
 
     init {
         startRealtimeListeners()
-        // Pastikan dokumen awal/migrasi dengan nama Bupati "H. Choirul Huda, S.H." langsung tersinkron ke Firestore
+        // Pastikan dokumen awal/migrasi dengan nama Bupati "CHOIRUL HUDA" (kapital tanpa gelar & tanpa NIP) langsung tersinkron ke Firestore
         syncToFirestoreAsync(_incidentCommand.value)
     }
 
@@ -459,7 +519,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                             if (snapshot != null && snapshot.exists()) {
                                 val data = snapshot.data
                                 if (data != null) {
-                                    val hadLegacyBupatiName = data.toString().contains("Sapuan", ignoreCase = true) ||
+                                    val hadLegacyBupatiName = IncidentCommandRecord.hasLegacyBupatiNameFormat(data.toString()) ||
                                         IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionOperationsOfficer"]?.toString().orEmpty()) ||
                                         IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionPlanningOfficer"]?.toString().orEmpty()) ||
                                         IncidentCommandRecord.hasLegacyDummySectionOfficer(data["sectionLogisticsOfficer"]?.toString().orEmpty()) ||
@@ -627,14 +687,15 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 )
             )
         }
-        val cleanIcName = icName.trim()
+        val rawTrimmedIcName = icName.trim()
         val cleanIcTitle = icTitleAgency.trim()
         val cleanSkNumber = skNumber.trim()
         val cleanSkDate = skDate.trim()
 
-        if (cleanIcName.isBlank() || cleanIcName.equals("Belum Ditunjuk", ignoreCase = true)) {
+        if (rawTrimmedIcName.isBlank() || rawTrimmedIcName.equals("Belum Ditunjuk", ignoreCase = true)) {
             return Result.failure(IllegalArgumentException("Nama Incident Commander (IC) wajib diisi secara sah."))
         }
+        val cleanIcName = IncidentCommandRecord.normalizeLegacyBupatiIcName(rawTrimmedIcName)
         if (cleanIcTitle.isBlank()) {
             return Result.failure(IllegalArgumentException("Jabatan / Instansi Incident Commander (IC) wajib diisi."))
         }
@@ -811,6 +872,127 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
     }
 
     /**
+     * Melampirkan berkas resmi SK Aktivasi SKPDB yang difasilitasi oleh Sekretariat Daerah (Setda)
+     * hasil unggahan ke Cloud Storage (PDF atau Foto/Scan <= 2 MB) dan menyinkronkannya ke Firestore.
+     *
+     * ATURAN MUTLAK RBAC: Hanya Manajer, Pusdalops, IC, atau Tim SKPDB yang berwenang.
+     */
+    fun attachUploadedSetdaSk(
+        downloadUrl: String,
+        fileName: String,
+        mimeType: String,
+        sizeBytes: Long,
+        officerName: String,
+        officerNip: String,
+        officerRole: String
+    ): Result<IncidentCommandRecord> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(
+                SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang berwenang mengunggah SK Resmi Setda.")
+            )
+        }
+        if (!UserRole.canEditIncidentCommanderAndSk(officerRole)) {
+            return Result.failure(
+                SecurityException(
+                    "ATURAN MUTLAK RBAC: Pengunggahan berkas SK Resmi Setda hanya dapat dilakukan oleh Manajer, pemegang akun Pusdalops, IC, atau Tim SKPDB."
+                )
+            )
+        }
+
+        val cleanUrl = downloadUrl.trim()
+        if (!cleanUrl.startsWith("https://", ignoreCase = true) || cleanUrl.length > 2048) {
+            return Result.failure(
+                IllegalArgumentException("Tautan berkas SK Resmi Setda tidak valid (wajib menggunakan HTTPS).")
+            )
+        }
+        val cleanFileName = fileName
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .trim()
+            .take(160)
+        if (cleanFileName.isBlank()) {
+            return Result.failure(
+                IllegalArgumentException("Nama berkas SK Resmi Setda tidak boleh kosong.")
+            )
+        }
+        val cleanMime = mimeType.trim().lowercase(Locale.ROOT)
+        if (cleanMime !in IncidentCommandRecord.ALLOWED_SETDA_SK_MIME_TYPES) {
+            return Result.failure(
+                IllegalArgumentException("Format berkas ($cleanMime) tidak didukung. Gunakan PDF atau gambar (JPG/PNG/WEBP).")
+            )
+        }
+        if (sizeBytes <= 0L || sizeBytes > IncidentCommandRecord.MAX_SETDA_SK_SIZE_BYTES) {
+            return Result.failure(
+                IllegalArgumentException("Ukuran berkas SK Resmi Setda tidak valid (wajib 1 byte s.d. 2 MB).")
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val uploaderLabel = officerName.trim().ifBlank { "Petugas BPBD" }.take(150)
+        val current = _incidentCommand.value
+        val updated = current.copy(
+            skSkpdbSource = IncidentCommandRecord.SK_SOURCE_SETDA,
+            uploadedSkSetdaUrl = cleanUrl,
+            uploadedSkSetdaFileName = cleanFileName,
+            uploadedSkSetdaMimeType = cleanMime,
+            uploadedSkSetdaSizeBytes = sizeBytes,
+            uploadedSkSetdaUploadedBy = uploaderLabel,
+            uploadedSkSetdaUploadedAt = now,
+            updatedByName = uploaderLabel,
+            updatedByNip = officerNip.trim(),
+            updatedByRole = officerRole.trim().ifBlank { "Manajer Pusdalops-PB" },
+            updatedAt = now
+        )
+        _incidentCommand.value = updated
+        persistLocalCommand(updated)
+        syncToFirestoreAsync(updated)
+        return Result.success(updated)
+    }
+
+    /**
+     * Menghapus tautan berkas SK Resmi Setda yang diunggah dan mengembalikan mode aktif ke Generate Sistem.
+     *
+     * ATURAN MUTLAK RBAC: Hanya Manajer, Pusdalops, IC, atau Tim SKPDB yang berwenang.
+     */
+    fun clearUploadedSetdaSk(
+        officerName: String,
+        officerNip: String,
+        officerRole: String
+    ): Result<IncidentCommandRecord> {
+        if (!isValidOfficerTier(officerRole)) {
+            return Result.failure(
+                SecurityException("Akses Ditolak: Hanya petugas resmi BPBD yang berwenang mengelola SK Resmi Setda.")
+            )
+        }
+        if (!UserRole.canEditIncidentCommanderAndSk(officerRole)) {
+            return Result.failure(
+                SecurityException(
+                    "ATURAN MUTLAK RBAC: Penghapusan berkas SK Resmi Setda hanya dapat dilakukan oleh Manajer, pemegang akun Pusdalops, IC, atau Tim SKPDB."
+                )
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val current = _incidentCommand.value
+        val updated = current.copy(
+            skSkpdbSource = IncidentCommandRecord.SK_SOURCE_SYSTEM,
+            uploadedSkSetdaUrl = "",
+            uploadedSkSetdaFileName = "",
+            uploadedSkSetdaMimeType = "",
+            uploadedSkSetdaSizeBytes = 0L,
+            uploadedSkSetdaUploadedBy = "",
+            uploadedSkSetdaUploadedAt = 0L,
+            updatedByName = officerName.trim().ifBlank { "Petugas BPBD" }.take(150),
+            updatedByNip = officerNip.trim(),
+            updatedByRole = officerRole.trim().ifBlank { "Manajer Pusdalops-PB" },
+            updatedAt = now
+        )
+        _incidentCommand.value = updated
+        persistLocalCommand(updated)
+        syncToFirestoreAsync(updated)
+        return Result.success(updated)
+    }
+
+    /**
      * Menyimpan pembaruan lengkap dokumen `incident_commands` ke Firestore dengan penegakan RBAC & SKPDB mutlak.
      */
     fun saveFullIncidentCommand(
@@ -854,13 +1036,21 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             incidentName = draft.incidentName.trim(),
             location = draft.location.trim(),
             status = cleanStatus,
-            icName = if (canEditIc) draft.icName.trim() else current.icName,
+            icName = if (canEditIc) IncidentCommandRecord.normalizeLegacyBupatiIcName(draft.icName) else current.icName,
             icTitleAgency = if (canEditIc) draft.icTitleAgency.trim() else current.icTitleAgency,
             skNumber = if (canEditIc) draft.skNumber.trim() else current.skNumber,
             skDate = if (canEditIc) draft.skDate.trim() else current.skDate,
             skSkpdbNumber = if (canEditIc) draft.skSkpdbNumber.trim() else current.skSkpdbNumber,
             skpdbActivatedAt = if (canEditIc) draft.skpdbActivatedAt.trim() else current.skpdbActivatedAt,
             skSkpdbActiveDurationDays = if (canEditIc) draft.skSkpdbActiveDurationDays else current.skSkpdbActiveDurationDays,
+            // Pertahankan lampiran SK Resmi Setda yang telah diunggah agar tidak terhapus saat menyimpan perubahan form lain
+            skSkpdbSource = current.skSkpdbSource,
+            uploadedSkSetdaUrl = current.uploadedSkSetdaUrl,
+            uploadedSkSetdaFileName = current.uploadedSkSetdaFileName,
+            uploadedSkSetdaMimeType = current.uploadedSkSetdaMimeType,
+            uploadedSkSetdaSizeBytes = current.uploadedSkSetdaSizeBytes,
+            uploadedSkSetdaUploadedBy = current.uploadedSkSetdaUploadedBy,
+            uploadedSkSetdaUploadedAt = current.uploadedSkSetdaUploadedAt,
             updatedByName = officerName.trim().ifBlank { "Petugas Pusdalops" },
             updatedByNip = officerNip.trim(),
             updatedByRole = officerRole.trim().ifBlank { "Operator Pusdalops-PB" },
@@ -1225,13 +1415,27 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
             commandStaffLiaison = (map["commandStaffLiaison"] as? String).orEmpty().ifBlank {
                 IncidentCommandRecord.DEFAULT_STAFF_LIAISON
             },
-            skSkpdbNumber = (map["skSkpdbNumber"] as? String).orEmpty().ifBlank {
-                IncidentCommandRecord.DEFAULT_SK_SKPDB_NUMBER
-            },
+            skSkpdbNumber = IncidentCommandRecord.normalizeLegacySkSkpdbNumber(
+                (map["skSkpdbNumber"] as? String).orEmpty()
+            ),
             skpdbActivatedAt = (map["skpdbActivatedAt"] as? String).orEmpty().ifBlank {
                 (map["skDate"] as? String).orEmpty().ifBlank { "2026-11-29" }
             },
             skSkpdbActiveDurationDays = ((map["skSkpdbActiveDurationDays"] as? Number)?.toInt() ?: 14).coerceIn(1, 365),
+            skSkpdbSource = (map["skSkpdbSource"] as? String)?.trim().orEmpty().let {
+                if (it in IncidentCommandRecord.VALID_SK_SOURCES) it else IncidentCommandRecord.SK_SOURCE_SYSTEM
+            },
+            uploadedSkSetdaUrl = (map["uploadedSkSetdaUrl"] as? String)?.trim().orEmpty().let {
+                if (it.startsWith("https://", ignoreCase = true)) it.take(2048) else ""
+            },
+            uploadedSkSetdaFileName = (map["uploadedSkSetdaFileName"] as? String)?.trim().orEmpty().take(160),
+            uploadedSkSetdaMimeType = (map["uploadedSkSetdaMimeType"] as? String)?.trim()?.lowercase(Locale.ROOT).orEmpty().let {
+                if (it in IncidentCommandRecord.ALLOWED_SETDA_SK_MIME_TYPES) it else ""
+            },
+            uploadedSkSetdaSizeBytes = ((map["uploadedSkSetdaSizeBytes"] as? Number)?.toLong() ?: 0L)
+                .coerceIn(0L, IncidentCommandRecord.MAX_SETDA_SK_SIZE_BYTES),
+            uploadedSkSetdaUploadedBy = (map["uploadedSkSetdaUploadedBy"] as? String)?.trim().orEmpty().take(150),
+            uploadedSkSetdaUploadedAt = ((map["uploadedSkSetdaUploadedAt"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L),
             casualtiesSummary = (map["casualtiesSummary"] as? String).orEmpty(),
             volunteersSummary = (map["volunteersSummary"] as? String).orEmpty(),
             logisticsSummary = (map["logisticsSummary"] as? String).orEmpty(),
@@ -1280,6 +1484,13 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 .put("skSkpdbNumber", record.skSkpdbNumber)
                 .put("skpdbActivatedAt", record.skpdbActivatedAt)
                 .put("skSkpdbActiveDurationDays", record.skSkpdbActiveDurationDays)
+                .put("skSkpdbSource", record.skSkpdbSource)
+                .put("uploadedSkSetdaUrl", record.uploadedSkSetdaUrl)
+                .put("uploadedSkSetdaFileName", record.uploadedSkSetdaFileName)
+                .put("uploadedSkSetdaMimeType", record.uploadedSkSetdaMimeType)
+                .put("uploadedSkSetdaSizeBytes", record.uploadedSkSetdaSizeBytes)
+                .put("uploadedSkSetdaUploadedBy", record.uploadedSkSetdaUploadedBy)
+                .put("uploadedSkSetdaUploadedAt", record.uploadedSkSetdaUploadedAt)
                 .put("casualtiesSummary", record.casualtiesSummary)
                 .put("volunteersSummary", record.volunteersSummary)
                 .put("logisticsSummary", record.logisticsSummary)
@@ -1299,7 +1510,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         val raw = prefs.getString(KEY_INCIDENT_COMMAND_JSON, null) ?: return IncidentCommandRecord()
         return try {
             val obj = JSONObject(raw)
-            val hadLegacyName = raw.contains("Sapuan", ignoreCase = true) ||
+            val hadLegacyName = IncidentCommandRecord.hasLegacyBupatiNameFormat(raw) ||
                 IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionOperationsOfficer")) ||
                 IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionPlanningOfficer")) ||
                 IncidentCommandRecord.hasLegacyDummySectionOfficer(obj.optString("sectionLogisticsOfficer")) ||
@@ -1361,9 +1572,25 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 commandStaffSafety = obj.optString("commandStaffSafety", d.commandStaffSafety).ifBlank { d.commandStaffSafety },
                 commandStaffHumas = obj.optString("commandStaffHumas", d.commandStaffHumas).ifBlank { d.commandStaffHumas },
                 commandStaffLiaison = obj.optString("commandStaffLiaison", d.commandStaffLiaison).ifBlank { d.commandStaffLiaison },
-                skSkpdbNumber = obj.optString("skSkpdbNumber", d.skSkpdbNumber).ifBlank { d.skSkpdbNumber },
+                skSkpdbNumber = IncidentCommandRecord.normalizeLegacySkSkpdbNumber(
+                    obj.optString("skSkpdbNumber", d.skSkpdbNumber)
+                ),
                 skpdbActivatedAt = obj.optString("skpdbActivatedAt", d.skpdbActivatedAt).ifBlank { d.skpdbActivatedAt },
                 skSkpdbActiveDurationDays = obj.optInt("skSkpdbActiveDurationDays", d.skSkpdbActiveDurationDays).coerceIn(1, 365),
+                skSkpdbSource = obj.optString("skSkpdbSource", d.skSkpdbSource).let {
+                    if (it in IncidentCommandRecord.VALID_SK_SOURCES) it else IncidentCommandRecord.SK_SOURCE_SYSTEM
+                },
+                uploadedSkSetdaUrl = obj.optString("uploadedSkSetdaUrl", d.uploadedSkSetdaUrl).trim().let {
+                    if (it.startsWith("https://", ignoreCase = true)) it.take(2048) else ""
+                },
+                uploadedSkSetdaFileName = obj.optString("uploadedSkSetdaFileName", d.uploadedSkSetdaFileName).trim().take(160),
+                uploadedSkSetdaMimeType = obj.optString("uploadedSkSetdaMimeType", d.uploadedSkSetdaMimeType).trim().lowercase(Locale.ROOT).let {
+                    if (it in IncidentCommandRecord.ALLOWED_SETDA_SK_MIME_TYPES) it else ""
+                },
+                uploadedSkSetdaSizeBytes = obj.optLong("uploadedSkSetdaSizeBytes", d.uploadedSkSetdaSizeBytes)
+                    .coerceIn(0L, IncidentCommandRecord.MAX_SETDA_SK_SIZE_BYTES),
+                uploadedSkSetdaUploadedBy = obj.optString("uploadedSkSetdaUploadedBy", d.uploadedSkSetdaUploadedBy).trim().take(150),
+                uploadedSkSetdaUploadedAt = obj.optLong("uploadedSkSetdaUploadedAt", d.uploadedSkSetdaUploadedAt).coerceAtLeast(0L),
                 casualtiesSummary = obj.optString("casualtiesSummary", d.casualtiesSummary),
                 volunteersSummary = obj.optString("volunteersSummary", d.volunteersSummary),
                 logisticsSummary = obj.optString("logisticsSummary", d.logisticsSummary),

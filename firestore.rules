@@ -895,13 +895,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && (
-               role.matches('(?i).*manajer.*')
-               || role.matches('(?i).*pusdalops.*')
-               || role.matches('(?i).*\\bic\\b.*')
-               || role.matches('(?i).*incident commander.*')
-               || role.matches('(?i).*skpdb.*')
-             );
+          && role.matches('(?i).*(manajer|pusdalops|\\bic\\b|incident commander|skpdb).*');
     }
 
     function isValidIncidentCommand(data) {
@@ -927,6 +921,13 @@ service cloud.firestore {
           && (!('skSkpdbNumber' in data) || (data.skSkpdbNumber is string && data.skSkpdbNumber.size() >= 3 && data.skSkpdbNumber.size() <= 120))
           && (!('skpdbActivatedAt' in data) || (data.skpdbActivatedAt is string && data.skpdbActivatedAt.size() >= 8 && data.skpdbActivatedAt.size() <= 40))
           && (!('skSkpdbActiveDurationDays' in data) || (data.skSkpdbActiveDurationDays is int && data.skSkpdbActiveDurationDays >= 1 && data.skSkpdbActiveDurationDays <= 365))
+          && (!('skSkpdbSource' in data) || (data.skSkpdbSource is string && data.skSkpdbSource in ['SISTEM', 'SETDA']))
+          && (!('uploadedSkSetdaUrl' in data) || (data.uploadedSkSetdaUrl is string && data.uploadedSkSetdaUrl.size() <= 2048 && (data.uploadedSkSetdaUrl == '' || data.uploadedSkSetdaUrl.matches('^https://.*'))))
+          && (!('uploadedSkSetdaFileName' in data) || (data.uploadedSkSetdaFileName is string && data.uploadedSkSetdaFileName.size() <= 160))
+          && (!('uploadedSkSetdaMimeType' in data) || (data.uploadedSkSetdaMimeType is string && data.uploadedSkSetdaMimeType in ['', 'application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp']))
+          && (!('uploadedSkSetdaSizeBytes' in data) || (data.uploadedSkSetdaSizeBytes is int && data.uploadedSkSetdaSizeBytes >= 0 && data.uploadedSkSetdaSizeBytes <= 2097152))
+          && (!('uploadedSkSetdaUploadedBy' in data) || (data.uploadedSkSetdaUploadedBy is string && data.uploadedSkSetdaUploadedBy.size() <= 150))
+          && (!('uploadedSkSetdaUploadedAt' in data) || (data.uploadedSkSetdaUploadedAt is int && data.uploadedSkSetdaUploadedAt >= 0))
           && (
                data.status != 'Tanggap Darurat'
                || (
@@ -950,13 +951,6 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isValidId(commandId)
                     && incoming().id == commandId
-                    && incoming().keys().hasAll([
-                         'id', 'incidentName', 'location', 'status',
-                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
-                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
-                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
-                         'updatedByName', 'updatedByRole', 'updatedAt'
-                       ])
                     && incoming().keys().hasOnly([
                          'id', 'incidentName', 'location', 'status',
                          'icName', 'icTitleAgency', 'skNumber', 'skDate',
@@ -965,6 +959,9 @@ service cloud.firestore {
                          'poskoUtamaName', 'poskoUtamaLocation', 'poskoLapanganSummary',
                          'deputyCommander', 'commandStaffSafety', 'commandStaffHumas', 'commandStaffLiaison',
                          'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
+                         'skSkpdbSource', 'uploadedSkSetdaUrl', 'uploadedSkSetdaFileName',
+                         'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
+                         'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt',
                          'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
                          'icInstructions',
                          'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
@@ -974,13 +971,6 @@ service cloud.firestore {
       allow update: if isValidId(commandId)
                     && incoming().id == commandId
                     && incoming().id == existing().id
-                    && incoming().keys().hasAll([
-                         'id', 'incidentName', 'location', 'status',
-                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
-                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
-                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
-                         'updatedByName', 'updatedByRole', 'updatedAt'
-                       ])
                     && incoming().keys().hasOnly([
                          'id', 'incidentName', 'location', 'status',
                          'icName', 'icTitleAgency', 'skNumber', 'skDate',
@@ -989,25 +979,25 @@ service cloud.firestore {
                          'poskoUtamaName', 'poskoUtamaLocation', 'poskoLapanganSummary',
                          'deputyCommander', 'commandStaffSafety', 'commandStaffHumas', 'commandStaffLiaison',
                          'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
+                         'skSkpdbSource', 'uploadedSkSetdaUrl', 'uploadedSkSetdaFileName',
+                         'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
+                         'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt',
                          'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
                          'icInstructions',
                          'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
                        ])
                     && isValidIncidentCommand(incoming())
                     && (
-                         // Full edit (Status Bencana, IC, SK IC & SK Aktivasi SKPDB) HANYA untuk Manajer, Pusdalops, IC, atau Tim SKPDB
+                         // Full edit (Status Bencana, IC, SK IC, SK Aktivasi SKPDB & Upload SK Resmi Setda) HANYA untuk Manajer, Pusdalops, IC, atau Tim SKPDB
                          isAuthorizedIcEditorRole(incoming().updatedByRole)
-                         // Petugas operasional lain hanya boleh memperbarui seksi/papan status bila Status, IC, SK IC & SK SKPDB tidak diubah
-                         || (
-                              incoming().status == existing().status
-                              && incoming().icName == existing().icName
-                              && incoming().icTitleAgency == existing().icTitleAgency
-                              && incoming().skNumber == existing().skNumber
-                              && incoming().skDate == existing().skDate
-                              && incoming().get('skSkpdbNumber', '') == existing().get('skSkpdbNumber', '')
-                              && incoming().get('skpdbActivatedAt', '') == existing().get('skpdbActivatedAt', '')
-                              && incoming().get('skSkpdbActiveDurationDays', 14) == existing().get('skSkpdbActiveDurationDays', 14)
-                            )
+                         // Petugas operasional lain hanya boleh memperbarui seksi/papan status bila Status, IC, SK IC, SK SKPDB & lampiran SK Setda tidak diubah
+                         || !incoming().diff(existing()).affectedKeys().hasAny([
+                              'status', 'icName', 'icTitleAgency', 'skNumber', 'skDate',
+                              'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
+                              'skSkpdbSource', 'uploadedSkSetdaUrl', 'uploadedSkSetdaFileName',
+                              'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
+                              'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt'
+                            ])
                        );
       allow delete: if isSignedIn() && isValidId(commandId) && isAuthorizedIcEditorRole(existing().updatedByRole);
     }

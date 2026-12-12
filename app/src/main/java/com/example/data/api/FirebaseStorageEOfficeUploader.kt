@@ -64,6 +64,9 @@ object FirebaseStorageEOfficeUploader {
     @Volatile
     internal var overrideUploaderForTesting: (suspend (Uri, EOfficeMailType, String) -> Result<EOfficeUploadedFile>)? = null
 
+    @Volatile
+    internal var overrideSkpdbUploaderForTesting: (suspend (Uri, String, String) -> Result<EOfficeUploadedFile>)? = null
+
     fun formatFileSizeLabel(sizeBytes: Long): String {
         val safe = sizeBytes.coerceAtLeast(0L)
         return if (safe >= 1024L * 1024L) {
@@ -354,6 +357,240 @@ object FirebaseStorageEOfficeUploader {
             Result.failure(
                 IllegalStateException(
                     "Gagal mengunggah file ke Firebase Storage: ${t.localizedMessage ?: t.javaClass.simpleName}",
+                    t
+                )
+            )
+        }
+    }
+
+    /**
+     * Mengunggah berkas SK Aktivasi SKPDB resmi yang difasilitasi oleh Sekretariat Daerah (Setda)
+     * dalam format PDF atau foto/scan gambar (maks. 2 MB setelah kompresi otomatis).
+     *
+     * Menggunakan Storage Access Framework (`OpenDocument`) tanpa memerlukan izin penyimpanan luas.
+     */
+    suspend fun uploadSkpdbOfficialDocument(
+        context: Context,
+        uri: Uri,
+        skNumber: String,
+        commandId: String = "ics_active_mukomuko"
+    ): Result<EOfficeUploadedFile> = withContext(Dispatchers.IO) {
+        overrideSkpdbUploaderForTesting?.let { custom ->
+            return@withContext custom(uri, skNumber, commandId)
+        }
+
+        if (!FirebaseStoragePhotoUploader.isNetworkOnline(context)) {
+            return@withContext Result.failure(
+                IllegalStateException("Perangkat sedang offline. Sambungkan internet untuk mengunggah file SK Resmi Setda.")
+            )
+        }
+
+        val rawName = resolveDisplayName(context, uri)
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .trim()
+            .ifBlank { "SK_SKPDB_Setda_${System.currentTimeMillis()}" }
+            .take(160)
+        val mimeType = resolveMimeType(context, uri, rawName)
+        val isPdf = mimeType == "application/pdf" || rawName.endsWith(".pdf", ignoreCase = true)
+        val isImage = mimeType.startsWith("image/")
+
+        if (!isPdf && !isImage) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Format file tidak didukung ($mimeType). Harap pilih file SK dalam format PDF atau Foto/Scan (JPG/PNG/WEBP).")
+            )
+        }
+
+        try {
+            val rawBytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                val buffer = ByteArrayOutputStream()
+                val chunk = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val read = stream.read(chunk)
+                    if (read <= 0) break
+                    total += read
+                    if (total > MAX_RAW_READ_BYTES) {
+                        throw IllegalArgumentException(
+                            "Ukuran file mentah terlalu besar (> 15 MB). Harap pilih file scan/PDF SK yang lebih ringan (maks. 2 MB)."
+                        )
+                    }
+                    buffer.write(chunk, 0, read)
+                }
+                buffer.toByteArray()
+            } ?: return@withContext Result.failure(
+                IllegalStateException("Gagal membaca file SK yang dipilih dari perangkat.")
+            )
+
+            if (rawBytes.isEmpty()) {
+                return@withContext Result.failure(
+                    IllegalStateException("File SK yang dipilih kosong (0 byte).")
+                )
+            }
+
+            val finalBytes: ByteArray
+            val finalMimeType: String
+            val extension: String
+            if (isPdf) {
+                val compressedPdf = if (rawBytes.size > PDF_COMPRESS_THRESHOLD_BYTES) {
+                    compressPdfForArchive(context, rawBytes)
+                } else {
+                    null
+                }
+                finalBytes = if (compressedPdf != null && compressedPdf.size < rawBytes.size) {
+                    Log.i(
+                        TAG,
+                        "Kompresi PDF SK Setda: ${formatFileSizeLabel(rawBytes.size.toLong())} -> ${formatFileSizeLabel(compressedPdf.size.toLong())}"
+                    )
+                    compressedPdf
+                } else {
+                    rawBytes
+                }
+                finalMimeType = "application/pdf"
+                extension = "pdf"
+            } else {
+                val compressedImg = compressImageForArchive(rawBytes)
+                if (compressedImg != null && (compressedImg.size < rawBytes.size || rawBytes.size > MAX_UPLOAD_BYTES)) {
+                    Log.i(
+                        TAG,
+                        "Kompresi Foto SK Setda: ${formatFileSizeLabel(rawBytes.size.toLong())} -> ${formatFileSizeLabel(compressedImg.size.toLong())}"
+                    )
+                    finalBytes = compressedImg
+                    finalMimeType = "image/jpeg"
+                    extension = "jpg"
+                } else {
+                    finalBytes = rawBytes
+                    finalMimeType = mimeType
+                    extension = when {
+                        mimeType.contains("png") -> "png"
+                        mimeType.contains("webp") -> "webp"
+                        else -> "jpg"
+                    }
+                }
+            }
+
+            val sizeCheck = validateFinalUploadSize(finalBytes.size)
+            if (sizeCheck.isFailure) {
+                return@withContext Result.failure(sizeCheck.exceptionOrNull()!!)
+            }
+
+            val subFolder = "sk_skpdb_setda"
+            val safeCmdId = commandId.trim()
+                .replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
+                .ifBlank { "ics_active_mukomuko" }
+                .take(48)
+            val safeSkPart = skNumber.trim()
+                .replace(Regex("[^a-zA-Z0-9_\\-]"), "_")
+                .ifBlank { "SK_SKPDB" }
+                .take(40)
+            val storageFileName = "${safeCmdId}_${safeSkPart}_${UUID.randomUUID().toString().take(6)}.$extension"
+
+            val metadata = StorageMetadata.Builder()
+                .setContentType(finalMimeType)
+                .setCustomMetadata("commandId", safeCmdId)
+                .setCustomMetadata("skNumber", skNumber.trim().take(120))
+                .setCustomMetadata("documentSource", "SETDA_SK_SKPDB")
+                .setCustomMetadata("originalFileName", rawName.take(120))
+                .setCustomMetadata("archiveQuotaCapped2Mb", "true")
+                .build()
+
+            Log.i(TAG, "Mengunggah SK Resmi Setda $storageFileName (${finalBytes.size} bytes, $finalMimeType)...")
+
+            var uploadedDownloadUrl: String? = null
+            var firebaseFailure: Throwable? = null
+
+            val candidateBuckets = buildFirebaseCandidateBuckets()
+            for (bucketUrl in candidateBuckets) {
+                try {
+                    val storageInstance = if (bucketUrl.isBlank()) {
+                        Firebase.storage
+                    } else {
+                        Firebase.storage(bucketUrl)
+                    }.apply {
+                        maxUploadRetryTimeMillis = 8_000L
+                        maxOperationRetryTimeMillis = 8_000L
+                    }
+                    val storageRef = storageInstance.reference
+                        .child(ROOT_FOLDER)
+                        .child(subFolder)
+                        .child(storageFileName)
+
+                    storageRef.putBytes(finalBytes, metadata).await()
+                    val candidateUrl = storageRef.downloadUrl.await().toString().trim()
+                    if (candidateUrl.startsWith("https://", ignoreCase = true) ||
+                        candidateUrl.startsWith("http://", ignoreCase = true)
+                    ) {
+                        uploadedDownloadUrl = candidateUrl
+                        break
+                    }
+                } catch (fbErr: Throwable) {
+                    firebaseFailure = fbErr
+                    Log.w(
+                        TAG,
+                        "Unggah SK Setda Firebase Storage (${bucketUrl.ifBlank { "default" }}) gagal: ${fbErr.message}"
+                    )
+                }
+            }
+
+            if (uploadedDownloadUrl.isNullOrBlank()) {
+                val sbConfigured = SupabaseClient.isConfigured() || SupabaseClient.ensureCloudConfigLoaded(context)
+                if (sbConfigured) {
+                    val sbPath = "$ROOT_FOLDER/$subFolder/$storageFileName"
+                    val sbRes = SupabaseClient.uploadBinaryDocumentBytes(
+                        bucket = SupabaseClient.BUCKET_REPORTS,
+                        filePath = sbPath,
+                        fileBytes = finalBytes,
+                        mimeType = finalMimeType,
+                        context = context
+                    )
+                    val sbUrl = sbRes.getOrNull()?.trim().orEmpty()
+                    if (sbUrl.startsWith("https://", ignoreCase = true) ||
+                        sbUrl.startsWith("http://", ignoreCase = true)
+                    ) {
+                        Log.i(TAG, "Fallback unggah SK Setda ke Supabase Storage berhasil -> $sbUrl")
+                        uploadedDownloadUrl = sbUrl
+                    } else {
+                        Log.w(TAG, "Fallback Supabase Storage SK Setda gagal: ${sbRes.exceptionOrNull()?.message}")
+                    }
+                }
+            }
+
+            val finalRawUrl = uploadedDownloadUrl
+            if (finalRawUrl.isNullOrBlank()) {
+                val fbMsg = firebaseFailure?.localizedMessage ?: firebaseFailure?.javaClass?.simpleName ?: "Unknown error"
+                val isBucketMissing = fbMsg.contains("Object does not exist", ignoreCase = true) ||
+                    fbMsg.contains("404", ignoreCase = true) ||
+                    fbMsg.contains("Not Found", ignoreCase = true)
+                val friendlyMsg = if (isBucketMissing) {
+                    "Bucket Firebase Storage belum aktif di Firebase Console dan cadangan Supabase Storage belum dikonfigurasi. " +
+                        "Aktifkan Firebase Storage lalu coba unggah kembali."
+                } else {
+                    "Gagal mengunggah file SK Resmi Setda: $fbMsg"
+                }
+                return@withContext Result.failure(IllegalStateException(friendlyMsg, firebaseFailure))
+            }
+
+            val normalizedUrl = if (finalRawUrl.startsWith("http://", ignoreCase = true)) {
+                "https://" + finalRawUrl.substring(7)
+            } else {
+                finalRawUrl
+            }
+
+            Result.success(
+                EOfficeUploadedFile(
+                    downloadUrl = normalizedUrl,
+                    fileName = rawName,
+                    mimeType = finalMimeType,
+                    sizeBytes = finalBytes.size.toLong()
+                )
+            )
+        } catch (t: IllegalArgumentException) {
+            Log.w(TAG, "Validasi file SK Setda ditolak: ${t.message}")
+            Result.failure(t)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Gagal mengunggah SK Resmi Setda: ${t.message}", t)
+            Result.failure(
+                IllegalStateException(
+                    "Gagal mengunggah file SK Resmi Setda: ${t.localizedMessage ?: t.javaClass.simpleName}",
                     t
                 )
             )

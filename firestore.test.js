@@ -946,7 +946,7 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     incidentName: "Banjir Bandang & Longsor Mukomuko",
     location: "Kec. Kota Mukomuko & Air Dikit",
     status: "Tanggap Darurat",
-    icName: "H. Choirul Huda, S.H.",
+    icName: "CHOIRUL HUDA",
     icTitleAgency: "Bupati Mukomuko / Komandan Tanggap Darurat",
     skNumber: "188.45/312/KPTS/BPBD/2026",
     skDate: "2026-11-29",
@@ -971,7 +971,7 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
       {
         id: "INS-01",
         timestampWib: "29 Nov 2026, 08:30 WIB",
-        icName: "H. Choirul Huda, S.H.",
+        icName: "CHOIRUL HUDA",
         icTitleAgency: "Bupati Mukomuko",
         instructionText: "Kerahkan seluruh tim TRC dan alat berat lintas sektor ke titik longsor Air Dikit.",
         priority: "KOMANDO UTAMA",
@@ -1063,6 +1063,79 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     alice.collection("incident_commands").doc("ics_active_mukomuko").set({
       ...validCommandByManajer,
       status: "Status Tidak Valid",
+    })
+  );
+
+  // Authorized role (Manajer / SKPDB) can attach an official SK Setda PDF (<= 2 MB, HTTPS)
+  const withSetdaSk = {
+    ...validCommandByManajer,
+    skSkpdbSource: "SETDA",
+    uploadedSkSetdaUrl: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/e_office_mails%2Fsk_skpdb_setda%2Fsk_setda.pdf?alt=media",
+    uploadedSkSetdaFileName: "SK_Bupati_SKPDB_Setda_2026.pdf",
+    uploadedSkSetdaMimeType: "application/pdf",
+    uploadedSkSetdaSizeBytes: 512000,
+    uploadedSkSetdaUploadedBy: "HITATUN ARAZAK",
+    uploadedSkSetdaUploadedAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  await assertSucceeds(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set(withSetdaSk)
+  );
+
+  // Operational officer (TRC) CAN update logisticsSummary when IC/SK/Setda SK fields remain unchanged
+  await assertSucceeds(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...withSetdaSk,
+      logisticsSummary: "65 Rumah Terdampak • 4 Kebutuhan Mendesak",
+      updatedByName: "AHMAD HIDAYAT SYAH",
+      updatedByRole: "Tim Reaksi Cepat (TRC)",
+      updatedAt: Date.now(),
+    })
+  );
+
+  // Non-authorized operational role (TRC) CANNOT alter uploaded SK Setda fields
+  await assertFails(
+    unauth.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...withSetdaSk,
+      uploadedSkSetdaUrl: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/e_office_mails%2Fsk_skpdb_setda%2Fpalsu.pdf?alt=media",
+      uploadedSkSetdaFileName: "SK_Palsu.pdf",
+      updatedByRole: "Tim Reaksi Cepat (TRC)",
+      updatedAt: Date.now(),
+    })
+  );
+
+  // Non-HTTPS URL or oversized (> 2 MB) or invalid MIME type for uploaded SK Setda is rejected
+  await assertFails(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      skSkpdbSource: "SETDA",
+      uploadedSkSetdaUrl: "javascript:alert(1)",
+      uploadedSkSetdaFileName: "bad.pdf",
+      uploadedSkSetdaMimeType: "application/pdf",
+      uploadedSkSetdaSizeBytes: 10000,
+      updatedAt: Date.now(),
+    })
+  );
+  await assertFails(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      skSkpdbSource: "SETDA",
+      uploadedSkSetdaUrl: "https://example.com/sk.pdf",
+      uploadedSkSetdaFileName: "huge.pdf",
+      uploadedSkSetdaMimeType: "application/pdf",
+      uploadedSkSetdaSizeBytes: 3000000,
+      updatedAt: Date.now(),
+    })
+  );
+  await assertFails(
+    alice.collection("incident_commands").doc("ics_active_mukomuko").set({
+      ...validCommandByManajer,
+      skSkpdbSource: "SETDA",
+      uploadedSkSetdaUrl: "https://example.com/sk.exe",
+      uploadedSkSetdaFileName: "sk.exe",
+      uploadedSkSetdaMimeType: "application/x-msdownload",
+      uploadedSkSetdaSizeBytes: 50000,
+      updatedAt: Date.now(),
     })
   );
 });

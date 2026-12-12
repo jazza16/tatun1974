@@ -6,7 +6,7 @@ import androidx.annotation.Keep
  * Dataset Resmi Peraturan Daerah Kabupaten Mukomuko Nomor 12 Tahun 2025
  * Tentang Rencana Tata Ruang Wilayah (RTRW) Kabupaten Mukomuko Tahun 2025–2045
  * Ditetapkan & Diundangkan di Mukomuko: 3 November 2025
- * Bupati Mukomuko: Choirul Huda | Sekretaris Daerah: Marjohan
+ * Bupati Mukomuko: CHOIRUL HUDA | Sekretaris Daerah: Marjohan
  * Lembaran Daerah Kabupaten Mukomuko Tahun 2025 Nomor 12 (NOREG 12/49/2025)
  */
 @Keep
@@ -59,7 +59,7 @@ data class RtrwDistrictSpatialProfile(
 object MukomukoRtrw2025Catalog {
     const val PERDA_TITLE = "Peraturan Daerah Kabupaten Mukomuko Nomor 12 Tahun 2025"
     const val PERDA_SUBTITLE = "Rencana Tata Ruang Wilayah (RTRW) Kabupaten Mukomuko Tahun 2025–2045"
-    const val ENACTMENT_INFO = "Ditetapkan 3 November 2025 • Bupati Mukomuko: Choirul Huda • Lembaran Daerah No. 12 Tahun 2025 (NOREG 12/49/2025)"
+    const val ENACTMENT_INFO = "Ditetapkan 3 November 2025 • Bupati Mukomuko: CHOIRUL HUDA • Lembaran Daerah No. 12 Tahun 2025 (NOREG 12/49/2025)"
     const val REVOKED_PERDA_INFO = "Mencabut Perda Kab. Mukomuko No. 6 Tahun 2012 tentang RTRW Tahun 2012–2032 (Pasal 123)"
     const val ADMIN_AREA_HA = 413_752 // Pasal 2 ayat (1) - Kepmendagri No. 300.2.2-2138 Tahun 2025
     const val PLANNING_PATTERN_AREA_HA = 413_866 // Penjelasan Pasal 2 ayat (1)

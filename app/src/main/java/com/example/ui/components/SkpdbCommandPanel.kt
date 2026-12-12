@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -439,7 +438,8 @@ internal fun SkpdbPoskoAndCommandStaffCard(
                         if (canEditIcAndSk) {
                             skSkpdbNumber = OfficialDocumentNumbering.formatOfficialNumber(
                                 classificationCode = ArchiveClassification.OPERASI_DARURAT.code,
-                                sequenceOrTag = "001-SKPDB"
+                                sequenceOrTag = "001-SKPDB",
+                                unitCode = OfficialDocumentNumbering.UNIT_CODE_BUPATI_MMK
                             )
                         }
                     },
@@ -575,9 +575,11 @@ internal fun SkpdbPoskoAndCommandStaffCard(
                 )
             }
 
+            // Tombol Cetak / Unduh SK Aktivasi SKPDB (Kop Garuda Pancasila Bupati Mukomuko — Perbup No. 16/2024)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = {
@@ -591,59 +593,45 @@ internal fun SkpdbPoskoAndCommandStaffCard(
                         }.onFailure { err ->
                             Toast.makeText(
                                 context,
-                                err.message ?: "SK Aktivasi SKPDB belum memenuhi syarat mutlak.",
+                                err.message ?: "Gagal menerbitkan PDF SK Aktivasi SKPDB.",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (previewValidation.isCompliant) Color(0xFF0284C7) else Color(0xFF475569)
+                        containerColor = if (previewValidation.isCompliant) Color(0xFF1D4ED8) else Color(0xFF475569)
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
-                        .weight(1.4f)
+                        .weight(1.35f)
                         .heightIn(min = 46.dp)
                         .testTag("btn_skpdb_export_pdf")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PictureAsPdf,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (previewValidation.isCompliant) {
-                            "SK AKTIVASI SKPDB (PDF)"
-                        } else {
-                            "LENGKAPI SYARAT SKPDB"
-                        },
+                        text = "SK AKTIVASI SKPDB (PDF)",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
                 OutlinedButton(
                     onClick = {
-                        runCatching {
-                            SkpdbActivationPdfExporter.printSkpdbPdf(
-                                context = context,
-                                record = previewRecord,
-                                officersDirectory = officersDirectory
-                            )
-                        }.onFailure { err ->
-                            Toast.makeText(
-                                context,
-                                err.message ?: "Gagal mencetak SK Aktivasi SKPDB.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                        SkpdbActivationPdfExporter.printSkpdbPdf(
+                            context = context,
+                            record = previewRecord,
+                            officersDirectory = officersDirectory
+                        )
                     },
-                    border = BorderStroke(1.dp, if (previewValidation.isCompliant) SkpdbCyan else SkpdbBorder),
+                    border = BorderStroke(
+                        1.2.dp,
+                        if (previewValidation.isCompliant) SkpdbCyan else SkpdbBorder
+                    ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
-                        .weight(0.75f)
+                        .weight(0.65f)
                         .heightIn(min = 46.dp)
                         .testTag("btn_skpdb_print_pdf")
                 ) {
@@ -658,10 +646,23 @@ internal fun SkpdbPoskoAndCommandStaffCard(
                         text = "Cetak",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (previewValidation.isCompliant) SkpdbCyan else Color(0xFF94A3B8)
+                        color = if (previewValidation.isCompliant) SkpdbCyan else Color(0xFF94A3B8),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+
+            // Opsi Upload SK Aktivasi SKPDB Resmi dari Sekretariat Daerah (Setda) — PDF atau Foto/Scan
+            SkpdbSetdaUploadSection(
+                commandRecord = commandRecord,
+                skSkpdbNumber = skSkpdbNumber,
+                icsRepo = icsRepo,
+                officerName = officerName,
+                officerNip = officerNip,
+                officerRole = officerRole,
+                canEditIcAndSk = canEditIcAndSk
+            )
         }
     }
 }

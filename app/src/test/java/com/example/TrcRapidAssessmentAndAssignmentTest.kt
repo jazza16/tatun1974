@@ -417,7 +417,7 @@ class TrcRapidAssessmentAndAssignmentTest {
         val firestoreMap = icsRepo.incidentCommand.value.toFirestoreMap()
         assertEquals("Banjir Bandang & Longsor Air Dikit", firestoreMap["incidentName"])
         assertEquals("Pemulihan", firestoreMap["status"])
-        assertEquals("H. Choirul Huda, S.H.", firestoreMap["icName"])
+        assertEquals("CHOIRUL HUDA", firestoreMap["icName"])
         assertEquals("100.3.3/325/KPTS/BUPATI-MMK/2026", firestoreMap["skNumber"])
     }
 }

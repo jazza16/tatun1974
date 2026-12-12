@@ -586,7 +586,7 @@ fun IncidentCommandSystemTab(
                         onValueChange = { if (canEditIcAndSk) icName = it },
                         enabled = canEditIcAndSk,
                         label = { Text("Nama IC (Bupati / TNI / Polri / Kalaksa)") },
-                        placeholder = { Text("Contoh: H. Choirul Huda, S.H. / Letkol Inf ... / AKBP ...") },
+                        placeholder = { Text("Contoh: CHOIRUL HUDA / Letkol Inf ... / AKBP ...") },
                         minLines = 1,
                         maxLines = 2,
                         colors = icsInputColors(),

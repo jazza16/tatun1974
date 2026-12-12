@@ -131,7 +131,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 2",
             title = "Modul & Banner Insiden Komando (Incident Command System / ICS) Dinamis",
-            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Melalui tombol 'Kelola Insiden', pengguna dengan hak akses Manajer/Pusdalops dapat menetapkan Incident Commander (IC) secara manual dan dinamis sesuai kebijakan Kepala Daerah (contoh: Bupati Mukomuko H. Choirul Huda, S.H., Dandim, Kapolres, atau Kalaksa BPBD), mencatat Nomor & Tanggal SK Penunjukan, menunjuk Kepala Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, dan Seksi Administrasi dari database ASN, serta menyiarkan instruksi pada Timeline Komando yang tersimpan di koleksi Firestore 'incident_commands'.",
+            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Melalui tombol 'Kelola Insiden', pengguna dengan hak akses Manajer/Pusdalops dapat menetapkan Incident Commander (IC) secara manual dan dinamis sesuai kebijakan Kepala Daerah (contoh: Bupati Mukomuko CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), mencatat Nomor & Tanggal SK Penunjukan, menunjuk Kepala Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, dan Seksi Administrasi dari database ASN, serta menyiarkan instruksi pada Timeline Komando yang tersimpan di koleksi Firestore 'incident_commands'.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
@@ -1569,7 +1569,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "PEMBUKAAN",
             title = "Visi Utama: Sistem Informasi & Komando Terpadu Kebencanaan dalam Satu Genggaman",
-            body = "Yang terhormat Bupati Mukomuko Bapak H. Choirul Huda, S.H., jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA — Sistem Informasi & Komando Terpadu Kebencanaan PUSDALOPS-PB BPBD Kabupaten Mukomuko — hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
+            body = "Yang terhormat Bupati Mukomuko Bapak CHOIRUL HUDA, jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA — Sistem Informasi & Komando Terpadu Kebencanaan PUSDALOPS-PB BPBD Kabupaten Mukomuko — hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
             accentRgb = Color.rgb(30, 64, 175)
         ),
         DocSectionItem(

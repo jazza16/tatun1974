@@ -50,14 +50,14 @@ class IcCommandPrimaryNotificationTest {
             incidentName = "Banjir Bandang DAS Manjunto",
             location = "Kec. Kota Mukomuko & Air Manjunto",
             status = IncidentCommandRecord.STATUS_TANGGAP_DARURAT,
-            icName = "H. Choirul Huda, S.H.",
+            icName = "CHOIRUL HUDA",
             icTitleAgency = "Bupati Mukomuko / Incident Commander (IC)",
             skNumber = com.example.model.OfficialDocumentNumbering.DEFAULT_IC_SK_NUMBER
         )
         val entry = IcInstructionEntry(
             id = "IC-INS-${System.currentTimeMillis()}",
             timestampWib = "04 Des 2026, 18:50 WIB",
-            icName = "H. Choirul Huda, S.H.",
+            icName = "CHOIRUL HUDA",
             icTitleAgency = "Bupati Mukomuko / Incident Commander (IC)",
             instructionText = "Aktifkan sirine evakuasi pesisir & kerahkan 3 perahu karet TRC sekarang.",
             priority = "KOMANDO UTAMA"
