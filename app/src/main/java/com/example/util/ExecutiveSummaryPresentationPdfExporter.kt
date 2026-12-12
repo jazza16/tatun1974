@@ -75,7 +75,7 @@ import java.util.Locale
  * "NASKAH RINGKAS PRESENTASI PIMPINAN — APLIKASI SIPAGAR KITA"
  *
  * Berisi ringkasan eksekutif padat untuk paparan langsung kepada Pimpinan Daerah / Kepala Pelaksana
- * yang telah diselaraskan sepenuhnya hingga versi rilis terbaru (v1.4.6 Build 26).
+ * yang telah diselaraskan sepenuhnya hingga versi rilis terbaru (v2.0.0 Generasi Baru).
  * Format polos bersih tanpa kop surat (siap cetak & siap dibagikan).
  */
 object ExecutiveSummaryPresentationPdfExporter {
@@ -99,10 +99,10 @@ object ExecutiveSummaryPresentationPdfExporter {
     )
 
     val focusBannerTitle: String =
-        "(Fokus: Kepatuhan Standar Pusdalops Nasional, InaTEWS, Tata Kelola SPBE/TTE, & IKD)"
+        "(Fokus: Kepatuhan Standar Pusdalops Nasional, SKPDB Perka BNPB 3/2016, UU PDP, SPBE/TTE, & IKD)"
 
     val focusBannerText: String =
-        "SIPAGAR KITA dirancang selaras dengan pedoman Pusdalops-PB BNPB, integrasi BMKG InaTEWS/CAP XML, serta tata kelola SPBE. Sistem menerapkan Triase 4 Warna, Otoritas Berlapis (Four-Eyes Principle) untuk sirene darurat, Validasi Anti-HOAX Metode Pembuktian Terbalik, TTE Internal QR Code berjenjang, modul Kaji Cepat/DALA, Edukasi & Simulasi Kesiapsiagaan Offline, serta Mode Sandbox & Akun Demo Terisolasi guna mendukung peningkatan Indeks Ketahanan Daerah (IKD) Kabupaten Mukomuko."
+        "SIPAGAR KITA v${BuildConfig.VERSION_NAME} dirancang selaras dengan pedoman Pusdalops-PB & SKPDB (Perka BNPB 3/2016), BMKG InaTEWS/CAP XML, Perbup Mukomuko No. 16/2024, serta UU PDP No. 27/2022. Sistem menerapkan Triase 4 Warna Anti-Spam (jeda kondisional 2 jam Kuning/Oranye), Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan, Skema SKPDB + SK Bupati Garuda Pancasila & Upload SK Setda, Notifikasi Edukasi Kesiapsiagaan Acak + Panel Cloud Pusdalops, Audio Sirine Darurat Autentik, Validasi Anti-HOAX, TTE QR berjenjang, serta Mode Sandbox & Akun Demo Terisolasi guna mendukung peningkatan IKD Kabupaten Mukomuko."
 
     fun buildExecutiveSections(): List<ExecutiveSection> = listOf(
         ExecutiveSection(
@@ -137,30 +137,34 @@ object ExecutiveSummaryPresentationPdfExporter {
                     description = "Menggunakan kode warna kebencanaan nasional (Hijau, Kuning, Oranye, Merah) serta penguncian proporsi tampilan standar agar tetap rapi dan mudah dibaca di seluruh ponsel maupun tablet."
                 ),
                 ExecutivePoint(
-                    label = "Filter Lokal & Presisi Waktu (Anti-Spam)",
-                    description = "Notifikasi gempa bumi dan cuaca ekstrem difilter khusus untuk wilayah berdampak di Provinsi Bengkulu / Kabupaten Mukomuko beserta tanggal kejadian dan durasi aktif agar warga tidak panik oleh informasi kedaluwarsa."
+                    label = "Filter Lokal & Anti-Spam Kondisional 2 Jam (Kuning/Oranye)",
+                    description = "Jarak tayang notifikasi Triase Kuning (Waspada) & Oranye (Siaga) dikalibrasi menjadi minimal 2 jam secara kondisional dengan fokus utama pada Nowcasting BMKG (CAP XML) serta Monitor Anomali Cuaca & Hidrometeorologi agar tidak terasa spam, sementara peringatan darurat Triase Merah (Awas) dan gempa lokal Bengkulu tetap dikirim segera tanpa jeda."
                 ),
                 ExecutivePoint(
-                    label = "Aksesibilitas Darurat 1-Sentuhan & Mode Offline-First",
-                    description = "Tombol Panggilan Darurat 117 & 112, Tombol SOS tahan 3 detik, SOP Evakuasi Mandiri (Rumus 20-20-20), dan Kompas/Peta 11 Shelter tetap berfungsi meski sinyal lemah."
+                    label = "Aksesibilitas Darurat 1-Sentuhan, Audio Sirine Darurat Autentik & Mode Offline-First",
+                    description = "Tombol Panggilan Darurat 117 & 112, Tombol SOS tahan 3 detik, SOP Evakuasi Mandiri (Rumus 20-20-20) lengkap dengan Tes Alarm Sirene bersuara sirine darurat naik-turun (Wail/Yelp + pengumuman suara Bahasa Indonesia offline + getaran), serta Kompas/Peta 11 Shelter tetap berfungsi penuh 100% offline."
                 ),
                 ExecutivePoint(
-                    label = "In-App SOP Kontekstual & Simulasi Kuis Kesiapsiagaan (100% Offline)",
-                    description = "Menyediakan panduan ringkas di setiap halaman serta skenario darurat dan kuis edukasi kebencanaan berbasis SOP BPBD untuk Masyarakat Umum, Pelajar/SPAB, dan Perangkat Desa/Destana di 15 kecamatan tanpa memerlukan koneksi internet."
+                    label = "Notifikasi Edukasi Kesiapsiagaan Acak, Panel Cloud Pusdalops & Simulasi Kuis 15 Kecamatan",
+                    description = "Menghadirkan 36 materi edukasi kesiapsiagaan offline-first berprinsip 'Early Warning harus menghasilkan Early Action' dengan rotasi acak anti-pengulangan, jam tenang malam 20.00–08.00 WIB, kendali frekuensi warga (1/2/3 hari), Panel Tambah/Kelola Pesan Edukasi via Cloud Firestore dari Pusdalops-PB, In-App SOP Kontekstual, serta Simulasi & Kuis Kesiapsiagaan Offline untuk Masyarakat Umum, Pelajar/SPAB, dan Perangkat Desa/Destana."
                 )
             )
         ),
         ExecutiveSection(
-            numberTitle = "3. Sisi Keamanan, Tata Kelola & Akuntabilitas (Zero-Trust & SPBE)",
+            numberTitle = "3. Sisi Keamanan, Tata Kelola & Akuntabilitas (Zero-Trust, UU PDP & SPBE)",
             accentHex = 0xFF6D28D9.toInt(),
             points = listOf(
                 ExecutivePoint(
                     label = "Kontrol Akses Berbasis Peran (8-Role RBAC & 3 Tier Otoritas)",
-                    description = "Hak akses terbagi ketat sesuai jabatan—Manajer Pusdalops/Kalaksa (Tier 1), Supervisor/Petugas Jaga/TRC/Logistik (Tier 2), hingga Relawan & Warga (Tier 3)—didukung Google Sign-In Petugas dan perangkat terikat (Device Binding) untuk relawan."
+                    description = "Hak akses terbagi ketat sesuai jabatan—Manajer Pusdalops/Kalaksa (Tier 1), Supervisor/Petugas Jaga/TRC/Logistik (Tier 2), hingga Relawan & Warga (Tier 3)—didukung Google Sign-In Petugas, penguncian RBAC Cloud Firestore atas status darurat & SKPDB, serta Device Binding untuk relawan."
                 ),
                 ExecutivePoint(
-                    label = "Otorisasi Berlapis (Four-Eyes Principle) Sirene Darurat",
-                    description = "Aktivasi sirene peringatan dini publik wajib melalui persetujuan berlapis dua pejabat berwenang agar bebas dari pemicuan tidak sengaja."
+                    label = "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan & Kepatuhan UU PDP No. 27/2022",
+                    description = "Kolom NIK & Nama penerima bantuan dikunci (non-manual) dan wajib terisi via Scan Cepat e-KTP (ML Kit Play Services OCR ringan / opsi Dari Foto tanpa izin penyimpanan) tanpa pernah menyimpan foto KTP warga, dilengkapi validasi 15 Kecamatan Mukomuko (170601–170615), Pengaman KTP Luar Daerah (UU 24/2007), jalur siap-API PKS Disdukcapil, serta stempel audit 'Terkunci Scan e-KTP' di Log Audit & Stock Opname."
+                ),
+                ExecutivePoint(
+                    label = "Otorisasi Berlapis (Four-Eyes Principle) Sirene Darurat Autentik",
+                    description = "Aktivasi sirene peringatan dini publik wajib melalui persetujuan berlapis dua pejabat berwenang agar bebas dari pemicuan tidak sengaja, memutar audio sirine darurat naik-turun (Wail/Yelp) serta pengumuman suara resmi."
                 ),
                 ExecutivePoint(
                     label = "Isolasi Sesi & Kriptografi PIN Petugas",
@@ -171,12 +175,8 @@ object ExecutiveSummaryPresentationPdfExporter {
                     description = "Laporan mencurigakan diverifikasi silang (Cross-Check) ke Kades, Lurah, atau Camat tanpa membuka identitas pelapor, dilengkapi alasan wajib, jejak audit NIP, opsi pemblokiran perangkat/nomor berbasis hash SHA-256, dan transparansi status di riwayat warga."
                 ),
                 ExecutivePoint(
-                    label = "TTE Internal BPBD Berjenjang (QR Code) & Verifikasi Publik",
-                    description = "Seluruh dokumen pengesahan (SPT, Surat Jalan, Laporan Harian, DALA, E-Office) memakai TTE Internal QR Code berjenjang dengan opsi Slide ON/OFF kolom TTE kiri dan verifikasi QR terbuka untuk publik."
-                ),
-                ExecutivePoint(
-                    label = "Validasi Keras Proof of Work TRC & Jejak Audit",
-                    description = "Laporan warga tidak dapat ditutup 'Selesai' sebelum Petugas TRC mengunggah Foto Bukti Penanganan ber-watermark GPS permanen, dan setiap aksi kritis tercatat pada Immutable Audit Trail."
+                    label = "TTE Internal BPBD Berjenjang (QR Code), Validasi Keras Proof of Work & Jejak Audit",
+                    description = "Seluruh dokumen pengesahan memakai TTE Internal QR Code berjenjang (Slide ON/OFF kolom TTE kiri & verifikasi publik bermasking NIP). Laporan warga tidak dapat ditutup 'Selesai' sebelum Petugas TRC mengunggah Foto Bukti Penanganan ber-watermark GPS permanen, dan setiap aksi kritis tercatat pada Immutable Audit Trail."
                 )
             )
         ),
@@ -189,12 +189,12 @@ object ExecutiveSummaryPresentationPdfExporter {
                     description = "Menggabungkan BMKG InaTEWS (Gempa & Tsunami WRS) & CAP XML Bengkulu, Tinggi Muka Air (TMA) sungai nyata, Cuaca & Gelombang Maritim Samudra Hindia, Pasang Surut/Rob, Satelit NASA FIRMS (Hotspot Karhutla), serta arsitektur siap-API AI GEOMIMO BRIN."
                 ),
                 ExecutivePoint(
-                    label = "Ruang Komando Terpadu (ICS) & Penunjukan IC Dinamis",
-                    description = "Mendukung aktivasi status tanggap darurat, penetapan Incident Commander (IC) sesuai kebijakan Kepala Daerah beserta Nomor SK, dan penyiaran instruksi real-time ke seluruh petugas."
+                    label = "Skema Khusus SKPDB (Perka BNPB No. 3/2016), SK Bupati Garuda Pancasila & Upload SK Setda",
+                    description = "Mendukung aktivasi Tanggap Darurat dengan Panel 2B Posko Utama & Staf Komando SKPDB (Wadan, Safety Officer, PIO/Humas, Liaison Officer), penetapan IC dinamis sesuai kebijakan Kepala Daerah (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa), penerbitan PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila tanpa gelar/NIP Bupati sesuai Perbup Mukomuko No. 16/2024, fitur Upload SK Resmi Setda (PDF/Foto maks. 2 MB) tersinkron Cloud, serta siaran MANDAT IC real-time."
                 ),
                 ExecutivePoint(
-                    label = "Manajemen Posko, Logistik FEFO, NIK 16 Digit & Kaji Cepat (DALA)",
-                    description = "Memantau stok gudang real-time dengan peringatan stok kritis (<10 unit) & kedaluwarsa (FEFO), anti-duplikasi NIK 16 digit, auto-sinkron ASN/Relawan pada SPT & Surat Jalan, serta perhitungan kerusakan/kerugian pascabencana (DALA/Jitupasna)."
+                    label = "Manajemen Posko, Logistik FEFO, Auto-Sinkron ASN/Relawan & Kaji Cepat (DALA)",
+                    description = "Memantau stok gudang real-time dengan peringatan stok kritis (<10 unit) & kedaluwarsa (FEFO), penyaluran bantuan terverifikasi Scan Cepat e-KTP/NIK Terkunci, auto-sinkron ASN/Relawan pada SPT & Surat Jalan, serta perhitungan kerusakan/kerugian pascabencana (DALA/Jitupasna)."
                 ),
                 ExecutivePoint(
                     label = "Pelaporan Resmi 1-Klik, Bagikan WA (JPG) & Arsip Bulanan Siap Audit",
@@ -210,7 +210,7 @@ object ExecutiveSummaryPresentationPdfExporter {
             numberTitle = "5. Penutup, Komitmen Pengabdian (Zero APBD) & Rekomendasi Tindak Lanjut",
             accentHex = 0xFF15803D.toInt(),
             leadParagraph = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
-            closingQuote = "\"Dengan SIPAGAR KITA v${BuildConfig.VERSION_NAME}, BPBD Kabupaten Mukomuko kini memiliki sistem peringatan dini, komando lapangan, edukasi kesiapsiagaan, dan tata kelola pelaporan yang cepat, aman, serta akuntabel. Kami mohon arahan dan persetujuan Pimpinan untuk penetapan payung regulasi dan SOP operasional petugas jaga serta tahapan sosialisasi kepada masyarakat di 15 kecamatan.\""
+            closingQuote = "\"Dengan SIPAGAR KITA v${BuildConfig.VERSION_NAME}, BPBD Kabupaten Mukomuko kini memiliki sistem peringatan dini, komando SKPDB, distribusi logistik anti-kecurangan, edukasi kesiapsiagaan, dan tata kelola pelaporan yang cepat, aman, serta akuntabel. Kami mohon arahan dan persetujuan Pimpinan untuk penetapan payung regulasi dan SOP operasional petugas jaga serta tahapan sosialisasi kepada masyarakat di 15 kecamatan.\""
         )
     )
 

@@ -130,8 +130,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 2",
-            title = "Modul & Banner Insiden Komando (Incident Command System / ICS) Dinamis",
-            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Melalui tombol 'Kelola Insiden', pengguna dengan hak akses Manajer/Pusdalops dapat menetapkan Incident Commander (IC) secara manual dan dinamis sesuai kebijakan Kepala Daerah (contoh: Bupati Mukomuko CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), mencatat Nomor & Tanggal SK Penunjukan, menunjuk Kepala Seksi Operasi (TRC), Seksi Perencanaan (DALA), Seksi Logistik, dan Seksi Administrasi dari database ASN, serta menyiarkan instruksi pada Timeline Komando yang tersimpan di koleksi Firestore 'incident_commands'.",
+            title = "Modul Insiden Komando (ICS), Skema Khusus SKPDB (Perka BNPB 3/2016) & Upload SK Resmi Setda",
+            body = "Banner besar tepat di bawah nama Petugas Jaga menampilkan 'Status: Kondusif' (Hijau) saat aman, atau 'TANGGAP DARURAT: [Nama Bencana] - IC: [Nama Incident Commander]' (Merah) saat bencana aktif. Mendukung Skema Khusus SKPDB sesuai Perka BNPB No. 3 Tahun 2016: penugasan khusus IC & SKPDB di Direktori Personil, Panel 2B. Posko Utama & Staf Komando SKPDB (Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, Liaison Officer) dengan prioritas urutan personil IC/SKPDB teratas, penetapan IC dinamis sesuai kebijakan Kepala Daerah (Bupati Mukomuko CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), serta siaran MANDAT IC di koleksi Firestore 'incident_commands'. Dilengkapi penerbitan & cetak PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila (tanpa logo Daerah & BPBD), nomor surat tinta hitam, blok tanda tangan Bupati lega tanpa gelar/NIP (CHOIRUL HUDA) sesuai Perbup Mukomuko No. 16 Tahun 2024 Pasal 22–44 & Permendagri No. 1/2023, fitur Upload SK Resmi Setda (PDF/Foto Scan maks. 2 MB) tersinkron Cloud sebagai antisipasi fasilitasi SK oleh Sekretariat Daerah, serta penegakan Aturan Mutlak & penguncian RBAC Firestore.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
@@ -154,14 +154,14 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 6",
-            title = "Bar Logistik Kritis Full-Width, Pemisahan Kewenangan & Auto-Sinkron NIP/ID Relawan Surat Jalan",
-            body = "Tombol 'Manajemen Posko & Logistik' ditampilkan satu baris penuh (full-width) dan otomatis berubah menjadi merah menyala ketika terdeteksi 'Stok Kritis (<10)'. Di dalam modul Kaji Cepat TRC & Gudang WMS, diterapkan pemisahan kewenangan dan pembagian tugas mutlak (Segregation of Duties): Otorisasi Kalaksa, Otoritas Gudang (Penyerah), Pengantar TRC, dan Koordinator Posko Penerima tidak tumpang tindih serta bebas label generik. Setiap penerbitan PDF SPT Petugas & Surat Jalan Distribusi Logistik otomatis mensinkronkan Nama + NIP ASN dan Relawan Pendamping (ID Relawan) sesuai keahlian komoditas bantuan, lengkap dengan dialog 'Sesuaikan' sebelum cetak.",
+            title = "Bar Logistik Kritis, Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan (170601–170615) & Auto-Sinkron Surat Jalan",
+            body = "Tombol 'Manajemen Posko & Logistik' ditampilkan satu baris penuh (full-width) dan otomatis berubah merah menyala saat 'Stok Kritis (<10)'. Penyaluran bantuan menerapkan Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual): kolom NIK & Nama Kepala Keluarga dikunci read-only dan wajib terisi dari CameraX + ML Kit Play Services OCR ringan (bingkai e-KTP, senter/flash, ketuk-fokus, konsensus 3 frame identik, pembacaan Nama sejajar label Nama, maupun opsi Dari Foto tanpa izin penyimpanan) tanpa pernah menyimpan foto KTP warga (UU PDP No. 27/2022). Dilengkapi validasi kode wilayah 15 Kecamatan Mukomuko (170601–170615), perkiraan Lansia, peringatan Anti-Data Ganda, jalur siap-API PKS Disdukcapil, Pengaman KTP Luar Daerah (UU 24/2007), stempel audit 'Terkunci Scan e-KTP' di Log Audit & Stock Opname (CSV/PDF), pemisahan kewenangan (Segregation of Duties), serta auto-sinkron Nama + NIP ASN & Relawan ber-ID Relawan pada SPT & Surat Jalan.",
             accentRgb = Color.rgb(234, 88, 12)
         ),
         DocSectionItem(
             badgeCode = "FITUR 7",
-            title = "Konfirmasi Sirene Peringatan Dini (Four-Eyes) & 5 Dokumen PDF Komando di Sesi Administrator",
-            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Seluruh 5 dokumen komando & manajemen sistem ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching & Keunggulan (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', '4. Catatan Replikasi Kab/Kota Lain (PDF)', dan '5. Naskah Ringkas Presentasi Pimpinan (PDF)', serta 'Ekspor PDF', 'Ekspor CSV', 'Bagikan WA (JPG)', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
+            title = "Sirene Darurat Autentik (Four-Eyes & Tes SOP) serta 5 Dokumen PDF Komando di Sesi Administrator",
+            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Baik aktivasi Sirene Four-Eyes maupun tombol 'Tes Alarm Sirene' pada SOP Evakuasi Mandiri kini menggunakan synthesizer PCM sirine darurat kebencanaan autentik (pola Civil Defense Wail naik-turun 420–1.280 Hz & Emergency Yelp cepat 580–1.420 Hz berharmonik horn penuh + getaran darurat ritmis) dipadukan dengan pengumuman Audio Warning Suara Bahasa Indonesia (TTS Offline) melalui saluran media yang selalu terdengar jelas dan berhenti seketika. Seluruh 5 dokumen komando & manajemen sistem ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching & Keunggulan (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', '4. Catatan Replikasi Kab/Kota Lain (PDF)', dan '5. Naskah Ringkas Presentasi Pimpinan (PDF)', serta 'Ekspor PDF', 'Ekspor CSV', 'Bagikan WA (JPG)', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
             accentRgb = Color.rgb(185, 28, 28)
         ),
         DocSectionItem(
@@ -173,7 +173,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 9",
             title = "Standarisasi UI/UX Multi-Perangkat (Kunci Skala Huruf Standar & Adaptif Tablet) & SOP 5 Bab",
-            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP 5 Bab (${SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
+            body = "Identitas halaman utama menegaskan sub-judul resmi 'Sistem Informasi & Komando Terpadu Kebencanaan' di bawah PUSDALOPS-PB BPBD KABUPATEN MUKOMUKO. Aplikasi mengunci skala huruf dan kerapatan layar pada ukuran Standar (fontScale = 1.0f) di seluruh aktivitas agar kartu informasi tidak membesar atau berantakan pada perangkat bersetelan huruf Large, serta menerapkan tata letak adaptif layar lebar (Tablet) pada Tab 0 tanpa ruang kosong menggantung. Dilengkapi pula dengan Dokumen SOP 5 Bab (${SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}) untuk operasional, troubleshooting (Force Close, Error UNAVAILABLE, Foto TRC Gagal Upload, GPS 0.0, Scan e-KTP/Audio Sirine), backup Firestore/GitHub/Keystore .jks, dan manajemen rilis.",
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
@@ -191,8 +191,14 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "FITUR 12",
             title = "Akun Demo Bersama BPBD (Sandbox Terisolasi), Kesiapan AI GEOMIMO BRIN & Relawan Device Binding",
-            body = "Menyediakan Akun Demo Bersama BPBD (NIP: DEMO-BPBD-2026) ber-mode Sandbox Terisolasi 100% agar BPBD & pegiat kebencanaan se-Indonesia dapat menjajal Ruang Kerja Komando, simulasi Lapor–Tanggap (dengan bypass Geofence lokal khusus sesi Demo), serta data contoh E-Office/TTE tanpa menyentuh database maupun dokumen produksi BPBD Kab. Mukomuko. Di sisi teknis lanjutan, arsitektur Repository/ViewModel telah siap-API untuk integrasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla (toggle nonaktif bawaan) serta SPT pribadi relawan berbasis Device Binding.",
+            body = "Menyediakan Akun Demo Bersama BPBD (NIP: DEMO-BPBD-2026) ber-mode Sandbox Terisolasi 100% agar BPBD & pegiat kebencanaan se-Indonesia dapat menjajal Ruang Kerja Komando, simulasi Lapor–Tanggap (dengan bypass Geofence lokal khusus sesi Demo), serta data contoh E-Office/TTE tanpa menyentuh database maupun dokumen produksi BPBD Kab. Mukomuko. Di sisi teknis lanjutan, arsitektur Repository/ViewModel telah siap-API untuk integrasi prediksi AI GEOMIMO BRIN di Monitoring Karhutla (toggle nonaktif bawaan), SPT pribadi relawan berbasis Device Binding, serta optimasi APK ringan menggunakan ML Kit Play Services OCR.",
             accentRgb = Color.rgb(109, 40, 217)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 13",
+            title = "Notifikasi Edukasi Kesiapsiagaan Acak, Panel Cloud Pusdalops & Anti-Spam Triase Kuning/Oranye (Kondisional 2 Jam)",
+            body = "Menghadirkan 36 materi edukasi kesiapsiagaan kebencanaan 100% offline-first (diawali prinsip 'Early Warning harus menghasilkan Early Action') dengan rotasi acak anti-pengulangan, jam tenang malam 20.00–08.00 WIB, penundaan otomatis saat Tanggap Darurat aktif, kendali frekuensi warga (1/2/3 hari), serta Panel Tambah/Kelola Pesan Edukasi via Cloud Firestore (preparedness_education_messages) langsung dari Ruang Kerja Pusdalops-PB. Demi kenyamanan warga & petugas tanpa kesan spam, intensitas notifikasi Triase Kuning (Waspada) & Oranye (Siaga) kini dikalibrasi menjadi jeda minimal 2 jam secara kondisional dengan fokus utama pada Nowcasting BMKG (CAP XML) serta Monitor Anomali Cuaca & Hidrometeorologi (sementara peringatan darurat Triase Merah & Gempa Bengkulu tetap dikirim segera tanpa jeda).",
+            accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
             badgeCode = "MANDAT",
@@ -419,7 +425,7 @@ object TechnicalArchitecturePdfExporter {
             y += 13f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "SIPAGAR KITA v1.4.6 (BUILD 26) • SISTEM INFORMASI & KOMANDO TERPADU KEBENCANAAN • PUSDALOPS-PB BPBD KAB. MUKOMUKO",
+                text = "SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (BUILD ${com.example.BuildConfig.VERSION_CODE}) • SISTEM INFORMASI & KOMANDO TERPADU KEBENCANAAN • PUSDALOPS-PB BPBD KAB. MUKOMUKO",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
@@ -481,7 +487,7 @@ object TechnicalArchitecturePdfExporter {
 
             y += 4f
             drawSectionBanner(
-                title = "BAGIAN II — FITUR BARU RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v1.4.6)",
+                title = "BAGIAN II — FITUR RUANG KERJA / RUANG PERANG (TACTICAL COMMAND CENTER v${com.example.BuildConfig.VERSION_NAME})",
                 bgColor = Color.rgb(21, 128, 61)
             )
             warRoomFeatures.forEach { drawDocItemCard(it) }
@@ -1569,7 +1575,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "PEMBUKAAN",
             title = "Visi Utama: Sistem Informasi & Komando Terpadu Kebencanaan dalam Satu Genggaman",
-            body = "Yang terhormat Bupati Mukomuko Bapak CHOIRUL HUDA, jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA — Sistem Informasi & Komando Terpadu Kebencanaan PUSDALOPS-PB BPBD Kabupaten Mukomuko — hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
+            body = "Yang terhormat Bupati dan Wakil Bupati Mukomuko Bapak CHOIRUL HUDA dan Bapak RAHMADI AB, jajaran Forkopimda, para Kepala OPD, Camat, Kepala Desa, rekan-rekan Relawan, serta hadirin sekalian. Bencana tidak pernah memberi jadwal, namun kesiapsiagaan adalah keputusan yang bisa kita ambil hari ini. SIPAGAR KITA — Sistem Informasi & Komando Terpadu Kebencanaan PUSDALOPS-PB BPBD Kabupaten Mukomuko — hadir bukan sekadar sebagai aplikasi di layar ponsel, melainkan sebagai perisai keselamatan bersama yang menghubungkan setiap keluarga di 15 Kecamatan Kabupaten Mukomuko langsung ke pusat komando penyelamatan daerah dalam hitungan detik.",
             accentRgb = Color.rgb(30, 64, 175)
         ),
         DocSectionItem(
@@ -1580,8 +1586,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 1",
-            title = "Perlindungan Dini, Edukasi Kesiapsiagaan Offline & Telemetri Nyata (CAP XML BMKG, TMA Sungai & Evakuasi)",
-            body = "Selama ini masyarakat sering bertanya: ke mana harus mencari informasi resmi saat cuaca ekstrem atau gelombang pasang mengancam? Melalui SIPAGAR KITA, warga dan petugas dapat memantau cuaca lokal 15 kecamatan, umpan peringatan dini resmi Common Alerting Protocol (CAP XML) BMKG Provinsi Bengkulu, indeks kejenuhan tanah (API), hingga Tinggi Muka Air (TMA / Peilschaal) nyata pada Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal secara 100% faktual (Zero Dummy), lengkap dengan In-App SOP Kontekstual, Panduan Evakuasi Mandiri 20-20-20, navigasi shelter, serta Modul Simulasi & Kuis Kesiapsiagaan Interaktif (100% Offline) untuk Masyarakat Umum, Pelajar/SPAB, dan Perangkat Desa/Destana.",
+            title = "Perlindungan Dini Anti-Spam (2 Jam), Edukasi Kesiapsiagaan Acak & Audio Sirine Darurat Autentik",
+            body = "Melalui SIPAGAR KITA, warga dan petugas memantau cuaca lokal 15 kecamatan, Nowcasting resmi Common Alerting Protocol (CAP XML) BMKG Bengkulu, Monitor Anomali Cuaca & Hidrometeorologi, serta Tinggi Muka Air (TMA / Peilschaal) nyata pada Bendung Air Manjunto, DAS Selagan, Air Dikit, dan Air Bantal secara 100% faktual (Zero Dummy). Demi kenyamanan tanpa spam, notifikasi Triase Kuning & Oranye dikalibrasi menjadi jeda minimal 2 jam secara kondisional (fokus Nowcasting BMKG & Anomali Hidrometeorologi, sedangkan Merah & Gempa Bengkulu tetap segera). Sistem juga dilengkapi 36 Notifikasi Edukasi Kesiapsiagaan Acak (prinsip 'Early Warning harus menghasilkan Early Action') plus Panel Cloud Pusdalops, Panduan Evakuasi Mandiri 20-20-20 dengan tombol Tes Alarm Sirene bersuara sirine darurat autentik (Wail/Yelp + pengumuman suara Bahasa Indonesia offline + getaran), serta Simulasi & Kuis Kesiapsiagaan Offline untuk 15 Kecamatan.",
             accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
@@ -1592,20 +1598,20 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 3",
-            title = "Ruang Komando Terpadu ('Ruang Perang'), Notifikasi Primer Komando Puncak IC & Kepemimpinan Krisis",
-            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar yang jernih — baik pada ponsel petugas lapangan maupun layar lebar (Tablet) di meja komando. Saat status tanggap darurat ditetapkan, penunjukan Komandan Insiden (Incident Commander) berdasarkan kebijakan Kepala Daerah (Bupati Mukomuko, Dandim, Kapolres, atau Kalaksa BPBD) langsung menyiarkan Notifikasi Primer Komando Puncak IC ke seluruh perangkat petugas secara real-time, didukung Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) yang menjamin setiap peringatan darurat sah dan bebas kepanikan palsu.",
+            title = "Ruang Komando Terpadu ('Ruang Perang'), Skema Khusus SKPDB (Perka BNPB 3/2016) & Upload SK Setda",
+            body = "Bagi pimpinan daerah dan petugas, SIPAGAR KITA menghadirkan Ruang Komando Taktis yang menyatukan seluruh informasi krisis dalam satu layar jernih di ponsel maupun Tablet. Saat status tanggap darurat ditetapkan, Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) langsung aktif mencakup Panel 2B Posko Utama & Staf Komando, penunjukan Incident Commander (IC) dinamis oleh Kepala Daerah (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa BPBD), penerbitan PDF Keputusan Bupati Aktivasi SKPDB ber-Kop Lambang Negara Garuda Pancasila (sesuai Perbup Mukomuko No. 16 Tahun 2024 tanpa gelar/NIP Bupati) beserta fitur Upload SK Resmi Setda tersinkron Cloud, penyiaran Notifikasi Primer Komando Puncak IC real-time, dan Sirene Peringatan Dini ber-pengaman ganda (Four-Eyes Principle) bersuara sirine darurat autentik.",
             accentRgb = Color.rgb(220, 38, 38)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 4",
-            title = "Kepastian Bantuan Logistik, Perlindungan Kelompok Rentan & Auto-Sinkron Sinergi ASN–Relawan",
-            body = "Dalam setiap bencana, kecepatan distribusi bantuan dan kejelasan pertanggungjawaban petugas adalah kunci kemanusiaan. SIPAGAR KITA memantau ketersediaan logistik dan kapasitas posko pengungsian secara transparan, serta memberi peringatan otomatis sebelum stok bantuan menipis. Seluruh dokumen penugasan (SPT TRC/DaLA, SPT Respon Warga, Surat Jalan Distribusi Logistik, hingga Surat Tugas Relawan) otomatis mensinkronkan Nama, NIP & Jabatan ASN sesuai kewenangan dari direktori resmi 34 ASN BPBD (tanpa edit manual yang rawan keliru), sekaligus menunjuk Relawan terverifikasi beserta ID Relawan berdasarkan keahlian kebutuhan lapangan dan lokasi Posko dengan prioritas perlindungan bagi kelompok rentan.",
+            title = "Distribusi Logistik Anti-Kecurangan (Scan Cepat e-KTP/NIK Terkunci) & Auto-Sinkron Sinergi ASN–Relawan",
+            body = "Dalam setiap bencana, ketepatan sasaran bantuan dan akuntabilitas petugas adalah kunci kemanusiaan. SIPAGAR KITA memantau stok gudang FEFO & kapasitas posko secara transparan serta mengunci penyaluran bantuan melalui Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual, ML Kit Play Services OCR ringan tanpa pernah menyimpan foto KTP warga sesuai UU PDP No. 27/2022), lengkap dengan validasi kode wilayah 15 Kecamatan Mukomuko (170601–170615), Pengaman KTP Luar Daerah (UU 24/2007), deteksi Lansia, Anti-Data Ganda, jalur siap-API PKS Disdukcapil, dan stempel audit 'Terkunci Scan e-KTP' di Berita Acara Stock Opname. Seluruh SPT TRC/DaLA, SPT Respon Warga, dan Surat Jalan otomatis mensinkronkan Nama & NIP ASN dari direktori resmi 34 ASN BPBD serta Relawan terverifikasi ber-ID Relawan.",
             accentRgb = Color.rgb(217, 119, 6)
         ),
         DocSectionItem(
             badgeCode = "KEUNGGULAN 5",
             title = "Berpijak Kokoh pada Amanat UU No. 24 Tahun 2007, Peraturan Kepala BNPB & Trilogi Kebijakan Daerah",
-            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB, Tata Naskah Dinas Permendagri No. 1/2023 & No. 83/2022, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025). Developer telah merancang dan memetakan setiap Tab 0–12 dan setiap Modul ke UU No. 24 Tahun 2007, Perka BNPB, KRB, RPB, serta Perda RTRW terkait — hal yang paling dicari oleh auditor atau tim Kominfo karena membuktikan bahwa aplikasi ini secara \"by design\" patuh hukum, lengkap dengan 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko dan 8 Langkah Kesiapsiagaan Nasional dalam bahasa rilis resmi maupun laporan berjenjang kepada Pimpinan.",
+            body = "Hadirin sekalian, SIPAGAR KITA merupakan wujud nyata penerapan Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana, UU PDP Nomor 27 Tahun 2022, PP Nomor 21 Tahun 2008, 13 Peraturan Kepala BNPB (termasuk Perka BNPB No. 3/2016 tentang SKPDB), Tata Naskah Dinas Permendagri No. 1/2023, No. 83/2022 & Perbup Mukomuko No. 16 Tahun 2024, serta Trilogi Kebijakan Daerah (KRB 2026–2030, RPB 2025–2029, dan Perda RTRW No. 12 Tahun 2025). Developer telah merancang dan memetakan setiap Tab 0–12 dan setiap Modul ke UU No. 24 Tahun 2007, Perka BNPB, KRB, RPB, serta Perda RTRW terkait — hal yang paling dicari oleh auditor atau tim Kominfo karena membuktikan bahwa aplikasi ini secara \"by design\" patuh hukum, lengkap dengan 7 Langkah Penguatan Lokal Khas Kabupaten Mukomuko dan 8 Langkah Kesiapsiagaan Nasional dalam bahasa rilis resmi maupun laporan berjenjang kepada Pimpinan.",
             accentRgb = Color.rgb(124, 58, 237)
         ),
         DocSectionItem(
@@ -1630,11 +1636,11 @@ object TechnicalArchitecturePdfExporter {
 
     val keynoteLegalPillars: List<Pair<String, String>> = listOf(
         "Prabencana, EWS & Hak Informasi Warga (Tab 0, 2, 4–12)" to
-            "UU No. 24/2007 Pasal 26, 35–36, 44–47 • PP No. 21/2008 • Perka BNPB No. 2/2012 (KRB), No. 1/2025 & 3/2026 (Renas/RPBD), No. 1/2018 (EWS), No. 13/2010 & 7/2015 (Evakuasi)",
-        "Tanggap Darurat, Pusdalops-PB, ICS & TRC (Tab 1 & Ruang Perang)" to
-            "UU No. 24/2007 Pasal 18–21, 27, 48–50 • Perka BNPB No. 15/2012 (Pusdalops-PB), No. 3/2016 (SKPDB/ICS), No. 9/2008 (TRC), No. 8/2019 (Satu Data Bencana)",
-        "Logistik, Posko GEDSI, Relawan & Pascabencana DaLA" to
-            "UU No. 24/2007 Pasal 51–55, 57–65, 74–75 • Perka BNPB No. 13/2008 & 18/2009 (Logistik), No. 14/2014 (Disabilitas), No. 17/2011 & 1/2012 (Relawan/Destana), No. 15/2011 & 5/2017 (Jitupasna/R3P)"
+            "UU No. 24/2007 Pasal 26, 35–36, 44–47 • UU PDP No. 27/2022 • PP No. 21/2008 • Perka BNPB No. 2/2012 (KRB), No. 1/2025 & 3/2026 (Renas/RPBD), No. 1/2018 (EWS), No. 13/2010 & 7/2015 (Evakuasi)",
+        "Tanggap Darurat, Pusdalops-PB, SKPDB/ICS & Tata Naskah Dinas" to
+            "UU No. 24/2007 Pasal 18–21, 27, 48–50 • Perka BNPB No. 15/2012 (Pusdalops-PB), No. 3/2016 (SKPDB/ICS), No. 9/2008 (TRC), No. 8/2019 (Satu Data Bencana) • Permendagri No. 1/2023 & Perbup Mukomuko No. 16/2024 (Tata Naskah Dinas)",
+        "Logistik Anti-Kecurangan, Posko GEDSI, Relawan & Pascabencana DaLA" to
+            "UU No. 24/2007 Pasal 51–55, 57–65, 74–75 • UU PDP No. 27/2022 • Perka BNPB No. 13/2008 & 18/2009 (Logistik), No. 14/2014 (Disabilitas), No. 17/2011 & 1/2012 (Relawan/Destana), No. 15/2011 & 5/2017 (Jitupasna/R3P)"
     )
 
     /**

@@ -164,10 +164,10 @@ object RegionalReplicationNotePdfExporter {
                     points = listOf(
                         "• Antarmuka Two-Tier (Ruang Publik 3-Zona tanpa login vs Ruang Kerja Petugas berbasis 8 Role RBAC & Google Sign-In) lengkap dengan In-App SOP Kontekstual di setiap layar.",
                         "• Mesin pelaporan warga offline-first (Room SQLite + antrean sinkronisasi otomatis + kamera watermark GPS), tombol SOS tahan 3 detik, Validasi Anti-HOAX Metode Pembuktian Terbalik (Cross-Check Kades/Lurah/Camat + blokir hash SHA-256), serta Validasi Keras Proof of Work TRC.",
-                        "• Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline) untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, Perangkat Desa/Destana).",
-                        "• Manajemen Posko pengungsi (anti-duplikasi NIK 16 digit), gudang logistik FEFO (alarm kedaluwarsa & stok kritis), modul DaLA/JITUPASNA, Relawan Device Binding, serta arsitektur siap-API prediksi AI GEOMIMO BRIN untuk Karhutla.",
-                        "• Sistem Sirene Peringatan Dini Four-Eyes Principle, E-Office tata naskah dinas, alur persetujuan TTE Internal QR (dengan opsi Slide ON/OFF Kolom TTE Kiri & verifikasi publik bermasking NIP), Bagikan Laporan WA (JPG Resolusi Tinggi), Rollover Arsip Bulanan Otomatis + Cover Audit, serta Akun Demo Bersama BPBD (Mode Sandbox Terisolasi) untuk studi tiru antar-daerah.",
-                        "• Literasi regulasi nasional (UU 24/2007, UU 43/2009 Kearsipan, UU ITE & PP 71/2019, Perpres 95/2018 SPBE, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7/2020)."
+                        "• Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline) untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, Perangkat Desa/Destana), 36 Notifikasi Edukasi Kesiapsiagaan Acak (prinsip 'Early Warning harus menghasilkan Early Action') plus Panel Cloud Pusdalops, pengaturan Anti-Spam Triase Kuning & Oranye (kondisional jeda 2 jam fokus Nowcasting BMKG & Anomali Hidrometeorologi), serta Synthesizer Audio Sirine Darurat Autentik (Wail/Yelp + pengumuman suara Bahasa Indonesia offline).",
+                        "• Manajemen Posko & Logistik FEFO ber-Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual, ML Kit Play Services OCR ringan tanpa menyimpan foto KTP sesuai UU PDP No. 27/2022, jalur siap-API PKS Disdukcapil, Pengaman KTP Luar Daerah UU 24/2007, stempel audit Stock Opname), modul DaLA/JITUPASNA, Relawan Device Binding, serta arsitektur siap-API prediksi AI GEOMIMO BRIN untuk Karhutla.",
+                        "• Skema Khusus SKPDB (Perka BNPB No. 3/2016) — Panel 2B Posko Utama & Staf Komando, generator PDF Keputusan Kepala Daerah Aktivasi SKPDB ber-Kop Lambang Negara Garuda Pancasila (Permendagri No. 1/2023) plus Upload SK Resmi Setda tersinkron Cloud, Sirene Peringatan Dini Four-Eyes Principle, E-Office tata naskah dinas, TTE Internal QR (Slide ON/OFF Kolom Kiri & verifikasi publik bermasking NIP), Bagikan WA (JPG Resolusi Tinggi), Rollover Arsip Bulanan + Cover Audit, serta Akun Demo Bersama BPBD (Sandbox Terisolasi).",
+                        "• Literasi regulasi nasional (UU 24/2007, UU PDP No. 27/2022, UU 43/2009 Kearsipan, UU ITE & PP 71/2019, Perpres 95/2018 SPBE, Perka BNPB No. 3/2016 SKPDB, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7/2020)."
                     )
                 ),
                 NoteSubSection(
@@ -175,10 +175,10 @@ object RegionalReplicationNotePdfExporter {
                     title = "Komponen Wajib Disesuaikan per Kabupaten/Kota Pemesan",
                     summary = "Seluruh elemen berikut wajib diganti mengikuti kondisi geografis, hukum, dan organisasi daerah masing-masing:",
                     points = listOf(
-                        "1. Data Wilayah & BMKG: Daftar seluruh kecamatan/kelurahan, kode wilayah ADM4 BMKG untuk prakiraan cuaca, koordinat lat/lon pusat pemerintahan untuk jarak gempa, serta fitur pesisir/pasang surut (perlu sakelar aktif/nonaktif untuk kabupaten daratan tanpa garis pantai).",
+                        "1. Data Wilayah, BMKG & Kode NIK Kemendagri: Daftar seluruh kecamatan/kelurahan, kode wilayah ADM4 BMKG, kode 6-digit wilayah NIK Kemendagri (provinsi + kab/kota + daftar kecamatan, menggantikan 170601–170615 milik Mukomuko), koordinat lat/lon pusat pemerintahan untuk jarak gempa, serta sakelar fitur pesisir/pasang surut untuk kabupaten daratan.",
                         "2. Titik Evakuasi & Peta Bahaya: Daftar resmi TEA/TES/Shelter pengungsian, koordinat posko tetap, serta lapisan peta rawan bencana (GeoJSON/KRB) kabupaten/kota terkait.",
-                        "3. Trilogi Kebijakan & Regulasi Lokal: Dokumen KRB daerah, RPB daerah (termasuk kode nomenklatur program daerah), serta Perda RTRW kabupaten/kota pemesan.",
-                        "4. Identitas Instansi & Birokrasi: Nama aplikasi & semboyan baru, logo Pemda/BPBD, kop surat PDF E-Office, format nomor surat instansi, nomor darurat lokal (selain 112/117), serta daftar awal ASN/pejabat penandatangan TTE."
+                        "3. Trilogi Kebijakan & Regulasi Lokal: Dokumen KRB daerah, RPB daerah (termasuk kode nomenklatur program daerah), Perda RTRW, serta Perbup/Perwali Tata Naskah Dinas lokal (menggantikan Perbup Mukomuko No. 16 Tahun 2024) dan materi edukasi lokal melalui Panel Cloud Pusdalops.",
+                        "4. Identitas Instansi & Birokrasi: Nama aplikasi & semboyan baru, logo Pemda/BPBD, kop surat PDF E-Office, nama Kepala Daerah & Wakil Kepala Daerah, format nomor surat instansi/SKPDB, nomor darurat lokal (selain 112/117), serta daftar awal ASN/pejabat penandatangan TTE."
                     )
                 )
             )
@@ -198,7 +198,7 @@ object RegionalReplicationNotePdfExporter {
                     title = "Ekstraksi Profil Daerah (RegionalConfig)",
                     summary = "Agar tidak perlu membangun ulang aplikasi dari nol setiap ada permintaan daerah lain, kode sumber dirapikan dengan memisahkan konfigurasi dari logika utama:",
                     points = listOf(
-                        "1. Satu objek konfigurasi pusat (RegionalConfig) yang memuat: namaPemda, namaBpbd, kodeBpbdSingkat, namaAplikasi, semboyan, centerLatLon, hasCoastalTsunamiRisk, kodeBmkgDefault, hotlineDarurat, dan formatKopSurat.",
+                        "1. Satu objek konfigurasi pusat (RegionalConfig) yang memuat: namaPemda, namaBpbd, kodeBpbdSingkat, namaAplikasi, semboyan, centerLatLon, hasCoastalTsunamiRisk, kodeBmkgDefault, nikRegionPrefix (mis. 1706 untuk Mukomuko) & peta kode kecamatan NIK, hotlineDarurat, dan formatKopSurat.",
                         "2. Katalog wilayah dinamis (RegionDistrictCatalog) dan katalog regulasi daerah (RegionalLegalCatalog) dibaca dari berkas JSON/aset terstruktur per daerah, bukan ditulis langsung (hardcoded) di komponen UI."
                     )
                 ),
