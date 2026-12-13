@@ -205,8 +205,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "MANDAT",
-            title = "Filosofi Kemandirian (Zero APBD) & Komitmen Penguatan Pengabdian ASN Pusdalops-PB",
-            body = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
+            title = "Pernyataan Pengembang, Filosofi Kemandirian (Zero APBD) & Aplikasi Rujukan Dual-Entry",
+            body = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Pengembang menyatakan dan meyakini SIPAGAR KITA sebagai pionir Aplikasi Rujukan resmi informasi kebencanaan, pelaporan, dan komando daerah di Kabupaten Mukomuko yang bersifat Dual-Entry—menyatukan masyarakat, petugas, dan pemangku kebijakan dalam satu ekosistem yang berani melampaui capaian aplikasi kebencanaan konvensional yang hanya berfokus pada satu aspek penilaian dan capaian tertentu. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
             accentRgb = Color.rgb(15, 118, 110)
         )
     )
@@ -1636,8 +1636,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "PENUTUP & RILIS",
-            title = "Filosofi Pengabdian (Zero APBD) & Pernyataan Rilis: Perisai yang Memperkuat ASN dan Melindungi Warga",
-            body = "Hadirin yang kami muliakan, SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko. Dari desa terjauh hingga meja komando pimpinan daerah, kita berdiri dalam satu barisan — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama!",
+            title = "Pernyataan Pengembang, Filosofi Pengabdian (Zero APBD) & Aplikasi Rujukan Dual-Entry",
+            body = "Hadirin yang kami muliakan, SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Kami menyatakan dan meyakini SIPAGAR KITA sebagai pionir Aplikasi Rujukan resmi informasi kebencanaan, pelaporan, dan komando terpadu bagi masyarakat, petugas, dan pemangku kebijakan di Kabupaten Mukomuko yang bersifat Dual-Entry—berani melampaui capaian aplikasi kebencanaan konvensional yang hanya berfokus pada satu aspek penilaian dan capaian tertentu. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko. Dari desa terjauh hingga meja komando pimpinan daerah, kita berdiri dalam satu barisan — Lebih Cepat Merespons, Lebih Tepat Melindungi, dan Lebih Tangguh Bangkit Bersama!",
             accentRgb = Color.rgb(15, 118, 110)
         )
     )

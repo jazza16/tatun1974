@@ -226,7 +226,8 @@ object PreparednessEducationNotificationHelper {
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notif_bpbd)
+            .setColor(0xFFEA580C.toInt())
             .setContentTitle(message.title)
             .setContentText(message.body)
             .setSubText(subTextLabel)

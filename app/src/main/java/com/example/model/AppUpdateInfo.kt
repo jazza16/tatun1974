@@ -28,11 +28,13 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     version = "2.0.1",
-    releaseDate = "12 Desember 2026",
+    releaseDate = "13 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.0.1: Scan Cepat e-KTP Terkunci, Audio Sirine Darurat Autentik & Stabilisasi Sistem",
+    releaseName = "Rilis Stabil v2.0.1: Foto Bukti TRC Full HD 1080p, Logo Utuh Notifikasi BPBD, Scan Cepat e-KTP Terkunci & Audio Sirine Darurat",
     highlights = listOf(
+        "Peningkatan Kamera Foto Bukti Penanganan TRC (Proof of Work) Full HD 1080p: Pengambilan foto tindak lanjut lapangan petugas kini menggunakan tangkapan kamera resolusi penuh hingga Full HD 1080p (menggantikan tangkapan buram beresolusi rendah), dilengkapi koreksi orientasi EXIF otomatis, penyesuaian ukuran teks watermark anti-terpotong, pratinjau utuh, serta pemuatan gambar resolusi tinggi dari server.",
+        "Perbaikan Tampilan Utuh Logo BPBD pada Ikon Aplikasi & Notifikasi: Penyempurnaan ikon adaptif aplikasi dan panel notifikasi agar logo bulat BPBD Kabupaten Mukomuko tampil utuh beserta lingkaran teks merah-putihnya di atas latar putih bersih tanpa terpotong, serta penggantian ikon bilah status notifikasi edukasi kesiapsiagaan dengan siluet logo BPBD transparan.",
         "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko (170601–170615): Penguncian kolom NIK dan Nama Keluarga dengan OCR kamera offline dan perlindungan data sesuai UU PDP No. 27/2022.",
         "Audio Sirine Darurat Autentik & Fitur Tes Alarm Sirene: Synthesizer PCM sirine darurat naik-turun (Wail & Yelp) bergetar lengkap dengan pengumuman suara resmi Bahasa Indonesia offline untuk kesiapsiagaan 24 jam.",
         "Optimalisasi Alur TTE Mandiri & Stabilisasi Kinerja Antarmuka: Peningkatan efisiensi pratinjau dokumen, penajaman label menu konsol dasbor, serta kelengkapan uji unit otomasi."
@@ -390,7 +392,7 @@ data class AppUpdateState(
     val isPermanentlyInstalled: Boolean = true,
     val lastCheckedVersion: String = "2.0.1",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.0.1 \"Pemisahan Dokumen Pribadi Developer (TTE ARSITEK SISTEM) & Stabilisasi Sistem\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.0.1 \"Foto Bukti TRC Full HD 1080p, Logo Utuh Notifikasi BPBD & Stabilisasi Sistem\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

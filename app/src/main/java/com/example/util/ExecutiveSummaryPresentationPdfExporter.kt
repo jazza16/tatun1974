@@ -109,7 +109,7 @@ object ExecutiveSummaryPresentationPdfExporter {
         ExecutiveSection(
             numberTitle = "1. Pembukaan, Urgensi Lapangan & Tujuan Strategis",
             accentHex = 0xFF1D4ED8.toInt(),
-            leadParagraph = "SIPAGAR KITA (Sistem Informasi & Komando Terpadu Kebencanaan) adalah platform digital komando dan layanan publik kebencanaan terpadu BPBD Kabupaten Mukomuko yang dibangun untuk memangkas waktu respons darurat (Golden Time) dalam satu aplikasi resmi.",
+            leadParagraph = "SIPAGAR KITA (Sistem Informasi & Komando Terpadu Kebencanaan) adalah platform digital komando dan layanan publik kebencanaan terpadu BPBD Kabupaten Mukomuko yang dirancang sebagai Aplikasi Rujukan utama informasi kebencanaan, edukasi, pelaporan, dan pengendalian krisis bagi masyarakat, petugas, maupun pemangku kebijakan. Sebagai pionir sistem Dual-Entry yang menyatukan layanan warga dan komando operasi dalam satu platform, SIPAGAR KITA hadir melampaui pendekatan aplikasi kebencanaan konvensional yang hanya berfokus pada satu aspek tertentu sekaligus memangkas waktu respons darurat (Golden Time).",
             points = listOf(
                 ExecutivePoint(
                     label = "Bentang Wilayah Luas dengan Risiko Multibahaya Tinggi",
@@ -231,9 +231,13 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ExecutivePoint(
                     label = "Penguatan Tata Kelola & Kesiapsiagaan Daerah",
                     description = "Hal lain yang dirasa perlu guna mendukung peningkatan Indeks Kapasitas Daerah (IKD) dan akuntabilitas audit instansi."
+                ),
+                ExecutivePoint(
+                    label = "Sosialisasi kepada Kades, Lurah, Camat, Masyarakat & Perangkat Daerah",
+                    description = "Agar SIPAGAR KITA disosialisasikan secara menyeluruh kepada Kepala Desa (Kades), Lurah, Camat, masyarakat luas, dan perangkat daerah lainnya di Kabupaten Mukomuko sebagai sarana resmi penyampaian informasi kebencanaan, edukasi kesiapsiagaan, pelaporan cepat kejadian di lapangan, serta koordinasi tindak lanjut sesuai tugas dan fungsi masing-masing."
                 )
             ),
-            closingQuote = "\"Melalui naskah paparan ini, kami menyerahkan hasil ikhtiar inovasi teknologi SIPAGAR KITA v${BuildConfig.VERSION_NAME} kepada Pimpinan Pemerintah Daerah dan Kepala Pelaksana BPBD Kabupaten Mukomuko. Keputusan penetapan regulasi, SOP operasional kedinasan, dan pemanfaatan penuh oleh ASN sepenuhnya menjadi kewenangan Pimpinan dan Dinas terkait.\""
+            closingQuote = "\"SIPAGAR KITA v${BuildConfig.VERSION_NAME} diyakini dan dihadirkan sebagai pionir Aplikasi Rujukan resmi kebencanaan Kabupaten Mukomuko bersifat Dual-Entry yang menyatukan informasi kebencanaan, pelaporan masyarakat, operasional petugas, serta kendali pemangku kebijakan dalam satu platform—melampaui capaian aplikasi kebencanaan yang hanya berfokus pada satu aspek penilaian dan capaian tertentu. Melalui naskah paparan ini, kami menyerahkan hasil ikhtiar inovasi teknologi tersebut kepada Pimpinan Pemerintah Daerah dan Kepala Pelaksana BPBD Kabupaten Mukomuko. Keputusan penetapan regulasi, SOP operasional kedinasan, serta pemanfaatan penuhnya sepenuhnya menjadi kewenangan Pimpinan dan Dinas terkait.\""
         )
     )
 
