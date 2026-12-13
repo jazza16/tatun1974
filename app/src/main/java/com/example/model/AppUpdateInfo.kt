@@ -31,11 +31,11 @@ val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     releaseDate = "12 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.0.1: Pemisahan Dokumen Pribadi Developer (TTE ARSITEK SISTEM) & Stabilisasi Sistem",
+    releaseName = "Rilis Stabil v2.0.1: Scan Cepat e-KTP Terkunci, Audio Sirine Darurat Autentik & Stabilisasi Sistem",
     highlights = listOf(
-        "Pembaruan v2.0.1: Pemisahan tegas kelima dokumen sisi login (Dokumen Teknis & Alur, Keynote Launching, Referensi SOP Bab 1–5, Proposal Penawaran Kerja Sama Mandiri & Catatan Replikasi, serta Naskah Ringkas Presentasi Pimpinan) sebagai Dokumen Pribadi Developer dengan penandatangan TTE ARSITEK SISTEM (HITATUN ARAZAK, S.Kom) yang terpisah secara hukum dan administratif dari Naskah Dinas & SK Resmi BPBD Kabupaten Mukomuko.",
-        "Optimalisasi Alur TTE Mandiri & Integrasi Tombol PDF: Peningkatan efisiensi alur pengajuan TTE 1-klik pada pratinjau dokumen pribadi developer serta validasi penandatanganan ARSITEK SISTEM pada Sesi Administrator.",
-        "Stabilisasi Kinerja Umum & Sinkronisasi Komponen UI: Peningkatan stabilitas antarmuka, penajaman teks label dokumen di menu overflow & konsol dasbor, serta kelengkapan uji unit otomasi lokal."
+        "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko (170601–170615): Penguncian kolom NIK dan Nama Keluarga dengan OCR kamera offline dan perlindungan data sesuai UU PDP No. 27/2022.",
+        "Audio Sirine Darurat Autentik & Fitur Tes Alarm Sirene: Synthesizer PCM sirine darurat naik-turun (Wail & Yelp) bergetar lengkap dengan pengumuman suara resmi Bahasa Indonesia offline untuk kesiapsiagaan 24 jam.",
+        "Optimalisasi Alur TTE Mandiri & Stabilisasi Kinerja Antarmuka: Peningkatan efisiensi pratinjau dokumen, penajaman label menu konsol dasbor, serta kelengkapan uji unit otomasi."
     )
 )
 
