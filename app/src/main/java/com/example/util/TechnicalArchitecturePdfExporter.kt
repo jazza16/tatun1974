@@ -213,8 +213,8 @@ object TechnicalArchitecturePdfExporter {
 
     fun exportTechnicalGuideToPdf(
         context: Context,
-        officerName: String = "HITATUN ARAZAK, S.Kom",
-        officerNip: String = "197401162006041004",
+        officerName: String = com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+        officerNip: String = "DEV-ARSITEK-SISTEM",
         preferDirectView: Boolean = true,
         shareAfterExport: Boolean = true
     ): File? {

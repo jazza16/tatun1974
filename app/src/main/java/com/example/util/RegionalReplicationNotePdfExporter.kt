@@ -301,7 +301,7 @@ object RegionalReplicationNotePdfExporter {
                         "1. Kekuatan utama SIPAGAR KITA adalah kesatuan arsitektur hulu-ke-hilir yang patuh terhadap UU Penanggulangan Bencana, kearsipan digital ANRI, UU PDP, serta standar SPBE.",
                         "2. Menjaga Kabupaten Mukomuko sebagai implementasi acuan awal (reference implementation) membuktikan keandalan sistem di wilayah berisiko tinggi (IRBI 164,32), sekaligus menjadi pijakan kolaborasi adopsi yang sah di daerah lain.",
                         "3. Prinsip Etis Pengabdian (Zero APBD): SIPAGAR KITA lahir dari ketulusan dan kemandirian untuk menjawab keterbatasan sarpras dengan inovasi teknologi—hadir sebagai perisai yang memperkuat pengabdian ASN dan melindungi keselamatan masyarakat.",
-                        "4. Kontak Resmi Pemrakarsa / Pengembang Mandiri (ARSITEK SISTEM): HITATUN ARAZAK, S.Kom • Email: jazzakallah@gmail.com • GitHub/IG: @takajuikgue / tathoenz_arazak."
+                        "4. Kontak Resmi Pemrakarsa / Pengembang Mandiri (ARSITEK SISTEM): HITATUN ARAZAK • Email: jazzakallah@gmail.com • GitHub/IG: @takajuikgue / tathoenz_arazak."
                     )
                 )
             )

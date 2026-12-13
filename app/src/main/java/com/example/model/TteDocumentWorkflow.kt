@@ -31,7 +31,7 @@ object TteDocumentCategory {
     const val NASKAH_PRESENTASI_DEV = "NASKAH_PRESENTASI_DEV"
 
     const val DEVELOPER_ROLE_TITLE = "ARSITEK SISTEM"
-    const val DEVELOPER_PERSONAL_NAME = "HITATUN ARAZAK, S.Kom"
+    const val DEVELOPER_PERSONAL_NAME = "HITATUN ARAZAK"
     const val DEVELOPER_HANDLE = "tathoenz_arazak"
     const val DEVELOPER_IDENTITY_SUB = "Pengembang Mandiri • SIPAGAR KITA"
     const val DEVELOPER_JABATAN_LABEL = "ARSITEK SISTEM (Pengembang Mandiri SIPAGAR KITA)"
