@@ -142,17 +142,33 @@ suspend fun autoSubmitTteSpecIfNeeded(
             actorRole = actorRole
         )
     } else {
-        val defaultSignatory = authorizedSignatories.firstOrNull {
-            it.role.contains("Pengawas", ignoreCase = true) ||
-                it.role.contains("Kalak", ignoreCase = true) ||
-                it.role.contains("Manajer", ignoreCase = true)
-        } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
-            id = "SIGNATORY_DEFAULT_KALAKSA",
-            nip = "197906072006041011",
-            fullName = "RURI IRWANDI, ST, MT",
-            role = "Pengawas",
-            unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
-        )
+        val isDevDoc = spec.isDeveloperPersonalDocument ||
+            TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
+        val defaultSignatory = if (isDevDoc) {
+            authorizedSignatories.firstOrNull {
+                SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
+                    it.fullName.contains("HITATUN", ignoreCase = true) ||
+                    it.role.contains("Manajer", ignoreCase = true)
+            } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
+                id = "DEV_ARSITEK_SISTEM",
+                nip = "197401282006041006",
+                fullName = TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+                role = "Manajer Pusdalops-PB",
+                unit = TteDocumentCategory.DEVELOPER_JABATAN_LABEL
+            )
+        } else {
+            authorizedSignatories.firstOrNull {
+                it.role.contains("Pengawas", ignoreCase = true) ||
+                    it.role.contains("Kalak", ignoreCase = true) ||
+                    it.role.contains("Manajer", ignoreCase = true)
+            } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
+                id = "SIGNATORY_DEFAULT_KALAKSA",
+                nip = "197906072006041011",
+                fullName = "RURI IRWANDI, ST, MT",
+                role = "Pengawas",
+                unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
+            )
+        }
         return@withContext tteRepo.submitDocumentForTteApproval(
             spec = spec,
             targetSignatory = defaultSignatory,
@@ -199,6 +215,10 @@ fun UniversalTteActionBar(
         TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
     }
     val isMultiSignatoryDoc = resolvedMultiSignatories.size >= 2
+    val isDevPersonalDoc = remember(spec) {
+        spec.isDeveloperPersonalDocument ||
+            TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
+    }
 
     val latestRequest: SignatureRequestRecord? = remember(documentRequests) {
         documentRequests.firstOrNull()
@@ -341,6 +361,10 @@ fun UniversalTteActionBar(
                                 "Ajukan TTE 1-Klik (${resolvedMultiSignatories.size} Pejabat)"
                             isMultiSignatoryDoc ->
                                 "Ajukan TTE QR 1-Klik (${resolvedMultiSignatories.size} Penandatangan Sekaligus)"
+                            isDevPersonalDoc && compact ->
+                                "Ajukan TTE ARSITEK SISTEM (1-Klik)"
+                            isDevPersonalDoc ->
+                                "Ajukan TTE QR ARSITEK SISTEM (${TteDocumentCategory.toDisplayLabel(spec.category)})"
                             compact ->
                                 "Ajukan TTE QR (1-Klik)"
                             else ->
@@ -362,7 +386,7 @@ fun UniversalTteActionBar(
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
-                            text = "Pilih Pejabat",
+                            text = if (isDevPersonalDoc) "Pilih Akun TTE" else "Pilih Pejabat",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (darkSurface) Color(0xFF7DD3FC) else Color(0xFF0369A1)
@@ -710,13 +734,21 @@ fun UniversalTteActionBar(
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Disetujui • TTE Internal BPBD Sah",
+                                    text = if (isDevPersonalDoc) {
+                                        "Disetujui • TTE Mandiri ARSITEK SISTEM"
+                                    } else {
+                                        "Disetujui • TTE Internal BPBD Sah"
+                                    },
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF166534)
                                 )
                                 Text(
-                                    text = "Pejabat: ${latestRequest.targetSignatoryName} • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}",
+                                    text = if (isDevPersonalDoc) {
+                                        "Penanda Tangan: ${latestRequest.targetSignatoryName} (ARSITEK SISTEM) • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
+                                    } else {
+                                        "Pejabat: ${latestRequest.targetSignatoryName} • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
+                                    },
                                     fontSize = 10.5.sp,
                                     color = if (darkSurface) Color(0xFFDCFCE7) else Color(0xFF14532D)
                                 )
@@ -1276,13 +1308,26 @@ fun UniversalTteSubmissionDialog(
     }
     var expandedSlotKey by remember { mutableStateOf<String?>(null) }
 
-    var selectedSignatory by remember(authorizedSignatories) {
+    val isDevDocInDialog = remember(spec) {
+        spec.isDeveloperPersonalDocument ||
+            TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
+    }
+
+    var selectedSignatory by remember(authorizedSignatories, isDevDocInDialog) {
         mutableStateOf(
-            authorizedSignatories.firstOrNull {
-                it.role.contains("Pengawas", ignoreCase = true) ||
-                    it.role.contains("Kalak", ignoreCase = true) ||
-                    it.role.contains("Manajer", ignoreCase = true)
-            } ?: authorizedSignatories.firstOrNull()
+            if (isDevDocInDialog) {
+                authorizedSignatories.firstOrNull {
+                    SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
+                        it.fullName.contains("HITATUN", ignoreCase = true) ||
+                        it.role.contains("Manajer", ignoreCase = true)
+                } ?: authorizedSignatories.firstOrNull()
+            } else {
+                authorizedSignatories.firstOrNull {
+                    it.role.contains("Pengawas", ignoreCase = true) ||
+                        it.role.contains("Kalak", ignoreCase = true) ||
+                        it.role.contains("Manajer", ignoreCase = true)
+                } ?: authorizedSignatories.firstOrNull()
+            }
         )
     }
     var dropdownExpanded by remember { mutableStateOf(false) }
@@ -1319,10 +1364,10 @@ fun UniversalTteSubmissionDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = if (isMultiSignatory) {
-                        "Auto-Request TTE (${multiSlotSelections.size} Penandatangan)"
-                    } else {
-                        "Ajukan TTE QR Pejabat"
+                    text = when {
+                        isMultiSignatory -> "Auto-Request TTE (${multiSlotSelections.size} Penandatangan)"
+                        isDevDocInDialog -> "Ajukan TTE QR ARSITEK SISTEM"
+                        else -> "Ajukan TTE QR Pejabat"
                     },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,

@@ -285,12 +285,14 @@ object TteSignaturePlacementStandard {
             return SLOT_RIGHT_BOX
         }
 
-        // 6. DOKUMEN PANEL PENGESAHAN BERBINGKAI KANAN (Direktori Relawan, SOP, Panduan Teknis, Hukum, Keynote)
+        // 6. DOKUMEN PANEL PENGESAHAN BERBINGKAI KANAN (Direktori Relawan, SOP, Panduan Teknis, Proposal, Presentasi, Hukum, Keynote)
         if (
             typeNorm == "DIREKTORI_RELAWAN" ||
             typeNorm == "SOP_OPERASIONAL" ||
             typeNorm == "DOK_TEKNIS" ||
             typeNorm == "DOKUMEN_TEKNIS_LITERASI" ||
+            typeNorm == "PROPOSAL_KERJASAMA_DEV" ||
+            typeNorm == "NASKAH_PRESENTASI_DEV" ||
             typeNorm == "PANDUAN_TEKNIS_ARSITEKTUR" ||
             typeNorm == "DOKUMEN_ HUKUM_LITERASI" ||
             typeNorm == "DOKUMEN_HUKUM_LITERASI" ||

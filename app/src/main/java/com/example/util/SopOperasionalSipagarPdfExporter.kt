@@ -90,8 +90,8 @@ object SopOperasionalSipagarPdfExporter {
     const val DOCUMENT_TITLE =
         "DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) APLIKASI SIPAGAR KITA"
     const val DOCUMENT_SUBTITLE =
-        "Pedoman Operasional, Penanganan Gagal Operasi (Troubleshooting), Keamanan Data & Pemeliharaan Sistem"
-    const val DOCUMENT_NUMBER = "300.2.1/SOP-001/BPBD-MMK/XII/2026"
+        "Dokumen Referensi Teknis Pribadi Developer (ARSITEK SISTEM) — Ditujukan kepada Pemerintah / BPBD"
+    const val DOCUMENT_NUMBER = "DEV-ARST/SOP-003/SIPAGAR/XII/2026"
 
     data class SopSubSection(
         val code: String,
@@ -124,7 +124,8 @@ object SopOperasionalSipagarPdfExporter {
                         "• Realitas Keterbatasan Sarana & Prasarana (Sarpras) BPBD Mukomuko: Di tengah ancaman tersebut, Indeks Kapasitas Daerah (IKD) Kabupaten Mukomuko masih berada di angka 0,29 (Kategori RENDAH). BPBD Mukomuko menghadapi keterbatasan nyata dari sisi Sarpras fisik—mulai dari terbatasnya jumlah sensor peringatan dini (Early Warning System / EWS) di lapangan, keterbatasan armada dan alat komunikasi jarak jauh, hingga keterbatasan jangkauan pantau simultan dari pesisir Samudra Hindia sampai perbukitan TNKS.",
                         "• Solusi Inovatif Tanpa Beban Pengadaan Alat Mahal: SIPAGAR KITA menjawab keterbatasan sarpras tersebut dengan mengubah ponsel Android yang sudah ada di genggaman setiap petugas dan warga menjadi jaringan sensor pelaporan bergeotag GPS, penerima alarm peringatan dini 24 jam, dan pusat komando bergerak (mobile command center).",
                         "• Prinsip Operasional: Mengedepankan prinsip 'Satu Data, Satu Langkah, Siaga Mukomuko', memastikan setiap laporan warga ditindaklanjuti dengan cepat, akurat, dan dapat dipertanggungjawabkan secara hukum maupun administratif.",
-                        "• Filosofi Kemandirian (Zero APBD) & Penguatan Peran ASN: SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko."
+                        "• Filosofi Kemandirian (Zero APBD) & Penguatan Peran ASN: SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
+                        "• Pemisahan Kepentingan Developer (Dev) vs Dinas (BPBD): Dokumen panduan SOP sistem ini merupakan naskah referensi teknis pribadi Developer (ARSITEK SISTEM) yang ditujukan kepada Pemerintah Daerah / BPBD. Penetapan tata naskah dinas, SK operasional, dan komando ASN internal tetap menjadi kewenangan penuh Pejabat BPBD / Kepala Daerah sesuai regulasi yang berlaku."
                     )
                 ),
                 SopSubSection(
@@ -621,9 +622,9 @@ object SopOperasionalSipagarPdfExporter {
             cursorY += 6f
         }
 
-        // Lembar Pengesahan di akhir dokumen (dibungkus StaticLayout & auto-shrink agar tidak pernah terpotong tepi halaman)
-        val signHeader = "PENGESAHAN DOKUMEN STANDAR OPERASIONAL PROSEDUR (SOP) SIPAGAR KITA"
-        val signSub = "Ditetapkan di: Kota Mukomuko • Tanggal Cetak: $timestampStr • Dicetak oleh Sesi Admin: $displayOfficerName (NIP: $displayOfficerNip)"
+        // Lembar Pengesahan Pribadi Developer (ARSITEK SISTEM) di akhir dokumen
+        val signHeader = "PENGESAHAN DOKUMEN REFERENSI SOP SISTEM (PRIBADI DEVELOPER)"
+        val signSub = "Disusun di: Kota Mukomuko • Tanggal Cetak: $timestampStr • Ditujukan Kepada: Pemerintah Daerah / BPBD sebagai Referensi Teknis"
         val signSubLayout = buildStaticLayout(
             text = signSub,
             paint = bodyPaint,
@@ -665,7 +666,7 @@ object SopOperasionalSipagarPdfExporter {
             maxWidth = contentWidth,
             basePaint = titlePaint,
             initialFontSize = 11.0f,
-            minFontSize = 7.6f
+            minFontSize = 7.4f
         )
         cursorY += 6f
 
@@ -687,39 +688,22 @@ object SopOperasionalSipagarPdfExporter {
 
         val leftInnerMaxW = (boxLeft.width() - 16f).coerceAtLeast(80f)
         val rightInnerMaxW = (boxRight.width() - 16f).coerceAtLeast(80f)
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Disusun & Diverifikasi Oleh:", boxLeft.left + 8f, boxLeft.top + 14f, leftInnerMaxW, boldBodyPaint, 9.0f, 6.8f)
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Lead Software Engineer & Admin Sistem TI", boxLeft.left + 8f, boxLeft.top + 27f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pusdalops-PB BPBD Kab. Mukomuko", boxLeft.left + 8f, boxLeft.top + 40f, leftInnerMaxW, bodyPaint, 8.8f, 6.5f)
-        if (isOfficialSession && approvedSopTte != null) {
-            val requesterText = "Pemohon: ${approvedSopTte.requestedByName.ifBlank { displayOfficerName }}"
-            PdfTextAutoShrinkHelper.drawAutoShrinkText(
-                canvas,
-                requesterText,
-                boxLeft.left + 8f,
-                boxLeft.bottom - 10f,
-                leftInnerMaxW,
-                bodyPaint,
-                8.0f,
-                6.2f
-            )
-        }
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pemisahan Kepentingan Dev vs Dinas:", boxLeft.left + 8f, boxLeft.top + 14f, leftInnerMaxW, boldBodyPaint, 8.8f, 6.4f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Dokumen Pribadi Developer (Non-Dinas)", boxLeft.left + 8f, boxLeft.top + 28f, leftInnerMaxW, bodyPaint, 8.4f, 6.2f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Ditujukan Kepada: Pemerintah / BPBD", boxLeft.left + 8f, boxLeft.top + 41f, leftInnerMaxW, bodyPaint, 8.4f, 6.2f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "SK & Komando Dinas tetap memakai TTE BPBD.", boxLeft.left + 8f, boxLeft.bottom - 10f, leftInnerMaxW, bodyPaint, 7.8f, 6.0f)
 
         val rightCenterX = boxRight.centerX()
         val centeredBoldPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER }
         val centeredBodyPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
 
-        val roleLabel = approvedSopTte?.targetSignatoryJabatan?.takeIf { it.isNotBlank() }
-            ?: approvedSopTte?.targetSignatoryRole?.takeIf { it.isNotBlank() }
-            ?: "Kepala Pelaksana / Manajer Pusdalops-PB"
-        val signatoryName = approvedSopTte?.targetSignatoryName?.takeIf { it.isNotBlank() }
-            ?: "RURI IRWANDI, ST. MT"
-        val nipFormatted = approvedSopTte?.targetSignatory?.takeIf { it.isNotBlank() }
-            ?.let { "NIP. $it" }
-            ?: "NIP. 197906072006041011"
+        val sopSigState = ReportExporter.resolveDeveloperDocumentSignatureBoxState(
+            approvedTte = approvedSopTte
+        )
 
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas,
-            if (isOfficialSession) "Disahkan Oleh: $roleLabel" else "Pusdalops-PB BPBD Kab. Mukomuko",
+            sopSigState.headerText,
             rightCenterX,
             boxRight.top + 13f,
             rightInnerMaxW,
@@ -739,22 +723,22 @@ object SopOperasionalSipagarPdfExporter {
             maxWidthPt = rightInnerMaxW,
             preferredQrSizePt = 56f
         )
-        if (isOfficialSession && approvedSopTte != null) {
+        sopSigState.approvedTte?.let { tte ->
             TteSignaturePlacementStandard.drawQrCenteredInBounds(
                 canvas = canvas,
                 centerXPt = rightCenterX,
                 topPt = sopSlotTop,
                 bottomPt = sopSlotBottom,
                 maxWidthPt = rightInnerMaxW,
-                verifyUrl = approvedSopTte.effectiveVerifyUrl,
+                verifyUrl = tte.effectiveVerifyUrl,
                 preferredQrSizePt = 56f
             )
         }
 
-        val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = isOfficialSession }
+        val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = sopSigState.showOfficerIdentity }
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = if (isOfficialSession) signatoryName else "Dokumen Informasi Publik",
+            text = sopSigState.primaryText,
             x = rightCenterX,
             y = boxRight.top + 96f,
             maxWidth = rightInnerMaxW,
@@ -764,7 +748,7 @@ object SopOperasionalSipagarPdfExporter {
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = if (isOfficialSession) nipFormatted else "Diunduh melalui Mode Warga",
+            text = sopSigState.secondaryText,
             x = rightCenterX,
             y = boxRight.top + 106f,
             maxWidth = rightInnerMaxW,
@@ -862,7 +846,7 @@ object SopOperasionalSipagarPdfExporter {
         val metaInnerMaxW = (contentWidth - 20f).coerceAtLeast(160f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Nomor : $DOCUMENT_NUMBER • Versi : v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • $timestampStr",
+            text = "Ref. Dev : $DOCUMENT_NUMBER • Versi : v${com.example.BuildConfig.VERSION_NAME} • $timestampStr",
             x = marginH + 10f,
             y = y + 13.5f,
             maxWidth = metaInnerMaxW,
@@ -872,13 +856,13 @@ object SopOperasionalSipagarPdfExporter {
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Pejabat / Sesi Admin : $officerName (NIP: $officerNip) • Pusdalops-PB BPBD Kab. Mukomuko",
+            text = "Penyusun : ${com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME} (${com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE}) • Peruntukan: Referensi Pemerintah/BPBD",
             x = marginH + 10f,
             y = y + 26.5f,
             maxWidth = metaInnerMaxW,
             basePaint = metaTextPaint,
-            initialFontSize = 8.2f,
-            minFontSize = 6.2f
+            initialFontSize = 8.0f,
+            minFontSize = 5.8f
         )
         y += 44f
         return y
@@ -908,13 +892,13 @@ object SopOperasionalSipagarPdfExporter {
         val leftMaxW = (pageWidth - (marginH * 2f) - rightWidth - 14f).coerceAtLeast(120f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Dokumen SOP SIPAGAR KITA ($DOCUMENT_NUMBER) — Pusdalops-PB BPBD Kabupaten Mukomuko",
+            text = "Referensi SOP SIPAGAR KITA ($DOCUMENT_NUMBER) — Dokumen Pribadi Developer (ARSITEK SISTEM)",
             x = marginH,
             y = footerY,
             maxWidth = leftMaxW,
             basePaint = footerPaint,
-            initialFontSize = 7.8f,
-            minFontSize = 5.8f
+            initialFontSize = 7.6f,
+            minFontSize = 5.6f
         )
         PdfTextAutoShrinkHelper.drawPdfText(canvas, rightLabel, pageWidth - marginH, footerY, rightPaint)
     }
@@ -1096,7 +1080,7 @@ object SopOperasionalSipagarPdfExporter {
                                     color = ComposeColor.White
                                 )
                                 Text(
-                                    text = "$DOCUMENT_NUMBER • Khusus Administrator (Polos Tanpa Kop Resmi)",
+                                    text = "$DOCUMENT_NUMBER • Dokumen Pribadi Developer (ARSITEK SISTEM)",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ComposeColor(0xFFFBBF24)
@@ -1187,7 +1171,7 @@ object SopOperasionalSipagarPdfExporter {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Dokumen Operasional & Pemulihan Internal Pusdalops-PB BPBD Kab. Mukomuko • Akses Terverifikasi: $officerName ($officerNip)",
+                                    text = "Dokumen Referensi SOP Sistem oleh Developer (ARSITEK SISTEM) untuk Pemerintah Daerah / BPBD — terpisah dari SK/Tata Naskah Dinas internal BPBD.",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ComposeColor(0xFFBBF7D0),
@@ -1271,14 +1255,15 @@ object SopOperasionalSipagarPdfExporter {
                         ),
                         category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
                         nomorSurat = DOCUMENT_NUMBER,
-                        docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
-                        perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
-                        pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",
+                        docTitle = "Referensi SOP Sistem SIPAGAR KITA (Dev)",
+                        perihal = "Dokumen Referensi Teknis SOP Penggunaan & Pemeliharaan Sistem dari Arsitek Sistem untuk Pemerintah/BPBD",
+                        pengirimTujuan = "Dari: ARSITEK SISTEM (Pengembang Mandiri) • Kepada: Pemerintah Daerah / BPBD",
+                        isDeveloperPersonalDocument = true,
                         generateDraftPdfFile = {
                             val bytes = generateSopPdfBytes(
                                 context = context,
-                                officerName = officerName.ifBlank { "Administrator Pusdalops-PB" },
-                                officerNip = officerNip.ifBlank { "ADMIN-TI-BPBD" }
+                                officerName = officerName.ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME },
+                                officerNip = officerNip.ifBlank { "DEV-ARSITEK-SISTEM" }
                             )
                             com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
                                 context = context,

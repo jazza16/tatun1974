@@ -623,7 +623,28 @@ fun DeveloperInfoCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Dokumen Standar Operasional Prosedur (SOP) SIPAGAR KITA (Bab 1 - Bab 5 PDF) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
+                Surface(
+                    color = if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "5 Dokumen Pribadi Developer (Penandatangan TTE: ARSITEK SISTEM) — Ditujukan kepada Pemerintah/BPBD & terpisah dari Naskah Dinas BPBD.",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
+                        lineHeight = 14.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Dokumen Referensi SOP Sistem SIPAGAR KITA (Bab 1 - Bab 5 PDF • Dokumen Pribadi Developer)
                 Surface(
                     color = if (isDark) Color(0xFF23190D) else Color(0xFFFFFBEB),
                     shape = RoundedCornerShape(14.dp),
@@ -653,13 +674,13 @@ fun DeveloperInfoCard(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Dokumen Standar Operasional Prosedur (SOP) SIPAGAR KITA (Bab 1–5 • Khusus Admin)",
+                                    text = "1–3. Dokumen Teknis, Keynote & Referensi SOP (Bab 1–5 • Dev)",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
                                 )
                                 Text(
-                                    text = "Dokumen SOP PDF (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER} • Polos Tanpa Kop Resmi) • Pusdalops-PB, TRC & Admin IT",
+                                    text = "${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER} • Polos Non-Dinas • TTE: ARSITEK SISTEM",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
@@ -811,14 +832,15 @@ fun DeveloperInfoCard(
                             ),
                             category = com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
                             nomorSurat = com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER,
-                            docTitle = "Dokumen SOP Operasional SIPAGAR KITA",
-                            perihal = "Standar Operasional Prosedur & Tata Kelola Aplikasi SIPAGAR KITA BPBD Kabupaten Mukomuko",
-                            pengirimTujuan = "Kepala Pelaksana & Seluruh Personel BPBD Kab. Mukomuko",
+                            docTitle = "Referensi SOP Sistem SIPAGAR KITA (Dev)",
+                            perihal = "Dokumen Referensi Teknis SOP Penggunaan & Pemeliharaan Sistem dari Arsitek Sistem untuk Pemerintah/BPBD",
+                            pengirimTujuan = "Dari: ARSITEK SISTEM (Pengembang Mandiri) • Kepada: Pemerintah Daerah / BPBD",
+                            isDeveloperPersonalDocument = true,
                             generateDraftPdfFile = {
                                 val bytes = com.example.util.SopOperasionalSipagarPdfExporter.generateSopPdfBytes(
                                     context = context,
-                                    officerName = sopAuth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
-                                    officerNip = sopAuth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" }
+                                    officerName = sopAuth.getOfficerName().ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME },
+                                    officerNip = sopAuth.getSavedNip().ifBlank { "DEV-ARSITEK-SISTEM" }
                                 )
                                 com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
                                     context = context,
@@ -867,13 +889,13 @@ fun DeveloperInfoCard(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Catatan Arsitektur Replikasi Regional (Kab/Kota Lain • Khusus Admin)",
+                                    text = "4. Proposal Penawaran Kerja Sama Mandiri & Catatan Replikasi",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59)
                                 )
                                 Text(
-                                    text = "${com.example.util.RegionalReplicationNotePdfExporter.DOCUMENT_NUMBER} • Blueprint White-Label & Kedaulatan Data Pemda",
+                                    text = "${com.example.util.RegionalReplicationNotePdfExporter.DOCUMENT_NUMBER} • Penawaran Pengembang Mandiri (ARSITEK SISTEM)",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
@@ -882,7 +904,7 @@ fun DeveloperInfoCard(
                         }
 
                         Text(
-                            text = "Rangkuman kajian teknis untuk adopsi sistem SIPAGAR KITA di Kabupaten/Kota lain: pemetaan komponen universal vs spesifik daerah (>170 titik referensi), cetak biru konfigurasi White-Label (RegionalConfig & flag non-pesisir), kewajiban pemisahan Cloud Firebase/SPBE per Pemda, serta roadmap 6 tahap replikasi.",
+                            text = "Proposal Penawaran Kerja Sama Mandiri dari Pengembang (ARSITEK SISTEM) kepada Pemerintah Daerah / BPBD lain: pemisahan tegas kepentingan Dev vs Dinas BPBD, cetak biru konfigurasi White-Label (RegionalConfig & flag non-pesisir), kedaulatan Cloud Firebase/SPBE Pemda tujuan, serta skema 6 tahap implementasi.",
                             fontSize = 10.5.sp,
                             lineHeight = 15.sp,
                             color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
@@ -905,13 +927,13 @@ fun DeveloperInfoCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PictureAsPdf,
-                                    contentDescription = "Baca Catatan Replikasi Regional PDF",
+                                    contentDescription = "Baca Proposal Kerja Sama Mandiri PDF",
                                     tint = Color.White,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "4. Baca Catatan Replikasi",
+                                    text = "4. Proposal Kerja Sama",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
@@ -925,8 +947,8 @@ fun DeveloperInfoCard(
                                     val auth = com.example.data.local.OfficerAuthManager(context)
                                     com.example.util.RegionalReplicationNotePdfExporter.exportNoteToPdf(
                                         context = context,
-                                        officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
-                                        officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+                                        officerName = auth.getOfficerName().ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME },
+                                        officerNip = auth.getSavedNip().ifBlank { "DEV-ARSITEK-SISTEM" },
                                         preferDirectView = true
                                     )
                                 },
@@ -942,13 +964,13 @@ fun DeveloperInfoCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Download,
-                                    contentDescription = "Unduh Langsung PDF Catatan Replikasi",
+                                    contentDescription = "Unduh Langsung PDF Proposal Kerja Sama Mandiri",
                                     tint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E),
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Unduh PDF Catatan",
+                                    text = "Unduh PDF Proposal",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59),
@@ -992,13 +1014,13 @@ fun DeveloperInfoCard(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Naskah Ringkas Presentasi Pimpinan (Khusus Admin)",
+                                    text = "5. Naskah Ringkas Presentasi Pimpinan (Dokumen Developer)",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isDark) Color(0xFFDDD6FE) else Color(0xFF4C1D95)
                                 )
                                 Text(
-                                    text = "SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • Ringkasan Eksekutif Siap Cetak",
+                                    text = "${com.example.util.ExecutiveSummaryPresentationPdfExporter.DOCUMENT_NUMBER} • Pribadi Developer (ARSITEK SISTEM) ke Pimpinan",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
@@ -1007,7 +1029,7 @@ fun DeveloperInfoCard(
                         }
 
                         Text(
-                            text = "Naskah presentasi eksekutif ringkas untuk paparan kepada Pimpinan Daerah & Kepala Pelaksana BPBD: mencakup seluruh fitur hingga v${com.example.BuildConfig.VERSION_NAME} (Scan Cepat e-KTP Terkunci Anti-Kecurangan, SKPDB Perka BNPB 3/2016, UI/UX 3-Zona, Simulasi Kuis Offline, Anti-HOAX Pembuktian Terbalik, TTE QR Berjenjang, Telemetri Real-Time & Akun Demo BPBD).",
+                            text = "Naskah presentasi eksekutif ringkas oleh Pengembang Mandiri (ARSITEK SISTEM) untuk paparan kepada Pimpinan Daerah & Kepala Pelaksana BPBD: mencakup seluruh fitur hingga v${com.example.BuildConfig.VERSION_NAME} serta penegasan batas peran Developer vs kewenangan Dinas BPBD.",
                             fontSize = 10.5.sp,
                             lineHeight = 15.sp,
                             color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
@@ -1050,8 +1072,8 @@ fun DeveloperInfoCard(
                                     val auth = com.example.data.local.OfficerAuthManager(context)
                                     com.example.util.ExecutiveSummaryPresentationPdfExporter.exportExecutiveSummaryToPdf(
                                         context = context,
-                                        officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
-                                        officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
+                                        officerName = auth.getOfficerName().ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME },
+                                        officerNip = auth.getSavedNip().ifBlank { "DEV-ARSITEK-SISTEM" },
                                         preferDirectView = true
                                     )
                                 },

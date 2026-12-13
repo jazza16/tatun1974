@@ -583,6 +583,29 @@ object ReportExporter {
         )
     }
 
+    /**
+     * Blok TTE khusus 5 Dokumen Pribadi Developer (Arsitek Sistem) yang ditujukan kepada
+     * Pemerintah Daerah / BPBD. Penandatangan TTE wajib beridentitas ARSITEK SISTEM
+     * (Pengembang Mandiri), terpisah dari jabatan dinas BPBD (Manajer Pusdalops-PB / NIP).
+     */
+    internal fun resolveDeveloperDocumentSignatureBoxState(
+        approvedTte: com.example.model.SignatureRequestRecord?,
+        developerName: String = com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+        roleTitle: String = com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE,
+        roleSubtitle: String = com.example.model.TteDocumentCategory.DEVELOPER_IDENTITY_SUB
+    ): DocumentSignatureBoxState {
+        val sigNameText = approvedTte?.targetSignatoryName
+            ?.takeIf { it.isNotBlank() }
+            ?: developerName
+        return DocumentSignatureBoxState(
+            showOfficerIdentity = true,
+            headerText = "Ditandatangani Oleh: $roleTitle",
+            primaryText = sigNameText,
+            secondaryText = roleSubtitle,
+            approvedTte = approvedTte
+        )
+    }
+
     internal fun resolveOfficerMetaTextForMode(
         context: Context?,
         officialText: String,

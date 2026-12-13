@@ -27,6 +27,36 @@ object TteDocumentCategory {
     const val BULETIN_CUACA_BMKG = "PRAKIRAAN_BMKG"
     const val PETA_CUACA_15_KECAMATAN = "PETA_CUACA"
     const val DOKUMEN_TEKNIS_LITERASI = "DOK_TEKNIS"
+    const val PROPOSAL_KERJASAMA_DEV = "PROPOSAL_KERJASAMA_DEV"
+    const val NASKAH_PRESENTASI_DEV = "NASKAH_PRESENTASI_DEV"
+
+    const val DEVELOPER_ROLE_TITLE = "ARSITEK SISTEM"
+    const val DEVELOPER_PERSONAL_NAME = "HITATUN ARAZAK, S.Kom"
+    const val DEVELOPER_HANDLE = "tathoenz_arazak"
+    const val DEVELOPER_IDENTITY_SUB = "Pengembang Mandiri • SIPAGAR KITA"
+    const val DEVELOPER_JABATAN_LABEL = "ARSITEK SISTEM (Pengembang Mandiri SIPAGAR KITA)"
+
+    private val DEVELOPER_DOC_KEYS = setOf(
+        "DOK_TEKNIS_DOK_TEKNIS_ALUR_SIPAGAR",
+        "DOK_TEKNIS_KEYNOTE_LAUNCHING_SIPAGAR",
+        "DOK_TEKNIS_KEYNOTE_LAUNCHING_SIPAGAR_KITA",
+        "SOP_OPERASIONAL_BPBD_MUKOMUKO_V1",
+        "DOK_TEKNIS_PROPOSAL_KERJASAMA_MANDIRI_SIPAGAR",
+        "PROPOSAL_KERJASAMA_DEV_PROPOSAL_KERJASAMA_MANDIRI_SIPAGAR",
+        "DOK_TEKNIS_NASKAH_RINGKAS_PRESENTASI_SIPAGAR",
+        "NASKAH_PRESENTASI_DEV_NASKAH_RINGKAS_PRESENTASI_SIPAGAR"
+    )
+
+    fun isDeveloperDocumentKey(mailId: String?, category: String? = null): Boolean {
+        val cleanKey = mailId?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        val cleanCat = category?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        return cleanKey in DEVELOPER_DOC_KEYS ||
+            cleanCat == PROPOSAL_KERJASAMA_DEV ||
+            cleanCat == NASKAH_PRESENTASI_DEV ||
+            cleanCat == SOP_OPERASIONAL ||
+            (cleanCat == DOKUMEN_TEKNIS_LITERASI &&
+                (cleanKey.contains("DOK_TEKNIS_ALUR") || cleanKey.contains("KEYNOTE_LAUNCHING")))
+    }
 
     fun toDisplayLabel(code: String?): String = when (code?.trim()?.uppercase(Locale.ROOT)) {
         OUTGOING_MAIL -> "Surat Keluar"
@@ -40,10 +70,12 @@ object TteDocumentCategory {
         BERITA_ACARA_OPNAME -> "Berita Acara Stock Opname BMN/BMD"
         ANALISIS_TREN_BENCANA -> "Laporan Tren Bencana Bulanan"
         DIREKTORI_RELAWAN -> "Direktori Relawan Kebencanaan"
-        SOP_OPERASIONAL -> "SOP Operasional SIPAGAR KITA"
+        SOP_OPERASIONAL -> "Referensi SOP Sistem (Arsitek Sistem)"
         BULETIN_CUACA_BMKG -> "Tabel Prakiraan Cuaca BMKG 15 Kecamatan"
         PETA_CUACA_15_KECAMATAN -> "Buletin Peta Cuaca 15 Kecamatan"
-        DOKUMEN_TEKNIS_LITERASI -> "Dokumen Teknis & Alur Ruang Kerja"
+        DOKUMEN_TEKNIS_LITERASI -> "Dokumen Teknis & Alur (Arsitek Sistem)"
+        PROPOSAL_KERJASAMA_DEV -> "Proposal Kerja Sama Mandiri (Arsitek Sistem)"
+        NASKAH_PRESENTASI_DEV -> "Naskah Presentasi Pimpinan (Arsitek Sistem)"
         else -> "Dokumen Resmi BPBD"
     }
 
@@ -268,6 +300,7 @@ data class TteDocumentDraftSpec(
     val pengirimTujuan: String,
     val tanggal: String = EOfficeMailRecord.todayIsoDate(),
     val signatoryTargets: List<TteSignatoryTarget> = emptyList(),
+    val isDeveloperPersonalDocument: Boolean = false,
     val generateDraftPdfFile: suspend () -> File
 )
 

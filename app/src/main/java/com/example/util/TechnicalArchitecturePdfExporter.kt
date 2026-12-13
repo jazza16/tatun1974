@@ -75,6 +75,9 @@ import java.util.Locale
  */
 object TechnicalArchitecturePdfExporter {
 
+    const val DEV_TECH_DOCUMENT_NUMBER = "DEV-ARST/TEK-001/SIPAGAR/XII/2026"
+    const val DEV_KEYNOTE_DOCUMENT_NUMBER = "DEV-ARST/KEY-002/SIPAGAR/XII/2026"
+
     data class DocSectionItem(
         val badgeCode: String,
         val title: String,
@@ -160,8 +163,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 7",
-            title = "Sirene Darurat Autentik (Four-Eyes & Tes SOP) serta 5 Dokumen PDF Komando di Sesi Administrator",
-            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Baik aktivasi Sirene Four-Eyes maupun tombol 'Tes Alarm Sirene' pada SOP Evakuasi Mandiri kini menggunakan synthesizer PCM sirine darurat kebencanaan autentik (pola Civil Defense Wail naik-turun 420–1.280 Hz & Emergency Yelp cepat 580–1.420 Hz berharmonik horn penuh + getaran darurat ritmis) dipadukan dengan pengumuman Audio Warning Suara Bahasa Indonesia (TTS Offline) melalui saluran media yang selalu terdengar jelas dan berhenti seketika. Seluruh 5 dokumen komando & manajemen sistem ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching & Keunggulan (PDF)', '3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)', '4. Catatan Replikasi Kab/Kota Lain (PDF)', dan '5. Naskah Ringkas Presentasi Pimpinan (PDF)', serta 'Ekspor PDF', 'Ekspor CSV', 'Bagikan WA (JPG)', 'Mode Latihan', 'Ubah PIN', dan 'Keluar') terintegrasi rapi di menu pop-up titik tiga pojok kanan atas serta panel bawah khusus sesi Administrator.",
+            title = "Sirene Darurat Autentik (Four-Eyes & Tes SOP) serta 5 Dokumen Pribadi Developer di Sesi Login",
+            body = "Tombol 'Sirene Peringatan Dini' dilindungi dialog konfirmasi (AlertDialog) dan otorisasi berlapis Four-Eyes untuk mencegah aktivasi tidak sengaja. Baik aktivasi Sirene Four-Eyes maupun tombol 'Tes Alarm Sirene' pada SOP Evakuasi Mandiri kini menggunakan synthesizer PCM sirine darurat kebencanaan autentik (pola Civil Defense Wail naik-turun 420–1.280 Hz & Emergency Yelp cepat 580–1.420 Hz berharmonik horn penuh + getaran darurat ritmis) dipadukan dengan pengumuman Audio Warning Suara Bahasa Indonesia (TTS Offline) melalui saluran media yang selalu terdengar jelas dan berhenti seketika. Seluruh 5 dokumen Developer (Arsitek Sistem) yang ditujukan kepada pihak Pemerintah/BPBD ('1. Dokumen Teknis & Alur (PDF)', '2. Keynote Launching & Keunggulan (PDF)', '3. Referensi SOP SIPAGAR KITA (Bab 1–5 PDF)', '4. Proposal Kerja Sama Mandiri & Replikasi (PDF)', dan '5. Naskah Ringkas Presentasi Pimpinan (PDF)') terintegrasi rapi dan terpisah jelas dari tata naskah dinas resmi BPBD.",
             accentRgb = Color.rgb(185, 28, 28)
         ),
         DocSectionItem(
@@ -312,13 +315,13 @@ object TechnicalArchitecturePdfExporter {
                 )
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
-                    text = "Dokumen Teknis & Alur Sistem SIPAGAR KITA • Sesi Administrator • Halaman $pageNo",
+                    text = "Dokumen Teknis & Alur SIPAGAR KITA ($DEV_TECH_DOCUMENT_NUMBER) • Pribadi Developer (ARSITEK SISTEM) -> Pemerintah/BPBD • Hal. $pageNo",
                     x = centerX,
                     y = pageHeight - 23f,
                     maxWidth = contentWidth,
                     basePaint = techFooterPaint,
-                    initialFontSize = 7.6f,
-                    minFontSize = 5.8f
+                    initialFontSize = 7.4f,
+                    minFontSize = 5.6f
                 )
             }
 
@@ -436,13 +439,13 @@ object TechnicalArchitecturePdfExporter {
             y += 13f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (BUILD ${com.example.BuildConfig.VERSION_CODE}) • SISTEM INFORMASI & KOMANDO TERPADU KEBENCANAAN • PUSDALOPS-PB BPBD KAB. MUKOMUKO",
+                text = "SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (BUILD ${com.example.BuildConfig.VERSION_CODE}) • DOKUMEN PRIBADI DEVELOPER (ARSITEK SISTEM) — DITUJUKAN KEPADA PEMERINTAH / BPBD",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = docSubPaint,
-                initialFontSize = 8.4f,
-                minFontSize = 6.8f
+                initialFontSize = 8.2f,
+                minFontSize = 6.2f
             )
             y += 14f
 
@@ -457,16 +460,10 @@ object TechnicalArchitecturePdfExporter {
                 com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
                 "DOK_TEKNIS_ALUR_SIPAGAR"
             )
-            val officialTechDocNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
-                context = context,
-                classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
-                subTag = "DOK-TEKNIS",
-                documentKey = techDocKey
-            )
             val techMetaMaxW = (contentWidth - 20f).coerceAtLeast(160f)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Nomor Dokumen : $officialTechDocNo • Waktu Cetak : $printDate",
+                text = "Ref. Developer : $DEV_TECH_DOCUMENT_NUMBER • Waktu Cetak : $printDate",
                 x = margin + 10f,
                 y = y + 13f,
                 maxWidth = techMetaMaxW,
@@ -476,17 +473,13 @@ object TechnicalArchitecturePdfExporter {
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = ReportExporter.resolveOfficerMetaTextForMode(
-                    context = context,
-                    officialText = "Pejabat / Petugas Cetak : ${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})",
-                    publicModeText = "Akses Publik : Mode Warga • Pusdalops-PB BPBD Kab. Mukomuko"
-                ),
+                text = "Penyusun : ${com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME} (${com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE}) • Peruntukan: Referensi Pemerintah/BPBD (Non-Dinas)",
                 x = margin + 10f,
                 y = y + 26f,
                 maxWidth = techMetaMaxW,
                 basePaint = metaTextPaint,
                 initialFontSize = 8.0f,
-                minFontSize = 6.0f
+                minFontSize = 5.8f
             )
             y += 42f
 
@@ -549,10 +542,7 @@ object TechnicalArchitecturePdfExporter {
             })
             val sigCenterX = sigBox.centerX()
             val sigInnerMaxW = (rightSigW - 12f).coerceAtLeast(80f)
-            val techSigState = ReportExporter.resolveDocumentSignatureBoxState(
-                context = context,
-                defaultRoleTitle = "Pejabat / Administrator Pusdalops-PB",
-                resolvedOfficer = resolvedOfficer,
+            val techSigState = ReportExporter.resolveDeveloperDocumentSignatureBoxState(
                 approvedTte = approvedTechTte
             )
             val sigBoldCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -764,7 +754,7 @@ object TechnicalArchitecturePdfExporter {
                                 color = androidx.compose.ui.graphics.Color(0xFF4ADE80)
                             )
                             Text(
-                                text = "Khusus Administrator (Polos Tanpa Kop Resmi) • Siap Cetak PDF",
+                                text = "Dokumen Pribadi Developer (ARSITEK SISTEM) • Ditujukan ke Pemerintah/BPBD",
                                 fontSize = 10.5.sp,
                                 color = androidx.compose.ui.graphics.Color(0xFF94A3B8)
                             )
@@ -788,15 +778,11 @@ object TechnicalArchitecturePdfExporter {
                     val techTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = techDocKey,
                         category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                        nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
-                            context = context,
-                            classification = com.example.model.ArchiveClassification.SISTEM_INFORMASI,
-                            subTag = "DOK-TEKNIS",
-                            documentKey = techDocKey
-                        ),
-                        docTitle = "Dokumen Teknis & Alur Ruang Kerja SIPAGAR KITA",
-                        perihal = "Dokumen Teknis Alur Pelaporan Warga & Panduan Ruang Kerja / Tactical Command Center SIPAGAR KITA",
-                        pengirimTujuan = "Kepala Pelaksana & Administrator Pusdalops-PB BPBD Kab. Mukomuko",
+                        nomorSurat = DEV_TECH_DOCUMENT_NUMBER,
+                        docTitle = "Dokumen Teknis & Alur SIPAGAR KITA (Dev)",
+                        perihal = "Spesifikasi Teknis Alur Pelaporan & Arsitektur Sistem dari Pengembang Mandiri (Arsitek Sistem) untuk Pemerintah/BPBD",
+                        pengirimTujuan = "Dari: ARSITEK SISTEM (Pengembang Mandiri) • Kepada: Pemerintah Daerah / BPBD",
+                        isDeveloperPersonalDocument = true,
                         generateDraftPdfFile = {
                             exportTechnicalGuideToPdf(
                                 context = context,
@@ -1766,13 +1752,13 @@ object TechnicalArchitecturePdfExporter {
                 )
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
-                    text = "Presentasi Keynote & Rilis Perdana SIPAGAR KITA • Halaman $pageNo",
+                    text = "Presentasi Keynote SIPAGAR KITA ($DEV_KEYNOTE_DOCUMENT_NUMBER) • Pribadi Developer (ARSITEK SISTEM) • Hal. $pageNo",
                     x = centerX,
                     y = pageHeight - 22f,
                     maxWidth = contentWidth,
                     basePaint = plainFooterPaint,
-                    initialFontSize = 7.8f,
-                    minFontSize = 5.8f
+                    initialFontSize = 7.4f,
+                    minFontSize = 5.6f
                 )
             }
 
@@ -1802,16 +1788,16 @@ object TechnicalArchitecturePdfExporter {
                     .build()
             }
 
-            // HEADER PRESENTASI POLOS (TANPA KOP SURAT — LANGSUNG JUDUL PRESENTASI)
+            // HEADER PRESENTASI POLOS (DOKUMEN PRIBADI DEVELOPER — TANPA KOP DINAS)
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "KEYNOTE PRESENTATION • PAPARAN UTAMA & RILIS PERDANA",
+                text = "KEYNOTE PRESENTATION • DOKUMEN PRIBADI DEVELOPER (ARSITEK SISTEM)",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = overlinePaint,
-                initialFontSize = 8.5f,
-                minFontSize = 6.8f
+                initialFontSize = 8.4f,
+                minFontSize = 6.5f
             )
             y += 18f
 
@@ -1829,13 +1815,13 @@ object TechnicalArchitecturePdfExporter {
 
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Paparan Utama Keynote Speaker — Kemampuan, Keunggulan & Dampak Nyata bagi Masyarakat",
+                text = "Paparan Pengembang Mandiri kepada Pemerintah Daerah / BPBD — Kemampuan, Keunggulan & Dampak Nyata",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = subTitlePaint,
-                initialFontSize = 9.5f,
-                minFontSize = 7.8f
+                initialFontSize = 9.2f,
+                minFontSize = 7.2f
             )
             y += 13f
 
@@ -1843,21 +1829,15 @@ object TechnicalArchitecturePdfExporter {
                 com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
                 "KEYNOTE_LAUNCHING_SIPAGAR"
             )
-            val officialKeynoteNo = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
-                context = context,
-                classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
-                subTag = "KEYNOTE",
-                documentKey = keynoteDocKey
-            )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Nomor : $officialKeynoteNo • SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • Kab. Mukomuko • $launchDate",
+                text = "Ref. Developer : $DEV_KEYNOTE_DOCUMENT_NUMBER • SIPAGAR KITA v${com.example.BuildConfig.VERSION_NAME} • Kepada: Pemerintah / BPBD Kab. Mukomuko • $launchDate",
                 x = centerX,
                 y = y,
                 maxWidth = contentWidth,
                 basePaint = roleMetaPaint,
-                initialFontSize = 8.0f,
-                minFontSize = 5.8f
+                initialFontSize = 7.8f,
+                minFontSize = 5.6f
             )
             y += 12f
 
@@ -1980,12 +1960,6 @@ object TechnicalArchitecturePdfExporter {
             } catch (_: Exception) {
                 null
             }
-            val keynoteSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context).clamped()
-            val keynoteOfficer = DocumentSettingsRepository.resolveOfficerIdentity(
-                context = context,
-                rawName = "Pusdalops-PB BPBD Kab. Mukomuko",
-                settings = keynoteSettings
-            )
             val keynoteSigBoxH = 106f
             startNewPageIfNeeded(keynoteSigBoxH + 16f)
             y += 6f
@@ -2011,10 +1985,7 @@ object TechnicalArchitecturePdfExporter {
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
             }
-            val keynoteSigState = ReportExporter.resolveDocumentSignatureBoxState(
-                context = context,
-                defaultRoleTitle = "Pejabat / Manajer Pusdalops-PB",
-                resolvedOfficer = keynoteOfficer,
+            val keynoteSigState = ReportExporter.resolveDeveloperDocumentSignatureBoxState(
                 approvedTte = approvedKeynoteTte
             )
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
@@ -2184,7 +2155,7 @@ object TechnicalArchitecturePdfExporter {
                                 color = androidx.compose.ui.graphics.Color(0xFF38BDF8)
                             )
                             Text(
-                                text = "Format PDF Polos Tanpa Kop Surat • Langsung Judul Presentasi",
+                                text = "Dokumen Pribadi Developer (ARSITEK SISTEM) • Polos Tanpa Kop Dinas",
                                 fontSize = 10.5.sp,
                                 color = androidx.compose.ui.graphics.Color(0xFF94A3B8)
                             )
@@ -2208,15 +2179,11 @@ object TechnicalArchitecturePdfExporter {
                     val keynoteTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = keynoteDocKey,
                         category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
-                        nomorSurat = com.example.model.OfficialDocumentNumbering.resolveSequentialOfficialNumber(
-                            context = context,
-                            classification = com.example.model.ArchiveClassification.LAYANAN_INFORMASI,
-                            subTag = "KEYNOTE",
-                            documentKey = keynoteDocKey
-                        ),
-                        docTitle = "Naskah Keynote Launching SIPAGAR KITA",
-                        perihal = "Naskah Paparan Utama Keynote Speaker pada Acara Rilis Perdana Aplikasi SIPAGAR KITA",
-                        pengirimTujuan = "Kepala Pelaksana & Pimpinan Daerah Kab. Mukomuko",
+                        nomorSurat = DEV_KEYNOTE_DOCUMENT_NUMBER,
+                        docTitle = "Naskah Keynote Launching SIPAGAR KITA (Dev)",
+                        perihal = "Naskah Paparan Utama Pengembang Mandiri (Arsitek Sistem) kepada Pimpinan Pemerintah Daerah / BPBD",
+                        pengirimTujuan = "Dari: ARSITEK SISTEM (Pengembang Mandiri) • Kepada: Pimpinan Pemerintah Daerah / BPBD",
+                        isDeveloperPersonalDocument = true,
                         generateDraftPdfFile = {
                             exportKeynoteLaunchingToPdf(
                                 context = context,

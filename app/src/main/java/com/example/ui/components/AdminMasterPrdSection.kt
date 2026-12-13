@@ -150,9 +150,9 @@ object AdminPrdChecklistStore {
         ),
         PrdChecklistItem(
             id = "prd_sop_5bab_pdf",
-            title = "Sinkronisasi 3 Dokumen PDF Komando: Teknis & Alur, Keynote Launching & SOP Resmi 5 Bab",
-            category = "v1.3.4 • Tata Kelola & SOP",
-            note = "Dokumen ${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER} (Operasional, Troubleshooting, Backup & Rilis) tersinkron dengan Teknis & Alur serta Keynote.",
+            title = "Pemisahan 5 Dokumen Pribadi Developer (TTE ARSITEK SISTEM) vs Naskah Dinas BPBD",
+            category = "v1.3.4 • Tata Kelola & Proposal",
+            note = "Dokumen Teknis, Keynote, Referensi SOP (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}), Proposal Kerja Sama Mandiri (${com.example.util.RegionalReplicationNotePdfExporter.DOCUMENT_NUMBER}), & Naskah Presentasi memakai TTE ARSITEK SISTEM, terpisah dari TTE Dinas BPBD.",
             defaultCompleted = true
         ),
         PrdChecklistItem(

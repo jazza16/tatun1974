@@ -524,6 +524,8 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
             .ifBlank { "OP_${actorName.trim().take(16)}" }
         val safeCategory = spec.category.trim().uppercase().take(32).ifBlank { TteDocumentCategory.OUTGOING_MAIL }
+        val isDevPersonalDoc = spec.isDeveloperPersonalDocument ||
+            TteDocumentCategory.isDeveloperDocumentKey(cleanDocKey, safeCategory)
 
         val record = SignatureRequestRecord(
             id = requestId,
@@ -542,9 +544,21 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             tanggal = spec.tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate(now) }.take(40),
             requestedByName = actorName.trim().ifBlank { "Petugas Pusdalops-PB" }.take(150),
             requestedByRole = actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80),
-            targetSignatoryName = targetSignatory.fullName.trim().take(150),
-            targetSignatoryJabatan = buildJabatanLabel(targetSignatory).take(150),
-            targetSignatoryRole = targetSignatory.role.trim().take(80),
+            targetSignatoryName = if (isDevPersonalDoc) {
+                TteDocumentCategory.DEVELOPER_PERSONAL_NAME
+            } else {
+                targetSignatory.fullName.trim().take(150)
+            },
+            targetSignatoryJabatan = if (isDevPersonalDoc) {
+                TteDocumentCategory.DEVELOPER_JABATAN_LABEL
+            } else {
+                buildJabatanLabel(targetSignatory).take(150)
+            },
+            targetSignatoryRole = if (isDevPersonalDoc) {
+                TteDocumentCategory.DEVELOPER_ROLE_TITLE
+            } else {
+                targetSignatory.role.trim().take(80)
+            },
             verifyUrl = QrCodeGenerator.buildVerifyUrl(tteDocId),
             createdAtMillis = now
         )
@@ -753,8 +767,17 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         val now = System.currentTimeMillis()
         val effectiveDocId = request.docId.trim().ifBlank { UUID.randomUUID().toString() }
         val verifyUrl = QrCodeGenerator.buildVerifyUrl(effectiveDocId)
-        val signerName = request.targetSignatoryName.ifBlank { actorName.trim() }
-        val signerJabatan = request.targetSignatoryJabatan.ifBlank { actorRole.trim() }
+        val isDevPersonalDoc = TteDocumentCategory.isDeveloperDocumentKey(request.mailId, request.mailType)
+        val signerName = if (isDevPersonalDoc) {
+            request.targetSignatoryName.ifBlank { TteDocumentCategory.DEVELOPER_PERSONAL_NAME }
+        } else {
+            request.targetSignatoryName.ifBlank { actorName.trim() }
+        }
+        val signerJabatan = if (isDevPersonalDoc) {
+            TteDocumentCategory.DEVELOPER_JABATAN_LABEL
+        } else {
+            request.targetSignatoryJabatan.ifBlank { actorRole.trim() }
+        }
         val signerNip = cleanActorNip.ifBlank { cleanTargetNip }
         val signedDateLabel = DigitalSignatureRecord.formatSignatureDateWib(now)
 
@@ -769,7 +792,11 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             tanggal = request.tanggal.ifBlank { EOfficeMailRecord.todayIsoDate(now) },
             pengirimTujuan = request.pengirimTujuan,
             perihal = request.perihal,
-            createdBy = "${request.requestedByName} (NIP. ${request.requestedBy})"
+            createdBy = if (isDevPersonalDoc) {
+                "${TteDocumentCategory.DEVELOPER_PERSONAL_NAME} (${TteDocumentCategory.DEVELOPER_ROLE_TITLE})"
+            } else {
+                "${request.requestedByName} (NIP. ${request.requestedBy})"
+            }
         )
 
         // 1. Tempel QR Code tepat di tengah kolom tanda tangan Pejabat pada PDF asli
@@ -805,7 +832,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             tteDocId = effectiveDocId,
             signerName = signerName,
             signerJabatan = signerJabatan,
-            signerNip = signerNip,
+            signerNip = if (isDevPersonalDoc) "DEV-ARSITEK-SISTEM" else signerNip,
             signedDateLabel = signedDateLabel,
             fallbackMail = fallbackMail,
             mailType = request.mailType,
@@ -834,14 +861,22 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 docId = effectiveDocId,
                 namaPejabat = signerName,
                 jabatan = signerJabatan,
-                nipPejabat = signerNip,
+                nipPejabat = if (isDevPersonalDoc) "DEV-ARSITEK-SISTEM" else signerNip,
                 tanggalTtd = signedDateLabel,
                 nomorSurat = request.nomorSurat,
                 jenisDokumen = TteDocumentCategory.toDisplayLabel(request.mailType).take(60),
                 perihal = request.perihal.ifBlank { request.docTitle },
                 mailId = request.mailId,
-                createdBy = "$signerName (NIP. $signerNip)",
-                createdByRole = actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
+                createdBy = if (isDevPersonalDoc) {
+                    "$signerName (${TteDocumentCategory.DEVELOPER_ROLE_TITLE})"
+                } else {
+                    "$signerName (NIP. $signerNip)"
+                },
+                createdByRole = if (isDevPersonalDoc) {
+                    TteDocumentCategory.DEVELOPER_ROLE_TITLE
+                } else {
+                    actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
+                }
             ).getOrThrow()
 
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()

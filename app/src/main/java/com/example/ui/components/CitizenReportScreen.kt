@@ -1099,7 +1099,7 @@ fun CitizenReportScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = "1. Dokumen Teknis & Alur (PDF)",
+                                            text = "1. Dokumen Teknis & Alur (PDF • Dev)",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFF00E676)
@@ -1108,7 +1108,7 @@ fun CitizenReportScreen(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.PictureAsPdf,
-                                            contentDescription = "1. Dokumen Teknis & Alur Ruang Kerja (PDF)",
+                                            contentDescription = "1. Dokumen Teknis & Alur (PDF Developer)",
                                             tint = Color(0xFF00E676),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1121,7 +1121,7 @@ fun CitizenReportScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = "2. Keynote Launching (PDF)",
+                                            text = "2. Keynote Launching (PDF • Dev)",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFF38BDF8)
@@ -1130,7 +1130,7 @@ fun CitizenReportScreen(
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.PictureAsPdf,
-                                            contentDescription = "2. Keynote Launching & Keunggulan Aplikasi (PDF Polos)",
+                                            contentDescription = "2. Keynote Launching & Keunggulan (PDF Developer)",
                                             tint = Color(0xFF38BDF8),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1144,7 +1144,7 @@ fun CitizenReportScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                text = "3. Referensi SOP Sistem (Bab 1–5 Dev)",
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFFBBF24)
@@ -1153,7 +1153,7 @@ fun CitizenReportScreen(
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Icons.Default.PictureAsPdf,
-                                                contentDescription = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF Khusus Admin)",
+                                                contentDescription = "3. Referensi SOP Sistem SIPAGAR KITA (Dokumen Developer)",
                                                 tint = Color(0xFFFBBF24),
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1166,7 +1166,7 @@ fun CitizenReportScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "4. Catatan Replikasi Regional (PDF Admin)",
+                                                text = "4. Proposal Kerja Sama & Replika (Dev)",
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFF5EEAD4)
@@ -1175,7 +1175,7 @@ fun CitizenReportScreen(
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Icons.Default.PictureAsPdf,
-                                                contentDescription = "4. Catatan Arsitektur & Replikasi Kabupaten/Kota Lain (PDF Khusus Admin)",
+                                                contentDescription = "4. Proposal Penawaran Kerja Sama Mandiri & Replika (Dokumen Developer)",
                                                 tint = Color(0xFF5EEAD4),
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1188,7 +1188,7 @@ fun CitizenReportScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "5. Naskah Ringkas Presentasi (PDF Admin)",
+                                                text = "5. Naskah Ringkas Presentasi (Dev)",
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFC4B5FD)
@@ -1197,7 +1197,7 @@ fun CitizenReportScreen(
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Icons.Default.PictureAsPdf,
-                                                contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Khusus Admin)",
+                                                contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (Dokumen Developer)",
                                                 tint = Color(0xFFC4B5FD),
                                                 modifier = Modifier.size(18.dp)
                                             )

@@ -1256,7 +1256,7 @@ fun OfficerDashboardConsoleView(
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        text = "1. Dokumen Teknis & Alur (PDF)",
+                                                        text = "1. Dokumen Teknis & Alur (PDF • Dev)",
                                                         fontSize = 12.5.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         color = Color(0xFF4ADE80)
@@ -1265,7 +1265,7 @@ fun OfficerDashboardConsoleView(
                                                 leadingIcon = {
                                                     Icon(
                                                         imageVector = Icons.Default.PictureAsPdf,
-                                                        contentDescription = "1. Buka & Unduh PDF Dokumen Teknis & Alur Ruang Kerja",
+                                                        contentDescription = "1. Buka & Unduh PDF Dokumen Teknis & Alur (Developer)",
                                                         tint = Color(0xFF4ADE80),
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -1279,7 +1279,7 @@ fun OfficerDashboardConsoleView(
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        text = "2. Keynote Launching (PDF)",
+                                                        text = "2. Keynote Launching (PDF • Dev)",
                                                         fontSize = 12.5.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         color = Color(0xFF38BDF8)
@@ -1288,7 +1288,7 @@ fun OfficerDashboardConsoleView(
                                                 leadingIcon = {
                                                     Icon(
                                                         imageVector = Icons.Default.PictureAsPdf,
-                                                        contentDescription = "2. Buka & Unduh PDF Keynote Launching & Keunggulan Aplikasi",
+                                                        contentDescription = "2. Buka & Unduh PDF Keynote Launching (Developer)",
                                                         tint = Color(0xFF38BDF8),
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -1303,7 +1303,7 @@ fun OfficerDashboardConsoleView(
                                                 DropdownMenuItem(
                                                     text = {
                                                         Text(
-                                                            text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                            text = "3. Referensi SOP Sistem (Bab 1–5 Dev)",
                                                             fontSize = 12.5.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             color = Color(0xFFFBBF24)
@@ -1312,7 +1312,7 @@ fun OfficerDashboardConsoleView(
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Default.PictureAsPdf,
-                                                            contentDescription = "3. Buka & Unduh PDF Dokumen SOP SIPAGAR KITA (Khusus Admin)",
+                                                            contentDescription = "3. Buka & Unduh PDF Referensi SOP Sistem (Dokumen Developer)",
                                                             tint = Color(0xFFFBBF24),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -1326,7 +1326,7 @@ fun OfficerDashboardConsoleView(
                                                 DropdownMenuItem(
                                                     text = {
                                                         Text(
-                                                            text = "4. Catatan Replikasi Regional (PDF Admin)",
+                                                            text = "4. Proposal Kerja Sama & Replika (Dev)",
                                                             fontSize = 12.5.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             color = Color(0xFF5EEAD4)
@@ -1335,7 +1335,7 @@ fun OfficerDashboardConsoleView(
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Default.PictureAsPdf,
-                                                            contentDescription = "4. Catatan Arsitektur & Replikasi Kabupaten/Kota Lain (PDF Khusus Admin)",
+                                                            contentDescription = "4. Proposal Penawaran Kerja Sama Mandiri & Replika (Dokumen Developer)",
                                                             tint = Color(0xFF5EEAD4),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -1349,7 +1349,7 @@ fun OfficerDashboardConsoleView(
                                                 DropdownMenuItem(
                                                     text = {
                                                         Text(
-                                                            text = "5. Naskah Ringkas Presentasi (PDF Admin)",
+                                                            text = "5. Naskah Ringkas Presentasi (Dev)",
                                                             fontSize = 12.5.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             color = Color(0xFFC4B5FD)
@@ -1358,7 +1358,7 @@ fun OfficerDashboardConsoleView(
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Default.PictureAsPdf,
-                                                            contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Khusus Admin)",
+                                                            contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (Dokumen Developer)",
                                                             tint = Color(0xFFC4B5FD),
                                                             modifier = Modifier.size(18.dp)
                                                         )
@@ -2496,7 +2496,7 @@ fun OfficerDashboardConsoleView(
                             )
 
                             // =========================================================================
-                            // URUTAN BAWAH: 2 DOKUMEN PDF (TEKNIS & KEYNOTE LAUNCHING) & TOMBOL ADMINISTRATIF (KHUSUS SESI ADMINISTRATOR / MANAJER)
+                            // URUTAN BAWAH: 5 DOKUMEN PRIBADI DEVELOPER (TTE ARSITEK SISTEM) — TERPISAH DARI DOKUMEN DINAS BPBD
                             // =========================================================================
                             if (canAccessTechnicalDoc || isManajerRole || canAccessSystemSettings) {
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -2519,13 +2519,13 @@ fun OfficerDashboardConsoleView(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.PictureAsPdf,
-                                            contentDescription = "1. Dokumen Teknis & Alur (PDF)",
+                                            contentDescription = "1. Dokumen Teknis & Alur (PDF Developer)",
                                             tint = Color(0xFF4ADE80),
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "1. Dokumen Teknis & Alur (PDF)",
+                                            text = "1. Dokumen Teknis & Alur (PDF • Dev)",
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFFE2E8F0),
@@ -2551,13 +2551,13 @@ fun OfficerDashboardConsoleView(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.PictureAsPdf,
-                                            contentDescription = "2. Keynote Launching & Keunggulan Aplikasi (PDF Polos)",
+                                            contentDescription = "2. Keynote Launching & Keunggulan Aplikasi (PDF Developer)",
                                             tint = Color(0xFF38BDF8),
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "2. Keynote Launching & Keunggulan (PDF)",
+                                            text = "2. Keynote Launching & Keunggulan (PDF • Dev)",
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFFE2E8F0),
@@ -2584,13 +2584,13 @@ fun OfficerDashboardConsoleView(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.PictureAsPdf,
-                                                contentDescription = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF Khusus Admin)",
+                                                contentDescription = "3. Referensi SOP SIPAGAR KITA (Bab 1–5 Dev PDF)",
                                                 tint = Color(0xFFFBBF24),
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "3. Dokumen SOP SIPAGAR KITA (Bab 1–5 PDF)",
+                                                text = "3. Referensi SOP Sistem (Bab 1–5 Dev PDF)",
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFE2E8F0),
@@ -2616,14 +2616,14 @@ fun OfficerDashboardConsoleView(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.PictureAsPdf,
-                                                contentDescription = "4. Catatan Arsitektur Replikasi Kab/Kota Lain (PDF Khusus Admin)",
+                                                contentDescription = "4. Proposal Penawaran Kerja Sama Mandiri & Replika (Dev PDF)",
                                                 tint = Color(0xFF5EEAD4),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "4. Catatan Replikasi Kab/Kota Lain (PDF)",
-                                                fontSize = 11.sp,
+                                                text = "4. Proposal Kerja Sama Mandiri & Replika (Dev)",
+                                                fontSize = 10.8.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFE2E8F0)
                                             )
@@ -2645,14 +2645,14 @@ fun OfficerDashboardConsoleView(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.PictureAsPdf,
-                                                contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Khusus Admin)",
+                                                contentDescription = "5. Naskah Ringkas Presentasi Pimpinan (PDF Developer)",
                                                 tint = Color(0xFFC4B5FD),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "5. Naskah Ringkas Presentasi Pimpinan (PDF)",
-                                                fontSize = 11.sp,
+                                                text = "5. Naskah Ringkas Presentasi Pimpinan (Dev)",
+                                                fontSize = 10.8.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFE2E8F0),
                                                 maxLines = 2,

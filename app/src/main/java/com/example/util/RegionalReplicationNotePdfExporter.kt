@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,6 +70,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.BuildConfig
+import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -77,20 +79,20 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Generator & Pratinjau PDF Dokumen Kajian & Catatan Arsitektur Replikasi Regional (White-Label):
- * "CATATAN ARSITEKTUR & BLUEPRINT REPLIKASI REGIONAL SIPAGAR KITA"
+ * Generator & Pratinjau PDF Dokumen ke-4 (Dokumen Pribadi Developer / Inisiatif Mandiri):
+ * "PROPOSAL PENAWARAN KERJA SAMA MANDIRI & REPLIKASI SISTEM SIPAGAR KITA"
  *
- * Merangkum pandangan teknis, tata kelola SPBE, isolasi kedaulatan data, dan checklist adopsi
- * untuk Pemerintah Kabupaten/Kota lain di luar Kabupaten Mukomuko.
- * HANYA ditampilkan dan dapat diakses di dalam Sesi Login Administrator.
+ * Merupakan dokumen penawaran kerja sama independen dari Pengembang Mandiri (ARSITEK SISTEM)
+ * kepada Pemerintah Daerah / BPBD tujuan untuk adopsi White-Label & kedaulatan cloud SPBE,
+ * terpisah secara tegas dari tata naskah dinas internal BPBD Kabupaten Mukomuko.
  */
 object RegionalReplicationNotePdfExporter {
 
     const val DOCUMENT_TITLE =
-        "CATATAN ARSITEKTUR & BLUEPRINT REPLIKASI REGIONAL SIPAGAR KITA"
+        "PROPOSAL PENAWARAN KERJA SAMA MANDIRI & REPLIKASI SISTEM SIPAGAR KITA"
     const val DOCUMENT_SUBTITLE =
-        "Kajian Kelayakan Teknis, Tata Kelola Data & Roadmap Adopsi untuk Kabupaten/Kota di Luar Mukomuko"
-    const val DOCUMENT_NUMBER = "300.2.10/NOTE-002-REPLIKASI/BPBD-MMK/XII/2026"
+        "Penawaran Resmi Pengembang Mandiri (ARSITEK SISTEM) kepada Pemerintah Daerah / BPBD Tujuan"
+    const val DOCUMENT_NUMBER = "DEV-ARST/PROP-004/KERJASAMA/XII/2026"
 
     data class NoteSubSection(
         val code: String,
@@ -113,17 +115,18 @@ object RegionalReplicationNotePdfExporter {
         // =========================================================================================
         NoteChapter(
             chapterNumber = "BAB 1",
-            chapterTitle = "RINGKASAN EKSEKUTIF & KELAYAKAN ADOPSI LINTAS DAERAH",
+            chapterTitle = "SURAT PENGANTAR PROPOSAL, TUJUAN KERJA SAMA & KELAYAKAN ADOPSI",
             shortTabLabel = "Bab 1",
             accentHex = 0xFF0F766E.toInt(),
             sections = listOf(
                 NoteSubSection(
                     code = "1.1",
-                    title = "Kesimpulan Kelayakan Utama",
-                    summary = "Secara arsitektur, SIPAGAR KITA SANGAT LAYAK direplikasi untuk BPBD Kabupaten/Kota lain dengan komposisi fitur yang sama.",
+                    title = "Maksud Proposal Penawaran Kerja Sama Mandiri",
+                    summary = "Kepada Yth. Kepala Daerah & Kepala Pelaksana BPBD Tujuan: Proposal ini merupakan penawaran kerja sama independen dari Pengembang Mandiri (ARSITEK SISTEM) untuk mengadopsi arsitektur SIPAGAR KITA secara sah, berdaulat data, dan siap pakai.",
                     points = listOf(
-                        "1. Alur bisnis hulu-ke-hilir SIPAGAR KITA (Ruang Publik & Peringatan Dini BMKG -> Pelaporan Warga & SOS -> Manajemen Posko & Logistik FEFO -> JITUPASNA/DALA -> Tata Naskah Dinas E-Office & TTE QR -> Repositori Hukum Kebencanaan) merupakan standar operasional universal seluruh BPBD sesuai amanat UU No. 24 Tahun 2007 dan Perka BNPB No. 15 Tahun 2012.",
-                        "2. Ketertarikan daerah lain menunjukkan komposisi modul SIPAGAR KITA sudah tepat sasaran, karena menyatukan fungsi layanan warga (pra-bencana & darurat) sekaligus tata kelola birokrasi/SPBE petugas dalam satu ekosistem."
+                        "1. Dokumen ini BUKAN surat dinas instansi tertentu, melainkan Proposal Penawaran Kerja Sama Mandiri dari arsitek/pengembang sistem (HITATUN ARAZAK, S.Kom) guna membantu BPBD Kabupaten/Kota lain membangun pusat komando & peringatan dini digital tanpa harus meriset dari nol.",
+                        "2. Alur bisnis hulu-ke-hilir SIPAGAR KITA (Ruang Publik & Peringatan Dini BMKG -> Pelaporan Warga & SOS -> Manajemen Posko & Logistik FEFO -> JITUPASNA/DALA -> Tata Naskah Dinas E-Office & TTE QR -> Repositori Hukum Kebencanaan) merupakan standar operasional universal BPBD sesuai UU No. 24 Tahun 2007 dan Perka BNPB No. 15 Tahun 2012.",
+                        "3. Ketertarikan daerah lain membuktikan komposisi modul SIPAGAR KITA tepat sasaran untuk menyatukan layanan keselamatan warga (pra-bencana & darurat) serta tata kelola SPBE instansi dalam satu ekosistem Android Native."
                     )
                 ),
                 NoteSubSection(
@@ -211,6 +214,15 @@ object RegionalReplicationNotePdfExporter {
                         "• Wilayah Pegunungan/Daratan Non-Pantai: Menonaktifkan panel maritim/pasang surut secara bersih melalui flag konfigurasi agar fokus pada banjir bandang, tanah longsor, cuaca ekstrem, gunung api, atau karhutla.",
                         "• Otomatisasi Identitas Build: Memisahkan applicationId (mis. id.go.<pemda>.bpbd.sipagar) serta paket ikon & tema warna instansi melalui konfigurasi build."
                     )
+                ),
+                NoteSubSection(
+                    code = "3.3",
+                    title = "Pemisahan Tegas Kepentingan Developer (Dev) vs Dinas (BPBD)",
+                    summary = "Proposal ini membedakan secara jelas batas kewenangan Pengembang Mandiri (Dev) dan Instansi Pemerintah / BPBD:",
+                    points = listOf(
+                        "• Posisi & Kepentingan Pengembang Mandiri (ARSITEK SISTEM): Bertindak sebagai pemrakarsa teknis independen penyedia cetak biru arsitektur, adaptasi kode White-Label (RegionalConfig), pendampingan instalasi cloud, serta alih pengetahuan—bukan bertindak atas nama tata usaha dinas BPBD Mukomuko (kode referensi DEV-ARST, tanpa NIP ASN dinas).",
+                        "• Posisi & Kedaulatan Dinas (Pemerintah Daerah / BPBD Tujuan): Memegang penuh 100% kendali operasional, akun Firebase/Google Cloud, akun Play Console, keystore .jks, otoritas penetapan SK/Perbup/SKPDB, serta pejabat penandatangan TTE naskah dinas resmi instansi."
+                    )
                 )
             )
         ),
@@ -248,47 +260,48 @@ object RegionalReplicationNotePdfExporter {
         ),
 
         // =========================================================================================
-        // BAB 5: ROADMAP TAHAPAN REPLIKASI PER KABUPATEN/KOTA
+        // BAB 5: SKEMA PENAWARAN KERJA SAMA MANDIRI & ROADMAP IMPLEMENTASI (6 TAHAP)
         // =========================================================================================
         NoteChapter(
             chapterNumber = "BAB 5",
-            chapterTitle = "ROADMAP EKSEKUSI REPLIKASI ANTAR-DAERAH (6 TAHAP)",
+            chapterTitle = "SKEMA PENAWARAN KERJA SAMA MANDIRI & ROADMAP IMPLEMENTASI (6 TAHAP)",
             shortTabLabel = "Bab 5",
             accentHex = 0xFF15803D.toInt(),
             sections = listOf(
                 NoteSubSection(
                     code = "5.1",
-                    title = "Tahapan Implementasi Terstruktur",
-                    summary = "Urutan kerja paling aman agar adopsi berjalan cepat tanpa mengganggu stabilitas aplikasi utama Kabupaten Mukomuko:",
+                    title = "Bentuk Kerja Sama Mandiri & Tahapan Eksekusi Terstruktur",
+                    summary = "Skema kerja sama dirancang fleksibel (Pendampingan Adopsi Teknis, Kustomisasi White-Label Wilayah, & Alih Pengetahuan Admin IT) dengan 6 tahapan terukur tanpa mengganggu sistem acuan:",
                     points = listOf(
-                        "Tahap 1 — Kerangka Hukum & Kerja Sama: Kesepahaman/MoU replikasi inovasi daerah (atau hibah/kerja sama teknis antar-Pemda) dengan hak atribusi pengembang awal tetap jelas.",
+                        "Tahap 1 — Penjajakan & Kesepakatan Kerja Sama Mandiri: Penelaahan proposal oleh Pimpinan Daerah/BPBD tujuan dan penandatanganan perjanjian kerja sama mandiri/teknis dengan pengembang (ARSITEK SISTEM) beserta klausul atribusi inovasi.",
                         "Tahap 2 — Pengumpulan Paket Data Daerah: Pengisian lembar isian data oleh BPBD pemesan (daftar kecamatan + kode BMKG, shelter, KRB/RPB/RTRW, logo, daftar ASN awal, nomor darurat).",
-                        "Tahap 3 — Refaktorisasi White-Label: Pemisahan variabel Mukomuko ke modul konfigurasi pusat sehingga profil Mukomuko dan profil Daerah B memakai mesin aplikasi yang identik.",
-                        "Tahap 4 — Provisioning Cloud Mandiri: Penyiapan project Firebase terpisah, Firestore Security Rules, OAuth Client ID (SHA-1 keystore baru), dan bucket penyimpanan.",
-                        "Tahap 5 — Uji Coba Lapangan (UAT): Pengujian awal & studi tiru langsung dapat menggunakan Akun Demo Bersama BPBD (Mode Sandbox Terisolasi + bypass Geofence lokal untuk uji Lapor–Tanggap), dilanjutkan UAT end-to-end pada cloud mandiri BPBD pemesan memakai Mode Latihan Sandbox sebelum operasional nyata.",
-                        "Tahap 6 — Serah Terima & Pelatihan Admin: Penyerahan dokumen SOP operasional, panduan backup database, dan pelatihan admin Pusdalops daerah tujuan."
+                        "Tahap 3 — Refaktorisasi White-Label & Penyesuaian RegionalConfig: Pemisahan variabel daerah acuan ke modul konfigurasi pusat sehingga profil Daerah Tujuan berjalan dengan identitas, koordinat, dan regulasi lokal masing-masing.",
+                        "Tahap 4 — Provisioning Cloud Mandiri: Penyiapan project Firebase milik Pemda tujuan, Firestore Security Rules, OAuth Client ID (SHA-1 keystore baru), dan bucket penyimpanan berdaulat penuh.",
+                        "Tahap 5 — Uji Coba Lapangan (UAT): Pengujian awal & studi tiru langsung dapat menggunakan Akun Demo Bersama (Mode Sandbox Terisolasi + bypass Geofence lokal untuk uji Lapor–Tanggap), dilanjutkan UAT end-to-end pada cloud mandiri BPBD pemesan memakai Mode Latihan Sandbox sebelum operasional nyata.",
+                        "Tahap 6 — Serah Terima, Pelatihan Admin & Pendampingan Rilis: Penyerahan paket konfigurasi daerah, panduan backup database, serta pelatihan operator Pusdalops dan Admin IT daerah tujuan."
                     )
                 )
             )
         ),
 
         // =========================================================================================
-        // BAB 6: CATATAN STRATEGIS & POSISI BPBD KABUPATEN MUKOMUKO
+        // BAB 6: PENUTUP PROPOSAL, KOMITMEN PENGABDIAN & KONTAK PENGEMBANG MANDIRI
         // =========================================================================================
         NoteChapter(
             chapterNumber = "BAB 6",
-            chapterTitle = "CATATAN STRATEGIS PENGEMBANG & NILAI TAMBAH INOVASI",
+            chapterTitle = "PENUTUP PROPOSAL, NILAI TAMBAH & KONTAK PENGEMBANG MANDIRI",
             shortTabLabel = "Bab 6",
             accentHex = 0xFF0F172A.toInt(),
             sections = listOf(
                 NoteSubSection(
                     code = "6.1",
-                    title = "Posisi Strategis sebagai Role Model Inovasi Daerah & Filosofi Zero APBD",
-                    summary = "Replikasi sistem ke luar daerah bukan sekadar proyek teknis, melainkan pengakuan atas kematangan konsep dan ketulusan inovasi yang lahir di Kabupaten Mukomuko:",
+                    title = "Undangan Kerja Sama Resmi & Filosofi Kemandirian Teknologi (Zero APBD)",
+                    summary = "Melalui proposal mandiri ini, Pengembang membuka pintu kolaborasi profesional bagi Pemerintah Daerah dan BPBD se-Indonesia yang membutuhkan lompatan digitalisasi kebencanaan siap guna:",
                     points = listOf(
-                        "1. Kekuatan terbesar SIPAGAR KITA adalah kesatuan arsitektur hulu-ke-hilir yang patuh terhadap regulasi penanggulangan bencana, kearsipan digital, dan SPBE.",
-                        "2. Menjaga Mukomuko tetap sebagai versi acuan utama (reference implementation) akan memudahkan perawatan jangka panjang, sekaligus membuka peluang replikasi resmi ke BPBD lain tingkat Provinsi maupun Nasional.",
-                        "3. Prinsip Etis Pengabdian (Zero APBD): SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko."
+                        "1. Kekuatan utama SIPAGAR KITA adalah kesatuan arsitektur hulu-ke-hilir yang patuh terhadap UU Penanggulangan Bencana, kearsipan digital ANRI, UU PDP, serta standar SPBE.",
+                        "2. Menjaga Kabupaten Mukomuko sebagai implementasi acuan awal (reference implementation) membuktikan keandalan sistem di wilayah berisiko tinggi (IRBI 164,32), sekaligus menjadi pijakan kolaborasi adopsi yang sah di daerah lain.",
+                        "3. Prinsip Etis Pengabdian (Zero APBD): SIPAGAR KITA lahir dari ketulusan dan kemandirian untuk menjawab keterbatasan sarpras dengan inovasi teknologi—hadir sebagai perisai yang memperkuat pengabdian ASN dan melindungi keselamatan masyarakat.",
+                        "4. Kontak Resmi Pemrakarsa / Pengembang Mandiri (ARSITEK SISTEM): HITATUN ARAZAK, S.Kom • Email: jazzakallah@gmail.com • GitHub/IG: @takajuikgue / tathoenz_arazak."
                     )
                 )
             )
@@ -297,12 +310,12 @@ object RegionalReplicationNotePdfExporter {
 
     fun generateNotePdfBytes(
         context: Context,
-        officerName: String = "Administrator Pusdalops-PB",
-        officerNip: String = "ADMIN-TI-BPBD"
+        officerName: String = com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+        officerNip: String = "DEV-ARSITEK-SISTEM"
     ): ByteArray {
         val chapters = buildReplicationNoteChapters()
-        val displayOfficerName = officerName.ifBlank { "Administrator Pusdalops-PB" }
-        val displayOfficerNip = officerNip.ifBlank { "ADMIN-TI-BPBD" }
+        val displayOfficerName = officerName.ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME }
+        val displayOfficerNip = officerNip.ifBlank { "DEV-ARSITEK-SISTEM" }
         val timestampStr = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
 
         val isRobolectric = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
@@ -466,17 +479,34 @@ object RegionalReplicationNotePdfExporter {
             cursorY += 5f
         }
 
-        // Kotak Catatan Penutup Admin
-        val closingHeader = "CATATAN ARSIP SESI ADMINISTRATOR — SIPAGAR KITA v${BuildConfig.VERSION_NAME}"
-        val closingBody = "Dokumen ini dirangkum otomatis sebagai referensi strategis Administrator & Arsitek Sistem BPBD Kabupaten Mukomuko dalam menanggapi permintaan replikasi SIPAGAR KITA dari Kabupaten/Kota lain."
+        // Kotak Catatan Penutup Proposal Mandiri & Blok TTE ARSITEK SISTEM
+        val closingHeader = "PENUTUP PROPOSAL PENAWARAN KERJA SAMA MANDIRI — SIPAGAR KITA v${BuildConfig.VERSION_NAME}"
+        val closingBody = "Dokumen ini disusun secara pribadi dan independen oleh Pengembang Mandiri (ARSITEK SISTEM) sebagai Proposal Penawaran Kerja Sama Mandiri kepada Pemerintah Daerah / BPBD yang berminat melakukan replikasi sistem SIPAGAR KITA secara berdaulat data (bukan naskah dinas BPBD)."
         val closingBodyLayout = buildStaticLayout(
             text = closingBody,
             paint = bodyPaint,
             width = (contentWidth - 16f).toInt()
         )
-        ensureSpace(closingBodyLayout.height + 46f)
+        val approvedPropTte = try {
+            val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+            val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
+                com.example.model.TteDocumentCategory.PROPOSAL_KERJASAMA_DEV,
+                "PROPOSAL_KERJASAMA_MANDIRI_SIPAGAR"
+            )
+            repo.allRequests.value.firstOrNull { rec ->
+                rec.isApproved &&
+                    rec.docId.isNotBlank() &&
+                    (rec.mailId.equals(canonicalKey, ignoreCase = true) ||
+                        rec.mailType.equals(com.example.model.TteDocumentCategory.PROPOSAL_KERJASAMA_DEV, ignoreCase = true))
+            }
+        } catch (_: Exception) {
+            null
+        }
+        val sigBoxH = 112f
+        val closingBoxH = closingBodyLayout.height + 30f
+        ensureSpace(closingBoxH + sigBoxH + 26f)
         cursorY += 6f
-        val closingRect = RectF(marginH, cursorY, pageWidth - marginH, cursorY + closingBodyLayout.height + 30f)
+        val closingRect = RectF(marginH, cursorY, pageWidth - marginH, cursorY + closingBoxH)
         canvas.drawRoundRect(
             closingRect,
             6f,
@@ -507,6 +537,84 @@ object RegionalReplicationNotePdfExporter {
         canvas.translate(marginH + 8f, cursorY + 20f)
         closingBodyLayout.draw(canvas)
         canvas.restore()
+        cursorY += closingBoxH + 12f
+
+        val boxLeft = RectF(marginH, cursorY, marginH + (contentWidth * 0.48f), cursorY + sigBoxH)
+        val boxRight = RectF(marginH + (contentWidth * 0.52f), cursorY, pageWidth - marginH, cursorY + sigBoxH)
+        val boxBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(148, 163, 184)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        canvas.drawRoundRect(boxLeft, 4f, 4f, boxBorder)
+        canvas.drawRoundRect(boxRight, 4f, 4f, boxBorder)
+
+        val leftInnerMaxW = (boxLeft.width() - 16f).coerceAtLeast(80f)
+        val rightInnerMaxW = (boxRight.width() - 16f).coerceAtLeast(80f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Pemisahan Kepentingan Dev vs Dinas:", boxLeft.left + 8f, boxLeft.top + 14f, leftInnerMaxW, boldBodyPaint, 8.6f, 6.2f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Status: Proposal Kerja Sama Mandiri (Non-Dinas)", boxLeft.left + 8f, boxLeft.top + 28f, leftInnerMaxW, bodyPaint, 8.2f, 6.0f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Tujuan: Pemerintah Daerah / BPBD Mitra", boxLeft.left + 8f, boxLeft.top + 41f, leftInnerMaxW, bodyPaint, 8.2f, 6.0f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Kontak: jazzakallah@gmail.com • @takajuikgue", boxLeft.left + 8f, boxLeft.bottom - 10f, leftInnerMaxW, bodyPaint, 7.8f, 6.0f)
+
+        val rightCenterX = boxRight.centerX()
+        val centeredBoldPaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.CENTER }
+        val centeredBodyPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
+        val propSigState = ReportExporter.resolveDeveloperDocumentSignatureBoxState(
+            approvedTte = approvedPropTte
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas,
+            propSigState.headerText,
+            rightCenterX,
+            boxRight.top + 13f,
+            rightInnerMaxW,
+            centeredBoldPaint,
+            8.2f,
+            6.0f
+        )
+        val propSlotTop = boxRight.top + 18f
+        val propSlotBottom = boxRight.top + 84f
+        val propSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+            slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_PANEL,
+            pageIndex = (pageNumber - 1).coerceAtLeast(0),
+            centerXPt = rightCenterX,
+            topPt = propSlotTop,
+            bottomPt = propSlotBottom,
+            maxWidthPt = rightInnerMaxW,
+            preferredQrSizePt = 54f
+        )
+        propSigState.approvedTte?.let { tte ->
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
+                canvas = canvas,
+                centerXPt = rightCenterX,
+                topPt = propSlotTop,
+                bottomPt = propSlotBottom,
+                maxWidthPt = rightInnerMaxW,
+                verifyUrl = tte.effectiveVerifyUrl,
+                preferredQrSizePt = 54f
+            )
+        }
+        val underlineBoldPaint = Paint(centeredBoldPaint).apply { isUnderlineText = propSigState.showOfficerIdentity }
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = propSigState.primaryText,
+            x = rightCenterX,
+            y = boxRight.top + 95f,
+            maxWidth = rightInnerMaxW,
+            basePaint = underlineBoldPaint,
+            initialFontSize = 8.4f,
+            minFontSize = 6.2f
+        )
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = propSigState.secondaryText,
+            x = rightCenterX,
+            y = boxRight.top + 105f,
+            maxWidth = rightInnerMaxW,
+            basePaint = centeredBodyPaint,
+            initialFontSize = 7.4f,
+            minFontSize = 5.8f
+        )
 
         drawPageFooter(canvas, pageWidth, pageHeight, marginH, pageNumber, footerPaint)
         pdfDocument.finishPage(currentPage)
@@ -514,7 +622,7 @@ object RegionalReplicationNotePdfExporter {
         val out = ByteArrayOutputStream()
         pdfDocument.writeTo(out)
         pdfDocument.close()
-        return out.toByteArray()
+        return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(out.toByteArray(), listOf(propSignAnchor))
         }
 
         // Fallback minimal PDF terstruktur untuk Robolectric JVM
@@ -630,7 +738,7 @@ object RegionalReplicationNotePdfExporter {
         val metaInnerMaxW = (contentWidth - 20f).coerceAtLeast(160f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Nomor Catatan : $DOCUMENT_NUMBER • Tanggal : $timestampStr",
+            text = "Ref. Proposal : $DOCUMENT_NUMBER • Tanggal : $timestampStr",
             x = marginH + 10f,
             y = y + 13.5f,
             maxWidth = metaInnerMaxW,
@@ -640,7 +748,7 @@ object RegionalReplicationNotePdfExporter {
         )
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Sesi Administrator : $officerName ($officerNip) • PUSDALOPS-PB BPBD Kab. Mukomuko",
+            text = "Pemrakarsa : ${com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME} (${com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE}) • Ditujukan Kepada: Pemda / BPBD",
             x = marginH + 10f,
             y = y + 26.5f,
             maxWidth = metaInnerMaxW,
@@ -676,7 +784,7 @@ object RegionalReplicationNotePdfExporter {
         val leftMaxW = (pageWidth - (marginH * 2f) - rightWidth - 14f).coerceAtLeast(120f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
-            text = "Catatan Replikasi Regional SIPAGAR KITA ($DOCUMENT_NUMBER) — Khusus Admin",
+            text = "Proposal Kerja Sama Mandiri SIPAGAR KITA ($DOCUMENT_NUMBER) — Dokumen Pribadi Developer",
             x = marginH,
             y = footerY,
             maxWidth = leftMaxW,
@@ -705,8 +813,8 @@ object RegionalReplicationNotePdfExporter {
 
     fun exportNoteToPdf(
         context: Context,
-        officerName: String = "Administrator Pusdalops-PB",
-        officerNip: String = "ADMIN-TI-BPBD",
+        officerName: String = com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+        officerNip: String = "DEV-ARSITEK-SISTEM",
         preferDirectView: Boolean = true
     ): File? {
         return try {
@@ -716,7 +824,7 @@ object RegionalReplicationNotePdfExporter {
                 officerNip = officerNip
             )
             val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-            val fileName = "Catatan_Replikasi_Regional_SIPAGAR_KITA_$stamp.pdf"
+            val fileName = "Proposal_Kerjasama_Mandiri_SIPAGAR_KITA_$stamp.pdf"
 
             val exportDir = File(context.cacheDir, "exported_reports").apply {
                 if (!exists()) mkdirs()
@@ -745,7 +853,7 @@ object RegionalReplicationNotePdfExporter {
 
             Toast.makeText(
                 context,
-                "PDF Catatan Replikasi Regional tersimpan di Downloads/SIPAGAR_KITA/$fileName",
+                "PDF Proposal Kerja Sama Mandiri tersimpan di Downloads/SIPAGAR_KITA/$fileName",
                 Toast.LENGTH_LONG
             ).show()
 
@@ -768,7 +876,7 @@ object RegionalReplicationNotePdfExporter {
                     putExtra(Intent.EXTRA_SUBJECT, DOCUMENT_TITLE)
                     putExtra(
                         Intent.EXTRA_TEXT,
-                        "$DOCUMENT_TITLE ($DOCUMENT_NUMBER) - Catatan Arsitektur Admin SIPAGAR KITA"
+                        "$DOCUMENT_TITLE ($DOCUMENT_NUMBER) - Proposal Penawaran Kerja Sama Mandiri (ARSITEK SISTEM)"
                     )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -776,7 +884,7 @@ object RegionalReplicationNotePdfExporter {
                     if (preferDirectView && viewIntent.resolveActivity(context.packageManager) != null) {
                         context.startActivity(viewIntent)
                     } else {
-                        val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF Catatan Replikasi Regional").apply {
+                        val chooser = Intent.createChooser(shareIntent, "Buka / Bagikan PDF Proposal Kerja Sama Mandiri").apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         context.startActivity(chooser)
@@ -850,13 +958,13 @@ object RegionalReplicationNotePdfExporter {
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "CATATAN REPLIKASI REGIONAL (KAB/KOTA LAIN)",
-                                    fontSize = 12.5.sp,
+                                    text = "PROPOSAL KERJA SAMA MANDIRI • CATATAN REPLIKASI REGIONAL",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = ComposeColor.White
                                 )
                                 Text(
-                                    text = "$DOCUMENT_NUMBER • Khusus Sesi Login Admin",
+                                    text = "$DOCUMENT_NUMBER • Dokumen Pribadi Developer (ARSITEK SISTEM)",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ComposeColor(0xFF5EEAD4)
@@ -944,7 +1052,7 @@ object RegionalReplicationNotePdfExporter {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Catatan Arsitektur Internal Admin • Rangkuman Kelayakan Replikasi White-Label SIPAGAR KITA untuk Kabupaten/Kota lain ($officerName)",
+                                    text = "Proposal Penawaran Kerja Sama Mandiri & Catatan Arsitektur Replikasi oleh Pengembang Mandiri (ARSITEK SISTEM) untuk Pemerintah Daerah / BPBD tujuan — terpisah dari naskah dinas BPBD.",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ComposeColor(0xFFCCFBF1),
@@ -1020,6 +1128,45 @@ object RegionalReplicationNotePdfExporter {
 
                     HorizontalDivider(color = ComposeColor(0xFF334155))
 
+                    val propScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val propDialogTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.PROPOSAL_KERJASAMA_DEV,
+                            "PROPOSAL_KERJASAMA_MANDIRI_SIPAGAR"
+                        ),
+                        category = com.example.model.TteDocumentCategory.PROPOSAL_KERJASAMA_DEV,
+                        nomorSurat = DOCUMENT_NUMBER,
+                        docTitle = "Proposal Kerja Sama Mandiri SIPAGAR KITA (Dev)",
+                        perihal = "Proposal Penawaran Kerja Sama Mandiri & Replikasi White-Label SIPAGAR KITA kepada Pemerintah Daerah / BPBD",
+                        pengirimTujuan = "Dari: ARSITEK SISTEM (Pengembang Mandiri) • Kepada: Pemerintah Daerah / BPBD",
+                        isDeveloperPersonalDocument = true,
+                        generateDraftPdfFile = {
+                            val bytes = generateNotePdfBytes(
+                                context = context,
+                                officerName = officerName.ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME },
+                                officerNip = officerNip.ifBlank { "DEV-ARSITEK-SISTEM" }
+                            )
+                            com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                context = context,
+                                safeFileName = "Draft_Proposal_Kerjasama_Mandiri_SIPAGAR_KITA.pdf",
+                                pdfBytes = bytes
+                            )
+                        }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ComposeColor(0xFF1E293B))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        com.example.ui.components.UniversalTteActionBar(
+                            spec = propDialogTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1036,6 +1183,9 @@ object RegionalReplicationNotePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
+                                propScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, propDialogTteSpec)
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFF0F766E)),
                             shape = RoundedCornerShape(10.dp),
@@ -1047,13 +1197,13 @@ object RegionalReplicationNotePdfExporter {
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Download,
-                                contentDescription = "Unduh PDF Catatan Replikasi Regional",
+                                contentDescription = "Unduh PDF Proposal Kerja Sama Mandiri",
                                 tint = ComposeColor.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF Catatan Replikasi",
+                                text = "Unduh PDF Proposal + TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,
@@ -1070,6 +1220,9 @@ object RegionalReplicationNotePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
+                                propScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, propDialogTteSpec)
+                                }
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, ComposeColor(0xFF2DD4BF)),
@@ -1078,13 +1231,13 @@ object RegionalReplicationNotePdfExporter {
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "Bagikan PDF Catatan Replikasi Regional",
+                                contentDescription = "Bagikan PDF Proposal Kerja Sama Mandiri",
                                 tint = ComposeColor(0xFF5EEAD4),
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Bagikan",
+                                text = "Bagikan + TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ComposeColor(0xFFCCFBF1)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.example.BuildConfig
 import com.example.training.SandboxTrainingManager
+import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -71,19 +73,18 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Generator & Pratinjau PDF Dokumen ke-5 Khusus Sesi Login Administrator:
+ * Generator & Pratinjau PDF Dokumen ke-5 (Dokumen Pribadi Developer ditujukan ke Pimpinan):
  * "NASKAH RINGKAS PRESENTASI PIMPINAN — APLIKASI SIPAGAR KITA"
  *
- * Berisi ringkasan eksekutif padat untuk paparan langsung kepada Pimpinan Daerah / Kepala Pelaksana
- * yang telah diselaraskan sepenuhnya hingga versi rilis terbaru (v2.0.0 Generasi Baru).
- * Format polos bersih tanpa kop surat (siap cetak & siap dibagikan).
+ * Berisi ringkasan eksekutif padat dari Pengembang Mandiri (ARSITEK SISTEM) untuk paparan langsung
+ * kepada Pimpinan Daerah / Kepala Pelaksana BPBD. Format polos tanpa kop dinas BPBD.
  */
 object ExecutiveSummaryPresentationPdfExporter {
 
     const val DOCUMENT_TITLE = "NASKAH RINGKAS PRESENTASI PIMPINAN"
     const val DOCUMENT_APP_TITLE = "APLIKASI SIPAGAR KITA"
-    const val DOCUMENT_UNIT = "Unit Pengampu: Pusdalops-PB BPBD Kabupaten Mukomuko"
-    const val DOCUMENT_NUMBER = "300.2.10/RINGKAS-PIMPINAN/BPBD-MMK/XII/2026"
+    const val DOCUMENT_UNIT = "Disusun oleh: ARSITEK SISTEM (Pengembang Mandiri) • Kepada Yth. Pimpinan Daerah & BPBD"
+    const val DOCUMENT_NUMBER = "DEV-ARST/PRES-005/SIPAGAR/XII/2026"
 
     data class ExecutivePoint(
         val label: String,
@@ -207,21 +208,21 @@ object ExecutiveSummaryPresentationPdfExporter {
             )
         ),
         ExecutiveSection(
-            numberTitle = "5. Penutup, Komitmen Pengabdian (Zero APBD) & Rekomendasi Tindak Lanjut",
+            numberTitle = "5. Penutup, Komitmen Pengabdian (Zero APBD) & Pemisahan Peran Dev vs Dinas",
             accentHex = 0xFF15803D.toInt(),
-            leadParagraph = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
-            closingQuote = "\"Dengan SIPAGAR KITA v${BuildConfig.VERSION_NAME}, BPBD Kabupaten Mukomuko kini memiliki sistem peringatan dini, komando SKPDB, distribusi logistik anti-kecurangan, edukasi kesiapsiagaan, dan tata kelola pelaporan yang cepat, aman, serta akuntabel. Kami mohon arahan dan persetujuan Pimpinan untuk penetapan payung regulasi dan SOP operasional petugas jaga serta tahapan sosialisasi kepada masyarakat di 15 kecamatan.\""
+            leadParagraph = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) oleh Pengembang Mandiri (ARSITEK SISTEM) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Secara tegas dipisahkan antara kepentingan Developer (pemrakarsa aplikasi & penyedia dukungan arsitektur) dan kewenangan Dinas BPBD (pemilik kedaulatan data, komando SKPDB, serta penandatangan naskah/SK kedinasan).",
+            closingQuote = "\"Melalui naskah paparan ini, kami menyerahkan hasil ikhtiar inovasi teknologi SIPAGAR KITA v${BuildConfig.VERSION_NAME} kepada Pimpinan Pemerintah Daerah dan Kepala Pelaksana BPBD Kabupaten Mukomuko. Keputusan penetapan regulasi, SOP operasional kedinasan, dan pemanfaatan penuh oleh ASN sepenuhnya menjadi kewenangan Pimpinan dan Dinas terkait.\""
         )
     )
 
     fun generateExecutiveSummaryPdfBytes(
         context: Context,
-        officerName: String = "Administrator Pusdalops-PB",
-        officerNip: String = "ADMIN-TI-BPBD"
+        officerName: String = com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+        officerNip: String = "DEV-ARSITEK-SISTEM"
     ): ByteArray {
         val sections = buildExecutiveSections()
-        val displayOfficerName = officerName.ifBlank { "Administrator Pusdalops-PB" }
-        val displayOfficerNip = officerNip.ifBlank { "ADMIN-TI-BPBD" }
+        val displayOfficerName = officerName.ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME }
+        val displayOfficerNip = officerNip.ifBlank { "DEV-ARSITEK-SISTEM" }
         val timestampStr = SimpleDateFormat("dd MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
         val isSandbox = SandboxTrainingManager.isSandboxModeActive()
 
@@ -338,7 +339,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                 val leftMaxW = (pageWidth - (marginH * 2f) - rightWidth - 14f).coerceAtLeast(120f)
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
-                    text = "Naskah Ringkas Presentasi Pimpinan • SIPAGAR KITA v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Sesi Admin",
+                    text = "Naskah Ringkas Presentasi Pimpinan ($DOCUMENT_NUMBER) • Pribadi Developer (${com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE})",
                     x = marginH,
                     y = footerY,
                     maxWidth = leftMaxW,
@@ -413,7 +414,7 @@ object ExecutiveSummaryPresentationPdfExporter {
             cursorY += 12f
             PdfTextAutoShrinkHelper.drawAutoShrinkText(
                 canvas = canvas,
-                text = "Dicetak oleh: $displayOfficerName ($displayOfficerNip) • $timestampStr",
+                text = "Ref. Developer : $DOCUMENT_NUMBER • Pemrakarsa : ${com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME} (${com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE}) • $timestampStr",
                 x = marginH,
                 y = cursorY + 8f,
                 maxWidth = contentWidth,
@@ -565,13 +566,110 @@ object ExecutiveSummaryPresentationPdfExporter {
                 cursorY += 4f
             }
 
+            // Blok TTE Mandiri ARSITEK SISTEM (Non-Dinas)
+            val approvedPresTte = try {
+                val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
+                    com.example.model.TteDocumentCategory.NASKAH_PRESENTASI_DEV,
+                    "NASKAH_PRESENTASI_PIMPINAN_SIPAGAR"
+                )
+                repo.allRequests.value.firstOrNull { rec ->
+                    rec.isApproved &&
+                        rec.docId.isNotBlank() &&
+                        (rec.mailId.equals(canonicalKey, ignoreCase = true) ||
+                            rec.mailType.equals(com.example.model.TteDocumentCategory.NASKAH_PRESENTASI_DEV, ignoreCase = true))
+                }
+            } catch (_: Exception) {
+                null
+            }
+            val presSigBoxH = 108f
+            ensureSpace(presSigBoxH + 18f)
+            cursorY += 6f
+
+            val presBoxLeft = RectF(marginH, cursorY, marginH + (contentWidth * 0.48f), cursorY + presSigBoxH)
+            val presBoxRight = RectF(marginH + (contentWidth * 0.52f), cursorY, pageWidth - marginH, cursorY + presSigBoxH)
+            val presBoxBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(148, 163, 184)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.9f
+            }
+            canvas.drawRoundRect(presBoxLeft, 4f, 4f, presBoxBorder)
+            canvas.drawRoundRect(presBoxRight, 4f, 4f, presBoxBorder)
+
+            val presLeftMaxW = (presBoxLeft.width() - 16f).coerceAtLeast(80f)
+            val presRightMaxW = (presBoxRight.width() - 16f).coerceAtLeast(80f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Status & Peruntukan Naskah:", presBoxLeft.left + 8f, presBoxLeft.top + 14f, presLeftMaxW, boldPointLabelPaint, 8.6f, 6.2f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Dokumen Pribadi Developer (Non-Dinas)", presBoxLeft.left + 8f, presBoxLeft.top + 28f, presLeftMaxW, bodyPaint, 8.2f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Ditujukan Kepada: Pimpinan Daerah & BPBD", presBoxLeft.left + 8f, presBoxLeft.top + 41f, presLeftMaxW, bodyPaint, 8.2f, 6.0f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Naskah Dinas & SK resmi memakai TTE BPBD.", presBoxLeft.left + 8f, presBoxLeft.bottom - 10f, presLeftMaxW, bodyPaint, 7.6f, 5.8f)
+
+            val presRightCenterX = presBoxRight.centerX()
+            val presCenteredBold = Paint(boldPointLabelPaint).apply { textAlign = Paint.Align.CENTER }
+            val presCenteredBody = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
+            val presSigState = ReportExporter.resolveDeveloperDocumentSignatureBoxState(
+                approvedTte = approvedPresTte
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas,
+                presSigState.headerText,
+                presRightCenterX,
+                presBoxRight.top + 13f,
+                presRightMaxW,
+                presCenteredBold,
+                8.2f,
+                6.0f
+            )
+            val presSlotTop = presBoxRight.top + 18f
+            val presSlotBottom = presBoxRight.top + 81f
+            val presSignAnchor = TteSignaturePlacementStandard.StandardSignatureSlotAnchor(
+                slotTag = TteSignaturePlacementStandard.SLOT_RIGHT_PANEL,
+                pageIndex = (pageNumber - 1).coerceAtLeast(0),
+                centerXPt = presRightCenterX,
+                topPt = presSlotTop,
+                bottomPt = presSlotBottom,
+                maxWidthPt = presRightMaxW,
+                preferredQrSizePt = 52f
+            )
+            presSigState.approvedTte?.let { tte ->
+                TteSignaturePlacementStandard.drawQrCenteredInBounds(
+                    canvas = canvas,
+                    centerXPt = presRightCenterX,
+                    topPt = presSlotTop,
+                    bottomPt = presSlotBottom,
+                    maxWidthPt = presRightMaxW,
+                    verifyUrl = tte.effectiveVerifyUrl,
+                    preferredQrSizePt = 52f
+                )
+            }
+            val presUnderlineBold = Paint(presCenteredBold).apply { isUnderlineText = presSigState.showOfficerIdentity }
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = presSigState.primaryText,
+                x = presRightCenterX,
+                y = presBoxRight.top + 92f,
+                maxWidth = presRightMaxW,
+                basePaint = presUnderlineBold,
+                initialFontSize = 8.4f,
+                minFontSize = 6.2f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = presSigState.secondaryText,
+                x = presRightCenterX,
+                y = presBoxRight.top + 102f,
+                maxWidth = presRightMaxW,
+                basePaint = presCenteredBody,
+                initialFontSize = 7.4f,
+                minFontSize = 5.8f
+            )
+
             drawPageFooter(pageNumber)
             pdfDocument.finishPage(currentPage)
 
             val out = ByteArrayOutputStream()
             pdfDocument.writeTo(out)
             pdfDocument.close()
-            return out.toByteArray()
+            return TteSignaturePlacementStandard.appendAnchorsToPdfBytes(out.toByteArray(), listOf(presSignAnchor))
         }
 
         // Minimal PDF fallback untuk pengujian JVM Robolectric
@@ -621,8 +719,8 @@ object ExecutiveSummaryPresentationPdfExporter {
 
     fun exportExecutiveSummaryToPdf(
         context: Context,
-        officerName: String = "Administrator Pusdalops-PB",
-        officerNip: String = "ADMIN-TI-BPBD",
+        officerName: String = com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+        officerNip: String = "DEV-ARSITEK-SISTEM",
         preferDirectView: Boolean = true
     ): File? {
         return try {
@@ -684,7 +782,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                     putExtra(Intent.EXTRA_SUBJECT, "$DOCUMENT_TITLE - $DOCUMENT_APP_TITLE v${BuildConfig.VERSION_NAME}")
                     putExtra(
                         Intent.EXTRA_TEXT,
-                        "$DOCUMENT_TITLE — $DOCUMENT_APP_TITLE v${BuildConfig.VERSION_NAME} (Pusdalops-PB BPBD Kabupaten Mukomuko)"
+                        "$DOCUMENT_TITLE — $DOCUMENT_APP_TITLE v${BuildConfig.VERSION_NAME} (Disusun oleh ARSITEK SISTEM untuk Pimpinan Daerah / BPBD)"
                     )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -771,7 +869,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                                     color = ComposeColor.White
                                 )
                                 Text(
-                                    text = "SIPAGAR KITA v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Khusus Sesi Admin",
+                                    text = "$DOCUMENT_NUMBER • Dokumen Pribadi Developer (ARSITEK SISTEM)",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ComposeColor(0xFFC4B5FD)
@@ -927,6 +1025,45 @@ object ExecutiveSummaryPresentationPdfExporter {
 
                     HorizontalDivider(color = ComposeColor(0xFF334155))
 
+                    val presScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val presDialogTteSpec = com.example.model.TteDocumentDraftSpec(
+                        documentKey = com.example.model.TteDocumentCategory.buildStableKey(
+                            com.example.model.TteDocumentCategory.NASKAH_PRESENTASI_DEV,
+                            "NASKAH_PRESENTASI_PIMPINAN_SIPAGAR"
+                        ),
+                        category = com.example.model.TteDocumentCategory.NASKAH_PRESENTASI_DEV,
+                        nomorSurat = DOCUMENT_NUMBER,
+                        docTitle = "Naskah Ringkas Presentasi Pimpinan (Dev)",
+                        perihal = "Naskah Paparan Eksekutif Pengembang Mandiri (Arsitek Sistem) kepada Pimpinan Daerah & BPBD",
+                        pengirimTujuan = "Dari: ARSITEK SISTEM (Pengembang Mandiri) • Kepada: Pimpinan Daerah & BPBD",
+                        isDeveloperPersonalDocument = true,
+                        generateDraftPdfFile = {
+                            val bytes = generateExecutiveSummaryPdfBytes(
+                                context = context,
+                                officerName = officerName.ifBlank { com.example.model.TteDocumentCategory.DEVELOPER_PERSONAL_NAME },
+                                officerNip = officerNip.ifBlank { "DEV-ARSITEK-SISTEM" }
+                            )
+                            com.example.model.TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                context = context,
+                                safeFileName = "Draft_Naskah_Presentasi_Pimpinan_SIPAGAR_KITA.pdf",
+                                pdfBytes = bytes
+                            )
+                        }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ComposeColor(0xFF1E293B))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        com.example.ui.components.UniversalTteActionBar(
+                            spec = presDialogTteSpec,
+                            darkSurface = true,
+                            compact = true
+                        )
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -943,6 +1080,9 @@ object ExecutiveSummaryPresentationPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
+                                presScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, presDialogTteSpec)
+                                }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFF6D28D9)),
                             shape = RoundedCornerShape(10.dp),
@@ -960,7 +1100,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF Naskah Ringkas",
+                                text = "Unduh PDF + Ajukan TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,
@@ -977,6 +1117,9 @@ object ExecutiveSummaryPresentationPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
+                                presScope.launch {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, presDialogTteSpec)
+                                }
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, ComposeColor(0xFFA78BFA)),
@@ -993,7 +1136,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Bagikan",
+                                text = "Bagikan + TTE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ComposeColor(0xFFEDE9FE)
