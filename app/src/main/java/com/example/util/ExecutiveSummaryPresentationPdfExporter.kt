@@ -208,9 +208,31 @@ object ExecutiveSummaryPresentationPdfExporter {
             )
         ),
         ExecutiveSection(
-            numberTitle = "5. Penutup, Komitmen Pengabdian (Zero APBD) & Pemisahan Peran Dev vs Dinas",
+            numberTitle = "5. Urgensi Pengesahan, Pengoperasian & Komitmen Pimpinan (Bupati Mukomuko)",
             accentHex = 0xFF15803D.toInt(),
-            leadParagraph = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) oleh Pengembang Mandiri (ARSITEK SISTEM) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Secara tegas dipisahkan antara kepentingan Developer (pemrakarsa aplikasi & penyedia dukungan arsitektur) dan kewenangan Dinas BPBD (pemilik kedaulatan data, komando SKPDB, serta penandatangan naskah/SK kedinasan).",
+            leadParagraph = "Pentingnya penetapan pengoperasian dan penggunaan SIPAGAR KITA kepada masyarakat dan petugas oleh Bupati Mukomuko didasarkan pada landasan strategis berikut:",
+            points = listOf(
+                ExecutivePoint(
+                    label = "Digunakan Lintas Pimpinan & ASN BPBD",
+                    description = "Aplikasi dioperasikan secara terpadu oleh jajaran pimpinan daerah, Pusdalops-PB, dan seluruh ASN BPBD Kabupaten Mukomuko dalam komando satu pintu."
+                ),
+                ExecutivePoint(
+                    label = "Menyangkut Keselamatan Seluruh Masyarakat",
+                    description = "Menghubungkan langsung 205.602 jiwa penduduk di 15 kecamatan Kabupaten Mukomuko ke pusat darurat penyelamatan seketika."
+                ),
+                ExecutivePoint(
+                    label = "Operasional & Penganggaran Maintenance Berkelanjutan",
+                    description = "Menjadi bagian integral dari perencanaan operasional kedaruratan dan penganggaran pemeliharaan (maintenance) sistem ke depan."
+                ),
+                ExecutivePoint(
+                    label = "Bahan Edukasi & Informasi Lintas Sektor",
+                    description = "Sarana literasi kebencanaan dan informasi resmi bagi masyarakat, pelajar (SPAB), komunitas, dunia usaha, serta pegiat kebencanaan."
+                ),
+                ExecutivePoint(
+                    label = "Penguatan Tata Kelola & Kesiapsiagaan Daerah",
+                    description = "Hal lain yang dirasa perlu guna mendukung peningkatan Indeks Kapasitas Daerah (IKD) dan akuntabilitas audit instansi."
+                )
+            ),
             closingQuote = "\"Melalui naskah paparan ini, kami menyerahkan hasil ikhtiar inovasi teknologi SIPAGAR KITA v${BuildConfig.VERSION_NAME} kepada Pimpinan Pemerintah Daerah dan Kepala Pelaksana BPBD Kabupaten Mukomuko. Keputusan penetapan regulasi, SOP operasional kedinasan, dan pemanfaatan penuh oleh ASN sepenuhnya menjadi kewenangan Pimpinan dan Dinas terkait.\""
         )
     )
