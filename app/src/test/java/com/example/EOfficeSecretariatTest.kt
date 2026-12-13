@@ -414,11 +414,11 @@ class EOfficeSecretariatTest {
         )
         assertEquals(docId, QrCodeGenerator.extractDocIdFromVerifyUrl(docId))
 
-        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v2.0.0 / versionCode 27)
-        assertEquals(27, BuildConfig.VERSION_CODE)
-        assertEquals("2.0.0", BuildConfig.VERSION_NAME)
-        assertEquals("2.0.0", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
-        assertEquals("2.0.0", com.example.model.LATEST_RELEASE_CHANGELOG.version)
+        // Verifikasi bahwa versi aplikasi telah di-upgrade untuk build APK baru (v2.0.1 / versionCode 28)
+        assertEquals(28, BuildConfig.VERSION_CODE)
+        assertEquals("2.0.1", BuildConfig.VERSION_NAME)
+        assertEquals("2.0.1", com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION)
+        assertEquals("2.0.1", com.example.model.LATEST_RELEASE_CHANGELOG.version)
     }
 
     @Test

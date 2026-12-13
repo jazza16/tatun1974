@@ -27,26 +27,33 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.0.0",
-    releaseDate = "11 Desember 2026",
+    version = "2.0.1",
+    releaseDate = "12 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Besar v2.0.0 (Generasi Baru): Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Validasi Anti-HOAX, Simulasi 15 Kecamatan & Arsitektur Ringan",
+    releaseName = "Rilis Stabil v2.0.1: Pemisahan Dokumen Pribadi Developer (TTE ARSITEK SISTEM) & Stabilisasi Sistem",
     highlights = listOf(
-        "Pembaruan Generasi Baru SIPAGAR KITA v2.0.0 (Build 27): Mengonsolidasikan seluruh modul strategis lintas lini (Distribusi Logistik Cerdas Anti-Kecurangan, Komando SKPDB Perka BNPB 3/2016, Validasi Anti-HOAX Pembuktian Terbalik, Simulasi Kesiapsiagaan 15 Kecamatan Offline, serta Optimasi Arsitektur APK Ringan) dengan kompatibilitas Pembaruan Langsung In-Place penuh dari seluruh versi v1.0.0–v1.4.6 tanpa menghapus data maupun sesi login petugas.",
-        "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko (170601–170615): Kolom NIK Penerima Bantuan dan Nama Lengkap Kepala Keluarga dikunci ketat (read-only / tidak dapat diketik manual) dan wajib terisi dari hasil Scan Cepat e-KTP (CameraX + ML Kit Play Services OCR ringan, bingkai e-KTP, senter/flash, ketuk-fokus, konsensus 3 frame identik, pembacaan presisi Nama kolom kanan sejajar label Nama, layar penuh aman gestur HP, maupun opsi baca Dari Foto tanpa izin penyimpanan) tanpa pernah menyimpan foto KTP warga (UU PDP No. 27/2022). Terintegrasi deteksi otomatis 15 Kecamatan resmi Mukomuko, perkiraan Lansia, peringatan instan Anti-Data Ganda, jalur siap-API PKS Disdukcapil, Pengaman KTP Luar Daerah (UU 24/2007), serta stempel audit Terkunci Scan e-KTP pada Log Audit & Berita Acara Stock Opname (CSV/PDF).",
-        "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016) & Penegakan Aturan Mutlak Lintas Modul: Penugasan darurat khusus IC & SKPDB di Direktori Personil, Panel 2B. Posko Utama & Staf Komando SKPDB (Posko Utama, Poslap, Wadan, Safety Officer, PIO/Humas, & Liaison Officer) dengan pemrioritasan personil IC/SKPDB paling atas, penerbitan & cetak PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila tanpa logo Daerah & BPBD, tinta nomor surat hitam, penomoran halaman & margin resmi, serta pengesahan Bupati tanpa gelar/NIP sesuai Perbup Mukomuko No. 16 Tahun 2024 Pasal 22–44 & Permendagri No. 1/2023, dilengkapi fitur Upload SK Resmi Setda (PDF/Foto Scan maks. 2 MB) tersinkron Cloud sebagai antisipasi fasilitasi SK dari Sekretariat Daerah, disertai penegakan Aturan Mutlak lintas modul dan penguncian RBAC Cloud Firestore atas status Tanggap Darurat, data IC/SKPDB, SPT TRC/DALA, & siaran MANDAT IC.",
-        "Fitur Tandai Sebagai HOAX Terintegrasi Metode Pembuktian Terbalik (Cross-Check Wilayah): Dialog konfirmasi wajib dilengkapi tombol kirim ringkasan Cross-Check ke Kades/Lurah/Camat tanpa membuka identitas pelapor, jejak audit NIP petugas otomatis, serta sakelar pemblokiran perangkat/nomor pelapor berbasis hash SHA-256.",
-        "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline): Skenario darurat berjenjang (Gempa & Tsunami 20-20-20, Banjir DAS Manjunto/Selagan/Air Dikit, Pembuktian Terbalik & Posko Destana, serta Karhutla Lahan Gambut) dan kuis adaptif ber-pembahasan SOP BPBD untuk 3 jalur peran di 15 Kecamatan Kabupaten Mukomuko.",
-        "Notifikasi Edukasi Kesiapsiagaan Acak & Panel Cloud Pusdalops: 36 materi edukasi kesiapsiagaan terkurasi 100% offline-first (diawali prinsip Early Warning harus menghasilkan Early Action) dengan rotasi acak anti-pengulangan, jam tenang malam 20.00–08.00 WIB, penundaan otomatis saat Tanggap Darurat aktif, kendali frekuensi warga (1/2/3 hari), serta Panel Tambah/Kelola Pesan Edukasi via Cloud Firestore dari Ruang Kerja Pusdalops-PB.",
-        "Pengaturan Kenyamanan Anti-Spam Notifikasi Kuning & Oranye (Kondisional Jeda 2 Jam): Jarak tayang notifikasi Triase Kuning & Oranye dikalibrasi menjadi minimal 2 jam dan bersifat kondisional dengan fokus utama pada Nowcasting BMKG serta Monitor Anomali Cuaca & Hidrometeorologi (sementara peringatan darurat Triase Merah & Gempa Bengkulu tetap segera tanpa jeda).",
-        "Audio Sirine Darurat Autentik & Sinkronisasi 5 Dokumen Resmi Sesi Admin: Tombol Tes Alarm Sirene pada SOP Evakuasi Mandiri serta aktivasi Sirene Four-Eyes kini dilengkapi synthesizer PCM sirine darurat naik-turun (Wail & Yelp berharmonik penuh + getaran darurat) dipadukan dengan pengumuman suara resmi Bahasa Indonesia offline, serta seluruh pembaruan v2.0.0 telah disinkronkan penuh ke dalam 5 dokumen PDF sesi Administrator.",
-        "Opsi Slide ON/OFF Kolom TTE Sebelah Kiri, Perapian Tata Letak Ruang Kerja & Optimasi APK Ringan: Fleksibilitas kolom TTE pejabat pelapor pada Form/PDF Kop Resmi, penataan tombol aksi kartu insiden yang simetris, arsitektur siap-API GEOMIMO BRIN & Relawan Device Binding, serta pemangkasan ukuran APK melalui ML Kit Play Services OCR."
+        "Pembaruan v2.0.1: Pemisahan tegas kelima dokumen sisi login (Dokumen Teknis & Alur, Keynote Launching, Referensi SOP Bab 1–5, Proposal Penawaran Kerja Sama Mandiri & Catatan Replikasi, serta Naskah Ringkas Presentasi Pimpinan) sebagai Dokumen Pribadi Developer dengan penandatangan TTE ARSITEK SISTEM (HITATUN ARAZAK, S.Kom) yang terpisah secara hukum dan administratif dari Naskah Dinas & SK Resmi BPBD Kabupaten Mukomuko.",
+        "Optimalisasi Alur TTE Mandiri & Integrasi Tombol PDF: Peningkatan efisiensi alur pengajuan TTE 1-klik pada pratinjau dokumen pribadi developer serta validasi penandatanganan ARSITEK SISTEM pada Sesi Administrator.",
+        "Stabilisasi Kinerja Umum & Sinkronisasi Komponen UI: Peningkatan stabilitas antarmuka, penajaman teks label dokumen di menu overflow & konsol dasbor, serta kelengkapan uji unit otomasi lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.0.0",
+        releaseDate = "11 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Besar v2.0.0 (Generasi Baru): Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Validasi Anti-HOAX, Simulasi 15 Kecamatan & Arsitektur Ringan",
+        highlights = listOf(
+            "Pembaruan Generasi Baru SIPAGAR KITA v2.0.0 (Build 27): Mengonsolidasikan seluruh modul strategis lintas lini dengan kompatibilitas Pembaruan Langsung In-Place penuh.",
+            "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko.",
+            "Pengembangan Skema Khusus SKPDB (Perka BNPB No. 3/2016) & Penegakan Aturan Mutlak Lintas Modul.",
+            "Audio Sirine Darurat Autentik & Sinkronisasi 5 Dokumen Resmi Sesi Admin."
+        )
+    ),
     VersionChangelog(
         version = "1.4.6",
         releaseDate = "10 Desember 2026",
@@ -368,8 +375,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.0.0",
-    val latestVersion: String = "2.0.0",
+    val currentVersion: String = "2.0.1",
+    val latestVersion: String = "2.0.1",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -381,9 +388,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.0.0",
+    val lastCheckedVersion: String = "2.0.1",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Besar Stabil v2.0.0 \"Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB 3/2016), Anti-HOAX, Simulasi 15 Kecamatan & Arsitektur Ringan\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.0.1 \"Pemisahan Dokumen Pribadi Developer (TTE ARSITEK SISTEM) & Stabilisasi Sistem\" terbaru secara permanen.",
     val packageSizeMb: Float = 20.8f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
