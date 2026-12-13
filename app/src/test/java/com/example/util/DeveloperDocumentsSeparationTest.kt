@@ -5,8 +5,12 @@ import com.example.model.TteDocumentCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class DeveloperDocumentsSeparationTest {
 
     @Test
@@ -91,7 +95,7 @@ class DeveloperDocumentsSeparationTest {
             docTitle = "Proposal Kerja Sama Mandiri",
             status = com.example.model.SignatureRequestStatus.APPROVED,
             targetSignatory = "197401282006041006",
-            targetSignatoryName = "HITATUN ARAZAK, S.Kom",
+            targetSignatoryName = "HITATUN ARAZAK",
             targetSignatoryJabatan = TteDocumentCategory.DEVELOPER_JABATAN_LABEL,
             targetSignatoryRole = "ARSITEK SISTEM"
         )
@@ -103,7 +107,7 @@ class DeveloperDocumentsSeparationTest {
         )
         val approvedState = ReportExporter.resolveDeveloperDocumentSignatureBoxState(approvedTte = approvedRecord)
         assertEquals("Ditandatangani Oleh: ARSITEK SISTEM", approvedState.headerText)
-        assertEquals("HITATUN ARAZAK, S.Kom", approvedState.primaryText)
+        assertEquals("HITATUN ARAZAK", approvedState.primaryText)
         assertEquals(approvedRecord, approvedState.approvedTte)
     }
 
@@ -115,10 +119,23 @@ class DeveloperDocumentsSeparationTest {
         assertFalse(TechnicalArchitecturePdfExporter.DEV_TECH_DOCUMENT_NUMBER.contains("BPBD-MMK"))
         assertFalse(TechnicalArchitecturePdfExporter.DEV_KEYNOTE_DOCUMENT_NUMBER.contains("BPBD-MMK"))
 
+        val techText = TechnicalArchitecturePdfExporter.warRoomFeatures.joinToString("\n") { it.body }
+        assertTrue(techText.contains("berdasarkan hasil kaji cepat TRC, melalui Kalaksa BPBD (Bupati, Dandim, Kapolres, atau Kalaksa BPBD)"))
+        assertFalse(techText.contains("atas usulan Kalaksa BPBD"))
+
+        val keynoteText = TechnicalArchitecturePdfExporter.keynoteLaunchingItems.joinToString("\n") { it.body }
+        assertTrue(keynoteText.contains("berdasarkan hasil kaji cepat TRC, melalui Kalaksa BPBD (Bupati, Dandim, Kapolres, atau Kalaksa BPBD)"))
+        assertFalse(keynoteText.contains("atas usulan Kalaksa BPBD"))
+
         // Doc 3 SOP
         assertTrue(SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER.startsWith("DEV-ARST/"))
         assertTrue(SopOperasionalSipagarPdfExporter.DOCUMENT_SUBTITLE.contains("ARSITEK SISTEM"))
         assertFalse(SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER.contains("BPBD-MMK"))
+        val sopText = SopOperasionalSipagarPdfExporter.buildOfficialSopChapters().flatMap { ch ->
+            ch.sections.flatMap { sub -> listOf(sub.title, sub.summary) + sub.details }
+        }.joinToString("\n")
+        assertTrue(sopText.contains("berdasarkan hasil kaji cepat TRC, melalui Kalaksa BPBD (Bupati, Dandim, Kapolres, atau Kalaksa BPBD)"))
+        assertFalse(sopText.contains("Kalaksa BPBD hanya mengusulkan"))
 
         // Doc 4 Proposal Penawaran Kerja Sama Mandiri & Catatan Replikasi (preserving 6 chapters & core tokens)
         assertTrue(RegionalReplicationNotePdfExporter.DOCUMENT_TITLE.contains("PROPOSAL PENAWARAN KERJA SAMA MANDIRI"))
@@ -137,15 +154,20 @@ class DeveloperDocumentsSeparationTest {
         assertTrue(chapterText.contains("BMKG"))
         assertTrue(chapterText.contains("Proposal Penawaran Kerja Sama Mandiri", ignoreCase = true))
         assertTrue(chapterText.contains("Kepentingan Developer", ignoreCase = true))
+        assertFalse(chapterText.contains("S.Kom", ignoreCase = true))
 
         // Doc 5 Executive Summary Presentation
         assertTrue(ExecutiveSummaryPresentationPdfExporter.DOCUMENT_NUMBER.startsWith("DEV-ARST/PRES-005"))
         assertTrue(ExecutiveSummaryPresentationPdfExporter.DOCUMENT_UNIT.contains("ARSITEK SISTEM"))
         assertFalse(ExecutiveSummaryPresentationPdfExporter.DOCUMENT_NUMBER.contains("BPBD-MMK"))
-        val execText = ExecutiveSummaryPresentationPdfExporter.buildExecutiveSections().joinToString("\n") {
-            "${it.numberTitle} ${it.leadParagraph.orEmpty()} ${it.closingQuote.orEmpty()}"
+        val execText = ExecutiveSummaryPresentationPdfExporter.buildExecutiveSections().joinToString("\n") { sec ->
+            "${sec.numberTitle} ${sec.leadParagraph.orEmpty()} ${sec.closingQuote.orEmpty()} " +
+                sec.points.joinToString("\n") { "${it.label} ${it.description}" }
         }
         assertTrue(execText.contains("ARSITEK SISTEM"))
         assertTrue(execText.contains("Pemisahan Peran Dev vs Dinas"))
+        assertTrue(execText.contains("berdasarkan hasil kaji cepat TRC, melalui Kalaksa BPBD (Bupati, Dandim, Kapolres, atau Kalaksa)"))
+        assertFalse(execText.contains("atas usulan Kalaksa BPBD"))
+        assertFalse(execText.contains("CHOIRUL HUDA, Dandim"))
     }
 }

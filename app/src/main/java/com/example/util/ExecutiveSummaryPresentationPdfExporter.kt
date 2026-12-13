@@ -191,7 +191,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ),
                 ExecutivePoint(
                     label = "Skema Khusus SKPDB (Perka BNPB No. 3/2016), SK Bupati Garuda Pancasila & Upload SK Setda",
-                    description = "Mendukung aktivasi Tanggap Darurat berdasar hasil Kaji Cepat TRC dengan Panel 2B Posko Utama & Staf Komando SKPDB (Wadan, Safety Officer, PIO/Humas, Liaison Officer), pencatatan IC yang penunjukannya mutlak kewenangan Kepala Daerah atas usulan Kalaksa BPBD (CHOIRUL HUDA, Dandim, Kapolres, atau Kalaksa), penerbitan PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila tanpa gelar/NIP Bupati sesuai Perbup Mukomuko No. 16/2024, fitur Upload SK Resmi Setda (PDF/Foto maks. 2 MB) tersinkron Cloud, serta siaran MANDAT IC real-time."
+                    description = "Mendukung aktivasi Tanggap Darurat berdasar hasil Kaji Cepat TRC dengan Panel 2B Posko Utama & Staf Komando SKPDB (Wadan, Safety Officer, PIO/Humas, Liaison Officer), pencatatan IC yang penunjukannya mutlak kewenangan Kepala Daerah berdasarkan hasil kaji cepat TRC, melalui Kalaksa BPBD (Bupati, Dandim, Kapolres, atau Kalaksa), penerbitan PDF Keputusan Bupati Aktivasi SKPDB (300.2.6/BUPATI-MMK) ber-Kop Lambang Negara Garuda Pancasila tanpa gelar/NIP Bupati sesuai Perbup Mukomuko No. 16/2024, fitur Upload SK Resmi Setda (PDF/Foto maks. 2 MB) tersinkron Cloud, serta siaran MANDAT IC real-time."
                 ),
                 ExecutivePoint(
                     label = "Manajemen Posko, Logistik FEFO, Auto-Sinkron ASN/Relawan & Kaji Cepat (DALA)",

@@ -124,7 +124,7 @@ object RegionalReplicationNotePdfExporter {
                     title = "Maksud Proposal Penawaran Kerja Sama Mandiri",
                     summary = "Kepada Yth. Kepala Daerah & Kepala Pelaksana BPBD Tujuan: Proposal ini merupakan penawaran kerja sama independen dari Pengembang Mandiri (ARSITEK SISTEM) untuk mengadopsi arsitektur SIPAGAR KITA secara sah, berdaulat data, dan siap pakai.",
                     points = listOf(
-                        "1. Dokumen ini BUKAN surat dinas instansi tertentu, melainkan Proposal Penawaran Kerja Sama Mandiri dari arsitek/pengembang sistem (HITATUN ARAZAK, S.Kom) guna membantu BPBD Kabupaten/Kota lain membangun pusat komando & peringatan dini digital tanpa harus meriset dari nol.",
+                        "1. Dokumen ini BUKAN surat dinas instansi tertentu, melainkan Proposal Penawaran Kerja Sama Mandiri dari arsitek/pengembang sistem (HITATUN ARAZAK) guna membantu BPBD Kabupaten/Kota lain membangun pusat komando & peringatan dini digital tanpa harus meriset dari nol.",
                         "2. Alur bisnis hulu-ke-hilir SIPAGAR KITA (Ruang Publik & Peringatan Dini BMKG -> Pelaporan Warga & SOS -> Manajemen Posko & Logistik FEFO -> JITUPASNA/DALA -> Tata Naskah Dinas E-Office & TTE QR -> Repositori Hukum Kebencanaan) merupakan standar operasional universal BPBD sesuai UU No. 24 Tahun 2007 dan Perka BNPB No. 15 Tahun 2012.",
                         "3. Ketertarikan daerah lain membuktikan komposisi modul SIPAGAR KITA tepat sasaran untuk menyatukan layanan keselamatan warga (pra-bencana & darurat) serta tata kelola SPBE instansi dalam satu ekosistem Android Native."
                     )
