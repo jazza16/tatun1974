@@ -6635,8 +6635,15 @@ fun OfficerDashboardConsoleView(
         var previewWatermarkedBitmap by remember(activeRep.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
         var uploadedProofPhotoUrl by remember(activeRep.id) { mutableStateOf<String?>(null) }
         var isUploadingProofPhoto by remember(activeRep.id) { mutableStateOf(false) }
+        var isProcessingCapturedPhoto by remember(activeRep.id) { mutableStateOf(false) }
         var proofUploadStatusMessage by remember(activeRep.id) { mutableStateOf<String?>(null) }
         var proofUploadSuccess by remember(activeRep.id) { mutableStateOf(false) }
+        var pendingTrcCameraFilePath by androidx.compose.runtime.saveable.rememberSaveable(activeRep.id) {
+            mutableStateOf<String?>(null)
+        }
+        val pendingTrcCameraPrefs = remember(context) {
+            context.applicationContext.getSharedPreferences("sipagar_trc_camera_state", Context.MODE_PRIVATE)
+        }
 
         val hasVerifiedProofInDialog = remember(
             activeRep.photoUri,
@@ -6655,7 +6662,7 @@ fun OfficerDashboardConsoleView(
 
         val prepareWatermarkedPreview: (android.graphics.Bitmap) -> Unit = { rawBmp ->
             capturedRawBitmap = rawBmp
-            val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", java.util.Locale("id", "ID"))
+            val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", java.util.Locale.forLanguageTag("id-ID"))
             val handlingTimeStr = sdf.format(java.util.Date())
             previewWatermarkedBitmap = com.example.util.ImageUtils.renderTrcProofWatermarkOnBitmap(
                 source = rawBmp,
@@ -6666,11 +6673,12 @@ fun OfficerDashboardConsoleView(
                 officerNip = officerBadgeId,
                 locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
             )
-            proofUploadStatusMessage = "Foto berhasil dipotret & diberi Watermark otomatis (GPS, Waktu, Nama Petugas). Tekan 'Upload Bukti Penanganan' untuk menyimpan ke server."
+            proofUploadStatusMessage = "Foto Full HD 1080p berhasil dipotret & diberi Watermark otomatis (GPS, Waktu, Nama Petugas). Tekan 'Upload' untuk menyimpan ke server."
             proofUploadSuccess = false
         }
 
-        val trcCameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        // Fallback launcher hanya jika perangkat tidak mendukung FileProvider URI
+        val trcCameraPreviewFallbackLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
             contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
         ) { bmp ->
             val effectiveBmp = bmp ?: com.example.util.ImageUtils.createFieldDocumentationBaseBitmap(
@@ -6678,6 +6686,106 @@ fun OfficerDashboardConsoleView(
                 locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
             )
             prepareWatermarkedPreview(effectiveBmp)
+        }
+
+        // Primary Full-Resolution 1080p Camera launcher (TakePicture via FileProvider -> persistent filesDir)
+        val trcCameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.TakePicture()
+        ) { success: Boolean ->
+            val capturedPath = pendingTrcCameraFilePath
+                ?: pendingTrcCameraPrefs.getString("pending_trc_camera_file_path", null)
+            pendingTrcCameraFilePath = null
+            pendingTrcCameraPrefs.edit().remove("pending_trc_camera_file_path").apply()
+
+            if (success && !capturedPath.isNullOrBlank()) {
+                isProcessingCapturedPhoto = true
+                proofUploadStatusMessage = "Memproses foto resolusi Full HD 1080p & menanamkan watermark GPS TRC..."
+                val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", java.util.Locale.forLanguageTag("id-ID"))
+                val handlingTimeStr = sdf.format(java.util.Date())
+                val snapLat = activeRep.latitude
+                val snapLon = activeRep.longitude
+                val snapLoc = "${activeRep.village}, Kec. ${activeRep.district}"
+                val snapOfficerName = officerName
+                val snapOfficerNip = officerBadgeId
+
+                coroutineScope.launch {
+                    val processed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val fullResBitmap = com.example.util.ImageUtils.decodeCapturedFileSafely(
+                            filePath = capturedPath,
+                            maxDimension = com.example.util.ImageUtils.OPTIMAL_MAX_DIMENSION
+                        ) ?: return@withContext null
+                        val watermarkedBitmap = com.example.util.ImageUtils.renderTrcProofWatermarkOnBitmap(
+                            source = fullResBitmap,
+                            latitude = snapLat,
+                            longitude = snapLon,
+                            handlingTime = handlingTimeStr,
+                            officerName = snapOfficerName,
+                            officerNip = snapOfficerNip,
+                            locationLabel = snapLoc
+                        )
+                        try {
+                            val outFile = java.io.File(capturedPath)
+                            java.io.FileOutputStream(outFile).use { out ->
+                                watermarkedBitmap.compress(
+                                    android.graphics.Bitmap.CompressFormat.JPEG,
+                                    com.example.util.ImageUtils.OPTIMAL_JPEG_QUALITY,
+                                    out
+                                )
+                            }
+                        } catch (_: Exception) {
+                        }
+                        fullResBitmap to watermarkedBitmap
+                    }
+                    isProcessingCapturedPhoto = false
+                    if (processed != null) {
+                        capturedRawBitmap = processed.first
+                        previewWatermarkedBitmap = processed.second
+                        proofUploadStatusMessage = "Foto Full HD 1080p (${processed.second.width}×${processed.second.height} px) berhasil dipotret & diberi Watermark TRC. Tekan 'Upload' untuk menyimpan ke server."
+                        proofUploadSuccess = false
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Gagal membaca hasil foto kamera 1080p, silakan ulangi pemotretan.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        proofUploadStatusMessage = "Gagal membaca hasil foto kamera. Silakan ulangi."
+                    }
+                }
+            }
+        }
+
+        val launchTrcLiveCamera: () -> Unit = {
+            try {
+                val photoFile = com.example.util.ImageUtils.createPersistentReportPhotoFile(context)
+                val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    photoFile
+                )
+                pendingTrcCameraFilePath = photoFile.absolutePath
+                pendingTrcCameraPrefs.edit()
+                    .putString("pending_trc_camera_file_path", photoFile.absolutePath)
+                    .commit()
+                trcCameraLauncher.launch(contentUri)
+            } catch (_: Exception) {
+                pendingTrcCameraFilePath = null
+                pendingTrcCameraPrefs.edit().remove("pending_trc_camera_file_path").apply()
+                trcCameraPreviewFallbackLauncher.launch(null)
+            }
+        }
+
+        val trcCameraPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+        ) { isGranted ->
+            if (isGranted) {
+                launchTrcLiveCamera()
+            } else {
+                Toast.makeText(
+                    context,
+                    "Izin kamera diperlukan untuk mengambil Foto Bukti Penanganan TRC resolusi HD 1080p.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
 
         val performUploadTrcProofPhoto: () -> Unit = {
@@ -6829,17 +6937,25 @@ fun OfficerDashboardConsoleView(
                             )
 
                             if (previewWatermarkedBitmap != null) {
-                                androidx.compose.foundation.Image(
-                                    bitmap = previewWatermarkedBitmap!!.asImageBitmap(),
-                                    contentDescription = "Pratinjau Foto Bukti Penanganan TRC Ber-Watermark",
-                                    contentScale = ContentScale.Crop,
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(145.dp)
+                                        .heightIn(min = 150.dp, max = 230.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .border(1.dp, Color(0xFF10B981), RoundedCornerShape(8.dp))
-                                        .testTag("img_trc_proof_watermark_preview")
-                                )
+                                        .background(Color(0xFF0F172A))
+                                        .border(1.dp, Color(0xFF10B981), RoundedCornerShape(8.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = previewWatermarkedBitmap!!.asImageBitmap(),
+                                        contentDescription = "Pratinjau Foto Bukti Penanganan TRC Ber-Watermark",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 150.dp, max = 230.dp)
+                                            .testTag("img_trc_proof_watermark_preview")
+                                    )
+                                }
                             }
 
                             if (isUploadingProofPhoto) {
@@ -6888,17 +7004,17 @@ fun OfficerDashboardConsoleView(
                             ) {
                                 OutlinedButton(
                                     onClick = {
-                                        try {
-                                            trcCameraLauncher.launch(null)
-                                        } catch (_: Exception) {
-                                            val fallbackBmp = com.example.util.ImageUtils.createFieldDocumentationBaseBitmap(
-                                                disasterType = activeRep.disasterType,
-                                                locationLabel = "${activeRep.village}, Kec. ${activeRep.district}"
-                                            )
-                                            prepareWatermarkedPreview(fallbackBmp)
+                                        val cameraGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                            context,
+                                            android.Manifest.permission.CAMERA
+                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        if (cameraGranted) {
+                                            launchTrcLiveCamera()
+                                        } else {
+                                            trcCameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
                                         }
                                     },
-                                    enabled = !isUploadingProofPhoto,
+                                    enabled = !isUploadingProofPhoto && !isProcessingCapturedPhoto,
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                     modifier = Modifier
@@ -6921,7 +7037,7 @@ fun OfficerDashboardConsoleView(
 
                                 Button(
                                     onClick = performUploadTrcProofPhoto,
-                                    enabled = !isUploadingProofPhoto,
+                                    enabled = !isUploadingProofPhoto && !isProcessingCapturedPhoto,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (hasVerifiedProofInDialog) Color(0xFF059669) else Color(0xFFD97706)
                                     ),

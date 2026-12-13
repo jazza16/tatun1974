@@ -1133,15 +1133,18 @@ internal fun rememberCitizenReportPhotoBitmap(
         }
         mutableStateOf(fromModel ?: fromReportCache)
     }
+    val hasFullCachedModel = remember(trimmed) {
+        decodeCitizenPhotoModel(trimmed) is Bitmap
+    }
 
-    LaunchedEffect(trimmed, reportId) {
-        if (resolvedBitmap == null &&
+    LaunchedEffect(trimmed, reportId, hasFullCachedModel) {
+        if (!hasFullCachedModel &&
             (trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true))
         ) {
             val downloaded = com.example.data.api.SupabaseClient.downloadReportPhotoBitmap(trimmed)
             if (downloaded != null) {
                 resolvedBitmap = downloaded
-            } else if (reportId.isNotBlank()) {
+            } else if (resolvedBitmap == null && reportId.isNotBlank()) {
                 val backupUri = com.example.util.ImageUtils.getInlineDataUriForReport(reportId)
                 if (!backupUri.isNullOrBlank()) {
                     resolvedBitmap = com.example.util.ImageUtils.decodePhotoSourceToBitmap(backupUri)

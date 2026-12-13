@@ -33,8 +33,8 @@ import kotlin.math.max
  */
 object ImageUtils {
 
-    const val OPTIMAL_MAX_DIMENSION = 1280
-    const val OPTIMAL_JPEG_QUALITY = 82
+    const val OPTIMAL_MAX_DIMENSION = 1920
+    const val OPTIMAL_JPEG_QUALITY = 86
 
     /**
      * Conservative cap for inline Base64 Data URI stored in Firestore (`fotoUrl` / `photoUri`).
@@ -113,10 +113,11 @@ object ImageUtils {
             }
 
         val canvas = Canvas(mutable)
-        val baseSize = (width.coerceAtMost(height) * 0.030f).coerceIn(12f, 32f)
-        val padH = (width * 0.028f).coerceIn(10f, 28f)
-        val padV = (height * 0.018f).coerceIn(8f, 22f)
+        val baseSize = (width.coerceAtMost(height) * 0.025f).coerceIn(13f, 34f)
+        val padH = (width * 0.026f).coerceIn(10f, 36f)
+        val padV = (height * 0.016f).coerceIn(8f, 26f)
         val lineGap = baseSize * 1.32f
+        val maxTextWidth = (width - padH * 2f).coerceAtLeast(40f)
 
         val accText = accuracyMeters?.takeIf { !it.isNaN() && !it.isInfinite() && it > 0f }
             ?.let { String.format(Locale.US, " (±%.0fm)", it) }
@@ -126,9 +127,9 @@ object ImageUtils {
         val cleanTime = incidentTime.trim().ifBlank { "Waktu Tersinkronisasi" }
         val cleanLoc = locationLabel.trim()
         val line3 = if (cleanLoc.isNotBlank()) {
-            "$cleanTime • $cleanLoc".take(76)
+            "$cleanTime • $cleanLoc".take(84)
         } else {
-            cleanTime.take(76)
+            cleanTime.take(84)
         }
 
         val barHeight = padV * 2f + lineGap * 3f
@@ -151,19 +152,19 @@ object ImageUtils {
             textSize = baseSize * 0.92f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
-        }
+        }.also { fitPaintTextSizeToWidth(it, line1, maxTextWidth) }
         val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(251, 191, 36) // Amber-400
             textSize = baseSize * 0.98f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
-        }
+        }.also { fitPaintTextSizeToWidth(it, line2, maxTextWidth) }
         val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = baseSize * 0.86f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
-        }
+        }.also { fitPaintTextSizeToWidth(it, line3, maxTextWidth) }
 
         var baselineY = topY + padV + baseSize
         canvas.drawText(line1, padH, baselineY, titlePaint)
@@ -173,6 +174,20 @@ object ImageUtils {
         canvas.drawText(line3, padH, baselineY, metaPaint)
 
         return mutable
+    }
+
+    private fun fitPaintTextSizeToWidth(
+        paint: Paint,
+        text: String,
+        maxWidth: Float,
+        minSize: Float = 7f
+    ) {
+        if (text.isBlank() || maxWidth <= 0f) return
+        val measured = paint.measureText(text)
+        if (measured > maxWidth && measured > 0f) {
+            val scaledSize = (paint.textSize * (maxWidth / measured) * 0.98f).coerceAtLeast(minSize)
+            paint.textSize = scaledSize
+        }
     }
 
     /**
@@ -198,10 +213,11 @@ object ImageUtils {
             }
 
         val canvas = Canvas(mutable)
-        val baseSize = (width.coerceAtMost(height) * 0.029f).coerceIn(12f, 30f)
-        val padH = (width * 0.026f).coerceIn(10f, 26f)
-        val padV = (height * 0.018f).coerceIn(8f, 20f)
+        val baseSize = (width.coerceAtMost(height) * 0.025f).coerceIn(13f, 34f)
+        val padH = (width * 0.026f).coerceIn(10f, 36f)
+        val padV = (height * 0.016f).coerceIn(8f, 26f)
         val lineGap = baseSize * 1.30f
+        val maxTextWidth = (width - padH * 2f).coerceAtLeast(40f)
 
         val cleanOfficer = officerName.trim().ifBlank { "Petugas TRC BPBD" }
         val nipSuffix = officerNip.trim().takeIf { it.isNotBlank() }?.let { " (NIP/Reg: $it)" }.orEmpty()
@@ -209,11 +225,11 @@ object ImageUtils {
         val cleanLoc = locationLabel.trim()
 
         val line1 = "BPBD MUKOMUKO • BUKTI PENANGANAN TRC (PROOF OF WORK)"
-        val line2 = String.format(Locale.US, "GPS: %.5f, %.5f • %s", latitude, longitude, cleanTime).take(78)
+        val line2 = String.format(Locale.US, "GPS: %.5f, %.5f • %s", latitude, longitude, cleanTime).take(84)
         val line3 = if (cleanLoc.isNotBlank()) {
-            "Petugas: $cleanOfficer$nipSuffix • $cleanLoc".take(82)
+            "Petugas: $cleanOfficer$nipSuffix • $cleanLoc".take(92)
         } else {
-            "Petugas: $cleanOfficer$nipSuffix".take(82)
+            "Petugas: $cleanOfficer$nipSuffix".take(92)
         }
 
         val barHeight = padV * 2f + lineGap * 3f
@@ -236,19 +252,19 @@ object ImageUtils {
             textSize = baseSize * 0.90f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
-        }
+        }.also { fitPaintTextSizeToWidth(it, line1, maxTextWidth) }
         val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(251, 191, 36) // Amber-400
             textSize = baseSize * 0.94f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
-        }
+        }.also { fitPaintTextSizeToWidth(it, line2, maxTextWidth) }
         val officerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = baseSize * 0.88f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
-        }
+        }.also { fitPaintTextSizeToWidth(it, line3, maxTextWidth) }
 
         var baselineY = topY + padV + baseSize
         canvas.drawText(line1, padH, baselineY, titlePaint)
@@ -261,15 +277,15 @@ object ImageUtils {
     }
 
     /**
-     * Generates a clean, realistic field documentation base bitmap when the emulator/device camera
+     * Generates a clean, realistic Full HD 1080p field documentation base bitmap when the emulator/device camera
      * returns null or when testing TRC Proof of Work capture, which is then stamped by [renderTrcProofWatermarkOnBitmap].
      */
     fun createFieldDocumentationBaseBitmap(
         disasterType: String,
         locationLabel: String
     ): Bitmap {
-        val width = 720
-        val height = 540
+        val width = 1920
+        val height = 1080
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -282,23 +298,23 @@ object ImageUtils {
             color = Color.rgb(234, 88, 12)
             style = Paint.Style.FILL
         }
-        canvas.drawRect(0f, 0f, width.toFloat(), 64f, headerPaint)
+        canvas.drawRect(0f, 0f, width.toFloat(), 132f, headerPaint)
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 22f
+            textSize = 48f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("DOKUMENTASI LAPANGAN TRC BPBD MUKOMUKO", 24f, 40f, textPaint)
+        canvas.drawText("DOKUMENTASI LAPANGAN TRC BPBD MUKOMUKO", 56f, 82f, textPaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(226, 232, 240)
-            textSize = 20f
+            textSize = 40f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
-        canvas.drawText("Penanganan: ${disasterType.ifBlank { "Bencana Daerah" }}", 28f, 150f, subPaint)
-        canvas.drawText("Lokasi: ${locationLabel.ifBlank { "Kabupaten Mukomuko" }}", 28f, 190f, subPaint)
-        canvas.drawText("Status: Bukti Penanganan Lapangan Terverifikasi (Proof of Work)", 28f, 230f, subPaint)
+        canvas.drawText("Penanganan: ${disasterType.ifBlank { "Bencana Daerah" }}", 64f, 290f, subPaint)
+        canvas.drawText("Lokasi: ${locationLabel.ifBlank { "Kabupaten Mukomuko" }}", 64f, 370f, subPaint)
+        canvas.drawText("Status: Bukti Penanganan Lapangan Terverifikasi (Proof of Work)", 64f, 450f, subPaint)
         return bmp
     }
 
@@ -592,7 +608,8 @@ object ImageUtils {
         if (source.width <= 0 || source.height <= 0) return null
 
         val ladder = listOf(
-            960 to 78,
+            1280 to 80,
+            1080 to 74,
             960 to 68,
             840 to 62,
             720 to 56,
@@ -920,7 +937,7 @@ object ImageUtils {
         officerNip: String,
         existingNotes: String
     ): TrcProofUploadResult {
-        val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale("id", "ID"))
+        val sdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
         val handlingTime = sdf.format(java.util.Date())
         val watermarked = renderTrcProofWatermarkOnBitmap(
             source = rawBitmap,
