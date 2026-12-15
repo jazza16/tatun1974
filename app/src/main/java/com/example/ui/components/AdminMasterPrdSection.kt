@@ -206,6 +206,126 @@ object AdminPrdChecklistStore {
             category = "Pra-Play Store #6",
             note = "Konfirmasi resmi pimpinan BPBD serta pengetatan akhir koleksi Firestore publik.",
             defaultCompleted = false
+        ),
+        // --- ROADMAP LANJUTAN NASIONAL & SIKLUS BENCANA (UU 24/2007 & PERKA BNPB 3/2016) ---
+        PrdChecklistItem(
+            id = "prd_roadmap_iot_ews",
+            title = "Integrasi Sensor EWS / IoT Lapangan (Rain Gauge, Water Level, Accelerometer)",
+            category = "Roadmap • Pra-Bencana",
+            note = "Koneksi langsung telemetri sensor mandiri desa/kecamatan (selain data BMKG/InaTEWS).",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_geojson_krb",
+            title = "Overlay Dinamis Zonasi KRB & RPB/RTRW Berbasis GeoJSON per Desa",
+            category = "Roadmap • Pra-Bencana",
+            note = "Peta interaktif poligon wilayah rawan bencana langsung pada peta warga.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_asset_maintenance",
+            title = "Modul Pemeliharaan Aset & Alat Berat BPBD (Perahu Karet, Genset, Chainsaw)",
+            category = "Roadmap • Pra-Bencana",
+            note = "Inventarisasi kesiapan alat, riwayat servis, dan penugasan piket logistik alat berat.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_dynamic_routing",
+            title = "Routing Jalur Evakuasi Dinamis (Menghindari Jalan Putus/Longsor)",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Navigasi alternatif otomatis saat jalur evakuasi utama terhalang bencana.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_sms_fallback",
+            title = "Mode Offline SMS Fallback Saat Jaringan Data Seluler Lumpuh",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Pengiriman SOS/laporan terkompresi via SMS Gateway/telefoni saat internet mati total.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_mesh_offline",
+            title = "Jaringan Komunikasi Offline Antar-TRC (Bluetooth Mesh / Wi-Fi Direct / HT)",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Sinkronisasi koordinat posisi TRC saat terjadi blank spot total tanpa internet.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_kalaksa_sla",
+            title = "SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Alert eskalasi dan kolom wajib alasan jika laporan belum terbit SPT > 1 jam.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_medical_surveillance",
+            title = "Surveilans Kesehatan Posko, P3K, Penyakit Menular & Rujukan IGD Otomatis",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Pencatatan harian keluhan medis posko pengungsian & koordinasi rujukan faskes.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_shelter_realtime",
+            title = "Monitoring Real-Time Kapasitas & Fasilitas Shelter (MCK, Air Bersih, Dapur)",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Pemantauan status ketersediaan fasilitas pengungsian dan peringatan overcapacity.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_cluster_rbac",
+            title = "Koordinasi Klaster Lintas OPD (Dinkes, PUPR, Dinsos, TNI/Polri) via RBAC",
+            category = "Roadmap • Tanggap Darurat",
+            note = "Pembukaan akses spesifik klaster instansi dalam struktur SKPDB penanganan bencana.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_rehab_reconstruct",
+            title = "Monitoring Progres Rehabilitasi–Rekonstruksi Pasca-DALA & Stimulan Rumah",
+            category = "Roadmap • Pasca-Bencana",
+            note = "Pelacakan perbaikan fisik (RB/RS/RR), pencairan dana stimulan, dan berita acara serah terima.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_donation_csr",
+            title = "Manajemen Donasi & Bantuan Pihak Ketiga (CSR/Donatur) & Tanda Terima Digital",
+            category = "Roadmap • Pasca-Bencana",
+            note = "Pencatatan khusus bantuan luar, rekonsiliasi donasi publik, dan e-sertifikat donatur.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_public_portal",
+            title = "Portal Transparansi Publik Terkendali (Agregat Korban & Kerusakan Tanpa PII)",
+            category = "Roadmap • Pasca-Bencana",
+            note = "Peta sebaran terbuka bagi masyarakat umum dengan proteksi privasi data (UU PDP).",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_geomimo_api",
+            title = "Integrasi API Resmi BRIN GEOMIMO (Live Endpoint Menggantikan Simulasi)",
+            category = "Roadmap • Integrasi Eksternal",
+            note = "Koneksi live AI prediksi longsor/karhutla setelah MoU dan API publik tersedia.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_dukcapil_api",
+            title = "Integrasi API PKS Disdukcapil (Validasi Langsung Database Kependudukan)",
+            category = "Roadmap • Integrasi Eksternal",
+            note = "Koneksi real-time Kependudukan Kemendagri untuk verifikasi NIK otomatis.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_bsre_tte",
+            title = "Integrasi TTE Resmi BSrE (Badan Siber dan Sandi Negara)",
+            category = "Roadmap • Integrasi Eksternal",
+            note = "Peningkatan TTE internal BPBD menjadi TTE tersertifikasi BSrE untuk kekuatan hukum mutlak.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_scheduled_backup",
+            title = "Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage",
+            category = "Roadmap • Infrastruktur",
+            note = "Cloud Function terjadwal untuk snapshot arsip database otomatis.",
+            defaultCompleted = false
         )
     )
 

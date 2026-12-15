@@ -24,9 +24,10 @@ import androidx.room.RoomDatabase
         DistribusiLogistikEntity::class,
         KarhutlaHotspotEntity::class,
         EmergencyGoBagItemEntity::class,
-        OfflineEvacuationSopEntity::class
+        OfflineEvacuationSopEntity::class,
+        TacticalMeshPacketEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -40,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun credentialDao(): OfficerCredentialDao
     abstract fun karhutlaHotspotDao(): KarhutlaHotspotDao
     abstract fun citizenPreparednessDao(): CitizenPreparednessDao
+    abstract fun tacticalMeshPacketDao(): TacticalMeshPacketDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -120,6 +122,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tactical_mesh_packets` (
+                        `packetId` TEXT NOT NULL,
+                        `trcId` TEXT NOT NULL,
+                        `senderName` TEXT NOT NULL,
+                        `senderRole` TEXT NOT NULL,
+                        `lat` REAL NOT NULL,
+                        `lon` REAL NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `pesan` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `sessionKey` TEXT NOT NULL,
+                        `relayStatus` TEXT NOT NULL,
+                        `direction` TEXT NOT NULL,
+                        `relayAttempts` INTEGER NOT NULL,
+                        `relayedAt` INTEGER,
+                        PRIMARY KEY(`packetId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -132,7 +160,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_11_12,
                     MIGRATION_12_13,
                     MIGRATION_13_14,
-                    MIGRATION_14_15
+                    MIGRATION_14_15,
+                    MIGRATION_15_16
                 )
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)

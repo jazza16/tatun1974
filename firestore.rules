@@ -1417,5 +1417,39 @@ service cloud.firestore {
                     && isValidId(msgId)
                     && isEOfficeOfficerRole(existing().createdByRole);
     }
+
+    function isValidTrcMeshMessage(data) {
+      return data.packet_id is string && data.packet_id.size() >= 1 && data.packet_id.size() <= 128
+          && data.trc_id is string && data.trc_id.size() >= 1 && data.trc_id.size() <= 100
+          && data.sender_name is string && data.sender_name.size() >= 1 && data.sender_name.size() <= 150
+          && data.sender_role is string && isEOfficeOfficerRole(data.sender_role)
+          && data.lat is number && data.lat >= -90 && data.lat <= 90
+          && data.lon is number && data.lon >= -180 && data.lon <= 180
+          && data.status is string && data.status in [
+               'KOORDINAT', 'BUTUH_EVAKUASI', 'JALUR_PUTUS', 'AMAN', 'PESAN_TAKTIS'
+             ]
+          && data.pesan is string && data.pesan.size() <= 1000
+          && data.timestamp is int && data.timestamp > 0
+          && data.session_key is string && data.session_key.size() >= 8 && data.session_key.size() <= 128
+          && data.direction is string && data.direction in ['OUTGOING', 'INCOMING']
+          && data.relayed_by_nip is string && data.relayed_by_nip.size() <= 64
+          && data.relayed_by_name is string && data.relayed_by_name.size() >= 1 && data.relayed_by_name.size() <= 150
+          && data.relayed_by_role is string && isEOfficeOfficerRole(data.relayed_by_role)
+          && data.relayed_at is int && data.relayed_at > 0;
+    }
+
+    match /trc_mesh_messages/{packetId} {
+      allow read: if true;
+      allow create, update: if isValidId(packetId)
+                            && incoming().packet_id == packetId
+                            && incoming().keys().hasOnly([
+                                 'packet_id', 'trc_id', 'sender_name', 'sender_role',
+                                 'lat', 'lon', 'status', 'pesan', 'timestamp',
+                                 'session_key', 'direction', 'relayed_by_nip',
+                                 'relayed_by_name', 'relayed_by_role', 'relayed_at'
+                               ])
+                            && isValidTrcMeshMessage(incoming());
+      allow delete: if false;
+    }
   }
 }

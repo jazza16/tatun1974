@@ -151,6 +151,7 @@ dependencies {
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
+  implementation(libs.play.services.nearby)
   implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
   implementation(libs.retrofit)
   implementation("org.osmdroid:osmdroid-android:6.1.20")
