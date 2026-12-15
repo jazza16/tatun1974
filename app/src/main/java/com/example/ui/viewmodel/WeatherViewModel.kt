@@ -92,9 +92,13 @@ class WeatherViewModel(
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
 
     private var autoRefreshJob: kotlinx.coroutines.Job? = null
+    private var citizenReportsPollJob: kotlinx.coroutines.Job? = null
     private var lastAutoSyncTimestampMs: Long = System.currentTimeMillis()
     private var hasPerformedInitialGpsAutoSelect = false
     private var citizenReportsRealtimeListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private var lastReportDocumentSnapshot: com.google.firebase.firestore.DocumentSnapshot? = null
+    private var isLoadingMoreReports: Boolean = false
+    private var hasMoreReports: Boolean = true
     private var appContext: Context? = null
 
     val favoriteDistricts: StateFlow<List<String>> = repository.getFavoriteDistrictIds()
@@ -177,13 +181,13 @@ class WeatherViewModel(
             }
         }
 
-        viewModelScope.launch {
+        citizenReportsPollJob = viewModelScope.launch {
             try {
                 repository.performV110BaselineCitizenReportsResetIfNeeded()
                 repository.seedInitialCommunityReportsIfEmpty()
                 repository.ensureHazardZonesSeeded()
-                // Tarik laporan nyata dari Cloud Firestore lebih dulu sebelum mengisi fallback kosong
-                repository.syncCitizenDisasterReportsOnline()
+                // Muat halaman pertama 20 laporan warga dengan cursor pagination (cache-first Firestore)
+                loadInitialCitizenReportsPageInternal()
                 repository.seedInitialCitizenDisasterReportsIfEmpty()
             } catch (e: Throwable) {
                 android.util.Log.w("WeatherViewModel", "Initial reports seed warning: ${e.message}")
@@ -217,9 +221,9 @@ class WeatherViewModel(
                 android.util.Log.w("WeatherViewModel", "Firestore listener init warning: ${e.message}")
             }
 
-            // Periodic fallback reconciliation (real-time Firestore listener above already pushes updates immediately)
+            // Periodic fallback reconciliation (180 detik; real-time listener tetap mendorong perubahan instan)
             while (true) {
-                kotlinx.coroutines.delay(60_000L)
+                kotlinx.coroutines.delay(180_000L)
                 try {
                     ensureCitizenReportsRealtimeListenerAttached()
                     repository.syncCitizenDisasterReportsOnline()
@@ -810,6 +814,40 @@ class WeatherViewModel(
         }
     }
 
+    private suspend fun loadInitialCitizenReportsPageInternal() {
+        lastReportDocumentSnapshot = null
+        hasMoreReports = true
+        isLoadingMoreReports = true
+        try {
+            val result = repository.fetchCitizenReportsPage(lastVisible = null, pageSize = 20L)
+            result.onSuccess { page ->
+                lastReportDocumentSnapshot = page.lastVisible
+                hasMoreReports = page.hasMore
+            }
+        } finally {
+            isLoadingMoreReports = false
+        }
+    }
+
+    fun loadNextCitizenReportsPage() {
+        if (isLoadingMoreReports || !hasMoreReports) return
+        val cursor = lastReportDocumentSnapshot ?: return
+        isLoadingMoreReports = true
+        viewModelScope.launch {
+            try {
+                val result = repository.fetchCitizenReportsPage(lastVisible = cursor, pageSize = 20L)
+                result.onSuccess { page ->
+                    if (page.lastVisible != null) {
+                        lastReportDocumentSnapshot = page.lastVisible
+                    }
+                    hasMoreReports = page.hasMore
+                }
+            } finally {
+                isLoadingMoreReports = false
+            }
+        }
+    }
+
     fun syncCitizenDisasterReportsOnline(onComplete: ((Int) -> Unit)? = null) {
         viewModelScope.launch {
             try {
@@ -1392,5 +1430,15 @@ class WeatherViewModel(
 
     fun setDisasterWallpaperDialogOpen(isOpen: Boolean) {
         _uiState.value = _uiState.value.copy(isDisasterWallpaperDialogOpen = isOpen)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        try {
+            citizenReportsRealtimeListener?.remove()
+            citizenReportsRealtimeListener = null
+        } catch (_: Throwable) {}
+        citizenReportsPollJob?.cancel()
+        autoRefreshJob?.cancel()
     }
 }

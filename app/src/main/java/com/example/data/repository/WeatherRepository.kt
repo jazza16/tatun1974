@@ -784,8 +784,58 @@ class WeatherRepository(
     }
 
     /**
-     * Sinkronisasi dua arah (Pull + Push) antara Room lokal dan Cloud Firestore (Source.SERVER):
-     * 1. Menarik seluruh laporan terbaru dari Firestore dan menerapkan pembaruan petugas aktif
+     * Memuat halaman Laporan Warga berbasis cursor pagination (`.limit(20)` + `.startAfter`)
+     * dengan cache offline Firestore (`Source.DEFAULT`) lalu menyinkronkan ke Room lokal.
+     */
+    suspend fun fetchCitizenReportsPage(
+        lastVisible: com.google.firebase.firestore.DocumentSnapshot? = null,
+        pageSize: Long = 20L
+    ): Result<com.example.data.local.CitizenReportsPage> = withContext(databaseWriteDispatcher) {
+        if (SandboxTrainingManager.isSandboxModeActive()) {
+            return@withContext Result.success(
+                com.example.data.local.CitizenReportsPage(emptyList(), null, false)
+            )
+        }
+        val pageResult = com.example.data.local.FirestoreHelper.fetchCitizenReportsPage(
+            lastVisible = lastVisible,
+            pageSize = pageSize
+        )
+        pageResult.onSuccess { page ->
+            val cleanReports = page.reports.filterNot {
+                com.example.data.local.FirestoreHelper.isLegacyPreV110SimulationReport(it.id, it.status)
+            }
+            if (cleanReports.isNotEmpty()) {
+                upsertRealtimeCitizenReportsFromCloud(cleanReports)
+            }
+        }
+        pageResult
+    }
+
+    /**
+     * Memuat daftar laporan Pending / Overdue SLA secara efisien langsung dengan filter status server.
+     */
+    suspend fun fetchPendingReportsForSla(
+        limit: Long = 20L,
+        exactPendingOnly: Boolean = false
+    ): Result<List<CitizenDisasterReport>> = withContext(databaseWriteDispatcher) {
+        if (SandboxTrainingManager.isSandboxModeActive()) {
+            return@withContext Result.success(emptyList())
+        }
+        val res = com.example.data.local.FirestoreHelper.fetchPendingReportsForSlaSuspend(
+            limit = limit,
+            exactPendingOnly = exactPendingOnly
+        )
+        res.onSuccess { pending ->
+            if (pending.isNotEmpty()) {
+                upsertRealtimeCitizenReportsFromCloud(pending)
+            }
+        }
+        res
+    }
+
+    /**
+     * Sinkronisasi dua arah (Pull + Push) antara Room lokal dan Cloud Firestore:
+     * 1. Menarik batch laporan terbaru terbatas (default limit 50) dari Firestore dan menerapkan pembaruan petugas aktif
      *    tanpa menimpa perubahan lokal yang belum terunggah dan lebih baru.
      * 2. Mendorong seluruh laporan/perubahan lokal yang belum tersinkron atau belum ada di Cloud
      *    sehingga perangkat petugas dan warga selalu 100% sinkron.
@@ -796,7 +846,7 @@ class WeatherRepository(
         }
         var syncedOrUpdatedCount = 0
 
-        val fetchResult = com.example.data.local.FirestoreHelper.fetchCitizenReportsFromServerSuspend()
+        val fetchResult = com.example.data.local.FirestoreHelper.fetchCitizenReportsFromServerSuspend(limit = 50L)
         val remoteReports = fetchResult.getOrElse { error ->
             android.util.Log.e(
                 "WeatherRepository",

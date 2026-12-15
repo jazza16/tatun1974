@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -151,6 +152,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -325,6 +327,7 @@ fun CitizenReportScreen(
     latestEarthquake: com.example.model.BmkgEarthquake? = null,
     pendingHotspotFollowUpDraft: HotspotFollowUpDraft? = null,
     onHotspotFollowUpConsumed: (() -> Unit)? = null,
+    onLoadMoreReports: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -2815,8 +2818,27 @@ fun CitizenReportScreen(
                 }
 
                 TAB_RIWAYAT_LACAK -> {
-                    // TAB 1: TABEL RIWAYAT LAPORAN WARGA (With Status Filters, Cloud Sync, & Officer Role-Gating)
+                    // TAB 1: TABEL RIWAYAT LAPORAN WARGA (With Status Filters, Cloud Sync, Pagination & Officer Role-Gating)
+                    val historyListState = rememberLazyListState()
+                    val displayedReportsForScroll = remember(reports, tableStatusFilter) {
+                        reports.filter {
+                            com.example.model.CitizenReportStatusHelper.matchesFilter(it.status, tableStatusFilter)
+                        }
+                    }
+                    LaunchedEffect(historyListState, displayedReportsForScroll.size, onLoadMoreReports) {
+                        if (onLoadMoreReports == null || displayedReportsForScroll.size < 18) return@LaunchedEffect
+                        snapshotFlow {
+                            historyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                        }.collect { lastVisible ->
+                            val totalCount = historyListState.layoutInfo.totalItemsCount
+                            if (totalCount > 0 && lastVisible >= (totalCount - 3).coerceAtLeast(17)) {
+                                onLoadMoreReports.invoke()
+                            }
+                        }
+                    }
+
                     LazyColumn(
+                        state = historyListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -3090,7 +3112,7 @@ fun CitizenReportScreen(
                                 }
                             }
                         } else {
-                            items(displayedReports) { report ->
+                            items(displayedReports, key = { it.id }) { report ->
                                 CitizenReportItemCard(
                                     report = report,
                                     isOfficerLoggedIn = isOfficerLoggedIn,
@@ -3302,7 +3324,8 @@ fun CitizenReportScreen(
                                 capSyncResult = capSyncResult,
                                 hydroAnomalySnapshot = hydroAnomalySnapshot,
                                 tmaObservations = tmaObservations,
-                                latestEarthquake = latestEarthquake
+                                latestEarthquake = latestEarthquake,
+                                onLoadMoreReports = onLoadMoreReports
                             )
                         }
                     } else {

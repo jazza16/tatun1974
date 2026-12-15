@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.R
 import com.example.model.DetailedEarlyWarning
 
 data class WeatherAlertSettings(
@@ -120,14 +121,13 @@ object WeatherNotificationHelper {
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_bpbd)
             .setContentTitle(title)
             .setContentText(subtitle)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setColor(triageLevel.colorInt)
-            .setColorized(true)
             .setAutoCancel(true)
             .setContentIntent(openAppPendingIntent)
             .addAction(android.R.drawable.ic_menu_view, "Lihat Rincian", openAppPendingIntent)

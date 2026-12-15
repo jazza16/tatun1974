@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.R
 import com.example.data.auth.AuthManager
 import com.example.data.local.OfficerAuthManager
 import com.example.model.CitizenDisasterReport
@@ -516,7 +517,7 @@ object OfficerPushNotificationHelper {
 
         val notifSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val notification = NotificationCompat.Builder(appCtx, CITIZEN_ALERT_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_bpbd)
             .setContentTitle(title)
             .setContentText(shortBody)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detailedBody))
@@ -613,7 +614,7 @@ object OfficerPushNotificationHelper {
         val officerSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val notification = NotificationCompat.Builder(appCtx, OFFICER_ALERT_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_bpbd)
             .setContentTitle(title)
             .setContentText(shortBody)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detailedBody))

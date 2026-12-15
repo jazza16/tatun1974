@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -174,8 +175,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -189,7 +194,7 @@ import kotlinx.coroutines.launch
  * 5. Modul 'Arsip' untuk memisahkan laporan berstatus 'Selesai'
  * 6. Validasi status ('Diproses', 'Divalidasi', 'Selesai') dengan toast notifikasi
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun OfficerDashboardConsoleView(
     reports: List<CitizenDisasterReport>,
@@ -220,6 +225,7 @@ fun OfficerDashboardConsoleView(
     hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
     tmaObservations: List<com.example.data.repository.TmaObservationRecord> = emptyList(),
     latestEarthquake: com.example.model.BmkgEarthquake? = null,
+    onLoadMoreReports: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -249,8 +255,14 @@ fun OfficerDashboardConsoleView(
         }
     }
 
-    // Filters State
+    // Filters State (Search bar input + Coroutine Flow debounce 500ms)
     var searchQuery by remember { mutableStateOf("") }
+    var debouncedSearchQuery by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        snapshotFlow { searchQuery }
+            .debounce(500L)
+            .collectLatest { debouncedSearchQuery = it }
+    }
     var selectedStatusFilter by remember { mutableStateOf("Semua") } // "Semua", "Diproses", "Divalidasi", "Selesai"
     var selectedCategoryFilter by remember { mutableStateOf("Semua Kategori") }
     var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
@@ -343,25 +355,18 @@ fun OfficerDashboardConsoleView(
                     handleIncomingPendingReportsStream(pendingReports)
                 }
             )
-            val allReportsListener = com.example.data.local.FirestoreHelper.listenCitizenReportsRealtime(
-                onUpdate = { allRemote ->
-                    realtimeCloudReports = allRemote
-                    handleIncomingPendingReportsStream(allRemote)
-                }
-            )
             onDispose {
                 pendingReportsListener?.remove()
-                allReportsListener?.remove()
                 OfficerAlarmPlayer.stopActiveRingtone()
             }
         }
     }
 
-    // Gentle fallback sync (every 60 seconds; real-time Firestore listeners already push updates instantly)
+    // Gentle fallback sync (every 180 seconds; real-time Firestore listener already pushes updates instantly)
     LaunchedEffect(isOfficerLoggedIn, isDemoSessionActive) {
         if (isOfficerLoggedIn && !isDemoSessionActive) {
             while (isActive) {
-                delay(60_000L)
+                delay(180_000L)
                 onSyncReports?.invoke { _ -> }
             }
         }
@@ -803,7 +808,7 @@ fun OfficerDashboardConsoleView(
         selectedCategoryFilter,
         selectedDistrictFilter,
         onlyWithCasualties,
-        searchQuery
+        debouncedSearchQuery
     ) {
         baseReports.filter { rep ->
             val matchesStatus = com.example.model.CitizenReportStatusHelper.matchesFilter(rep.status, selectedStatusFilter)
@@ -820,8 +825,8 @@ fun OfficerDashboardConsoleView(
                 (rep.casualtiesDead > 0 || rep.casualtiesInjured > 0 || rep.casualtiesMissing > 0)
             } else true
 
-            val matchesSearch = if (searchQuery.isBlank()) true else {
-                val q = searchQuery.trim().lowercase()
+            val matchesSearch = if (debouncedSearchQuery.isBlank()) true else {
+                val q = debouncedSearchQuery.trim().lowercase()
                 rep.id.lowercase().contains(q) ||
                 rep.disasterType.lowercase().contains(q) ||
                 rep.district.lowercase().contains(q) ||
@@ -845,7 +850,21 @@ fun OfficerDashboardConsoleView(
         return
     }
 
+    val officerListState = rememberLazyListState()
+    LaunchedEffect(officerListState, filteredReports.size, onLoadMoreReports) {
+        if (onLoadMoreReports == null || filteredReports.size < 18) return@LaunchedEffect
+        snapshotFlow {
+            officerListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        }.collect { lastVisible ->
+            val totalCount = officerListState.layoutInfo.totalItemsCount
+            if (totalCount > 0 && lastVisible >= (totalCount - 3).coerceAtLeast(17)) {
+                onLoadMoreReports.invoke()
+            }
+        }
+    }
+
     LazyColumn(
+        state = officerListState,
         modifier = modifier
             .fillMaxSize()
             .testTag("officer_dashboard_console_view"),

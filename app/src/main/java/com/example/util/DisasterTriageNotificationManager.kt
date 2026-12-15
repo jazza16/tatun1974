@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.R
 import com.example.data.local.KarhutlaHotspotEntity
 import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.PoskoLogisticCommodity
@@ -1592,7 +1593,7 @@ object DisasterTriageNotificationManager {
         )
 
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_bpbd)
             .setContentTitle(title)
             .setContentText(subtitle)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detailedText))
@@ -1606,7 +1607,6 @@ object DisasterTriageNotificationManager {
             )
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(signal.level.colorInt)
-            .setColorized(signal.level.priorityScore >= DisasterTriageLevel.ORANYE_SIAGA.priorityScore)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setSound(soundUri)
             .setWhen(System.currentTimeMillis())

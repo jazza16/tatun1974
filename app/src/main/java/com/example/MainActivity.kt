@@ -1065,6 +1065,9 @@ fun WeatherAppScreen(
                                 onSyncReports = { onComplete ->
                                     viewModel.syncCitizenDisasterReportsOnline(onComplete)
                                 },
+                                onLoadMoreReports = {
+                                    viewModel.loadNextCitizenReportsPage()
+                                },
                                 initialShowOfficerLogin = officerLoginRequestId > 0,
                                 initialOpenRuangKerja = openRuangKerjaRequestId > 0,
                                 officerLoginRequestId = officerLoginRequestId,

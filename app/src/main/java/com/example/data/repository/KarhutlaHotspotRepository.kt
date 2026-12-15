@@ -178,8 +178,15 @@ class KarhutlaHotspotRepository(context: Context) {
             dao.deleteSimulationHotspots()
         }
 
+        val firmsCooldownMs = 5 * 60_000L
+        val canReuseCachedFirms = !forceBmkgCheck && !enableSimulation &&
+            (nowUtc - getLastFirmsSyncUtcMillis()) in 1 until firmsCooldownMs &&
+            dao.getTotalCount() > 0
+
         val firmsEntities = if (enableSimulation) {
             NasaFirmsHotspotService.getTrainingSimulationHotspots(sensor, refHourUtc).map { it.toEntity() }
+        } else if (canReuseCachedFirms) {
+            emptyList()
         } else {
             NasaFirmsHotspotService.fetchFirmsEntitiesForMukomuko(
                 sensor = sensor,
@@ -205,10 +212,12 @@ class KarhutlaHotspotRepository(context: Context) {
             retentionCutoffMillisUtc = retentionCutoffUtc
         )
 
-        prefs.edit()
-            .putLong(KEY_LAST_FIRMS_SYNC_UTC, nowUtc)
-            .putLong(KEY_LAST_BMKG_SYNC_UTC, nowUtc)
-            .apply()
+        if (!canReuseCachedFirms || bmkgEntities.isNotEmpty()) {
+            val editor = prefs.edit()
+            if (!canReuseCachedFirms) editor.putLong(KEY_LAST_FIRMS_SYNC_UTC, nowUtc)
+            if (bmkgEntities.isNotEmpty()) editor.putLong(KEY_LAST_BMKG_SYNC_UTC, nowUtc)
+            editor.apply()
+        }
 
         val totalActive = dao.getTotalCount()
         val firmsInterval = getFirmsIntervalHours()

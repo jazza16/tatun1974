@@ -26,6 +26,7 @@ import com.example.data.local.OfficerAuthManager
 import com.example.model.CitizenDisasterReport
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -451,6 +452,8 @@ class SyncController(
         val db = firestore ?: return
         reportsListener?.remove()
         reportsListener = db.collection("citizen_disaster_reports")
+            .orderBy("timestamp", Query.Direction.DESCENDING)
+            .limit(50L)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     Log.e(

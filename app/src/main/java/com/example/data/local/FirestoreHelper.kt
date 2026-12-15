@@ -7,17 +7,25 @@ import com.example.model.CitizenDisasterReport
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.PersistentCacheSettings
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+
+data class CitizenReportsPage(
+    val reports: List<CitizenDisasterReport>,
+    val lastVisible: DocumentSnapshot?,
+    val hasMore: Boolean
+)
 
 /**
  * Hasil verifikasi/pembacaan dokumen kredensial petugas `officer_credentials/{nip}`
@@ -923,6 +931,8 @@ object FirestoreHelper {
         ensureAppCheckTokenAttached()
         val firestoreReg = try {
             db.collection(COLLECTION_CITIZEN_REPORTS)
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .limit(50L)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         logFirestoreError("listenCitizenReportsRealtime", error)
@@ -949,8 +959,8 @@ object FirestoreHelper {
 
     /**
      * Real-time stream listener for Pending Citizen Disaster Reports (setara StreamBuilder Flutter):
-     * Mendengarkan koleksi `citizen_disaster_reports` secara real-time, memfilter status Pending/Diproses,
-     * dan mengurutkan berdasarkan `timestamp` descending tanpa bergantung pada composite index yang rawan gagal.
+     * Memfilter langsung di sisi server Firestore dengan `.whereIn("status", listOf("Pending", "Diproses"))`
+     * + `.limit(50L)` agar dokumen Selesai/HOAX tidak ikut terbaca dan menguras kuota reads.
      */
     fun listenPendingCitizenReportsRealtime(
         onUpdate: (List<CitizenDisasterReport>) -> Unit,
@@ -964,6 +974,8 @@ object FirestoreHelper {
         ensureAppCheckTokenAttached()
         val firestoreReg = try {
             db.collection(COLLECTION_CITIZEN_REPORTS)
+                .whereIn("status", listOf("Pending", "Diproses"))
+                .limit(50L)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         logFirestoreError("listenPendingCitizenReportsRealtime", error)
@@ -1065,10 +1077,133 @@ object FirestoreHelper {
     }
 
     /**
-     * Actively fetches the latest Citizen Disaster Reports directly from Firestore SERVER
-     * (.get(Source.SERVER)) so Officer devices always display up-to-date citizen reports.
+     * Cursor-based Pagination (`.limit(20)` + `.startAfter(lastVisible)`) untuk Laporan Warga
+     * menggunakan `Source.DEFAULT` agar membaca cache lokal HP saat data tidak berubah.
      */
-    suspend fun fetchCitizenReportsFromServerSuspend(): Result<List<CitizenDisasterReport>> {
+    suspend fun fetchCitizenReportsPage(
+        lastVisible: DocumentSnapshot? = null,
+        pageSize: Long = 20L,
+        source: Source = Source.DEFAULT
+    ): Result<CitizenReportsPage> {
+        overrideCitizenReportFetcherForTesting?.let { fetcher ->
+            return fetcher().map { list ->
+                val sorted = list.sortedByDescending { it.timestamp }
+                val slice = if (lastVisible == null) sorted.take(pageSize.toInt()) else emptyList()
+                CitizenReportsPage(
+                    reports = slice,
+                    lastVisible = null,
+                    hasMore = false
+                )
+            }
+        }
+        return suspendCancellableCoroutine { cont ->
+            val dbResult = getFirestoreOrThrow()
+            val db = dbResult.getOrNull()
+            if (db == null) {
+                val err = dbResult.exceptionOrNull() ?: IllegalStateException("Firestore tidak tersedia")
+                logFirestoreError("fetchCitizenReportsPage(init)", err)
+                if (cont.isActive) cont.resume(Result.failure(err))
+                return@suspendCancellableCoroutine
+            }
+            ensureAppCheckTokenAttached()
+            try {
+                var query: Query = db.collection(COLLECTION_CITIZEN_REPORTS)
+                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .limit(pageSize.coerceIn(1L, 100L))
+                if (lastVisible != null) {
+                    query = query.startAfter(lastVisible)
+                }
+                query.get(source)
+                    .addOnSuccessListener { snapshot ->
+                        if (!cont.isActive) return@addOnSuccessListener
+                        val docs = snapshot?.documents.orEmpty()
+                        val reports = docs.mapNotNull { doc ->
+                            parseCitizenReportDocument(doc)
+                        }
+                        val nextCursor = docs.lastOrNull()
+                        val hasMore = docs.size >= pageSize.toInt()
+                        cont.resume(
+                            Result.success(
+                                CitizenReportsPage(
+                                    reports = reports,
+                                    lastVisible = nextCursor,
+                                    hasMore = hasMore
+                                )
+                            )
+                        )
+                    }
+                    .addOnFailureListener { e ->
+                        logFirestoreError("fetchCitizenReportsPage", e)
+                        if (cont.isActive) cont.resume(Result.failure(e))
+                    }
+            } catch (e: Exception) {
+                logFirestoreError("fetchCitizenReportsPage(exception)", e)
+                if (cont.isActive) cont.resume(Result.failure(e))
+            }
+        }
+    }
+
+    /**
+     * Query efisien khusus laporan Pending / Overdue SLA tanpa membaca seluruh dokumen koleksi.
+     */
+    suspend fun fetchPendingReportsForSlaSuspend(
+        limit: Long = 20L,
+        exactPendingOnly: Boolean = false
+    ): Result<List<CitizenDisasterReport>> {
+        overrideCitizenReportFetcherForTesting?.let { fetcher ->
+            return fetcher().map { list ->
+                list.filter {
+                    if (exactPendingOnly) it.status.equals("Pending", ignoreCase = true)
+                    else com.example.model.CitizenReportStatusHelper.isPending(it.status) ||
+                        it.status.equals("Pending", ignoreCase = true)
+                }.sortedByDescending { it.timestamp }.take(limit.toInt())
+            }
+        }
+        return suspendCancellableCoroutine { cont ->
+            val dbResult = getFirestoreOrThrow()
+            val db = dbResult.getOrNull()
+            if (db == null) {
+                val err = dbResult.exceptionOrNull() ?: IllegalStateException("Firestore tidak tersedia")
+                if (cont.isActive) cont.resume(Result.failure(err))
+                return@suspendCancellableCoroutine
+            }
+            ensureAppCheckTokenAttached()
+            try {
+                val query: Query = if (exactPendingOnly) {
+                    db.collection(COLLECTION_CITIZEN_REPORTS)
+                        .whereEqualTo("status", "Pending")
+                        .limit(limit.coerceIn(1L, 100L))
+                } else {
+                    db.collection(COLLECTION_CITIZEN_REPORTS)
+                        .whereIn("status", listOf("Pending", "Diproses"))
+                        .limit(limit.coerceIn(1L, 100L))
+                }
+                query.get(Source.DEFAULT)
+                    .addOnSuccessListener { snapshot ->
+                        if (!cont.isActive) return@addOnSuccessListener
+                        val reports = snapshot?.documents?.mapNotNull { doc ->
+                            parseCitizenReportDocument(doc)
+                        }?.sortedByDescending { it.timestamp }.orEmpty()
+                        cont.resume(Result.success(reports))
+                    }
+                    .addOnFailureListener { e ->
+                        logFirestoreError("fetchPendingReportsForSlaSuspend", e)
+                        if (cont.isActive) cont.resume(Result.failure(e))
+                    }
+            } catch (e: Exception) {
+                logFirestoreError("fetchPendingReportsForSlaSuspend(exception)", e)
+                if (cont.isActive) cont.resume(Result.failure(e))
+            }
+        }
+    }
+
+    /**
+     * Actively fetches the latest Citizen Disaster Reports directly from Firestore SERVER
+     * bounded by [limit] so Officer devices stay synced without unbounded collection reads.
+     */
+    suspend fun fetchCitizenReportsFromServerSuspend(
+        limit: Long = 50L
+    ): Result<List<CitizenDisasterReport>> {
         overrideCitizenReportFetcherForTesting?.let { return it() }
         return suspendCancellableCoroutine { cont ->
             val dbResult = getFirestoreOrThrow()
@@ -1082,13 +1217,15 @@ object FirestoreHelper {
             ensureAppCheckTokenAttached()
             try {
                 db.collection(COLLECTION_CITIZEN_REPORTS)
+                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .limit(limit.coerceIn(1L, 200L))
                     .get(Source.SERVER)
                     .addOnSuccessListener { snapshot ->
                         if (!cont.isActive) return@addOnSuccessListener
                         val reports = snapshot?.documents?.mapNotNull { doc ->
                             parseCitizenReportDocument(doc)
                         }?.sortedByDescending { it.timestamp }.orEmpty()
-                        Log.i(TAG, "Berhasil menarik ${reports.size} laporan warga dari Firestore SERVER.")
+                        Log.i(TAG, "Berhasil menarik ${reports.size} laporan warga dari Firestore SERVER (limit=$limit).")
                         cont.resume(Result.success(reports))
                     }
                     .addOnFailureListener { e ->

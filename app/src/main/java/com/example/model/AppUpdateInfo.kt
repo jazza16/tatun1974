@@ -28,13 +28,14 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     version = "2.0.1",
-    releaseDate = "13 Desember 2026",
+    releaseDate = "15 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.0.1: Foto Bukti TRC Full HD 1080p, Logo Utuh Notifikasi BPBD, Scan Cepat e-KTP Terkunci & Audio Sirine Darurat",
+    releaseName = "Rilis Stabil v2.0.1: Logo Utuh 24dp Notifikasi & Safe Zone Ikon BPBD, Foto Bukti TRC 1080p, Optimasi Anti-Lemot & Audio Sirine Darurat",
     highlights = listOf(
+        "Logo Utuh 24dp di Header Notifikasi & Safe Zone Adaptive Icon BPBD: Penyesuaian Safe Zone ikon adaptif aplikasi (64dp pada kanvas 108dp) serta mipmap peluncur sehingga logo bulat BPBD Kabupaten Mukomuko beserta lingkaran teks merah-putihnya tampil 100% utuh pada header notifikasi 24dp dan modal Disclaimer; duplikasi logo di badan notifikasi dihapus agar hanya 1 logo tampil rapi memakai gaya standar Android (BigTextStyle) dan ikon siluet putih ic_stat_bpbd di status bar sesuai kebijakan Android.",
         "Peningkatan Kamera Foto Bukti Penanganan TRC (Proof of Work) Full HD 1080p: Pengambilan foto tindak lanjut lapangan petugas kini menggunakan tangkapan kamera resolusi penuh hingga Full HD 1080p (menggantikan tangkapan buram beresolusi rendah), dilengkapi koreksi orientasi EXIF otomatis, penyesuaian ukuran teks watermark anti-terpotong, pratinjau utuh, serta pemuatan gambar resolusi tinggi dari server.",
-        "Perbaikan Tampilan Utuh Logo BPBD pada Ikon Aplikasi & Notifikasi: Penyempurnaan ikon adaptif aplikasi dan panel notifikasi agar logo bulat BPBD Kabupaten Mukomuko tampil utuh beserta lingkaran teks merah-putihnya di atas latar putih bersih tanpa terpotong, serta penggantian ikon bilah status notifikasi edukasi kesiapsiagaan dengan siluet logo BPBD transparan.",
+        "Optimasi Performa (Anti-Lemot / High Traffic) pada Modul Laporan Warga & Karhutla: Aktivasi cache offline persisten Firestore untuk menghemat kuota baca, paginasi daftar laporan warga (.limit(20) + startAfter saat scroll), filter efisien laporan Pending/SLA, debounce pencarian 500ms, pengoptimalan tampilan Karhutla, serta pembersihan listener otomatis saat layar ditutup.",
         "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko (170601–170615): Penguncian kolom NIK dan Nama Keluarga dengan OCR kamera offline dan perlindungan data sesuai UU PDP No. 27/2022.",
         "Audio Sirine Darurat Autentik & Fitur Tes Alarm Sirene: Synthesizer PCM sirine darurat naik-turun (Wail & Yelp) bergetar lengkap dengan pengumuman suara resmi Bahasa Indonesia offline untuk kesiapsiagaan 24 jam.",
         "Optimalisasi Alur TTE Mandiri & Stabilisasi Kinerja Antarmuka: Peningkatan efisiensi pratinjau dokumen, penajaman label menu konsol dasbor, serta kelengkapan uji unit otomasi."

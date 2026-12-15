@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -191,18 +192,28 @@ fun SipagarFirstLaunchDisclaimerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_bpbd_logo),
-                            contentDescription = "Logo BPBD Kabupaten Mukomuko",
+                        Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
+                                .background(Color.White)
                                 .border(1.5.dp, OrangePrimary, CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
+                                .padding(2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_bpbd_mukomuko_circle),
+                                contentDescription = "Logo BPBD Kabupaten Mukomuko",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Penting Sebelum Menggunakan SIPAGAR KITA",

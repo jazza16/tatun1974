@@ -28,8 +28,10 @@ class SipagarApplication : Application() {
         super.onCreate()
         try {
             configureAppCheck(this, null)
+            com.example.data.local.FirestoreHelper.ensureOfflinePersistenceEnabled(this)
         } catch (t: Throwable) {
             Log.w(TAG, "Bootstrap AppCheck di Application dilewati: ${t.message}")
+            runCatching { com.example.data.local.FirestoreHelper.ensureOfflinePersistenceEnabled(this) }
         }
 
         try {
