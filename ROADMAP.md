@@ -2,7 +2,7 @@
 
 Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta status realisasi implementasi aplikasi **SIPAGAR KITA (Sistem Informasi & Mitigasi Kebencanaan Terpadu)** Pusdalops-PB BPBD Kabupaten Mukomuko.
 
-> **Status Pembaruan Terakhir:** 27 November 2026 (`v1.3.0` / `Build 14`)  
+> **Status Pembaruan Terakhir:** 15 Desember 2026 (`v2.0.1` / `Build 28`)  
 > **Keterangan Status:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Dalam Antrean Rilis Berikutnya*
 
 ---
@@ -27,8 +27,8 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
 - [x] **SOP Evakuasi Offline — [SELESAI DITERAPKAN]**
   Menyediakan panduan langkah-langkah penyelamatan diri standar BNPB/BPBD (seperti rumus tsunami 20-20-20, prosedur gempa bumi, banjir, dan tanah longsor) yang tersimpan penuh di memori lokal perangkat (*Visual Messaging* kontras tinggi + pembaca suara TTS). Warga tetap dapat membuka panduan evakuasi dan titik kumpul terdekat meskipun jaringan internet terputus total saat bencana.
 
-- [ ] **Simulasi & Kuis Kesiapsiagaan**
-  Menghadirkan modul edukasi interaktif berupa skenario simulasi bencana dan kuis singkat bagi masyarakat, pelajar, serta perangkat desa di 15 kecamatan Kabupaten Mukomuko. Fitur ini bertujuan meningkatkan literasi kebencanaan dan kesiapsiagaan mandiri sebelum bencana terjadi.
+- [x] **Simulasi & Kuis Kesiapsiagaan — [SELESAI DITERAPKAN]**
+  Menghadirkan modul edukasi interaktif berupa skenario simulasi bencana (Gempa & Tsunami 20-20-20, Banjir DAS, Posko Destana, dan Karhutla) serta kuis adaptif lengkap dengan pembahasan SOP BPBD untuk masyarakat, pelajar, dan perangkat desa di 15 kecamatan Kabupaten Mukomuko (100% *offline*).
 
 - [x] **Checklist Tas Siaga Bencana (*Emergency Go-Bag*) — [SELESAI DITERAPKAN]**
   Menyediakan daftar periksa (*checklist*) interaktif 10 perlengkapan wajib Tas Siaga Bencana (air minum, P3K, dokumen penting, senter, peluit, makanan tahan lama, powerbank, uang tunai, pakaian, dan radio) ditambah fitur `+ Tambah Barang Kustom` serta pelacakan tanggal kedaluwarsa di penyimpanan lokal.
@@ -61,3 +61,17 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
 
 - [x] **Penguatan Anti-Reset PIN, Isolasi Mode Warga, & Desain Adaptif (`v1.2.0`) — [SELESAI DITERAPKAN]**
   Menutup seluruh jalur pengembalian PIN sepihak dengan aturan anti-downgrade Cloud Firestore, mengunci modul internal di balik sesi petugas aktif, menghapus izin `SET_WALLPAPER`, melepas kunci orientasi peta, serta menonjolkan 4 aksi darurat instan di beranda warga.
+
+- [x] **E-Office Kesekretariatan, TTE QR Berjenjang, & Kop Surat Perbup 16/2024 (`v1.4.0–v2.0.1`) — [SELESAI DITERAPKAN]**
+  Menyediakan manajemen surat masuk/keluar dengan alur disposisi RBAC, kotak masuk persetujuan TTE QR Code berjenjang dengan verifikasi 2FA (Biometrik/PIN), halaman verifikasi publik tanpa login, penyeragaman Kop Surat 1 logo kiri berfont Sans-Serif/Arial 3:4 sesuai Perbup Mukomuko No. 16 Tahun 2024, serta *print centering* otomatis ISO A4 & US Letter.
+
+- [x] **Scan Cepat e-KTP/NIK Terkunci, SKPDB Penuh, & Anti-HOAX Pembuktian Terbalik (`v1.4.6–v2.0.0`) — [SELESAI DITERAPKAN]**
+  Mengunci distribusi logistik berbasis pemindaian e-KTP CameraX + ML Kit OCR *on-device* beserta validasi 15 Kecamatan (`170601–170615`), mengaktifkan struktur komando khusus SKPDB (`Perka BNPB No. 3/2016`) + SK Bupati PDF, serta fitur validasi Anti-HOAX lintas perangkat wilayah + pemblokiran hash perangkat.
+
+- [x] **Komunikasi Mesh Offline TRC, Inventaris Aset TRC, & Surveilans Kesehatan Posko (`v2.0.1`) — [SELESAI DITERAPKAN]**
+  - [x] **Mesh Offline TRC (`Tab 6 Komando TRC`)**: Pertukaran pesan taktis jarak dekat berbasis Nearby Connections API + auto-relay Firestore saat online.
+  - [x] **Inventaris & Kesiapan Aset TRC (`Tab 7 Komando TRC`)**: Pencatatan aset peralatan darurat Room + auto-sync Firestore, checkout/checkin GPS, jadwal servis berkala, dan QR Label aset.
+  - [x] **Surveilans Kesehatan & Psikososial Posko (`Tab 8 Komando TRC` & `Tab 5 Posko`)**: Laporan harian surveilans dengan deteksi dini **`WASPADA_KLB`**, kontrol stok obat P3K kritis/kedaluwarsa, rujukan medis IGD + kirim lokasi via WhatsApp/telepon, log dukungan psikososial, RBAC petugas, dan aturan `firestore.rules`.
+
+- [ ] **Finalisasi Pra-Rilis Google Play Store (`PRE_RELEASE_PENDING_CHECKLIST.md`)**
+  Menyelesaikan atribusi resmi instansi, migrasi ke Google Play In-App Updates API, penetapan `applicationId` resmi Pemkab/BPBD, publikasi URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta penyediaan akun uji (*App Access*) untuk tim peninjau Google Play.

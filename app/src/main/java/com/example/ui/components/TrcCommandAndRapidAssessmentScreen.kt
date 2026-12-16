@@ -365,6 +365,12 @@ fun TrcCommandAndRapidAssessmentScreen(
                         modifier = Modifier.testTag("tab_trc_asset_inventory"),
                         text = { Text("7. Aset & Alat TRC", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     )
+                    Tab(
+                        selected = selectedTab == 7,
+                        onClick = { selectedTab = 7 },
+                        modifier = Modifier.testTag("tab_trc_posko_health"),
+                        text = { Text("8. Kesehatan Posko", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
                 }
             }
 
@@ -432,6 +438,13 @@ fun TrcCommandAndRapidAssessmentScreen(
                         officerName = officerName,
                         officerRole = officerRole,
                         incidentId = null
+                    )
+                }
+                7 -> if (isOfficerSessionActive) {
+                    PoskoHealthPanel(
+                        officerNip = officerNip,
+                        officerName = officerName,
+                        officerRole = officerRole
                     )
                 }
             }

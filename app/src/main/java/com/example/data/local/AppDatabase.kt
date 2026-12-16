@@ -25,9 +25,13 @@ import androidx.room.RoomDatabase
         KarhutlaHotspotEntity::class,
         EmergencyGoBagItemEntity::class,
         OfflineEvacuationSopEntity::class,
-        TacticalMeshPacketEntity::class
+        TacticalMeshPacketEntity::class,
+        ShelterHealthDailyEntity::class,
+        ShelterMedicineStockEntity::class,
+        PatientReferralEntity::class,
+        PsychosocialLogEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -42,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun karhutlaHotspotDao(): KarhutlaHotspotDao
     abstract fun citizenPreparednessDao(): CitizenPreparednessDao
     abstract fun tacticalMeshPacketDao(): TacticalMeshPacketDao
+    abstract fun poskoHealthDao(): PoskoHealthDao
 
     companion object {
         private const val TAG = "AppDatabase"

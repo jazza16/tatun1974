@@ -1451,5 +1451,145 @@ service cloud.firestore {
                             && isValidTrcMeshMessage(incoming());
       allow delete: if false;
     }
+
+    // 20. Modul Surveilans Kesehatan & Psikososial Posko (Hanya Petugas Login)
+    function isValidShelterHealthDaily(data) {
+      return data.healthDailyId is string && data.healthDailyId.size() >= 1 && data.healthDailyId.size() <= 128
+          && data.poskoId is string && data.poskoId.size() >= 1 && data.poskoId.size() <= 128
+          && data.tanggal is string && data.tanggal.size() >= 4 && data.tanggal.size() <= 40
+          && data.totalPengungsi is int && data.totalPengungsi >= 0 && data.totalPengungsi <= 1000000
+          && data.balita is int && data.balita >= 0 && data.balita <= 1000000
+          && data.ibuHamil is int && data.ibuHamil >= 0 && data.ibuHamil <= 1000000
+          && data.lansia is int && data.lansia >= 0 && data.lansia <= 1000000
+          && data.disabilitas is int && data.disabilitas >= 0 && data.disabilitas <= 1000000
+          && data.kasusDiare is int && data.kasusDiare >= 0 && data.kasusDiare <= 1000000
+          && data.kasusDemam is int && data.kasusDemam >= 0 && data.kasusDemam <= 1000000
+          && data.kasusIspa is int && data.kasusIspa >= 0 && data.kasusIspa <= 1000000
+          && data.kasusLain is int && data.kasusLain >= 0 && data.kasusLain <= 1000000
+          && (!('keluhanUtama' in data) || (data.keluhanUtama is string && data.keluhanUtama.size() <= 500))
+          && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 1000))
+          && data.petugasNip is string && data.petugasNip.size() >= 1 && data.petugasNip.size() <= 64
+          && data.petugasName is string && data.petugasName.size() >= 1 && data.petugasName.size() <= 150
+          && data.timestamp is int && data.timestamp > 0
+          && data.syncStatus is string && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
+    function isValidShelterMedicineStock(data) {
+      return data.medicineId is string && data.medicineId.size() >= 1 && data.medicineId.size() <= 128
+          && data.poskoId is string && data.poskoId.size() >= 1 && data.poskoId.size() <= 128
+          && data.namaObat is string && data.namaObat.size() >= 1 && data.namaObat.size() <= 150
+          && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 100
+          && data.stok is int && data.stok >= 0 && data.stok <= 10000000
+          && data.satuan is string && data.satuan.size() >= 1 && data.satuan.size() <= 40
+          && (!('expiredAt' in data) || (data.expiredAt is int && data.expiredAt >= 0))
+          && data.stokKritisMin is int && data.stokKritisMin >= 0 && data.stokKritisMin <= 10000000
+          && data.updatedAt is int && data.updatedAt > 0
+          && data.syncStatus is string && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
+    function isValidPatientReferral(data) {
+      return data.referralId is string && data.referralId.size() >= 1 && data.referralId.size() <= 128
+          && data.poskoId is string && data.poskoId.size() >= 1 && data.poskoId.size() <= 128
+          && data.patientLabel is string && data.patientLabel.size() >= 1 && data.patientLabel.size() <= 150
+          && data.nikMasked is string && data.nikMasked.size() <= 32
+          && data.keluhan is string && data.keluhan.size() >= 1 && data.keluhan.size() <= 1000
+          && data.triase is string && data.triase.size() >= 1 && data.triase.size() <= 64
+          && data.tujuanRs is string && data.tujuanRs.size() >= 1 && data.tujuanRs.size() <= 150
+          && data.statusAmbulans is string && data.statusAmbulans.size() >= 1 && data.statusAmbulans.size() <= 64
+          && data.petugasNip is string && data.petugasNip.size() >= 1 && data.petugasNip.size() <= 64
+          && data.timestamp is int && data.timestamp > 0
+          && data.syncStatus is string && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
+    function isValidPsychosocialLog(data) {
+      return data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128
+          && data.poskoId is string && data.poskoId.size() >= 1 && data.poskoId.size() <= 128
+          && data.kelompokSasaran is string && data.kelompokSasaran.size() >= 1 && data.kelompokSasaran.size() <= 120
+          && data.metode is string && data.metode.size() >= 1 && data.metode.size() <= 120
+          && data.jumlahPeserta is int && data.jumlahPeserta >= 0 && data.jumlahPeserta <= 100000
+          && data.fasilitator is string && data.fasilitator.size() >= 1 && data.fasilitator.size() <= 150
+          && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 1000))
+          && data.butuhRujukanPsikolog is bool
+          && data.timestamp is int && data.timestamp > 0
+          && data.syncStatus is string && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
+    match /shelter_health_daily/{healthDailyId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                    && isValidId(healthDailyId)
+                    && incoming().healthDailyId == healthDailyId
+                    && incoming().keys().hasAll([
+                         'healthDailyId', 'poskoId', 'tanggal', 'totalPengungsi',
+                         'balita', 'ibuHamil', 'lansia', 'disabilitas',
+                         'kasusDiare', 'kasusDemam', 'kasusIspa', 'kasusLain',
+                         'petugasNip', 'petugasName', 'timestamp', 'syncStatus'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'healthDailyId', 'poskoId', 'tanggal', 'totalPengungsi',
+                         'balita', 'ibuHamil', 'lansia', 'disabilitas',
+                         'kasusDiare', 'kasusDemam', 'kasusIspa', 'kasusLain',
+                         'keluhanUtama', 'catatan', 'petugasNip', 'petugasName',
+                         'timestamp', 'syncStatus'
+                       ])
+                    && isValidShelterHealthDaily(incoming());
+      allow delete: if isSignedIn() && isValidId(healthDailyId);
+    }
+
+    match /shelter_medicine_stock/{medicineId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                    && isValidId(medicineId)
+                    && incoming().medicineId == medicineId
+                    && incoming().keys().hasAll([
+                         'medicineId', 'poskoId', 'namaObat', 'kategori',
+                         'stok', 'satuan', 'stokKritisMin', 'updatedAt', 'syncStatus'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'medicineId', 'poskoId', 'namaObat', 'kategori',
+                         'stok', 'satuan', 'expiredAt', 'stokKritisMin',
+                         'updatedAt', 'syncStatus'
+                       ])
+                    && isValidShelterMedicineStock(incoming());
+      allow delete: if isSignedIn() && isValidId(medicineId);
+    }
+
+    match /patient_referrals/{referralId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                    && isValidId(referralId)
+                    && incoming().referralId == referralId
+                    && incoming().keys().hasAll([
+                         'referralId', 'poskoId', 'patientLabel', 'nikMasked',
+                         'keluhan', 'triase', 'tujuanRs', 'statusAmbulans',
+                         'petugasNip', 'timestamp', 'syncStatus'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'referralId', 'poskoId', 'patientLabel', 'nikMasked',
+                         'keluhan', 'triase', 'tujuanRs', 'statusAmbulans',
+                         'petugasNip', 'timestamp', 'syncStatus'
+                       ])
+                    && isValidPatientReferral(incoming());
+      allow delete: if isSignedIn() && isValidId(referralId);
+    }
+
+    match /psychosocial_logs/{sessionId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                    && isValidId(sessionId)
+                    && incoming().sessionId == sessionId
+                    && incoming().keys().hasAll([
+                         'sessionId', 'poskoId', 'kelompokSasaran', 'metode',
+                         'jumlahPeserta', 'fasilitator', 'butuhRujukanPsikolog',
+                         'timestamp', 'syncStatus'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'sessionId', 'poskoId', 'kelompokSasaran', 'metode',
+                         'jumlahPeserta', 'fasilitator', 'catatan',
+                         'butuhRujukanPsikolog', 'timestamp', 'syncStatus'
+                       ])
+                    && isValidPsychosocialLog(incoming());
+      allow delete: if isSignedIn() && isValidId(sessionId);
+    }
   }
 }

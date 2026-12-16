@@ -443,6 +443,18 @@ fun PoskoLogisticsManagementScreen(
                         )
                     }
                 )
+                Tab(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    modifier = Modifier.testTag("tab_posko_health_surveillance"),
+                    text = {
+                        Text(
+                            text = "5. Kesehatan & Psikososial",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                )
             }
 
             when (selectedTab) {
@@ -523,6 +535,11 @@ fun PoskoLogisticsManagementScreen(
                         outboundInitialItem = item
                         showOutboundDialog = true
                     }
+                )
+                4 -> PoskoHealthPanel(
+                    officerNip = officerNip,
+                    officerName = officerName,
+                    officerRole = officerRole
                 )
             }
         }

@@ -1,9 +1,9 @@
 # MASTER DOKUMEN PRD (Product Requirements Document) — SIPAGAR KITA
 
 **Instansi:** Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko  
-**Versi Rilis Aktif:** `v1.3.3` (`versionCode = 16`)  
-**Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage, RBAC Ketat (8 Role), & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
-**Tanggal Pembaruan Status:** 30 November 2026
+**Versi Rilis Aktif:** `v2.0.1` (`versionCode = 28`)  
+**Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage (Room/SQLite + Auto-Relay Cloud Firestore), RBAC Ketat, & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
+**Tanggal Pembaruan Status:** 15 Desember 2026
 
 > **Keterangan Checklist:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Ditunda Sementara / Antrean Berikutnya*
 
@@ -95,3 +95,53 @@
   - [x] Evaluasi tingkat siaga berwarna (**Hijau / Kuning / Oranye / Merah**) dengan kanal notifikasi terpisah antara Warga dan Petugas serta peredam pengulangan (*cooldown*) dan eskalasi prioritas tinggi.
 - [x] **Fokus Darurat Beranda Warga, Kepatuhan Izin Minimalis, & Desain Adaptif**:
   - [x] Menonjolkan 4 aksi darurat cepat di beranda warga (117/112, Lapor Cepat, Peringatan Dini, Evakuasi Offline), melepas kunci orientasi layar pada `MapActivity`, memisahkan *Data Baseline Historis* dari *LIVE DATA*, dan menghapus izin `SET_WALLPAPER`.
+
+---
+
+## BAB 7: TRILOGI KEBIJAKAN DAERAH, SIMULASI KESIAPSIAGAAN, & IN-APP SOP (RILIS v1.3.0–v1.4.6 — SELESAI)
+
+- [x] **Trilogi Kebijakan Kebencanaan Daerah (`KRB, RPB & RTRW`)**:
+  - [x] Integrasi penuh **KRB 2026–2030**, **RPB 2025–2029** (termasuk 11 lokasi resmi shelter pengungsi `1.06.06.2.01.0007`), dan **Perda RTRW No. 12 Tahun 2025** beserta banner buka-tutup lintas tab operasional.
+- [x] **Simulasi & Kuis Kesiapsiagaan Interaktif 15 Kecamatan (`PreparednessSimulationQuizScreen`)**:
+  - [x] Skenario darurat berjenjang 100% *offline* (Gempa & Tsunami 20-20-20, Banjir DAS, Pembuktian Terbalik & Posko Destana, serta Karhutla) lengkap dengan kuis adaptif dan pembahasan SOP BPBD.
+- [x] **In-App SOP Kontekstual & Prediksi AI GEOMIMO BRIN (Simulasi)**:
+  - [x] Panduan operasional kontekstual *Bottom Sheet* (`SopBottomSheet`) di seluruh modul utama dan integrasi sakelar simulasi prediksi sebaran asap/angin GEOMIMO BRIN pada Monitoring Karhutla.
+
+---
+
+## BAB 8: E-OFFICE KESEKRETARIATAN, TTE QR BERJENJANG, & TATA NASKAH DINAS PERBUP 16/2024 (RILIS v1.4.0–v2.0.1 — SELESAI)
+
+- [x] **Modul Kesekretariatan (E-Office) & Tanda Tangan Elektronik (TTE QR Code)**:
+  - [x] Arsip surat masuk/keluar (`incoming_mails`, `outgoing_mails`), alur disposisi RBAC (`Baru -> Didisposisi -> Selesai`), persetujuan TTE multi-jenjang (`signature_requests`) dengan faktor kedua Biometrik/PIN, serta halaman verifikasi QR publik tanpa login (`DocumentVerificationScreen`) dengan masking 8 digit terakhir NIP ASN.
+- [x] **Kepatuhan Kop Surat Resmi & Cetak PDF Centering (Perbup Mukomuko No. 16 Tahun 2024)**:
+  - [x] Pembaruan `drawKopSuratResmi` & `StandardKopSuratHeader` menjadi 1 logo Kabupaten Mukomuko di kiri (tanpa logo kanan), huruf Sans-Serif/Arial perbandingan **3:4**, serta penyeragaman pemusatan cetak (*print centering*) ISO A4 & US Letter (`PdfPrintCenteringHelper`) di seluruh 6 `PrintDocumentAdapter`.
+
+---
+
+## BAB 9: SCAN CEPAT e-KTP/NIK TERKUNCI, SKPDB PENUH, & ANTI-HOAX PEMBUKTIAN TERBALIK (RILIS v1.4.6–v2.0.0 — SELESAI)
+
+- [x] **Distribusi Logistik Cerdas Berbasis Scan Cepat e-KTP/NIK Terkunci (`KtpRapidScannerDialog`)**:
+  - [x] CameraX + ML Kit Play Services OCR *on-device* (APK ringan tanpa izin penyimpanan foto via Android Photo Picker), penguncian kolom NIK & Nama non-manual, validasi kode wilayah Kemendagri 15 Kecamatan (`170601–170615`), dan opsi Bantuan Bersyarat (UU 24/2007) dengan wajib verifikator wilayah.
+- [x] **Skema Khusus Komando Darurat SKPDB (`Perka BNPB No. 3 Tahun 2016`)**:
+  - [x] Penugasan peran `IC` & `SKPDB`, panel Posko Utama & Staf Komando, ekspor PDF Keputusan Bupati Aktivasi SKPDB (`300.2.6/BUPATI-MMK`) ber-Kop Garuda Pancasila, upload SK resmi Setda, serta validasi kelengkapan wajib lintas modul sebelum status **Tanggap Darurat**.
+- [x] **Validasi Anti-HOAX Pembuktian Terbalik (*Cross-Check* Wilayah)**:
+  - [x] Dialog konfirmasi wajib (`HoaxReportConfirmationDialog`) dengan kirim ringkasan ke Kades/Lurah/Camat tanpa membuka identitas pelapor, audit NIP petugas, dan pemblokiran perangkat berbasis hash SHA-256 (`blocked_citizen_reporters`).
+
+---
+
+## BAB 10: MESH OFFLINE TRC, INVENTARIS ASET TRC, & SURVEILANS KESEHATAN POSKO (RILIS v2.0.1 — SELESAI)
+
+- [x] **Komunikasi Mesh Offline TRC (`TacticalMeshPanel`, Tab 6 Komando TRC)**:
+  - [x] Pertukaran paket taktis darurat antarperangkat tanpa seluler menggunakan Google Nearby Connections API, antrean lokal Room (`TacticalMeshPacketEntity`), serta auto-relay ke Firestore (`trc_mesh_messages`) saat terhubung internet.
+- [x] **Inventaris & Kesiapan Aset TRC (`TrcAssetPanel`, Tab 7 Komando TRC)**:
+  - [x] Basis data Room (`TrcAssetEntity`, `TrcAssetLogEntity`), manajer operasional checkout/checkin/servis berkala (`TrcAssetManager`), sinkronisasi otomatis Cloud (`TrcAssetSyncWorker`), label QR aset (`SIPAGAR-ASSET:<assetId>`), koordinat GPS otomatis, serta UI Tactical/Dark HUD lengkap.
+- [x] **Surveilans Kesehatan & Psikososial Posko (`PoskoHealthPanel`, Tab 8 Komando TRC & Tab 5 Posko)**:
+  - [x] 4 entitas & DAO Room (`ShelterHealthDailyEntity`, `ShelterMedicineStockEntity`, `PatientReferralEntity`, `PsychosocialLogEntity`), deteksi dini **`WASPADA_KLB`** (`>= 3` kasus Diare/Demam/ISPA per 24 jam atau `> 5%` pengungsi), peringatan stok obat kritis & kedaluwarsa `<= 7 hari`, rujukan IGD (`Intent` WhatsApp + Telepon RS/IGD + koordinat Posko), RBAC sesi petugas, auto-relay ke 4 koleksi Firestore (`PoskoHealthSyncManager`), serta penguncian aturan `firestore.rules`.
+
+---
+
+## BAB 11: ITEM ANTREAN & PRA-RILIS GOOGLE PLAY STORE (BELUM SELESAI)
+
+- [ ] **Mode Offline SMS Fallback**: Kompresi dan pengiriman laporan darurat via jalur SMS gateway BPBD saat koneksi data seluler lumpuh total.
+- [ ] **Penyelesaian Akhir Pra-Rilis Play Console** *(mengacu `PRE_RELEASE_PENDING_CHECKLIST.md`)*: Atribusi resmi instansi penuh, migrasi Google Play In-App Updates API, finalisasi `applicationId` resmi instansi, URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta akun uji (*App Access*) Google Play.
+
