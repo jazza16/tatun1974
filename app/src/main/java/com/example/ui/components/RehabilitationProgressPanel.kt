@@ -125,7 +125,8 @@ fun RehabilitationProgressPanel(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -136,18 +137,22 @@ fun RehabilitationProgressPanel(
                             ) {
                                 Icon(Icons.Default.Home, contentDescription = null, tint = HudCyan, modifier = Modifier.size(20.dp))
                             }
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "REHABILITASI & STIMULAN RUMAH",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace,
-                                    color = HudCyan
+                                    color = HudCyan,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Pasca-DALA • RB/RS/RR • Pencairan Dana Stimulan",
-                                    fontSize = 10.sp,
-                                    color = HudSlate
+                                    text = "Pasca-DALA • RB/RS/RR",
+                                    fontSize = 9.5.sp,
+                                    color = HudSlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

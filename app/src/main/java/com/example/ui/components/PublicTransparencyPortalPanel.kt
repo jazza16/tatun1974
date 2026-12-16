@@ -120,7 +120,8 @@ fun PublicTransparencyPortalPanel(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -131,18 +132,22 @@ fun PublicTransparencyPortalPanel(
                             ) {
                                 Icon(Icons.Default.Public, contentDescription = null, tint = HudCyan, modifier = Modifier.size(20.dp))
                             }
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "PORTAL TRANSPARANSI PUBLIK TERKENDALI",
-                                    fontSize = 11.5.sp,
+                                    text = "PORTAL TRANSPARANSI PUBLIK",
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace,
-                                    color = HudCyan
+                                    color = HudCyan,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Agregat Korban & Kerusakan • Tanpa PII (UU PDP No. 27/2022)",
-                                    fontSize = 10.sp,
-                                    color = HudSlate
+                                    text = "Tanpa PII (UU PDP No. 27/2022)",
+                                    fontSize = 9.5.sp,
+                                    color = HudSlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

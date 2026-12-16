@@ -125,7 +125,8 @@ fun DonationManagementPanel(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -136,18 +137,22 @@ fun DonationManagementPanel(
                             ) {
                                 Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = HudCyan, modifier = Modifier.size(20.dp))
                             }
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "MANAJEMEN DONASI CSR & TANDA TERIMA",
-                                    fontSize = 11.5.sp,
+                                    text = "MANAJEMEN DONASI CSR",
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace,
-                                    color = HudCyan
+                                    color = HudCyan,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Pihak Ketiga • Rekonsiliasi • e-Sertifikat Donatur",
-                                    fontSize = 10.sp,
-                                    color = HudSlate
+                                    text = "Pihak Ketiga • e-Sertifikat",
+                                    fontSize = 9.5.sp,
+                                    color = HudSlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
