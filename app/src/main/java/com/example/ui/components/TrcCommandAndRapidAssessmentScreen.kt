@@ -152,10 +152,10 @@ fun TrcCommandAndRapidAssessmentScreen(
         trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 5)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 6)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..5) {
-            selectedTab = initialSubTab.coerceIn(0, 5)
+        if (highlightIcInstructionId != null || initialSubTab in 0..6) {
+            selectedTab = initialSubTab.coerceIn(0, 6)
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -358,6 +358,14 @@ fun TrcCommandAndRapidAssessmentScreen(
                     modifier = Modifier.testTag("tab_trc_tactical_mesh"),
                     text = { Text("6. Mesh Offline TRC", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 )
+                if (isOfficerSessionActive) {
+                    Tab(
+                        selected = selectedTab == 6,
+                        onClick = { selectedTab = 6 },
+                        modifier = Modifier.testTag("tab_trc_asset_inventory"),
+                        text = { Text("7. Aset & Alat TRC", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
             }
 
             when (selectedTab) {
@@ -418,6 +426,14 @@ fun TrcCommandAndRapidAssessmentScreen(
                     officerRole = officerRole,
                     districtName = assessment.district
                 )
+                6 -> if (isOfficerSessionActive) {
+                    TrcAssetPanel(
+                        officerNip = officerNip,
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        incidentId = null
+                    )
+                }
             }
         }
     }
