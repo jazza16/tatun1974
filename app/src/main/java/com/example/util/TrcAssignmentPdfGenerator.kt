@@ -206,7 +206,12 @@ object TrcAssignmentPdfGenerator {
             val jobName = "Surat_Tugas_$safeJob"
             printManager.print(
                 jobName,
-                SptPdfPrintAdapter(jobName = jobName, pdfBytes = pdfBytes),
+                PdfPrintCenteringHelper.createCenteredPrintAdapter(
+                    context = activity,
+                    jobName = jobName,
+                    pdfBytes = pdfBytes,
+                    errorMessage = "Gagal mencetak Surat Tugas"
+                ),
                 PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
@@ -1758,50 +1763,5 @@ object TrcAssignmentPdfGenerator {
             pdfBytes = pdf.toByteArray(Charsets.UTF_8),
             anchors = fallbackAnchors
         )
-    }
-
-    private class SptPdfPrintAdapter(
-        private val jobName: String,
-        private val pdfBytes: ByteArray
-    ) : PrintDocumentAdapter() {
-
-        override fun onLayout(
-            oldAttributes: PrintAttributes?,
-            newAttributes: PrintAttributes,
-            cancellationSignal: CancellationSignal?,
-            callback: LayoutResultCallback,
-            extras: Bundle?
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onLayoutCancelled()
-                return
-            }
-            val info = PrintDocumentInfo.Builder("$jobName.pdf")
-                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
-                .build()
-            callback.onLayoutFinished(info, true)
-        }
-
-        override fun onWrite(
-            pages: Array<out PageRange>?,
-            destination: ParcelFileDescriptor,
-            cancellationSignal: CancellationSignal?,
-            callback: WriteResultCallback
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onWriteCancelled()
-                return
-            }
-            try {
-                FileOutputStream(destination.fileDescriptor).use { out ->
-                    out.write(pdfBytes)
-                    out.flush()
-                }
-                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-            } catch (e: Exception) {
-                callback.onWriteFailed(e.localizedMessage ?: "Gagal mencetak Surat Tugas")
-            }
-        }
     }
 }

@@ -32,11 +32,10 @@ import com.example.model.DocumentSettings
 import com.example.util.ReportExporter
 
 /**
- * Komponen Jetpack Compose **Kop Surat Standar Resmi Aplikasi SIPAGAR KITA**
- * (seragam dengan Kop Surat Tugas Relawan & `ReportExporter.drawKopSuratResmi`):
- * - Logo Kiri  : Lambang Kabupaten Mukomuko (transparan tanpa background)
- * - Teks Tengah: 4 baris seragam hitam resmi (Serif Bold instansi + Sans-Serif alamat)
- * - Logo Kanan : Logo BPBD Kabupaten Mukomuko (transparan tanpa background)
+ * Komponen Jetpack Compose **Kop Surat Standar Resmi Perangkat Daerah**
+ * sesuai **Perbup Mukomuko No. 16 Tahun 2024** dan `ReportExporter.drawKopSuratResmi`:
+ * - Logo Kiri  : 1 Lambang Kabupaten Mukomuko (tanpa logo kedua di sisi kanan)
+ * - Teks Tengah: Huruf Sans-Serif (Arial) dengan rasio Pemerintah Daerah : Perangkat Daerah = 3 : 4
  * - Garis Bawah: Garis ganda hitam resmi (tebal 2.dp + tipis 0.8.dp)
  */
 @Composable
@@ -56,19 +55,13 @@ fun StandardKopSuratHeader(
             null
         }
     }
-    val rightLogoBitmap = remember(context) {
-        try {
-            ReportExporter.getCleanTransparentLogo(context, isMukomukoShield = false)?.asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-    }
 
-    val logoHeight = if (compact) 36.dp else 44.dp
-    val line1Size = if (compact) 8.5.sp else 10.sp
-    val line2Size = if (compact) 9.2.sp else 10.8.sp
-    val line3Size = if (compact) 6.8.sp else 7.8.sp
-    val addressSize = if (compact) 6.4.sp else 7.2.sp
+    val logoHeight = if (compact) 42.dp else 50.dp
+    // Perbandingan huruf Pemerintah Daerah : Perangkat Daerah = 3 : 4
+    val line1Size = if (compact) 8.4.sp else 10.5.sp
+    val line2Size = if (compact) 11.2.sp else 14.0.sp
+    val line3Size = if (compact) 7.0.sp else 8.2.sp
+    val addressSize = if (compact) 6.4.sp else 7.4.sp
 
     Column(
         modifier = modifier
@@ -79,9 +72,9 @@ fun StandardKopSuratHeader(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.Start
         ) {
-            // Logo Kiri: Kabupaten Mukomuko (Perisai proporsional sesuai Laporan Harian Pusdalops)
+            // Logo Kiri Saja: Lambang Kabupaten Mukomuko
             if (leftLogoBitmap != null) {
                 Image(
                     bitmap = leftLogoBitmap,
@@ -98,17 +91,17 @@ fun StandardKopSuratHeader(
                 )
             }
 
-            // Teks Kop Surat Resmi (4 Baris Seragam Hitam)
+            // Teks Kop Surat Resmi (Sans-Serif / Arial, rasio 3:4, Perangkat Daerah Bold)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 6.dp),
+                    .padding(start = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = settings.kopHeaderLine1,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Normal,
                     fontSize = line1Size,
                     lineHeight = line1Size * 1.2f,
                     color = Color.Black,
@@ -116,7 +109,7 @@ fun StandardKopSuratHeader(
                 )
                 Text(
                     text = settings.kopHeaderLine2,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Bold,
                     fontSize = line2Size,
                     lineHeight = line2Size * 1.2f,
@@ -125,7 +118,7 @@ fun StandardKopSuratHeader(
                 )
                 Text(
                     text = settings.kopHeaderLine3,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Bold,
                     fontSize = line3Size,
                     lineHeight = line3Size * 1.25f,
@@ -141,23 +134,6 @@ fun StandardKopSuratHeader(
                     lineHeight = addressSize * 1.25f,
                     color = Color.Black,
                     textAlign = TextAlign.Center
-                )
-            }
-
-            // Logo Kanan: BPBD Kabupaten Mukomuko (Lingkaran proporsional sejajar tinggi)
-            if (rightLogoBitmap != null) {
-                Image(
-                    bitmap = rightLogoBitmap,
-                    contentDescription = "Logo BPBD Kabupaten Mukomuko",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.height(logoHeight)
-                )
-            } else {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_bpbd_mukomuko_circle),
-                    contentDescription = "Logo BPBD Kabupaten Mukomuko",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.height(logoHeight)
                 )
             }
         }

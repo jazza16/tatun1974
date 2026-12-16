@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.TouchApp
@@ -72,6 +73,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +100,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CitizenDisasterReport
 import com.example.model.District
+import com.example.util.PdfGenerator
 import com.example.util.ReportExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.atan2
@@ -187,6 +193,7 @@ fun MonthlyDisasterAnalyticsSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val analyticsScope = rememberCoroutineScope()
     val nowCalendar = remember { Calendar.getInstance() }
     val currentYear = nowCalendar.get(Calendar.YEAR)
     val currentMonth = nowCalendar.get(Calendar.MONTH).coerceIn(0, 11)
@@ -527,42 +534,91 @@ fun MonthlyDisasterAnalyticsSection(
                     "15 Kecamatan Kab. Mukomuko"
                 }
 
-                Button(
-                    onClick = {
-                        val exportedFile = ReportExporter.exportMonthlyDisasterAnalyticsToPdf(
-                            context = context,
-                            monthlyData = monthlyDataList,
-                            pieSlices = pieSlices,
-                            selectedYear = selectedYear,
-                            scopeLabel = scopeLabelText,
-                            isHistoricalBaselineIncluded = includeHistoricalBaseline
-                        )
-                        if (exportedFile != null) {
-                            lastExportedPdfName = exportedFile.name
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFDC2626),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("download_monthly_analytics_pdf_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PictureAsPdf,
-                        contentDescription = "Unduh PDF Statistik Bulanan",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Unduh Ringkasan PDF ($selectedYear) • Lampiran Laporan Harian",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Button(
+                        onClick = {
+                            val exportedFile = ReportExporter.exportMonthlyDisasterAnalyticsToPdf(
+                                context = context,
+                                monthlyData = monthlyDataList,
+                                pieSlices = pieSlices,
+                                selectedYear = selectedYear,
+                                scopeLabel = scopeLabelText,
+                                isHistoricalBaselineIncluded = includeHistoricalBaseline
+                            )
+                            if (exportedFile != null) {
+                                lastExportedPdfName = exportedFile.name
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFDC2626),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("download_monthly_analytics_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PictureAsPdf,
+                            contentDescription = "Unduh PDF Statistik Bulanan",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Unduh PDF ($selectedYear)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            analyticsScope.launch {
+                                val pdfBytes = withContext(Dispatchers.IO) {
+                                    ReportExporter.generateMonthlyAnalyticsDraftPdfFile(
+                                        context = context,
+                                        monthlyData = monthlyDataList,
+                                        pieSlices = pieSlices,
+                                        selectedYear = selectedYear,
+                                        scopeLabel = scopeLabelText,
+                                        isHistoricalBaselineIncluded = includeHistoricalBaseline
+                                    ).readBytes()
+                                }
+                                PdfGenerator.printPdfBytesWithSystemDialog(
+                                    context = context,
+                                    jobName = "Statistik_Bencana_${selectedYear}_${scopeLabelText.replace(Regex("[^A-Za-z0-9]"), "_")}",
+                                    pdfBytes = pdfBytes,
+                                    precomputedPageCount = 1
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFFDC2626)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("print_monthly_analytics_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Print,
+                            contentDescription = "Cetak A4 Statistik Bulanan",
+                            tint = Color(0xFFDC2626),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Cetak A4",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFDC2626)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1232,47 +1288,98 @@ fun MonthlyDisasterAnalyticsSection(
                 HorizontalDivider(color = borderColor)
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Tombol Aksi Cepat Unduh PDF di bawah Tabel Rekapitulasi Bulanan
-                OutlinedButton(
-                    onClick = {
-                        val scopeLabelText = if (filterByCurrentDistrict) {
-                            "Kecamatan ${currentDistrict.name}"
-                        } else {
-                            "15 Kecamatan Kab. Mukomuko"
-                        }
-                        val exportedFile = ReportExporter.exportMonthlyDisasterAnalyticsToPdf(
-                            context = context,
-                            monthlyData = monthlyDataList,
-                            pieSlices = pieSlices,
-                            selectedYear = selectedYear,
-                            scopeLabel = scopeLabelText,
-                            isHistoricalBaselineIncluded = includeHistoricalBaseline
-                        )
-                        if (exportedFile != null) {
-                            lastExportedPdfName = exportedFile.name
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Color(0xFF2563EB)),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("download_monthly_matrix_pdf_button")
+                // Tombol Aksi Cepat Unduh & Cetak PDF di bawah Tabel Rekapitulasi Bulanan
+                val bottomMatrixScopeLabel = if (filterByCurrentDistrict) {
+                    "Kecamatan ${currentDistrict.name}"
+                } else {
+                    "15 Kecamatan Kab. Mukomuko"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = "Unduh Rekapitulasi Bulanan PDF",
-                        tint = Color(0xFF2563EB),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Cetak & Unduh Tabel + Grafik ke Dokumen PDF Resmi (A4)",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2563EB)
-                    )
+                    OutlinedButton(
+                        onClick = {
+                            val exportedFile = ReportExporter.exportMonthlyDisasterAnalyticsToPdf(
+                                context = context,
+                                monthlyData = monthlyDataList,
+                                pieSlices = pieSlices,
+                                selectedYear = selectedYear,
+                                scopeLabel = bottomMatrixScopeLabel,
+                                isHistoricalBaselineIncluded = includeHistoricalBaseline
+                            )
+                            if (exportedFile != null) {
+                                lastExportedPdfName = exportedFile.name
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFF2563EB)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("download_monthly_matrix_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = "Unduh Rekapitulasi Bulanan PDF",
+                            tint = Color(0xFF2563EB),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Unduh PDF (A4)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2563EB)
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            analyticsScope.launch {
+                                val pdfBytes = withContext(Dispatchers.IO) {
+                                    ReportExporter.generateMonthlyAnalyticsDraftPdfFile(
+                                        context = context,
+                                        monthlyData = monthlyDataList,
+                                        pieSlices = pieSlices,
+                                        selectedYear = selectedYear,
+                                        scopeLabel = bottomMatrixScopeLabel,
+                                        isHistoricalBaselineIncluded = includeHistoricalBaseline
+                                    ).readBytes()
+                                }
+                                PdfGenerator.printPdfBytesWithSystemDialog(
+                                    context = context,
+                                    jobName = "Statistik_Bencana_${selectedYear}_${bottomMatrixScopeLabel.replace(Regex("[^A-Za-z0-9]"), "_")}",
+                                    pdfBytes = pdfBytes,
+                                    precomputedPageCount = 1
+                                )
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2563EB),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("print_monthly_matrix_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Print,
+                            contentDescription = "Cetak Dokumen PDF Resmi A4",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Cetak PDF (A4)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))

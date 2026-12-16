@@ -276,12 +276,12 @@ object ReportExporter {
     }
 
     /**
-     * Menggambar **Kop Surat Standar Resmi Aplikasi SIPAGAR KITA** (mengacu pada format Kop Surat
-     * Tugas Relawan) secara terstandarisasi untuk seluruh dokumen cetak PDF:
-     * - Sebelah KIRI  : Logo Kabupaten Mukomuko (tinggi 44 pt proporsional perisai sesuai Laporan Harian Pusdalops, transparan & tajam)
-     * - Bagian TENGAH : 4 baris teks resmi seragam hitam (Serif Bold untuk instansi & Sans-Serif untuk alamat)
-     *                   dengan auto-shrink presisi dan batas aman 14 pt dari kedua logo
-     * - Sebelah KANAN : Logo BPBD Kabupaten Mukomuko (tinggi 44 pt proporsional lingkaran sejajar, transparan & tajam)
+     * Menggambar **Kop Surat Standar Resmi Perangkat Daerah** sesuai **Peraturan Bupati Mukomuko
+     * Nomor 16 Tahun 2024 tentang Tata Naskah Dinas** (Lampiran II.B hal. 55–56):
+     * - Sebelah KIRI  : 1 Logo Daerah Kabupaten Mukomuko (perisai proporsional tinggi 52 pt, transparan & tajam)
+     * - Sebelah KANAN : Kosong (tanpa logo kedua sesuai ketentuan Kop Naskah Dinas Perangkat Daerah)
+     * - Bagian TENGAH : Huruf Sans-Serif (Arial) terpusat proporsional dengan perbandingan ukuran huruf
+     *                   Pemerintah Daerah terhadap Perangkat Daerah **3 : 4** (`13.5 pt` reguler vs `18.0 pt` bold)
      * - Bawah Kop     : Garis ganda resmi warna hitam pekat (2.2 pt tebal + 0.8 pt tipis)
      *
      * @return Posisi koordinat Y berikutnya setelah garis ganda kop surat + `spacingAfterLine`.
@@ -302,58 +302,52 @@ object ReportExporter {
         val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(context)).clamped()
         val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
 
-        val centerX = pageWidth / 2f
-        // Gunakan ukuran (tinggi 44 pt) dan proporsi asli logo Laporan Harian Pusdalops
-        // agar bentuk perisai Kabupaten Mukomuko & lingkaran BPBD tajam, proporsional, dan tidak terdistorsi.
-        val targetLogoHeight = 44f
+        val targetLogoHeight = 52f
         val topTextBaseY = if (isSandbox) 50f else 48f
-        val logoTop = topTextBaseY - 6f
+        val logoTop = topTextBaseY - 9f
         val logoBottom = logoTop + targetLogoHeight
 
         val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             isDither = true
         }
 
-        val logoSlotWidth = 44f
-        // 1. Logo KIRI: Kabupaten Mukomuko (Perisai proporsional, diposisikan simetris di dalam slot kiri 44pt)
+        val logoSlotWidth = 48f
+        var actualLogoRight = margin + logoSlotWidth
+        // 1. Logo KIRI SAJA: Lambang Kabupaten Mukomuko (Perbup Mukomuko No. 16/2024 Hal. 55-56; sisi kanan kosong)
         try {
             val leftLogo = getCleanTransparentLogo(context, isMukomukoShield = true)
             if (leftLogo != null && leftLogo.height > 0) {
                 val aspect = leftLogo.width.toFloat() / leftLogo.height.toFloat()
                 val leftLogoWidth = (targetLogoHeight * aspect).coerceAtMost(logoSlotWidth)
-                val slotStart = margin + (logoSlotWidth - leftLogoWidth) / 2f
-                val dstLeft = RectF(slotStart, logoTop, slotStart + leftLogoWidth, logoBottom)
+                val slotStart = margin + 2f
+                actualLogoRight = slotStart + leftLogoWidth
+                val dstLeft = RectF(slotStart, logoTop, actualLogoRight, logoBottom)
                 canvas.drawBitmap(leftLogo, null, dstLeft, bitmapPaint)
             }
         } catch (_: Exception) {
         }
 
-        // 2. Logo KANAN: BPBD Kabupaten Mukomuko (Lingkaran proporsional, diposisikan simetris di dalam slot kanan 44pt)
-        try {
-            val rightLogo = getCleanTransparentLogo(context, isMukomukoShield = false)
-            if (rightLogo != null && rightLogo.height > 0) {
-                val aspect = rightLogo.width.toFloat() / rightLogo.height.toFloat()
-                val rightLogoWidth = (targetLogoHeight * aspect).coerceAtMost(logoSlotWidth)
-                val slotStart = (pageWidth - margin - logoSlotWidth) + (logoSlotWidth - rightLogoWidth) / 2f
-                val dstRight = RectF(
-                    slotStart,
-                    logoTop,
-                    slotStart + rightLogoWidth,
-                    logoBottom
-                )
-                canvas.drawBitmap(rightLogo, null, dstRight, bitmapPaint)
-            }
-        } catch (_: Exception) {
-        }
+        val logoTextClearance = 12f
+        val textAreaLeft = actualLogoRight + logoTextClearance
+        val textAreaRight = (pageWidth - margin).coerceAtLeast(textAreaLeft + 180f)
+        // Pusat teks mengikuti sumbu tengah halaman agar lurus dengan judul laporan di bawah kop,
+        // dengan batas lebar aman agar tidak pernah menyentuh sisi kanan logo.
+        val textCenterX = pageWidth / 2f
+        val maxHalfWidth = minOf(
+            (textCenterX - textAreaLeft).coerceAtLeast(90f),
+            (textAreaRight - textCenterX).coerceAtLeast(90f)
+        )
+        val maxKopTextWidth = (maxHalfWidth * 2f).coerceAtLeast(180f)
 
-        val logoTextClearance = 14f
-        val maxLogoReserve = logoSlotWidth + logoTextClearance
-        val maxKopTextWidth = (pageWidth - (margin + maxLogoReserve) * 2f).coerceAtLeast(180f)
-
-        // 2. Teks Kop Surat Seragam Hitam Resmi (Serif Bold untuk Instansi, Sans-Serif Normal untuk Alamat)
-        val kopTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // 2. Teks Kop Surat Resmi (Sans-Serif / Arial — rasio 3:4 & Perangkat Daerah Bold)
+        val kopGovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        val kopAgencyBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val kopAddressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -367,7 +361,7 @@ object ReportExporter {
             yPos: Float,
             basePaint: Paint,
             defaultSize: Float,
-            minSize: Float = 6.8f
+            minSize: Float = 6.5f
         ) {
             val workingPaint = Paint(basePaint).apply {
                 textSize = defaultSize
@@ -376,31 +370,35 @@ object ReportExporter {
             if (measured > maxKopTextWidth && measured > 0f) {
                 workingPaint.textSize = (defaultSize * (maxKopTextWidth / measured)).coerceAtLeast(minSize)
             }
-            canvas.drawText(text, centerX, yPos, workingPaint)
+            canvas.drawText(text, textCenterX, yPos, workingPaint)
         }
+
+        // Perbandingan huruf Pemerintah Daerah : Perangkat Daerah = 3 : 4 (13.5 pt : 18.0 pt)
+        val line1Size = 13.5f
+        val line2Size = 18.0f
 
         var y = topTextBaseY
         drawCenteredFitKopLine(
             text = settings.kopHeaderLine1,
             yPos = y,
-            basePaint = kopTitlePaint,
-            defaultSize = 12.5f,
+            basePaint = kopGovPaint,
+            defaultSize = line1Size,
             minSize = settings.minFontSize.coerceAtLeast(7.0f)
         )
-        y += 16f
+        y += 18.5f
         drawCenteredFitKopLine(
             text = settings.kopHeaderLine2,
             yPos = y,
-            basePaint = kopTitlePaint,
-            defaultSize = 13.5f,
-            minSize = settings.minFontSize.coerceAtLeast(7.0f)
+            basePaint = kopAgencyBoldPaint,
+            defaultSize = line2Size,
+            minSize = settings.minFontSize.coerceAtLeast(8.0f)
         )
-        y += 14f
+        y += 13.5f
         drawCenteredFitKopLine(
             text = settings.kopHeaderLine3,
             yPos = y,
-            basePaint = kopTitlePaint,
-            defaultSize = 9.2f,
+            basePaint = kopAgencyBoldPaint,
+            defaultSize = 9.4f,
             minSize = settings.minFontSize.coerceAtLeast(6.5f)
         )
         y += 12f
@@ -408,12 +406,12 @@ object ReportExporter {
             text = settings.kopAddressLine,
             yPos = y,
             basePaint = kopAddressPaint,
-            defaultSize = 8.4f,
+            defaultSize = 8.8f,
             minSize = settings.minFontSize.coerceAtLeast(6.4f)
         )
 
         // 3. Garis Penutup Kop Surat Ganda Resmi Warna Hitam (diletakkan aman di bawah batas bawah logo)
-        y = maxOf(y + 10f, logoBottom + 10f)
+        y = maxOf(y + 9f, logoBottom + 9f)
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             strokeWidth = 2.2f

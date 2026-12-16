@@ -1153,7 +1153,13 @@ object SuratKeluarPdfGenerator {
             val jobName = "Surat_Keluar_$safeJob"
             printManager.print(
                 jobName,
-                OutgoingPdfPrintAdapter(jobName = jobName, pdfBytes = pdfBytes),
+                PdfPrintCenteringHelper.createCenteredPrintAdapter(
+                    context = activity,
+                    jobName = jobName,
+                    pdfBytes = pdfBytes,
+                    pageCount = 1,
+                    errorMessage = "Gagal mencetak dokumen Surat Keluar"
+                ),
                 PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
@@ -1527,50 +1533,5 @@ object SuratKeluarPdfGenerator {
             0
             %%EOF
         """.trimIndent().toByteArray(Charsets.UTF_8)
-    }
-
-    private class OutgoingPdfPrintAdapter(
-        private val jobName: String,
-        private val pdfBytes: ByteArray
-    ) : PrintDocumentAdapter() {
-
-        override fun onLayout(
-            oldAttributes: PrintAttributes?,
-            newAttributes: PrintAttributes,
-            cancellationSignal: CancellationSignal?,
-            callback: LayoutResultCallback,
-            extras: Bundle?
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onLayoutCancelled()
-                return
-            }
-            val info = PrintDocumentInfo.Builder("$jobName.pdf")
-                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                .setPageCount(1)
-                .build()
-            callback.onLayoutFinished(info, true)
-        }
-
-        override fun onWrite(
-            pages: Array<out PageRange>?,
-            destination: ParcelFileDescriptor,
-            cancellationSignal: CancellationSignal?,
-            callback: WriteResultCallback
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onWriteCancelled()
-                return
-            }
-            try {
-                FileOutputStream(destination.fileDescriptor).use { out ->
-                    out.write(pdfBytes)
-                    out.flush()
-                }
-                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-            } catch (e: Exception) {
-                callback.onWriteFailed(e.localizedMessage ?: "Gagal mencetak dokumen Surat Keluar")
-            }
-        }
     }
 }

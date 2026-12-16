@@ -1011,7 +1011,13 @@ object PdfGenerator {
                 printStarted = try {
                     printManager.print(
                         cleanJobName,
-                        PdfBytesPrintAdapter(cleanJobName, pdfBytes, pageCount = detectedPages),
+                        PdfPrintCenteringHelper.createCenteredPrintAdapter(
+                            context = activeActivity,
+                            jobName = cleanJobName,
+                            pdfBytes = pdfBytes,
+                            pageCount = detectedPages,
+                            errorMessage = "Gagal menulis dokumen PDF"
+                        ),
                         printAttributes
                     )
                     true
@@ -2663,54 +2669,5 @@ object PdfGenerator {
             margin = PAGE_MARGIN,
             documentSettings = settings
         )
-    }
-
-    /**
-     * Adapter PrintManager native berbasis ByteArray PdfDocument sehingga tidak memerlukan WebView/Chromium.
-     */
-    private class PdfBytesPrintAdapter(
-        private val jobName: String,
-        private val pdfBytes: ByteArray,
-        private val pageCount: Int
-    ) : PrintDocumentAdapter() {
-
-        override fun onLayout(
-            oldAttributes: PrintAttributes?,
-            newAttributes: PrintAttributes,
-            cancellationSignal: CancellationSignal?,
-            callback: LayoutResultCallback,
-            extras: Bundle?
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onLayoutCancelled()
-                return
-            }
-            val info = PrintDocumentInfo.Builder("$jobName.pdf")
-                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                .setPageCount(pageCount)
-                .build()
-            callback.onLayoutFinished(info, true)
-        }
-
-        override fun onWrite(
-            pages: Array<out PageRange>?,
-            destination: ParcelFileDescriptor,
-            cancellationSignal: CancellationSignal?,
-            callback: WriteResultCallback
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onWriteCancelled()
-                return
-            }
-            try {
-                FileOutputStream(destination.fileDescriptor).use { out ->
-                    out.write(pdfBytes)
-                    out.flush()
-                }
-                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-            } catch (e: Exception) {
-                callback.onWriteFailed(e.localizedMessage ?: "Gagal menulis dokumen PDF")
-            }
-        }
     }
 }

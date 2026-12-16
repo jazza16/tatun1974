@@ -1879,46 +1879,12 @@ object OfficialBpbdReleaseReportPdfGenerator {
             val jobName = "BPBD_${payload.documentMode.id}_$safeJob"
             printManager.print(
                 jobName,
-                object : PrintDocumentAdapter() {
-                    override fun onLayout(
-                        oldAttributes: PrintAttributes?,
-                        newAttributes: PrintAttributes,
-                        cancellationSignal: CancellationSignal?,
-                        callback: LayoutResultCallback,
-                        extras: Bundle?
-                    ) {
-                        if (cancellationSignal?.isCanceled == true) {
-                            callback.onLayoutCancelled()
-                            return
-                        }
-                        val info = PrintDocumentInfo.Builder("$jobName.pdf")
-                            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                            .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
-                            .build()
-                        callback.onLayoutFinished(info, true)
-                    }
-
-                    override fun onWrite(
-                        pages: Array<out PageRange>?,
-                        destination: ParcelFileDescriptor,
-                        cancellationSignal: CancellationSignal?,
-                        callback: WriteResultCallback
-                    ) {
-                        if (cancellationSignal?.isCanceled == true) {
-                            callback.onWriteCancelled()
-                            return
-                        }
-                        try {
-                            FileOutputStream(destination.fileDescriptor).use { out ->
-                                out.write(pdfBytes)
-                                out.flush()
-                            }
-                            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-                        } catch (e: Exception) {
-                            callback.onWriteFailed(e.localizedMessage ?: "Gagal mencetak dokumen resmi BPBD")
-                        }
-                    }
-                },
+                PdfPrintCenteringHelper.createCenteredPrintAdapter(
+                    context = activity,
+                    jobName = jobName,
+                    pdfBytes = pdfBytes,
+                    errorMessage = "Gagal mencetak dokumen resmi BPBD"
+                ),
                 PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setMinMargins(PrintAttributes.Margins.NO_MARGINS)

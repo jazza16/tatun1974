@@ -186,7 +186,12 @@ object SkpdbActivationPdfExporter {
             val jobName = "SK_Aktivasi_SKPDB_Bupati_Mukomuko"
             printManager.print(
                 jobName,
-                SkpdbPrintAdapter(jobName = jobName, pdfBytes = pdfBytes),
+                PdfPrintCenteringHelper.createCenteredPrintAdapter(
+                    context = activity,
+                    jobName = jobName,
+                    pdfBytes = pdfBytes,
+                    errorMessage = "Gagal mencetak SK Aktivasi SKPDB"
+                ),
                 PrintAttributes.Builder()
                     .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                     .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
@@ -707,50 +712,5 @@ object SkpdbActivationPdfExporter {
         val bupatiTitleY = garudaTop + garudaHeight + 16f
         canvas.drawText("BUPATI MUKOMUKO", centerX, bupatiTitleY, titlePaint)
         return bupatiTitleY + 20f
-    }
-
-    private class SkpdbPrintAdapter(
-        private val jobName: String,
-        private val pdfBytes: ByteArray
-    ) : PrintDocumentAdapter() {
-
-        override fun onLayout(
-            oldAttributes: PrintAttributes?,
-            newAttributes: PrintAttributes,
-            cancellationSignal: CancellationSignal?,
-            callback: LayoutResultCallback,
-            extras: Bundle?
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onLayoutCancelled()
-                return
-            }
-            val info = PrintDocumentInfo.Builder("$jobName.pdf")
-                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
-                .build()
-            callback.onLayoutFinished(info, true)
-        }
-
-        override fun onWrite(
-            pages: Array<out PageRange>?,
-            destination: ParcelFileDescriptor,
-            cancellationSignal: CancellationSignal?,
-            callback: WriteResultCallback
-        ) {
-            if (cancellationSignal?.isCanceled == true) {
-                callback.onWriteCancelled()
-                return
-            }
-            try {
-                FileOutputStream(destination.fileDescriptor).use { out ->
-                    out.write(pdfBytes)
-                    out.flush()
-                }
-                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-            } catch (e: Exception) {
-                callback.onWriteFailed(e.localizedMessage ?: "Gagal mencetak SK Aktivasi SKPDB")
-            }
-        }
     }
 }
