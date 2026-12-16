@@ -6,6 +6,20 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [2.0.1] — "Rilis Puncak Integrasi Lanjutan PRD & RoadMap: Komunikasi Offline Mesh TRC (Nearby Connections + Fix 8032), Inventaris Aset TRC, Surveilans Kesehatan & Psikososial Posko, Telemetri EWS IoT, Overlay GeoJSON Zonasi, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis" (16 Desember 2026 • Build 28)
+
+### 🚀 Konsolidasi Rilis Puncak Lanjutan (`v2.0.1`)
+- **Peningkatan Versi Mayor & Pembaruan Langsung (*In-Place Upgrade* Build 28)**: Menaikkan `versionName` ke **`2.0.1`** dan `versionCode` ke **`28`** dengan tetap mempertahankan `applicationId` dan kunci penandatanganan resmi sehingga seluruh perangkat **`v1.0.0–v2.0.0`** dapat langsung memperbarui aplikasi tanpa *uninstall* serta tanpa menghapus arsip laporan, sesi login, maupun PIN Cloud petugas.
+- **Komunikasi Offline Mesh TRC (`Tab 6 Komando TRC`)**: Pertukaran paket taktis darurat antarperangkat tanpa seluler menggunakan Google Nearby Connections API (lengkap dengan perbaikan izin `ACCESS_WIFI_STATE` untuk mengatasi Error `8032`), antrean lokal Room (`TacticalMeshPacketEntity`), validasi session key, serta auto-relay ke Cloud Firestore (`trc_mesh_messages`) saat online.
+- **Inventaris & Kesiapan Aset TRC (`Tab 7 Komando TRC`)**: Manajemen peralatan darurat (Perahu Karet, Genset, Pompa Air, Chainsaw, Kendaraan, Komunikasi) lengkap dengan Room DAO, checkout/checkin GPS, penjadwalan servis berkala, riwayat timeline, dan QR Label aset.
+- **Surveilans Kesehatan & Psikososial Posko (`Tab 8 Komando TRC` & `Tab 5 Posko`)**: Pelaporan harian surveilans pengungsi dengan deteksi dini **`WASPADA_KLB`**, pemantauan stok obat P3K kritis & kedaluwarsa (*FEFO*), rujukan medis IGD instan via WhatsApp/Telepon, log psikososial, RBAC petugas, dan aturan `firestore.rules`.
+- **Integrasi Telemetri Sensor EWS / IoT Lapangan**: Pemantauan langsung telemetri sensor mandiri desa/kecamatan (Rain Gauge, Water Level, Accelerometer).
+- **Overlay Dinamis Zonasi KRB & RPB/RTRW Berbasis GeoJSON per Desa**: Peta interaktif poligon wilayah rawan bencana langsung pada peta warga.
+- **Modul Pemeliharaan Aset & Alat Berat BPBD**: Inventarisasi kesiapan alat, riwayat servis, dan penugasan piket logistik alat berat.
+- **Routing Jalur Evakuasi Dinamis (Menghindari Jalan Putus/Longsor)**: Navigasi alternatif otomatis saat jalur evakuasi utama terhalang bencana.
+
+---
+
 ## [2.0.0] — "Rilis Besar Generasi Baru: Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi 15 Kecamatan & Arsitektur Ringan" (11 Desember 2026 • Build 27)
 
 ### 🚀 Konsolidasi Rilis Besar Generasi Baru (`v2.0.0`)

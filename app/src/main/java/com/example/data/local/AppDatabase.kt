@@ -29,9 +29,11 @@ import androidx.room.RoomDatabase
         ShelterHealthDailyEntity::class,
         ShelterMedicineStockEntity::class,
         PatientReferralEntity::class,
-        PsychosocialLogEntity::class
+        PsychosocialLogEntity::class,
+        ShelterFacilityEntity::class,
+        ClusteredOpdCoordinationEntity::class
     ],
-    version = 17,
+    version = 19,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -47,6 +49,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun citizenPreparednessDao(): CitizenPreparednessDao
     abstract fun tacticalMeshPacketDao(): TacticalMeshPacketDao
     abstract fun poskoHealthDao(): PoskoHealthDao
+    abstract fun shelterFacilityDao(): ShelterFacilityDao
+    abstract fun clusteredOpdDao(): ClusteredOpdDao
 
     companion object {
         private const val TAG = "AppDatabase"

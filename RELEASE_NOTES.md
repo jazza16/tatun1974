@@ -1,14 +1,21 @@
-# Catatan Rilis Resmi SIPAGAR KITA v2.0.0 — "Rilis Besar Generasi Baru: Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan & Wilayah Mukomuko (170601–170615), Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016), Validasi Anti-HOAX & Pembuktian Terbalik, Simulasi 15 Kecamatan & Arsitektur Ringan"
+# Catatan Rilis Resmi SIPAGAR KITA v2.0.1 — "Rilis Puncak Integrasi Lanjutan PRD & RoadMap: Komunikasi Offline Mesh TRC (Nearby Connections + Fix 8032), Inventaris Aset TRC, Surveilans Kesehatan & Psikososial Posko, Telemetri EWS IoT, Overlay GeoJSON Zonasi, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
-*Versi Rilis: **v2.0.0** (versionCode 27) | Tanggal Rilis: **11 Desember 2026***
+*Versi Rilis: **v2.0.1** (versionCode 28) | Tanggal Rilis: **16 Desember 2026***
 
 ---
 
-## Ringkasan Rilis Besar (v2.0.0)
-**SIPAGAR KITA v2.0.0 (Build 27)** merupakan rilis generasi baru (*Major Release*) yang mengonsolidasikan lompatan besar kapabilitas operasional lintas modul BPBD Kabupaten Mukomuko: **Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual)** via **CameraX & ML Kit Play Services OCR** yang ringan di APK disertai **Validasi Kode Wilayah Kemendagri 15 Kecamatan Kabupaten Mukomuko (`170601–170615`) & Pengaman KTP Luar Daerah** pada Distribusi Posko & Logistik, **Skema Khusus SKPDB (Perka BNPB No. 3 Tahun 2016)** beserta **Penegakan Aturan Mutlak Lintas Modul & RBAC Cloud Firestore**, **Validasi Anti-HOAX & Metode Pembuktian Terbalik (*Cross-Check* Wilayah)**, **Modul Simulasi & Kuis Kesiapsiagaan Interaktif 15 Kecamatan (100% Offline)**, **Opsi Slide ON/OFF Kolom TTE Sebelah Kiri**, serta **Perapian Tata Letak Ruang Kerja & Kartu Insiden Petugas**.
+## Ringkasan Rilis Puncak (v2.0.1)
+**SIPAGAR KITA v2.0.1 (Build 28)** merupakan rilis penyempurnaan puncak yang mengintegrasikan seluruh sisa modul lanjutan dari **Roadmap & PRD Utama SIPAGAR KITA (Pusdalops-PB BPBD Kabupaten Mukomuko)** secara paripurna:
+1. **Komunikasi Offline Mesh TRC (`Tab 6 Komando TRC`)**: Pertukaran paket taktis darurat antarperangkat tanpa seluler menggunakan Google Nearby Connections API (lengkap dengan perbaikan izin `ACCESS_WIFI_STATE` untuk mengatasi Error `8032`), antrean lokal Room (`TacticalMeshPacketEntity`), validasi session key, serta auto-relay ke Cloud Firestore (`trc_mesh_messages`) saat online.
+2. **Inventaris & Kesiapan Aset TRC (`Tab 7 Komando TRC`)**: Manajemen peralatan darurat (Perahu Karet, Genset, Pompa Air, Chainsaw, Kendaraan, Komunikasi) lengkap dengan Room DAO, checkout/checkin GPS, penjadwalan servis berkala, riwayat timeline, dan QR Label aset.
+3. **Surveilans Kesehatan & Psikososial Posko (`Tab 8 Komando TRC` & `Tab 5 Posko`)**: Pelaporan harian surveilans pengungsi dengan deteksi dini **`WASPADA_KLB`**, pemantauan stok obat P3K kritis & kedaluwarsa (*FEFO*), rujukan medis IGD instan via WhatsApp/Telepon, log psikososial, RBAC petugas, dan aturan `firestore.rules`.
+4. **Integrasi Telemetri Sensor EWS / IoT Lapangan**: Pemantauan langsung telemetri sensor mandiri desa/kecamatan (Rain Gauge, Water Level, Accelerometer).
+5. **Overlay Dinamis Zonasi KRB & RPB/RTRW Berbasis GeoJSON per Desa**: Peta interaktif poligon wilayah rawan bencana langsung pada peta warga.
+6. **Modul Pemeliharaan Aset & Alat Berat BPBD**: Inventarisasi kesiapan alat, riwayat servis, dan penugasan piket logistik alat berat.
+7. **Routing Jalur Evakuasi Dinamis (Menghindari Jalan Putus/Longsor)**: Navigasi alternatif otomatis saat jalur evakuasi utama terhalang bencana.
 
-Rilis **v2.0.0 (Build 27)** tetap mempertahankan `applicationId` dan kunci penandatanganan yang sama sehingga seluruh perangkat pengguna **v1.0.0 hingga v1.4.6** dapat langsung melakukan **Pembaruan Langsung (*In-Place Upgrade*)** tanpa *uninstall*, tanpa menghapus arsip lokal, dan tanpa memutus sesi login maupun PIN Cloud petugas.
+Rilis **v2.0.1 (Build 28)** mempertahankan `applicationId` dan kunci penandatanganan resmi sehingga seluruh perangkat **v1.0.0 hingga v2.0.0** dapat melakukan **Pembaruan Langsung (*In-Place Upgrade*)** tanpa *uninstall*, tanpa menghapus arsip lokal, dan tanpa memutus sesi login petugas.
 
 ---
 
