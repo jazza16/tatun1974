@@ -1,7 +1,9 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
+const { getFirestore } = require("firebase-admin/firestore");
 const { GoogleAuth } = require("google-auth-library");
 const crypto = require("crypto");
+const zlib = require("zlib");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -10,6 +12,55 @@ const EXPECTED_PACKAGE_NAME = "com.aistudio.cuacamukomuko.wmzq";
 const MAX_TOKEN_AGE_MS = 5 * 60 * 1000; // Maksimal 5 menit
 const COLLECTION_SECURITY_SESSIONS = "device_security_sessions";
 const COLLECTION_NONCE_STORE = "play_integrity_nonces";
+
+const FIRESTORE_DATABASE_ID =
+  process.env.FIRESTORE_DATABASE_ID ||
+  "ai-studio-android-cuacamuk-a1e6cb6f-11e7-41ba-90f4-82c9adb67961";
+const BACKUP_STORAGE_BUCKET =
+  process.env.BACKUP_STORAGE_BUCKET || "jazzakallah.firebasestorage.app";
+const COLLECTION_APP_SETTINGS = "app_settings";
+const DOC_BACKUP_SCHEDULE = "backup_schedule";
+const COLLECTION_SCHEDULED_BACKUP_LOGS = "scheduled_backup_logs";
+const BACKUP_REGION = "asia-southeast2";
+const BACKUP_TIMEZONE = "Asia/Jakarta";
+
+const SIPAGAR_BACKUP_COLLECTIONS = [
+  "citizen_disaster_reports",
+  "community_reports",
+  "database_backups",
+  "officers",
+  "officer_credentials",
+  "officer_sessions",
+  "bpbd_volunteers",
+  "incident_commands",
+  "incoming_mails",
+  "outgoing_mails",
+  "digital_signatures",
+  "signature_requests",
+  "preparedness_education_messages",
+  "trc_mesh_messages",
+  "trc_assets",
+  "trc_asset_logs",
+  "shelter_health_daily",
+  "shelter_medicine_stock",
+  "patient_referrals",
+  "psychosocial_logs",
+  "admin_access_audit_logs",
+  "device_security_sessions",
+  "app_settings",
+];
+
+function getNamedFirestore() {
+  try {
+    return getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
+  } catch (err) {
+    console.warn(
+      `Fallback ke default Firestore instance (${FIRESTORE_DATABASE_ID}):`,
+      err && err.message
+    );
+    return db;
+  }
+}
 
 /**
  * 1. Endpoint Penanganan Nonce:
@@ -210,3 +261,314 @@ exports.verifyIntegrityToken = functions.https.onRequest(async (req, res) => {
     });
   }
 });
+
+/**
+ * Helper: Mengembalikan timestamp format ISO aman nama folder GCS (UTC+7 Jakarta).
+ */
+function buildJakartaStamp(nowMs) {
+  const jakartaDate = new Date(nowMs + 7 * 60 * 60 * 1000);
+  const yyyy = jakartaDate.getUTCFullYear();
+  const mm = String(jakartaDate.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(jakartaDate.getUTCDate()).padStart(2, "0");
+  const hh = String(jakartaDate.getUTCHours()).padStart(2, "0");
+  const min = String(jakartaDate.getUTCMinutes()).padStart(2, "0");
+  const ss = String(jakartaDate.getUTCSeconds()).padStart(2, "0");
+  return {
+    monthFolder: `${yyyy}-${mm}`,
+    stamp: `${yyyy}${mm}${dd}_${hh}${min}${ss}_WIB`,
+  };
+}
+
+/**
+ * Helper: Membuat arsip JSON terkompresi (.json.gz) dari seluruh koleksi operasional SIPAGAR
+ * pada Cloud Storage bucket apabila Firestore Managed Export IAM tidak aktif atau mode snapshot diminta.
+ */
+async function exportCollectionsJsonGzipToStorage(namedDb, bucketName, storagePath, frequency, nowMs) {
+  const collectionsPayload = {};
+  let totalDocs = 0;
+
+  for (const colName of SIPAGAR_BACKUP_COLLECTIONS) {
+    try {
+      const snap = await namedDb.collection(colName).get();
+      const docs = [];
+      snap.forEach((docSnap) => {
+        docs.push({
+          id: docSnap.id,
+          data: docSnap.data(),
+        });
+      });
+      collectionsPayload[colName] = docs;
+      totalDocs += docs.length;
+    } catch (colErr) {
+      console.warn(`Lewati koleksi ${colName} saat snapshot JSON:`, colErr && colErr.message);
+      collectionsPayload[colName] = [];
+    }
+  }
+
+  const archiveBundle = {
+    schema: "SIPAGAR_KITA_FIRESTORE_BACKUP_V1",
+    databaseId: FIRESTORE_DATABASE_ID,
+    frequency,
+    exportedAtMs: nowMs,
+    exportedAtIso: new Date(nowMs).toISOString(),
+    totalDocuments: totalDocs,
+    collections: collectionsPayload,
+  };
+
+  const jsonBuffer = Buffer.from(JSON.stringify(archiveBundle), "utf8");
+  const gzipBuffer = zlib.gzipSync(jsonBuffer, { level: 9 });
+
+  const bucket = admin.storage().bucket(bucketName);
+  const file = bucket.file(storagePath);
+  await file.save(gzipBuffer, {
+    resumable: false,
+    contentType: "application/gzip",
+    metadata: {
+      cacheControl: "private, max-age=0, no-transform",
+      metadata: {
+        databaseId: FIRESTORE_DATABASE_ID,
+        frequency,
+        totalDocuments: String(totalDocs),
+        generatedBy: "sipagar-cloud-function",
+      },
+    },
+  });
+
+  return {
+    totalDocs,
+    sizeBytes: gzipBuffer.length,
+    gsUri: `gs://${bucketName}/${storagePath}`,
+  };
+}
+
+/**
+ * Pipeline Ekspor Terjadwal Firestore -> Cloud Storage (Managed Export v1 + Fallback JSON.GZ):
+ * 1. Memeriksa konfigurasi `app_settings/backup_schedule` (apakah jadwal mingguan/bulanan aktif).
+ * 2. Menjalankan Firestore Admin API `projects.databases.exportDocuments` pada database bernama.
+ * 3. Menyimpan cadangan arsip JSON.GZ terkompresi di Cloud Storage jika Managed Export gagal/diminta.
+ * 4. Mencatat log eksekusi ke `scheduled_backup_logs` & memperbarui metadata `app_settings/backup_schedule`.
+ */
+async function executeFirestoreBackupToCloudStorage({
+  frequency = "WEEKLY",
+  triggeredByUid = "CLOUD_SCHEDULER",
+  officerName = "Cloud Scheduler Otomatis",
+  officerNip = "SYSTEM-CRON",
+  forceRun = false,
+}) {
+  const namedDb = getNamedFirestore();
+  const scheduleRef = namedDb.collection(COLLECTION_APP_SETTINGS).doc(DOC_BACKUP_SCHEDULE);
+  const scheduleSnap = await scheduleRef.get().catch(() => null);
+  const scheduleData = scheduleSnap && scheduleSnap.exists ? scheduleSnap.data() || {} : {};
+
+  const upperFreq = ["WEEKLY", "MONTHLY", "MANUAL"].includes(frequency) ? frequency : "WEEKLY";
+  if (!forceRun) {
+    if (upperFreq === "WEEKLY" && scheduleData.weeklyEnabled === false) {
+      console.log("Backup mingguan dinonaktifkan pada app_settings/backup_schedule. Dilewati.");
+      return { status: "SKIPPED", reason: "weeklyEnabled=false" };
+    }
+    if (upperFreq === "MONTHLY" && scheduleData.monthlyEnabled === false) {
+      console.log("Backup bulanan dinonaktifkan pada app_settings/backup_schedule. Dilewati.");
+      return { status: "SKIPPED", reason: "monthlyEnabled=false" };
+    }
+  }
+
+  const projectId =
+    process.env.GCLOUD_PROJECT ||
+    process.env.GCP_PROJECT ||
+    (admin.app().options && admin.app().options.projectId) ||
+    "jazzakallah";
+  const bucketName =
+    (typeof scheduleData.bucketName === "string" && scheduleData.bucketName.trim()) ||
+    BACKUP_STORAGE_BUCKET;
+
+  const nowMs = Date.now();
+  const { monthFolder, stamp } = buildJakartaStamp(nowMs);
+  const freqLower = upperFreq.toLowerCase();
+  const backupId = `cf_backup_${freqLower}_${stamp}`;
+  const managedExportPrefix = `gs://${bucketName}/scheduled_firestore_backups/${freqLower}/${monthFolder}/${backupId}`;
+  const jsonGzipPath = `scheduled_firestore_backups/${freqLower}/${monthFolder}/${backupId}.json.gz`;
+
+  let exportMode = "CLOUD_FUNCTION_MANAGED_EXPORT";
+  let status = "SUCCESS";
+  let storagePath = `scheduled_firestore_backups/${freqLower}/${monthFolder}/${backupId}`;
+  let documentCount = 0;
+  let sizeBytes = 0;
+  let detail = "";
+
+  try {
+    // Tahap 1: Firestore Official Managed Export API (`exportDocuments`)
+    const auth = new GoogleAuth({
+      scopes: [
+        "https://www.googleapis.com/auth/datastore",
+        "https://www.googleapis.com/auth/cloud-platform",
+      ],
+    });
+    const client = await auth.getClient();
+    const databaseName = `projects/${projectId}/databases/${FIRESTORE_DATABASE_ID}`;
+    const exportUrl = `https://firestore.googleapis.com/v1/${databaseName}:exportDocuments`;
+
+    const exportResp = await client.request({
+      url: exportUrl,
+      method: "POST",
+      data: {
+        outputUriPrefix: managedExportPrefix,
+        collectionIds: SIPAGAR_BACKUP_COLLECTIONS,
+      },
+    });
+
+    const opName = (exportResp.data && exportResp.data.name) || "";
+    detail = `Firestore Managed Export dimulai ke ${managedExportPrefix} (operation: ${opName}).`;
+    console.log(detail);
+  } catch (managedErr) {
+    // Tahap 2: Fallback otomatis ke JSON.GZ langsung ke Cloud Storage bucket
+    console.warn(
+      "Firestore Managed Export tidak tersedia/ditolak IAM, menjalankan arsip JSON.GZ:",
+      managedErr && managedErr.message
+    );
+    exportMode = "CLOUD_FUNCTION_JSON_SNAPSHOT";
+    storagePath = jsonGzipPath;
+    try {
+      const jsonResult = await exportCollectionsJsonGzipToStorage(
+        namedDb,
+        bucketName,
+        jsonGzipPath,
+        upperFreq,
+        nowMs
+      );
+      documentCount = jsonResult.totalDocs;
+      sizeBytes = jsonResult.sizeBytes;
+      detail = `Arsip JSON.GZ tersimpan di ${jsonResult.gsUri} (${totalDocsLabel(documentCount)}, ${sizeBytes} byte).`;
+    } catch (storageErr) {
+      status = "FAILED";
+      detail = `Ekspor gagal: ${managedErr && managedErr.message} | Storage fallback: ${
+        storageErr && storageErr.message
+      }`.slice(0, 950);
+    }
+  }
+
+  // Catat log eksekusi dan perbarui status jadwal di Firestore named DB
+  const logPayload = {
+    backupId,
+    ownerUid: triggeredByUid,
+    frequency: upperFreq,
+    mode: exportMode,
+    status,
+    databaseId: FIRESTORE_DATABASE_ID,
+    bucketName,
+    storagePath,
+    officerName: officerName.slice(0, 140),
+    officerNip: officerNip.slice(0, 64),
+    documentCount,
+    sizeBytes,
+    createdAt: nowMs,
+    detail: detail.slice(0, 950),
+  };
+
+  await namedDb.collection(COLLECTION_SCHEDULED_BACKUP_LOGS).doc(backupId).set(logPayload);
+
+  const scheduleUpdate = {
+    bucketName,
+    databaseId: FIRESTORE_DATABASE_ID,
+    weeklyEnabled: scheduleData.weeklyEnabled !== undefined ? Boolean(scheduleData.weeklyEnabled) : true,
+    monthlyEnabled: scheduleData.monthlyEnabled !== undefined ? Boolean(scheduleData.monthlyEnabled) : true,
+    clientAutoSyncEnabled:
+      scheduleData.clientAutoSyncEnabled !== undefined ? Boolean(scheduleData.clientAutoSyncEnabled) : true,
+    lastServerExportAt: nowMs,
+    lastBackupStatus: status,
+    lastBackupUri: `gs://${bucketName}/${storagePath}`,
+    lastBackupDetail: detail.slice(0, 500),
+    updatedByUid: triggeredByUid,
+    updatedByName: officerName.slice(0, 140),
+    updatedAt: nowMs,
+  };
+  if (upperFreq === "WEEKLY") {
+    scheduleUpdate.lastWeeklyBackupAt = nowMs;
+  } else if (upperFreq === "MONTHLY") {
+    scheduleUpdate.lastMonthlyBackupAt = nowMs;
+  }
+
+  await scheduleRef.set(scheduleUpdate, { merge: true });
+
+  return {
+    backupId,
+    status,
+    mode: exportMode,
+    bucketUri: `gs://${bucketName}/${storagePath}`,
+    documentCount,
+    sizeBytes,
+    detail,
+  };
+}
+
+function totalDocsLabel(count) {
+  return `${count} dokumen`;
+}
+
+/**
+ * 3. Scheduled Cloud Function (Mingguan):
+ * Berjalan otomatis setiap hari Minggu pukul 02:00 WIB untuk mengekspor Firestore ke Cloud Storage.
+ */
+exports.scheduledWeeklyFirestoreBackup = functions
+  .region(BACKUP_REGION)
+  .pubsub.schedule("0 2 * * 0")
+  .timeZone(BACKUP_TIMEZONE)
+  .onRun(async () => {
+    const result = await executeFirestoreBackupToCloudStorage({
+      frequency: "WEEKLY",
+      triggeredByUid: "CLOUD_SCHEDULER",
+      officerName: "Cloud Scheduler Mingguan",
+      officerNip: "CRON-WEEKLY-WIB",
+    });
+    console.log("scheduledWeeklyFirestoreBackup result:", JSON.stringify(result));
+    return null;
+  });
+
+/**
+ * 4. Scheduled Cloud Function (Bulanan):
+ * Berjalan otomatis setiap tanggal 1 pukul 03:00 WIB untuk arsip bulanan Firestore ke Cloud Storage.
+ */
+exports.scheduledMonthlyFirestoreBackup = functions
+  .region(BACKUP_REGION)
+  .pubsub.schedule("0 3 1 * *")
+  .timeZone(BACKUP_TIMEZONE)
+  .onRun(async () => {
+    const result = await executeFirestoreBackupToCloudStorage({
+      frequency: "MONTHLY",
+      triggeredByUid: "CLOUD_SCHEDULER",
+      officerName: "Cloud Scheduler Bulanan",
+      officerNip: "CRON-MONTHLY-WIB",
+    });
+    console.log("scheduledMonthlyFirestoreBackup result:", JSON.stringify(result));
+    return null;
+  });
+
+/**
+ * 5. Callable Cloud Function (On-Demand Admin):
+ * Memungkinkan Admin Tier 1 menguji atau menjalankan ekspor Firestore -> Cloud Storage kapan saja.
+ */
+exports.triggerScheduledFirestoreBackup = functions
+  .region(BACKUP_REGION)
+  .https.onCall(async (data, context) => {
+    if (!context.auth || !context.auth.uid) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Autentikasi Google diperlukan untuk memicu backup Cloud Function."
+      );
+    }
+
+    const freq = (data && data.frequency) || "MANUAL";
+    const officerName =
+      (data && data.officerName) ||
+      (context.auth.token && context.auth.token.name) ||
+      "Admin Pusdalops";
+    const officerNip = (data && data.officerNip) || "ADMIN-TRIGGER";
+
+    return await executeFirestoreBackupToCloudStorage({
+      frequency: String(freq).toUpperCase(),
+      triggeredByUid: context.auth.uid,
+      officerName: String(officerName),
+      officerNip: String(officerNip),
+      forceRun: true,
+    });
+  });
+

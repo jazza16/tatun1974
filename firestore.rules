@@ -743,9 +743,27 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function isValidBackupScheduleConfig(data) {
+      return data.weeklyEnabled is bool
+          && data.monthlyEnabled is bool
+          && data.clientAutoSyncEnabled is bool
+          && data.bucketName is string && data.bucketName.size() >= 3 && data.bucketName.size() <= 128
+          && data.databaseId is string && data.databaseId.size() <= 128
+          && data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128
+          && data.updatedAt is int && data.updatedAt > 0
+          && (!('lastWeeklyBackupAt' in data) || (data.lastWeeklyBackupAt is int && data.lastWeeklyBackupAt >= 0))
+          && (!('lastMonthlyBackupAt' in data) || (data.lastMonthlyBackupAt is int && data.lastMonthlyBackupAt >= 0))
+          && (!('lastServerExportAt' in data) || (data.lastServerExportAt is int && data.lastServerExportAt >= 0))
+          && (!('lastBackupStatus' in data) || (data.lastBackupStatus is string && data.lastBackupStatus.size() <= 32))
+          && (!('lastBackupUri' in data) || (data.lastBackupUri is string && data.lastBackupUri.size() <= 512))
+          && (!('lastBackupDetail' in data) || (data.lastBackupDetail is string && data.lastBackupDetail.size() <= 500))
+          && (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 150));
+    }
+
     // 11. Cloud Master Admin Configuration & Public Storage Endpoint / Dynamic Usage Guide Discovery
     match /app_settings/{docId} {
-      allow get: if docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide'];
+      allow get: if (docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide'])
+                 || (isSignedIn() && docId == 'backup_schedule');
       allow create, update: if isSignedIn()
                     && (
                       (
@@ -766,6 +784,21 @@ service cloud.firestore {
                       || (
                         docId == 'usage_guide'
                         && isValidUsageGuide(incoming())
+                      )
+                      || (
+                        docId == 'backup_schedule'
+                        && incoming().keys().hasAll([
+                             'weeklyEnabled', 'monthlyEnabled', 'clientAutoSyncEnabled',
+                             'bucketName', 'databaseId', 'updatedByUid', 'updatedAt'
+                           ])
+                        && incoming().keys().hasOnly([
+                             'weeklyEnabled', 'monthlyEnabled', 'clientAutoSyncEnabled',
+                             'bucketName', 'databaseId', 'lastWeeklyBackupAt', 'lastMonthlyBackupAt',
+                             'lastServerExportAt', 'lastBackupStatus', 'lastBackupUri',
+                             'lastBackupDetail', 'updatedByUid', 'updatedByName', 'updatedAt'
+                           ])
+                        && incoming().updatedByUid == request.auth.uid
+                        && isValidBackupScheduleConfig(incoming())
                       )
                     );
       allow list, delete: if false;
@@ -1591,5 +1624,52 @@ service cloud.firestore {
                     && isValidPsychosocialLog(incoming());
       allow delete: if isSignedIn() && isValidId(sessionId);
     }
+
+    // 21. Scheduled Automatic Firestore Backup Execution Logs (Append-Only, User-Scoped)
+    function isValidScheduledBackupLog(data) {
+      return data.backupId is string && data.backupId.size() >= 1 && data.backupId.size() <= 128
+          && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+          && data.frequency is string && data.frequency in ['WEEKLY', 'MONTHLY', 'MANUAL']
+          && data.mode is string && data.mode in [
+               'CLIENT_WORKMANAGER_STORAGE',
+               'CLIENT_MANUAL_STORAGE',
+               'CLOUD_FUNCTION_MANAGED_EXPORT',
+               'CLOUD_FUNCTION_JSON_SNAPSHOT'
+             ]
+          && data.status is string && data.status in ['SUCCESS', 'PARTIAL', 'SKIPPED', 'FAILED']
+          && data.databaseId is string && data.databaseId.size() >= 1 && data.databaseId.size() <= 128
+          && data.bucketName is string && data.bucketName.size() >= 3 && data.bucketName.size() <= 128
+          && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 512
+          && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 1000))
+          && data.officerName is string && data.officerName.size() >= 1 && data.officerName.size() <= 150
+          && data.officerNip is string && data.officerNip.size() <= 64
+          && data.documentCount is int && data.documentCount >= 0 && data.documentCount <= 1000000
+          && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 500000000
+          && data.createdAt is int && data.createdAt > 0
+          && (!('detail' in data) || (data.detail is string && data.detail.size() <= 1000));
+    }
+
+    match /scheduled_backup_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+                    && isValidId(logId)
+                    && incoming().backupId == logId
+                    && incoming().ownerUid == request.auth.uid
+                    && incoming().keys().hasAll([
+                         'backupId', 'ownerUid', 'frequency', 'mode', 'status',
+                         'databaseId', 'bucketName', 'storagePath', 'officerName',
+                         'officerNip', 'documentCount', 'sizeBytes', 'createdAt'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'backupId', 'ownerUid', 'frequency', 'mode', 'status',
+                         'databaseId', 'bucketName', 'storagePath', 'downloadUrl',
+                         'officerName', 'officerNip', 'documentCount', 'sizeBytes',
+                         'createdAt', 'detail'
+                       ])
+                    && isValidScheduledBackupLog(incoming());
+      allow update, delete: if false;
+    }
   }
 }
+

@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 2
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 3
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -325,9 +325,9 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "prd_roadmap_scheduled_backup",
             title = "Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage",
-            category = "Roadmap • Infrastruktur",
-            note = "Cloud Function terjadwal untuk snapshot arsip database otomatis.",
-            defaultCompleted = false
+            category = "v2.1.0 • Infrastruktur",
+            note = "Terpasang: Cloud Functions terjadwal Mingguan (0 2 * * 0 WIB) & Bulanan (0 3 1 * * WIB) di functions/index.js + WorkManager periodik & panel kontrol Admin Tier 1 ke Cloud Storage.",
+            defaultCompleted = true
         )
     )
 
@@ -552,12 +552,12 @@ fun AdminMasterPrdSection(
                             title = "Pilar 2 — Aplikasi Petugas, Pemasangan Lintas Modul & Tata Kelola",
                             body = "• Manajemen Posko & Logistik FEFO (<10 kritis, distribusi anti-ganda wajib scan e-KTP 170601–170615), Komando Insiden (ICS/SKPDB Perka BNPB 3/2016) & Penugasan TRC.\n" +
                                 "• Pemasangan Lintas Modul Komando TRC (Tab 6–15 & Tab 5 Posko): Mesh Offline TRC Nearby Connections (Fix Error 8032), Inventaris Aset TRC QR/GPS, Surveilans Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Koordinasi Klaster OPD, Rehabilitasi & Stimulan Rumah, Donasi CSR & Tanda Terima Digital, Portal Transparansi Publik Non-PII (UU PDP), Telemetri Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis.\n" +
-                                "• Modul DaLA/JITUPASNA Auto-Snapshot Posko, E-Office/TTE QR Berjenjang, Trilogi Kebijakan Daerah (KRB, RPB, RTRW) + Panduan Live Cloud.",
+                                "• Modul DaLA/JITUPASNA Auto-Snapshot Posko, E-Office/TTE QR Berjenjang, Trilogi Kebijakan Daerah (KRB, RPB, RTRW), Panduan Live Cloud, serta Backup Otomatis Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage (Cloud Functions + WorkManager).",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Fokus Antrean Berikutnya & Pra-Play Store",
-                            body = "• Backlog pengembangan lanjutan: Mode Offline SMS Fallback, SLA eskalasi Kalaksa 1 jam, serta integrasi API eksternal (BRIN GEOMIMO live, PKS Disdukcapil, BSrE TTE, Backup Cloud Storage terjadwal).\n" +
+                            body = "• Backlog pengembangan lanjutan: Mode Offline SMS Fallback, SLA eskalasi Kalaksa 1 jam, serta integrasi API eksternal (BRIN GEOMIMO live, PKS Disdukcapil, BSrE TTE).\n" +
                                 "• Pra-rilis Google Play Store: Finalisasi applicationId instansi, migrasi Play In-App Updates API, kelengkapan Play Console (.go.id Privasi, Surat Tugas, Data Safety, Akun Uji App Access).",
                             isDark = isDark
                         )

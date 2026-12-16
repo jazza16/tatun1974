@@ -99,7 +99,8 @@ internal fun SyncDiagnosticsSection(
     onTestPing: () -> Unit,
     onExportConflictLogsCsv: () -> Unit,
     onOpenDatabaseExplorer: () -> Unit,
-    onOpenFormLaporanHarian: () -> Unit = {}
+    onOpenFormLaporanHarian: () -> Unit = {},
+    onRequestProtectedAction: (String, () -> Unit) -> Unit = { _, onApproved -> onApproved() }
 ) {
     Column(
         modifier = Modifier
@@ -119,6 +120,11 @@ internal fun SyncDiagnosticsSection(
 
         // 0B. SUPABASE STORAGE IMAGE UPLOAD PATH & BUCKET POLICY DIAGNOSTIC CARD
         SupabaseStorageDiagnosticCard()
+
+        // 0C. BACKUP OTOMATIS TERJADWAL (MINGGUAN & BULANAN) FIRESTORE -> CLOUD STORAGE
+        ScheduledBackupControlCard(
+            onRequestProtectedAction = onRequestProtectedAction
+        )
 
         // 1. LATENCY METRIC CARD
         Card(

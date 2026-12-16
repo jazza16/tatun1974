@@ -78,5 +78,8 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
   - [x] **Telemetri Sensor EWS IoT & Overlay Zonasi GeoJSON KRB (`Tab 14`)**: Panel HUD taktis terhubung ke `EwsSensorRepository` dan `GeoJsonZonasiRepository`.
   - [x] **Pemeliharaan Alat Berat BPBD & Routing Evakuasi Dinamis (`Tab 15`)**: Panel HUD taktis terhubung ke `HeavyEquipmentAssetRepository` dan `EvacuationRoutingRepository` dengan aksi status kesiapan dan blokade jalan putus.
 
+- [x] **Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage — [SELESAI DITERAPKAN]**
+  Menjalankan Cloud Functions terjadwal (`scheduledWeeklyFirestoreBackup` setiap Minggu 02:00 WIB & `scheduledMonthlyFirestoreBackup` setiap tanggal 1 pukul 03:00 WIB) untuk ekspor database Firestore bernama ke Cloud Storage bucket, dilengkapi `WorkManager` periodik terkompresi `.json.gz`, kontrol jadwal Admin Tier 1 (`ScheduledBackupControlCard`), serta aturan keamanan `firestore.rules` untuk `app_settings/backup_schedule` dan `scheduled_backup_logs`.
+
 - [ ] **Finalisasi Pra-Rilis Google Play Store (`PRE_RELEASE_PENDING_CHECKLIST.md`)**
   Menyelesaikan atribusi resmi instansi, migrasi ke Google Play In-App Updates API, penetapan `applicationId` resmi Pemkab/BPBD, publikasi URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta penyediaan akun uji (*App Access*) untuk tim peninjau Google Play.

@@ -358,11 +358,12 @@ object SopOperasionalSipagarPdfExporter {
             sections = listOf(
                 SopSubSection(
                     code = "4.1",
-                    title = "Prosedur Backup Database (Cloud Firestore)",
-                    summary = "Database Firebase menyimpan seluruh data krusial: Laporan Warga, Bukti Foto TRC, Data Korban (DALA), Relawan, dan Kredensial Petugas.",
+                    title = "Prosedur Backup Database Otomatis Terjadwal (Cloud Firestore -> Cloud Storage)",
+                    summary = "Database Firebase menyimpan seluruh data krusial: Laporan Warga, Bukti Foto TRC, Data Korban (DALA), Relawan, E-Office/TTE, Posko, dan Kredensial Petugas.",
                     details = listOf(
-                        "• Frekuensi Wajib: Minimal 1 kali setiap bulan, atau segera setelah status Tanggap Darurat bencana besar berakhir.",
-                        "• Prosedur Admin IT: (1) Buka Google Cloud Console / Firebase Console -> menu Firestore -> Import/Export. (2) Pilih Export Data menuju Google Cloud Storage Bucket resmi BPBD, atau gunakan fitur Backup Database Cloud & Ekspor JSON/CSV di dalam aplikasi SIPAGAR KITA. (3) Simpan salinan file backup di Google Drive khusus milik Pusdalops-PB BPBD Kabupaten Mukomuko."
+                        "• Otomatisasi Terjadwal (Cloud Functions asia-southeast2): Sistem telah dilengkapi Cloud Function terjadwal mingguan ('scheduledWeeklyFirestoreBackup', setiap Minggu pukul 02.00 WIB) dan bulanan ('scheduledMonthlyFirestoreBackup', setiap Tanggal 1 pukul 03.00 WIB) yang mengekspor database Firestore bernama ke Cloud Storage bucket (gs://jazzakallah.firebasestorage.app/scheduled_firestore_backups/) beserta audit log di koleksi scheduled_backup_logs.",
+                        "• Cadangan Periodik Aplikasi (WorkManager) & Panel Admin Tier 1: Pada menu Pengaturan Sistem (Diagnostik Sinkronisasi), Manajer Tier 1 dapat mengaktifkan/menjeda jadwal mingguan & bulanan (app_settings/backup_schedule), menjalankan 'Backup Sekarang' (.json.gz terkompresi) atau 'Uji Cloud Function', serta memantau status arsip terbaru secara langsung.",
+                        "• Prosedur Tambahan Pascabencana Besar: Segera setelah status Tanggap Darurat berakhir, Admin IT wajib memicu backup manual on-demand dan menyimpan salinan arsip di penyimpanan cadangan internal Pusdalops-PB BPBD Kabupaten Mukomuko."
                     )
                 ),
                 SopSubSection(

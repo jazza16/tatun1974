@@ -281,6 +281,7 @@ class MainActivity : FragmentActivity() {
         try {
             com.example.service.KarhutlaSyncScheduler.schedulePeriodicSync(this)
             com.example.service.PreparednessEducationScheduler.schedulePeriodic(this)
+            com.example.service.ScheduledBackupScheduler.schedulePeriodicBackups(this)
             com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
                 context = this,
                 triggerImmediateCheck = false,

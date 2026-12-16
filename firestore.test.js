@@ -1887,6 +1887,98 @@ test("Preparedness education messages allow public citizen reads and enforce Pus
   );
 });
 
+// 15. Scheduled Automatic Firestore Backup Schedule & Audit Logs
+test("Scheduled backup config and audit logs enforce authentication, schema validation, and strict ownership", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = Date.now();
+
+  const validSchedule = {
+    weeklyEnabled: true,
+    monthlyEnabled: true,
+    clientAutoSyncEnabled: true,
+    bucketName: "jazzakallah.firebasestorage.app",
+    databaseId: "ai-studio-android-cuacamuk-a1e6cb6f-11e7-41ba-90f4-82c9adb67961",
+    lastWeeklyBackupAt: now - 3600000,
+    lastMonthlyBackupAt: 0,
+    lastServerExportAt: 0,
+    lastBackupStatus: "SUCCESS",
+    lastBackupUri: "gs://jazzakallah.firebasestorage.app/scheduled_backups/weekly/2026-12/bk_1.json.gz",
+    lastBackupDetail: "Ekspor berhasil",
+    updatedByUid: ALICE_UID,
+    updatedByName: "HITATUN ARAZAK",
+    updatedAt: now,
+  };
+
+  // Unauthenticated cannot read or write backup_schedule
+  await assertFails(unauth.collection("app_settings").doc("backup_schedule").get());
+  await assertFails(unauth.collection("app_settings").doc("backup_schedule").set(validSchedule));
+
+  // Spoofed updatedByUid or ghost field must fail
+  await assertFails(
+    bob.collection("app_settings").doc("backup_schedule").set(validSchedule)
+  );
+  await assertFails(
+    alice.collection("app_settings").doc("backup_schedule").set({
+      ...validSchedule,
+      extraHackField: true,
+    })
+  );
+
+  // Valid signed-in admin save & read succeeds
+  await assertSucceeds(
+    alice.collection("app_settings").doc("backup_schedule").set(validSchedule)
+  );
+  await assertSucceeds(alice.collection("app_settings").doc("backup_schedule").get());
+
+  // Audit logs: scheduled_backup_logs/{logId}
+  const logId = "bk_weekly_20261216_020000";
+  const validLog = {
+    backupId: logId,
+    ownerUid: ALICE_UID,
+    frequency: "WEEKLY",
+    mode: "CLIENT_WORKMANAGER_STORAGE",
+    status: "SUCCESS",
+    databaseId: "ai-studio-android-cuacamuk-a1e6cb6f-11e7-41ba-90f4-82c9adb67961",
+    bucketName: "jazzakallah.firebasestorage.app",
+    storagePath: "scheduled_backups/weekly/2026-12/bk_weekly_20261216_020000.json.gz",
+    officerName: "HITATUN ARAZAK",
+    officerNip: "197401282006041006",
+    documentCount: 42,
+    sizeBytes: 12800,
+    createdAt: now,
+    detail: "Arsip 42 dokumen berhasil diunggah.",
+  };
+
+  // Unauthenticated and UID-spoofed creates fail
+  await assertFails(unauth.collection("scheduled_backup_logs").doc(logId).set(validLog));
+  await assertFails(bob.collection("scheduled_backup_logs").doc(logId).set(validLog));
+  await assertFails(
+    alice.collection("scheduled_backup_logs").doc(logId).set({
+      ...validLog,
+      frequency: "HOURLY", // Invalid enum
+    })
+  );
+
+  // Owner create succeeds
+  await assertSucceeds(alice.collection("scheduled_backup_logs").doc(logId).set(validLog));
+
+  // Owner filtered query succeeds; unfiltered query and cross-user read fail
+  await assertSucceeds(
+    alice.collection("scheduled_backup_logs").where("ownerUid", "==", ALICE_UID).get()
+  );
+  await assertFails(alice.collection("scheduled_backup_logs").get());
+  await assertFails(bob.collection("scheduled_backup_logs").doc(logId).get());
+
+  // Append-only: update and delete must fail
+  await assertFails(
+    alice.collection("scheduled_backup_logs").doc(logId).update({ status: "FAILED" })
+  );
+  await assertFails(alice.collection("scheduled_backup_logs").doc(logId).delete());
+});
+
+
 
 
 

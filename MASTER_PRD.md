@@ -149,12 +149,13 @@
 - [x] **Portal Transparansi Publik Non-PII (`Tab 13 Komando TRC`)**: Pratinjau rekap agregat kinerja tanggap darurat dan donasi yang mematuhi **UU PDP No. 27/2022** tanpa data pribadi warga.
 - [x] **Telemetri Sensor EWS IoT & Overlay Zonasi GeoJSON KRB (`EwsAndGeoJsonZonasiPanel`, Tab 14 Komando TRC)**: Pemantauan sensor EWS lapangan (`EwsSensorRepository`), uji simulasi eskalasi peringatan dini, serta poligon zonasi bahaya KRB berbasis GeoJSON per desa (`GeoJsonZonasiRepository`).
 - [x] **Pemeliharaan Alat Berat BPBD & Routing Evakuasi Dinamis (`HeavyEquipmentAndRoutingPanel`, Tab 15 Komando TRC)**: Manajemen kesiapan dan status operasi alat berat (`HeavyEquipmentAssetRepository`) serta rute evakuasi alternatif anti-jalan putus/longsor (`EvacuationRoutingRepository`).
+- [x] **Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage (`functions/index.js`, `ScheduledFirestoreBackupManager`, `ScheduledBackupControlCard`)**: Cloud Functions terjadwal (`asia-southeast2`, Mingguan `0 2 * * 0` WIB & Bulanan `0 3 1 * *` WIB), WorkManager periodik terkompresi `.json.gz`, aturan keamanan `app_settings/backup_schedule` + `scheduled_backup_logs`, serta panel kontrol Admin Tier 1.
 
 ---
 
 ## BAB 12: ITEM ANTREAN & PRA-RILIS GOOGLE PLAY STORE (BELUM SELESAI)
 
 - [ ] **Mode Offline SMS Fallback**: Kompresi dan pengiriman laporan darurat via jalur SMS gateway BPBD saat koneksi data seluler lumpuh total.
-- [ ] **Integrasi API Eksternal Resmi & SLA Kalaksa**: Sambungan API PKS Disdukcapil aktif, live AI GEOMIMO BRIN, sertifikasi BSrE BSSN, SLA persetujuan Kalaksa 1 jam, dan backup otomatis terjadwal.
+- [ ] **Integrasi API Eksternal Resmi & SLA Kalaksa**: Sambungan API PKS Disdukcapil aktif, live AI GEOMIMO BRIN, sertifikasi BSrE BSSN, dan SLA persetujuan Kalaksa 1 jam.
 - [ ] **Penyelesaian Akhir Pra-Rilis Play Console** *(mengacu `PRE_RELEASE_PENDING_CHECKLIST.md`)*: Atribusi resmi instansi penuh, migrasi Google Play In-App Updates API, finalisasi `applicationId` resmi instansi, URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta akun uji (*App Access*) Google Play.
 

@@ -597,6 +597,66 @@
         "id", "title", "body", "category", "actionTip", "isActive",
         "createdByName", "createdByNip", "createdByRole", "createdAt", "updatedAt"
       ]
+    },
+    "BackupScheduleConfig": {
+      "title": "BackupScheduleConfig",
+      "description": "Configuration and last-execution status for automated weekly/monthly Firestore backups to Cloud Storage",
+      "type": "object",
+      "properties": {
+        "weeklyEnabled": { "type": "boolean" },
+        "monthlyEnabled": { "type": "boolean" },
+        "clientAutoSyncEnabled": { "type": "boolean" },
+        "bucketName": { "type": "string" },
+        "databaseId": { "type": "string" },
+        "lastWeeklyBackupAt": { "type": "integer" },
+        "lastMonthlyBackupAt": { "type": "integer" },
+        "lastServerExportAt": { "type": "integer" },
+        "lastBackupStatus": { "type": "string" },
+        "lastBackupUri": { "type": "string" },
+        "lastBackupDetail": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedByName": { "type": "string" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": [
+        "weeklyEnabled", "monthlyEnabled", "clientAutoSyncEnabled",
+        "bucketName", "databaseId", "updatedByUid", "updatedAt"
+      ]
+    },
+    "ScheduledBackupLog": {
+      "title": "ScheduledBackupLog",
+      "description": "Immutable append-only audit log for weekly, monthly, and on-demand Firestore backups archived in Cloud Storage",
+      "type": "object",
+      "properties": {
+        "backupId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["WEEKLY", "MONTHLY", "MANUAL"] },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "CLIENT_WORKMANAGER_STORAGE",
+            "CLIENT_MANUAL_STORAGE",
+            "CLOUD_FUNCTION_MANAGED_EXPORT",
+            "CLOUD_FUNCTION_JSON_SNAPSHOT"
+          ]
+        },
+        "status": { "type": "string", "enum": ["SUCCESS", "PARTIAL", "SKIPPED", "FAILED"] },
+        "databaseId": { "type": "string" },
+        "bucketName": { "type": "string" },
+        "storagePath": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "officerName": { "type": "string" },
+        "officerNip": { "type": "string" },
+        "documentCount": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "createdAt": { "type": "integer" },
+        "detail": { "type": "string" }
+      },
+      "required": [
+        "backupId", "ownerUid", "frequency", "mode", "status", "databaseId",
+        "bucketName", "storagePath", "officerName", "officerNip",
+        "documentCount", "sizeBytes", "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -683,6 +743,14 @@
     "/preparedness_education_messages/{msgId}": {
       "schema": "PreparednessEducationMessage",
       "description": "Publicly readable disaster preparedness education messages curated by Pusdalops-PB officers for periodic non-repeating citizen notifications"
+    },
+    "/app_settings/backup_schedule": {
+      "schema": "BackupScheduleConfig",
+      "description": "Weekly and monthly scheduled Firestore backup configuration and latest run status"
+    },
+    "/scheduled_backup_logs/{logId}": {
+      "schema": "ScheduledBackupLog",
+      "description": "User-scoped immutable execution log for automated weekly/monthly Firestore backups to Cloud Storage"
     }
   }
 }

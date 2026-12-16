@@ -3053,6 +3053,9 @@ fun OfficerDashboardConsoleView(
                     },
                     onOpenFormLaporanHarian = {
                         showFormLaporanHarian = true
+                    },
+                    onRequestProtectedAction = { actionTitle, onApproved ->
+                        requestAdminProtectedAction(actionTitle, onApproved)
                     }
                 )
             }
