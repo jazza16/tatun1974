@@ -152,10 +152,10 @@ fun TrcCommandAndRapidAssessmentScreen(
         trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 6)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 12)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..6) {
-            selectedTab = initialSubTab.coerceIn(0, 6)
+        if (highlightIcInstructionId != null || initialSubTab in 0..12) {
+            selectedTab = initialSubTab.coerceIn(0, 12)
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -371,6 +371,36 @@ fun TrcCommandAndRapidAssessmentScreen(
                         modifier = Modifier.testTag("tab_trc_posko_health"),
                         text = { Text("8. Kesehatan Posko", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     )
+                    Tab(
+                        selected = selectedTab == 8,
+                        onClick = { selectedTab = 8 },
+                        modifier = Modifier.testTag("tab_shelter_facility"),
+                        text = { Text("9. Kapasitas Shelter", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 9,
+                        onClick = { selectedTab = 9 },
+                        modifier = Modifier.testTag("tab_clustered_opd"),
+                        text = { Text("10. Koordinasi OPD", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 10,
+                        onClick = { selectedTab = 10 },
+                        modifier = Modifier.testTag("tab_rehabilitation_progress"),
+                        text = { Text("11. Rehabilitasi Rumah", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 11,
+                        onClick = { selectedTab = 11 },
+                        modifier = Modifier.testTag("tab_donation_management"),
+                        text = { Text("12. Manajemen Donasi", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 12,
+                        onClick = { selectedTab = 12 },
+                        modifier = Modifier.testTag("tab_public_transparency"),
+                        text = { Text("13. Transparansi Publik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
                 }
             }
 
@@ -444,6 +474,41 @@ fun TrcCommandAndRapidAssessmentScreen(
                     PoskoHealthPanel(
                         officerNip = officerNip,
                         officerName = officerName,
+                        officerRole = officerRole
+                    )
+                }
+                8 -> if (isOfficerSessionActive) {
+                    ShelterFacilityPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                9 -> if (isOfficerSessionActive) {
+                    ClusteredOpdCoordinationPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                10 -> if (isOfficerSessionActive) {
+                    RehabilitationProgressPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                11 -> if (isOfficerSessionActive) {
+                    DonationManagementPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                12 -> if (isOfficerSessionActive) {
+                    PublicTransparencyPortalPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
                         officerRole = officerRole
                     )
                 }
