@@ -146,7 +146,7 @@ object SopOperasionalSipagarPdfExporter {
                     title = "Arsitektur Sistem (Gambaran Umum Teknis)",
                     summary = "SIPAGAR KITA dibangun di atas 4 fondasi teknologi utama yang saling terhubung secara aman:",
                     details = listOf(
-                        "1. Aplikasi Mobile Native Android (Kotlin 2.0 & Jetpack Compose): Antarmuka Warga dan Petugas BPBD yang ringan (termasuk optimasi APK melalui ML Kit Play Services OCR untuk Scan Cepat e-KTP/NIK), responsif di HP maupun Tablet, dilengkapi database lokal Room SQLite untuk mode Offline-First, Synthesizer PCM Audio Sirine Darurat + TTS Bahasa Indonesia Offline, serta Pengunci Skala Huruf & Tampilan Standar (Display & Font Scale Lock 1.0x).",
+                        "1. Aplikasi Mobile Native Android (Kotlin 2.0 & Jetpack Compose): Antarmuka Warga dan Petugas BPBD yang ringan (termasuk optimasi APK melalui ML Kit Play Services OCR untuk Scan Cepat e-KTP/NIK), responsif di HP maupun Tablet, dilengkapi database lokal Room SQLite v22 untuk mode Offline-First, Google Nearby Connections untuk Mesh Offline TRC (Tab 6 Komando TRC) & total 15 Tab Komando TRC terintegrasi, Synthesizer PCM Audio Sirine Darurat + TTS Bahasa Indonesia Offline, serta Pengunci Skala Huruf & Tampilan Standar (Display & Font Scale Lock 1.0x).",
                         "2. Database Awan (Cloud Firebase — Firestore, Storage & Auth): Jantung penyimpanan data real-time dan terenkripsi untuk laporan warga (citizen_disaster_reports), data korban (DALA), posko, logistik FEFO, dokumen SK Resmi Setda (skpdb_setda_documents), pesan edukasi kesiapsiagaan cloud (preparedness_education_messages), dan kredensial petugas (officers & officer_credentials).",
                         "3. Integrasi Multi-Sensor Resmi, Anti-Spam Kondisional & Kesiapan AI: Terhubung otomatis dengan sensor gempa/tsunami BMKG InaTEWS (WRS-NTWC), Nowcasting CAP XML BMKG Bengkulu, Monitor Anomali Cuaca & Hidrometeorologi, Tinggi Muka Air (TMA) Sungai nyata, titik panas (hotspot) satelit NASA FIRMS, serta arsitektur siap-API AI GEOMIMO BRIN pada Monitoring Karhutla, dilengkapi In-App SOP Kontekstual di setiap layar utama.",
                         "4. Distribusi Mandiri (OTA GitHub Releases): Sistem pembaruan aplikasi (Over-The-Air Update melalui repositori jazza16/tatun1974) yang memungkinkan petugas mengunduh APK versi terbaru secara langsung (in-place update) dengan verifikasi tanda tangan digital resmi BPBD."
@@ -233,6 +233,18 @@ object SopOperasionalSipagarPdfExporter {
                         "2. Seluruh laporan simulasi dan cetakan PDF selama Mode Latihan otomatis diberi penanda/watermark '[SIMULASI LATIHAN]' dan terisolasi sepenuhnya dari database produksi.",
                         "3. Akun Demo Bersama BPBD (Sandbox Terisolasi): Untuk studi tiru oleh pegiat kebencanaan & BPBD se-Indonesia, gunakan tombol 'Masuk Akun Demo BPBD (Sandbox)' (NIP: DEMO-BPBD-2026). Sesi Demo terkunci penuh di Mode Sandbox, memblokir seluruh tulis/baca data rahasia Cloud Firestore produksi, menyajikan data contoh E-Office/TTE, dan membuka izin uji lokal Geofence agar alur Lapor–Tanggap dapat dicoba dari luar wilayah Mukomuko dengan aman.",
                         "4. Setelah sesi latihan internal selesai, matikan kembali 'Mode Latihan' agar aplikasi kembali ke mode pemantauan operasional nyata."
+                    )
+                ),
+                SopSubSection(
+                    code = "2.7",
+                    title = "SOP Penggunaan Modul Lintas Sektor & Komando TRC Lanjutan (Tab 6–15)",
+                    summary = "Tujuan: Memastikan petugas TRC, Posko, dan Pusdalops mengoperasikan 10 tab integrasi lintas modul (Tab 6 sampai Tab 15 pada layar Komando TRC serta Tab 5 Manajemen Posko) secara tertib dan patuh RBAC.",
+                    details = listOf(
+                        "1. Tab 6 (Mesh Offline TRC): Aktifkan Bluetooth, Wi-Fi, dan Lokasi saat berada di area blank spot seluler, pilih aksi cepat taktis ('Broadcast Koordinat', 'Butuh Evakuasi', 'Jalur Putus', 'Aman'), dan sistem otomatis mengantrekan pesan pada Room PENDING_RELAY serta merelay ke Firestore trc_mesh_messages saat sinyal kembali.",
+                        "2. Tab 7 (Aset & Alat TRC) & Tab 15 (Alat Berat & Rute): Pindai QR Label aset (SIPAGAR-ASSET:<id>) saat serah terima/checkout dengan penguncian koordinat GPS otomatis, perbarui status kesiapan alat berat (Siaga/Operasi/Servis), serta aktifkan tanda jalan terhalang/longsor untuk menghitung Routing Jalur Evakuasi Dinamis.",
+                        "3. Tab 8 (Kesehatan Posko — juga tersedia di Tab 5 Posko): Catat surveilans harian pengungsi dan pantau indikator WASPADA_KLB otomatis, cek peringatan stok obat P3K <= 7 hari/kritis, ajukan rujukan IGD instan via WhatsApp/Telepon beserta titik GPS posko, serta catat layanan psikososial.",
+                        "4. Tab 9–13 (Operasional Posko & Pemulihan): Pantau okupansi Kapasitas Shelter Real-Time (Tab 9), distribusikan tugas lintas Klaster OPD sesuai RBAC (Tab 10), tindak lanjuti Rehabilitasi & Stimulan Rumah RB/RS/RR pasca-DALA (Tab 11), catat donasi CSR beserta Tanda Terima Digital (Tab 12), dan verifikasi pratinjau Portal Transparansi Publik Non-PII bebas data pribadi UU PDP (Tab 13).",
+                        "5. Tab 14 (Sensor EWS IoT & Zonasi GeoJSON KRB): Pantau telemetri sensor EWS lapangan (Rain Gauge, Water Level, Accelerometer), lakukan simulasi uji eskalasi peringatan dini bila diperlukan latihan, dan verifikasi overlay zona rawan bencana KRB berbasis GeoJSON per desa."
                     )
                 )
             )
@@ -321,6 +333,16 @@ object SopOperasionalSipagarPdfExporter {
                     details = listOf(
                         "• Penanganan Scan Cepat e-KTP: (1) Posisikan e-KTP tepat di dalam bingkai pemindai, nyalakan tombol Senter/Flash bila pencahayaan redup, lalu ketuk layar (Tap-to-Focus) pada baris NIK/Nama agar konsensus 3 frame segera terkunci. (2) Jika fisik e-KTP buram/tergores, gunakan opsi 'Dari Foto' (Android Photo Picker tanpa izin penyimpanan) untuk membaca foto e-KTP yang lebih tajam; sistem tetap tidak menyimpan foto KTP warga. (3) Pastikan Google Play Services aktif agar modul ML Kit OCR Play Services terunduh otomatis pada pemakaian pertama.",
                         "• Penanganan Audio Sirine Darurat: (1) Naikkan volume Media perangkat saat menekan 'Tes Alarm Sirene' pada layar SOP Evakuasi Mandiri (audio sirine Wail/Yelp dan pengumuman suara Bahasa Indonesia berjalan melalui saluran Media agar selalu terdengar lantang). (2) Apabila suara pengumuman Bahasa Indonesia belum terdengar, pastikan paket suara Indonesian (id-ID) aktif di pengaturan Text-to-Speech Android; bunyi sirine PCM Wail/Yelp tetap berbunyi penuh 100% offline."
+                    )
+                ),
+                SopSubSection(
+                    code = "3.9",
+                    title = "Koneksi Mesh Offline TRC (Nearby Connections) Gagal Terhubung / Error 8032",
+                    summary = "Gejala: Pemindaian atau siaran peer-to-peer pada Tab 6 Komando TRC gagal dimulai atau memunculkan kode Status Error 8032.",
+                    details = listOf(
+                        "• Kemungkinan Penyebab: Bluetooth/Wi-Fi atau Lokasi perangkat belum diaktifkan, izin perangkat sekitar Android 12+ (BLUETOOTH_SCAN/CONNECT, NEARBY_WIFI_DEVICES) ditolak, atau manifest kekurangan ACCESS_WIFI_STATE/CHANGE_WIFI_STATE.",
+                        "• Langkah Penanganan Petugas: (1) Nyalakan Bluetooth, Wi-Fi, dan GPS sebelum menekan tombol mulai Mesh Offline. (2) Pesan taktis tetap aman tersimpan di antrean lokal Room (PENDING_RELAY) dan otomatis tersinkron ke server trc_mesh_messages saat internet pulih.",
+                        "• Catatan Teknis v2.1.0: Izin ACCESS_WIFI_STATE dan CHANGE_WIFI_STATE telah ditambahkan pada AndroidManifest.xml beserta penanganan status error Nearby Connections agar pesan taktis tidak pernah hilang."
                     )
                 )
             )

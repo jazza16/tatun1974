@@ -689,7 +689,7 @@ fun DeveloperInfoCard(
                         }
 
                         Text(
-                            text = "Mencakup 5 Bab Lengkap: (Bab 1) Pendahuluan, Trilogi Kebijakan & Arsitektur Native Android Kotlin/Compose + Firebase, (Bab 2) SOP Penggunaan Warga, TRC Proof of Work Ber-Watermark GPS, Operator Pusdalops, Manajer ICS/Four-Eyes, Logistik FEFO & Mode Latihan Sandbox, (Bab 3) Prosedur Penanganan Gagal Operasi / Troubleshooting, (Bab 4) SOP Backup Firestore, GitHub & Keystore .JKS, serta (Bab 5) SOP Pemeliharaan & Rilis Versi Baru.",
+                            text = "Mencakup 5 Bab Lengkap (Tersinkron Lintas Modul v${com.example.BuildConfig.VERSION_NAME}): (Bab 1) Pendahuluan, Trilogi Kebijakan & Arsitektur Native Kotlin/Compose + Room v22 + Firebase, (Bab 2) SOP Warga, TRC Proof of Work GPS, Pusdalops, SKPDB/Four-Eyes, Logistik FEFO, 15 Tab Komando TRC (Mesh Offline, Aset QR, Surveilans KLB Posko, Shelter, Klaster OPD, Rehabilitasi, Donasi CSR, Transparansi Non-PII, EWS IoT, Zonasi GeoJSON, Alat Berat & Routing Dinamis), & Mode Sandbox, (Bab 3) Troubleshooting termasuk Error 8032 Mesh & Scan e-KTP, (Bab 4) Backup Firestore, GitHub & .JKS, serta (Bab 5) Pemeliharaan & Rilis.",
                             fontSize = 10.5.sp,
                             lineHeight = 15.sp,
                             color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)

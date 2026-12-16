@@ -6,6 +6,16 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [2.1.0] — "Pemasangan Lintas Modul 15 Tab Komando TRC Terpadu, Optimasi Layar Tab 9–13, Sensor EWS IoT & GeoJSON KRB, Alat Berat & Routing Dinamis, Fix Nearby 8032 & Sinkronisasi Penuh Dokumen Admin" (16 Desember 2026 • Build 29)
+
+### 🚀 Pemasangan Lintas Modul Komando TRC (`Tab 6–15` & `Tab 5 Posko`)
+- **Peningkatan Versi & Pembaruan Langsung (*In-Place Upgrade* Build 29)**: Menaikkan `versionName` ke **`2.1.0`** dan `versionCode` ke **`29`** dengan tetap menjaga `applicationId` serta kunci penandatanganan agar perangkat **`v1.0.0–v2.0.1`** langsung terpasang tanpa *uninstall* dan tanpa menghapus sesi maupun arsip lokal.
+- **Panel UI Baru Tab 14 (`14. Sensor EWS & Zonasi`) & Tab 15 (`15. Alat Berat & Rute`)**: Memasang `EwsAndGeoJsonZonasiPanel` dan `HeavyEquipmentAndRoutingPanel` pada `TrcCommandAndRapidAssessmentScreen` (dilindungi RBAC sesi petugas) untuk pemantauan telemetri sensor EWS IoT, uji eskalasi peringatan dini, poligon zonasi KRB GeoJSON per desa, status kesiapan alat berat BPBD, serta manajemen hambatan rute evakuasi dinamis.
+- **Perapian Menyeluruh UI/UX Tab 9–13 (Anti-Tergencet & Anti-Bertumpuk)**: Mengoptimalkan tata letak kartu metrik, header `weight(1f)`, serta tombol sentuh minimal `48.dp` pada Tab 9 Kapasitas Shelter, Tab 10 Klaster OPD, Tab 11 Rehabilitasi Rumah, Tab 12 Donasi CSR, dan Tab 13 Portal Transparansi Publik Non-PII.
+- **Sinkronisasi Penuh Dokumen Sesi Login Admin & Master PRD**: Memperbarui checklist Master PRD sesi Admin (`defaultCompleted = true` untuk 11 item pemasangan lintas modul + migrasi versi skema checklist), Kartu Info Pengembang, serta 5 Dokumen PDF Developer (**Teknis & Alur**, **Keynote Launching**, **SOP 5 Bab + Sub-Bab 2.7/3.9**, **Proposal Kerja Sama Mandiri**, dan **Naskah Ringkas Presentasi Pimpinan**).
+
+---
+
 ## [2.0.1] — "Rilis Puncak Integrasi Lanjutan PRD & RoadMap: Komunikasi Offline Mesh TRC (Nearby Connections + Fix 8032), Inventaris Aset TRC, Surveilans Kesehatan & Psikososial Posko, Telemetri EWS IoT, Overlay GeoJSON Zonasi, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis" (16 Desember 2026 • Build 28)
 
 ### 🚀 Konsolidasi Rilis Puncak Lanjutan (`v2.0.1`)

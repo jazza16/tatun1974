@@ -204,6 +204,18 @@ object TechnicalArchitecturePdfExporter {
             accentRgb = Color.rgb(2, 132, 199)
         ),
         DocSectionItem(
+            badgeCode = "FITUR 14",
+            title = "Mesh Offline TRC (Fix 8032), Inventaris Aset QR/GPS & Surveilans Kesehatan Posko (Tab 6–8 & Tab 5 Posko)",
+            body = "Mengintegrasikan tiga modul ketahanan lapangan berbasis Room SQLite v22 + sinkronisasi Firestore: (1) Tab 6 Mesh Offline TRC berbasis Google Nearby Connections (Strategy.P2P_CLUSTER) lengkap dengan izin ACCESS_WIFI_STATE/CHANGE_WIFI_STATE (Fix Error 8032), antrean lokal PENDING_RELAY, dan auto-relay ke trc_mesh_messages; (2) Tab 7 Aset & Alat TRC untuk checkout/checkin QR Label (SIPAGAR-ASSET:<id>), koordinat GPS otomatis, serta pengingat servis berkala; dan (3) Tab 8 Kesehatan Posko (juga terpasang di Tab 5 Posko) dengan deteksi dini WASPADA_KLB (>=3 kasus/24 jam atau >5% pengungsi), kontrol stok obat FEFO <=7 hari, rujukan IGD WhatsApp/Telepon, serta log psikososial.",
+            accentRgb = Color.rgb(16, 185, 129)
+        ),
+        DocSectionItem(
+            badgeCode = "FITUR 15",
+            title = "Pemasangan Lintas Modul Komando TRC Terpadu (Tab 9–15: Shelter, OPD, Rehab, Donasi, Portal, EWS & Routing)",
+            body = "Menyatukan seluruh modul lintas sektor ke dalam layar Komando TRC (total 15 Tab bertaktik Dark HUD dengan penjagaan sesi petugas RBAC & sentuhan minimal 48dp): Tab 9 Kapasitas Shelter Real-Time (bar okupansi & alokasi pengungsi), Tab 10 Koordinasi Klaster OPD RBAC (BPBD, Dinkes, Dinsos, PUPR, TNI/Polri), Tab 11 Rehabilitasi & Stimulan Rumah Pasca-DALA (RB/RS/RR), Tab 12 Manajemen Donasi CSR & Tanda Terima Digital, Tab 13 Portal Transparansi Publik Non-PII (rekap agregat aman UU PDP No. 27/2022), Tab 14 Telemetri Sensor EWS IoT & Overlay Zonasi GeoJSON KRB per desa, serta Tab 15 Pemeliharaan Alat Berat BPBD & Routing Jalur Evakuasi Dinamis anti-jalan putus/longsor.",
+            accentRgb = Color.rgb(37, 99, 235)
+        ),
+        DocSectionItem(
             badgeCode = "MANDAT",
             title = "Pernyataan Pengembang, Filosofi Kemandirian (Zero APBD) & Aplikasi Rujukan Dual-Entry",
             body = "SIPAGAR KITA lahir dari ketulusan dan kemandirian (Zero APBD) untuk menjawab keterbatasan sarpras dengan inovasi teknologi. Pengembang menyatakan dan meyakini SIPAGAR KITA sebagai pionir Aplikasi Rujukan resmi informasi kebencanaan, pelaporan, dan komando daerah di Kabupaten Mukomuko yang bersifat Dual-Entry—menyatukan masyarakat, petugas, dan pemangku kebijakan dalam satu ekosistem yang berani melampaui capaian aplikasi kebencanaan konvensional yang hanya berfokus pada satu aspek penilaian dan capaian tertentu. Ketika hak pengelolaannya diserahkan kepada Pusdalops-PB BPBD Kabupaten Mukomuko, aplikasi ini bukan untuk mengambil alih peran ASN, melainkan menjadi perisai (Pagar) yang memperkuat pengabdian ASN dan melindungi keselamatan seluruh masyarakat Kabupaten Mukomuko.",
@@ -1633,6 +1645,12 @@ object TechnicalArchitecturePdfExporter {
             title = "Standar 1-Klik Arsip/Cetak + TTE Berjenjang (Slide Kolom Kiri) & Akun Demo Bersama BPBD se-Indonesia",
             body = "Seluruh 14 kategori dokumen pengesahan BPBD Kabupaten Mukomuko menerapkan TTE Internal BPBD QR Code berjenjang dengan standar penempatan koordinat presisi (`TteSignaturePlacementStandard`) serta opsi Slide ON/OFF Kolom TTE Kiri pada Rilis & Laporan Berjenjang J1–J4, dengan verifikasi QR Code terbuka bagi publik. Selain itu, SIPAGAR KITA menyediakan Akun Demo Bersama BPBD ber-mode Sandbox Terisolasi penuh sehingga BPBD dan pegiat kebencanaan se-Indonesia dapat melakukan studi tiru dan menguji seluruh alur Lapor–Tanggap secara aman tanpa menyentuh server operasional Mukomuko.",
             accentRgb = Color.rgb(30, 64, 175)
+        ),
+        DocSectionItem(
+            badgeCode = "KEUNGGULAN 8",
+            title = "Ekosistem 15 Tab Komando TRC Lintas Modul: Mesh Offline, Kesehatan Posko, Rehab, Donasi CSR, EWS IoT & Routing Dinamis",
+            body = "Pada rilis v${com.example.BuildConfig.VERSION_NAME}, layar Komando TRC berkembang menjadi 15 Tab terpadu: mulai dari Mesh Offline TRC berbasis Nearby Connections (lengkap Fix Error 8032), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (deteksi WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR bertanda terima digital, Portal Transparansi Publik Non-PII patuh UU PDP, hingga Telemetri Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, dan Routing Evakuasi Dinamis.",
+            accentRgb = Color.rgb(16, 185, 129)
         ),
         DocSectionItem(
             badgeCode = "PENUTUP & RILIS",

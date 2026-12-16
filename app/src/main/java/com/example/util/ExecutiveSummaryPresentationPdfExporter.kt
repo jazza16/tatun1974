@@ -103,7 +103,7 @@ object ExecutiveSummaryPresentationPdfExporter {
         "(Fokus: Kepatuhan Standar Pusdalops Nasional, SKPDB Perka BNPB 3/2016, UU PDP, SPBE/TTE, & IKD)"
 
     val focusBannerText: String =
-        "SIPAGAR KITA v${BuildConfig.VERSION_NAME} dirancang selaras dengan pedoman Pusdalops-PB & SKPDB (Perka BNPB 3/2016), BMKG InaTEWS/CAP XML, Perbup Mukomuko No. 16/2024, serta UU PDP No. 27/2022. Sistem menerapkan Triase 4 Warna Anti-Spam (jeda kondisional 2 jam Kuning/Oranye), Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan, Skema SKPDB + SK Bupati Garuda Pancasila & Upload SK Setda, Notifikasi Edukasi Kesiapsiagaan Acak + Panel Cloud Pusdalops, Audio Sirine Darurat Autentik, Validasi Anti-HOAX, TTE QR berjenjang, serta Mode Sandbox & Akun Demo Terisolasi guna mendukung peningkatan IKD Kabupaten Mukomuko."
+        "SIPAGAR KITA v${BuildConfig.VERSION_NAME} dirancang selaras dengan pedoman Pusdalops-PB & SKPDB (Perka BNPB 3/2016), BMKG InaTEWS/CAP XML, Perbup Mukomuko No. 16/2024, serta UU PDP No. 27/2022. Sistem kini mengintegrasikan penuh 15 Tab Komando TRC lintas modul (Mesh Offline TRC + Fix 8032, Aset & Alat Berat QR/GPS, Surveilans Kesehatan Posko WASPADA_KLB, Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR, Portal Transparansi Non-PII, Sensor EWS IoT, GeoJSON KRB, & Routing Evakuasi Dinamis), Triase 4 Warna Anti-Spam, Scan Cepat e-KTP/NIK Terkunci, SKPDB + SK Bupati Garuda Pancasila, Audio Sirine Darurat Autentik, TTE QR berjenjang, serta Mode Sandbox Terisolasi guna mendukung peningkatan IKD Kabupaten Mukomuko."
 
     fun buildExecutiveSections(): List<ExecutiveSection> = listOf(
         ExecutiveSection(
@@ -178,6 +178,10 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ExecutivePoint(
                     label = "TTE Internal BPBD Berjenjang (QR Code), Validasi Keras Proof of Work & Jejak Audit",
                     description = "Seluruh dokumen pengesahan memakai TTE Internal QR Code berjenjang (Slide ON/OFF kolom TTE kiri & verifikasi publik bermasking NIP). Laporan warga tidak dapat ditutup 'Selesai' sebelum Petugas TRC mengunggah Foto Bukti Penanganan ber-watermark GPS permanen, dan setiap aksi kritis tercatat pada Immutable Audit Trail."
+                ),
+                ExecutivePoint(
+                    label = "Portal Transparansi Publik Non-PII (UU PDP) & Akuntabilitas Donasi CSR / Klaster OPD",
+                    description = "Menyajikan ringkasan agregat kinerja tanggap darurat, penyaluran logistik, shelter, dan donasi CSR bertanda terima digital tanpa pernah mengekspos data identitas pribadi warga (NIK/alamat rinci), sekaligus memisahkan kewenangan lintas Klaster OPD berbasis RBAC."
                 )
             )
         ),
@@ -204,6 +208,10 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ExecutivePoint(
                     label = "Mode Latihan Sandbox & Akun Demo Bersama BPBD (Terisolasi)",
                     description = "Menyediakan Mode Latihan petugas serta Akun Demo Bersama bagi BPBD/pegiat kebencanaan se-Indonesia untuk menjajal alur Lapor–Tanggap dan Ruang Kerja secara aman tanpa menyentuh data operasional produksi Mukomuko."
+                ),
+                ExecutivePoint(
+                    label = "Integrasi Lintas Modul Komando TRC (15 Tab Operasional Terpadu)",
+                    description = "Melengkapi layar Komando TRC dengan Mesh Offline TRC (Nearby Connections + auto-relay Cloud), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR, Portal Transparansi Non-PII, Telemetri Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, serta Routing Evakuasi Dinamis."
                 )
             )
         ),

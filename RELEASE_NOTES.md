@@ -1,21 +1,25 @@
-# Catatan Rilis Resmi SIPAGAR KITA v2.0.1 — "Rilis Puncak Integrasi Lanjutan PRD & RoadMap: Komunikasi Offline Mesh TRC (Nearby Connections + Fix 8032), Inventaris Aset TRC, Surveilans Kesehatan & Psikososial Posko, Telemetri EWS IoT, Overlay GeoJSON Zonasi, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis"
+# Catatan Rilis Resmi SIPAGAR KITA v2.1.0 — "Pemasangan Lintas Modul 15 Tab Komando TRC Terpadu, Optimasi Layar Tab 9–13, Sensor EWS IoT & GeoJSON KRB, Alat Berat & Routing Dinamis, Fix Nearby 8032 & Sinkronisasi Penuh 5 Dokumen Sesi Admin"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
-*Versi Rilis: **v2.0.1** (versionCode 28) | Tanggal Rilis: **16 Desember 2026***
+*Versi Rilis: **v2.1.0** (versionCode 29) | Tanggal Rilis: **16 Desember 2026***
 
 ---
 
-## Ringkasan Rilis Puncak (v2.0.1)
-**SIPAGAR KITA v2.0.1 (Build 28)** merupakan rilis penyempurnaan puncak yang mengintegrasikan seluruh sisa modul lanjutan dari **Roadmap & PRD Utama SIPAGAR KITA (Pusdalops-PB BPBD Kabupaten Mukomuko)** secara paripurna:
+## Ringkasan Pembaruan Utama (v2.1.0 • Build 29)
+**SIPAGAR KITA v2.1.0 (Build 29)** merampungkan pemasangan lintas seluruh modul strategis PRD ke dalam layar **Komando TRC (15 Tab Operasional Terpadu, Tab 6–15 + Tab 5 Posko)** beserta sinkronisasi penuh seluruh dokumen sesi Administrator:
+1. **Pemasangan Penuh Tab 14 (`14. Sensor EWS & Zonasi`) & Tab 15 (`15. Alat Berat & Rute`) pada Komando TRC**: Mengintegrasikan `EwsSensorRepository`, `GeoJsonZonasiRepository`, `HeavyEquipmentAssetRepository`, dan `EvacuationRoutingRepository` dalam panel Tactical Dark HUD lengkap dengan aksi simulasi eskalasi sensor EWS, pembaruan status alat berat, dan toggling hambatan jalur evakuasi dinamis.
+2. **Perapian Menyeluruh UI/UX Tab 9–13 (Anti-Tergencet & Anti-Bertumpuk)**: Optimalisasi tata letak Kapasitas Shelter (`Tab 9`), Koordinasi Klaster OPD (`Tab 10`), Rehabilitasi & Stimulan Rumah (`Tab 11`), Manajemen Donasi CSR (`Tab 12`), dan Portal Transparansi Publik Non-PII (`Tab 13`) agar seluruh teks, filter chip, dan tombol `48.dp` tampil lega di berbagai ukuran layar.
+3. **Sinkronisasi Penuh Dokumen Sesi Login Admin & Checklist Master PRD**: Pembaruan status checklist PRD (`defaultCompleted = true` untuk 11 item modul terpasang lengkap migrasi versi skema checklist), Kartu Informasi Pengembang, serta kelima Dokumen PDF Developer (**Teknis & Alur**, **Keynote Launching**, **SOP 5 Bab + Sub-Bab 2.7 & 3.9**, **Proposal Kerja Sama Mandiri**, dan **Naskah Ringkas Presentasi Pimpinan**).
+4. **Pembaruan Langsung (*In-Place Upgrade* Build 29)**: Menaikkan `versionCode` menjadi **29** dan `versionName` menjadi **2.1.0** dengan mempertahankan `applicationId` dan kunci penandatanganan agar perangkat **v1.0.0–v2.0.1** langsung terpasang tanpa *uninstall* dan tanpa menghapus data maupun sesi petugas.
+
+---
+
+## Ringkasan Rilis Sebelumnya (v2.0.1 • Build 28)
+**SIPAGAR KITA v2.0.1 (Build 28)** mengintegrasikan fondasi modul lanjutan **Roadmap & PRD Utama SIPAGAR KITA**:
 1. **Komunikasi Offline Mesh TRC (`Tab 6 Komando TRC`)**: Pertukaran paket taktis darurat antarperangkat tanpa seluler menggunakan Google Nearby Connections API (lengkap dengan perbaikan izin `ACCESS_WIFI_STATE` untuk mengatasi Error `8032`), antrean lokal Room (`TacticalMeshPacketEntity`), validasi session key, serta auto-relay ke Cloud Firestore (`trc_mesh_messages`) saat online.
 2. **Inventaris & Kesiapan Aset TRC (`Tab 7 Komando TRC`)**: Manajemen peralatan darurat (Perahu Karet, Genset, Pompa Air, Chainsaw, Kendaraan, Komunikasi) lengkap dengan Room DAO, checkout/checkin GPS, penjadwalan servis berkala, riwayat timeline, dan QR Label aset.
 3. **Surveilans Kesehatan & Psikososial Posko (`Tab 8 Komando TRC` & `Tab 5 Posko`)**: Pelaporan harian surveilans pengungsi dengan deteksi dini **`WASPADA_KLB`**, pemantauan stok obat P3K kritis & kedaluwarsa (*FEFO*), rujukan medis IGD instan via WhatsApp/Telepon, log psikososial, RBAC petugas, dan aturan `firestore.rules`.
-4. **Integrasi Telemetri Sensor EWS / IoT Lapangan**: Pemantauan langsung telemetri sensor mandiri desa/kecamatan (Rain Gauge, Water Level, Accelerometer).
-5. **Overlay Dinamis Zonasi KRB & RPB/RTRW Berbasis GeoJSON per Desa**: Peta interaktif poligon wilayah rawan bencana langsung pada peta warga.
-6. **Modul Pemeliharaan Aset & Alat Berat BPBD**: Inventarisasi kesiapan alat, riwayat servis, dan penugasan piket logistik alat berat.
-7. **Routing Jalur Evakuasi Dinamis (Menghindari Jalan Putus/Longsor)**: Navigasi alternatif otomatis saat jalur evakuasi utama terhalang bencana.
-
-Rilis **v2.0.1 (Build 28)** mempertahankan `applicationId` dan kunci penandatanganan resmi sehingga seluruh perangkat **v1.0.0 hingga v2.0.0** dapat melakukan **Pembaruan Langsung (*In-Place Upgrade*)** tanpa *uninstall*, tanpa menghapus arsip lokal, dan tanpa memutus sesi login petugas.
+4. **Repository Dasar EWS IoT, Zonasi GeoJSON, Alat Berat BPBD, & Routing Evakuasi Dinamis**: Persiapan mesin data lintas modul sebelum integrasi penuh antarmuka Komando TRC pada v2.1.0.
 
 ---
 

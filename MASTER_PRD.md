@@ -1,9 +1,9 @@
 # MASTER DOKUMEN PRD (Product Requirements Document) — SIPAGAR KITA
 
 **Instansi:** Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko  
-**Versi Rilis Aktif:** `v2.0.1` (`versionCode = 28`)  
-**Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage (Room/SQLite + Auto-Relay Cloud Firestore), RBAC Ketat, & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
-**Tanggal Pembaruan Status:** 15 Desember 2026
+**Versi Rilis Aktif:** `v2.1.0` (`versionCode = 29`)  
+**Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage (Room/SQLite v22 + Auto-Relay Cloud Firestore), 15 Tab Komando TRC Terpadu, RBAC Ketat, & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
+**Tanggal Pembaruan Status:** 16 Desember 2026
 
 > **Keterangan Checklist:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Ditunda Sementara / Antrean Berikutnya*
 
@@ -131,8 +131,8 @@
 
 ## BAB 10: MESH OFFLINE TRC, INVENTARIS ASET TRC, & SURVEILANS KESEHATAN POSKO (RILIS v2.0.1 — SELESAI)
 
-- [x] **Komunikasi Mesh Offline TRC (`TacticalMeshPanel`, Tab 6 Komando TRC)**:
-  - [x] Pertukaran paket taktis darurat antarperangkat tanpa seluler menggunakan Google Nearby Connections API, antrean lokal Room (`TacticalMeshPacketEntity`), serta auto-relay ke Firestore (`trc_mesh_messages`) saat terhubung internet.
+- [x] **Komunikasi Mesh Offline TRC (`TacticalMeshPanel`, Tab 6 Komando TRC & Fix Error 8032)**:
+  - [x] Pertukaran paket taktis darurat antarperangkat tanpa seluler menggunakan Google Nearby Connections API (lengkap dengan izin `ACCESS_WIFI_STATE` & `CHANGE_WIFI_STATE` untuk mencegah Error `8032`), antrean lokal Room (`TacticalMeshPacketEntity`), serta auto-relay ke Firestore (`trc_mesh_messages`) saat terhubung internet.
 - [x] **Inventaris & Kesiapan Aset TRC (`TrcAssetPanel`, Tab 7 Komando TRC)**:
   - [x] Basis data Room (`TrcAssetEntity`, `TrcAssetLogEntity`), manajer operasional checkout/checkin/servis berkala (`TrcAssetManager`), sinkronisasi otomatis Cloud (`TrcAssetSyncWorker`), label QR aset (`SIPAGAR-ASSET:<assetId>`), koordinat GPS otomatis, serta UI Tactical/Dark HUD lengkap.
 - [x] **Surveilans Kesehatan & Psikososial Posko (`PoskoHealthPanel`, Tab 8 Komando TRC & Tab 5 Posko)**:
@@ -140,8 +140,21 @@
 
 ---
 
-## BAB 11: ITEM ANTREAN & PRA-RILIS GOOGLE PLAY STORE (BELUM SELESAI)
+## BAB 11: PEMASANGAN LINTAS MODUL KOMANDO TRC TERPADU (TAB 9–15 — RILIS v2.1.0 — SELESAI)
+
+- [x] **Kapasitas Shelter Real-Time (`Tab 9 Komando TRC`)**: Manajemen kapasitas dan keterisian posko/shelter darurat beserta bar okupansi visual anti-tumpang tindih.
+- [x] **Koordinasi Klaster OPD RBAC (`Tab 10 Komando TRC`)**: Penugasan dan pemantauan klaster lintas instansi (BPBD, Dinkes, Dinsos, PUPR, TNI/Polri) dengan pembatasan hak akses sesi petugas.
+- [x] **Rehabilitasi & Stimulan Rumah Pasca-DALA (`Tab 11 Komando TRC`)**: Pencatatan verifikasi rumah rusak (`RB/RS/RR`) dan progres pencairan stimulan pemulihan.
+- [x] **Manajemen Donasi CSR & Tanda Terima Digital (`Tab 12 Komando TRC`)**: Pencatatan penerimaan dan penyaluran donasi pihak ketiga/CSR secara transparan.
+- [x] **Portal Transparansi Publik Non-PII (`Tab 13 Komando TRC`)**: Pratinjau rekap agregat kinerja tanggap darurat dan donasi yang mematuhi **UU PDP No. 27/2022** tanpa data pribadi warga.
+- [x] **Telemetri Sensor EWS IoT & Overlay Zonasi GeoJSON KRB (`EwsAndGeoJsonZonasiPanel`, Tab 14 Komando TRC)**: Pemantauan sensor EWS lapangan (`EwsSensorRepository`), uji simulasi eskalasi peringatan dini, serta poligon zonasi bahaya KRB berbasis GeoJSON per desa (`GeoJsonZonasiRepository`).
+- [x] **Pemeliharaan Alat Berat BPBD & Routing Evakuasi Dinamis (`HeavyEquipmentAndRoutingPanel`, Tab 15 Komando TRC)**: Manajemen kesiapan dan status operasi alat berat (`HeavyEquipmentAssetRepository`) serta rute evakuasi alternatif anti-jalan putus/longsor (`EvacuationRoutingRepository`).
+
+---
+
+## BAB 12: ITEM ANTREAN & PRA-RILIS GOOGLE PLAY STORE (BELUM SELESAI)
 
 - [ ] **Mode Offline SMS Fallback**: Kompresi dan pengiriman laporan darurat via jalur SMS gateway BPBD saat koneksi data seluler lumpuh total.
+- [ ] **Integrasi API Eksternal Resmi & SLA Kalaksa**: Sambungan API PKS Disdukcapil aktif, live AI GEOMIMO BRIN, sertifikasi BSrE BSSN, SLA persetujuan Kalaksa 1 jam, dan backup otomatis terjadwal.
 - [ ] **Penyelesaian Akhir Pra-Rilis Play Console** *(mengacu `PRE_RELEASE_PENDING_CHECKLIST.md`)*: Atribusi resmi instansi penuh, migrasi Google Play In-App Updates API, finalisasi `applicationId` resmi instansi, URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta akun uji (*App Access*) Google Play.
 

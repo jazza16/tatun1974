@@ -152,10 +152,10 @@ fun TrcCommandAndRapidAssessmentScreen(
         trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 12)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 14)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..12) {
-            selectedTab = initialSubTab.coerceIn(0, 12)
+        if (highlightIcInstructionId != null || initialSubTab in 0..14) {
+            selectedTab = initialSubTab.coerceIn(0, 14)
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -401,6 +401,18 @@ fun TrcCommandAndRapidAssessmentScreen(
                         modifier = Modifier.testTag("tab_public_transparency"),
                         text = { Text("13. Transparansi Publik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     )
+                    Tab(
+                        selected = selectedTab == 13,
+                        onClick = { selectedTab = 13 },
+                        modifier = Modifier.testTag("tab_ews_geojson_zonasi"),
+                        text = { Text("14. Sensor EWS & Zonasi", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 14,
+                        onClick = { selectedTab = 14 },
+                        modifier = Modifier.testTag("tab_heavy_equipment_routing"),
+                        text = { Text("15. Alat Berat & Rute", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
                 }
             }
 
@@ -507,6 +519,20 @@ fun TrcCommandAndRapidAssessmentScreen(
                 }
                 12 -> if (isOfficerSessionActive) {
                     PublicTransparencyPortalPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                13 -> if (isOfficerSessionActive) {
+                    EwsAndGeoJsonZonasiPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                14 -> if (isOfficerSessionActive) {
+                    HeavyEquipmentAndRoutingPanel(
                         officerName = officerName,
                         officerNip = officerNip,
                         officerRole = officerRole

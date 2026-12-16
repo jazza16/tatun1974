@@ -27,24 +27,34 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.0.1",
-    releaseDate = "15 Desember 2026",
+    version = "2.1.0",
+    releaseDate = "16 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.0.1: Tactical Offline Mesh TRC, Logo Utuh 24dp Notifikasi & Safe Zone Ikon BPBD, Foto Bukti TRC 1080p, Optimasi Anti-Lemot & Audio Sirine Darurat",
+    releaseName = "Rilis Pemasangan Lintas Modul & Sinkronisasi Admin v2.1.0: 15 Tab Komando TRC Terpadu, Optimasi Layar Tab 9–13, Sensor EWS IoT & GeoJSON KRB, Alat Berat & Routing Evakuasi Dinamis, Fix Nearby 8032 & Sinkronisasi 5 Dokumen Admin",
     highlights = listOf(
-        "Tactical Offline Mesh TRC (Store-and-Forward P2P + Auto-Relay Cloud): Penambahan tab '6. Mesh Offline TRC' bergaya Tactical Dark HUD pada modul Komando TRC menggunakan Google Nearby Connections (Strategy.P2P_CLUSTER) agar petugas TRC/Operator/Manajer tetap dapat saling bertukar koordinat GPS dan pesan taktis cepat (Broadcast Koordinat, Butuh Evakuasi, Jalur Putus, Aman) saat blank spot tanpa internet, tersimpan aman di antrean lokal Room (PENDING_RELAY) dengan validasi session_key, serta otomatis di-relay ke Cloud Firestore (trc_mesh_messages) begitu koneksi internet kembali tersedia.",
-        "Logo Utuh 24dp di Header Notifikasi & Safe Zone Adaptive Icon BPBD: Penyesuaian Safe Zone ikon adaptif aplikasi (64dp pada kanvas 108dp) serta mipmap peluncur sehingga logo bulat BPBD Kabupaten Mukomuko beserta lingkaran teks merah-putihnya tampil 100% utuh pada header notifikasi 24dp dan modal Disclaimer; duplikasi logo di badan notifikasi dihapus agar hanya 1 logo tampil rapi memakai gaya standar Android (BigTextStyle) dan ikon siluet putih ic_stat_bpbd di status bar sesuai kebijakan Android.",
-        "Peningkatan Kamera Foto Bukti Penanganan TRC (Proof of Work) Full HD 1080p: Pengambilan foto tindak lanjut lapangan petugas kini menggunakan tangkapan kamera resolusi penuh hingga Full HD 1080p (menggantikan tangkapan buram beresolusi rendah), dilengkapi koreksi orientasi EXIF otomatis, penyesuaian ukuran teks watermark anti-terpotong, pratinjau utuh, serta pemuatan gambar resolusi tinggi dari server.",
-        "Optimasi Performa (Anti-Lemot / High Traffic) pada Modul Laporan Warga & Karhutla: Aktivasi cache offline persisten Firestore untuk menghemat kuota baca, paginasi daftar laporan warga (.limit(20) + startAfter saat scroll), filter efisien laporan Pending/SLA, debounce pencarian 500ms, pengoptimalan tampilan Karhutla, serta pembersihan listener otomatis saat layar ditutup.",
-        "Scan Cepat e-KTP / NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual) & Validasi Kode Wilayah Mukomuko (170601–170615): Penguncian kolom NIK dan Nama Keluarga dengan OCR kamera offline dan perlindungan data sesuai UU PDP No. 27/2022.",
-        "Audio Sirine Darurat Autentik & Fitur Tes Alarm Sirene: Synthesizer PCM sirine darurat naik-turun (Wail & Yelp) bergetar lengkap dengan pengumuman suara resmi Bahasa Indonesia offline untuk kesiapsiagaan 24 jam.",
-        "Optimalisasi Alur TTE Mandiri & Stabilisasi Kinerja Antarmuka: Peningkatan efisiensi pratinjau dokumen, penajaman label menu konsol dasbor, serta kelengkapan uji unit otomasi."
+        "Pemasangan Penuh Lintas Modul Komando TRC (15 Tab Operasional Terpadu, Tab 6–15 + Tab 5 Posko): Menyatukan seluruh modul lanjutan pada layar Komando TRC yang dilindungi sesi RBAC petugas, meliputi Mesh Offline TRC (Nearby Connections + perbaikan Error 8032 & auto-relay Firestore), Inventaris Aset QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR & Tanda Terima Digital, Portal Transparansi Publik Non-PII patuh UU PDP, serta dua panel baru Tab 14 (Sensor EWS IoT & Zonasi GeoJSON KRB) dan Tab 15 (Alat Berat BPBD & Routing Evakuasi Dinamis).",
+        "Perapian Menyeluruh UI/UX Tab 9–15 (Anti-Tergencet & Anti-Bertumpuk): Penataan ulang kartu metrik, header weight(1f), tombol sentuh minimal 48dp, dan tata letak Tactical Dark HUD agar seluruh teks dan tombol tampil lapang serta responsif di layar HP maupun tablet.",
+        "Sinkronisasi Penuh Dokumen Sesi Login Admin & Checklist Master PRD v2.1.0: Pembaruan status checklist PRD (11 item pemasangan lintas modul tercentang otomatis disertai migrasi skema checklist), Kartu Info Pengembang, serta ke-5 Dokumen PDF Developer (Teknis & Alur, Keynote Launching, SOP 5 Bab + 2.7/3.9, Proposal Kerja Sama Mandiri, dan Naskah Ringkas Presentasi Pimpinan).",
+        "Pembaruan Langsung (In-Place Upgrade Build 29): Menaikkan versionCode ke 29 dan versionName ke 2.1.0 dengan tetap menjaga applicationId serta kunci penandatanganan agar perangkat v1.0.0–v2.0.1 langsung terpasang tanpa uninstall dan tanpa menghapus sesi maupun arsip lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.0.1",
+        releaseDate = "15 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Stabil v2.0.1: Tactical Offline Mesh TRC, Logo Utuh 24dp Notifikasi & Safe Zone Ikon BPBD, Foto Bukti TRC 1080p, Optimasi Anti-Lemot & Audio Sirine Darurat",
+        highlights = listOf(
+            "Tactical Offline Mesh TRC (Store-and-Forward P2P + Auto-Relay Cloud): Penambahan tab '6. Mesh Offline TRC' bergaya Tactical Dark HUD pada modul Komando TRC menggunakan Google Nearby Connections (Strategy.P2P_CLUSTER) dengan penyimpanan lokal PENDING_RELAY dan auto-relay Firestore.",
+            "Logo Utuh 24dp di Header Notifikasi & Safe Zone Adaptive Icon BPBD: Penyesuaian Safe Zone ikon adaptif aplikasi (64dp pada kanvas 108dp) serta mipmap peluncur sehingga logo bulat BPBD tampil utuh.",
+            "Peningkatan Kamera Foto Bukti Penanganan TRC (Proof of Work) Full HD 1080p dengan koreksi EXIF otomatis dan penyesuaian ukuran teks watermark.",
+            "Optimasi Performa (Anti-Lemot / High Traffic) pada Modul Laporan Warga & Karhutla dengan paginasi .limit(20), cache offline persisten Firestore, dan debounce pencarian 500ms."
+        )
+    ),
     VersionChangelog(
         version = "2.0.0",
         releaseDate = "11 Desember 2026",
@@ -379,8 +389,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.0.1",
-    val latestVersion: String = "2.0.1",
+    val currentVersion: String = "2.1.0",
+    val latestVersion: String = "2.1.0",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -392,10 +402,10 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.0.1",
+    val lastCheckedVersion: String = "2.1.0",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.0.1 \"Foto Bukti TRC Full HD 1080p, Logo Utuh Notifikasi BPBD & Stabilisasi Sistem\" terbaru secara permanen.",
-    val packageSizeMb: Float = 20.8f,
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.0 \"Pemasangan Lintas Modul 15 Tab Komando TRC, EWS IoT, GeoJSON KRB, Alat Berat & Routing Dinamis, serta Sinkronisasi Dokumen Admin\" terbaru secara permanen.",
+    val packageSizeMb: Float = 21.2f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
     val isSimulationActive: Boolean = false,

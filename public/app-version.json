@@ -1,19 +1,16 @@
 {
-  "latestVersion": "1.5.0",
-  "versionCode": 5,
-  "releaseDate": "25 Oktober 2026",
+  "latestVersion": "2.1.0",
+  "versionCode": 29,
+  "releaseDate": "16 Desember 2026",
   "minSupportedVersion": "1.0.0",
-  "downloadUrl": "https://t.me/takajuikgue",
-  "packageSizeMb": 16.2,
+  "downloadUrl": "https://github.com/jazza16/tatun1974/releases/latest",
+  "packageSizeMb": 21.2,
   "highlights": [
-    "Tab Laporan Warga Bersebelahan dengan Prakiraan Cuaca (Index 2)",
-    "Formulir Pelaporan Bencana Terpadu & Geotag Anti-Hoax",
-    "Peluncur Kamera Langsung (Live Camera Launcher) dengan Watermark Geotag BPBD Mukomuko",
-    "Peta Spasial GIS Interaktif Laporan Warga & Filter Kategori Bencana",
-    "Layer Overlay Titik Rawan Bencana BPBD Mukomuko (Zona Abrasi, DAS Banjir, Rawan Longsor)",
-    "Sistem Pelacakan Status Laporan (Diproses, Divalidasi, Selesai) + Notifikasi Toast Konfirmasi",
-    "Direktori 'Kontak Penting' Darurat Mukomuko & Dial Cepat Call Center 117 BPBD",
-    "Optimalisasi Tombol Aksi Cepat (Speed Dial FAB) M3 dengan Respons Sentuhan 100%",
-    "Caching Offline Room Database untuk Kelancaran Akses di Pesisir Mukomuko"
+    "Pemasangan Penuh Lintas Modul Komando TRC (15 Tab Operasional Terpadu, Tab 6–15 + Tab 5 Posko)",
+    "Tab 14 Sensor EWS IoT & Overlay Zonasi GeoJSON KRB + Tab 15 Pemeliharaan Alat Berat BPBD & Routing Evakuasi Dinamis",
+    "Tab 9–13 Diperbarui Rapi (Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR, Portal Transparansi Non-PII UU PDP)",
+    "Komunikasi Mesh Offline TRC (Nearby Connections + Perbaikan Error 8032), Aset TRC QR/GPS & Surveilans Kesehatan Posko WASPADA_KLB",
+    "Sinkronisasi Penuh Checklist Master PRD v2.1.0 & 5 Dokumen Resmi Sesi Login Admin",
+    "Pembaruan Langsung In-Place Upgrade (Build 29) tanpa menghapus data maupun sesi petugas"
   ]
 }

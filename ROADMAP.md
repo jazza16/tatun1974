@@ -2,7 +2,7 @@
 
 Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta status realisasi implementasi aplikasi **SIPAGAR KITA (Sistem Informasi & Mitigasi Kebencanaan Terpadu)** Pusdalops-PB BPBD Kabupaten Mukomuko.
 
-> **Status Pembaruan Terakhir:** 15 Desember 2026 (`v2.0.1` / `Build 28`)  
+> **Status Pembaruan Terakhir:** 16 Desember 2026 (`v2.1.0` / `Build 29`)  
 > **Keterangan Status:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Dalam Antrean Rilis Berikutnya*
 
 ---
@@ -68,10 +68,15 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
 - [x] **Scan Cepat e-KTP/NIK Terkunci, SKPDB Penuh, & Anti-HOAX Pembuktian Terbalik (`v1.4.6–v2.0.0`) — [SELESAI DITERAPKAN]**
   Mengunci distribusi logistik berbasis pemindaian e-KTP CameraX + ML Kit OCR *on-device* beserta validasi 15 Kecamatan (`170601–170615`), mengaktifkan struktur komando khusus SKPDB (`Perka BNPB No. 3/2016`) + SK Bupati PDF, serta fitur validasi Anti-HOAX lintas perangkat wilayah + pemblokiran hash perangkat.
 
-- [x] **Komunikasi Mesh Offline TRC, Inventaris Aset TRC, & Surveilans Kesehatan Posko (`v2.0.1`) — [SELESAI DITERAPKAN]**
-  - [x] **Mesh Offline TRC (`Tab 6 Komando TRC`)**: Pertukaran pesan taktis jarak dekat berbasis Nearby Connections API + auto-relay Firestore saat online.
+- [x] **Komunikasi Mesh Offline TRC, Inventaris Aset TRC, & Surveilans Kesehatan Posko (`v2.0.1–v2.1.0`) — [SELESAI DITERAPKAN]**
+  - [x] **Mesh Offline TRC (`Tab 6 Komando TRC`)**: Pertukaran pesan taktis jarak dekat berbasis Nearby Connections API (lengkap perbaikan `ACCESS_WIFI_STATE` untuk Error `8032`) + auto-relay Firestore saat online.
   - [x] **Inventaris & Kesiapan Aset TRC (`Tab 7 Komando TRC`)**: Pencatatan aset peralatan darurat Room + auto-sync Firestore, checkout/checkin GPS, jadwal servis berkala, dan QR Label aset.
   - [x] **Surveilans Kesehatan & Psikososial Posko (`Tab 8 Komando TRC` & `Tab 5 Posko`)**: Laporan harian surveilans dengan deteksi dini **`WASPADA_KLB`**, kontrol stok obat P3K kritis/kedaluwarsa, rujukan medis IGD + kirim lokasi via WhatsApp/telepon, log dukungan psikososial, RBAC petugas, dan aturan `firestore.rules`.
+
+- [x] **Pemasangan Lintas Modul Komando TRC Terpadu (`Tab 9–15`, `v2.1.0`) — [SELESAI DITERAPKAN]**
+  - [x] **Shelter Real-Time (`Tab 9`), Klaster OPD RBAC (`Tab 10`), Rehabilitasi Rumah (`Tab 11`), Donasi CSR (`Tab 12`), & Portal Transparansi Non-PII (`Tab 13`)**: Terpasang penuh dengan perapian UI/UX bebas teks tergencet dan sentuhan minimal `48.dp`.
+  - [x] **Telemetri Sensor EWS IoT & Overlay Zonasi GeoJSON KRB (`Tab 14`)**: Panel HUD taktis terhubung ke `EwsSensorRepository` dan `GeoJsonZonasiRepository`.
+  - [x] **Pemeliharaan Alat Berat BPBD & Routing Evakuasi Dinamis (`Tab 15`)**: Panel HUD taktis terhubung ke `HeavyEquipmentAssetRepository` dan `EvacuationRoutingRepository` dengan aksi status kesiapan dan blokade jalan putus.
 
 - [ ] **Finalisasi Pra-Rilis Google Play Store (`PRE_RELEASE_PENDING_CHECKLIST.md`)**
   Menyelesaikan atribusi resmi instansi, migrasi ke Google Play In-App Updates API, penetapan `applicationId` resmi Pemkab/BPBD, publikasi URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta penyediaan akun uji (*App Access*) untuk tim peninjau Google Play.
