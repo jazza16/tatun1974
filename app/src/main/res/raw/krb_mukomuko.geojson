@@ -1,0 +1,74 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard": "Banjir Bandang & Luapan Sungai Manjuto",
+        "district": "Kota Mukomuko",
+        "riskLevel": "TINGGI",
+        "colorRgb": "#DC2626",
+        "exposedPopulation": 3200,
+        "description": "Zona merah rawan luapan DAS Manjuto dan Air Dikit."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [101.1200, -2.5800],
+            [101.1350, -2.5800],
+            [101.1350, -2.5950],
+            [101.1200, -2.5950],
+            [101.1200, -2.5800]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard": "Banjir Rob & Pasang Air Laut",
+        "district": "Teramang Jaya",
+        "riskLevel": "SEDANG",
+        "colorRgb": "#FBBF24",
+        "exposedPopulation": 1850,
+        "description": "Zona kuning pesisir Pasar Bantal dan Teramang Jaya."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [101.3500, -2.7500],
+            [101.3700, -2.7500],
+            [101.3700, -2.7700],
+            [101.3500, -2.7700],
+            [101.3500, -2.7500]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard": "Longsor Tebing Sungai",
+        "district": "Ipuh",
+        "riskLevel": "TINGGI",
+        "colorRgb": "#DC2626",
+        "exposedPopulation": 1420,
+        "description": "Zona merah tebing Sungai Ipuh dan jalur lintas."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [101.5500, -2.9000],
+            [101.5700, -2.9000],
+            [101.5700, -2.9200],
+            [101.5500, -2.9200],
+            [101.5500, -2.9000]
+          ]
+        ]
+      }
+    }
+  ]
+}
