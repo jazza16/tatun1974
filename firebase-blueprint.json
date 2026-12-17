@@ -657,6 +657,31 @@
         "bucketName", "storagePath", "officerName", "officerNip",
         "documentCount", "sizeBytes", "createdAt"
       ]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "BPBD disaster donation and CSR record synced offline-first from Room to Firestore",
+      "type": "object",
+      "properties": {
+        "donationId": { "type": "string" },
+        "donorName": { "type": "string" },
+        "donorOrg": { "type": "string" },
+        "type": { "type": "string", "enum": ["UANG", "BARANG", "JASA"] },
+        "amountOrQty": { "type": "number" },
+        "unit": { "type": "string" },
+        "receivedAt": { "type": "integer" },
+        "receivedByNip": { "type": "string" },
+        "receivedByRole": { "type": "string" },
+        "targetIncidentId": { "type": "string" },
+        "receiptNo": { "type": "string" },
+        "notes": { "type": "string" },
+        "syncStatus": { "type": "string", "enum": ["PENDING_RELAY", "SENT_CLOUD"] }
+      },
+      "required": [
+        "donationId", "donorName", "donorOrg", "type", "amountOrQty", "unit",
+        "receivedAt", "receivedByNip", "receivedByRole", "targetIncidentId",
+        "receiptNo", "notes", "syncStatus"
+      ]
     }
   },
   "firestore": {
@@ -751,6 +776,10 @@
     "/scheduled_backup_logs/{logId}": {
       "schema": "ScheduledBackupLog",
       "description": "User-scoped immutable execution log for automated weekly/monthly Firestore backups to Cloud Storage"
+    },
+    "/donations/{donationId}": {
+      "schema": "Donation",
+      "description": "BPBD disaster donations & CSR ledger with strict officer RBAC and immutable receipt numbers"
     }
   }
 }

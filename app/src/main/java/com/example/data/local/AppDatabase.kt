@@ -34,9 +34,10 @@ import androidx.room.RoomDatabase
         ClusteredOpdCoordinationEntity::class,
         RehabilitationProgressEntity::class,
         DonationRecordEntity::class,
-        PublicTransparencySummaryEntity::class
+        PublicTransparencySummaryEntity::class,
+        DonationEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -57,6 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun rehabilitationDao(): RehabilitationDao
     abstract fun donationDao(): DonationDao
     abstract fun publicTransparencyDao(): PublicTransparencyDao
+    abstract fun donationEntityDao(): DonationEntityDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -163,6 +165,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_22_23 = object : androidx.room.migration.Migration(22, 23) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `donations` (
+                        `donationId` TEXT NOT NULL,
+                        `donorName` TEXT NOT NULL,
+                        `donorOrg` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `amountOrQty` REAL NOT NULL,
+                        `unit` TEXT NOT NULL,
+                        `receivedAt` INTEGER NOT NULL,
+                        `receivedByNip` TEXT NOT NULL,
+                        `targetIncidentId` TEXT NOT NULL,
+                        `receiptNo` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`donationId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -176,7 +202,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_12_13,
                     MIGRATION_13_14,
                     MIGRATION_14_15,
-                    MIGRATION_15_16
+                    MIGRATION_15_16,
+                    MIGRATION_22_23
                 )
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)

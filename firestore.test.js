@@ -1978,6 +1978,101 @@ test("Scheduled backup config and audit logs enforce authentication, schema vali
   await assertFails(alice.collection("scheduled_backup_logs").doc(logId).delete());
 });
 
+// 16. Donations & CSR Ledger (donations): Strict auth, Officer RBAC, Schema Validation, & Immutable Receipts
+test("Donations collection enforces authentication, officer RBAC, schema validation, and immutable receipts", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+  const donationId = "don_1797000000_ab12cd34";
+
+  const validDonation = {
+    donationId: donationId,
+    donorName: "PT Agro Mukomuko",
+    donorOrg: "CSR Perkebunan Sawit",
+    type: "UANG",
+    amountOrQty: 25000000,
+    unit: "IDR",
+    receivedAt: now,
+    receivedByNip: "197302182006041005",
+    receivedByRole: "Petugas Lapangan TRC / Logistik",
+    targetIncidentId: "ics_active_mukomuko",
+    receiptNo: "BTT-MMK/202612/0001",
+    notes: "Bantuan tanggap darurat banjir Kec. Air Dikit",
+    syncStatus: "SENT_CLOUD",
+  };
+
+  // Unauthenticated reads and writes MUST fail
+  await assertFails(unauth.collection("donations").doc(donationId).get());
+  await assertFails(unauth.collection("donations").doc(donationId).set(validDonation));
+
+  // Non-authorized roles (Warga / Relawan) MUST fail
+  await assertFails(
+    alice.collection("donations").doc(donationId).set({
+      ...validDonation,
+      receivedByRole: "Warga",
+    })
+  );
+  await assertFails(
+    alice.collection("donations").doc(donationId).set({
+      ...validDonation,
+      receivedByRole: "Relawan Kebencanaan",
+    })
+  );
+
+  // Ghost fields and invalid donation type / negative amount MUST fail
+  await assertFails(
+    alice.collection("donations").doc(donationId).set({
+      ...validDonation,
+      ghostField: "hacked",
+    })
+  );
+  await assertFails(
+    alice.collection("donations").doc(donationId).set({
+      ...validDonation,
+      type: "CRYPTO",
+    })
+  );
+  await assertFails(
+    alice.collection("donations").doc(donationId).set({
+      ...validDonation,
+      amountOrQty: 0,
+    })
+  );
+
+  // Valid authorized officer (Manajer/Operator/Logistik/TRC/Koord. Administrasi) create succeeds
+  await assertSucceeds(
+    alice.collection("donations").doc(donationId).set(validDonation, { merge: true })
+  );
+  await assertSucceeds(alice.collection("donations").doc(donationId).get());
+
+  // Idempotent SetOptions.merge() update with same receiptNo succeeds (e.g., Koord. Administrasi updates notes)
+  await assertSucceeds(
+    alice.collection("donations").doc(donationId).set(
+      {
+        ...validDonation,
+        receivedByRole: "Koord. Administrasi",
+        notes: "Telah diterima dan diverifikasi gudang posko.",
+      },
+      { merge: true }
+    )
+  );
+
+  // Tampering receiptNo on existing donation MUST fail
+  await assertFails(
+    alice.collection("donations").doc(donationId).set(
+      {
+        ...validDonation,
+        receiptNo: "BTT-PALSU/9999",
+      },
+      { merge: true }
+    )
+  );
+
+  // Delete is permanently forbidden to preserve CSR financial audit trail
+  await assertFails(alice.collection("donations").doc(donationId).delete());
+});
+
+
 
 
 

@@ -152,10 +152,10 @@ fun TrcCommandAndRapidAssessmentScreen(
         trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 14)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 15)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..14) {
-            selectedTab = initialSubTab.coerceIn(0, 14)
+        if (highlightIcInstructionId != null || initialSubTab in 0..15) {
+            selectedTab = initialSubTab.coerceIn(0, 15)
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -413,6 +413,12 @@ fun TrcCommandAndRapidAssessmentScreen(
                         modifier = Modifier.testTag("tab_heavy_equipment_routing"),
                         text = { Text("15. Alat Berat & Rute", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     )
+                    Tab(
+                        selected = selectedTab == 15,
+                        onClick = { selectedTab = 15 },
+                        modifier = Modifier.testTag("tab_donation_csr"),
+                        text = { Text("16. Donasi & CSR", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
                 }
             }
 
@@ -536,6 +542,15 @@ fun TrcCommandAndRapidAssessmentScreen(
                         officerName = officerName,
                         officerNip = officerNip,
                         officerRole = officerRole
+                    )
+                }
+                15 -> if (isOfficerSessionActive) {
+                    DonationPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole,
+                        defaultIncidentId = commandRecord.id,
+                        defaultIncidentName = commandRecord.incidentName
                     )
                 }
             }

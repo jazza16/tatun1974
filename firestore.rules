@@ -1670,6 +1670,66 @@ service cloud.firestore {
                     && isValidScheduledBackupLog(incoming());
       allow update, delete: if false;
     }
+
+    // 22. Donasi & CSR Penanggulangan Bencana (RBAC Petugas: Manajer/Operator/Logistik/TRC/Koord. Administrasi)
+    function isDonationOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat|relawan|volunteer).*')
+          && role.matches('(?i).*(manajer|operator|logistik|posko|trc|koord|administrasi|pengawas|supervisor|sekretaris|kabid|kalak|pusdalops|superadmin).*');
+    }
+
+    function isValidDonation(data) {
+      return data.donationId is string && data.donationId.size() >= 1 && data.donationId.size() <= 128
+          && data.donorName is string && data.donorName.size() >= 2 && data.donorName.size() <= 150
+          && data.donorOrg is string && data.donorOrg.size() >= 1 && data.donorOrg.size() <= 200
+          && data.type is string && data.type in ['UANG', 'BARANG', 'JASA']
+          && data.amountOrQty is number && data.amountOrQty > 0 && data.amountOrQty <= 100000000000
+          && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40
+          && data.receivedAt is int && data.receivedAt > 0
+          && data.receivedByNip is string && data.receivedByNip.size() >= 1 && data.receivedByNip.size() <= 64
+          && isDonationOfficerRole(data.receivedByRole)
+          && data.targetIncidentId is string && data.targetIncidentId.size() >= 1 && data.targetIncidentId.size() <= 128
+          && data.receiptNo is string && data.receiptNo.size() >= 3 && data.receiptNo.size() <= 80
+          && data.notes is string && data.notes.size() <= 1000
+          && data.syncStatus is string && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
+    match /donations/{donationId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(donationId)
+                    && incoming().donationId == donationId
+                    && incoming().keys().hasAll([
+                         'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
+                         'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
+                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
+                         'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
+                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
+                       ])
+                    && isValidDonation(incoming());
+      allow update: if isSignedIn()
+                    && isValidId(donationId)
+                    && incoming().donationId == donationId
+                    && incoming().donationId == existing().donationId
+                    && incoming().receiptNo == existing().receiptNo
+                    && incoming().keys().hasAll([
+                         'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
+                         'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
+                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
+                       ])
+                    && incoming().keys().hasOnly([
+                         'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
+                         'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
+                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
+                       ])
+                    && isValidDonation(incoming());
+      allow delete: if false;
+    }
   }
 }
 
