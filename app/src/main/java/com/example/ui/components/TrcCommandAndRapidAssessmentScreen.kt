@@ -3,6 +3,8 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -103,6 +106,108 @@ private val CmdGreen = Color(0xFF16A34A)
 private val CmdRed = Color(0xFFDC2626)
 
 /**
+ * Model Sub-Tab internal di dalam Klaster Komando TRC.
+ * Mempertahankan indeks [tabIndex] (0..15) lama sehingga Composable modul tidak perlu diubah.
+ */
+data class KomandoSubTab(
+    val title: String,
+    val tabIndex: Int,
+    val testTag: String
+)
+
+/**
+ * 6 Klaster Induk Navigasi Layar Komando TRC & Kaji Cepat BPBD Kabupaten Mukomuko.
+ * Mengkonsolidasikan seluruh fungsi operasional dan modul PRD ke dalam arsitektur terstruktur.
+ */
+enum class KomandoCluster(
+    val title: String,
+    val testTag: String,
+    val defaultTabIndex: Int,
+    val allTabIndices: Set<Int>,
+    val subTabs: List<KomandoSubTab>
+) {
+    KAJI_POSKO(
+        title = "KAJI CEPAT & POSKO",
+        testTag = "cluster_kaji_posko",
+        defaultTabIndex = 0,
+        allTabIndices = setOf(0, 1, 3, 7, 8),
+        subTabs = listOf(
+            KomandoSubTab("Kaji Cepat Insiden", 0, "tab_incident_command_system"),
+            KomandoSubTab("Personil & Posko", 3, "tab_trc_posko_coordination"),
+            KomandoSubTab("Kesehatan Posko", 7, "tab_trc_posko_health"),
+            KomandoSubTab("Kapasitas Shelter", 8, "tab_shelter_facility")
+        )
+    ),
+    OPERASI_TRC(
+        title = "OPERASI TRC",
+        testTag = "cluster_operasi_trc",
+        defaultTabIndex = 4,
+        allTabIndices = setOf(4, 5, 6),
+        subTabs = listOf(
+            KomandoSubTab("Personil TRC & SPT", 4, "tab_trc_personnel_spt"),
+            KomandoSubTab("Aset & Alat TRC", 6, "tab_trc_asset_inventory"),
+            KomandoSubTab("Mesh Offline TRC", 5, "tab_trc_tactical_mesh")
+        )
+    ),
+    LOGISTIK_DONASI(
+        title = "LOGISTIK & DONASI",
+        testTag = "cluster_logistik_donasi",
+        defaultTabIndex = 2,
+        allTabIndices = setOf(2, 11, 15),
+        subTabs = listOf(
+            KomandoSubTab("Gudang/Logistik", 2, "tab_trc_needs_logistics"),
+            KomandoSubTab("Distribusi", 15, "tab_donation_csr"),
+            KomandoSubTab("Manajemen Donasi", 11, "tab_donation_management")
+        )
+    ),
+    PASCA_BENCANA(
+        title = "PASCA-BENCANA",
+        testTag = "cluster_pasca_bencana",
+        defaultTabIndex = 2,
+        allTabIndices = setOf(2, 10),
+        subTabs = listOf(
+            KomandoSubTab("DALA", 2, "tab_trc_dala"),
+            KomandoSubTab("Rehabilitasi Rumah", 10, "tab_rehabilitation_progress")
+        )
+    ),
+    MITIGASI_EWS(
+        title = "MITIGASI & EWS",
+        testTag = "cluster_mitigasi_ews",
+        defaultTabIndex = 13,
+        allTabIndices = setOf(13, 14),
+        subTabs = listOf(
+            KomandoSubTab("Sensor EWS & Zonasi", 13, "tab_ews_geojson_zonasi"),
+            KomandoSubTab("Rute Evakuasi/Alat Berat & Rute", 14, "tab_heavy_equipment_routing")
+        )
+    ),
+    KOMANDO_PUBLIK(
+        title = "KOMANDO & PUBLIK",
+        testTag = "cluster_komando_publik",
+        defaultTabIndex = 9,
+        allTabIndices = setOf(9, 12),
+        subTabs = listOf(
+            KomandoSubTab("Koordinasi OPD", 9, "tab_clustered_opd"),
+            KomandoSubTab("Transparansi Publik", 12, "tab_public_transparency")
+        )
+    );
+
+    companion object {
+        fun fromTabIndex(tabIndex: Int): KomandoCluster {
+            return when (tabIndex) {
+                0, 1, 3, 7, 8 -> KAJI_POSKO
+                4, 5, 6 -> OPERASI_TRC
+                11, 15 -> LOGISTIK_DONASI
+                10 -> PASCA_BENCANA
+                2 -> LOGISTIK_DONASI
+                13, 14 -> MITIGASI_EWS
+                9, 12 -> KOMANDO_PUBLIK
+                else -> KAJI_POSKO
+            }
+        }
+    }
+}
+
+/**
  * Modul Sistem Informasi Insiden Komando, Kaji Cepat (Rapid Assessment) & Penugasan Personil TRC BPBD
  * Kabupaten Mukomuko — mengacu pada Peraturan Kepala BNPB Nomor 9 Tahun 2008 tentang Prosedur Tetap TRC.
  *
@@ -152,10 +257,20 @@ fun TrcCommandAndRapidAssessmentScreen(
         trcRepo.findMatchingWarehouseStocks(assessment.urgentNeeds)
     }
 
+    var selectedCluster by rememberSaveable {
+        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 15)))
+    }
     var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 15)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
         if (highlightIcInstructionId != null || initialSubTab in 0..15) {
-            selectedTab = initialSubTab.coerceIn(0, 15)
+            val target = initialSubTab.coerceIn(0, 15)
+            selectedTab = target
+            selectedCluster = KomandoCluster.fromTabIndex(target)
+        }
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab !in selectedCluster.allTabIndices) {
+            selectedCluster = KomandoCluster.fromTabIndex(selectedTab)
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
@@ -315,109 +430,150 @@ fun TrcCommandAndRapidAssessmentScreen(
                 }
             }
 
-            // 5 TAB UTAMA: INSIDEN KOMANDO (ICS) + 4 FUNGSI TRC & SURAT PENUGASAN KALAKSA
+            // =========================================================================
+            // 1. BARIS KLASTER INDUK (6 KLASTER HORIZONTAL TACTICAL DARK HUD)
+            // =========================================================================
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF070B12))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                KomandoCluster.entries.forEach { cluster ->
+                    val isClusterSelected = selectedCluster == cluster
+                    val clusterAccent = when (cluster) {
+                        KomandoCluster.KAJI_POSKO -> CmdAmber
+                        KomandoCluster.OPERASI_TRC -> CmdOrange
+                        KomandoCluster.LOGISTIK_DONASI -> CmdGreen
+                        KomandoCluster.PASCA_BENCANA -> Color(0xFF818CF8)
+                        KomandoCluster.MITIGASI_EWS -> Color(0xFFF43F5E)
+                        KomandoCluster.KOMANDO_PUBLIK -> CmdCyan
+                    }
+
+                    FilterChip(
+                        selected = isClusterSelected,
+                        onClick = {
+                            selectedCluster = cluster
+                            if (selectedTab !in cluster.allTabIndices) {
+                                selectedTab = cluster.defaultTabIndex
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = cluster.title,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isClusterSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (isClusterSelected) Color.White else Color(0xFF94A3B8)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color(0xFF1E293B),
+                            selectedContainerColor = clusterAccent.copy(alpha = 0.25f),
+                            labelColor = Color(0xFF94A3B8),
+                            selectedLabelColor = Color.White
+                        ),
+                        border = BorderStroke(
+                            width = if (isClusterSelected) 1.5.dp else 1.dp,
+                            color = if (isClusterSelected) clusterAccent else Color(0xFF334155)
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag(cluster.testTag)
+                    )
+                }
+            }
+
+            // =========================================================================
+            // 2. BARIS SUB-TAB INTERNAL KLASTER TERPILIH
+            // =========================================================================
+            val currentSubTabs = selectedCluster.subTabs
+            val activeSubTabIndex = currentSubTabs.indexOfFirst {
+                if (it.tabIndex == 0) selectedTab == 0 || selectedTab == 1 else selectedTab == it.tabIndex
+            }.coerceAtLeast(0)
+
             PrimaryScrollableTabRow(
-                selectedTabIndex = selectedTab,
+                selectedTabIndex = activeSubTabIndex,
                 containerColor = Color(0xFF090E17),
                 contentColor = CmdAmber,
                 edgePadding = 12.dp
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    modifier = Modifier.testTag("tab_incident_command_system"),
-                    text = { Text("1. Insiden Komando (IC)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    modifier = Modifier.testTag("tab_trc_rapid_assessment"),
-                    text = { Text("2. Kaji Cepat (Rapid)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    modifier = Modifier.testTag("tab_trc_needs_logistics"),
-                    text = { Text("3. Dampak, DALA & Logistik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    modifier = Modifier.testTag("tab_trc_posko_coordination"),
-                    text = { Text("4. Posko & Lintas Sektor", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
-                    modifier = Modifier.testTag("tab_trc_personnel_spt"),
-                    text = { Text("5. Personil TRC & SPT (${allAsnRoster.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 5,
-                    onClick = { selectedTab = 5 },
-                    modifier = Modifier.testTag("tab_trc_tactical_mesh"),
-                    text = { Text("6. Mesh Offline TRC", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                if (isOfficerSessionActive) {
+                currentSubTabs.forEach { subTab ->
+                    val isSubTabSelected = if (subTab.tabIndex == 0) {
+                        selectedTab == 0 || selectedTab == 1
+                    } else {
+                        selectedTab == subTab.tabIndex
+                    }
                     Tab(
-                        selected = selectedTab == 6,
-                        onClick = { selectedTab = 6 },
-                        modifier = Modifier.testTag("tab_trc_asset_inventory"),
-                        text = { Text("7. Aset & Alat TRC", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        selected = isSubTabSelected,
+                        onClick = { selectedTab = subTab.tabIndex },
+                        modifier = Modifier.testTag(subTab.testTag),
+                        text = {
+                            Text(
+                                text = subTab.title,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSubTabSelected) FontWeight.ExtraBold else FontWeight.Bold
+                            )
+                        }
                     )
-                    Tab(
-                        selected = selectedTab == 7,
-                        onClick = { selectedTab = 7 },
-                        modifier = Modifier.testTag("tab_trc_posko_health"),
-                        text = { Text("8. Kesehatan Posko", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+
+            // =========================================================================
+            // 3. SUB-MODE TOGGLE KHUSUS KAJI CEPAT INSIDEN (IC VS FORM RAPID)
+            // =========================================================================
+            if (selectedCluster == KomandoCluster.KAJI_POSKO && (selectedTab == 0 || selectedTab == 1)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF0C1322))
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        label = {
+                            Text(
+                                text = "1. Insiden Komando (IC)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color(0xFF1E293B),
+                            selectedContainerColor = CmdAmber.copy(alpha = 0.25f),
+                            labelColor = Color(0xFF94A3B8),
+                            selectedLabelColor = CmdAmber
+                        ),
+                        border = BorderStroke(1.dp, if (selectedTab == 0) CmdAmber else Color(0xFF334155)),
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("tab_sub_incident_command")
                     )
-                    Tab(
-                        selected = selectedTab == 8,
-                        onClick = { selectedTab = 8 },
-                        modifier = Modifier.testTag("tab_shelter_facility"),
-                        text = { Text("9. Kapasitas Shelter", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 9,
-                        onClick = { selectedTab = 9 },
-                        modifier = Modifier.testTag("tab_clustered_opd"),
-                        text = { Text("10. Koordinasi OPD", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 10,
-                        onClick = { selectedTab = 10 },
-                        modifier = Modifier.testTag("tab_rehabilitation_progress"),
-                        text = { Text("11. Rehabilitasi Rumah", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 11,
-                        onClick = { selectedTab = 11 },
-                        modifier = Modifier.testTag("tab_donation_management"),
-                        text = { Text("12. Manajemen Donasi", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 12,
-                        onClick = { selectedTab = 12 },
-                        modifier = Modifier.testTag("tab_public_transparency"),
-                        text = { Text("13. Transparansi Publik", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 13,
-                        onClick = { selectedTab = 13 },
-                        modifier = Modifier.testTag("tab_ews_geojson_zonasi"),
-                        text = { Text("14. Sensor EWS & Zonasi", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 14,
-                        onClick = { selectedTab = 14 },
-                        modifier = Modifier.testTag("tab_heavy_equipment_routing"),
-                        text = { Text("15. Alat Berat & Rute", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    Tab(
-                        selected = selectedTab == 15,
-                        onClick = { selectedTab = 15 },
-                        modifier = Modifier.testTag("tab_donation_csr"),
-                        text = { Text("16. Donasi & CSR", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    FilterChip(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        label = {
+                            Text(
+                                text = "2. Form Kaji Cepat (Rapid)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color(0xFF1E293B),
+                            selectedContainerColor = CmdCyan.copy(alpha = 0.25f),
+                            labelColor = Color(0xFF94A3B8),
+                            selectedLabelColor = CmdCyan
+                        ),
+                        border = BorderStroke(1.dp, if (selectedTab == 1) CmdCyan else Color(0xFF334155)),
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("tab_trc_rapid_assessment")
                     )
                 }
             }

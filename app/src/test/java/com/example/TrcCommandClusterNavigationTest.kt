@@ -1,0 +1,175 @@
+package com.example
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.OfficerAuthManager
+import com.example.ui.components.KomandoCluster
+import com.example.ui.components.TrcCommandAndRapidAssessmentScreen
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h915dp-xxhdpi")
+class TrcCommandClusterNavigationTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private lateinit var context: Context
+
+    @Before
+    fun setup() {
+        context = ApplicationProvider.getApplicationContext()
+        context.getSharedPreferences("bpbd_officer_auth_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("is_officer_logged_in", true)
+            .putString("officer_name", "AHMAD HIDAYAT SYAH")
+            .putString("officer_badge_id", "197302182006041005")
+            .putString("officer_role", "Petugas Lapangan TRC / Logistik")
+            .commit()
+        OfficerAuthManager(context)
+    }
+
+    @After
+    fun teardown() {
+        context.getSharedPreferences("bpbd_officer_auth_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+    }
+
+    @Test
+    fun `komando cluster enum maps all 16 tabs correctly to 6 clusters`() {
+        val clusters = KomandoCluster.entries
+        assertEquals(6, clusters.size)
+
+        val expectedClusterTags = setOf(
+            "cluster_kaji_posko",
+            "cluster_operasi_trc",
+            "cluster_logistik_donasi",
+            "cluster_pasca_bencana",
+            "cluster_mitigasi_ews",
+            "cluster_komando_publik"
+        )
+        assertEquals(expectedClusterTags, clusters.map { it.testTag }.toSet())
+
+        // Verify sub-tabs in each cluster
+        assertEquals(
+            listOf("Kaji Cepat Insiden", "Personil & Posko", "Kesehatan Posko", "Kapasitas Shelter"),
+            KomandoCluster.KAJI_POSKO.subTabs.map { it.title }
+        )
+        assertEquals(
+            listOf("Personil TRC & SPT", "Aset & Alat TRC", "Mesh Offline TRC"),
+            KomandoCluster.OPERASI_TRC.subTabs.map { it.title }
+        )
+        assertEquals(
+            listOf("Gudang/Logistik", "Distribusi", "Manajemen Donasi"),
+            KomandoCluster.LOGISTIK_DONASI.subTabs.map { it.title }
+        )
+        assertEquals(
+            listOf("DALA", "Rehabilitasi Rumah"),
+            KomandoCluster.PASCA_BENCANA.subTabs.map { it.title }
+        )
+        assertEquals(
+            listOf("Sensor EWS & Zonasi", "Rute Evakuasi/Alat Berat & Rute"),
+            KomandoCluster.MITIGASI_EWS.subTabs.map { it.title }
+        )
+        assertEquals(
+            listOf("Koordinasi OPD", "Transparansi Publik"),
+            KomandoCluster.KOMANDO_PUBLIK.subTabs.map { it.title }
+        )
+
+        // Verify fromTabIndex mapping
+        assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(0))
+        assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(1))
+        assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(3))
+        assertEquals(KomandoCluster.OPERASI_TRC, KomandoCluster.fromTabIndex(4))
+        assertEquals(KomandoCluster.OPERASI_TRC, KomandoCluster.fromTabIndex(5))
+        assertEquals(KomandoCluster.OPERASI_TRC, KomandoCluster.fromTabIndex(6))
+        assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(7))
+        assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(8))
+        assertEquals(KomandoCluster.KOMANDO_PUBLIK, KomandoCluster.fromTabIndex(9))
+        assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(10))
+        assertEquals(KomandoCluster.LOGISTIK_DONASI, KomandoCluster.fromTabIndex(11))
+        assertEquals(KomandoCluster.KOMANDO_PUBLIK, KomandoCluster.fromTabIndex(12))
+        assertEquals(KomandoCluster.MITIGASI_EWS, KomandoCluster.fromTabIndex(13))
+        assertEquals(KomandoCluster.MITIGASI_EWS, KomandoCluster.fromTabIndex(14))
+        assertEquals(KomandoCluster.LOGISTIK_DONASI, KomandoCluster.fromTabIndex(15))
+    }
+
+    @Test
+    fun `trc command screen renders 6 cluster buttons and navigates sub-tabs seamlessly`() {
+        composeTestRule.setContent {
+            TrcCommandAndRapidAssessmentScreen(
+                officerName = "AHMAD HIDAYAT SYAH",
+                officerNip = "197302182006041005",
+                officerRole = "Petugas Lapangan TRC / Logistik",
+                initialSubTab = 0,
+                onClose = {}
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        // 1. Verify 6 Cluster buttons exist with required testTags
+        composeTestRule.onNodeWithTag("cluster_kaji_posko").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cluster_operasi_trc").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cluster_logistik_donasi").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cluster_pasca_bencana").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cluster_mitigasi_ews").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cluster_komando_publik").assertIsDisplayed()
+
+        // 2. Default cluster is KAJI CEPAT & POSKO, and default sub-tab is Kaji Cepat Insiden
+        composeTestRule.onNodeWithText("Kaji Cepat Insiden").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_incident_command_system").assertIsDisplayed()
+
+        // 3. Switch to OPERASI TRC
+        composeTestRule.onNodeWithTag("cluster_operasi_trc").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Personil TRC & SPT").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Aset & Alat TRC").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mesh Offline TRC").assertIsDisplayed()
+
+        // 4. Click Mesh Offline TRC - must remain accessible
+        composeTestRule.onNodeWithTag("tab_trc_tactical_mesh").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Mesh Offline TRC").assertIsDisplayed()
+
+        // 5. Switch to LOGISTIK & DONASI
+        composeTestRule.onNodeWithTag("cluster_logistik_donasi").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Gudang/Logistik").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Distribusi").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manajemen Donasi").assertIsDisplayed()
+
+        // 6. Switch to PASCA-BENCANA
+        composeTestRule.onNodeWithTag("cluster_pasca_bencana").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("DALA").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Rehabilitasi Rumah").assertIsDisplayed()
+
+        // 7. Switch to MITIGASI & EWS
+        composeTestRule.onNodeWithTag("cluster_mitigasi_ews").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Sensor EWS & Zonasi").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Rute Evakuasi/Alat Berat & Rute").assertIsDisplayed()
+
+        // 8. Switch to KOMANDO & PUBLIK
+        composeTestRule.onNodeWithTag("cluster_komando_publik").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Koordinasi OPD").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Transparansi Publik").assertIsDisplayed()
+    }
+}
