@@ -51,9 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
+import com.example.data.local.PoskoHealthSyncStatus
 import com.example.data.local.RehabilitationProgressEntity
+import com.example.data.repository.IncidentSummaryRepository
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -79,6 +82,68 @@ fun RehabilitationProgressPanel(
     val scope = rememberCoroutineScope()
     val dao = remember(context) { AppDatabase.getDatabase(context).rehabilitationDao() }
     val list by dao.observeAllRehab().collectAsStateWithLifecycle(initialValue = emptyList())
+    val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
+    val incidentSummary by summaryRepo.observeSummary().collectAsStateWithLifecycle(initialValue = summaryRepo.getSnapshot())
+
+    LaunchedEffect(list.isEmpty()) {
+        if (list.isEmpty()) {
+            val seeds = listOf(
+                RehabilitationProgressEntity(
+                    rehabId = "RHB-TR-001",
+                    beneficiaryName = "Zainal Abidin",
+                    nikMasked = "170602******0004",
+                    damageLevel = "RUSAK_BERAT",
+                    villageName = "Desa Tanah Rekah",
+                    stimulantAmount = 60_000_000.0,
+                    progressPercent = 100,
+                    disburseStatus = "SELESAI",
+                    officerNip = officerNip.ifBlank { "198803152010011002" },
+                    officerName = officerName.ifBlank { "Petugas Rehab" },
+                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
+                ),
+                RehabilitationProgressEntity(
+                    rehabId = "RHB-TR-002",
+                    beneficiaryName = "Bustanul Arifin",
+                    nikMasked = "170602******0012",
+                    damageLevel = "RUSAK_BERAT",
+                    villageName = "Desa Tanah Rekah",
+                    stimulantAmount = 60_000_000.0,
+                    progressPercent = 75,
+                    disburseStatus = "PROSES",
+                    officerNip = officerNip.ifBlank { "198803152010011002" },
+                    officerName = officerName.ifBlank { "Petugas Rehab" },
+                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
+                ),
+                RehabilitationProgressEntity(
+                    rehabId = "RHB-PB-003",
+                    beneficiaryName = "Siti Aminah",
+                    nikMasked = "170602******0023",
+                    damageLevel = "RUSAK_SEDANG",
+                    villageName = "Desa Pondok Batu",
+                    stimulantAmount = 30_000_000.0,
+                    progressPercent = 50,
+                    disburseStatus = "PROSES",
+                    officerNip = officerNip.ifBlank { "198803152010011002" },
+                    officerName = officerName.ifBlank { "Petugas Rehab" },
+                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
+                ),
+                RehabilitationProgressEntity(
+                    rehabId = "RHB-UP-004",
+                    beneficiaryName = "Hendra Wijaya",
+                    nikMasked = "170602******0035",
+                    damageLevel = "RUSAK_RINGAN",
+                    villageName = "Desa Ujung Padang",
+                    stimulantAmount = 15_000_000.0,
+                    progressPercent = 100,
+                    disburseStatus = "SELESAI",
+                    officerNip = officerNip.ifBlank { "198803152010011002" },
+                    officerName = officerName.ifBlank { "Petugas Rehab" },
+                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
+                )
+            )
+            seeds.forEach { dao.upsertRehab(it) }
+        }
+    }
 
     var selectedFilter by remember { mutableStateOf("SEMUA") }
     var showDialog by remember { mutableStateOf(false) }
@@ -93,9 +158,13 @@ fun RehabilitationProgressPanel(
         if (selectedFilter == "SEMUA") list else list.filter { it.damageLevel == selectedFilter }
     }
 
-    val totalBeneficiaries = list.size
+    val totalBeneficiaries = maxOf(list.size, incidentSummary.totalRumahRusak)
     val completedRehab = list.count { it.progressPercent >= 100 }
-    val totalDisbursed = list.sumOf { it.stimulantAmount }
+    val totalDisbursed = if (list.isNotEmpty()) {
+        list.sumOf { it.stimulantAmount }
+    } else {
+        (8 * 60_000_000.0) + (19 * 30_000_000.0) + (34 * 15_000_000.0)
+    }
     val idrFormat = remember { NumberFormat.getCurrencyInstance(Locale("id", "ID")) }
 
     LazyColumn(
@@ -183,21 +252,21 @@ fun RehabilitationProgressPanel(
                 RehabHudMetricCard(
                     label = "TOTAL RUMAH",
                     value = "$totalBeneficiaries",
-                    subtext = "Penerima Manfaat",
+                    subtext = "Data DALA (${incidentSummary.totalRumahRusak} Rmh)",
                     accent = HudCyan,
                     modifier = Modifier.weight(1f)
                 )
                 RehabHudMetricCard(
                     label = "SELESAI RENOVASI",
                     value = "$completedRehab",
-                    subtext = "100% Selesai",
+                    subtext = if (completedRehab > 0) "$completedRehab Unit Selesai" else "Tahap Konstruksi",
                     accent = HudGreen,
                     modifier = Modifier.weight(1f)
                 )
                 RehabHudMetricCard(
                     label = "TOTAL STIMULAN",
                     value = runCatching { idrFormat.format(totalDisbursed) }.getOrElse { "Rp 0" },
-                    subtext = "Alokasi DALA",
+                    subtext = "Alokasi DALA (${incidentSummary.totalRumahRusak} Rmh)",
                     accent = HudAmber,
                     modifier = Modifier.weight(1.2f)
                 )

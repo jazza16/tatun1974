@@ -178,7 +178,11 @@ class PoskoHealthManager(
         return evaluasiDetailKlb(poskoId = poskoId, tanggal = tanggal).status
     }
 
-    suspend fun evaluasiDetailKlb(poskoId: String, tanggal: String): PoskoKlbEvaluationResult {
+    suspend fun evaluasiDetailKlb(
+        poskoId: String,
+        tanggal: String,
+        fallbackRefugees: Int = 0
+    ): PoskoKlbEvaluationResult {
         val cleanPosko = poskoId.trim()
         val cleanTanggal = tanggal.trim()
         val allDaily = dao.getHealthDailyByPoskoFlow(cleanPosko).first()
@@ -194,7 +198,8 @@ class PoskoHealthManager(
         }
 
         val totalCases = entriesIn24h.sumOf { it.kasusDiare + it.kasusDemam + it.kasusIspa }
-        val totalPengungsi = entriesIn24h.maxOfOrNull { it.totalPengungsi } ?: 0
+        val reportPengungsi = entriesIn24h.maxOfOrNull { it.totalPengungsi } ?: 0
+        val totalPengungsi = if (reportPengungsi > 0) reportPengungsi else fallbackRefugees
         val pct = if (totalPengungsi > 0) (totalCases.toDouble() / totalPengungsi.toDouble()) * 100.0 else 0.0
 
         val isCaseThresholdMet = totalCases >= 3

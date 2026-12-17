@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -160,35 +161,35 @@ fun PoskoHealthPanel(
     val dao = remember(context) { AppDatabase.getDatabase(context).poskoHealthDao() }
     val manager = remember(context) { PoskoHealthManager.getInstance(context) }
 
-    val resolvedPoskoList = remember(poskoOptions, context) {
+    val poskoRepo = remember(context) { PoskoLogisticsRepository.getInstance(context) }
+    val poskoUnits by poskoRepo.poskoUnits.collectAsStateWithLifecycle()
+
+    val resolvedPoskoList = remember(poskoOptions, poskoUnits) {
         if (poskoOptions.isNotEmpty()) {
             poskoOptions
+        } else if (poskoUnits.isNotEmpty()) {
+            poskoUnits.map { unit ->
+                val catalogMatch = MukomukoVolunteerPoskoCatalog.POSKO_LIST.firstOrNull {
+                    it.districtName.equals(unit.district, ignoreCase = true) ||
+                        unit.poskoName.contains(it.districtName, ignoreCase = true)
+                }
+                PoskoHealthSelectorItem(
+                    poskoId = unit.poskoId,
+                    poskoName = "${unit.poskoName} (${unit.district})",
+                    defaultRefugees = unit.totalJiwa,
+                    latitude = catalogMatch?.latitude,
+                    longitude = catalogMatch?.longitude
+                )
+            }
         } else {
-            val repoUnits = PoskoLogisticsRepository.getInstance(context).poskoUnits.value
-            if (repoUnits.isNotEmpty()) {
-                repoUnits.map { unit ->
-                    val catalogMatch = MukomukoVolunteerPoskoCatalog.POSKO_LIST.firstOrNull {
-                        it.districtName.equals(unit.district, ignoreCase = true) ||
-                            unit.poskoName.contains(it.districtName, ignoreCase = true)
-                    }
-                    PoskoHealthSelectorItem(
-                        poskoId = unit.poskoId,
-                        poskoName = "${unit.poskoName} (${unit.district})",
-                        defaultRefugees = unit.totalJiwa,
-                        latitude = catalogMatch?.latitude,
-                        longitude = catalogMatch?.longitude
-                    )
-                }
-            } else {
-                MukomukoVolunteerPoskoCatalog.POSKO_LIST.mapIndexed { idx, pt ->
-                    PoskoHealthSelectorItem(
-                        poskoId = "POSKO-${String.format(Locale.US, "%02d", idx + 1)}",
-                        poskoName = "${pt.poskoName} (${pt.districtName})",
-                        defaultRefugees = pt.evacueeCount,
-                        latitude = pt.latitude,
-                        longitude = pt.longitude
-                    )
-                }
+            MukomukoVolunteerPoskoCatalog.POSKO_LIST.mapIndexed { idx, pt ->
+                PoskoHealthSelectorItem(
+                    poskoId = "POSKO-${String.format(Locale.US, "%02d", idx + 1)}",
+                    poskoName = "${pt.poskoName} (${pt.districtName})",
+                    defaultRefugees = pt.evacueeCount,
+                    latitude = pt.latitude,
+                    longitude = pt.longitude
+                )
             }
         }
     }
@@ -196,15 +197,29 @@ fun PoskoHealthPanel(
     var selectedPoskoId by rememberSaveable {
         mutableStateOf(
             initialPoskoId.trim().ifBlank {
-                resolvedPoskoList.firstOrNull()?.poskoId ?: "POSKO-01"
+                resolvedPoskoList.firstOrNull()?.poskoId ?: "posko_mm_01"
             }
         )
     }
-    val selectedPoskoItem = remember(resolvedPoskoList, selectedPoskoId) {
-        resolvedPoskoList.firstOrNull { it.poskoId == selectedPoskoId }
+
+    val selectedPoskoUnit = remember(poskoUnits, selectedPoskoId) {
+        poskoUnits.firstOrNull { it.poskoId == selectedPoskoId || it.poskoCode == selectedPoskoId }
+    }
+
+    val selectedPoskoItem = remember(resolvedPoskoList, selectedPoskoId, selectedPoskoUnit) {
+        resolvedPoskoList.firstOrNull { it.poskoId == selectedPoskoId || it.poskoId == selectedPoskoUnit?.poskoId }
+            ?: (selectedPoskoUnit?.let {
+                PoskoHealthSelectorItem(
+                    poskoId = it.poskoId,
+                    poskoName = "${it.poskoName} (${it.district})",
+                    defaultRefugees = it.totalJiwa
+                )
+            })
             ?: resolvedPoskoList.firstOrNull()
             ?: PoskoHealthSelectorItem(selectedPoskoId, selectedPoskoId)
     }
+
+    val selectedPoskoRefugees = selectedPoskoUnit?.totalJiwa ?: selectedPoskoItem.defaultRefugees
     var poskoDropdownExpanded by remember { mutableStateOf(false) }
 
     val todayIso = remember {
@@ -223,7 +238,7 @@ fun PoskoHealthPanel(
                 poskoId = selectedPoskoId,
                 tanggal = todayIso,
                 totalKasus24Jam = 0,
-                totalPengungsi = selectedPoskoItem.defaultRefugees,
+                totalPengungsi = selectedPoskoRefugees,
                 persentaseKasus = 0.0,
                 alasan = "Belum ada laporan 24 jam terakhir"
             )
@@ -231,8 +246,8 @@ fun PoskoHealthPanel(
     }
     var criticalMedicineCount by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(selectedPoskoId, dailyReports, todayIso) {
-        klbEvaluation = manager.evaluasiDetailKlb(selectedPoskoId, todayIso)
+    LaunchedEffect(selectedPoskoId, dailyReports, todayIso, selectedPoskoRefugees) {
+        klbEvaluation = manager.evaluasiDetailKlb(selectedPoskoId, todayIso, selectedPoskoRefugees)
     }
     LaunchedEffect(selectedPoskoId, medicineStocks) {
         criticalMedicineCount = manager.cekStokKritis(selectedPoskoId).size
@@ -290,9 +305,7 @@ fun PoskoHealthPanel(
             psychosocialLogs.count { it.syncStatus == PoskoHealthSyncStatus.PENDING_RELAY }
     }
 
-    val displayPengungsi = remember(dailyReports, selectedPoskoItem) {
-        dailyReports.firstOrNull()?.totalPengungsi ?: selectedPoskoItem.defaultRefugees
-    }
+    val displayPengungsi = selectedPoskoRefugees
     val displayKasusAktif = remember(dailyReports) {
         val latest = dailyReports.firstOrNull()
         if (latest == null) 0 else latest.kasusDiare + latest.kasusDemam + latest.kasusIspa + latest.kasusLain
@@ -570,7 +583,7 @@ fun PoskoHealthPanel(
                 0 -> PoskoHealthDailyTabContent(
                     poskoId = selectedPoskoId,
                     poskoName = selectedPoskoItem.poskoName,
-                    defaultRefugees = selectedPoskoItem.defaultRefugees,
+                    defaultRefugees = selectedPoskoRefugees,
                     canWrite = canWrite,
                     dailyReports = dailyReports,
                     onSubmitDaily = { total, balita, bumil, lansia, disabilitas, diare, demam, ispa, lain, keluhan, catatan ->

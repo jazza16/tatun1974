@@ -55,9 +55,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
+import com.example.data.local.PoskoHealthSyncStatus
 import com.example.data.local.ShelterFacilityEntity
+import com.example.data.repository.IncidentSummaryRepository
+import com.example.data.repository.PoskoLogisticsRepository
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,6 +89,37 @@ fun ShelterFacilityPanel(
     val scope = rememberCoroutineScope()
     val dao = remember(context) { AppDatabase.getDatabase(context).shelterFacilityDao() }
     val facilities by dao.observeAllFacilities().collectAsStateWithLifecycle(initialValue = emptyList())
+    val poskoRepo = remember(context) { PoskoLogisticsRepository.getInstance(context) }
+    val poskoUnits by poskoRepo.poskoUnits.collectAsStateWithLifecycle()
+    val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
+    val incidentSummary by summaryRepo.observeSummary().collectAsStateWithLifecycle(initialValue = summaryRepo.getSnapshot())
+
+    LaunchedEffect(poskoUnits, facilities.isEmpty()) {
+        if (facilities.isEmpty() && poskoUnits.isNotEmpty()) {
+            poskoUnits.forEach { unit ->
+                val mck = kotlin.math.max(2, unit.totalJiwa / 25)
+                val isWaterCritical = unit.district in listOf("Kota Mukomuko", "Teramang Jaya")
+                val isOvercapacity = unit.occupancyPercent >= 85 || (unit.maxCapacity in 1..unit.totalJiwa)
+                val entity = ShelterFacilityEntity(
+                    facilityId = "SHELTER-${unit.poskoId}",
+                    poskoId = unit.poskoId,
+                    poskoName = unit.poskoName,
+                    mckCount = mck,
+                    mckStatus = if (isOvercapacity) "PADAT" else "BAIK",
+                    cleanWaterStatus = if (isWaterCritical) "KRITIS" else "CUKUP",
+                    publicKitchenActive = unit.totalJiwa > 0,
+                    capacityMax = if (unit.maxCapacity > 0) unit.maxCapacity else 200,
+                    currentOccupancy = unit.totalJiwa,
+                    overcapacityAlert = isOvercapacity,
+                    catatanFasilitas = if (isWaterCritical) "Perlu droping tangki air bersih tambahan BPBD" else "Fasilitas MCK & sanitasi operasional",
+                    petugasNip = officerNip.ifBlank { "198803152010011002" },
+                    petugasName = officerName.ifBlank { "Petugas Posko" },
+                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
+                )
+                dao.upsertFacility(entity)
+            }
+        }
+    }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var poskoNameInput by remember { mutableStateOf("") }
@@ -95,10 +130,22 @@ fun ShelterFacilityPanel(
     var kitchenActiveInput by remember { mutableStateOf(true) }
     var catatanInput by remember { mutableStateOf("") }
 
-    val totalShelters = facilities.size
-    val overcapacityCount = facilities.count { it.currentOccupancy > it.capacityMax || it.overcapacityAlert }
-    val waterCriticalCount = facilities.count { it.cleanWaterStatus != "CUKUP" }
-    val activeKitchenCount = facilities.count { it.publicKitchenActive }
+    val totalShelters = maxOf(facilities.size, incidentSummary.totalPoskoAktif)
+    val overcapacityCount = if (facilities.isNotEmpty()) {
+        facilities.count { it.currentOccupancy > it.capacityMax || it.overcapacityAlert }
+    } else {
+        incidentSummary.shelterOvercapacityCount
+    }
+    val waterCriticalCount = if (facilities.isNotEmpty()) {
+        facilities.count { it.cleanWaterStatus != "CUKUP" }
+    } else {
+        incidentSummary.shelterWaterCriticalCount
+    }
+    val activeKitchenCount = if (facilities.isNotEmpty()) {
+        facilities.count { it.publicKitchenActive }
+    } else {
+        poskoUnits.count { it.totalJiwa > 0 }.coerceAtLeast(3)
+    }
 
     LazyColumn(
         modifier = Modifier

@@ -87,6 +87,7 @@ import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.IncidentCommandRecord
 import com.example.data.repository.IncidentCommandRepository
 import com.example.data.repository.PoskoLogisticCommodity
+import com.example.data.repository.IncidentSummaryRepository
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.TrcLogisticsFollowUpRequest
 import com.example.data.repository.TrcPeriodicUpdateLog
@@ -243,6 +244,8 @@ fun TrcCommandAndRapidAssessmentScreen(
     val trcRepo = remember(context) { TrcRapidAssessmentRepository.getInstance(context) }
     val poskoRepo = remember(context) { PoskoLogisticsRepository.getInstance(context) }
     val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
+    val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
+    val incidentSummary by summaryRepo.observeSummary().collectAsStateWithLifecycle(initialValue = summaryRepo.getSnapshot())
 
     val assessment by trcRepo.assessment.collectAsStateWithLifecycle()
     val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
@@ -391,14 +394,14 @@ fun TrcCommandAndRapidAssessmentScreen(
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text("KAJI CEPAT INSIDEN", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
                         Text(
-                            text = "${assessment.totalEvacuees} Pengungsi • ${assessment.totalHousesDamaged} Rmh",
+                            text = "${incidentSummary.totalPengungsi} Pengungsi • ${incidentSummary.totalRumahRusak} Rmh",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             lineHeight = 16.5.sp
                         )
                         Text(
-                            text = "Kec. ${assessment.district} • Rentan: ${assessment.totalVulnerable}",
+                            text = "Kec. ${incidentSummary.primaryDistrict} • Rentan: ${incidentSummary.totalKelompokRentan}",
                             fontSize = 10.sp,
                             color = Color(0xFF94A3B8),
                             lineHeight = 13.5.sp
@@ -414,14 +417,14 @@ fun TrcCommandAndRapidAssessmentScreen(
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text("PERSONIL & POSKO", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = CmdCyan)
                         Text(
-                            text = "${allAsnRoster.size} ASN • ${poskoUnits.size} Posko",
+                            text = "${allAsnRoster.size} ASN • ${incidentSummary.totalPoskoAktif} Posko",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             lineHeight = 16.5.sp
                         )
                         Text(
-                            text = if (assessment.lastSyncedDalaAt.isNotBlank()) "DALA: Tersinkron" else "Belum disinkronkan",
+                            text = if (assessment.lastSyncedDalaAt.isNotBlank()) "DALA: Tersinkron" else "SSOT: ${incidentSummary.totalPoskoAktif} Posko Aktif",
                             fontSize = 10.sp,
                             color = if (assessment.lastSyncedDalaAt.isNotBlank()) Color(0xFF86EFAC) else CmdAmber,
                             lineHeight = 13.5.sp
