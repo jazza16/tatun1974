@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
 import com.example.data.local.DonationRecordEntity
+import com.example.data.local.OfficerAuthManager
+import com.example.data.repository.DonationManager
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,6 +84,13 @@ fun DonationManagementPanel(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val authManager = remember(context) { OfficerAuthManager(context.applicationContext) }
+    val effectiveName = remember(officerName, authManager) {
+        authManager.getOfficerName().trim().ifBlank { officerName.trim() }.ifBlank { "Petugas Sesi Login BPBD" }
+    }
+    val effectiveNip = remember(officerNip, authManager) {
+        authManager.getOfficerBadgeId().trim().ifBlank { officerNip.trim() }.ifBlank { "BPBD-MMK" }
+    }
     val dao = remember(context) { AppDatabase.getDatabase(context).donationDao() }
     val list by dao.observeAllDonations().collectAsStateWithLifecycle(initialValue = emptyList())
 
@@ -249,7 +261,11 @@ fun DonationManagementPanel(
             }
         } else {
             items(filteredList, key = { it.donationId }) { item ->
-                DonationItemCard(item = item)
+                DonationItemCard(
+                    item = item,
+                    sessionOfficerName = effectiveName,
+                    sessionOfficerNip = effectiveNip
+                )
             }
         }
     }
@@ -269,6 +285,40 @@ fun DonationManagementPanel(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = HudCard,
+                        border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("donation_mgmt_session_officer_lock")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Sesi Petugas Terkunci",
+                                tint = HudCyan,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Petugas Penerima & TTE: $effectiveName (NIP. $effectiveNip)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Hanya Petugas di sesi login yang Mencatat Donasi (opsi nama ASN lain tidak tersedia).",
+                                    fontSize = 10.sp,
+                                    color = HudCyan
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = donorNameInput,
                         onValueChange = { donorNameInput = it },
@@ -304,15 +354,15 @@ fun DonationManagementPanel(
                             quantityOrAmount = qty,
                             description = descInput.trim().ifBlank { null },
                             receiptNumber = recNo,
-                            officerNip = officerNip,
-                            officerName = officerName
+                            officerNip = effectiveNip,
+                            officerName = effectiveName
                         )
                         scope.launch {
                             dao.upsertDonation(entity)
                             showDialog = false
                             donorNameInput = ""
                             descInput = ""
-                            Toast.makeText(context, "Donasi & Tanda Terima Digital berhasil diterbitkan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Donasi & Kwitansi TTE ($effectiveName) berhasil diterbitkan", Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = HudCyan)
@@ -393,8 +443,14 @@ private fun DonationFilterChip(label: String, selected: Boolean, onClick: () -> 
 }
 
 @Composable
-private fun DonationItemCard(item: DonationRecordEntity) {
+private fun DonationItemCard(
+    item: DonationRecordEntity,
+    sessionOfficerName: String,
+    sessionOfficerNip: String
+) {
     val context = LocalContext.current
+    val resolvedName = item.officerName.trim().ifBlank { sessionOfficerName }
+    val resolvedNip = item.officerNip.trim().ifBlank { sessionOfficerNip }
     val timeLabel = remember(item.timestamp) {
         val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
         fmt.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
@@ -420,7 +476,8 @@ private fun DonationItemCard(item: DonationRecordEntity) {
                     text = item.donorName,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -460,29 +517,83 @@ private fun DonationItemCard(item: DonationRecordEntity) {
                 }
             }
 
+            Text(
+                text = "Pencatat & TTE Sesi Login: $resolvedName (NIP. $resolvedNip) • $timeLabel",
+                fontSize = 9.5.sp,
+                color = HudSlate
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Petugas: ${item.officerName} • $timeLabel",
-                    fontSize = 9.5.sp,
-                    color = HudSlate
-                )
+                Button(
+                    onClick = {
+                        val pdfRes = DonationManager.generateRecordReceiptPdfFile(
+                            context = context,
+                            record = item,
+                            sessionOfficerName = resolvedName,
+                            sessionOfficerNip = resolvedNip
+                        )
+                        pdfRes.onSuccess { pdfFile ->
+                            runCatching {
+                                val intent = DonationManager.createShareRecordReceiptIntent(
+                                    context = context,
+                                    pdfFile = pdfFile,
+                                    record = item,
+                                    sessionOfficerName = resolvedName,
+                                    sessionOfficerNip = resolvedNip
+                                )
+                                context.startActivity(intent)
+                            }.onFailure {
+                                Toast.makeText(context, "Kwitansi PDF & TTE disimpan: ${pdfFile.name}", Toast.LENGTH_LONG).show()
+                            }
+                        }.onFailure { err ->
+                            Toast.makeText(context, "Gagal mencetak kwitansi PDF: ${err.message}", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HudCyan),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_print_donation_mgmt_receipt_${item.donationId}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PictureAsPdf,
+                        contentDescription = "Cetak Kwitansi Tanda Terima & TTE PDF",
+                        tint = HudVoid,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Cetak Kwitansi & TTE",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = HudVoid
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        tint = HudVoid,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
 
                 OutlinedButton(
                     onClick = {
-                        val receiptText = "TANDA TERIMA RESMI BPBD KAB. MUKOMUKO\nNo: ${item.receiptNumber}\nDonatur: ${item.donorName}\nBantuan: ${item.quantityOrAmount}\nWaktu: $timeLabel\nPetugas: ${item.officerName}"
+                        val receiptText = "KWITANSI TANDA TERIMA RESMI BPBD KAB. MUKOMUKO\nNo: ${item.receiptNumber}\nDonatur: ${item.donorName}\nBantuan: ${item.quantityOrAmount}\nWaktu: $timeLabel\nTTE Petugas Sesi Login: $resolvedName (NIP. $resolvedNip)"
                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                         val clip = android.content.ClipData.newPlainText("Tanda Terima Donasi", receiptText)
                         clipboard?.setPrimaryClip(clip)
                         Toast.makeText(context, "Tanda terima digital disalin ke clipboard", Toast.LENGTH_SHORT).show()
                     },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 36.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Salin e-Sertifikat", fontSize = 10.sp, color = HudCyan)
+                    Text("Salin", fontSize = 11.sp, color = HudCyan)
                 }
             }
         }

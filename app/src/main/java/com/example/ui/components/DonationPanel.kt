@@ -366,6 +366,41 @@ fun DonationPanel(
                             color = DonHudAmber
                         )
 
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = DonHudSurface,
+                            border = BorderStroke(1.dp, DonHudCyan.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("donation_session_officer_lock_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Petugas Sesi Login Terkunci",
+                                    tint = DonHudCyan,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Petugas Penerima & TTE: $effectiveName (NIP. $effectiveNip)",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Hanya Petugas di sesi login yang Mencatat Donasi (opsi ASN lain tidak tersedia).",
+                                        fontSize = 10.sp,
+                                        color = DonHudCyan
+                                    )
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = donorNameInput,
                             onValueChange = {
@@ -963,7 +998,7 @@ private fun DonationEntityCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Cetak Tanda Terima (PDF/Share)",
+                    text = "Cetak Kwitansi & TTE (PDF/Share)",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = DonHudVoid

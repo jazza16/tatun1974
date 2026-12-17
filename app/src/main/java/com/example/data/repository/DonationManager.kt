@@ -11,10 +11,12 @@ import androidx.core.content.FileProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.DonationEntity
 import com.example.data.local.DonationEntityDao
+import com.example.data.local.DonationRecordEntity
 import com.example.data.local.DonationSyncStatus
 import com.example.data.local.DonationType
 import com.example.data.local.OfficerRoles
 import com.example.security.UserRole
+import com.example.util.QrCodeGenerator
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 import java.io.FileOutputStream
@@ -276,34 +278,50 @@ class DonationManager(
             return fmt.format(Date(millis))
         }
 
+        fun buildTteQrPayload(
+            receiptNo: String,
+            donationId: String,
+            officerNip: String,
+            officerName: String
+        ): String {
+            val cleanOfficer = officerName.trim().ifBlank { "Petugas Sesi Login BPBD" }
+            val cleanNip = officerNip.trim().ifBlank { "-" }
+            return "SIPAGAR-DONASI:${receiptNo.trim()}|ID:${donationId.trim()}|NIP:$cleanNip|TTE:$cleanOfficer"
+        }
+
         fun buildReceiptShareSummary(
             donation: DonationEntity,
-            officerName: String
+            officerName: String,
+            displayAmountOverride: String? = null
         ): String = buildString {
-            appendLine("TANDA TERIMA RESMI DONASI & CSR")
+            val amountLabel = displayAmountOverride?.takeIf { it.isNotBlank() }
+                ?: formatCurrencyOrQty(donation.type, donation.amountOrQty, donation.unit)
+            appendLine("KWITANSI TANDA TERIMA RESMI DONASI & CSR")
             appendLine("BPBD KABUPATEN MUKOMUKO • SIPAGAR KITA")
             appendLine("No. Kwitansi : ${donation.receiptNo}")
             appendLine("ID Transaksi : ${donation.donationId}")
             appendLine("Insiden      : ${donation.targetIncidentId}")
             appendLine("Donatur      : ${donation.donorName} (${donation.donorOrg})")
             appendLine("Jenis        : ${DonationType.displayLabel(donation.type)}")
-            appendLine("Jumlah/Nilai : ${formatCurrencyOrQty(donation.type, donation.amountOrQty, donation.unit)}")
+            appendLine("Jumlah/Nilai : $amountLabel")
             appendLine("Diterima Tgl : ${formatWibDateTime(donation.receivedAt)}")
-            appendLine("Petugas NIP  : ${donation.receivedByNip}${if (officerName.isNotBlank()) " ($officerName)" else ""}")
+            appendLine("TTE Petugas  : ${officerName.ifBlank { "Petugas Sesi Login BPBD" }} (NIP. ${donation.receivedByNip})")
             if (donation.notes.isNotBlank()) {
                 appendLine("Catatan      : ${donation.notes}")
             }
+            appendLine("Verifikasi   : ${buildTteQrPayload(donation.receiptNo, donation.donationId, donation.receivedByNip, officerName)}")
             appendLine("Status Sync  : ${donation.syncStatus}")
         }
 
         /**
-         * Membuat berkas PDF Tanda Terima Donasi & CSR resmi menggunakan Android PdfDocument
-         * dengan fallback PDF-1.4 murni agar tetap berfungsi baik di perangkat maupun JVM test.
+         * Membuat berkas PDF Kwitansi Tanda Terima Donasi & CSR resmi lengkap dengan TTE Petugas Sesi Login
+         * menggunakan Android PdfDocument + QR Code vector, dengan fallback PDF-1.4 murni untuk JVM test.
          */
         fun generateReceiptPdfFile(
             context: Context,
             donation: DonationEntity,
-            officerName: String
+            officerName: String,
+            displayAmountOverride: String? = null
         ): Result<File> = runCatching {
             val exportDir = File(context.cacheDir, "exported_reports").apply {
                 if (!exists()) mkdirs()
@@ -314,12 +332,13 @@ class DonationManager(
             val renderedByNative = runCatching {
                 val pdfDoc = PdfDocument()
                 try {
-                    val pageInfo = PdfDocument.PageInfo.Builder(595, 420, 1).create()
+                    val pageInfo = PdfDocument.PageInfo.Builder(595, 440, 1).create()
                     val page = pdfDoc.startPage(pageInfo)
                     drawReceiptPdfPage(
                         canvas = page.canvas,
                         donation = donation,
-                        officerName = officerName
+                        officerName = officerName,
+                        displayAmountOverride = displayAmountOverride
                     )
                     pdfDoc.finishPage(page)
                     FileOutputStream(outFile).use { fos ->
@@ -333,13 +352,75 @@ class DonationManager(
             }.getOrDefault(false)
 
             if (!renderedByNative) {
-                val fallbackBytes = buildFallbackReceiptPdfBytes(donation, officerName)
+                val fallbackBytes = buildFallbackReceiptPdfBytes(donation, officerName, displayAmountOverride)
                 FileOutputStream(outFile).use { fos ->
                     fos.write(fallbackBytes)
                     fos.flush()
                 }
             }
             outFile
+        }
+
+        fun generateRecordReceiptPdfFile(
+            context: Context,
+            record: DonationRecordEntity,
+            sessionOfficerName: String,
+            sessionOfficerNip: String
+        ): Result<File> {
+            val resolvedName = sessionOfficerName.trim().ifBlank { record.officerName.trim() }
+            val resolvedNip = sessionOfficerNip.trim().ifBlank { record.officerNip.trim() }
+            val mapped = DonationEntity(
+                donationId = record.donationId,
+                donorName = record.donorName,
+                donorOrg = record.donorCategory,
+                type = if (record.itemCategory.contains("UANG", ignoreCase = true)) DonationType.UANG else DonationType.BARANG,
+                amountOrQty = 1.0,
+                unit = "Paket",
+                receivedAt = record.timestamp,
+                receivedByNip = resolvedNip,
+                targetIncidentId = "BPBD-MMK-CSR",
+                receiptNo = record.receiptNumber,
+                notes = record.description.orEmpty(),
+                syncStatus = record.syncStatus
+            )
+            return generateReceiptPdfFile(
+                context = context,
+                donation = mapped,
+                officerName = resolvedName,
+                displayAmountOverride = record.quantityOrAmount
+            )
+        }
+
+        fun createShareRecordReceiptIntent(
+            context: Context,
+            pdfFile: File,
+            record: DonationRecordEntity,
+            sessionOfficerName: String,
+            sessionOfficerNip: String
+        ): Intent {
+            val resolvedName = sessionOfficerName.trim().ifBlank { record.officerName.trim() }
+            val resolvedNip = sessionOfficerNip.trim().ifBlank { record.officerNip.trim() }
+            val mapped = DonationEntity(
+                donationId = record.donationId,
+                donorName = record.donorName,
+                donorOrg = record.donorCategory,
+                type = if (record.itemCategory.contains("UANG", ignoreCase = true)) DonationType.UANG else DonationType.BARANG,
+                amountOrQty = 1.0,
+                unit = "Paket",
+                receivedAt = record.timestamp,
+                receivedByNip = resolvedNip,
+                targetIncidentId = "BPBD-MMK-CSR",
+                receiptNo = record.receiptNumber,
+                notes = record.description.orEmpty(),
+                syncStatus = record.syncStatus
+            )
+            return createShareReceiptIntent(
+                context = context,
+                pdfFile = pdfFile,
+                donation = mapped,
+                officerName = resolvedName,
+                displayAmountOverride = record.quantityOrAmount
+            )
         }
 
         private fun escapePdfText(raw: String): String = raw
@@ -350,23 +431,28 @@ class DonationManager(
 
         private fun buildFallbackReceiptPdfBytes(
             donation: DonationEntity,
-            officerName: String
+            officerName: String,
+            displayAmountOverride: String? = null
         ): ByteArray {
+            val amountLabel = displayAmountOverride?.takeIf { it.isNotBlank() }
+                ?: formatCurrencyOrQty(donation.type, donation.amountOrQty, donation.unit)
+            val resolvedOfficer = officerName.ifBlank { "Petugas Sesi Login BPBD" }
             val lines = listOf(
                 "PEMERINTAH KABUPATEN MUKOMUKO - BPBD",
-                "TANDA TERIMA RESMI DONASI & CSR PENANGGULANGAN BENCANA",
+                "KWITANSI TANDA TERIMA RESMI DONASI & CSR PENANGGULANGAN BENCANA",
                 "No. Kwitansi : ${donation.receiptNo}",
                 "Donatur      : ${donation.donorName} (${donation.donorOrg})",
                 "Kategori     : ${DonationType.displayLabel(donation.type)}",
-                "Jumlah/Nilai : ${formatCurrencyOrQty(donation.type, donation.amountOrQty, donation.unit)}",
+                "Jumlah/Nilai : $amountLabel",
                 "Insiden      : ${donation.targetIncidentId}",
                 "Waktu Terima : ${formatWibDateTime(donation.receivedAt)}",
-                "Petugas NIP  : ${donation.receivedByNip} (${officerName.ifBlank { "Petugas BPBD" }})",
                 "Catatan      : ${donation.notes.ifBlank { "-" }}",
+                "TTE Petugas  : Ditandatangani Elektronik oleh $resolvedOfficer (NIP. ${donation.receivedByNip})",
+                "QR Verify    : ${buildTteQrPayload(donation.receiptNo, donation.donationId, donation.receivedByNip, resolvedOfficer)}",
                 "Sync Status  : ${donation.syncStatus}"
             )
             val streamBody = buildString {
-                append("BT\n/F1 11 Tf\n40 380 Td\n22 TL\n")
+                append("BT\n/F1 11 Tf\n40 400 Td\n22 TL\n")
                 lines.forEachIndexed { idx, line ->
                     if (idx > 0) append("T*\n")
                     append("(").append(escapePdfText(line)).append(") Tj\n")
@@ -376,7 +462,7 @@ class DonationManager(
 
             val obj1 = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
             val obj2 = "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
-            val obj3 = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 420] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+            val obj3 = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 440] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
             val obj4 = "4 0 obj\n<< /Length ${streamBody.toByteArray(Charsets.US_ASCII).size} >>\nstream\n$streamBody\nendstream\nendobj\n"
             val obj5 = "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
 
@@ -401,7 +487,8 @@ class DonationManager(
             context: Context,
             pdfFile: File,
             donation: DonationEntity,
-            officerName: String
+            officerName: String,
+            displayAmountOverride: String? = null
         ): Intent {
             val uri = FileProvider.getUriForFile(
                 context,
@@ -413,35 +500,40 @@ class DonationManager(
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(
                     Intent.EXTRA_SUBJECT,
-                    "Tanda Terima Resmi Donasi & CSR - ${donation.receiptNo}"
+                    "Kwitansi Tanda Terima & TTE Donasi - ${donation.receiptNo}"
                 )
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    buildReceiptShareSummary(donation, officerName)
+                    buildReceiptShareSummary(donation, officerName, displayAmountOverride)
                 )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            return Intent.createChooser(shareIntent, "Cetak / Bagikan Tanda Terima Donasi")
+            return Intent.createChooser(shareIntent, "Cetak / Bagikan Kwitansi Tanda Terima Donasi")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         private fun drawReceiptPdfPage(
             canvas: Canvas,
             donation: DonationEntity,
-            officerName: String
+            officerName: String,
+            displayAmountOverride: String? = null
         ) {
+            val resolvedOfficer = officerName.trim().ifBlank { "Petugas Sesi Login BPBD" }
+            val amountLabel = displayAmountOverride?.takeIf { it.isNotBlank() }
+                ?: formatCurrencyOrQty(donation.type, donation.amountOrQty, donation.unit)
+
             val bgPaint = Paint().apply { color = Color.WHITE }
-            canvas.drawRect(0f, 0f, 595f, 420f, bgPaint)
+            canvas.drawRect(0f, 0f, 595f, 440f, bgPaint)
 
             val borderPaint = Paint().apply {
                 color = Color.parseColor("#0F172A")
                 style = Paint.Style.STROKE
                 strokeWidth = 2f
             }
-            canvas.drawRect(20f, 20f, 575f, 400f, borderPaint)
+            canvas.drawRect(20f, 20f, 575f, 420f, borderPaint)
 
             val headerBgPaint = Paint().apply { color = Color.parseColor("#0F172A") }
-            canvas.drawRect(20f, 20f, 575f, 84f, headerBgPaint)
+            canvas.drawRect(20f, 20f, 575f, 82f, headerBgPaint)
 
             val headerTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -449,62 +541,119 @@ class DonationManager(
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val headerSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#22D3EE")
+                color = Color.WHITE
                 textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             canvas.drawText("PEMERINTAH KABUPATEN MUKOMUKO • BPBD", 36f, 44f, headerTitlePaint)
-            canvas.drawText("TANDA TERIMA RESMI DONASI & BANTUAN CSR PENANGGULANGAN BENCANA", 36f, 62f, headerSubPaint)
+            canvas.drawText("KWITANSI TANDA TERIMA RESMI DONASI & CSR PENANGGULANGAN BENCANA", 36f, 62f, headerSubPaint)
 
             val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#F59E0B")
+                color = Color.BLACK
                 textSize = 11f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             }
-            canvas.drawText("NO: ${donation.receiptNo}", 36f, 108f, badgePaint)
+            canvas.drawText("NO. KWITANSI: ${donation.receiptNo}", 36f, 104f, badgePaint)
 
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#475569")
-                textSize = 10.5f
+                color = Color.BLACK
+                textSize = 10f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#0F172A")
-                textSize = 11f
+                color = Color.BLACK
+                textSize = 10.5f
             }
             val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#047857")
-                textSize = 13f
+                color = Color.BLACK
+                textSize = 12.5f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
 
-            var y = 136f
-            val rowGap = 24f
+            var y = 128f
+            val rowGap = 21f
 
             fun drawRow(label: String, value: String, paint: Paint = valuePaint) {
                 canvas.drawText(label, 36f, y, labelPaint)
-                canvas.drawText(": ${value.take(58)}", 175f, y, paint)
+                canvas.drawText(": ${value.take(56)}", 170f, y, paint)
                 y += rowGap
             }
 
             drawRow("Nama Donatur", donation.donorName)
             drawRow("Instansi / CSR", donation.donorOrg)
             drawRow("Kategori Bantuan", DonationType.displayLabel(donation.type))
-            drawRow("Jumlah / Nominal", formatCurrencyOrQty(donation.type, donation.amountOrQty, donation.unit), highlightPaint)
+            drawRow("Jumlah / Nominal", amountLabel, highlightPaint)
             drawRow("Target Insiden", donation.targetIncidentId)
             drawRow("Tanggal Diterima", formatWibDateTime(donation.receivedAt))
             drawRow("Catatan", donation.notes.ifBlank { "-" })
 
             val dividerPaint = Paint().apply {
-                color = Color.parseColor("#CBD5E1")
+                color = Color.BLACK
                 strokeWidth = 1f
             }
-            canvas.drawLine(36f, 308f, 559f, 308f, dividerPaint)
+            canvas.drawLine(36f, 282f, 559f, 282f, dividerPaint)
 
-            canvas.drawText("ID Dokumen: ${donation.donationId} • Sync: ${donation.syncStatus}", 36f, 328f, labelPaint)
-            canvas.drawText("Petugas Penerima Posko/Logistik BPBD:", 360f, 328f, labelPaint)
-            canvas.drawText(officerName.ifBlank { "Petugas Pusdalops/Logistik" }.take(30), 360f, 366f, valuePaint)
-            canvas.drawText("NIP. ${donation.receivedByNip}", 360f, 382f, labelPaint)
+            // Blok TTE Petugas Penerima Donasi (Sesi Login Terkunci + QR Verifikasi)
+            val tteHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 9.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val tteAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 8.5f
+            }
+
+            canvas.drawText("ID Dokumen : ${donation.donationId}", 36f, 304f, metaPaint)
+            canvas.drawText("Sync Status: ${donation.syncStatus}", 36f, 318f, metaPaint)
+            canvas.drawText("Audit Pencatat: Terkunci Sesi Login Petugas", 36f, 332f, metaPaint)
+            canvas.drawText("Scan QR untuk verifikasi TTE Kwitansi SIPAGAR KITA", 36f, 346f, tteAccentPaint)
+
+            val qrPayload = buildTteQrPayload(
+                receiptNo = donation.receiptNo,
+                donationId = donation.donationId,
+                officerNip = donation.receivedByNip,
+                officerName = resolvedOfficer
+            )
+
+            val sigBoxX = 295f
+            val sigBoxY = 292f
+            val sigBoxRight = 559f
+            val sigBoxBottom = 408f
+            val tteBoxBorder = Paint().apply {
+                color = Color.parseColor("#94A3B8")
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
+            }
+            canvas.drawRect(sigBoxX, sigBoxY, sigBoxRight, sigBoxBottom, tteBoxBorder)
+
+            // Gambar QR Code TTE di sisi kiri kotak tanda tangan
+            val qrSize = 54f
+            val qrLeft = sigBoxX + 8f
+            val qrTop = sigBoxY + 30f
+            runCatching {
+                QrCodeGenerator.drawQrVectorOnCanvas(
+                    canvas = canvas,
+                    content = qrPayload,
+                    left = qrLeft,
+                    top = qrTop,
+                    sizePt = qrSize
+                )
+            }
+
+            canvas.drawText("Petugas Penerima Donasi (Sesi Login):", sigBoxX + 8f, sigBoxY + 14f, tteHeaderPaint)
+            canvas.drawText("Ditandatangani Elektronik (TTE)", sigBoxX + 8f, sigBoxY + 25f, tteAccentPaint)
+
+            val textX = qrLeft + qrSize + 10f
+            canvas.drawText("Petugas Aktif:", textX, sigBoxY + 42f, metaPaint)
+            canvas.drawText(resolvedOfficer.take(26), textX, sigBoxY + 56f, tteHeaderPaint)
+            canvas.drawText("NIP. ${donation.receivedByNip}".take(28), textX, sigBoxY + 70f, labelPaint)
+            canvas.drawText(formatWibDateTime(donation.receivedAt), textX, sigBoxY + 84f, metaPaint)
         }
     }
 }
