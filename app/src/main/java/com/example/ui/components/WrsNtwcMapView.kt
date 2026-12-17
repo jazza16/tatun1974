@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import com.example.model.BmkgEarthquake
 import com.example.ui.theme.OrangePrimary
 import com.example.util.LocationHelper
@@ -197,7 +198,14 @@ private fun rememberDevicePowerSaveMode(): Boolean {
             }
         }
         val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-        runCatching { context.registerReceiver(receiver, filter) }
+        runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
         onDispose {
             runCatching { context.unregisterReceiver(receiver) }
         }

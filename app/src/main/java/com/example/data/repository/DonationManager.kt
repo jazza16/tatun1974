@@ -284,9 +284,11 @@ class DonationManager(
             officerNip: String,
             officerName: String
         ): String {
-            val cleanOfficer = officerName.trim().ifBlank { "Petugas Sesi Login BPBD" }
-            val cleanNip = officerNip.trim().ifBlank { "-" }
-            return "SIPAGAR-DONASI:${receiptNo.trim()}|ID:${donationId.trim()}|NIP:$cleanNip|TTE:$cleanOfficer"
+            val cleanReceipt = receiptNo.trim().take(40)
+            val cleanDonationId = donationId.trim().take(40)
+            val cleanOfficer = officerName.trim().ifBlank { "Petugas Sesi Login BPBD" }.take(50)
+            val cleanNip = officerNip.trim().ifBlank { "-" }.take(24)
+            return "SIPAGAR-DONASI:$cleanReceipt|ID:$cleanDonationId|NIP:$cleanNip|TTE:$cleanOfficer"
         }
 
         fun buildReceiptShareSummary(
@@ -498,6 +500,10 @@ class DonationManager(
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newRawUri(
+                    "Kwitansi Donasi ${donation.receiptNo}",
+                    uri
+                )
                 putExtra(
                     Intent.EXTRA_SUBJECT,
                     "Kwitansi Tanda Terima & TTE Donasi - ${donation.receiptNo}"

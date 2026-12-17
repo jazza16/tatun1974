@@ -334,8 +334,9 @@ object VolunteerDeviceBindingHelper {
     private const val KEY_FALLBACK_DEVICE_ID = "fallback_device_uuid"
     private const val DOMAIN_SALT = "SIPAGAR_VOLUNTEER_SPT_BINDING_V1:"
 
+    @Synchronized
     fun getCurrentDeviceBindingId(context: Context): String {
-        val appCtx = context.applicationContext
+        val appCtx = context.applicationContext ?: context
         val rawAndroidId = runCatching {
             Settings.Secure.getString(appCtx.contentResolver, Settings.Secure.ANDROID_ID)
         }.getOrNull()?.trim().orEmpty()
@@ -350,7 +351,7 @@ object VolunteerDeviceBindingHelper {
             val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs.getString(KEY_FALLBACK_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
                 ?: UUID.randomUUID().toString().also { generated ->
-                    prefs.edit().putString(KEY_FALLBACK_DEVICE_ID, generated).apply()
+                    prefs.edit().putString(KEY_FALLBACK_DEVICE_ID, generated).commit()
                 }
         }
 

@@ -111,3 +111,32 @@
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**
 
+# 11. Kotlinx Serialization, Supabase Kotlin SDK & Ktor Client (Wajib untuk R8 full mode Release APK)
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.SerializationKt
+-keep,includedescriptorclasses class com.example.**$$serializer { *; }
+-keepclassmembers class com.example.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.example.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep @kotlinx.serialization.Serializable class * { *; }
+-keep class kotlinx.serialization.** { *; }
+-dontwarn kotlinx.serialization.**
+-keep class io.github.jan.supabase.** { *; }
+-dontwarn io.github.jan.supabase.**
+-keep class io.ktor.** { *; }
+-dontwarn io.ktor.**
+
+# 12. OSMDroid, Firebase Storage/Messaging & Modul PRD v2.1.1
+-keep class org.osmdroid.** { *; }
+-dontwarn org.osmdroid.**
+-keep class com.google.firebase.storage.** { *; }
+-keep class com.google.firebase.messaging.** { *; }
+-dontwarn com.google.firebase.messaging.**
+-keep class com.example.siren.** { *; }
+-keep class com.example.data.backup.** { *; }
+-keep class com.example.util.QrCodeGenerator { *; }
+-keep class com.example.util.QrMatrix { *; }
+

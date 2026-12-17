@@ -27,21 +27,31 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.1.0",
-    releaseDate = "16 Desember 2026",
+    version = "2.1.1",
+    releaseDate = "17 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Pemasangan Lintas Modul & Sinkronisasi Admin v2.1.0: 15 Tab Komando TRC Terpadu, Optimasi Layar Tab 9–13, Sensor EWS IoT & GeoJSON KRB, Alat Berat & Routing Evakuasi Dinamis, Fix Nearby 8032 & Sinkronisasi 5 Dokumen Admin",
+    releaseName = "Rilis Pemasangan Lintas Modul & Kwitansi TTE Donasi Terkunci Sesi v2.1.1: Cetak Kwitansi Donasi & CSR Bertanda Tangan Elektronik (TTE) Petugas Sesi Login, Hardening R8/ProGuard Release APK & Pembaruan In-Place Build 30",
     highlights = listOf(
-        "Pemasangan Penuh Lintas Modul Komando TRC (15 Tab Operasional Terpadu, Tab 6–15 + Tab 5 Posko): Menyatukan seluruh modul lanjutan pada layar Komando TRC yang dilindungi sesi RBAC petugas, meliputi Mesh Offline TRC (Nearby Connections + perbaikan Error 8032 & auto-relay Firestore), Inventaris Aset QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR & Tanda Terima Digital, Portal Transparansi Publik Non-PII patuh UU PDP, serta dua panel baru Tab 14 (Sensor EWS IoT & Zonasi GeoJSON KRB) dan Tab 15 (Alat Berat BPBD & Routing Evakuasi Dinamis).",
-        "Perapian Menyeluruh UI/UX Tab 9–15 (Anti-Tergencet & Anti-Bertumpuk): Penataan ulang kartu metrik, header weight(1f), tombol sentuh minimal 48dp, dan tata letak Tactical Dark HUD agar seluruh teks dan tombol tampil lapang serta responsif di layar HP maupun tablet.",
-        "Sinkronisasi Penuh Dokumen Sesi Login Admin & Checklist Master PRD v2.1.0: Pembaruan status checklist PRD (11 item pemasangan lintas modul tercentang otomatis disertai migrasi skema checklist), Kartu Info Pengembang, serta ke-5 Dokumen PDF Developer (Teknis & Alur, Keynote Launching, SOP 5 Bab + 2.7/3.9, Proposal Kerja Sama Mandiri, dan Naskah Ringkas Presentasi Pimpinan).",
-        "Pembaruan Langsung (In-Place Upgrade Build 29): Menaikkan versionCode ke 29 dan versionName ke 2.1.0 dengan tetap menjaga applicationId serta kunci penandatanganan agar perangkat v1.0.0–v2.0.1 langsung terpasang tanpa uninstall dan tanpa menghapus sesi maupun arsip lokal."
+        "Cetak & Bagikan Kwitansi Tanda Terima Donasi & CSR Ber-TTE Petugas Sesi Login: Penerbitan PDF kwitansi resmi BPBD Kabupaten Mukomuko dengan QR verifikasi TTE yang terkunci otomatis pada petugas yang sedang login (opsi nama ASN lain tidak tersedia), serta kontras cetak hitam pekat & kop putih.",
+        "Penguatan Keamanan Rilis Produksi (R8/ProGuard, FileProvider ClipData & Manifest Queries PDF): Penambahan aturan proteksi serialisasi & SDK Supabase/Ktor/OSMDroid/Firebase, dukungan ClipData pada Intent berbagi PDF Android 10–16, dan receiver berizin Android 14+.",
+        "Pembaruan Langsung (In-Place Upgrade Build 30): Menaikkan versionCode ke 30 dan versionName ke 2.1.1 dengan tetap menjaga applicationId serta kunci penandatanganan agar perangkat versi sebelumnya langsung terpasang tanpa uninstall dan tanpa menghapus sesi maupun arsip lokal."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.1.0",
+        releaseDate = "16 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Pemasangan Lintas Modul & Sinkronisasi Admin v2.1.0: 15 Tab Komando TRC Terpadu, Optimasi Layar Tab 9–13, Sensor EWS IoT & GeoJSON KRB, Alat Berat & Routing Evakuasi Dinamis, Fix Nearby 8032 & Sinkronisasi 5 Dokumen Admin",
+        highlights = listOf(
+            "Pemasangan Penuh Lintas Modul Komando TRC (15 Tab Operasional Terpadu, Tab 6–15 + Tab 5 Posko): Menyatukan seluruh modul lanjutan pada layar Komando TRC yang dilindungi sesi RBAC petugas.",
+            "Perapian Menyeluruh UI/UX Tab 9–15 (Anti-Tergencet & Anti-Bertumpuk) & Sinkronisasi Penuh Dokumen Sesi Login Admin & Checklist Master PRD v2.1.0."
+        )
+    ),
     VersionChangelog(
         version = "2.0.1",
         releaseDate = "15 Desember 2026",
@@ -389,8 +399,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.1.0",
-    val latestVersion: String = "2.1.0",
+    val currentVersion: String = "2.1.1",
+    val latestVersion: String = "2.1.1",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -402,9 +412,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.1.0",
+    val lastCheckedVersion: String = "2.1.1",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.0 \"Pemasangan Lintas Modul 15 Tab Komando TRC, EWS IoT, GeoJSON KRB, Alat Berat & Routing Dinamis, serta Sinkronisasi Dokumen Admin\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.1 \"Pemasangan Lintas Modul Komando TRC, Kwitansi TTE Donasi Terkunci Sesi & Hardening Rilis Produksi\" terbaru secara permanen.",
     val packageSizeMb: Float = 21.2f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
