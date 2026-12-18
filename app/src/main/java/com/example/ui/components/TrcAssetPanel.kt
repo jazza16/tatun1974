@@ -332,10 +332,10 @@ fun TrcAssetPanel(
                             }
                         }
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
@@ -358,7 +358,9 @@ fun TrcAssetPanel(
                                         color = if (pendingSyncCount > 0) AssetHudAmber else AssetHudGreen,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -374,7 +376,7 @@ fun TrcAssetPanel(
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -830,7 +832,7 @@ private fun TrcAssetItemCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -865,6 +867,8 @@ private fun TrcAssetItemCard(
                             color = statusColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -872,7 +876,9 @@ private fun TrcAssetItemCard(
                         text = if (asset.syncStatus == TrcAssetSyncStatus.SENT_CLOUD) "CLOUD" else "PENDING_RELAY",
                         color = if (asset.syncStatus == TrcAssetSyncStatus.SENT_CLOUD) AssetHudGreen else AssetHudAmber,
                         fontSize = 9.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -890,7 +896,7 @@ private fun TrcAssetItemCard(
                     modifier = Modifier.weight(1f)
                 )
                 if (canModifyAssets) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit Aset ${asset.name}", tint = AssetHudSlate, modifier = Modifier.size(16.dp))
                     }
                 }

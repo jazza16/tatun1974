@@ -29,6 +29,9 @@ object TteDocumentCategory {
     const val DOKUMEN_TEKNIS_LITERASI = "DOK_TEKNIS"
     const val PROPOSAL_KERJASAMA_DEV = "PROPOSAL_KERJASAMA_DEV"
     const val NASKAH_PRESENTASI_DEV = "NASKAH_PRESENTASI_DEV"
+    const val FORM_RAPID_TRC = "FORM_RAPID_TRC"
+
+    const val KETUA_TRC_JABATAN_LABEL = "Ketua TRC BPBD Kabupaten Mukomuko"
 
     const val DEVELOPER_ROLE_TITLE = "ARSITEK SISTEM"
     const val DEVELOPER_PERSONAL_NAME = "HITATUN ARAZAK"
@@ -58,10 +61,17 @@ object TteDocumentCategory {
                 (cleanKey.contains("DOK_TEKNIS_ALUR") || cleanKey.contains("KEYNOTE_LAUNCHING")))
     }
 
+    fun isFormRapidTrc(mailId: String?, category: String? = null): Boolean {
+        val cleanKey = mailId?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        val cleanCat = category?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        return cleanCat == FORM_RAPID_TRC || cleanKey.startsWith("${FORM_RAPID_TRC}_")
+    }
+
     fun toDisplayLabel(code: String?): String = when (code?.trim()?.uppercase(Locale.ROOT)) {
         OUTGOING_MAIL -> "Surat Keluar"
         "INCOMING" -> "Dokumen E-Office"
         SPT_TRC -> "Surat Perintah Tugas (SPT) TRC"
+        FORM_RAPID_TRC -> "Laporan Kaji Cepat (Form Rapid TRC)"
         SURAT_JALAN_LOGISTIK -> "Surat Jalan Logistik & Serah Terima"
         SURAT_TUGAS_RELAWAN -> "Surat Tugas Relawan BPBD"
         LAPORAN_HARIAN -> "Laporan Harian Pusdalops-PB"

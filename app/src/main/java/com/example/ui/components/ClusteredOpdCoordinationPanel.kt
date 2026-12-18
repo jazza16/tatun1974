@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -176,7 +178,9 @@ fun ClusteredOpdCoordinationPanel(
         // FILTER CHIPS
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ClusteredFilterChip(label = "Semua", selected = selectedFilter == "SEMUA") { selectedFilter = "SEMUA" }
@@ -343,14 +347,17 @@ private fun ClusteredTaskCard(item: ClusteredOpdCoordinationEntity, onStatusChan
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = item.taskTitle,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -362,7 +369,9 @@ private fun ClusteredTaskCard(item: ClusteredOpdCoordinationEntity, onStatusChan
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
                         color = statusColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -382,23 +391,32 @@ private fun ClusteredTaskCard(item: ClusteredOpdCoordinationEntity, onStatusChan
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Oleh: ${item.officerName} • $timeLabel",
                     fontSize = 9.5.sp,
-                    color = HudSlate
+                    color = HudSlate,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (item.status != "SELESAI") {
                         OutlinedButton(
                             onClick = { onStatusChange(if (item.status == "PENDING") "DIPROSES" else "SELESAI") },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text(if (item.status == "PENDING") "Proses" else "Selesaikan", fontSize = 10.sp, color = HudCyan)
+                            Text(
+                                text = if (item.status == "PENDING") "Proses" else "Selesaikan",
+                                fontSize = 10.sp,
+                                color = HudCyan,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }

@@ -783,10 +783,11 @@ private fun TacticalMeshPacketHudCard(packet: TacticalMeshPacketEntity) {
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -801,7 +802,10 @@ private fun TacticalMeshPacketHudCard(packet: TacticalMeshPacketEntity) {
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
-                        color = statusColor
+                        color = statusColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -812,6 +816,8 @@ private fun TacticalMeshPacketHudCard(packet: TacticalMeshPacketEntity) {
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isIncoming) HudCyan else HudSlate,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -827,6 +833,8 @@ private fun TacticalMeshPacketHudCard(packet: TacticalMeshPacketEntity) {
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
                         color = if (isSent) HudGreen else HudAmber,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -842,7 +850,7 @@ private fun TacticalMeshPacketHudCard(packet: TacticalMeshPacketEntity) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -857,7 +865,9 @@ private fun TacticalMeshPacketHudCard(packet: TacticalMeshPacketEntity) {
                     text = String.format(Locale.US, "%.4f, %.4f • %s", packet.lat, packet.lon, timeLabel),
                     fontSize = 9.5.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = HudCyan
+                    color = HudCyan,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
@@ -94,8 +96,12 @@ import com.example.data.repository.TrcPeriodicUpdateLog
 import com.example.data.repository.TrcRapidAssessmentRepository
 import com.example.data.repository.TrcRapidAssessmentState
 import com.example.data.repository.TrcStandards
+import com.example.model.TteDocumentCategory
+import com.example.model.TteDocumentDraftSpec
+import com.example.model.TteSignatoryTarget
 import com.example.model.UrgentNeedCategory
 import com.example.model.UrgentNeedStatus
+import com.example.util.TrcRapidAssessmentPdfExporter
 
 private val CmdNavy = Color(0xFF0F172A)
 private val CmdCard = Color(0xFF1E293B)
@@ -263,16 +269,18 @@ fun TrcCommandAndRapidAssessmentScreen(
     var selectedCluster by rememberSaveable {
         mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 15)))
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 15)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 16)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..15) {
-            val target = initialSubTab.coerceIn(0, 15)
+        if (highlightIcInstructionId != null || initialSubTab in 0..16) {
+            val target = initialSubTab.coerceIn(0, 16)
             selectedTab = target
-            selectedCluster = KomandoCluster.fromTabIndex(target)
+            if (target != 16) {
+                selectedCluster = KomandoCluster.fromTabIndex(target)
+            }
         }
     }
     LaunchedEffect(selectedTab) {
-        if (selectedTab !in selectedCluster.allTabIndices) {
+        if (selectedTab != 16 && selectedTab !in selectedCluster.allTabIndices) {
             selectedCluster = KomandoCluster.fromTabIndex(selectedTab)
         }
     }
@@ -460,7 +468,9 @@ fun TrcCommandAndRapidAssessmentScreen(
                         selected = isClusterSelected,
                         onClick = {
                             selectedCluster = cluster
-                            if (selectedTab !in cluster.allTabIndices) {
+                            val keepsTab = selectedTab in cluster.allTabIndices ||
+                                (cluster == KomandoCluster.KAJI_POSKO && selectedTab == 16)
+                            if (!keepsTab) {
                                 selectedTab = cluster.defaultTabIndex
                             }
                         },
@@ -493,9 +503,13 @@ fun TrcCommandAndRapidAssessmentScreen(
             // 2. BARIS SUB-TAB INTERNAL KLASTER TERPILIH
             // =========================================================================
             val currentSubTabs = selectedCluster.subTabs
-            val activeSubTabIndex = currentSubTabs.indexOfFirst {
-                if (it.tabIndex == 0) selectedTab == 0 || selectedTab == 1 else selectedTab == it.tabIndex
-            }.coerceAtLeast(0)
+            val activeSubTabIndex = if (selectedCluster == KomandoCluster.KAJI_POSKO && selectedTab == 16) {
+                currentSubTabs.size
+            } else {
+                currentSubTabs.indexOfFirst {
+                    if (it.tabIndex == 0) selectedTab == 0 || selectedTab == 1 else selectedTab == it.tabIndex
+                }.coerceAtLeast(0)
+            }
 
             PrimaryScrollableTabRow(
                 selectedTabIndex = activeSubTabIndex,
@@ -518,6 +532,21 @@ fun TrcCommandAndRapidAssessmentScreen(
                                 text = subTab.title,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSubTabSelected) FontWeight.ExtraBold else FontWeight.Bold
+                            )
+                        }
+                    )
+                }
+
+                if (selectedCluster == KomandoCluster.KAJI_POSKO) {
+                    Tab(
+                        selected = selectedTab == 16,
+                        onClick = { selectedTab = 16 },
+                        modifier = Modifier.testTag("tab_dapur_umum_wash"),
+                        text = {
+                            Text(
+                                text = "Dapur Umum & WASH",
+                                fontSize = 12.sp,
+                                fontWeight = if (selectedTab == 16) FontWeight.ExtraBold else FontWeight.Bold
                             )
                         }
                     )
@@ -594,6 +623,9 @@ fun TrcCommandAndRapidAssessmentScreen(
                 )
                 1 -> TrcRapidAssessmentInputTab(
                     assessment = assessment,
+                    officerName = officerName,
+                    officerNip = officerNip,
+                    officerRole = officerRole,
                     onUpdate = { trcRepo.updateAssessment(it) }
                 )
                 2 -> TrcNeedsDalaAndLogisticsTab(
@@ -712,6 +744,28 @@ fun TrcCommandAndRapidAssessmentScreen(
                         defaultIncidentName = commandRecord.incidentName
                     )
                 }
+                16 -> if (isOfficerSessionActive) {
+                    PoskoKitchenWashPanel(
+                        officerNip = officerNip,
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        daftarPosko = poskoUnits.map {
+                            val displayPoskoName = if (it.poskoName.contains(it.district, ignoreCase = true)) {
+                                it.poskoName
+                            } else {
+                                "${it.poskoName} (${it.district})"
+                            }
+                            PoskoRingkas(
+                                poskoId = it.poskoId,
+                                namaPosko = displayPoskoName,
+                                totalPengungsi = it.totalJiwa,
+                                balita = it.balita,
+                                ibuMenyusui = it.ibuHamil,
+                                lansia = it.lansia
+                            )
+                        }
+                    )
+                }
             }
         }
     }
@@ -724,6 +778,9 @@ fun TrcCommandAndRapidAssessmentScreen(
 @Composable
 private fun TrcRapidAssessmentInputTab(
     assessment: TrcRapidAssessmentState,
+    officerName: String,
+    officerNip: String,
+    officerRole: String,
     onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit
 ) {
     val context = LocalContext.current
@@ -737,6 +794,15 @@ private fun TrcRapidAssessmentInputTab(
     var hazardExpanded by remember { mutableStateOf(false) }
     var districtExpanded by remember { mutableStateOf(false) }
     var accessExpanded by remember { mutableStateOf(false) }
+    var showStatusStatementDialog by remember { mutableStateOf(false) }
+
+    if (showStatusStatementDialog) {
+        DisasterStatusStatementDialog(
+            commandRecord = commandRecord,
+            assessment = assessment,
+            onDismiss = { showStatusStatementDialog = false }
+        )
+    }
 
     val districts = remember { MukomukoVolunteerPoskoCatalog.POSKO_LIST.map { it.districtName } }
 
@@ -790,6 +856,158 @@ private fun TrcRapidAssessmentInputTab(
                         color = Color(0xFFCBD5E1),
                         lineHeight = 14.5.sp
                     )
+                }
+            }
+        }
+
+        // Kartu Cetak & Ekspor PDF Resmi Form Rapid (Bukti Rekomendasi Penetapan Status Darurat Kepala Daerah)
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B253C)),
+                border = BorderStroke(1.2.dp, CmdCyan.copy(alpha = 0.75f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_trc_rapid_print_actions")
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = "Cetak Form Rapid",
+                                tint = CmdCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "CETAK FORM RAPID (BUKTI STATUS DARURAT)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CmdCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFF172554),
+                            border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = "PDF RESMI A4",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFBAE6FD),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Hasil Form Rapid ini dapat langsung dicetak atau diekspor ke PDF ber-Kop BPBD sebagai dokumen bukti pendukung Rekomendasi Penetapan Status Keadaan Darurat oleh Kepala Daerah (Bupati Mukomuko). Penanda tangan TTE: Ketua TRC BPBD Kabupaten Mukomuko.",
+                        fontSize = 10.5.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 14.5.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                TrcRapidAssessmentPdfExporter.printRapidAssessmentPdf(
+                                    context = context,
+                                    assessment = assessment,
+                                    commandRecord = commandRecord,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    officerRole = officerRole
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = CmdCyan),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_rapid_print_pdf")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = null,
+                                tint = Color(0xFF0F172A),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Cetak Form Rapid",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF0F172A),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    TrcRapidAssessmentPdfExporter.generateAndShareRapidAssessmentPdf(
+                                        context = context,
+                                        assessment = assessment,
+                                        commandRecord = commandRecord,
+                                        officerName = officerName,
+                                        officerNip = officerNip,
+                                        officerRole = officerRole,
+                                        launchShareIntent = true
+                                    )
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.message ?: "Gagal mengekspor PDF Form Rapid.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            border = BorderStroke(1.dp, CmdAmber),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_rapid_export_pdf")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PictureAsPdf,
+                                contentDescription = null,
+                                tint = CmdAmber,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Unduh / Bagikan PDF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CmdAmber,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1107,6 +1325,246 @@ private fun TrcRapidAssessmentInputTab(
                         colors = trcInputColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+            }
+        }
+
+        // 4. Rekomendasi Penetapan Status Darurat Kepala Daerah & Cetak Bukti Resmi
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdAmber.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "4. REKOMENDASI STATUS DARURAT KEPALA DAERAH & CETAK BUKTI",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CmdAmber
+                    )
+
+                    OutlinedTextField(
+                        value = assessment.recommendationToKalaksa,
+                        onValueChange = { v -> onUpdate { it.copy(recommendationToKalaksa = v) } },
+                        label = { Text("Saran / Rekomendasi Penetapan Status Darurat (untuk Kalaksa & Bupati)") },
+                        minLines = 2,
+                        maxLines = 5,
+                        colors = trcInputColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_trc_rapid_recommendation")
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF0C1A2E),
+                        border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("banner_rapid_tte_ketua_trc")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "PENANDA TANGAN TTE: KETUA TRC BPBD KABUPATEN MUKOMUKO",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CmdCyan
+                            )
+                            Text(
+                                text = "Kolom pengesahan TTE Form Rapid disahkan khusus oleh Ketua TRC BPBD Kabupaten Mukomuko (bukan ASN Tier 1/2/3).",
+                                fontSize = 10.sp,
+                                color = Color(0xFFCBD5E1),
+                                lineHeight = 13.5.sp
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = assessment.leadOfficerName,
+                            onValueChange = { v -> onUpdate { it.copy(leadOfficerName = v) } },
+                            label = { Text("Nama Ketua TRC (Penanda Tangan TTE)") },
+                            placeholder = { Text(officerName.ifBlank { "Nama Ketua TRC" }) },
+                            singleLine = true,
+                            colors = trcInputColors(),
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .testTag("input_rapid_ketua_trc_name")
+                        )
+                        OutlinedTextField(
+                            value = assessment.leadOfficerNip,
+                            onValueChange = { v -> onUpdate { it.copy(leadOfficerNip = v) } },
+                            label = { Text("NIP / Reg. Ketua TRC") },
+                            placeholder = { Text(officerNip.ifBlank { "Opsional" }) },
+                            singleLine = true,
+                            colors = trcInputColors(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("input_rapid_ketua_trc_nip")
+                        )
+                    }
+
+                    val rapidReportNumber = remember(assessment.incidentCode) {
+                        TrcRapidAssessmentPdfExporter.buildDefaultReportNumber(assessment.incidentCode)
+                    }
+                    val rapidTteKey = remember(assessment.incidentCode) {
+                        TteDocumentCategory.buildStableKey(
+                            TteDocumentCategory.FORM_RAPID_TRC,
+                            assessment.incidentCode
+                        )
+                    }
+                    val presetKetuaName = assessment.leadOfficerName.trim()
+                        .ifBlank { officerName.trim() }
+                        .ifBlank { TteDocumentCategory.KETUA_TRC_JABATAN_LABEL }
+                    val presetKetuaNip = assessment.leadOfficerNip.trim()
+                        .ifBlank { officerNip.trim() }
+                    val rapidTteSpec = remember(
+                        rapidTteKey,
+                        rapidReportNumber,
+                        assessment,
+                        commandRecord,
+                        presetKetuaName,
+                        presetKetuaNip
+                    ) {
+                        TteDocumentDraftSpec(
+                            documentKey = rapidTteKey,
+                            category = TteDocumentCategory.FORM_RAPID_TRC,
+                            nomorSurat = rapidReportNumber,
+                            docTitle = "Form Rapid TRC • ${assessment.incidentCode} (${assessment.district})",
+                            perihal = "Laporan Hasil Kaji Cepat Bencana (Form Rapid TRC) Kec. ${assessment.district} — Bukti Rekomendasi Status Darurat Bupati Mukomuko",
+                            pengirimTujuan = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL,
+                            signatoryTargets = listOf(
+                                TteSignatoryTarget(
+                                    slotKey = "ketua_trc",
+                                    roleLabel = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL,
+                                    fullName = presetKetuaName,
+                                    nip = presetKetuaNip,
+                                    role = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                                )
+                            ),
+                            generateDraftPdfFile = {
+                                val bytes = TrcRapidAssessmentPdfExporter.buildRapidAssessmentPdfBytes(
+                                    context = context,
+                                    assessment = assessment,
+                                    commandRecord = commandRecord,
+                                    officerName = presetKetuaName,
+                                    officerNip = presetKetuaNip,
+                                    officerRole = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                                )
+                                TteDocumentCategory.writeDraftPdfBytesToTempFile(
+                                    context = context,
+                                    safeFileName = "Draft_Form_Rapid_${assessment.incidentCode}.pdf",
+                                    pdfBytes = bytes
+                                )
+                            }
+                        )
+                    }
+
+                    UniversalTteActionBar(
+                        spec = rapidTteSpec,
+                        darkSurface = true,
+                        compact = false
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                TrcRapidAssessmentPdfExporter.printRapidAssessmentPdf(
+                                    context = context,
+                                    assessment = assessment,
+                                    commandRecord = commandRecord,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    officerRole = officerRole
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = CmdCyan),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_rapid_print_pdf_bottom")
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null, tint = Color(0xFF0F172A), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Cetak Form Rapid",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF0F172A),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    TrcRapidAssessmentPdfExporter.generateAndShareRapidAssessmentPdf(
+                                        context = context,
+                                        assessment = assessment,
+                                        commandRecord = commandRecord,
+                                        officerName = officerName,
+                                        officerNip = officerNip,
+                                        officerRole = officerRole,
+                                        launchShareIntent = true
+                                    )
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.message ?: "Gagal mengekspor PDF Form Rapid.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            border = BorderStroke(1.dp, CmdAmber),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_rapid_export_pdf_bottom")
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = CmdAmber, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Bagikan PDF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CmdAmber,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showStatusStatementDialog = true },
+                        border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_rapid_open_status_statement")
+                    ) {
+                        Text(
+                            text = "DRAF SURAT PERNYATAAN STATUS BENCANA (BUPATI)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CmdCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

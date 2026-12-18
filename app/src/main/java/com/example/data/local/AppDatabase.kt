@@ -35,9 +35,11 @@ import androidx.room.RoomDatabase
         RehabilitationProgressEntity::class,
         DonationRecordEntity::class,
         PublicTransparencySummaryEntity::class,
-        DonationEntity::class
+        DonationEntity::class,
+        DapurUmumLogEntity::class,
+        WashPoskoDailyEntity::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -59,6 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun donationDao(): DonationDao
     abstract fun publicTransparencyDao(): PublicTransparencyDao
     abstract fun donationEntityDao(): DonationEntityDao
+    abstract fun poskoKitchenWashDao(): PoskoKitchenWashDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -189,6 +192,58 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_23_24 = object : androidx.room.migration.Migration(23, 24) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `dapur_umum_logs` (
+                        `logId` TEXT NOT NULL,
+                        `poskoId` TEXT NOT NULL,
+                        `tanggal` INTEGER NOT NULL,
+                        `porsiPagi` INTEGER NOT NULL,
+                        `porsiSiang` INTEGER NOT NULL,
+                        `porsiMalam` INTEGER NOT NULL,
+                        `porsiBayiMpasi` INTEGER NOT NULL,
+                        `porsiIbuMenyusui` INTEGER NOT NULL,
+                        `porsiLansia` INTEGER NOT NULL,
+                        `bahanBakuHarian` TEXT,
+                        `kebutuhanBahanKurang` TEXT,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `catatan` TEXT,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`logId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `wash_posko_daily` (
+                        `washId` TEXT NOT NULL,
+                        `poskoId` TEXT NOT NULL,
+                        `tanggal` INTEGER NOT NULL,
+                        `totalPengungsi` INTEGER NOT NULL,
+                        `jumlahJamban` INTEGER NOT NULL,
+                        `jambanBerfungsi` INTEGER NOT NULL,
+                        `airBersihLiterPerHari` REAL NOT NULL,
+                        `bilikAmanPerempuan` INTEGER NOT NULL,
+                        `bilikAmanAnak` INTEGER NOT NULL,
+                        `tempatSampahTerpisah` INTEGER NOT NULL,
+                        `pengelolaanLimbahMedis` INTEGER NOT NULL,
+                        `kondisiMck` TEXT,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `catatan` TEXT,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`washId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -203,7 +258,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
-                    MIGRATION_22_23
+                    MIGRATION_22_23,
+                    MIGRATION_23_24
                 )
                 // ⚠️ Untuk produksi: ganti fallbackToDestructiveMigration dengan Migration eksplisit
                 // agar antrean PENDING_RELAY (Mesh, Aset, Dapur/WASH, Donasi) tidak hilang saat update.

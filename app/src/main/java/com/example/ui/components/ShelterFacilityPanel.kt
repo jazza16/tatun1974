@@ -453,14 +453,17 @@ private fun ShelterFacilityCard(facility: ShelterFacilityEntity) {
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = facility.poskoName,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -472,42 +475,55 @@ private fun ShelterFacilityCard(facility: ShelterFacilityEntity) {
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
                         color = statusColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Kapasitas: ${facility.currentOccupancy} / ${facility.capacityMax} Jiwa",
                     fontSize = 11.sp,
-                    color = HudSlate
+                    color = HudSlate,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "MCK: ${facility.mckCount} Unit (${facility.mckStatus})",
                     fontSize = 11.sp,
-                    color = HudCyan
+                    color = HudCyan,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Air Bersih: ${facility.cleanWaterStatus} • Dapur Umum: ${if (facility.publicKitchenActive) "Aktif" else "Nonaktif"}",
                     fontSize = 10.5.sp,
-                    color = Color(0xFFCBD5E1)
+                    color = Color(0xFFCBD5E1),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = timeLabel,
                     fontSize = 9.5.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = HudSlate
+                    color = HudSlate,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 

@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Lock
@@ -72,9 +71,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,16 +84,13 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.DapurUmumLogEntity
 import com.example.data.local.FirestoreHelper
 import com.example.data.local.OfficerAuthManager
-import com.example.data.local.PoskoKitchenWashDao
 import com.example.data.local.WashPoskoDailyEntity
 import com.example.data.repository.DapurUmumRingkasan
 import com.example.data.repository.PoskoKitchenWashManager
 import com.example.data.repository.PoskoKitchenWashSyncManager
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.WashPoskoRingkasan
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -116,7 +114,6 @@ private object KitchenWashHudColors {
     val Cyan = Color(0xFF22D3EE)
     val Green = Color(0xFF22C55E)
     val Amber = Color(0xFFFBBF24)
-    val Orange = Color(0xFFF97316)
     val Red = Color(0xFFEF4444)
     val Slate = Color(0xFF94A3B8)
 }
@@ -145,51 +142,6 @@ private sealed interface KitchenWashHistoryItem {
     }
 }
 
-private object FallbackInMemoryKitchenWashDao : PoskoKitchenWashDao {
-    private val dapurState = MutableStateFlow<List<DapurUmumLogEntity>>(emptyList())
-    private val washState = MutableStateFlow<List<WashPoskoDailyEntity>>(emptyList())
-
-    override suspend fun upsertDapur(log: DapurUmumLogEntity) {
-        dapurState.value = (dapurState.value.filterNot { it.logId == log.logId } + log)
-            .sortedWith(compareByDescending<DapurUmumLogEntity> { it.tanggal }.thenByDescending { it.timestamp })
-    }
-
-    override suspend fun upsertWash(log: WashPoskoDailyEntity) {
-        washState.value = (washState.value.filterNot { it.washId == log.washId } + log)
-            .sortedWith(compareByDescending<WashPoskoDailyEntity> { it.tanggal }.thenByDescending { it.timestamp })
-    }
-
-    override fun getDapurByPoskoFlow(poskoId: String): Flow<List<DapurUmumLogEntity>> =
-        dapurState.map { list -> list.filter { it.poskoId == poskoId } }
-
-    override fun getWashByPoskoFlow(poskoId: String): Flow<List<WashPoskoDailyEntity>> =
-        washState.map { list -> list.filter { it.poskoId == poskoId } }
-
-    override suspend fun getLatestWash(poskoId: String): WashPoskoDailyEntity? =
-        washState.value.firstOrNull { it.poskoId == poskoId }
-
-    override suspend fun getPendingDapur(): List<DapurUmumLogEntity> =
-        dapurState.value.filter { it.syncStatus == "PENDING_RELAY" }
-
-    override suspend fun getPendingWash(): List<WashPoskoDailyEntity> =
-        washState.value.filter { it.syncStatus == "PENDING_RELAY" }
-
-    override suspend fun updateDapurSync(logId: String, status: String) {
-        dapurState.value = dapurState.value.map { if (it.logId == logId) it.copy(syncStatus = status) else it }
-    }
-
-    override suspend fun updateWashSync(washId: String, status: String) {
-        washState.value = washState.value.map { if (it.washId == washId) it.copy(syncStatus = status) else it }
-    }
-}
-
-private fun resolveKitchenWashDao(context: Context): PoskoKitchenWashDao {
-    return runCatching {
-        val db = AppDatabase.getDatabase(context.applicationContext ?: context)
-        db.javaClass.getMethod("poskoKitchenWashDao").invoke(db) as? PoskoKitchenWashDao
-    }.getOrNull() ?: FallbackInMemoryKitchenWashDao
-}
-
 private fun hasKitchenWashWritePermission(officerRole: String): Boolean {
     val role = officerRole.trim()
     return role.contains("Manajer", ignoreCase = true) ||
@@ -200,23 +152,63 @@ private fun hasKitchenWashWritePermission(officerRole: String): Boolean {
         role.contains("Koord", ignoreCase = true)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PoskoKitchenWashPanel(
     officerNip: String,
     officerName: String,
     officerRole: String,
-    daftarPosko: List<PoskoRingkas> = emptyList(),
+    daftarPosko: List<Pair<String, String>> = emptyList(),
+    modifier: Modifier = Modifier
+) {
+    PoskoKitchenWashPanelContent(
+        officerNip = officerNip,
+        officerName = officerName,
+        officerRole = officerRole,
+        daftarPoskoPairs = daftarPosko,
+        daftarPoskoMeta = emptyList(),
+        modifier = modifier
+    )
+}
+
+@JvmName("PoskoKitchenWashPanelRingkas")
+@Composable
+fun PoskoKitchenWashPanel(
+    officerNip: String,
+    officerName: String,
+    officerRole: String,
+    daftarPosko: List<PoskoRingkas>,
+    modifier: Modifier = Modifier
+) {
+    PoskoKitchenWashPanelContent(
+        officerNip = officerNip,
+        officerName = officerName,
+        officerRole = officerRole,
+        daftarPoskoPairs = daftarPosko.map { it.poskoId to it.namaPosko },
+        daftarPoskoMeta = daftarPosko,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun PoskoKitchenWashPanelContent(
+    officerNip: String,
+    officerName: String,
+    officerRole: String,
+    daftarPoskoPairs: List<Pair<String, String>>,
+    daftarPoskoMeta: List<PoskoRingkas>,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val dao = remember(context) { resolveKitchenWashDao(context) }
+    val dao = remember(context) { AppDatabase.getInstance(context).poskoKitchenWashDao() }
     val manager = remember(dao) { PoskoKitchenWashManager(dao) }
     val syncManager = remember(context, dao) {
-        FirestoreHelper.getFirestoreOrThrow(context.applicationContext ?: context).getOrNull()?.let { fs ->
+        runCatching {
+            val fs = FirestoreHelper.getFirestoreOrThrow(context.applicationContext ?: context).getOrNull()
+                ?: FirebaseFirestore.getInstance()
             PoskoKitchenWashSyncManager(dao, fs)
-        }
+        }.getOrNull()
     }
 
     val authManager = remember(context) { OfficerAuthManager(context.applicationContext ?: context) }
@@ -235,20 +227,20 @@ fun PoskoKitchenWashPanel(
         PoskoLogisticsRepository.getInstance(context).poskoUnits
     }.collectAsStateWithLifecycle()
 
-    val resolvedPoskoList = remember(daftarPosko, ssotUnits) {
-        when {
-            daftarPosko.isNotEmpty() -> daftarPosko
-            ssotUnits.isNotEmpty() -> ssotUnits.map {
-                PoskoRingkas(
-                    poskoId = it.poskoId,
-                    namaPosko = "${it.poskoName} (${it.district})",
-                    totalPengungsi = it.totalJiwa,
-                    balita = it.balita,
-                    ibuMenyusui = it.ibuHamil,
-                    lansia = it.lansia
-                )
-            }
-            else -> emptyList()
+    val resolvedPoskoList = remember(daftarPoskoPairs, daftarPoskoMeta, ssotUnits) {
+        val metaMap = daftarPoskoMeta.associateBy { it.poskoId }
+        val ssotMap = ssotUnits.associateBy { it.poskoId }
+        daftarPoskoPairs.map { (id, name) ->
+            val meta = metaMap[id]
+            val unit = ssotMap[id]
+            PoskoRingkas(
+                poskoId = id,
+                namaPosko = name,
+                totalPengungsi = meta?.totalPengungsi ?: unit?.totalJiwa ?: 0,
+                balita = meta?.balita ?: unit?.balita ?: 0,
+                ibuMenyusui = meta?.ibuMenyusui ?: unit?.ibuHamil ?: 0,
+                lansia = meta?.lansia ?: unit?.lansia ?: 0
+            )
         }
     }
 
@@ -256,6 +248,8 @@ fun PoskoKitchenWashPanel(
     LaunchedEffect(resolvedPoskoList) {
         if (resolvedPoskoList.isNotEmpty() && resolvedPoskoList.none { it.poskoId == selectedPoskoId }) {
             selectedPoskoId = resolvedPoskoList.first().poskoId
+        } else if (resolvedPoskoList.isEmpty()) {
+            selectedPoskoId = ""
         }
     }
     val selectedPosko = remember(resolvedPoskoList, selectedPoskoId) {
@@ -290,8 +284,9 @@ fun PoskoKitchenWashPanel(
 
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0=Dapur, 1=WASH, 2=Riwayat
     var poskoExpanded by remember { mutableStateOf(false) }
+    var kondisiMckExpanded by remember { mutableStateOf(false) }
 
-    // Form Harian Dapur states
+    // Form Harian Dapur
     var porsiPagi by rememberSaveable { mutableIntStateOf(0) }
     var porsiSiang by rememberSaveable { mutableIntStateOf(0) }
     var porsiMalam by rememberSaveable { mutableIntStateOf(0) }
@@ -302,7 +297,7 @@ fun PoskoKitchenWashPanel(
     var bahanKurangInput by rememberSaveable { mutableStateOf("") }
     var dapurCatatanInput by rememberSaveable { mutableStateOf("") }
 
-    // Form Harian WASH states
+    // Form Harian WASH
     var jumlahJambanInput by rememberSaveable { mutableStateOf("2") }
     var jambanBerfungsiInput by rememberSaveable { mutableStateOf("2") }
     var airBersihInput by rememberSaveable { mutableStateOf("1500") }
@@ -329,7 +324,7 @@ fun PoskoKitchenWashPanel(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. HEADER HUD
+        // 1. HEADER TACTICAL HUD
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -393,7 +388,7 @@ fun PoskoKitchenWashPanel(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Sync,
-                                contentDescription = "Sinkronkan Dapur Umum & WASH",
+                                contentDescription = "Sinkronkan Data Dapur & WASH",
                                 tint = if (totalPendingSync > 0) KitchenWashHudColors.Amber else KitchenWashHudColors.Green
                             )
                         }
@@ -448,7 +443,7 @@ fun PoskoKitchenWashPanel(
             }
         }
 
-        // 2. DROPDOWN POSKO & DEMOGRAFI RENTAN (READ-ONLY)
+        // 2. DROPDOWN POSKO & KELOMPOK RENTAN (READ-ONLY)
         item {
             Card(
                 shape = RoundedCornerShape(12.dp),
@@ -459,13 +454,15 @@ fun PoskoKitchenWashPanel(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExposedDropdownMenuBox(
                         expanded = poskoExpanded,
-                        onExpandedChange = { if (resolvedPoskoList.isNotEmpty()) poskoExpanded = !poskoExpanded }
+                        onExpandedChange = {
+                            if (resolvedPoskoList.isNotEmpty()) poskoExpanded = !poskoExpanded
+                        }
                     ) {
                         OutlinedTextField(
-                            value = selectedPosko?.namaPosko ?: "Belum ada daftar Posko tersedia",
+                            value = selectedPosko?.namaPosko ?: "Pilih Posko",
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Pilih Posko Pengungsian", color = KitchenWashHudColors.Slate, fontSize = 11.sp) },
+                            label = { Text("Posko Pengungsian", color = KitchenWashHudColors.Slate, fontSize = 11.sp) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = poskoExpanded) },
                             colors = hudTextFieldColors(),
                             modifier = Modifier
@@ -494,10 +491,10 @@ fun PoskoKitchenWashPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        StatusChip("Pengungsi: ${selectedPosko?.totalPengungsi ?: 0} jiwa", KitchenWashHudColors.Cyan)
-                        StatusChip("Balita: ${selectedPosko?.balita ?: 0}", KitchenWashHudColors.Slate)
-                        StatusChip("Ibu Menyusui: ${selectedPosko?.ibuMenyusui ?: 0}", KitchenWashHudColors.Slate)
-                        StatusChip("Lansia: ${selectedPosko?.lansia ?: 0}", KitchenWashHudColors.Slate)
+                        StatusChip("Pengungsi: ${selectedPosko?.totalPengungsi ?: 0}", KitchenWashHudColors.Cyan, monospace = true)
+                        StatusChip("Balita: ${selectedPosko?.balita ?: 0}", KitchenWashHudColors.Slate, monospace = true)
+                        StatusChip("Busui: ${selectedPosko?.ibuMenyusui ?: 0}", KitchenWashHudColors.Slate, monospace = true)
+                        StatusChip("Lansia: ${selectedPosko?.lansia ?: 0}", KitchenWashHudColors.Slate, monospace = true)
                     }
                 }
             }
@@ -509,7 +506,7 @@ fun PoskoKitchenWashPanel(
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = KitchenWashHudColors.Card),
-                    border = BorderStroke(1.dp, washStatusColor.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, washStatusColor.copy(alpha = 0.65f)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -519,14 +516,16 @@ fun PoskoKitchenWashPanel(
                         }
                         StatusChip(washSummary.statusWash, washStatusColor)
                         Text(
-                            text = "Rasio Jamban: ${String.format(Locale.US, "%.1f", washSummary.rasioJamban)} org/jamban",
+                            text = "${String.format(Locale.US, "%.1f", washSummary.rasioJamban)} org/jamban",
                             color = Color(0xFFE2E8F0),
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
                         )
                         Text(
-                            text = "Air Bersih: ${String.format(Locale.US, "%.1f", washSummary.literPerJiwa)} L/jiwa/hari",
+                            text = "${String.format(Locale.US, "%.1f", washSummary.literPerJiwa)} L/jiwa/hari",
                             color = Color(0xFFE2E8F0),
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
                         )
                         if (washSummary.bilikAmanPerempuan == 0 || washSummary.bilikAmanAnak == 0) {
                             StatusChip("PERLU_BILIK_AMAN", KitchenWashHudColors.Red)
@@ -546,32 +545,33 @@ fun PoskoKitchenWashPanel(
                             Text("RINGKASAN DAPUR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            text = "${dapurSummary.totalPorsiHarian} porsi/hari",
+                            text = "${dapurSummary.totalPorsiHarian} porsi",
                             color = KitchenWashHudColors.Cyan,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Monospace
                         )
-                        Text("Bayi/MPASI: ${dapurSummary.totalBayiMpasi}", color = Color(0xFFE2E8F0), fontSize = 11.sp)
-                        Text("Ibu Menyusui: ${dapurSummary.totalIbuMenyusui}", color = Color(0xFFE2E8F0), fontSize = 11.sp)
-                        Text("Lansia: ${dapurSummary.totalLansia}", color = Color(0xFFE2E8F0), fontSize = 11.sp)
+                        Text("MPASI: ${dapurSummary.totalBayiMpasi}", color = Color(0xFFE2E8F0), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        Text("Busui: ${dapurSummary.totalIbuMenyusui}", color = Color(0xFFE2E8F0), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        Text("Lansia: ${dapurSummary.totalLansia}", color = Color(0xFFE2E8F0), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
             }
         }
 
-        // PERINGATAN DAPUR JIKA ADA
+        // PERINGATAN DAPUR (CARD KUNING)
         if (dapurSummary.peringatan.isNotEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = KitchenWashHudColors.Orange.copy(alpha = 0.16f)),
+                    colors = CardDefaults.cardColors(containerColor = KitchenWashHudColors.Amber.copy(alpha = 0.14f)),
                     border = BorderStroke(1.dp, KitchenWashHudColors.Amber),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Warning, contentDescription = "Peringatan Dapur", tint = KitchenWashHudColors.Amber, modifier = Modifier.size(16.dp))
-                            Text("PERINGATAN GIZI KELOMPOK RENTAN", color = KitchenWashHudColors.Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("PERINGATAN DAPUR UMUM", color = KitchenWashHudColors.Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         dapurSummary.peringatan.forEach { warn ->
                             Text("• $warn", color = Color.White, fontSize = 11.sp)
@@ -581,7 +581,7 @@ fun PoskoKitchenWashPanel(
             }
         }
 
-        // 4. SUB-TAB CHIPS
+        // 4. SUB-TAB / CHIPS
         item {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -607,7 +607,7 @@ fun PoskoKitchenWashPanel(
             }
         }
 
-        // 5. KONTEN TAB AKTIF
+        // 5. FORM / RIWAYAT BERDASARKAN SUB-TAB AKTIF
         when (activeTab) {
             0 -> item {
                 Card(
@@ -634,7 +634,7 @@ fun PoskoKitchenWashPanel(
                         OutlinedTextField(
                             value = bahanBakuInput,
                             onValueChange = { bahanBakuInput = it },
-                            label = { Text("Bahan Baku Harian / Menu (opsional)", fontSize = 12.sp) },
+                            label = { Text("Bahan Baku Harian (opsional)", fontSize = 12.sp) },
                             colors = hudTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -648,7 +648,7 @@ fun PoskoKitchenWashPanel(
                         OutlinedTextField(
                             value = dapurCatatanInput,
                             onValueChange = { dapurCatatanInput = it },
-                            label = { Text("Catatan Dapur Umum (opsional)", fontSize = 12.sp) },
+                            label = { Text("Catatan (opsional)", fontSize = 12.sp) },
                             colors = hudTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -710,32 +710,58 @@ fun PoskoKitchenWashPanel(
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )
-                        StatusChip(
-                            label = "Total Pengungsi (Auto Posko): ${selectedPosko?.totalPengungsi ?: 0} jiwa",
-                            color = KitchenWashHudColors.Cyan
+                        OutlinedTextField(
+                            value = (selectedPosko?.totalPengungsi ?: 0).toString(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Total Pengungsi (Auto Posko)", fontSize = 11.sp) },
+                            textStyle = TextStyle(fontFamily = FontFamily.Monospace, color = KitchenWashHudColors.Cyan),
+                            colors = hudTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             HudNumericField("Jumlah Jamban", jumlahJambanInput, { jumlahJambanInput = it }, Modifier.weight(1f))
                             HudNumericField("Jamban Berfungsi", jambanBerfungsiInput, { jambanBerfungsiInput = it }, Modifier.weight(1f))
                         }
-                        HudNumericField("Air Bersih Tersedia (Liter/hari)", airBersihInput, { airBersihInput = it }, Modifier.fillMaxWidth(), allowDecimal = true)
+                        HudNumericField("Air Bersih (Liter/hari)", airBersihInput, { airBersihInput = it }, Modifier.fillMaxWidth(), allowDecimal = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             HudNumericField("Bilik Aman Perempuan", bilikPerempuanInput, { bilikPerempuanInput = it }, Modifier.weight(1f))
                             HudNumericField("Bilik Aman Anak", bilikAnakInput, { bilikAnakInput = it }, Modifier.weight(1f))
                         }
 
-                        HudCheckboxRow("Tempat Sampah Terpisah (Organik/Anorganik)", sampahTerpisah) { sampahTerpisah = it }
-                        HudCheckboxRow("Pengelolaan Limbah Medis Aman", limbahMedis) { limbahMedis = it }
+                        HudCheckboxRow("Tempat Sampah Terpisah", sampahTerpisah) { sampahTerpisah = it }
+                        HudCheckboxRow("Pengelolaan Limbah Medis", limbahMedis) { limbahMedis = it }
 
-                        Text("Kondisi MCK:", color = KitchenWashHudColors.Slate, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("BAIK", "PERLU_PERBAIKAN", "RUSAK").forEach { statusOpt ->
-                                FilterChip(
-                                    selected = kondisiMck == statusOpt,
-                                    onClick = { kondisiMck = statusOpt },
-                                    label = { Text(statusOpt, fontSize = 11.sp) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
+                        ExposedDropdownMenuBox(
+                            expanded = kondisiMckExpanded,
+                            onExpandedChange = { kondisiMckExpanded = !kondisiMckExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = kondisiMck,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Kondisi MCK", fontSize = 11.sp) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = kondisiMckExpanded) },
+                                colors = hudTextFieldColors(),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("dropdown_kondisi_mck")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = kondisiMckExpanded,
+                                onDismissRequest = { kondisiMckExpanded = false },
+                                modifier = Modifier.background(KitchenWashHudColors.Surface)
+                            ) {
+                                listOf("BAIK", "PERLU_PERBAIKAN", "RUSAK").forEach { opt ->
+                                    DropdownMenuItem(
+                                        text = { Text(opt, color = Color.White, fontSize = 13.sp) },
+                                        onClick = {
+                                            kondisiMck = opt
+                                            kondisiMckExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
 
@@ -834,7 +860,9 @@ private fun PortionCounterRow(label: String, value: Int, onChange: (Int) -> Unit
                 color = KitchenWashHudColors.Cyan,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(36.dp)
+                fontFamily = FontFamily.Monospace,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(40.dp)
             )
             IconButton(onClick = { onChange(value + 1) }) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah $label", tint = KitchenWashHudColors.Green, modifier = Modifier.size(18.dp))
@@ -854,10 +882,10 @@ private fun HudNumericField(
     OutlinedTextField(
         value = value,
         onValueChange = { raw ->
-            val filtered = raw.filter { it.isDigit() || (allowDecimal && it == '.') }
-            onValueChange(filtered)
+            onValueChange(raw.filter { it.isDigit() || (allowDecimal && it == '.') })
         },
         label = { Text(label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        textStyle = TextStyle(fontFamily = FontFamily.Monospace, color = Color.White),
         keyboardOptions = KeyboardOptions(
             keyboardType = if (allowDecimal) KeyboardType.Decimal else KeyboardType.Number
         ),
@@ -887,7 +915,7 @@ private fun HudCheckboxRow(label: String, checked: Boolean, onCheckedChange: (Bo
 }
 
 @Composable
-private fun StatusChip(label: String, color: Color) {
+private fun StatusChip(label: String, color: Color, monospace: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = color.copy(alpha = 0.14f),
@@ -898,6 +926,9 @@ private fun StatusChip(label: String, color: Color) {
             color = color,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
+            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -916,19 +947,21 @@ private fun HistoryLogCard(item: KitchenWashHistoryItem, manager: PoskoKitchenWa
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                when (item) {
-                    is KitchenWashHistoryItem.Dapur -> StatusChip("DAPUR UMUM", KitchenWashHudColors.Cyan)
-                    is KitchenWashHistoryItem.Wash -> {
-                        val st = manager.hitungStatusWash(item.entity)
-                        val stCol = when (st) {
-                            "AMAN" -> KitchenWashHudColors.Green
-                            "WASPADA" -> KitchenWashHudColors.Amber
-                            else -> KitchenWashHudColors.Red
+                Box(modifier = Modifier.weight(1f)) {
+                    when (item) {
+                        is KitchenWashHistoryItem.Dapur -> StatusChip("DAPUR UMUM", KitchenWashHudColors.Cyan)
+                        is KitchenWashHistoryItem.Wash -> {
+                            val st = manager.hitungStatusWash(item.entity)
+                            val stCol = when (st) {
+                                "AMAN" -> KitchenWashHudColors.Green
+                                "WASPADA" -> KitchenWashHudColors.Amber
+                                else -> KitchenWashHudColors.Red
+                            }
+                            StatusChip("WASH • $st", stCol)
                         }
-                        StatusChip("WASH • $st", stCol)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -938,7 +971,15 @@ private fun HistoryLogCard(item: KitchenWashHistoryItem, manager: PoskoKitchenWa
                         tint = syncColor,
                         modifier = Modifier.size(14.dp)
                     )
-                    Text(item.syncStatus, color = syncColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = item.syncStatus,
+                        color = syncColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -948,15 +989,18 @@ private fun HistoryLogCard(item: KitchenWashHistoryItem, manager: PoskoKitchenWa
                     Text(
                         text = "Total ${manager.hitungTotalPorsi(d)} porsi (P:${d.porsiPagi} S:${d.porsiSiang} M:${d.porsiMalam}) • MPASI:${d.porsiBayiMpasi} Busui:${d.porsiIbuMenyusui} Lansia:${d.porsiLansia}",
                         color = Color.White,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
                     )
                 }
                 is KitchenWashHistoryItem.Wash -> {
                     val w = item.entity
+                    val rasio = w.totalPengungsi.toDouble() / w.jambanBerfungsi.coerceAtLeast(1)
                     Text(
-                        text = "Pengungsi ${w.totalPengungsi} • Jamban ${w.jambanBerfungsi}/${w.jumlahJamban} • Air ${w.airBersihLiterPerHari} L • MCK: ${w.kondisiMck ?: "-"}",
+                        text = "Rasio ${String.format(Locale.US, "%.1f", rasio)} org/jamban (${w.jambanBerfungsi}/${w.jumlahJamban}) • Air ${w.airBersihLiterPerHari} L • MCK: ${w.kondisiMck ?: "-"}",
                         color = Color.White,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
                     )
                 }
             }

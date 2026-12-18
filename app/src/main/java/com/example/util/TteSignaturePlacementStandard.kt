@@ -303,12 +303,14 @@ object TteSignaturePlacementStandard {
             return SLOT_RIGHT_PANEL
         }
 
-        // 7. SURAT KELUAR SEKRETARIAT, SPT TRC, SURAT TUGAS RELAWAN (Kolom Tanda Tangan Standar Kanan)
+        // 7. SURAT KELUAR SEKRETARIAT, SPT TRC, SURAT TUGAS RELAWAN, FORM RAPID TRC (Kolom Tanda Tangan Standar Kanan)
         if (
             typeNorm == "OUTGOING" ||
             typeNorm == "SURAT_KELUAR_SEKRETARIAT" ||
             typeNorm == "SPT_TRC" ||
-            typeNorm == "SURAT_TUGAS_RELAWAN"
+            typeNorm == "SURAT_TUGAS_RELAWAN" ||
+            typeNorm == "FORM_RAPID_TRC" ||
+            typeNorm.contains("FORM_RAPID")
         ) {
             return SLOT_RIGHT_STANDARD
         }

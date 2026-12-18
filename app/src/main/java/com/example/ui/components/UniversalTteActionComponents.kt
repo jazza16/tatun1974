@@ -144,30 +144,65 @@ suspend fun autoSubmitTteSpecIfNeeded(
     } else {
         val isDevDoc = spec.isDeveloperPersonalDocument ||
             TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
-        val defaultSignatory = if (isDevDoc) {
-            authorizedSignatories.firstOrNull {
-                SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
-                    it.fullName.contains("HITATUN", ignoreCase = true) ||
-                    it.role.contains("Manajer", ignoreCase = true)
-            } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
-                id = "DEV_ARSITEK_SISTEM",
-                nip = "197401282006041006",
-                fullName = TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
-                role = "Manajer Pusdalops-PB",
-                unit = TteDocumentCategory.DEVELOPER_JABATAN_LABEL
-            )
-        } else {
-            authorizedSignatories.firstOrNull {
-                it.role.contains("Pengawas", ignoreCase = true) ||
-                    it.role.contains("Kalak", ignoreCase = true) ||
-                    it.role.contains("Manajer", ignoreCase = true)
-            } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
-                id = "SIGNATORY_DEFAULT_KALAKSA",
-                nip = "197906072006041011",
-                fullName = "RURI IRWANDI, ST, MT",
-                role = "Pengawas",
-                unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
-            )
+        val isFormRapidDoc = TteDocumentCategory.isFormRapidTrc(spec.documentKey, spec.category)
+        val presetSingleTarget = spec.signatoryTargets.firstOrNull()
+        val defaultSignatory = when {
+            isDevDoc -> {
+                authorizedSignatories.firstOrNull {
+                    SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
+                        it.fullName.contains("HITATUN", ignoreCase = true) ||
+                        it.role.contains("Manajer", ignoreCase = true)
+                } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
+                    id = "DEV_ARSITEK_SISTEM",
+                    nip = "197401282006041006",
+                    fullName = TteDocumentCategory.DEVELOPER_PERSONAL_NAME,
+                    role = "Manajer Pusdalops-PB",
+                    unit = TteDocumentCategory.DEVELOPER_JABATAN_LABEL
+                )
+            }
+            isFormRapidDoc -> {
+                val presetNip = SignatureRequestRecord.normalizeNip(presetSingleTarget?.nip.orEmpty())
+                val matchedPreset = if (presetNip.isNotBlank()) {
+                    authorizedSignatories.firstOrNull {
+                        SignatureRequestRecord.normalizeNip(it.nip).equals(presetNip, ignoreCase = true)
+                    } ?: EOfficeOfficerOption(
+                        id = "KETUA_TRC_${presetNip.takeLast(6)}",
+                        nip = presetNip,
+                        fullName = presetSingleTarget?.fullName?.ifBlank { "Ketua TRC BPBD Kab. Mukomuko" }
+                            ?: "Ketua TRC BPBD Kab. Mukomuko",
+                        role = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL,
+                        unit = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                    )
+                } else {
+                    null
+                }
+                matchedPreset
+                    ?: authorizedSignatories.firstOrNull {
+                        it.role.contains("TRC", ignoreCase = true)
+                    }
+                    ?: authorizedSignatories.firstOrNull()
+                    ?: EOfficeOfficerOption(
+                        id = "SIGNATORY_DEFAULT_KETUA_TRC",
+                        nip = "KETUA_TRC_BPBD_MMK",
+                        fullName = presetSingleTarget?.fullName?.ifBlank { "Ketua TRC BPBD Kab. Mukomuko" }
+                            ?: "Ketua TRC BPBD Kab. Mukomuko",
+                        role = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL,
+                        unit = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                    )
+            }
+            else -> {
+                authorizedSignatories.firstOrNull {
+                    it.role.contains("Pengawas", ignoreCase = true) ||
+                        it.role.contains("Kalak", ignoreCase = true) ||
+                        it.role.contains("Manajer", ignoreCase = true)
+                } ?: authorizedSignatories.firstOrNull() ?: EOfficeOfficerOption(
+                    id = "SIGNATORY_DEFAULT_KALAKSA",
+                    nip = "197906072006041011",
+                    fullName = "RURI IRWANDI, ST, MT",
+                    role = "Pengawas",
+                    unit = "Kepala Pelaksana BPBD Kab. Mukomuko"
+                )
+            }
         }
         return@withContext tteRepo.submitDocumentForTteApproval(
             spec = spec,
@@ -218,6 +253,9 @@ fun UniversalTteActionBar(
     val isDevPersonalDoc = remember(spec) {
         spec.isDeveloperPersonalDocument ||
             TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
+    }
+    val isFormRapidDoc = remember(spec) {
+        TteDocumentCategory.isFormRapidTrc(spec.documentKey, spec.category)
     }
 
     val latestRequest: SignatureRequestRecord? = remember(documentRequests) {
@@ -317,10 +355,15 @@ fun UniversalTteActionBar(
                                 isQuickSubmitting = false
                                 res.onSuccess { list ->
                                     val count = list.size
+                                    val targetLabel = if (isFormRapidDoc) {
+                                        "Ketua TRC (${list.firstOrNull()?.targetSignatoryName ?: TteDocumentCategory.KETUA_TRC_JABATAN_LABEL})"
+                                    } else {
+                                        list.firstOrNull()?.targetSignatoryName ?: "Pejabat"
+                                    }
                                     val msg = if (count >= 2) {
                                         "TTE 1-Klik terkirim sekaligus ke $count Pejabat Penandatangan."
                                     } else {
-                                        "TTE 1-Klik terkirim ke Kotak Masuk ${list.firstOrNull()?.targetSignatoryName ?: "Pejabat"}."
+                                        "TTE 1-Klik terkirim ke Kotak Masuk $targetLabel."
                                     }
                                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                 }.onFailure {
@@ -350,7 +393,7 @@ fun UniversalTteActionBar(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Draw,
-                                contentDescription = "Ajukan TTE Pejabat 1-Klik",
+                                contentDescription = if (isFormRapidDoc) "Ajukan TTE Ketua TRC 1-Klik" else "Ajukan TTE Pejabat 1-Klik",
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -365,6 +408,10 @@ fun UniversalTteActionBar(
                                 "Ajukan TTE ARSITEK SISTEM (1-Klik)"
                             isDevPersonalDoc ->
                                 "Ajukan TTE QR ARSITEK SISTEM (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                            isFormRapidDoc && compact ->
+                                "Ajukan TTE Ketua TRC (1-Klik)"
+                            isFormRapidDoc ->
+                                "Ajukan TTE QR Ketua TRC BPBD (1-Klik)"
                             compact ->
                                 "Ajukan TTE QR (1-Klik)"
                             else ->
@@ -386,7 +433,11 @@ fun UniversalTteActionBar(
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
-                            text = if (isDevPersonalDoc) "Pilih Akun TTE" else "Pilih Pejabat",
+                            text = when {
+                                isDevPersonalDoc -> "Pilih Akun TTE"
+                                isFormRapidDoc -> "Pilih Ketua TRC"
+                                else -> "Pilih Pejabat"
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (darkSurface) Color(0xFF7DD3FC) else Color(0xFF0369A1)
@@ -671,10 +722,10 @@ fun UniversalTteActionBar(
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = if (isOverdue) {
-                                    "Menunggu TTE • Lewat SLA > 24 Jam"
-                                } else {
-                                    "Menunggu Persetujuan TTE Pejabat"
+                                text = when {
+                                    isOverdue -> "Menunggu TTE • Lewat SLA > 24 Jam"
+                                    isFormRapidDoc -> "Menunggu Persetujuan TTE Ketua TRC BPBD"
+                                    else -> "Menunggu Persetujuan TTE Pejabat"
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -697,7 +748,7 @@ fun UniversalTteActionBar(
                             )
                             if (isOverdue) {
                                 Text(
-                                    text = "Pengingat otomatis (reminder) SLA > 24 jam aktif untuk Pejabat terkait.",
+                                    text = "Pengingat otomatis (reminder) SLA > 24 jam aktif untuk akun penanda tangan terkait.",
                                     fontSize = 9.8.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
@@ -734,20 +785,23 @@ fun UniversalTteActionBar(
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = if (isDevPersonalDoc) {
-                                        "Disetujui • TTE Mandiri ARSITEK SISTEM"
-                                    } else {
-                                        "Disetujui • TTE Internal BPBD Sah"
+                                    text = when {
+                                        isDevPersonalDoc -> "Disetujui • TTE Mandiri ARSITEK SISTEM"
+                                        isFormRapidDoc -> "Disetujui • TTE Ketua TRC BPBD Kab. Mukomuko"
+                                        else -> "Disetujui • TTE Internal BPBD Sah"
                                     },
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (darkSurface) Color(0xFF86EFAC) else Color(0xFF166534)
                                 )
                                 Text(
-                                    text = if (isDevPersonalDoc) {
-                                        "Penanda Tangan: ${latestRequest.targetSignatoryName} (ARSITEK SISTEM) • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
-                                    } else {
-                                        "Pejabat: ${latestRequest.targetSignatoryName} • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
+                                    text = when {
+                                        isDevPersonalDoc ->
+                                            "Penanda Tangan: ${latestRequest.targetSignatoryName} (ARSITEK SISTEM) • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
+                                        isFormRapidDoc ->
+                                            "Ketua TRC: ${latestRequest.targetSignatoryName} • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
+                                        else ->
+                                            "Pejabat: ${latestRequest.targetSignatoryName} • 2FA ${latestRequest.authFactor.ifBlank { "VERIFIED" }}"
                                     },
                                     fontSize = 10.5.sp,
                                     color = if (darkSurface) Color(0xFFDCFCE7) else Color(0xFF14532D)
@@ -1312,21 +1366,41 @@ fun UniversalTteSubmissionDialog(
         spec.isDeveloperPersonalDocument ||
             TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
     }
+    val isFormRapidInDialog = remember(spec) {
+        TteDocumentCategory.isFormRapidTrc(spec.documentKey, spec.category)
+    }
 
-    var selectedSignatory by remember(authorizedSignatories, isDevDocInDialog) {
+    var selectedSignatory by remember(authorizedSignatories, isDevDocInDialog, isFormRapidInDialog, spec.signatoryTargets) {
         mutableStateOf(
-            if (isDevDocInDialog) {
-                authorizedSignatories.firstOrNull {
-                    SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
-                        it.fullName.contains("HITATUN", ignoreCase = true) ||
-                        it.role.contains("Manajer", ignoreCase = true)
-                } ?: authorizedSignatories.firstOrNull()
-            } else {
-                authorizedSignatories.firstOrNull {
-                    it.role.contains("Pengawas", ignoreCase = true) ||
-                        it.role.contains("Kalak", ignoreCase = true) ||
-                        it.role.contains("Manajer", ignoreCase = true)
-                } ?: authorizedSignatories.firstOrNull()
+            when {
+                isDevDocInDialog -> {
+                    authorizedSignatories.firstOrNull {
+                        SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
+                            it.fullName.contains("HITATUN", ignoreCase = true) ||
+                            it.role.contains("Manajer", ignoreCase = true)
+                    } ?: authorizedSignatories.firstOrNull()
+                }
+                isFormRapidInDialog -> {
+                    val presetNip = SignatureRequestRecord.normalizeNip(
+                        spec.signatoryTargets.firstOrNull()?.nip.orEmpty()
+                    )
+                    (if (presetNip.isNotBlank()) {
+                        authorizedSignatories.firstOrNull {
+                            SignatureRequestRecord.normalizeNip(it.nip).equals(presetNip, ignoreCase = true)
+                        }
+                    } else null)
+                        ?: authorizedSignatories.firstOrNull {
+                            it.role.contains("TRC", ignoreCase = true)
+                        }
+                        ?: authorizedSignatories.firstOrNull()
+                }
+                else -> {
+                    authorizedSignatories.firstOrNull {
+                        it.role.contains("Pengawas", ignoreCase = true) ||
+                            it.role.contains("Kalak", ignoreCase = true) ||
+                            it.role.contains("Manajer", ignoreCase = true)
+                    } ?: authorizedSignatories.firstOrNull()
+                }
             }
         )
     }
@@ -1367,6 +1441,7 @@ fun UniversalTteSubmissionDialog(
                     text = when {
                         isMultiSignatory -> "Auto-Request TTE (${multiSlotSelections.size} Penandatangan)"
                         isDevDocInDialog -> "Ajukan TTE QR ARSITEK SISTEM"
+                        isFormRapidInDialog -> "Ajukan TTE Ketua TRC BPBD"
                         else -> "Ajukan TTE QR Pejabat"
                     },
                     fontSize = 15.sp,
@@ -1599,7 +1674,11 @@ fun UniversalTteSubmissionDialog(
                     }
                 } else {
                     Text(
-                        text = "Pilih ASN / Pejabat Penandatangan:",
+                        text = if (isFormRapidInDialog) {
+                            "Pilih Personel Penanda Tangan (Ketua TRC BPBD Kab. Mukomuko):"
+                        } else {
+                            "Pilih ASN / Pejabat Penandatangan:"
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFCBD5E1)
@@ -1611,8 +1690,13 @@ fun UniversalTteSubmissionDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
-                            value = selectedSignatory?.let { "${it.fullName} (${it.role})" }
-                                ?: "Belum ada pejabat berwenang",
+                            value = selectedSignatory?.let {
+                                if (isFormRapidInDialog) {
+                                    "${it.fullName} (${TteDocumentCategory.KETUA_TRC_JABATAN_LABEL})"
+                                } else {
+                                    "${it.fullName} (${it.role})"
+                                }
+                            } ?: "Belum ada penanda tangan berwenang",
                             onValueChange = {},
                             readOnly = true,
                             singleLine = false,

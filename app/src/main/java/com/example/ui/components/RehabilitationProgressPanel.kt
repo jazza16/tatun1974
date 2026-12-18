@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -276,7 +278,9 @@ fun RehabilitationProgressPanel(
         // FILTER CHIPS
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 RehabFilterChip(label = "Semua", selected = selectedFilter == "SEMUA") { selectedFilter = "SEMUA" }
@@ -499,14 +503,17 @@ private fun RehabItemCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = item.beneficiaryName,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -518,7 +525,9 @@ private fun RehabItemCard(
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
                         color = levelColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -531,19 +540,25 @@ private fun RehabItemCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Stimulan: ${runCatching { idrFormat.format(item.stimulantAmount) }.getOrElse { "Rp 0" }}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = HudCyan
+                    color = HudCyan,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "Progres: ${item.progressPercent}% (${item.disburseStatus})",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (item.progressPercent >= 100) HudGreen else HudAmber
+                    color = if (item.progressPercent >= 100) HudGreen else HudAmber,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -552,23 +567,23 @@ private fun RehabItemCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (item.progressPercent < 50) {
                         OutlinedButton(
                             onClick = { onProgressUpdate(50) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Set 50%", fontSize = 10.sp, color = HudCyan)
+                            Text("Set 50%", fontSize = 10.sp, color = HudCyan, maxLines = 1, softWrap = false)
                         }
                     }
                     if (item.progressPercent < 100) {
                         OutlinedButton(
                             onClick = { onProgressUpdate(100) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Selesai (100%)", fontSize = 10.sp, color = HudGreen)
+                            Text("Selesai (100%)", fontSize = 10.sp, color = HudGreen, maxLines = 1, softWrap = false)
                         }
                     }
                 }

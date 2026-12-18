@@ -526,6 +526,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         val safeCategory = spec.category.trim().uppercase().take(32).ifBlank { TteDocumentCategory.OUTGOING_MAIL }
         val isDevPersonalDoc = spec.isDeveloperPersonalDocument ||
             TteDocumentCategory.isDeveloperDocumentKey(cleanDocKey, safeCategory)
+        val isFormRapidDoc = TteDocumentCategory.isFormRapidTrc(cleanDocKey, safeCategory)
 
         val record = SignatureRequestRecord(
             id = requestId,
@@ -549,15 +550,15 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             } else {
                 targetSignatory.fullName.trim().take(150)
             },
-            targetSignatoryJabatan = if (isDevPersonalDoc) {
-                TteDocumentCategory.DEVELOPER_JABATAN_LABEL
-            } else {
-                buildJabatanLabel(targetSignatory).take(150)
+            targetSignatoryJabatan = when {
+                isDevPersonalDoc -> TteDocumentCategory.DEVELOPER_JABATAN_LABEL
+                isFormRapidDoc -> TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                else -> buildJabatanLabel(targetSignatory).take(150)
             },
-            targetSignatoryRole = if (isDevPersonalDoc) {
-                TteDocumentCategory.DEVELOPER_ROLE_TITLE
-            } else {
-                targetSignatory.role.trim().take(80)
+            targetSignatoryRole = when {
+                isDevPersonalDoc -> TteDocumentCategory.DEVELOPER_ROLE_TITLE
+                isFormRapidDoc -> TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                else -> targetSignatory.role.trim().take(80)
             },
             verifyUrl = QrCodeGenerator.buildVerifyUrl(tteDocId),
             createdAtMillis = now
@@ -768,15 +769,16 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         val effectiveDocId = request.docId.trim().ifBlank { UUID.randomUUID().toString() }
         val verifyUrl = QrCodeGenerator.buildVerifyUrl(effectiveDocId)
         val isDevPersonalDoc = TteDocumentCategory.isDeveloperDocumentKey(request.mailId, request.mailType)
+        val isFormRapidDoc = TteDocumentCategory.isFormRapidTrc(request.mailId, request.mailType)
         val signerName = if (isDevPersonalDoc) {
             request.targetSignatoryName.ifBlank { TteDocumentCategory.DEVELOPER_PERSONAL_NAME }
         } else {
             request.targetSignatoryName.ifBlank { actorName.trim() }
         }
-        val signerJabatan = if (isDevPersonalDoc) {
-            TteDocumentCategory.DEVELOPER_JABATAN_LABEL
-        } else {
-            request.targetSignatoryJabatan.ifBlank { actorRole.trim() }
+        val signerJabatan = when {
+            isDevPersonalDoc -> TteDocumentCategory.DEVELOPER_JABATAN_LABEL
+            isFormRapidDoc -> TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+            else -> request.targetSignatoryJabatan.ifBlank { actorRole.trim() }
         }
         val signerNip = cleanActorNip.ifBlank { cleanTargetNip }
         val signedDateLabel = DigitalSignatureRecord.formatSignatureDateWib(now)
@@ -872,10 +874,10 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 } else {
                     "$signerName (NIP. $signerNip)"
                 },
-                createdByRole = if (isDevPersonalDoc) {
-                    TteDocumentCategory.DEVELOPER_ROLE_TITLE
-                } else {
-                    actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
+                createdByRole = when {
+                    isDevPersonalDoc -> TteDocumentCategory.DEVELOPER_ROLE_TITLE
+                    isFormRapidDoc -> TteDocumentCategory.KETUA_TRC_JABATAN_LABEL
+                    else -> actorRole.trim().ifBlank { request.targetSignatoryRole.ifBlank { "Manajer Pusdalops-PB" } }
                 }
             ).getOrThrow()
 

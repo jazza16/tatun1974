@@ -884,12 +884,13 @@ private fun DonationEntityCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = DonHudCyan.copy(alpha = 0.16f)
+                    color = DonHudCyan.copy(alpha = 0.16f),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Text(
                         text = item.receiptNo,
@@ -897,6 +898,8 @@ private fun DonationEntityCard(
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
                         color = DonHudCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -922,7 +925,9 @@ private fun DonationEntityCard(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             fontFamily = FontFamily.Monospace,
-                            color = syncColor
+                            color = syncColor,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -937,14 +942,17 @@ private fun DonationEntityCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = DonationManager.formatCurrencyOrQty(item.type, item.amountOrQty, item.unit),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Black,
-                    color = DonHudGreen
+                    color = DonHudGreen,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -955,6 +963,8 @@ private fun DonationEntityCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = DonHudAmber,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }

@@ -380,6 +380,7 @@ class EOfficeSecretariatTest {
         val categories = listOf(
             com.example.model.TteDocumentCategory.OUTGOING_MAIL,
             com.example.model.TteDocumentCategory.SPT_TRC,
+            com.example.model.TteDocumentCategory.FORM_RAPID_TRC,
             com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
             com.example.model.TteDocumentCategory.SURAT_TUGAS_RELAWAN,
             com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
