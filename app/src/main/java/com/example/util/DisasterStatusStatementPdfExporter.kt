@@ -121,7 +121,8 @@ data class DisasterStatusStatementDraft(
             appendLine()
             appendLine("Menimbang:")
             appendLine("a. Bahwa kejadian tersebut berdampak pada kehidupan, penghidupan, dan/atau infrastruktur masyarakat sehingga memerlukan penanganan segera.")
-            appendLine("b. Mengingat UU No. 24 Tahun 2007 tentang Penanggulangan Bencana beserta aturan pelaksanaannya.")
+            appendLine("b. Mengingat UU No. 24 Tahun 2007 tentang Penanggulangan Bencana, PP No. 21 Tahun 2008 tentang Penyelenggaraan Penanggulangan Bencana, dan PP No. 22 Tahun 2008 tentang Pendanaan dan Pengelolaan Bantuan Bencana.")
+            appendLine("c. Mengingat Perka BNPB No. 3 Tahun 2016 (SKPDB), Peraturan BNPB No. 4 Tahun 2020 (Dana Siap Pakai & Status Transisi Darurat ke Pemulihan), Peraturan BNPB No. 3 Tahun 2022, dan Permendagri No. 77 Tahun 2020 (BTT Keadaan Darurat).")
             appendLine()
             appendLine(
                 "Dengan ini menetapkan Status $statusType Bencana di wilayah $cleanRegion terhitung mulai tanggal $startDateText sampai dengan $endDateText ($safeDays hari)."
@@ -758,7 +759,8 @@ object DisasterStatusStatementPdfExporter {
 
         val menimbangItems = listOf(
             "a." to "Bahwa kejadian tersebut berdampak pada kehidupan, penghidupan, dan/atau infrastruktur masyarakat sehingga memerlukan penanganan segera.",
-            "b." to "Mengingat Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana beserta aturan pelaksanaannya."
+            "b." to "Mengingat Undang-Undang Nomor 24 Tahun 2007 tentang Penanggulangan Bencana (Pasal 48, 50 & 51), Peraturan Pemerintah Nomor 21 Tahun 2008 (Pasal 23 & 26), dan Peraturan Pemerintah Nomor 22 Tahun 2008 tentang Pendanaan dan Pengelolaan Bantuan Bencana.",
+            "c." to "Mengingat Perka BNPB Nomor 3 Tahun 2016 tentang SKPDB, Peraturan BNPB Nomor 4 Tahun 2020 tentang Dana Siap Pakai (Status Transisi Darurat ke Pemulihan), Peraturan BNPB Nomor 3 Tahun 2022, serta Permendagri Nomor 77 Tahun 2020 tentang Pedoman Teknis Pengelolaan Keuangan Daerah (BTT)."
         )
         menimbangItems.forEach { (bullet, text) ->
             val itemLayout = buildLayout(text, bodyPaint, (contentWidth - 22f).toInt())

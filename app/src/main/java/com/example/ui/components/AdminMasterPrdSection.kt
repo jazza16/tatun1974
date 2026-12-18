@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 3
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 7
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -169,18 +169,250 @@ object AdminPrdChecklistStore {
             id = "prd_quiz_simulasi_v146",
             title = "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat",
             category = "v1.4.6 • Pra-Bencana & Edukasi",
-            note = "Skenario darurat berjenjang & kuis interaktif 100% offline untuk Masyarakat, Pelajar (SPAB), & Perangkat Desa (Destana) di 15 Kecamatan Mukomuko (aktif di Peta & SOP Evakuasi).",
+            note = "Skenario darurat berjenjang & kuis interaktif 100% offline untuk Masyarakat, Pelajar (SPAB), & Perangkat Desa (Destana) di 15 Kecamatan Mukomuko (catatan: manajemen operasional 20 indikator Destana belum terpasang).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_dapur_umum_wash",
+            title = "Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (Tab 16)",
+            category = "v2.1.1 • Tab 16 Komando TRC",
+            note = "Room v24 (dapur_umum_logs, wash_posko_daily), rasio jamban & liter air/jiwa/hari, deteksi PERLU_BILIK_AMAN, peringatan MPASI/busui/lansia, auto-relay Firestore, & Ekspor Pusdalops (rules produksi menunggu deploy akhir).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_form_rapid_pdf_tte",
+            title = "Cetak PDF & TTE QR Ketua TRC BPBD pada Form Kaji Cepat (Rapid)",
+            category = "v2.1.1 • Komando TRC & TTE",
+            note = "Ekspor PDF A4 bukti pendukung rekomendasi status darurat ke Kepala Daerah dengan penanda tangan TTE QR khusus jabatan Ketua TRC BPBD Kabupaten Mukomuko (SLOT_RIGHT_STANDARD).",
             defaultCompleted = true
         ),
 
-        // --- BELUM SELESAI / DITUNDA / PRA-PLAY STORE ---
+        // --- SUDAH TERPASANG (MODUL LINTAS KLASTER & INFRASTRUKTUR v2.1.0) ---
         PrdChecklistItem(
-            id = "pending_sms_fallback",
-            title = "Mode Offline SMS Fallback Saat Jaringan Data Seluler Lumpuh",
-            category = "Backlog • Teknis",
-            note = "Pengiriman laporan terkompresi via gateway SMS Pusdalops saat sinyal internet terputus total.",
+            id = "prd_roadmap_iot_ews",
+            title = "Kerangka HUD Telemetri Sensor EWS / IoT Lapangan (Preset Memori)",
+            category = "v2.1.0 • Tab 13 Komando TRC",
+            note = "Terpasang via EwsSensorRepository & EwsAndGeoJsonZonasiPanel (Tab 13): masih berbasis preset/simulasi memori aplikasi, belum terhubung telemetri AWLR/ARR real-time persisten.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_geojson_krb",
+            title = "Kerangka Deskriptif Zonasi KRB & RPB/RTRW GeoJSON per Desa",
+            category = "v2.1.0 • Tab 13 Komando TRC",
+            note = "Terpasang via GeoJsonZonasiRepository & EwsAndGeoJsonZonasiPanel (Tab 13): berkas res/raw/krb_mukomuko.geojson belum dirender penuh sebagai poligon interaktif & kalkulasi jiwa terpapar.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_asset_maintenance",
+            title = "Modul Pemeliharaan Aset & Alat Berat BPBD (Perahu Karet, Genset, Chainsaw, Excavator)",
+            category = "v2.1.0 • Tab 6 & Tab 14 TRC",
+            note = "Terpasang via TrcAssetPanel (Tab 6 Room + QR + GPS) & HeavyEquipmentAndRoutingPanel (Tab 14: inventaris alat berat, jadwal servis, jam mesin, & status operasional).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_dynamic_routing",
+            title = "Simulasi Daftar Rute Evakuasi Alternatif & Blokade Jalan Putus",
+            category = "v2.1.0 • Tab 14 Komando TRC",
+            note = "Terpasang via EvacuationRoutingRepository & HeavyEquipmentAndRoutingPanel (Tab 14): masih simulasi daftar rute statis di memori, belum navigasi OSRM turn-by-turn.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_mesh_offline",
+            title = "Jaringan Komunikasi Offline Antar-TRC (Bluetooth Mesh / Wi-Fi Direct / Nearby Connections)",
+            category = "v2.1.0 • Tab 5 Komando TRC",
+            note = "Terpasang via TacticalMeshManager & TacticalMeshPanel (Tab 5 Komando TRC): Nearby Connections P2P_CLUSTER, perbaikan izin Wi-Fi Error 8032, antrean Room, & auto-relay Firestore.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_medical_surveillance",
+            title = "Surveilans Kesehatan Posko, P3K, Penyakit Menular & Rujukan IGD Otomatis",
+            category = "v2.1.0 • Tab 7 TRC & Tab 5 Posko",
+            note = "Terpasang via PoskoHealthPanel (Tab 7 Komando TRC & Tab 5 Posko): 4 DAO Room, deteksi dini WASPADA_KLB, kontrol obat P3K FEFO, rujukan IGD WA/Telp, & sync Firestore.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_shelter_realtime",
+            title = "Monitoring Real-Time Kapasitas & Fasilitas Shelter (MCK, Air Bersih, Dapur)",
+            category = "v2.1.0 • Tab 8 Komando TRC",
+            note = "Terpasang via ShelterFacilityEntity/Dao & ShelterFacilityPanel (Tab 8 Komando TRC): pantauan kapasitas pengungsi, alert overcapacity, MCK, air bersih, & dapur umum.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_cluster_rbac",
+            title = "Koordinasi Klaster Lintas OPD Internal BPBD (Dinkes, PUPR, Dinsos, TNI/Polri)",
+            category = "v2.1.0 • Tab 9 Komando TRC",
+            note = "Terpasang via ClusteredOpdCoordinationPanel (Tab 9): penugasan aksi lintas klaster masih dikelola internal petugas BPBD, belum portal akun eksternal 2-arah OPD/TNI/Basarnas.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_rehab_reconstruct",
+            title = "Monitoring Progres Rehabilitasi–Rekonstruksi Pasca-DALA & Stimulan Rumah",
+            category = "v2.1.0 • Tab 10 Komando TRC",
+            note = "Terpasang via RehabilitationProgressEntity/Dao & RehabilitationProgressPanel (Tab 10): progres fisik RB/RS/RR, pencairan dana stimulan, & BAST rumah (belum R3P multi-sektor & Huntap).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_donation_csr",
+            title = "Manajemen Donasi & Bantuan Pihak Ketiga (CSR/Donatur) & Tanda Terima Digital",
+            category = "v2.1.0 • Tab 11 & 15 TRC",
+            note = "Terpasang via DonationRecordEntity/Dao & DonationManagementPanel (Tab 11 & 15): pembukuan donasi dana/logistik CSR & generator tanda terima digital donatur.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_public_portal",
+            title = "Portal Transparansi Publik Terkendali (Agregat Korban & Kerusakan Tanpa PII)",
+            category = "v2.1.0 • Tab 12 Komando TRC",
+            note = "Terpasang via PublicTransparencySummaryEntity/Dao & PublicTransparencyPortalPanel (Tab 12): agregat korban, kerusakan, & logistik bebas PII sesuai UU PDP.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_scheduled_backup",
+            title = "Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage",
+            category = "v2.1.0 • Infrastruktur",
+            note = "Terpasang: Cloud Functions terjadwal Mingguan (0 2 * * 0 WIB) & Bulanan (0 3 1 * * WIB) di functions/index.js + WorkManager periodik & panel kontrol Admin Tier 1 ke Cloud Storage.",
+            defaultCompleted = true
+        ),
+
+        // --- MASTER PRD GAP: BELUM TERPASANG (PRIORITAS JANGKA PENDEK) ---
+        PrdChecklistItem(
+            id = "pending_gap_missing_person_rfl",
+            title = "Pelacakan Korban Hilang, Reuni Keluarga (RFL) & Antemortem DVI",
+            category = "v2.1.1 • Posko, RFL & DVI",
+            note = "Terpasang (Tab 17 • Room v26): pencatatan orang hilang/anak terpisah/DVI, batas SAR 7 hari (UU 29/2014 Ps. 34), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), form Ante-Mortem Merah/Pink (Perkap 12/2011: ≥1 primer / ≥2 sekunder), 8 dasar hukum riil (UU 1/2018 & PP 7/2019, UU 35/2014, Perban 9/2023), & sync Firestore.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_emergency_status_cycle",
+            title = "Siklus Waktu Resmi Status Keadaan Darurat (Siaga -> Tanggap -> Transisi)",
+            category = "v2.1.1 • Komando & SKPDB",
+            note = "Terpasang (Room v25): countdown H-3/H-1/kedaluwarsa SK, evaluasi SAR 7 hari (PP 21/2008), perpanjangan SK ke-N, katalog 8 regulasi riil (UU 24/2007, PP 21/2008, PP 22/2008, Perka 3/2016, Perban 4/2020, Perban 3/2022, Permendagri 77/2020, 83/2022), audit log append-only & pengayaan PDF SK Bupati.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_btt_dsp_budget",
+            title = "Modul Operasional Realisasi Belanja Tidak Terduga (BTT) & DSP BNPB",
+            category = "v2.1.1 • Keuangan Darurat",
+            note = "Terpasang (Tab 18 • Room v27): RKB & Pagu BTT/DSP/Refocusing DPA, checklist 7 syarat dokumen DSP (Perban BNPB 4/2020), serapan harian Swakelola/Penunjukan Langsung (PerLKPP 6/2024), verifikasi SPJ dengan pemisahan fungsi (Permendagri 77/2020), 8 regulasi riil (PP 12/2019 Ps. 68–69, PP 22/2008 Ps. 6, Perpres 16/2018 jo. 12/2021, UU 24/2007 Ps. 60–61, Permendagri 83/2022 kode 300.2/900), & sync Firestore.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_huntara_gedsi_gbv",
+            title = "Pengelolaan Huntara & Perlindungan Rentan (GEDSI, Disabilitas, GBV, CFS)",
+            category = "Belum Terpasang • Jangka Pendek",
+            note = "Alokasi bilik/KK Huntara, alat bantu disabilitas (kursi roda/obat kronis), Child-Friendly Space, & kanal aman pelaporan pencegahan kekerasan berbasis gender.",
             defaultCompleted = false
         ),
+        PrdChecklistItem(
+            id = "pending_gap_livestock_livelihood",
+            title = "Penanganan Aset Mata Pencaharian, Perahu Kerja & Evakuasi Ternak",
+            category = "Belum Terpasang • Jangka Pendek",
+            note = "Pencatatan titik kandang pengungsian darurat ternak, aset kerja nelayan/petani, & distribusi pakan darurat lintas Dinas Pertanian/Peternakan.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_kalaksa_sla",
+            title = "SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT",
+            category = "Belum Terpasang • Jangka Pendek",
+            note = "Alert eskalasi dan kolom wajib alasan jika laporan warga belum terbit SPT > 1 jam.",
+            defaultCompleted = false
+        ),
+
+        // --- MASTER PRD GAP: BELUM TERPASANG (PRIORITAS JANGKA MENENGAH) ---
+        PrdChecklistItem(
+            id = "pending_gap_destana_spab_ops",
+            title = "Manajemen Operasional Destana (20 Indikator Perka 1/2012), KSB & SPAB",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Penilaian indeks ketangguhan desa (20 indikator), daftar pengurus/relawan desa, rambu/titik kumpul mikro RT/RW, serta jadwal & berita acara drill evakuasi.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_vulnerable_evac_priority",
+            title = "Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana (By-Name By-Address)",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Basis data bersama perangkat desa/Puskesmas untuk lokasi lansia lumpuh atau pasien ketergantungan alat medis di zona merah agar dijemput TRC lebih dulu.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_ews_realtime_geojson_pop",
+            title = "Telemetri Sensor EWS Real-Time (AWLR/ARR) & Overlay Interaktif krb_mukomuko.geojson",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Tarik data stasiun BBWS/PUPR beserta grafik muka air persisten, render penuh poligon krb_mukomuko.geojson di peta, & hitung otomatis estimasi jiwa terpapar.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_dynamic_osrm_sar_grid",
+            title = "Routing Evakuasi Dinamis Turn-by-Turn (OSRM) & Peta Sektor/Grid SAR Gabungan",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Navigasi dinamis GPS warga ke shelter terdekat menghindari titik jalan putus/longsor terverifikasi petugas & peta grid sektor pencarian SAR.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_external_cluster_portal",
+            title = "Portal / Akun Eksternal 2-Arah Lintas OPD, TNI/Polri, Basarnas & PMI",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Akses terbatas instansi luar BPBD untuk menerima disposisi, memperbarui progres klaster secara langsung, & melaporkan BKO/SPMT personel 2-arah.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_sms_fallback",
+            title = "Mode Offline SMS Fallback Saat Jaringan Data Seluler Lumpuh Total",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Kompresi dan pengiriman SOS/laporan darurat via jalur SMS gateway Pusdalops BPBD ketika BTS internet padam.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_vhf_radio_log",
+            title = "Buku Log Lalu Lintas Radio Komunikasi Darurat (VHF/HF BPBD–RAPI–ORARI)",
+            category = "Belum Terpasang • Jangka Menengah",
+            note = "Pencatatan komunikasi radio antarkecamatan saat blackout: call sign, frekuensi/repeater, jam kontak, dan isi berita lapangan.",
+            defaultCompleted = false
+        ),
+
+        // --- MASTER PRD GAP: BELUM TERPASANG (PRIORITAS JANGKA PANJANG & INTEROPERABILITAS) ---
+        PrdChecklistItem(
+            id = "pending_gap_jitupasna_5_sector",
+            title = "JITUPASNA Lengkap 5 Sektor & Pemisahan Damage vs Loss (Perka BNPB 15/2011)",
+            category = "Belum Terpasang • Jangka Panjang",
+            note = "Memisahkan nilai Kerusakan Fisik (Damage) vs Kerugian Ekonomi/Arus Pendapatan Hilang (Loss) pada Permukiman, Infrastruktur, Ekonomi Produktif, Sosial, & Lintas Sektor.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_r3p_huntap_relocation",
+            title = "Penyusunan Dokumen R3P Multi-Pendanaan (Perban 5/2017) & Pemantauan Huntap",
+            category = "Belum Terpasang • Jangka Panjang",
+            note = "Matriks R3P lintas tahun & sumber dana (APBD/APBN/Hibah RR/CSR), pemulihan infrastruktur/ekonomi non-rumah, & pelacakan Hunian Tetap/relokasi KRB.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_dibi_satudata_export",
+            title = "Ekspor Otomatis Terstandar ke DIBI BNPB & Satu Data Kebencanaan",
+            category = "Belum Terpasang • Jangka Panjang",
+            note = "Ekspor Excel/JSON/XML terpetakan langsung ke kode wilayah Kemendagri dan taksonomi kejadian dibi.bnpb.go.id tanpa input ulang manual.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_geomimo_api",
+            title = "Live API Resmi BRIN GEOMIMO & InaRISK BNPB (Menggantikan Simulasi)",
+            category = "Belum Terpasang • Jangka Panjang",
+            note = "Koneksi dinamis indeks risiko nasional InaRISK dan prediksi sebaran asap/hotspot GEOMIMO BRIN setelah MoU & endpoint tersedia.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_dukcapil_api",
+            title = "Integrasi API PKS Disdukcapil (Validasi Langsung Database Kependudukan)",
+            category = "Belum Terpasang • Jangka Panjang",
+            note = "Koneksi real-time Kependudukan Kemendagri untuk verifikasi NIK/KK otomatis (saat ini verifikasi memakai OCR e-KTP + digit wilayah offline).",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "prd_roadmap_bsre_tte",
+            title = "Integrasi TTE Resmi Tersertifikasi BSrE BSSN",
+            category = "Belum Terpasang • Jangka Panjang",
+            note = "Peningkatan TTE QR internal aplikasi menjadi TTE bersertifikat elektronik resmi BSrE BSSN untuk kekuatan hukum nasional.",
+            defaultCompleted = false
+        ),
+
+        // --- PRA-RILIS GOOGLE PLAY STORE (PRE_RELEASE_PENDING_CHECKLIST.md) ---
         PrdChecklistItem(
             id = "pending_play_appid_branding",
             title = "Atribusi Resmi Instansi & Penggantian applicationId Final BPBD",
@@ -199,135 +431,15 @@ object AdminPrdChecklistStore {
             id = "pending_play_console_admin",
             title = "Kelengkapan Play Console: Surat Tugas, URL Privasi .go.id, Data Safety & Akun Uji",
             category = "Pra-Play Store #4 & #5",
-            note = "Unggah verifikasi aplikasi pemerintah, publikasikan URL Kebijakan Privasi web, & siapkan akun demo reviewer.",
+            note = "Unggah verifikasi aplikasi pemerintah, publikasikan URL Kebijakan Privasi UU PDP web .go.id, & siapkan akun demo reviewer.",
             defaultCompleted = false
         ),
         PrdChecklistItem(
             id = "pending_twotier_decision_rules",
-            title = "Keputusan Arsitektur 1-APK vs 2-APK Terpisah & Audit Final Rules",
+            title = "Keputusan 1-APK vs 2-APK & Deploy Final Aturan Produksi firestore.rules",
             category = "Pra-Play Store #6",
-            note = "Konfirmasi resmi pimpinan BPBD serta pengetatan akhir koleksi Firestore publik.",
+            note = "Konfirmasi resmi pimpinan BPBD serta penggabungan/deploy final firestore.rules produksi (termasuk dapur_umum_logs, wash_posko_daily, emergency_status_cycle_logs, missing_person_rfl_dvi_records, emergency_budget_plans, & emergency_budget_expenses).",
             defaultCompleted = false
-        ),
-        // --- ROADMAP LANJUTAN NASIONAL & SIKLUS BENCANA (INTEGRASI LINTAS MODUL v2.1.0) ---
-        PrdChecklistItem(
-            id = "prd_roadmap_iot_ews",
-            title = "Integrasi Sensor EWS / IoT Lapangan (Rain Gauge, Water Level, Accelerometer)",
-            category = "v2.1.0 • Tab 14 Komando TRC",
-            note = "Terpasang via EwsSensorRepository & EwsAndGeoJsonZonasiPanel (Tab 14 Komando TRC): telemetri Rain Gauge, Water Level, Seismograf/Akselerometer + simulasi uji eskalasi.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_geojson_krb",
-            title = "Overlay Dinamis Zonasi KRB & RPB/RTRW Berbasis GeoJSON per Desa",
-            category = "v2.1.0 • Tab 14 Komando TRC",
-            note = "Terpasang via GeoJsonZonasiRepository & EwsAndGeoJsonZonasiPanel (Tab 14 Komando TRC): poligon zona tsunami, banjir DAS, longsor, dan zona aman evakuasi.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_asset_maintenance",
-            title = "Modul Pemeliharaan Aset & Alat Berat BPBD (Perahu Karet, Genset, Chainsaw, Excavator)",
-            category = "v2.1.0 • Tab 7 & Tab 15 TRC",
-            note = "Terpasang via TrcAssetPanel (Tab 7 Room + QR + GPS) & HeavyEquipmentAndRoutingPanel (Tab 15: inventaris alat berat, jadwal servis, jam mesin, & status operasional).",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_dynamic_routing",
-            title = "Routing Jalur Evakuasi Dinamis (Menghindari Jalan Putus/Longsor)",
-            category = "v2.1.0 • Tab 15 Komando TRC",
-            note = "Terpasang via EvacuationRoutingRepository & HeavyEquipmentAndRoutingPanel (Tab 15 Komando TRC): pemantauan hambatan jalur dan pengalihan rute evakuasi alternatif.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_sms_fallback",
-            title = "Mode Offline SMS Fallback Saat Jaringan Data Seluler Lumpuh",
-            category = "Backlog • Tanggap Darurat",
-            note = "Pengiriman SOS/laporan terkompresi via SMS Gateway/telefoni saat internet mati total.",
-            defaultCompleted = false
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_mesh_offline",
-            title = "Jaringan Komunikasi Offline Antar-TRC (Bluetooth Mesh / Wi-Fi Direct / Nearby Connections)",
-            category = "v2.1.0 • Tab 6 Komando TRC",
-            note = "Terpasang via TacticalMeshManager & TacticalMeshPanel (Tab 6 Komando TRC): Nearby Connections P2P_CLUSTER, perbaikan izin Wi-Fi Error 8032, antrean Room, & auto-relay Firestore.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_kalaksa_sla",
-            title = "SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT",
-            category = "Backlog • Tanggap Darurat",
-            note = "Alert eskalasi dan kolom wajib alasan jika laporan belum terbit SPT > 1 jam.",
-            defaultCompleted = false
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_medical_surveillance",
-            title = "Surveilans Kesehatan Posko, P3K, Penyakit Menular & Rujukan IGD Otomatis",
-            category = "v2.1.0 • Tab 8 TRC & Tab 5 Posko",
-            note = "Terpasang via PoskoHealthPanel (Tab 8 Komando TRC & Tab 5 Posko): 4 DAO Room, deteksi dini WASPADA_KLB, kontrol obat P3K FEFO, rujukan IGD WA/Telp, & sync Firestore.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_shelter_realtime",
-            title = "Monitoring Real-Time Kapasitas & Fasilitas Shelter (MCK, Air Bersih, Dapur)",
-            category = "v2.1.0 • Tab 9 Komando TRC",
-            note = "Terpasang via ShelterFacilityEntity/Dao & ShelterFacilityPanel (Tab 9 Komando TRC): pantauan kapasitas pengungsi, alert overcapacity, MCK, air bersih, & dapur umum.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_cluster_rbac",
-            title = "Koordinasi Klaster Lintas OPD (Dinkes, PUPR, Dinsos, TNI/Polri) via RBAC",
-            category = "v2.1.0 • Tab 10 Komando TRC",
-            note = "Terpasang via ClusteredOpdCoordinationEntity/Dao & ClusteredOpdCoordinationPanel (Tab 10 Komando TRC): penugasan aksi lintas klaster OPD & status respons SKPDB.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_rehab_reconstruct",
-            title = "Monitoring Progres Rehabilitasi–Rekonstruksi Pasca-DALA & Stimulan Rumah",
-            category = "v2.1.0 • Tab 11 Komando TRC",
-            note = "Terpasang via RehabilitationProgressEntity/Dao & RehabilitationProgressPanel (Tab 11 Komando TRC): progres fisik RB/RS/RR, pencairan dana stimulan, & BAST rumah.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_donation_csr",
-            title = "Manajemen Donasi & Bantuan Pihak Ketiga (CSR/Donatur) & Tanda Terima Digital",
-            category = "v2.1.0 • Tab 12 Komando TRC",
-            note = "Terpasang via DonationRecordEntity/Dao & DonationManagementPanel (Tab 12 Komando TRC): pembukuan donasi dana/logistik CSR & generator tanda terima digital donatur.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_public_portal",
-            title = "Portal Transparansi Publik Terkendali (Agregat Korban & Kerusakan Tanpa PII)",
-            category = "v2.1.0 • Tab 13 Komando TRC",
-            note = "Terpasang via PublicTransparencySummaryEntity/Dao & PublicTransparencyPortalPanel (Tab 13 Komando TRC): agregat korban, kerusakan, & logistik bebas PII sesuai UU PDP.",
-            defaultCompleted = true
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_geomimo_api",
-            title = "Integrasi API Resmi BRIN GEOMIMO (Live Endpoint Menggantikan Simulasi)",
-            category = "Roadmap • Integrasi Eksternal",
-            note = "Koneksi live AI prediksi longsor/karhutla setelah MoU dan API publik tersedia.",
-            defaultCompleted = false
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_dukcapil_api",
-            title = "Integrasi API PKS Disdukcapil (Validasi Langsung Database Kependudukan)",
-            category = "Roadmap • Integrasi Eksternal",
-            note = "Koneksi real-time Kependudukan Kemendagri untuk verifikasi NIK otomatis.",
-            defaultCompleted = false
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_bsre_tte",
-            title = "Integrasi TTE Resmi BSrE (Badan Siber dan Sandi Negara)",
-            category = "Roadmap • Integrasi Eksternal",
-            note = "Peningkatan TTE internal BPBD menjadi TTE tersertifikasi BSrE untuk kekuatan hukum mutlak.",
-            defaultCompleted = false
-        ),
-        PrdChecklistItem(
-            id = "prd_roadmap_scheduled_backup",
-            title = "Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage",
-            category = "v2.1.0 • Infrastruktur",
-            note = "Terpasang: Cloud Functions terjadwal Mingguan (0 2 * * 0 WIB) & Bulanan (0 3 1 * * WIB) di functions/index.js + WorkManager periodik & panel kontrol Admin Tier 1 ke Cloud Storage.",
-            defaultCompleted = true
         )
     )
 
@@ -427,6 +539,7 @@ fun AdminMasterPrdSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable { isExpanded = !isExpanded },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -493,7 +606,7 @@ fun AdminMasterPrdSection(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { selectedTab = 0 }
                                 .testTag("tab_admin_prd_summary")
@@ -517,7 +630,7 @@ fun AdminMasterPrdSection(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { selectedTab = 1 }
                                 .testTag("tab_admin_prd_checklist")
@@ -538,27 +651,42 @@ fun AdminMasterPrdSection(
                             title = "Identitas & Arsitektur Sistem (v${BuildConfig.VERSION_NAME} • Build ${BuildConfig.VERSION_CODE})",
                             body = "• Pengampu: Pusdalops-PB BPBD Kabupaten Mukomuko (15 Kecamatan).\n" +
                                 "• Arsitektur Two-Tier: Memisahkan Portal Warga (tanpa login) & Konsol Petugas (8-Role RBAC, 3 Tier otoritas).\n" +
-                                "• Offline-First & Anti-Data Ganda: Room SQLite (v22, 15 Tab Komando TRC) + sinkron Cloud Firestore dengan validasi Scan Cepat e-KTP NIK 16-digit terkunci.",
+                                "• Offline-First & Anti-Data Ganda: Room SQLite (v25, 6 Klaster Komando TRC Tab 0–16) + sinkron Cloud Firestore dengan validasi Scan Cepat e-KTP NIK 16-digit terkunci.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Pilar 1 — Aplikasi Warga (Pra-Bencana & Darurat)",
+                            title = "Pilar 1 — Aplikasi Warga (Pra-Bencana & Darurat Terpasang)",
                             body = "• Pemantauan Cuaca, Kualitas Udara, Maritim, Gempa WRS-BMKG & Hotspot Karhutla 24 jam tanpa login.\n" +
                                 "• Aksi Cepat Tanggap Darurat: Lapor Kejadian Bencana (GPS & foto offline-first) & panggilan cepat Pusdalops 117/112.\n" +
-                                "• SOP Evakuasi Mandiri 100% Offline (Gempa, Tsunami 20-20-20, Banjir, Longsor + Audio TTS & Sirine Wail/Yelp), Tas Siaga Bencana, Kompas, Peta 11 Shelter & Modul Simulasi/Kuis Kesiapsiagaan 15 Kecamatan.",
+                                "• SOP Evakuasi Mandiri 100% Offline (Gempa, Tsunami 20-20-20, Banjir, Longsor + Audio TTS & Sirine Wail/Yelp), Tas Siaga Bencana, Kompas, Peta 11 Shelter & Kuis Simulasi Kesiapsiagaan 15 Kecamatan.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Pilar 2 — Aplikasi Petugas, Pemasangan Lintas Modul & Tata Kelola",
-                            body = "• Manajemen Posko & Logistik FEFO (<10 kritis, distribusi anti-ganda wajib scan e-KTP 170601–170615), Komando Insiden (ICS/SKPDB Perka BNPB 3/2016) & Penugasan TRC.\n" +
-                                "• Pemasangan Lintas Modul Komando TRC (Tab 6–15 & Tab 5 Posko): Mesh Offline TRC Nearby Connections (Fix Error 8032), Inventaris Aset TRC QR/GPS, Surveilans Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Koordinasi Klaster OPD, Rehabilitasi & Stimulan Rumah, Donasi CSR & Tanda Terima Digital, Portal Transparansi Publik Non-PII (UU PDP), Telemetri Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis.\n" +
-                                "• Modul DaLA/JITUPASNA Auto-Snapshot Posko, E-Office/TTE QR Berjenjang, Trilogi Kebijakan Daerah (KRB, RPB, RTRW), Panduan Live Cloud, serta Backup Otomatis Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage (Cloud Functions + WorkManager).",
+                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Dapur Umum/WASH (Terpasang)",
+                            body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko.\n" +
+                                "• Lintas Modul Komando TRC (Tab 5–16): Mesh Offline TRC (Fix Error 8032), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Dapur Umum & WASH Posko Standar Sphere (Tab 16 • Room v24), Klaster OPD [Internal BPBD], Rehabilitasi Rumah, Donasi CSR, Portal Transparansi Non-PII, Kerangka EWS & GeoJSON [Preset Memori], serta Alat Berat & Simulasi Rute [Statis].\n" +
+                                "• DaLA Auto-Snapshot Posko, E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), & Backup Terjadwal Firestore ke Cloud Storage.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Fokus Antrean Berikutnya & Pra-Play Store",
-                            body = "• Backlog pengembangan lanjutan: Mode Offline SMS Fallback, SLA eskalasi Kalaksa 1 jam, serta integrasi API eksternal (BRIN GEOMIMO live, PKS Disdukcapil, BSrE TTE).\n" +
-                                "• Pra-rilis Google Play Store: Finalisasi applicationId instansi, migrasi Play In-App Updates API, kelengkapan Play Console (.go.id Privasi, Surat Tugas, Data Safety, Akun Uji App Access).",
+                            title = "Master PRD Gap — Prioritas Jangka Pendek (Belum Terpasang)",
+                            body = "• Pelacakan Korban Hilang, Reuni Keluarga (Restoring Family Links / RFL), & Form Antemortem awal DVI Polri/Basarnas/PMI.\n" +
+                                "• SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT (catatan: Siklus Waktu Resmi Status Keadaan Darurat sudah terpasang di Room v25).\n" +
+                                "• Modul Realisasi BTT & DSP (RKB pengajuan DSP BNPB/BTT Pemda, serapan harian BBM/logistik/dapur umum, & bukti SPJ darurat), Pengelolaan Huntara (GEDSI/GBV/Disabilitas/CFS), serta Evakuasi Ternak & Aset Mata Pencaharian.",
+                            isDark = isDark
+                        )
+                        PrdSummaryBlock(
+                            title = "Master PRD Gap — Prioritas Jangka Menengah (Integrasi Nyata & Blackout)",
+                            body = "• Pra-Bencana Komunitas: Manajemen Operasional Destana (20 indikator Perka BNPB 1/2012), KSB & SPAB (pengurus, rambu mikro RT/RW, drill), serta Daftar Prioritas Evakuasi Warga Rentan By-Name By-Address.\n" +
+                                "• Konversi Simulasi ke Data Nyata: Telemetri EWS real-time (AWLR/ARR BBWS/PUPR + grafik muka air), overlay poligon interaktif krb_mukomuko.geojson + estimasi jiwa terpapar, serta Routing Evakuasi dinamis turn-by-turn (OSRM) & Grid SAR gabungan.\n" +
+                                "• Kolaborasi & Blackout: Portal/Akun Eksternal 2-Arah OPD, TNI/Polri, Basarnas & PMI (BKO/SPMT), Mode Offline SMS Fallback, & Buku Log Radio VHF/HF BPBD–RAPI–ORARI.",
+                            isDark = isDark
+                        )
+                        PrdSummaryBlock(
+                            title = "Master PRD Gap — Prioritas Jangka Panjang & Pra-Play Store",
+                            body = "• Pasca-Bencana Lengkap: JITUPASNA 5 Sektor dengan pemisahan eksplisit Damage vs Loss (Perka BNPB 15/2011) serta Dokumen R3P lintas pendanaan (Perban 5/2017) & pemantauan Huntap/relokasi KRB.\n" +
+                                "• Interoperabilitas & API Resmi: Ekspor otomatis DIBI BNPB & Satu Data (kode Kemendagri/XML/JSON) serta koneksi live PKS Disdukcapil, TTE tersertifikasi BSrE BSSN, & Live API InaRISK/BRIN GEOMIMO.\n" +
+                                "• Pra-Rilis Play Console: Atribusi resmi instansi, applicationId permanen, Google Play In-App Updates, URL Privasi .go.id + Data Safety, deploy final firestore.rules produksi, & Akun Uji App Access.",
                             isDark = isDark
                         )
                     } else {
@@ -591,12 +719,12 @@ fun AdminMasterPrdSection(
                                     completionMap = AdminPrdChecklistStore.resetDefaults(context)
                                 },
                                 modifier = Modifier
-                                    .heightIn(min = 34.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("btn_reset_prd_checklist"),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Reset", fontSize = 10.5.sp, maxLines = 1, softWrap = false)
                             }
@@ -784,13 +912,13 @@ private fun PrdFilterPill(
             if (selected) Color(0xFF0F766E) else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier
-            .heightIn(min = 34.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable { onClick() }
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Text(
                 text = label,

@@ -37,9 +37,13 @@ import androidx.room.RoomDatabase
         PublicTransparencySummaryEntity::class,
         DonationEntity::class,
         DapurUmumLogEntity::class,
-        WashPoskoDailyEntity::class
+        WashPoskoDailyEntity::class,
+        EmergencyStatusCycleLogEntity::class,
+        MissingPersonRflDviEntity::class,
+        EmergencyBudgetPlanEntity::class,
+        EmergencyBudgetExpenseEntity::class
     ],
-    version = 24,
+    version = 27,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -62,6 +66,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun publicTransparencyDao(): PublicTransparencyDao
     abstract fun donationEntityDao(): DonationEntityDao
     abstract fun poskoKitchenWashDao(): PoskoKitchenWashDao
+    abstract fun emergencyStatusCycleDao(): EmergencyStatusCycleDao
+    abstract fun missingPersonRflDviDao(): MissingPersonRflDviDao
+    abstract fun emergencyBudgetDao(): EmergencyBudgetDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -244,6 +251,149 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_24_25 = object : androidx.room.migration.Migration(24, 25) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `emergency_status_cycle_logs` (
+                        `cycleId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `actionType` TEXT NOT NULL,
+                        `phaseCode` TEXT NOT NULL,
+                        `phaseLabel` TEXT NOT NULL,
+                        `skNumber` TEXT NOT NULL,
+                        `skDateIso` TEXT NOT NULL,
+                        `startDateIso` TEXT NOT NULL,
+                        `endDateIso` TEXT NOT NULL,
+                        `durationDays` INTEGER NOT NULL,
+                        `extensionNumber` INTEGER NOT NULL,
+                        `legalBasisSummary` TEXT NOT NULL,
+                        `rationale` TEXT NOT NULL,
+                        `sarEvaluated` INTEGER NOT NULL,
+                        `decidedByName` TEXT NOT NULL,
+                        `decidedByNip` TEXT NOT NULL,
+                        `decidedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`cycleId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_25_26 = object : androidx.room.migration.Migration(25, 26) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `missing_person_rfl_dvi_records` (
+                        `caseId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `caseCategory` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `fullName` TEXT NOT NULL,
+                        `ageYears` INTEGER NOT NULL,
+                        `gender` TEXT NOT NULL,
+                        `isChildUnder18` INTEGER NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `villageOrPosko` TEXT NOT NULL,
+                        `lastSeenLocation` TEXT NOT NULL,
+                        `lastSeenDateIso` TEXT NOT NULL,
+                        `reporterName` TEXT NOT NULL,
+                        `reporterRelation` TEXT NOT NULL,
+                        `reporterPhone` TEXT NOT NULL,
+                        `pdpConsentGranted` INTEGER NOT NULL,
+                        `currentPoskoId` TEXT NOT NULL,
+                        `currentPoskoName` TEXT NOT NULL,
+                        `reunionNotes` TEXT NOT NULL,
+                        `dviStage` TEXT NOT NULL,
+                        `amHasFingerprintRef` INTEGER NOT NULL,
+                        `amHasDentalRecord` INTEGER NOT NULL,
+                        `amHasDnaFamilySample` INTEGER NOT NULL,
+                        `amPhysicalMarks` TEXT NOT NULL,
+                        `amClothingAndProperty` TEXT NOT NULL,
+                        `amMedicalNotes` TEXT NOT NULL,
+                        `amBloodType` TEXT NOT NULL,
+                        `referralAgency` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`caseId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_26_27 = object : androidx.room.migration.Migration(26, 27) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `emergency_budget_plans` (
+                        `planId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `fundingSource` TEXT NOT NULL,
+                        `planTitle` TEXT NOT NULL,
+                        `skStatusRef` TEXT NOT NULL,
+                        `skBttRef` TEXT NOT NULL,
+                        `disbursementChannel` TEXT NOT NULL,
+                        `totalPaguRupiah` INTEGER NOT NULL,
+                        `startDateIso` TEXT NOT NULL,
+                        `endDateIso` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `reqSuratPermohonan` INTEGER NOT NULL,
+                        `reqSkStatusDarurat` INTEGER NOT NULL,
+                        `reqRkbOperasi` INTEGER NOT NULL,
+                        `reqRabDetail` INTEGER NOT NULL,
+                        `reqKajiCepatTeknis` INTEGER NOT NULL,
+                        `reqSkPosko` INTEGER NOT NULL,
+                        `reqLaporanKejadian` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdByName` TEXT NOT NULL,
+                        `createdByNip` TEXT NOT NULL,
+                        `createdByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`planId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `emergency_budget_expenses` (
+                        `expenseId` TEXT NOT NULL,
+                        `planId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `fundingSource` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `procurementMethod` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `vendorOrReceiver` TEXT NOT NULL,
+                        `amountRupiah` INTEGER NOT NULL,
+                        `expenseDateIso` TEXT NOT NULL,
+                        `evidenceNumber` TEXT NOT NULL,
+                        `evidenceUri` TEXT NOT NULL,
+                        `spjStatus` TEXT NOT NULL,
+                        `verifiedByName` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`expenseId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -259,7 +409,10 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_22_23,
-                    MIGRATION_23_24
+                    MIGRATION_23_24,
+                    MIGRATION_24_25,
+                    MIGRATION_25_26,
+                    MIGRATION_26_27
                 )
                 // ⚠️ Untuk produksi: ganti fallbackToDestructiveMigration dengan Migration eksplisit
                 // agar antrean PENDING_RELAY (Mesh, Aset, Dapur/WASH, Donasi) tidak hilang saat update.

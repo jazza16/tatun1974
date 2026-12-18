@@ -35,11 +35,20 @@ class AdminPrdChecklistStoreTest {
         val completed = map.values.count { it }
         val pending = map.values.count { !it }
 
-        assertEquals(16, map.size)
-        assertEquals(10, completed)
-        assertEquals(6, pending)
+        assertEquals(51, map.size)
+        assertEquals(31, completed)
+        assertEquals(20, pending)
         assertTrue(map["prd_trilogi_kebijakan"] == true)
         assertTrue(map["prd_live_usage_guide"] == true)
+        assertTrue(map["prd_dapur_umum_wash"] == true)
+        assertTrue(map["prd_form_rapid_pdf_tte"] == true)
+        assertTrue(map["pending_gap_emergency_status_cycle"] == true)
+        assertTrue(map["pending_gap_missing_person_rfl"] == true)
+        assertTrue(map["pending_gap_btt_dsp_budget"] == true)
+        assertFalse(map["pending_gap_destana_spab_ops"] == true)
+        assertFalse(map["pending_gap_jitupasna_5_sector"] == true)
+        assertFalse(map["pending_gap_r3p_huntap_relocation"] == true)
+        assertFalse(map["pending_gap_dibi_satudata_export"] == true)
         assertFalse(map.containsKey("pending_sos_hold_3s"))
     }
 

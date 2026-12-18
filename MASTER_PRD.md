@@ -1,9 +1,9 @@
 # MASTER DOKUMEN PRD (Product Requirements Document) — SIPAGAR KITA
 
 **Instansi:** Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko  
-**Versi Rilis Aktif:** `v2.1.0` (`versionCode = 29`)  
-**Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage (Room/SQLite v22 + Auto-Relay Cloud Firestore), 15 Tab Komando TRC Terpadu, RBAC Ketat, & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
-**Tanggal Pembaruan Status:** 16 Desember 2026
+**Versi Rilis Aktif:** `v2.1.1` (`versionCode = 30`)  
+**Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage (Room/SQLite v25 + Auto-Relay Cloud Firestore), 6 Klaster Kerja (Tab 0–16) Komando TRC Terpadu, RBAC Ketat, & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
+**Tanggal Pembaruan Status:** 18 Desember 2026
 
 > **Keterangan Checklist:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Ditunda Sementara / Antrean Berikutnya*
 
@@ -140,22 +140,74 @@
 
 ---
 
-## BAB 11: PEMASANGAN LINTAS MODUL KOMANDO TRC TERPADU (TAB 9–15 — RILIS v2.1.0 — SELESAI)
+## BAB 11: PEMASANGAN LINTAS MODUL KOMANDO TRC TERPADU (TAB 9–16 — RILIS v2.1.0–v2.1.1 — SELESAI)
 
-- [x] **Kapasitas Shelter Real-Time (`Tab 9 Komando TRC`)**: Manajemen kapasitas dan keterisian posko/shelter darurat beserta bar okupansi visual anti-tumpang tindih.
-- [x] **Koordinasi Klaster OPD RBAC (`Tab 10 Komando TRC`)**: Penugasan dan pemantauan klaster lintas instansi (BPBD, Dinkes, Dinsos, PUPR, TNI/Polri) dengan pembatasan hak akses sesi petugas.
-- [x] **Rehabilitasi & Stimulan Rumah Pasca-DALA (`Tab 11 Komando TRC`)**: Pencatatan verifikasi rumah rusak (`RB/RS/RR`) dan progres pencairan stimulan pemulihan.
-- [x] **Manajemen Donasi CSR & Tanda Terima Digital (`Tab 12 Komando TRC`)**: Pencatatan penerimaan dan penyaluran donasi pihak ketiga/CSR secara transparan.
-- [x] **Portal Transparansi Publik Non-PII (`Tab 13 Komando TRC`)**: Pratinjau rekap agregat kinerja tanggap darurat dan donasi yang mematuhi **UU PDP No. 27/2022** tanpa data pribadi warga.
-- [x] **Telemetri Sensor EWS IoT & Overlay Zonasi GeoJSON KRB (`EwsAndGeoJsonZonasiPanel`, Tab 14 Komando TRC)**: Pemantauan sensor EWS lapangan (`EwsSensorRepository`), uji simulasi eskalasi peringatan dini, serta poligon zonasi bahaya KRB berbasis GeoJSON per desa (`GeoJsonZonasiRepository`).
-- [x] **Pemeliharaan Alat Berat BPBD & Routing Evakuasi Dinamis (`HeavyEquipmentAndRoutingPanel`, Tab 15 Komando TRC)**: Manajemen kesiapan dan status operasi alat berat (`HeavyEquipmentAssetRepository`) serta rute evakuasi alternatif anti-jalan putus/longsor (`EvacuationRoutingRepository`).
+- [x] **Kapasitas Shelter Real-Time (`Tab 8 / Kapasitas Shelter`)**: Manajemen kapasitas dan keterisian posko/shelter darurat beserta bar okupansi visual anti-tumpang tindih.
+- [x] **Koordinasi Klaster OPD RBAC (`Tab 9 / Koordinasi OPD`)**: Penugasan dan pemantauan klaster lintas instansi (BPBD, Dinkes, Dinsos, PUPR, TNI/Polri) dengan pembatasan hak akses sesi petugas (*saat ini masih dioperasikan internal oleh petugas BPBD*).
+- [x] **Rehabilitasi & Stimulan Rumah Pasca-DALA (`Tab 10 / Rehabilitasi Rumah`)**: Pencatatan verifikasi rumah rusak (`RB/RS/RR`) dan progres pencairan stimulan pemulihan.
+- [x] **Manajemen Donasi CSR & Tanda Terima Digital (`Tab 11 & 15`)**: Pencatatan penerimaan dan penyaluran donasi pihak ketiga/CSR secara transparan.
+- [x] **Portal Transparansi Publik Non-PII (`Tab 12 / Transparansi Publik`)**: Pratinjau rekap agregat kinerja tanggap darurat dan donasi yang mematuhi **UU PDP No. 27/2022** tanpa data pribadi warga.
+- [x] **Telemetri Sensor EWS & Zonasi GeoJSON KRB (`EwsAndGeoJsonZonasiPanel`, `Tab 13`)**: Kerangka HUD pemantauan sensor EWS lapangan (`EwsSensorRepository`), uji simulasi eskalasi peringatan dini, serta poligon zonasi KRB deskriptif (`GeoJsonZonasiRepository`) (*saat ini masih berbasis preset/simulasi memori aplikasi*).
+- [x] **Pemeliharaan Alat Berat BPBD & Simulasi Routing Evakuasi (`HeavyEquipmentAndRoutingPanel`, `Tab 14`)**: Manajemen kesiapan dan status operasi alat berat (`HeavyEquipmentAssetRepository`) serta simulasi rute evakuasi alternatif (`EvacuationRoutingRepository`) (*rute masih berbasis daftar statis memori*).
+- [x] **Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (`PoskoKitchenWashPanel`, `Tab 16` Klaster Kaji Cepat & Posko — `v2.1.1`)**:
+  - [x] Fondasi Room v24 (`DapurUmumLogEntity`, `WashPoskoDailyEntity`, `PoskoKitchenWashDao`), logika hitung rasio jamban, liter air bersih/jiwa/hari, deteksi badge `PERLU_BILIK_AMAN`, serta peringatan kesesuaian porsi MPASI/ibu menyusui/lansia (`PoskoKitchenWashManager`).
+  - [x] Auto-relay offline-first ke Cloud Firestore `dapur_umum_logs` & `wash_posko_daily` (`PoskoKitchenWashSyncManager`) + aturan lokal `firestore.rules` *(menunggu penggabungan/deploy final aturan produksi)*, kontrol RBAC, dan Ekspor/Share teks ringkas ke Pusdalops.
+- [x] **Cetak PDF & TTE QR Form Kaji Cepat (Rapid) TRC (`v2.1.1`)**:
+  - [x] Generator PDF A4 resmi BPBD Kabupaten Mukomuko (`TrcRapidAssessmentPdfExporter`) sebagai bukti pendukung rekomendasi penetapan status darurat oleh Kepala Daerah.
+  - [x] Alur pengajuan dan pengesahan **TTE QR** khusus jabatan **`Ketua TRC BPBD Kabupaten Mukomuko`** (`TteDocumentCategory.FORM_RAPID_TRC` -> `SLOT_RIGHT_STANDARD`), menggantikan jabatan ASN Tier 1/2/3.
+- [x] **Siklus Waktu Resmi Status Keadaan Darurat Bencana (`EmergencyStatusCyclePanel`, `Room v25`, `v2.1.1`)**:
+  - [x] Berbasis regulasi riil terverifikasi: **UU No. 24/2007** (Ps. 48, 50 ayat 1, 51 ayat 2), **PP No. 21/2008** (Ps. 23 & 26 — jendela SAR optimal 7 hari), **PP No. 22/2008**, **Perka BNPB No. 3/2016**, **Peraturan BNPB No. 4/2020** (Ps. 1 angka 8 & 9 — definisi Transisi Darurat & DSP), **Peraturan BNPB No. 3/2022**, **Permendagri No. 77/2020** (BTT), dan **Permendagri No. 83/2022 (`300.2.6` / `100.3.3`)**.
+  - [x] Hitung mundur masa berlaku SK (`AMAN`, `≤ H-3`, `≤ H-1`, `KEDALUWARSA`), pengingat evaluasi SAR 7 hari, form penetapan/perpanjangan SK ke-N/transisi fase/penutupan terkunci RBAC, sinkronisasi `IncidentCommandRepository` + audit log append-only `emergency_status_cycle_logs` (Room v25 ↔ Firestore lokal; deploy aturan produksi menunggu penggabungan akhir), serta pengayaan konsideran hukum PDF Surat Pernyataan Status Bencana Bupati.
 - [x] **Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage (`functions/index.js`, `ScheduledFirestoreBackupManager`, `ScheduledBackupControlCard`)**: Cloud Functions terjadwal (`asia-southeast2`, Mingguan `0 2 * * 0` WIB & Bulanan `0 3 1 * *` WIB), WorkManager periodik terkompresi `.json.gz`, aturan keamanan `app_settings/backup_schedule` + `scheduled_backup_logs`, serta panel kontrol Admin Tier 1.
 
 ---
 
-## BAB 12: ITEM ANTREAN & PRA-RILIS GOOGLE PLAY STORE (BELUM SELESAI)
+## BAB 12: MASTER PRD GAP — MODUL STANDAR NASIONAL YANG BELUM TERPASANG DI APLIKASI
 
-- [ ] **Mode Offline SMS Fallback**: Kompresi dan pengiriman laporan darurat via jalur SMS gateway BPBD saat koneksi data seluler lumpuh total.
-- [ ] **Integrasi API Eksternal Resmi & SLA Kalaksa**: Sambungan API PKS Disdukcapil aktif, live AI GEOMIMO BRIN, sertifikasi BSrE BSSN, dan SLA persetujuan Kalaksa 1 jam.
-- [ ] **Penyelesaian Akhir Pra-Rilis Play Console** *(mengacu `PRE_RELEASE_PENDING_CHECKLIST.md`)*: Atribusi resmi instansi penuh, migrasi Google Play In-App Updates API, finalisasi `applicationId` resmi instansi, URL Kebijakan Privasi `.go.id` & formulir Data Safety, serta akun uji (*App Access*) Google Play.
+Mengacu pada standar penanggulangan bencana nasional (**UU No. 24/2007**, **PP No. 21/2008**, **Perka BNPB SKPDB**, **JITUPASNA Perka 15/2011**, **R3P Perban 5/2017**, **Destana Perka 1/2012**, **SPAB**, **Klaster Nasional**, & **DIBI / Satu Data Bencana**), berikut modul dan integrasi khusus yang **belum terpasang** atau baru tersedia dalam bentuk simulasi/kerangka awal di aplikasi:
+
+### 12.1. Fase Pra-Bencana (Mitigasi & Kesiapsiagaan Komunitas)
+- [ ] **Manajemen Operasional Destana (20 Indikator Perka BNPB No. 1/2012), KSB & SPAB** *(Saat ini baru kuis simulasi & catatan RPB)*: Penilaian indeks ketangguhan desa (20 indikator), daftar pengurus/relawan desa, inventaris rambu/titik kumpul mikro RT/RW, serta penjadwalan & berita acara *drill* evakuasi berkala sekolah/desa.
+- [ ] **Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana (*By-Name By-Address*)**: Basis data bersama perangkat desa/Puskesmas untuk memetakan lokasi warga berkebutuhan khusus (lansia lumpuh/pasien bergantung alat medis di zona merah) agar dijemput TRC sebelum puncak bencana.
+- [ ] **Telemetri Sensor EWS Real-Time (AWLR/ARR) & Overlay Interaktif `krb_mukomuko.geojson`**: Penarikan data persisten lintas perangkat dari perangkat telemetri sungai/hujan BBWS/PUPR beserta grafik elevasi muka air, render penuh `res/raw/krb_mukomuko.geojson` sebagai poligon interaktif pada peta evakuasi, serta kalkulasi otomatis estimasi jiwa terpapar per kecamatan.
+
+### 12.2. Fase Tanggap Darurat (Operasional Lapangan & Klaster Nasional)
+- [x] **Pelacakan Korban Hilang, Reuni Keluarga (*Restoring Family Links*), & Antemortem DVI** *(Terpasang `Tab 17 • Room v26` — menunggu deploy gabungan akhir `firestore.rules` produksi)*: Pencatatan orang hilang/anak terpisah/DVI terpilah (Perban BNPB 9/2023), hitung mundur SAR 7 hari (UU 29/2014 Ps. 34), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), form Ante-Mortem Merah/Pink (Perkap 12/2011: ≥1 primer / ≥2 sekunder), & 8 dasar hukum riil (UU 1/2018 & PP 7/2019, Perkap 5/2014, UU 35/2014 & PP 78/2021, UU 27/2022, UU 24/2007).
+- [ ] **Pengelolaan Huntara & Layanan Perlindungan Rentan (GEDSI / GBV / Disabilitas)**: Pencatatan alokasi bilik/KK di Hunian Sementara, inventarisasi alat bantu disabilitas (kursi roda, alat bantu dengar, obat kronis), *Child-Friendly Space*, serta kanal aman pelaporan pencegahan kekerasan berbasis gender (GBV).
+- [ ] **Penanganan Aset Mata Pencaharian & Evakuasi Ternak**: Pencatatan titik kandang pengungsian darurat ternak, aset perahu/alat kerja warga, serta distribusi pakan darurat lintas Dinas Pertanian/Peternakan.
+- [ ] **Routing Evakuasi Dinamis *Turn-by-Turn* (OSRM) & Peta Sektor/Grid SAR Gabungan** *(Prioritas Jangka Menengah — saat ini rute Tab 14 masih simulasi statis memori)*: Navigasi dinamis menghindari titik jalan putus/longsor terverifikasi petugas serta peta pembagian sektor/grid pencarian tim SAR gabungan.
+- [ ] **Komunikasi Darurat Jarak Jauh Saat Blackout (SMS Fallback & Buku Log Radio VHF/HF)** *(Prioritas Jangka Menengah)*: Jalur SMS Gateway Terkompresi ketika BTS lumpuh total serta Buku Log Radio Komunikasi Darurat (VHF/HF/Repeater BPBD–RAPI–ORARI) untuk call sign, frekuensi, jam kontak, dan isi berita lapangan.
+- [ ] **Portal / Akun Eksternal 2-Arah Lintas OPD, TNI/Polri, Basarnas, & PMI** *(Prioritas Jangka Menengah — saat ini Tab 9 masih dikelola internal BPBD)*: Akses terbatas bagi perwakilan instansi luar BPBD untuk menerima disposisi tugas, memperbarui progres lapangan klaster masing-masing, serta melaporkan BKO/SPMT personel secara dua arah.
+
+### 12.3. Tata Kelola Status Darurat & Keuangan Kebencanaan (BTT / DSP)
+- [x] **Siklus Waktu Resmi Status Keadaan Darurat (`Normal -> Siaga -> Tanggap -> Transisi Darurat`)** *(Terpasang `Room v25` di `IncidentCommandSystemTab` — tinggal deploy gabungan akhir `firestore.rules` produksi)*: Pengingat H-3/H-1/kedaluwarsa SK, evaluasi SAR optimal 7 hari (PP 21/2008), perpanjangan SK ke-N, fase formal **Transisi Darurat ke Pemulihan** (Perban BNPB 4/2020 Ps. 1 angka 8), katalog 8 dasar hukum riil, & audit log append-only.
+- [x] **Modul Operasional Realisasi Belanja Tidak Terduga (BTT) & Dana Siap Pakai (DSP)** *(Terpasang `Tab 18 • Room v27` — menunggu deploy gabungan akhir `firestore.rules` produksi)*: RKB & Pagu BTT/DSP/Refocusing DPA (PP 12/2019 Ps. 68–69), checklist 7 syarat DSP (Perban BNPB 4/2020), kanal TU/LS/Transfer DSP & BKU/LPJ (Permendagri 77/2020), serapan harian Swakelola/Penunjukan Langsung (Peraturan LKPP 6/2024 pencabut 13/2018), pemisahan fungsi verifikasi SPJ, lampiran bukti Photo Picker, & arsip kode 300.2/900 (Permendagri 83/2022).
+- [ ] **SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT**: Alert eskalasi dan kolom wajib alasan apabila laporan warga belum terbit SPT melebihi batas waktu 1 jam.
+
+### 12.4. Fase Pasca-Bencana (JITUPASNA Lengkap & R3P Multi-Sektor)
+- [ ] **JITUPASNA Lengkap 5 Sektor & Pemisahan Eksplisit *Damage* vs *Loss* (`Perka BNPB No. 15/2011`)** *(Prioritas Jangka Panjang)*: Memisahkan nilai Kerusakan Fisik (*Damage*) dan Kerugian Ekonomi/Arus Pendapatan Hilang (*Loss* seperti gagal panen, nelayan tidak melaut, omzet UMKM terhenti, & biaya ekstra layanan publik) di 5 Sektor penuh (Permukiman, Infrastruktur, Ekonomi Produktif, Sosial, & Lintas Sektor).
+- [ ] **Penyusunan Dokumen R3P (`Perban BNPB No. 5/2017`) & Pemantauan Huntap** *(Prioritas Jangka Panjang)*: Matriks R3P lintas tahun & lintas pendanaan (APBD, APBN/Hibah RR BNPB, K/L, CSR), pemulihan infrastruktur non-rumah/ekonomi warga, serta pelacakan pembangunan Hunian Tetap (Huntap) / relokasi lahan aman KRB.
+
+### 12.5. Interoperabilitas Sistem Nasional, API Pemerintah, & Pra-Rilis Google Play Store
+- [ ] **Ekspor Terstandar ke DIBI BNPB & Satu Data Kebencanaan** *(Prioritas Jangka Panjang)*: Format ekspor otomatis (Excel/JSON/XML) sesuai kode wilayah Kemendagri & taksonomi kejadian `dibi.bnpb.go.id` tanpa input ulang manual.
+- [ ] **Koneksi Live API Resmi Pemerintah (*Saat Ini Offline/Simulasi*)** *(Prioritas Jangka Panjang)*: API **PKS Disdukcapil** untuk verifikasi NIK/KK langsung, **BSrE BSSN** untuk sertifikat TTE nasional, serta **Live API InaRISK BNPB & GEOMIMO BRIN** untuk lapisan indeks risiko dan sebaran asap/hotspot dinamis.
+- [ ] **Penyelesaian Akhir Pra-Rilis Play Console** *(mengacu `PRE_RELEASE_PENDING_CHECKLIST.md`)*: Atribusi resmi instansi penuh, migrasi ke **Google Play In-App Updates API**, penetapan `applicationId` resmi instansi, URL Kebijakan Privasi UU PDP pada domain `.go.id` + Data Safety, penggabungan/deploy final aturan produksi `firestore.rules` (termasuk `dapur_umum_logs`, `wash_posko_daily`, `emergency_status_cycle_logs`, `missing_person_rfl_dvi_records`, `emergency_budget_plans`, & `emergency_budget_expenses`), serta akun uji (*App Access*) Google Play.
+
+---
+
+## BAB 13: PETA PRIORITAS IMPLEMENTASI BERTAHAP (GAP MASTER PRD)
+
+1. **Jangka Pendek (Operasional Lapangan Paling Krusial):**
+   - *(Selesai Fondasi + UI + Sync Lokal)* Modul **Dapur Umum & WASH Posko** (`Tab 16` — tinggal penggabungan aturan produksi `firestore.rules`),
+   - *(Selesai `Tab 17 • Room v26`)* **Pelacakan Korban Hilang & Reuni Keluarga (*RFL/DVI*)** *(rules produksi menunggu deploy akhir)*,
+   - *(Selesai `Room v25`)* **Siklus Waktu Status Keadaan Darurat** & *(Selesai `Tab 18 • Room v27`)* **Realisasi Anggaran BTT/DSP** *(rules produksi menunggu deploy akhir)*.
+2. **Jangka Menengah (Integrasi Nyata & Lintas Instansi):**
+   - Mengubah **Sensor EWS**, overlay interaktif **`krb_mukomuko.geojson`**, dan **Routing Evakuasi Dinamis** dari simulasi memori menjadi data persisten/dinamis nyata,
+   - **Portal/Akun Eksternal 2-Arah OPD, TNI/Polri, Basarnas, & PMI**,
+   - **Mode Offline SMS Fallback & Buku Log Radio VHF/HF**.
+3. **Jangka Panjang (Standar Nasional & Pasca-Bencana):**
+   - **JITUPASNA 5 Sektor (*Damage vs Loss*) + R3P & Huntap**,
+   - **Ekspor Otomatis DIBI BNPB & Satu Data Kebencanaan**,
+   - **Live API Resmi Pemerintah (Disdukcapil, BSrE BSSN, InaRISK BNPB, GEOMIMO BRIN)**.
+
 

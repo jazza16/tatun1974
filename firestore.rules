@@ -1738,6 +1738,133 @@ service cloud.firestore {
     match /wash_posko_daily/{washId} {
       allow read, write: if request.auth != null;
     }
+
+    // 24. Siklus Waktu Resmi Status Keadaan Darurat Bencana (UU 24/2007, PP 21/2008, Perka BNPB 3/2016, Perban 4/2020)
+    match /emergency_status_cycle_logs/{cycleId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && isValidId(cycleId)
+                    && incoming().cycleId == cycleId
+                    && incoming().actionType in ['PENETAPAN', 'PERPANJANGAN', 'TRANSISI_FASE', 'PENUTUPAN']
+                    && incoming().phaseCode in ['NORMAL', 'SIAGA_DARURAT', 'TANGGAP_DARURAT', 'TRANSISI_DARURAT']
+                    && incoming().skNumber is string && incoming().skNumber.size() >= 5 && incoming().skNumber.size() <= 120
+                    && incoming().durationDays is int && incoming().durationDays >= 0 && incoming().durationDays <= 365
+                    && incoming().extensionNumber is int && incoming().extensionNumber >= 0 && incoming().extensionNumber <= 50
+                    && incoming().decidedByRole is string && isAuthorizedIcEditorRole(incoming().decidedByRole)
+                    && incoming().createdAt is int;
+      allow update: if false; // Audit log hukum bersifat append-only
+      allow delete: if false;
+    }
+
+    // 25. Pelacakan Korban Hilang, RFL & Antemortem DVI (UU 29/2014, UU 1/2018, Perkap 12/2011, UU PDP 27/2022)
+    function isRflDviOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|operator|trc|logistik|posko|koord|administrasi|kesehatan|medis|pmi|sar|ic|skpdb).*');
+    }
+
+    function isValidMissingPersonRflDvi(data) {
+      return data.caseId is string && data.caseId.size() >= 3 && data.caseId.size() <= 128
+          && data.incidentId is string && data.incidentId.size() >= 1 && data.incidentId.size() <= 128
+          && data.caseCategory in ['HILANG_BELUM_DITEMUKAN', 'TERPISAH_KELUARGA', 'ANAK_TERPISAH_UUP', 'PERLU_DVI_ANTEMORTEM']
+          && data.status in ['PENCARIAN_AKTIF', 'TERIDENTIFIKASI_POSKO', 'RUJUK_BASARNAS_SAR', 'RUJUK_DVI_POLRI', 'REUNI_SELESAI', 'MENINGGAL_TERIDENTIFIKASI']
+          && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 150
+          && data.ageYears is int && data.ageYears >= 0 && data.ageYears <= 120
+          && data.gender in ['L', 'P', 'U']
+          && data.isChildUnder18 is bool
+          && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+          && data.lastSeenLocation is string && data.lastSeenLocation.size() >= 3 && data.lastSeenLocation.size() <= 250
+          && data.reporterName is string && data.reporterName.size() >= 2 && data.reporterName.size() <= 150
+          && data.pdpConsentGranted is bool
+          && data.dviStage in ['FASE_1_TKP', 'FASE_2_POSTMORTEM', 'FASE_3_ANTEMORTEM', 'FASE_4_REKONSILIASI', 'FASE_5_DEBRIEFING']
+          && data.referralAgency in ['BELUM_DIRUJUK', 'BASARNAS_SAR', 'PMI_RFL', 'DVI_POLRI', 'RSUD_MUKOMUKO']
+          && data.recordedByRole is string && isRflDviOfficerRole(data.recordedByRole)
+          && data.createdAt is int && data.updatedAt is int;
+    }
+
+    match /missing_person_rfl_dvi_records/{caseId} {
+      // Data spesifik (anak, kesehatan, biometrik/AM) hanya boleh dibaca petugas terautentikasi (UU PDP 27/2022)
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(caseId)
+                    && incoming().caseId == caseId
+                    && isValidMissingPersonRflDvi(incoming());
+      allow update: if isSignedIn()
+                    && isValidId(caseId)
+                    && incoming().caseId == caseId
+                    && incoming().caseId == existing().caseId
+                    && incoming().createdAt == existing().createdAt
+                    && isValidMissingPersonRflDvi(incoming());
+      allow delete: if false; // Rekam kemanusiaan & DVI bersifat permanen / audit trail
+    }
+
+    // 26. Operasional Realisasi Anggaran BTT & DSP (PP 12/2019, Permendagri 77/2020, Perban BNPB 4/2020, PerLKPP 6/2024)
+    function isBudgetOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat|relawan).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|bendahara|keuangan|logistik|posko|operator|ppk).*');
+    }
+
+    function isValidEmergencyBudgetPlan(data) {
+      return data.planId is string && data.planId.size() >= 3 && data.planId.size() <= 128
+          && data.incidentId is string && data.incidentId.size() >= 1 && data.incidentId.size() <= 128
+          && data.fundingSource in ['BTT_APBD', 'DSP_BNPB', 'REFOCUSING_DPA']
+          && data.planTitle is string && data.planTitle.size() >= 4 && data.planTitle.size() <= 200
+          && data.skStatusRef is string && data.skStatusRef.size() >= 3 && data.skStatusRef.size() <= 120
+          && data.disbursementChannel in ['TU', 'LS', 'HIBAH_DSP']
+          && data.totalPaguRupiah is int && data.totalPaguRupiah > 0 && data.totalPaguRupiah <= 500000000000
+          && data.status in ['DRAFT_RKB', 'DIAJUKAN', 'DISETUJUI', 'SELESAI_LPJ']
+          && data.createdByRole is string && isBudgetOfficerRole(data.createdByRole)
+          && data.createdAt is int && data.updatedAt is int;
+    }
+
+    function isValidEmergencyBudgetExpense(data) {
+      return data.expenseId is string && data.expenseId.size() >= 3 && data.expenseId.size() <= 128
+          && data.planId is string && data.planId.size() >= 3 && data.planId.size() <= 128
+          && data.fundingSource in ['BTT_APBD', 'DSP_BNPB', 'REFOCUSING_DPA']
+          && data.category in ['SAR_EVAKUASI', 'LOGISTIK_DAPUR_UMUM', 'BBM_ALAT_BERAT', 'WASH_KESEHATAN_POSKO', 'SARPRAS_DARURAT']
+          && data.procurementMethod in ['SWAKELOLA', 'PENUNJUKAN_LANGSUNG']
+          && data.description is string && data.description.size() >= 4 && data.description.size() <= 300
+          && data.vendorOrReceiver is string && data.vendorOrReceiver.size() >= 2 && data.vendorOrReceiver.size() <= 200
+          && data.amountRupiah is int && data.amountRupiah > 0 && data.amountRupiah <= 500000000000
+          && data.spjStatus in ['BELUM_SPJ', 'MENUNGGU_VERIFIKASI', 'TERVERIFIKASI_SAH', 'PERLU_REVISI']
+          && data.recordedByRole is string && isBudgetOfficerRole(data.recordedByRole)
+          && data.createdAt is int && data.updatedAt is int;
+    }
+
+    match /emergency_budget_plans/{planId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(planId)
+                    && incoming().planId == planId
+                    && isValidEmergencyBudgetPlan(incoming());
+      allow update: if isSignedIn()
+                    && isValidId(planId)
+                    && incoming().planId == planId
+                    && incoming().planId == existing().planId
+                    && incoming().createdAt == existing().createdAt
+                    && isValidEmergencyBudgetPlan(incoming());
+      allow delete: if false; // Audit keuangan Inspektorat / BPK bersifat permanen
+    }
+
+    match /emergency_budget_expenses/{expenseId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(expenseId)
+                    && incoming().expenseId == expenseId
+                    && isValidEmergencyBudgetExpense(incoming());
+      allow update: if isSignedIn()
+                    && isValidId(expenseId)
+                    && incoming().expenseId == expenseId
+                    && incoming().expenseId == existing().expenseId
+                    && incoming().createdAt == existing().createdAt
+                    && isValidEmergencyBudgetExpense(incoming());
+      allow delete: if false; // Bukti SPJ/BKU tidak boleh dihapus
+    }
   }
 }
 

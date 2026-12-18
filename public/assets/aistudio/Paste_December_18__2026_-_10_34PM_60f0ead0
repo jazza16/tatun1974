@@ -1,0 +1,1431 @@
+Secara umum, SIPAGAR KITA sudah memiliki cakupan operasional yang sangat luas—mulai dari Pra-Bencana (cuaca/gempa WRS-BMKG, KRB/RPB/RTRW, Tas Siaga, SOP Offline & TTS), Tanggap Darurat (Lapor Cepat Anti-HOAX, Sirene Four-Eyes, SKPDB Perka BNPB 3/2016, Posko & Logistik berbasis scan e-KTP/NIK, Kesehatan Posko/KLB, Mesh Offline, Aset TRC), hingga Pasca-Bencana awal (DaLA + snapshot pengungsi, Rehabilitasi Rumah, E-Office/TTE QR).
+Namun, jika dibandingkan dengan sistem Penanggulangan Bencana secara menyeluruh di Indonesia (UU No. 24 Tahun 2007, PP No. 21 Tahun 2008, Perka BNPB terkait SKPDB, JITUPASNA, R3P, Destana, SPAB, Klaster Nasional, serta Satu Data Bencana/DIBI), berikut rincian modul, fungsi, dan integrasi yang belum diterapkan atau baru tersedia dalam bentuk simulasi/kerangka awal:
+1. Fase Pra-Bencana (Mitigasi & Kesiapsiagaan Berbasis Komunitas)
+Manajemen Operasional Destana, KSB, & SPAB (Bukan Sekadar Materi Edukasi)
+Kondisi saat ini: Desa Tangguh Bencana (Destana) dan Satuan Pendidikan Aman Bencana (SPAB) baru tersedia sebagai skenario/kuis simulasi kesiapsiagaan dan catatan RPB.
+Yang belum ada: Modul pencatatan operasional tingkat desa/kelurahan dan sekolah—meliputi penilaian indeks ketangguhan desa (20 indikator Perka BNPB No. 1 Tahun 2012), daftar pengurus/relawan lokal tingkat desa, inventaris rambu/titik kumpul mikro RT/RW, serta penjadwalan dan berita acara latihan evakuasi (drill) berkala sekolah/desa.
+Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana (By-Name By-Address)
+Kondisi saat ini: Pendataan kelompok rentan (lansia, ibu hamil, balita, disabilitas) dilakukan saat pengungsi sudah masuk ke Posko.
+Yang belum ada: Basis data pra-bencana bersama perangkat desa/Puskesmas untuk memetakan lokasi warga berkebutuhan khusus (misalnya lansia lumpuh atau pasien ketergantungan alat medis di zona merah tsunami/banjir) agar TRC tahu siapa yang harus dijemput lebih dulu sebelum bencana memuncak.
+Telemetri Sensor EWS & Zonasi GeoJSON yang Masih Bersifat Preset/Simulasi
+Kondisi saat ini: EwsSensorRepository dan GeoJsonZonasiRepository masih menyimpan daftar titik sensor dan poligon deskriptif secara statis di memori aplikasi; berkas res/raw/krb_mukomuko.geojson tersedia tetapi belum dirender penuh sebagai overlay poligon interaktif di peta evakuasi sekaligus perhitungan otomatis estimasi jiwa terpapar dari data kependudukan per kecamatan.
+Yang belum ada: Penarikan data real-time dari perangkat telemetri lapangan nyata (AWLR/ARR BBWS/PUPR, sensor curah hujan otomatis, atau stasiun pemantau sungai) dengan riwayat grafik elevasi muka air serta penyimpanan persisten lintas perangkat.
+2. Fase Tanggap Darurat (Operasional Lapangan & Klaster Nasional)
+Pelacakan Korban Hilang, Reuni Keluarga (Restoring Family Links), & Koordinasi DVI
+Kondisi saat ini: Pencatatan korban terpusat pada pengungsi yang hadir di posko dan rekap korban meninggal/luka di kaji cepat/DaLA.
+Yang belum ada: Modul khusus pencatatan orang hilang / belum ditemukan, fitur pencarian anggota keluarga yang terpisah antarposko oleh warga (dengan proteksi privasi UU PDP), serta form informasi antemortem awal untuk mendukung tim gabungan Basarnas, PMI, dan DVI Polri.
+Operasional Dapur Umum & Standar WASH (Water, Sanitation, and Hygiene)
+Kondisi saat ini: Modul Posko memantau stok sembako dan air minum, serta modul Kesehatan memantau wabah/KLB.
+Yang belum ada:
+Dapur Umum: Pencatatan kebutuhan bahan baku harian, jumlah porsi masak per waktu makan (pagi/siang/malam), serta kebutuhan pangan spesifik bayi/MPASI, ibu menyusui, dan lansia.
+WASH & Lingkungan Posko: Pemantauan rasio ketersediaan jamban/MCK per jumlah pengungsi sesuai standar minimal BNPB/Sphere, pasokan air bersih (liter/jiwa/hari), pemisahan bilik aman perempuan/anak, dan pengelolaan limbah domestik/medis posko.
+Pengelolaan Hunian Sementara (Huntara) & Layanan Perlindungan Rentan (GEDSI/GBV)
+Kondisi saat ini: Baru memantau kapasitas shelter/tenda pengungsian dan log dukungan psikososial.
+Yang belum ada: Pencatatan alokasi bilik/KK di Huntara, inventarisasi kebutuhan alat bantu khusus penyandang disabilitas (kursi roda, alat bantu dengar, obat penyakit kronis), ruang ramah anak (Child-Friendly Space), serta kanal pelaporan aman pencegahan kekerasan berbasis gender (GBV) di area pengungsian.
+Penanganan Aset Mata Pencaharian & Evakuasi Ternak
+Yang belum ada: Di wilayah agraris/pesisir seperti Mukomuko, warga kerap menunda mengungsi karena mengkhawatirkan ternak atau perahu/alat kerja. Belum tersedia pencatatan titik kandang pengungsian darurat ternak maupun distribusi pakan darurat lintas Dinas Pertanian/Peternakan.
+Routing Evakuasi Dinamis Nyata & Operasi SAR Gabungan
+Kondisi saat ini: EvacuationRoutingRepository masih memodelkan daftar rute alternatif secara statis di memori (toggleRouteObstacle).
+Yang belum ada: Perhitungan rute dinamis turn-by-turn (misalnya OSRM/routing engine berbasis data jalan terbuka) yang otomatis mengarahkan GPS warga ke shelter terdekat sembari menghindari titik jalan putus/tertimbun longsor yang sudah diverifikasi petugas, serta peta sektor/grid pencarian SAR terpadu untuk tim gabungan.
+Komunikasi Darurat Jarak Jauh Saat Blackout (SMS Fallback & Log Radio VHF/HF)
+Kondisi saat ini: Komunikasi Mesh Offline (Nearby Connections) sangat membantu jarak dekat (puluhan meter antar-HP), tetapi belum mencakup komunikasi jarak jauh antarkecamatan saat BTS mati total.
+Yang belum ada: Jalur SMS Gateway Terkompresi (masih tercantum di backlog PRD) dan buku log lalu lintas Radio Komunikasi Darurat (VHF/HF/Repeater BPBD–RAPI–ORARI) yang mencatat call sign, frekuensi, jam kontak, dan isi berita lapangan.
+Portal/Akun Eksternal Lintas OPD, TNI/Polri, Basarnas, & PMI
+Kondisi saat ini: ClusteredOpdCoordinationPanel sudah memiliki kategori 5 klaster (Dinkes, Dinsos, PUPR, TNI/Polri, BPBD), tetapi seluruh input dan pembaruan status masih dioperasikan internal oleh petugas BPBD.
+Yang belum ada: Akun/akses terbatas khusus perwakilan instansi luar BPBD agar mereka dapat langsung menerima disposisi tugas, memperbarui progres lapangan klaster masing-masing, dan melaporkan BKO/SPMT personel secara dua arah.
+3. Tata Kelola Status Darurat & Keuangan Kebencanaan (BTT / DSP)
+Siklus Waktu Resmi Status Keadaan Darurat (Siaga → Tanggap → Transisi Darurat)
+Kondisi saat ini: Fitur SKPDB dan SK Bupati Aktivasi sudah tersedia.
+Yang belum ada: Manajemen siklus status berbatas waktu—termasuk pengingat otomatis sebelum masa berlaku SK Tanggap Darurat berakhir (umumnya 7–14 hari), alur perpanjangan SK, serta fase formal Transisi Darurat ke Pemulihan yang menjembatani tanggap darurat dan rehab-rekon.
+Modul Operasional Realisasi Belanja Tidak Terduga (BTT) & Dana Siap Pakai (DSP)
+Kondisi saat ini: Data pagu BTT/APBD baru tampil sebagai data referensi kebijakan RPB, sedangkan pencatatan donasi CSR sudah berjalan.
+Yang belum ada: Modul akuntabilitas anggaran resmi selama status darurat—mencakup penyusunan Rencana Kebutuhan Biaya (RKB) pengajuan DSP BNPB/BTT Pemda, pencatatan serapan harian (pembelian BBM alat berat, logistik darurat, operasional posko/dapur umum), serta lampiran bukti SPJ darurat sesuai aturan pengelolaan keuangan daerah.
+4. Fase Pasca-Bencana (JITUPASNA Lengkap & R3P Multi-Sektor)
+JITUPASNA Lengkap (5 Sektor & Pemisahan Damage vs Loss)
+Kondisi saat ini: Modul DaLA sudah sangat kuat untuk mendata rumah rusak (RB/RS/RR), fasilitas umum, pengungsi terkunci, dan estimasi total kerugian.
+Yang belum ada: Struktur standar JITUPASNA (Perka BNPB No. 15/2011) penuh yang memisahkan secara eksplisit Nilai Kerusakan Fisik (Damage) dan Nilai Kerugian Ekonomi/Arus Pendapatan Hilang (Loss—misalnya gagal panen, nelayan tidak melaut, berhentinya omzet UMKM, serta biaya tambahan operasional layanan publik) secara rinci di seluruh 5 Sektor: Permukiman, Infrastruktur, Ekonomi Produktif, Sosial, dan Lintas Sektor.
+Penyusunan Dokumen R3P (Rencana Rehabilitasi & Rekonstruksi Pascabencana) & Pemantauan Huntap
+Kondisi saat ini: Tab Rehabilitasi sudah melacak progres verifikasi & pencairan stimulan perbaikan rumah warga.
+Yang belum ada: Penyusunan matriks R3P (Peraturan BNPB No. 5/2017) lintas tahun dan lintas sumber pendanaan (APBD, APBN/Hibah RR BNPB, K/L, CSR), termasuk pemulihan non-rumah seperti jembatan/jalan daerah, sekolah, irigasi pertanian, pemulihan ekonomi warga, serta pelacakan pembangunan Hunian Tetap (Huntap) / relokasi lahan aman KRB.
+5. Interoperabilitas Sistem Nasional & Legalitas Operasional
+Ekspor Terstandar ke DIBI BNPB & Satu Data Kebencanaan
+Belum ada format ekspor otomatis (Excel/JSON/XML) yang dipetakan langsung ke kode wilayah Kemendagri & taksonomi kejadian DIBI BNPB (dibi.bnpb.go.id) / laporan Pusdalops BNPB pusat tanpa input ulang manual.
+Koneksi Live API Resmi Pemerintah (Saat Ini Masih Offline/Simulasi)
+Disdukcapil (PKS Dukcapil): Untuk verifikasi validitas kependudukan/KK aktif secara langsung (saat ini verifikasi memakai OCR e-KTP + aturan digit wilayah Kemendagri offline).
+BSrE BSSN: Untuk TTE tersertifikasi hukum nasional berbasis sertifikat elektronik resmi pemerintah (saat ini TTE QR internal aplikasi).
+Live API InaRISK BNPB & GEOMIMO BRIN: Untuk menarik lapisan indeks risiko nasional dan sebaran asap/hotspot BRIN secara dinamis.
+Finalisasi Tata Kelola Publikasi Resmi Instansi (PRE_RELEASE_PENDING_CHECKLIST.md)
+Migrasi pembaruan aplikasi ke Google Play In-App Updates, penetapan applicationId resmi domain instansi pemerintah, atribusi penuh instansi di seluruh UI/metadata, serta publikasi halaman Kebijakan Privasi UU PDP pada domain resmi .go.id.
+Prioritas Rekomendasi Penerapan (Jika Dikembangkan Bertahap)
+Jangka Pendek (Operasional Lapangan Paling Krusial): Modul Dapur Umum & WASH Posko, Pelacakan Korban Hilang & Reuni Keluarga, serta Siklus Transisi Darurat & Realisasi BTT/DSP.
+Jangka Menengah (Integrasi Nyata & Lintas Instansi): Mengubah Sensor EWS, GeoJSON krb_mukomuko.geojson, dan Routing Evakuasi dari simulasi memori menjadi data persisten/dinamis nyata, serta akses terbatas Klaster OPD/TNI/Polri/Basarnas dan SMS Fallback.
+Jangka Panjang (Standar Nasional & Pasca-Bencana): JITUPASNA 5 Sektor + R3P/Huntap, Ekspor otomatis DIBI BNPB, serta penyambungan API resmi (Disdukcapil, BSrE BSSN, InaRISK).
+Tugas: Buatkan fondasi Room untuk modul "Dapur Umum & WASH Posko" pada Android Native (Kotlin). Jangan mengubah UI/file lama.
+Entity baru (file PoskoKitchenWashEntity.kt):
+DapurUmumLogEntity (@Entity(tableName = "dapur_umum_logs")):
+@PrimaryKey val logId: String
+val poskoId: String, val tanggal: Long
+val porsiPagi: Int, val porsiSiang: Int, val porsiMalam: Int
+val porsiBayiMpasi: Int, val porsiIbuMenyusui: Int, val porsiLansia: Int
+val bahanBakuHarian: String? (ringkasan bahan/menu)
+val kebutuhanBahanKurang: String?
+val petugasNip: String, val petugasName: String
+val catatan: String?
+val timestamp: Long = System.currentTimeMillis()
+val syncStatus: String = "PENDING_RELAY"
+WashPoskoDailyEntity (@Entity(tableName = "wash_posko_daily")):
+@PrimaryKey val washId: String
+val poskoId: String, val tanggal: Long
+val totalPengungsi: Int
+val jumlahJamban: Int, val jambanBerfungsi: Int
+val airBersihLiterPerHari: Double (total liter tersedia/hari)
+val bilikAmanPerempuan: Int, val bilikAmanAnak: Int
+val tempatSampahTerpisah: Boolean, val pengelolaanLimbahMedis: Boolean
+val kondisiMck: String? (BAIK/PERLU_PERBAIKAN/RUSAK)
+val petugasNip: String, val petugasName: String
+val catatan: String?
+val timestamp: Long = System.currentTimeMillis()
+val syncStatus: String = "PENDING_RELAY"
+DAO (PoskoKitchenWashDao.kt):
+upsertDapur(log), upsertWash(log)
+getDapurByPoskoFlow(poskoId): Flow<List<DapurUmumLogEntity>>
+getWashByPoskoFlow(poskoId): Flow<List<WashPoskoDailyEntity>>
+getLatestWash(poskoId): WashPoskoDailyEntity?
+getPendingDapur(), getPendingWash()
+updateDapurSync(logId, status), updateWashSync(washId, status)
+Database: daftarkan kedua entity ke database Room yang ada (naikkan version + fallbackToDestructiveMigration() untuk uji coba).
+=== 🚨 ATURAN MUTLAK ===
+Hanya file baru data layer; jangan sentuh UI/tab lama.
+Jangan menulis ulang file database yang sudah ada — cukup snippet penambahan entity & versi.
+SNIPPET-ONLY.
+Gemini 4 Hydrogen
+Ran for 6m 17s
+
+Worked for 6m 17s
+Dua file baru data layer Room untuk modul Dapur Umum & WASH Posko telah dibuat (PoskoKitchenWashEntity.kt dan PoskoKitchenWashDao.kt) dan terverifikasi lolos kompilasi KSP/Kotlin tanpa mengubah file lama maupun UI.
+Berikut snippet penambahan entity, DAO, dan kenaikan versi pada AppDatabase.kt (catatan: .fallbackToDestructiveMigration(true) sudah aktif di buildRoomInstance):
+Kotlin
+@Database(
+    entities = [
+        // ... entity yang sudah ada ...
+        DonationEntity::class,
+        DapurUmumLogEntity::class,
+        WashPoskoDailyEntity::class
+    ],
+    version = 24,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    // ... DAO yang sudah ada ...
+    abstract fun donationEntityDao(): DonationEntityDao
+    abstract fun poskoKitchenWashDao(): PoskoKitchenWashDao
+Kotlin
+// Di dalam buildRoomInstance(appContext):
+Room.databaseBuilder(appContext, AppDatabase::class.java, DATABASE_NAME)
+    // ... .addMigrations(...)
+    .fallbackToDestructiveMigration(true)
+    .fallbackToDestructiveMigrationOnDowngrade(true)
+    .build()
+Saran praktis: tambahkan komentar di kode:
+kotlin
+// ⚠️ Untuk produksi: ganti fallbackToDestructiveMigration dengan Migration eksplisit
+// agar antrean PENDING_RELAY (Mesh, Aset, Dapur/WASH, Donasi) tidak hilang saat update.
+2. Pastikan DonationEntity + DAO-nya Konsisten
+Di snippet Anda:
+kotlin
+abstract fun donationEntityDao(): DonationEntityDao
+Pastikan DonationEntityDao memang sudah dibuat di file terpisah (bukan DonationDao), dan di dalamnya ada:
+upsert(donation), getAllFlow(), getPending(), updateSyncStatus(id, status)
+Kalau belum ada, ini akan error Unresolved reference.
+DapurUmumLogEntity & WashPoskoDailyEntity — Cek Field Wajib
+Pastikan kedua entity punya field yang kita rancang:
+DapurUmumLogEntity: logId, poskoId, tanggal, porsiPagi/Siang/Malam, porsiBayiMpasi, porsiIbuMenyusui, porsiLansia, bahanBakuHarian, kebutuhanBahanKurang, petugasNip, petugasName, catatan, timestamp, syncStatus
+WashPoskoDailyEntity: washId, poskoId, tanggal, totalPengungsi, jumlahJamban, jambanBerfungsi, airBersihLiterPerHari, bilikAmanPerempuan, bilikAmanAnak, tempatSampahTerpisah, pengelolaanLimbahMedis, kondisiMck, petugasNip, petugasName, catatan, timestamp, syncStatus
+Kalau ada field yang belum ada, lengkapi entity dulu sebelum kompilasi.
+Gemini 4 Hydrogen
+Canceled
+
+Canceled
+I made some changes.
+Manual edit
+Edited 2 files
+app/src/main/java/com/example/data/local/AppDatabase.kt
+app/src/main/java/com/example/data/local/DonationEntityDao.kt
+Gemini
+Ran for 0s
+Restored from
+Snapshot from Tugas: Buatkan fondasi Room untuk modul "Dapur Umum & WASH Posko" pada Android Native (Kotlin). Jangan mengubah UI/file lama. Entity baru (file PoskoKitchenWashEntity.kt): DapurUmumLogEntity (@Entity(tableName = "dapur_umum_logs")): @PrimaryKey val logId: String val poskoId: String, val tanggal: Long val porsiPagi: Int, val porsiSiang: Int, val porsiMalam: Int val porsiBayiMpasi: Int, val porsiIbuMenyusui: Int, val porsiLansia: Int val bahanBakuHarian: String? (ringkasan bahan/menu) val kebutuhanBahanKurang: String? val petugasNip: String, val petugasName: String val catatan: String? val timestamp: Long = System.currentTimeMillis() val syncStatus: String = "PENDING_RELAY" WashPoskoDailyEntity (@Entity(tableName = "wash_posko_daily")): @PrimaryKey val washId: String val poskoId: String, val tanggal: Long val totalPengungsi: Int val jumlahJamban: Int, val jambanBerfungsi: Int val airBersihLiterPerHari: Double (total liter tersedia/hari) val bilikAmanPerempuan: Int, val bilikAmanAnak: Int val tempatSampahTerpisah: Boolean, val pengelolaanLimbahMedis: Boolean val kondisiMck: String? (BAIK/PERLU_PERBAIKAN/RUSAK) val petugasNip: String, val petugasName: String val catatan: String? val timestamp: Long = System.currentTimeMillis() val syncStatus: String = "PENDING_RELAY" DAO (PoskoKitchenWashDao.kt): upsertDapur(log), upsertWash(log) getDapurByPoskoFlow(poskoId): Flow<List<DapurUmumLogEntity>> getWashByPoskoFlow(poskoId): Flow<List<WashPoskoDailyEntity>> getLatestWash(poskoId): WashPoskoDailyEntity? getPendingDapur(), getPendingWash() updateDapurSync(logId, status), updateWashSync(washId, status) Database: daftarkan kedua entity ke database Room yang ada (naikkan version + fallbackToDestructiveMigration() untuk uji coba). === 🚨 ATURAN MUTLAK === Hanya file baru data layer; jangan sentuh UI/tab lama. Jangan menulis ulang file database yang sudah ada — cukup snippet penambahan entity & versi. SNIPPET-ONLY. =========================================
+There was an unexpected error. Finish what you were doing.
+Gemini 4 Hydrogen
+Ran for 1m 4s
+
+Worked for 1m 5s
+Fondasi data layer Room untuk modul Dapur Umum & WASH Posko sudah selesai dibuat dan utuh pada PoskoKitchenWashEntity.kt serta PoskoKitchenWashDao.kt (tanpa mengubah file lama maupun UI).
+Berikut snippet pendaftaran entity, DAO, dan kenaikan versi untuk AppDatabase.kt:
+Kotlin
+@Database(
+    entities = [
+        // ... entity yang sudah ada ...
+        DonationEntity::class,
+        DapurUmumLogEntity::class,
+        WashPoskoDailyEntity::class
+    ],
+    version = 24,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    // ... DAO yang sudah ada ...
+    abstract fun donationEntityDao(): DonationEntityDao
+    abstract fun poskoKitchenWashDao(): PoskoKitchenWashDao
+fallbackToDestructiveMigration(true) sudah terpasang pada builder AppDatabase.kt, dan proyek terverifikasi lolos kompilasi Kotlin.
+Tolong lengkapi modul Dapur Umum & WASH Posko dengan membuat file-file baru berikut, snippet per file, jangan tulis ulang file lama:
+DapurUmumLogEntity.kt
+@Entity(tableName = "dapur_umum_logs")
+@PrimaryKey val logId: String
+val poskoId: String
+val tanggal: Long
+val porsiPagi: Int
+val porsiSiang: Int
+val porsiMalam: Int
+val porsiBayiMpasi: Int
+val porsiIbuMenyusui: Int
+val porsiLansia: Int
+val bahanBakuHarian: String?
+val kebutuhanBahanKurang: String?
+val petugasNip: String
+val petugasName: String
+val catatan: String?
+val timestamp: Long = System.currentTimeMillis()
+val syncStatus: String = "PENDING_RELAY"
+WashPoskoDailyEntity.kt
+@Entity(tableName = "wash_posko_daily")
+@PrimaryKey val washId: String
+val poskoId: String
+val tanggal: Long
+val totalPengungsi: Int
+val jumlahJamban: Int
+val jambanBerfungsi: Int
+val airBersihLiterPerHari: Double
+val bilikAmanPerempuan: Int
+val bilikAmanAnak: Int
+val tempatSampahTerpisah: Boolean
+val pengelolaanLimbahMedis: Boolean
+val kondisiMck: String? (BAIK/PERLU_PERBAIKAN/RUSAK)
+val petugasNip: String
+val petugasName: String
+val catatan: String?
+val timestamp: Long = System.currentTimeMillis()
+val syncStatus: String = "PENDING_RELAY"
+PoskoKitchenWashDao.kt
+upsertDapur(log: DapurUmumLogEntity)
+upsertWash(log: WashPoskoDailyEntity)
+getDapurByPoskoFlow(poskoId: String): Flow<List<DapurUmumLogEntity>>
+getWashByPoskoFlow(poskoId: String): Flow<List<WashPoskoDailyEntity>>
+getLatestWash(poskoId: String): WashPoskoDailyEntity?
+getPendingDapur(): List<DapurUmumLogEntity>
+getPendingWash(): List<WashPoskoDailyEntity>
+updateDapurSync(logId: String, status: String)
+updateWashSync(washId: String, status: String)
+Gunakan @Insert(onConflict = OnConflictStrategy.REPLACE) dan @Query.
+PoskoKitchenWashManager.kt
+Fungsi simpanDapur(log) dan simpanWash(wash) → simpan ke Room dengan syncStatus = "PENDING_RELAY".
+Fungsi hitungStatusWash(wash): String:
+rasioJamban = totalPengungsi / jambanBerfungsi.coerceAtLeast(1)
+literPerJiwa = airBersihLiterPerHari / totalPengungsi.coerceAtLeast(1)
+AMAN jika rasio ≤ 20 dan liter ≥ 15
+WASPADA jika rasio 20–25 atau liter 10–15
+KRITIS jika rasio > 25 atau liter < 10 atau jambanBerfungsi == 0
+Fungsi cekPeringatanDapur(log):
+warning jika porsiBayiMpasi == 0 padahal ada balita, porsiIbuMenyusui == 0 padahal ada ibu menyusui, atau porsiLansia == 0 padahal ada lansia.
+Fungsi getRingkasanWashFlow(poskoId) dan getRingkasanDapurFlow(poskoId) untuk kartu ringkasan UI.
+Fungsi hitungTotalPorsi(log) = pagi + siang + malam.
+Aturan wajib:
+File baru saja; jangan menyentuh file UI/tab/modul lain.
+Jangan menulis ulang AppDatabase.kt; cukup ingatkan bahwa entity/DAO ini didaftarkan ke database (snippet penambahan).
+Jangan menambah dependency baru.
+Berikan kode per file secara ringkas dan rapi.
+Gemini 4 Hydrogen
+Ran for 6m 20s
+
+Worked for 6m 20s
+Keempat file baru untuk modul Dapur Umum & WASH Posko telah dibuat dan terverifikasi lolos kompilasi tanpa mengubah file UI, modul lain, maupun AppDatabase.kt:
+1. DapurUmumLogEntity.kt (com.example.data.local)
+Kotlin
+package com.example.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "dapur_umum_logs")
+data class DapurUmumLogEntity(
+    @PrimaryKey val logId: String,
+    val poskoId: String,
+    val tanggal: Long,
+    val porsiPagi: Int,
+    val porsiSiang: Int,
+    val porsiMalam: Int,
+    val porsiBayiMpasi: Int,
+    val porsiIbuMenyusui: Int,
+    val porsiLansia: Int,
+    val bahanBakuHarian: String? = null,
+    val kebutuhanBahanKurang: String? = null,
+    val petugasNip: String,
+    val petugasName: String,
+    val catatan: String? = null,
+    val timestamp: Long = System.currentTimeMillis(),
+    val syncStatus: String = "PENDING_RELAY"
+)
+2. WashPoskoDailyEntity.kt (com.example.data.local)
+Kotlin
+package com.example.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "wash_posko_daily")
+data class WashPoskoDailyEntity(
+    @PrimaryKey val washId: String,
+    val poskoId: String,
+    val tanggal: Long,
+    val totalPengungsi: Int,
+    val jumlahJamban: Int,
+    val jambanBerfungsi: Int,
+    val airBersihLiterPerHari: Double,
+    val bilikAmanPerempuan: Int,
+    val bilikAmanAnak: Int,
+    val tempatSampahTerpisah: Boolean,
+    val pengelolaanLimbahMedis: Boolean,
+    val kondisiMck: String? = null, // BAIK / PERLU_PERBAIKAN / RUSAK
+    val petugasNip: String,
+    val petugasName: String,
+    val catatan: String? = null,
+    val timestamp: Long = System.currentTimeMillis(),
+    val syncStatus: String = "PENDING_RELAY"
+)
+3. PoskoKitchenWashDao.kt (com.example.data.local)
+Kotlin
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PoskoKitchenWashDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDapur(log: DapurUmumLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWash(log: WashPoskoDailyEntity)
+
+    @Query("SELECT * FROM dapur_umum_logs WHERE poskoId = :poskoId ORDER BY tanggal DESC, timestamp DESC")
+    fun getDapurByPoskoFlow(poskoId: String): Flow<List<DapurUmumLogEntity>>
+
+    @Query("SELECT * FROM wash_posko_daily WHERE poskoId = :poskoId ORDER BY tanggal DESC, timestamp DESC")
+    fun getWashByPoskoFlow(poskoId: String): Flow<List<WashPoskoDailyEntity>>
+
+    @Query("SELECT * FROM wash_posko_daily WHERE poskoId = :poskoId ORDER BY tanggal DESC, timestamp DESC LIMIT 1")
+    suspend fun getLatestWash(poskoId: String): WashPoskoDailyEntity?
+
+    @Query("SELECT * FROM dapur_umum_logs WHERE syncStatus = 'PENDING_RELAY' ORDER BY timestamp ASC")
+    suspend fun getPendingDapur(): List<DapurUmumLogEntity>
+
+    @Query("SELECT * FROM wash_posko_daily WHERE syncStatus = 'PENDING_RELAY' ORDER BY timestamp ASC")
+    suspend fun getPendingWash(): List<WashPoskoDailyEntity>
+
+    @Query("UPDATE dapur_umum_logs SET syncStatus = :status WHERE logId = :logId")
+    suspend fun updateDapurSync(logId: String, status: String)
+
+    @Query("UPDATE wash_posko_daily SET syncStatus = :status WHERE washId = :washId")
+    suspend fun updateWashSync(washId: String, status: String)
+}
+4. PoskoKitchenWashManager.kt (com.example.data.repository)
+Kotlin
+package com.example.data.repository
+
+import com.example.data.local.DapurUmumLogEntity
+import com.example.data.local.PoskoKitchenWashDao
+import com.example.data.local.WashPoskoDailyEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+
+data class DapurUmumRingkasan(
+    val poskoId: String,
+    val latestLog: DapurUmumLogEntity?,
+    val totalPorsiHarian: Int,
+    val totalPorsiKeseluruhan: Int,
+    val totalBayiMpasi: Int,
+    val totalIbuMenyusui: Int,
+    val totalLansia: Int,
+    val peringatan: List<String>,
+    val jumlahLog: Int,
+    val pendingSyncCount: Int
+)
+
+data class WashPoskoRingkasan(
+    val poskoId: String,
+    val latestWash: WashPoskoDailyEntity?,
+    val statusWash: String,
+    val rasioJamban: Double,
+    val literPerJiwa: Double,
+    val jambanBerfungsi: Int,
+    val jumlahJamban: Int,
+    val bilikAmanPerempuan: Int,
+    val bilikAmanAnak: Int,
+    val pendingSyncCount: Int
+)
+
+class PoskoKitchenWashManager(
+    private val dao: PoskoKitchenWashDao
+) {
+    suspend fun simpanDapur(log: DapurUmumLogEntity): DapurUmumLogEntity {
+        val cleanLog = log.copy(
+            logId = log.logId.trim().ifBlank { "DPR-${UUID.randomUUID().toString().take(8).uppercase()}" },
+            poskoId = log.poskoId.trim(),
+            porsiPagi = log.porsiPagi.coerceAtLeast(0),
+            porsiSiang = log.porsiSiang.coerceAtLeast(0),
+            porsiMalam = log.porsiMalam.coerceAtLeast(0),
+            porsiBayiMpasi = log.porsiBayiMpasi.coerceAtLeast(0),
+            porsiIbuMenyusui = log.porsiIbuMenyusui.coerceAtLeast(0),
+            porsiLansia = log.porsiLansia.coerceAtLeast(0),
+            timestamp = System.currentTimeMillis(),
+            syncStatus = "PENDING_RELAY"
+        )
+        dao.upsertDapur(cleanLog)
+        return cleanLog
+    }
+
+    suspend fun simpanWash(wash: WashPoskoDailyEntity): WashPoskoDailyEntity {
+        val cleanWash = wash.copy(
+            washId = wash.washId.trim().ifBlank { "WSH-${UUID.randomUUID().toString().take(8).uppercase()}" },
+            poskoId = wash.poskoId.trim(),
+            totalPengungsi = wash.totalPengungsi.coerceAtLeast(0),
+            jumlahJamban = wash.jumlahJamban.coerceAtLeast(0),
+            jambanBerfungsi = wash.jambanBerfungsi.coerceAtLeast(0),
+            airBersihLiterPerHari = wash.airBersihLiterPerHari.coerceAtLeast(0.0),
+            bilikAmanPerempuan = wash.bilikAmanPerempuan.coerceAtLeast(0),
+            bilikAmanAnak = wash.bilikAmanAnak.coerceAtLeast(0),
+            timestamp = System.currentTimeMillis(),
+            syncStatus = "PENDING_RELAY"
+        )
+        dao.upsertWash(cleanWash)
+        return cleanWash
+    }
+
+    fun hitungStatusWash(wash: WashPoskoDailyEntity): String {
+        if (wash.jambanBerfungsi <= 0) return "KRITIS"
+        val rasioJamban = wash.totalPengungsi.toDouble() / wash.jambanBerfungsi.coerceAtLeast(1)
+        val literPerJiwa = wash.airBersihLiterPerHari / wash.totalPengungsi.coerceAtLeast(1)
+        return when {
+            rasioJamban > 25.0 || literPerJiwa < 10.0 -> "KRITIS"
+            rasioJamban <= 20.0 && literPerJiwa >= 15.0 -> "AMAN"
+            else -> "WASPADA"
+        }
+    }
+
+    fun cekPeringatanDapur(
+        log: DapurUmumLogEntity,
+        jumlahBalita: Int = 0,
+        jumlahIbuMenyusui: Int = 0,
+        jumlahLansia: Int = 0
+    ): List<String> {
+        val warnings = mutableListOf<String>()
+        if (jumlahBalita > 0 && log.porsiBayiMpasi <= 0) {
+            warnings += "Porsi Bayi/MPASI 0 padahal terdapat $jumlahBalita balita di posko."
+        }
+        if (jumlahIbuMenyusui > 0 && log.porsiIbuMenyusui <= 0) {
+            warnings += "Porsi Ibu Menyusui 0 padahal terdapat $jumlahIbuMenyusui ibu menyusui di posko."
+        }
+        if (jumlahLansia > 0 && log.porsiLansia <= 0) {
+            warnings += "Porsi Khusus Lansia 0 padahal terdapat $jumlahLansia lansia di posko."
+        }
+        return warnings
+    }
+
+    fun hitungTotalPorsi(log: DapurUmumLogEntity): Int =
+        log.porsiPagi + log.porsiSiang + log.porsiMalam
+
+    fun getRingkasanWashFlow(poskoId: String): Flow<WashPoskoRingkasan> {
+        return dao.getWashByPoskoFlow(poskoId).map { logs ->
+            val latest = logs.firstOrNull()
+            if (latest == null) {
+                WashPoskoRingkasan(poskoId, null, "BELUM_ADA_DATA", 0.0, 0.0, 0, 0, 0, 0, 0)
+            } else {
+                val rasio = latest.totalPengungsi.toDouble() / latest.jambanBerfungsi.coerceAtLeast(1)
+                val liter = latest.airBersihLiterPerHari / latest.totalPengungsi.coerceAtLeast(1)
+                WashPoskoRingkasan(
+                    poskoId = poskoId,
+                    latestWash = latest,
+                    statusWash = hitungStatusWash(latest),
+                    rasioJamban = rasio,
+                    literPerJiwa = liter,
+                    jambanBerfungsi = latest.jambanBerfungsi,
+                    jumlahJamban = latest.jumlahJamban,
+                    bilikAmanPerempuan = latest.bilikAmanPerempuan,
+                    bilikAmanAnak = latest.bilikAmanAnak,
+                    pendingSyncCount = logs.count { it.syncStatus == "PENDING_RELAY" }
+                )
+            }
+        }
+    }
+
+    fun getRingkasanDapurFlow(
+        poskoId: String,
+        jumlahBalita: Int = 0,
+        jumlahIbuMenyusui: Int = 0,
+        jumlahLansia: Int = 0
+    ): Flow<DapurUmumRingkasan> {
+        return dao.getDapurByPoskoFlow(poskoId).map { logs ->
+            val latest = logs.firstOrNull()
+            DapurUmumRingkasan(
+                poskoId = poskoId,
+                latestLog = latest,
+                totalPorsiHarian = latest?.let { hitungTotalPorsi(it) } ?: 0,
+                totalPorsiKeseluruhan = logs.sumOf { hitungTotalPorsi(it) },
+                totalBayiMpasi = latest?.porsiBayiMpasi ?: 0,
+                totalIbuMenyusui = latest?.porsiIbuMenyusui ?: 0,
+                totalLansia = latest?.porsiLansia ?: 0,
+                peringatan = latest?.let {
+                    cekPeringatanDapur(it, jumlahBalita, jumlahIbuMenyusui, jumlahLansia)
+                } ?: emptyList(),
+                jumlahLog = logs.size,
+                pendingSyncCount = logs.count { it.syncStatus == "PENDING_RELAY" }
+            )
+        }
+    }
+}
+Pengingat Pendaftaran ke AppDatabase.kt (Snippet Penambahan)
+Saat siap diaktifkan pada database, daftarkan kedua entity serta DAO dan naikkan version dari 23 ke 24 (.fallbackToDestructiveMigration(true) sudah aktif):
+Kotlin
+@Database(
+    entities = [
+        // ... entity sebelumnya ...
+        DonationEntity::class,
+        DapurUmumLogEntity::class,
+        WashPoskoDailyEntity::class
+    ],
+    version = 24,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    // ... DAO sebelumnya ...
+    abstract fun poskoKitchenWashDao(): PoskoKitchenWashDao
+Tugas: Buatkan file baru PoskoKitchenWashSyncManager.kt di package com.example.data.repository untuk modul Dapur Umum & WASH Posko. Jangan mengubah UI atau file lama.
+Instruksi Kode:
+Constructor menerima PoskoKitchenWashDao dan FirebaseFirestore.
+suspend fun syncPendingToFirestore():
+Ambil dao.getPendingDapur() → unggah ke koleksi dapur_umum_logs dengan document ID = logId dan SetOptions.merge() → setelah sukses, dao.updateDapurSync(logId, "SENT_CLOUD").
+Ambil dao.getPendingWash() → unggah ke koleksi wash_posko_daily dengan document ID = washId dan SetOptions.merge() → setelah sukses, dao.updateWashSync(washId, "SENT_CLOUD").
+Bungkus dengan try-catch agar gagal jaringan tidak crash; status tetap PENDING_RELAY jika gagal.
+fun observeConnectivityAndSync(context: Context, scope: CoroutineScope):
+Gunakan ConnectivityManager.NetworkCallback, panggil syncPendingToFirestore() di Dispatchers.IO saat jaringan tersedia.
+Snippet per file, jangan tulis ulang file lama, jangan menambah dependency baru.
+Gemini 4 Hydrogen
+Ran for 12m 22s
+
+Worked for 12m 22s
+File baru PoskoKitchenWashSyncManager.kt pada package com.example.data.repository telah dibuat dan terverifikasi lolos kompilasi Kotlin tanpa mengubah file lama, UI, maupun menambah dependensi baru:
+PoskoKitchenWashSyncManager.kt (com.example.data.repository)
+Kotlin
+package com.example.data.repository
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.util.Log
+import com.example.data.local.DapurUmumLogEntity
+import com.example.data.local.PoskoKitchenWashDao
+import com.example.data.local.WashPoskoDailyEntity
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
+import java.util.concurrent.atomic.AtomicBoolean
+
+class PoskoKitchenWashSyncManager(
+    private val dao: PoskoKitchenWashDao,
+    private val firestore: FirebaseFirestore
+) {
+    private val syncMutex = Mutex()
+    private val isCallbackRegistered = AtomicBoolean(false)
+
+    @Volatile
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    suspend fun syncPendingToFirestore(): Boolean = syncMutex.withLock {
+        var allSucceeded = true
+
+        val pendingDapur = try {
+            dao.getPendingDapur()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal membaca antrean dapur_umum_logs: ${e.message}")
+            return@withLock false
+        }
+
+        for (log in pendingDapur) {
+            try {
+                firestore.collection(COLLECTION_DAPUR_UMUM)
+                    .document(log.logId)
+                    .set(log.toFirestoreMap(), SetOptions.merge())
+                    .await()
+                dao.updateDapurSync(log.logId, STATUS_SENT_CLOUD)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                allSucceeded = false
+                Log.w(TAG, "Sinkronisasi dapur ${log.logId} gagal (tetap PENDING_RELAY): ${e.message}")
+            }
+        }
+
+        val pendingWash = try {
+            dao.getPendingWash()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal membaca antrean wash_posko_daily: ${e.message}")
+            return@withLock false
+        }
+
+        for (wash in pendingWash) {
+            try {
+                firestore.collection(COLLECTION_WASH_POSKO)
+                    .document(wash.washId)
+                    .set(wash.toFirestoreMap(), SetOptions.merge())
+                    .await()
+                dao.updateWashSync(wash.washId, STATUS_SENT_CLOUD)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                allSucceeded = false
+                Log.w(TAG, "Sinkronisasi WASH ${wash.washId} gagal (tetap PENDING_RELAY): ${e.message}")
+            }
+        }
+
+        allSucceeded
+    }
+
+    fun observeConnectivityAndSync(context: Context, scope: CoroutineScope) {
+        val appCtx = context.applicationContext ?: context
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+
+        if (isNetworkOnline(cm)) {
+            triggerSync(scope)
+        }
+
+        if (!isCallbackRegistered.compareAndSet(false, true)) return
+
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (isNetworkOnline(cm)) {
+                    triggerSync(scope)
+                }
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                networkCapabilities: NetworkCapabilities
+            ) {
+                val online =
+                    networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (online) {
+                    triggerSync(scope)
+                }
+            }
+        }
+
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+
+        try {
+            cm.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        } catch (e: Exception) {
+            isCallbackRegistered.set(false)
+            Log.w(TAG, "Gagal mendaftarkan NetworkCallback Dapur & WASH: ${e.message}")
+        }
+    }
+
+    fun unregisterConnectivityObserver(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cb = networkCallback ?: return
+        runCatching { cm.unregisterNetworkCallback(cb) }
+        networkCallback = null
+        isCallbackRegistered.set(false)
+    }
+
+    private fun triggerSync(scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                syncPendingToFirestore()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Auto-sync Dapur Umum & WASH gagal: ${e.message}")
+            }
+        }
+    }
+
+    private fun isNetworkOnline(cm: ConnectivityManager): Boolean {
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun DapurUmumLogEntity.toFirestoreMap(): Map<String, Any> = buildMap {
+        put("logId", logId)
+        put("poskoId", poskoId)
+        put("tanggal", tanggal)
+        put("porsiPagi", porsiPagi)
+        put("porsiSiang", porsiSiang)
+        put("porsiMalam", porsiMalam)
+        put("porsiBayiMpasi", porsiBayiMpasi)
+        put("porsiIbuMenyusui", porsiIbuMenyusui)
+        put("porsiLansia", porsiLansia)
+        bahanBakuHarian?.let { put("bahanBakuHarian", it) }
+        kebutuhanBahanKurang?.let { put("kebutuhanBahanKurang", it) }
+        put("petugasNip", petugasNip)
+        put("petugasName", petugasName)
+        catatan?.let { put("catatan", it) }
+        put("timestamp", timestamp)
+        put("syncStatus", STATUS_SENT_CLOUD)
+    }
+
+    private fun WashPoskoDailyEntity.toFirestoreMap(): Map<String, Any> = buildMap {
+        put("washId", washId)
+        put("poskoId", poskoId)
+        put("tanggal", tanggal)
+        put("totalPengungsi", totalPengungsi)
+        put("jumlahJamban", jumlahJamban)
+        put("jambanBerfungsi", jambanBerfungsi)
+        put("airBersihLiterPerHari", airBersihLiterPerHari)
+        put("bilikAmanPerempuan", bilikAmanPerempuan)
+        put("bilikAmanAnak", bilikAmanAnak)
+        put("tempatSampahTerpisah", tempatSampahTerpisah)
+        put("pengelolaanLimbahMedis", pengelolaanLimbahMedis)
+        kondisiMck?.let { put("kondisiMck", it) }
+        put("petugasNip", petugasNip)
+        put("petugasName", petugasName)
+        catatan?.let { put("catatan", it) }
+        put("timestamp", timestamp)
+        put("syncStatus", STATUS_SENT_CLOUD)
+    }
+
+    companion object {
+        private const val TAG = "PoskoKitchenWashSync"
+        const val COLLECTION_DAPUR_UMUM = "dapur_umum_logs"
+        const val COLLECTION_WASH_POSKO = "wash_posko_daily"
+        const val STATUS_PENDING_RELAY = "PENDING_RELAY"
+        const val STATUS_SENT_CLOUD = "SENT_CLOUD"
+    }
+}
+Tugas: Buat file baru PoskoKitchenWashSyncManager.kt di package com.example.data.repository untuk modul Dapur Umum & WASH Posko. Jangan mengubah UI atau file lama.
+Instruksi Kode:
+Constructor menerima PoskoKitchenWashDao dan FirebaseFirestore.
+suspend fun syncPendingToFirestore():
+Ambil dao.getPendingDapur() → unggah ke koleksi dapur_umum_logs, document ID = logId, pakai SetOptions.merge() → sukses: dao.updateDapurSync(logId, "SENT_CLOUD").
+Ambil dao.getPendingWash() → unggah ke koleksi wash_posko_daily, document ID = washId, pakai SetOptions.merge() → sukses: dao.updateWashSync(washId, "SENT_CLOUD").
+Bungkus try-catch; jika gagal jaringan, status tetap PENDING_RELAY dan jangan crash.
+fun observeConnectivityAndSync(context: Context, scope: CoroutineScope):
+Gunakan ConnectivityManager.NetworkCallback, panggil syncPendingToFirestore() di Dispatchers.IO saat jaringan tersedia.
+suspend fun syncAllNow() helper opsional untuk memicu manual.
+=== 🚨 ATURAN MUTLAK ===
+File baru saja; jangan ubah DAO/Entity/UI.
+SNIPPET-ONLY; jangan tambah dependency baru.
+Gemini 4 Hydrogen
+Ran for 4m 54s
+
+Worked for 4m 54s
+PoskoKitchenWashSyncManager.kt pada package com.example.data.repository telah diperbarui dengan syncAllNow() dan terverifikasi lolos kompilasi Kotlin tanpa mengubah DAO, Entity, UI, maupun menambah dependensi baru.
+Kotlin
+package com.example.data.repository
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.util.Log
+import com.example.data.local.DapurUmumLogEntity
+import com.example.data.local.PoskoKitchenWashDao
+import com.example.data.local.WashPoskoDailyEntity
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
+import java.util.concurrent.atomic.AtomicBoolean
+
+class PoskoKitchenWashSyncManager(
+    private val dao: PoskoKitchenWashDao,
+    private val firestore: FirebaseFirestore
+) {
+    private val syncMutex = Mutex()
+    private val isCallbackRegistered = AtomicBoolean(false)
+
+    @Volatile
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    suspend fun syncAllNow(): Boolean = syncPendingToFirestore()
+
+    suspend fun syncPendingToFirestore(): Boolean = syncMutex.withLock {
+        var allSucceeded = true
+
+        val pendingDapur = try {
+            dao.getPendingDapur()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal membaca antrean dapur_umum_logs: ${e.message}")
+            return@withLock false
+        }
+
+        for (log in pendingDapur) {
+            try {
+                firestore.collection(COLLECTION_DAPUR_UMUM)
+                    .document(log.logId)
+                    .set(log.toFirestoreMap(), SetOptions.merge())
+                    .await()
+                dao.updateDapurSync(log.logId, STATUS_SENT_CLOUD)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                allSucceeded = false
+                Log.w(TAG, "Sinkronisasi dapur ${log.logId} gagal (tetap PENDING_RELAY): ${e.message}")
+            }
+        }
+
+        val pendingWash = try {
+            dao.getPendingWash()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal membaca antrean wash_posko_daily: ${e.message}")
+            return@withLock false
+        }
+
+        for (wash in pendingWash) {
+            try {
+                firestore.collection(COLLECTION_WASH_POSKO)
+                    .document(wash.washId)
+                    .set(wash.toFirestoreMap(), SetOptions.merge())
+                    .await()
+                dao.updateWashSync(wash.washId, STATUS_SENT_CLOUD)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                allSucceeded = false
+                Log.w(TAG, "Sinkronisasi WASH ${wash.washId} gagal (tetap PENDING_RELAY): ${e.message}")
+            }
+        }
+
+        allSucceeded
+    }
+
+    fun observeConnectivityAndSync(context: Context, scope: CoroutineScope) {
+        val appCtx = context.applicationContext ?: context
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+
+        if (isNetworkOnline(cm)) {
+            triggerSync(scope)
+        }
+
+        if (!isCallbackRegistered.compareAndSet(false, true)) return
+
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (isNetworkOnline(cm)) {
+                    triggerSync(scope)
+                }
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                networkCapabilities: NetworkCapabilities
+            ) {
+                val online =
+                    networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (online) {
+                    triggerSync(scope)
+                }
+            }
+        }
+
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+
+        try {
+            cm.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        } catch (e: Exception) {
+            isCallbackRegistered.set(false)
+            Log.w(TAG, "Gagal mendaftarkan NetworkCallback Dapur & WASH: ${e.message}")
+        }
+    }
+
+    fun unregisterConnectivityObserver(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cb = networkCallback ?: return
+        runCatching { cm.unregisterNetworkCallback(cb) }
+        networkCallback = null
+        isCallbackRegistered.set(false)
+    }
+
+    private fun triggerSync(scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                syncPendingToFirestore()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Auto-sync Dapur Umum & WASH gagal: ${e.message}")
+            }
+        }
+    }
+
+    private fun isNetworkOnline(cm: ConnectivityManager): Boolean {
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun DapurUmumLogEntity.toFirestoreMap(): Map<String, Any> = buildMap {
+        put("logId", logId)
+        put("poskoId", poskoId)
+        put("tanggal", tanggal)
+        put("porsiPagi", porsiPagi)
+        put("porsiSiang", porsiSiang)
+        put("porsiMalam", porsiMalam)
+        put("porsiBayiMpasi", porsiBayiMpasi)
+        put("porsiIbuMenyusui", porsiIbuMenyusui)
+        put("porsiLansia", porsiLansia)
+        bahanBakuHarian?.let { put("bahanBakuHarian", it) }
+        kebutuhanBahanKurang?.let { put("kebutuhanBahanKurang", it) }
+        put("petugasNip", petugasNip)
+        put("petugasName", petugasName)
+        catatan?.let { put("catatan", it) }
+        put("timestamp", timestamp)
+        put("syncStatus", STATUS_SENT_CLOUD)
+    }
+
+    private fun WashPoskoDailyEntity.toFirestoreMap(): Map<String, Any> = buildMap {
+        put("washId", washId)
+        put("poskoId", poskoId)
+        put("tanggal", tanggal)
+        put("totalPengungsi", totalPengungsi)
+        put("jumlahJamban", jumlahJamban)
+        put("jambanBerfungsi", jambanBerfungsi)
+        put("airBersihLiterPerHari", airBersihLiterPerHari)
+        put("bilikAmanPerempuan", bilikAmanPerempuan)
+        put("bilikAmanAnak", bilikAmanAnak)
+        put("tempatSampahTerpisah", tempatSampahTerpisah)
+        put("pengelolaanLimbahMedis", pengelolaanLimbahMedis)
+        kondisiMck?.let { put("kondisiMck", it) }
+        put("petugasNip", petugasNip)
+        put("petugasName", petugasName)
+        catatan?.let { put("catatan", it) }
+        put("timestamp", timestamp)
+        put("syncStatus", STATUS_SENT_CLOUD)
+    }
+
+    companion object {
+        private const val TAG = "PoskoKitchenWashSync"
+        const val COLLECTION_DAPUR_UMUM = "dapur_umum_logs"
+        const val COLLECTION_WASH_POSKO = "wash_posko_daily"
+        const val STATUS_PENDING_RELAY = "PENDING_RELAY"
+        const val STATUS_SENT_CLOUD = "SENT_CLOUD"
+    }
+}
+Tugas: Buat Composable PoskoKitchenWashPanel bergaya Tactical/Dark HUD (konsisten dengan panel Mesh/Aset) untuk modul Dapur Umum & WASH Posko.
+Parameter:
+kotlin
+@Composable
+fun PoskoKitchenWashPanel(
+officerNip: String,
+officerName: String,
+officerRole: String,
+daftarPosko: List<PoskoRingkas> = emptyList(),
+modifier: Modifier = Modifier
+)
+(Jika belum ada model PoskoRingkas, cukup pakai List<Pair<String, String>> berisi poskoId dan namaPosko — sesuaikan dengan data Posko SSOT yang ada.)
+Struktur UI:
+Header: DAPUR UMUM & WASH POSKO + subtitle Standar Sphere • Perka BNPB.
+Dropdown Posko: pilih poskoId; tampilkan total pengungsi & kelompok rentan (balita/ibu menyusui/lansia) dari data Posko (read-only).
+Kartu Ringkasan WASH (dari PoskoKitchenWashManager.getRingkasanWashFlow):
+Rasio Jamban (org/jamban)
+Air Bersih (L/jiwa/hari)
+Status (AMAN hijau / WASPADA kuning / KRITIS merah / BELUM_ADA_DATA abu)
+Badge PERLU_BILIK_AMAN jika bilikAmanPerempuan == 0 atau bilikAmanAnak == 0.
+Kartu Ringkasan Dapur (dari getRingkasanDapurFlow, kirim jumlah balita/ibu menyusui/lansia dari Posko):
+Total Porsi Hari Ini
+Porsi Bayi/MPASI, Ibu Menyusui, Lansia
+Daftar peringatan dari cekPeringatanDapur (jika ada, tampilkan dalam card kuning/oranye).
+Sub-tab/Chip: Harian Dapur, Harian WASH, Riwayat.
+Form Harian Dapur:
+Counter +/− porsiPagi, porsiSiang, porsiMalam, porsiBayiMpasi, porsiIbuMenyusui, porsiLansia.
+bahanBakuHarian, kebutuhanBahanKurang, catatan (opsional).
+Tanggal default hari ini (System.currentTimeMillis()), tombol Simpan → manager.simpanDapur(...).
+Form Harian WASH:
+totalPengungsi (auto dari Posko), jumlahJamban, jambanBerfungsi, airBersihLiterPerHari, bilikAmanPerempuan, bilikAmanAnak.
+Checkbox tempatSampahTerpisah, pengelolaanLimbahMedis.
+kondisiMck (BAIK / PERLU_PERBAIKAN / RUSAK).
+catatan, tombol Simpan → manager.simpanWash(...).
+Riwayat: gabungan list log Dapur & WASH, badge status & petugas.
+Tombol Ekspor/Share Ringkasan (teks ringkas / share Intent) untuk laporan ke Pusdalops.
+RBAC: tombol Simpan aktif hanya untuk Manajer, Operator, Logistik, TRC, Koord. Administrasi; selain itu tampilan read-only.
+Panggil PoskoKitchenWashSyncManager.observeConnectivityAndSync(...) saat panel dibuka agar antrean otomatis ter-relay saat online.
+=== 🚨 ATURAN MUTLAK ===
+STRICT UI LOCK pada modul lama (Mesh, Aset, Kesehatan, Shelter, OPD, Rehab, Donasi, Transparansi, EWS, Alat Berat, Personil, Kaji Cepat).
+ADDITIVE: file baru PoskoKitchenWashPanel.kt.
+SNIPPET-ONLY; jangan tambah dependency aneh.
+Jika data Posko SSOT belum tersedia langsung di parameter, sediakan fallback aman (list kosong) — jangan crash.
+Gemini 4 Hydrogen
+Ran for 8m 37s
+
+Worked for 8m 37s
+File baru PoskoKitchenWashPanel.kt (com.example.ui.components) bergaya Tactical/Dark HUD telah dibuat dan terverifikasi lolos kompilasi Kotlin tanpa mengubah modul lama atau menambah dependensi baru.
+Fitur yang sudah terpasang di PoskoKitchenWashPanel:
+Header & Sinkronisasi: Judul DAPUR UMUM & WASH POSKO (Standar Sphere • Perka BNPB), auto-relay konektivitas via PoskoKitchenWashSyncManager.observeConnectivityAndSync(...) saat panel dibuka, indikator PENDING_RELAY/CLOUD_SYNC_READY, tombol sinkron manual, dan tombol Ekspor / Share ringkasan ke Pusdalops (Intent.ACTION_SEND).
+Pemilih Posko & Fallback Aman: Dropdown daftarPosko: List<PoskoRingkas> (otomatis terhubung ke PoskoLogisticsRepository jika parameter kosong, dan aman jika data posko belum ada) dengan tampilan read-only total pengungsi, balita, ibu menyusui, dan lansia.
+Kartu Ringkasan WASH & Dapur: Rasio jamban, liter air/jiwa/hari, status warna (AMAN/WASPADA/KRITIS/BELUM_ADA_DATA), badge PERLU_BILIK_AMAN bila bilik aman perempuan/anak 0, total porsi harian + porsi rentan, serta card peringatan kuning/oranye dari cekPeringatanDapur.
+3 Sub-Tab & RBAC: Form Harian Dapur (counter +/− 6 kategori porsi, bahan baku, kekurangan bahan, catatan), Form Harian WASH (totalPengungsi otomatis dari Posko, jamban, air, bilik aman, 2 checkbox sampah/limbah medis, kondisi MCK), Riwayat gabungan, serta kunci tombol Simpan kecuali peran Manajer, Operator, Logistik, TRC, atau Koord. Administrasi.
+Snippet pemanggilan saat ingin memasang panel ke tab Posko/Komando:
+Kotlin
+PoskoKitchenWashPanel(
+    officerNip = officerNip,
+    officerName = officerName,
+    officerRole = officerRole,
+    daftarPosko = emptyList() // Opsional; otomatis fallback aman ke PoskoLogisticsRepository
+)
+Tugas: Integrasikan PoskoKitchenWashPanel ke navigasi sementara tanpa mengubah struktur 6 Klaster Kerja yang masih di-Hold dan tanpa mengubah tab lama.
+Instruksi:
+Tambahkan satu tab baru di layar Komando TRC & Kaji Cepat (indeks berikutnya, mis. selectedTab == 16 atau sesuai urutan terakhir saat ini) berjudul "Dapur Umum & WASH".
+Di when(selectedTab) tambahkan pemanggilan:
+kotlin
+PoskoKitchenWashPanel(
+officerNip = officerNip,
+officerName = officerName,
+officerRole = officerRole,
+daftarPosko = // sesuaikan dari data Posko SSOT yang tersedia di layar
+)
+Jangan mengubah selectedTab 0..15 yang lama.
+Firestore Rules lokal — tambahkan di dalam match /databases/{database}/documents:
+javascript
+match /dapur_umum_logs/{logId} {
+allow read, write: if request.auth != null;
+}
+match /wash_posko_daily/{washId} {
+allow read, write: if request.auth != null;
+}
+Gabungkan dengan aturan koleksi lain — jangan timpa aturan produksi yang sudah ada.
+Berikan snippet integrasi tab dan snippet rules saja.
+=== 🚨 ATURAN MUTLAK ===
+STRICT UI LOCK pada modul lain.
+SNIPPET-ONLY; jangan deploy rules sebelum digabung dengan rules produksi.
+Jangan mengubah struktur 6 Klaster Kerja yang di-Hold.
+Gemini 4 Hydrogen
+Ran for 38s
+
+Worked for 39s
+Berikut snippet integrasi tab sementara (selectedTab == 16) pada TrcCommandAndRapidAssessmentScreen.kt tanpa mengubah KomandoCluster (6 Klaster Kerja) maupun tab 0..15, serta snippet aturan firestore.rules:
+1. Snippet Integrasi Tab di TrcCommandAndRapidAssessmentScreen.kt
+(a) Izinkan rentang selectedTab hingga 16 (baris ~266 & ~274):
+Kotlin
+var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 16)) }
+
+LaunchedEffect(selectedTab) {
+    if (selectedTab != 16 && selectedTab !in selectedCluster.allTabIndices) {
+        selectedCluster = KomandoCluster.fromTabIndex(selectedTab)
+    }
+}
+(b) Tambahkan tab akhir "Dapur Umum & WASH" di PrimaryScrollableTabRow tanpa mengubah KomandoCluster.subTabs (baris ~495–525):
+Kotlin
+val currentSubTabs = selectedCluster.subTabs
+val activeSubTabIndex = if (selectedTab == 16) {
+    currentSubTabs.size
+} else {
+    currentSubTabs.indexOfFirst {
+        if (it.tabIndex == 0) selectedTab == 0 || selectedTab == 1 else selectedTab == it.tabIndex
+    }.coerceAtLeast(0)
+}
+
+PrimaryScrollableTabRow(
+    selectedTabIndex = activeSubTabIndex,
+    containerColor = Color(0xFF090E17),
+    contentColor = CmdAmber,
+    edgePadding = 12.dp
+) {
+    currentSubTabs.forEach { subTab ->
+        // ... kode Tab 0..15 yang sudah ada (tidak diubah) ...
+    }
+
+    Tab(
+        selected = selectedTab == 16,
+        onClick = { selectedTab = 16 },
+        modifier = Modifier.testTag("tab_dapur_umum_wash"),
+        text = {
+            Text(
+                text = "Dapur Umum & WASH",
+                fontSize = 12.sp,
+                fontWeight = if (selectedTab == 16) FontWeight.ExtraBold else FontWeight.Bold
+            )
+        }
+    )
+}
+(c) Tambahkan cabang 16 -> di dalam when (selectedTab) setelah 15 -> (baris ~714):
+Kotlin
+16 -> if (isOfficerSessionActive) {
+    PoskoKitchenWashPanel(
+        officerNip = officerNip,
+        officerName = officerName,
+        officerRole = officerRole,
+        daftarPosko = poskoUnits.map {
+            PoskoRingkas(
+                poskoId = it.poskoId,
+                namaPosko = "${it.poskoName} (${it.district})",
+                totalPengungsi = it.totalJiwa,
+                balita = it.balita,
+                ibuMenyusui = it.ibuHamil,
+                lansia = it.lansia
+            )
+        }
+    )
+}
+2. Snippet Penambahan di firestore.rules
+Tambahkan sebelum penutup match /databases/{database}/documents (setelah blok match /donations/{donationId}, tanpa menimpa aturan lama, dan jangan di-deploy sebelum digabung dengan rules produksi):
+JavaScript
+// 23. Dapur Umum & WASH Posko (Sinkronisasi Offline-First Petugas Terautentikasi)
+    match /dapur_umum_logs/{logId} {
+      allow read, write: if request.auth != null;
+    }
+    match /wash_posko_daily/{washId} {
+      allow read, write: if request.auth != null;
+    }
+saya tidak menemukan Tab Dapur Umum & Wash
+Gemini 4 Hydrogen
+Ran for 6m 54s
+
+Worked for 6m 55s
+Tab Dapur Umum & WASH kini sudah dipasang dan terverifikasi pada layar Komando TRC & Kaji Cepat (di baris sub-tab bagian paling kanan, setelah tab klaster aktif), sekaligus terdaftar pada Room database versi 24 (DapurUmumLogEntity dan WashPoskoDailyEntity) serta aturan lokal firestore.rules tanpa mengubah struktur 6 Klaster Kerja maupun tab lama.
+Silakan login sebagai petugas, buka menu Komando TRC & Kaji Cepat, lalu geser baris sub-tab di bawah klaster ke ujung kanan untuk membuka Dapur Umum & WASH.
+Tugas: Buatkan file baru PoskoKitchenWashPanel.kt (Jetpack Compose, Tactical Dark HUD) untuk modul Dapur Umum & WASH Posko. Jangan ubah file lama.
+Konteks file yang sudah ada:
+DapurUmumLogEntity, WashPoskoDailyEntity, PoskoKitchenWashDao (package com.example.data.local)
+PoskoKitchenWashManager (package com.example.data.repository) dengan fungsi:
+simpanDapur, simpanWash, hitungStatusWash, cekPeringatanDapur, getRingkasanWashFlow, getRingkasanDapurFlow
+AppDatabase.getInstance(context).poskoKitchenWashDao()
+Instruksi:
+Signature Composable:
+fun PoskoKitchenWashPanel(officerNip: String, officerName: String, officerRole: String, daftarPosko: List<Pair<String, String>> = emptyList(), modifier: Modifier = Modifier)
+daftarPosko berisi (poskoId, namaPosko). Jika kosong, dropdown tetap aman (placeholder "Pilih Posko").
+Ambil dao via AppDatabase, manager via PoskoKitchenWashManager(dao), syncManager via PoskoKitchenWashSyncManager(dao, FirebaseFirestore.getInstance()).
+Panggil observeConnectivityAndSync saat panel dibuka.
+Header: "DAPUR UMUM & WASH POSKO" + subtitle "Standar Sphere • Perka BNPB".
+Dropdown Posko; total pengungsi & kelompok rentan dibaca read-only dari data Posko (jika tidak tersedia, isi 0 atau dari parameter).
+Kartu Ringkasan WASH (dari getRingkasanWashFlow):
+Rasio Jamban (org/jamban), Air Bersih (L/jiwa/hari), Status (AMAN hijau / WASPADA kuning / KRITIS merah / BELUM_ADA_DATA abu), badge PERLU_BILIK_AMAN.
+Kartu Ringkasan Dapur (dari getRingkasanDapurFlow dengan jumlahBalita, jumlahIbuMenyusui, jumlahLansia dari Posko):
+Total Porsi Hari Ini, Porsi Bayi/MPASI, Ibu Menyusui, Lansia, dan daftar peringatan (card kuning jika ada).
+Sub-tab/Chip: Harian Dapur, Harian WASH, Riwayat.
+Form Harian Dapur:
+Counter +/− porsiPagi, porsiSiang, porsiMalam, porsiBayiMpasi, porsiIbuMenyusui, porsiLansia
+Field bahanBakuHarian, kebutuhanBahanKurang, catatan
+tombol Simpan -> manager.simpanDapur(DapurUmumLogEntity(... logId = "" agar di-auto oleh manager ...))
+Form Harian WASH:
+Field totalPengungsi (auto dari Posko), jumlahJamban, jambanBerfungsi, airBersihLiterPerHari, bilikAmanPerempuan, bilikAmanAnak
+Checkbox tempatSampahTerpisah, pengelolaanLimbahMedis
+Dropdown kondisiMck (BAIK / PERLU_PERBAIKAN / RUSAK)
+catatan, tombol Simpan -> manager.simpanWash(WashPoskoDailyEntity(...))
+Riwayat: gabungan log Dapur & WASH, tampilkan tanggal, petugas, status sync, ringkasan porsi/rasio.
+Tombol Ekspor/Share Ringkasan (teks ringkas via Intent).
+RBAC: tombol Simpan aktif hanya untuk role Manajer, Operator, Logistik, TRC, Koord. Administrasi; selain itu read-only.
+Desain Tactical Dark HUD (hitam/biru gelap, aksen neon), font monospace untuk angka, card rounded sedang, badge warna status.
+=== ATURAN MUTLAK ===
+File baru saja: PoskoKitchenWashPanel.kt.
+Jangan tulis ulang Entity/DAO/Manager/SyncManager/AppDatabase.
+Jangan ubah layar/tab lama.
+Snippet ringkas per bagian; jangan menambah dependency aneh.
+Gemini 4 Hydrogen
+Ran for 7m 47s
+
+Worked for 7m 47s
+File PoskoKitchenWashPanel.kt (package com.example.ui.components) sudah selesai dibuat tanpa mengubah file lama dan berhasil dikompilasi (:app:compileDebugKotlin sukses). Berikut snippet ringkas per bagian:
+1. Signature, Room/Sync & RBAC
+Kotlin
+@Composable
+fun PoskoKitchenWashPanel(
+    officerNip: String,
+    officerName: String,
+    officerRole: String,
+    daftarPosko: List<Pair<String, String>> = emptyList(),
+    modifier: Modifier = Modifier
+)
+Kotlin
+val dao = remember(context) { AppDatabase.getInstance(context).poskoKitchenWashDao() }
+val manager = remember(dao) { PoskoKitchenWashManager(dao) }
+val syncManager = remember(context, dao) {
+    runCatching {
+        val fs = FirestoreHelper.getFirestoreOrThrow(context.applicationContext ?: context).getOrNull()
+            ?: FirebaseFirestore.getInstance()
+        PoskoKitchenWashSyncManager(dao, fs)
+    }.getOrNull()
+}
+val canSave = remember(effectiveRole) { hasKitchenWashWritePermission(effectiveRole) }
+
+DisposableEffect(context, syncManager) {
+    syncManager?.observeConnectivityAndSync(context, scope)
+    onDispose { syncManager?.unregisterConnectivityObserver(context) }
+}
+2. Header Tactical HUD & Dropdown Posko
+Kotlin
+Text("DAPUR UMUM & WASH POSKO", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold)
+Text("Standar Sphere • Perka BNPB", fontSize = 11.sp)
+
+ExposedDropdownMenuBox(expanded = poskoExpanded, onExpandedChange = {
+    if (resolvedPoskoList.isNotEmpty()) poskoExpanded = !poskoExpanded
+}) {
+    OutlinedTextField(
+        value = selectedPosko?.namaPosko ?: "Pilih Posko",
+        onValueChange = {},
+        readOnly = true,
+        label = { Text("Posko Pengungsian") },
+        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+    )
+    // DropdownMenuItem -> selectedPoskoId = item.poskoId
+}
+// Chip read-only: Pengungsi, Balita, Busui, Lansia (fallback 0 jika tidak tersedia)
+3. Kartu Ringkasan WASH, Dapur & Peringatan
+Kotlin
+val washSummary by manager.getRingkasanWashFlow(activePoskoId).collectAsStateWithLifecycle(...)
+val dapurSummary by manager.getRingkasanDapurFlow(
+    poskoId = activePoskoId,
+    jumlahBalita = selectedPosko?.balita ?: 0,
+    jumlahIbuMenyusui = selectedPosko?.ibuMenyusui ?: 0,
+    jumlahLansia = selectedPosko?.lansia ?: 0
+).collectAsStateWithLifecycle(...)
+
+// WASH: statusWash (AMAN hijau / WASPADA kuning / KRITIS merah / BELUM_ADA_DATA abu),
+// rasioJamban (org/jamban), literPerJiwa (L/jiwa/hari), badge PERLU_BILIK_AMAN jika bilik == 0.
+// Dapur: totalPorsiHarian, MPASI, Busui, Lansia + Card kuning bila dapurSummary.peringatan.isNotEmpty().
+4. Sub-Tab (Harian Dapur, Harian WASH, Riwayat) & Form Simpan
+Kotlin
+// Harian Dapur: counter +/− (Pagi, Siang, Malam, Bayi/MPASI, Busui, Lansia) + bahan/catatan
+manager.simpanDapur(
+    DapurUmumLogEntity(
+        logId = "", poskoId = activePoskoId, tanggal = System.currentTimeMillis(),
+        porsiPagi = porsiPagi, porsiSiang = porsiSiang, porsiMalam = porsiMalam,
+        porsiBayiMpasi = porsiBayiMpasi, porsiIbuMenyusui = porsiIbuMenyusui,
+        porsiLansia = porsiLansia, bahanBakuHarian = ..., kebutuhanBahanKurang = ...,
+        petugasNip = effectiveNip, petugasName = effectiveName, catatan = ...
+    )
+)
+
+// Harian WASH: totalPengungsi read-only, Jamban, Air Bersih, Bilik Aman, Checkbox sampah & limbah medis,
+// Dropdown kondisiMck (BAIK / PERLU_PERBAIKAN / RUSAK)
+manager.simpanWash(
+    WashPoskoDailyEntity(
+        washId = "", poskoId = activePoskoId, tanggal = System.currentTimeMillis(),
+        totalPengungsi = selectedPosko?.totalPengungsi ?: 0,
+        jumlahJamban = ..., jambanBerfungsi = ..., airBersihLiterPerHari = ...,
+        bilikAmanPerempuan = ..., bilikAmanAnak = ...,
+        tempatSampahTerpisah = sampahTerpisah, pengelolaanLimbahMedis = limbahMedis,
+        kondisiMck = kondisiMck, petugasNip = effectiveNip, petugasName = effectiveName, catatan = ...
+    )
+)
+5. Riwayat & Ekspor / Share (Intent.ACTION_SEND)
+Kotlin
+val intent = Intent(Intent.ACTION_SEND).apply {
+    type = "text/plain"
+    putExtra(Intent.EXTRA_SUBJECT, "Ringkasan Dapur Umum & WASH Posko")
+    putExtra(Intent.EXTRA_TEXT, summaryText)
+}
+context.startActivity(Intent.createChooser(intent, "Kirim Ringkasan ke Pusdalops"))
+Riwayat menggabungkan getDapurByPoskoFlow dan getWashByPoskoFlow terurut terbaru beserta tanggal WIB, petugas/NIP, status sinkronisasi (PENDING_RELAY/SENT_CLOUD), serta ringkasan porsi/rasio WASH.
+RBAC: tombol simpan aktif untuk peran Manajer, Operator, Logistik, TRC, atau Koord. Administrasi (selain itu tampil mode baca saja).
+ulangi
+Gemini 4 Hydrogen
+Ran for 12m 20s
+
+Worked for 12m 20s
+PoskoKitchenWashPanel.kt sudah terpasang lengkap di com.example.ui.components dan terkompilasi bersih (BUILD SUCCESSFUL), tanpa mengubah modul/file lama. Tab "Dapur Umum & WASH" (selectedTab == 16) berada di layar Komando TRC & Kaji Cepat pada baris sub-tab bagian paling kanan (geser ke kanan jika layar sempit, aktif setelah sesi petugas masuk).
+Berikut ringkasan snippet per bagian dari PoskoKitchenWashPanel.kt:
+1. Signature, Room/Sync & RBAC
+Kotlin
+@Composable
+fun PoskoKitchenWashPanel(
+    officerNip: String,
+    officerName: String,
+    officerRole: String,
+    daftarPosko: List<Pair<String, String>> = emptyList(),
+    modifier: Modifier = Modifier
+)
+Kotlin
+val dao = remember(context) { AppDatabase.getInstance(context).poskoKitchenWashDao() }
+val manager = remember(dao) { PoskoKitchenWashManager(dao) }
+val syncManager = remember(context, dao) {
+    runCatching {
+        val fs = FirestoreHelper.getFirestoreOrThrow(context.applicationContext ?: context).getOrNull()
+            ?: FirebaseFirestore.getInstance()
+        PoskoKitchenWashSyncManager(dao, fs)
+    }.getOrNull()
+}
+val canSave = remember(effectiveRole) { hasKitchenWashWritePermission(effectiveRole) }
+
+DisposableEffect(context, syncManager) {
+    syncManager?.observeConnectivityAndSync(context, scope)
+    onDispose { syncManager?.unregisterConnectivityObserver(context) }
+}
+2. Header Tactical HUD & Dropdown Posko
+Kotlin
+Text("DAPUR UMUM & WASH POSKO", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold)
+Text("Standar Sphere • Perka BNPB", fontSize = 11.sp)
+
+ExposedDropdownMenuBox(expanded = poskoExpanded, onExpandedChange = {
+    if (resolvedPoskoList.isNotEmpty()) poskoExpanded = !poskoExpanded
+}) {
+    OutlinedTextField(
+        value = selectedPosko?.namaPosko ?: "Pilih Posko",
+        onValueChange = {},
+        readOnly = true,
+        label = { Text("Posko Pengungsian") },
+        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+    )
+}
+// Chip read-only: Pengungsi, Balita, Busui, Lansia (otomatis 0 bila data Posko belum ada)
+3. Kartu Ringkasan WASH, Dapur & Peringatan
+Kotlin
+val washSummary by manager.getRingkasanWashFlow(activePoskoId).collectAsStateWithLifecycle(...)
+val dapurSummary by manager.getRingkasanDapurFlow(
+    poskoId = activePoskoId,
+    jumlahBalita = selectedPosko?.balita ?: 0,
+    jumlahIbuMenyusui = selectedPosko?.ibuMenyusui ?: 0,
+    jumlahLansia = selectedPosko?.lansia ?: 0
+).collectAsStateWithLifecycle(...)
+// WASH: statusWash (AMAN hijau / WASPADA kuning / KRITIS merah / BELUM_ADA_DATA abu),
+// rasioJamban (org/jamban), literPerJiwa (L/jiwa/hari), badge PERLU_BILIK_AMAN.
+// Dapur: totalPorsiHarian, MPASI, Busui, Lansia + Card kuning bila ada peringatan.
+4. Sub-Tab (Harian Dapur, Harian WASH, Riwayat) & Form Simpan
+Kotlin
+// Form Harian Dapur (counter +/− porsi + bahanBakuHarian, kebutuhanBahanKurang, catatan)
+manager.simpanDapur(
+    DapurUmumLogEntity(
+        logId = "", poskoId = activePoskoId, tanggal = System.currentTimeMillis(),
+        porsiPagi = porsiPagi, porsiSiang = porsiSiang, porsiMalam = porsiMalam,
+        porsiBayiMpasi = porsiBayiMpasi, porsiIbuMenyusui = porsiIbuMenyusui,
+        porsiLansia = porsiLansia, bahanBakuHarian = ..., kebutuhanBahanKurang = ...,
+        petugasNip = effectiveNip, petugasName = effectiveName, catatan = ...
+    )
+)
+
+// Form Harian WASH (totalPengungsi read-only, Jamban, Air Bersih, Bilik Aman, Checkbox & Dropdown kondisiMck)
+manager.simpanWash(
+    WashPoskoDailyEntity(
+        washId = "", poskoId = activePoskoId, tanggal = System.currentTimeMillis(),
+        totalPengungsi = selectedPosko?.totalPengungsi ?: 0,
+        jumlahJamban = ..., jambanBerfungsi = ..., airBersihLiterPerHari = ...,
+        bilikAmanPerempuan = ..., bilikAmanAnak = ...,
+        tempatSampahTerpisah = sampahTerpisah, pengelolaanLimbahMedis = limbahMedis,
+        kondisiMck = kondisiMck, petugasNip = effectiveNip, petugasName = effectiveName, catatan = ...
+    )
+)
+5. Riwayat & Ekspor / Share
+Kotlin
+val intent = Intent(Intent.ACTION_SEND).apply {
+    type = "text/plain"
+    putExtra(Intent.EXTRA_SUBJECT, "Ringkasan Dapur Umum & WASH Posko")
+    putExtra(Intent.EXTRA_TEXT, summaryText)
+}
+context.startActivity(Intent.createChooser(intent, "Kirim Ringkasan ke Pusdalops"))
+Riwayat menampilkan gabungan log Dapur & WASH terbaru beserta tanggal WIB, petugas/NIP, status sinkronisasi (PENDING_RELAY / SENT_CLOUD), serta ringkasan porsi dan rasio WASH.
+RBAC: tombol Simpan aktif hanya untuk Manajer, Operator, Logistik, TRC, atau Koord. Administrasi.
+tolong rapikan temuan ini dan sekaligus periksa kemungkinan ada temuan yang sama di beberapa modul PRD yang baru.
+Screenshot_20261218-155938_SIPAGAR KITA.png
+Screenshot_20261218-155938_SIPAGAR KITA.png
+Screenshot_20261218-155908_SIPAGAR KITA.png
+Screenshot_20261218-155908_SIPAGAR KITA.png
+Gemini 4 Hydrogen
+Ran for 8m 10s
+
+Worked for 8m 11s
+Temuan pada Kapasitas Shelter terjadi karena teks nama posko yang panjang di sebelah kiri tidak dibatasi bobot lebarnya (Modifier.weight(1f)), sehingga mendorong lencana status AMAN / NORMAL hingga tergencet vertikal huruf demi huruf.
+Perbaikan sudah diterapkan dan seluruh modul PRD baru telah diaudit serta dirapikan dengan pola yang sama (weight(1f) + ellipsis pada judul/teks kiri, softWrap = false + maxLines = 1 pada lencana status, dan FlowRow/horizontalScroll pada baris chip agar tidak terpotong di layar sempit):
+Kapasitas Shelter: Perbaikan pada judul posko vs lencana AMAN / NORMAL / OVERCAPACITY, baris kapasitas vs unit MCK, serta baris air bersih vs waktu.
+Koordinasi Klaster OPD & Rehabilitasi Rumah (temuan identik): Judul tugas/nama penerima bantuan vs lencana status (PENDING/DIPROSES/SELESAI & RUSAK BERAT/SEDANG/RINGAN) kini memakai weight(1f) dan softWrap = false, serta chip filter dibuat dapat digulir horizontal.
+Portal Transparansi Publik (temuan identik): Nama kecamatan vs lencana AGREGAT AMAN PII kini memakai weight(1f) dan softWrap = false.
+Kesehatan Posko, Donasi & CSR, Tactical Mesh, EWS & GeoJSON, Alat Berat & Rute, Aset TRC, serta Dapur Umum & WASH: Seluruh lencana status (CLOUD, PENDING_RELAY, RBAC, triase, MASUK/KELUAR, status alat/rute, serta chip status WASH/Dapur) dikunci satu baris (softWrap = false) dengan FlowRow/gulir horizontal untuk kelompok chip, plus penyesuaian target sentuh 48.dp.
+Seluruh perubahan sudah dikompilasi bersih (BUILD SUCCESSFUL).
+Tab Dapur Umum & Wash muncul berulang/Ganda pada semua SS lampiran
+screenshot_1.png
+screenshot_1.png
+screenshot_2.png
+screenshot_2.png
+screenshot_3.png
+screenshot_3.png
+screenshot_4.png
+screenshot_4.png
+Gemini 4 Hydrogen
+Ran for 9m 22s
+
+Worked for 9m 22s
+Tab "Dapur Umum & WASH" sebelumnya muncul di setiap klaster karena dirender di luar pengecekan klaster terpilih pada baris sub-tab.
+Perbaikan yang sudah diterapkan dan teruji:
+Dibatasi ke 1 Klaster: Tab Dapur Umum & WASH kini hanya tampil satu kali di dalam klaster KAJI CEPAT & POSKO (tepat setelah Kapasitas Shelter), tidak lagi berulang di klaster LOGISTIK & DONASI, PASCA-BENCANA, MITIGASI & EWS, OPERASI TRC, maupun KOMANDO & PUBLIK.
+Perapihan Nama Posko: Nama kecamatan yang sempat tertulis ganda di dropdown posko (seperti (Kota Mukomuko) (Kota Mukomuko)) ikut dirapikan agar tampil satu kali.
+Kompilasi dan pengujian navigasi 6 klaster (TrcCommandClusterNavigationTest) berjalan sukses (BUILD SUCCESSFUL).
+tambah kan fitur cetak disini rekan, ini sangat penting.
+Screenshot_20261218-201954_SIPAGAR KITA.png
+Screenshot_20261218-201954_SIPAGAR KITA.png
+Gemini 4 Hydrogen
+Ran for 29m 31s
+
+Worked for 29m 30s
+Buat generator cetak dan PDF Form Rapid
+Done
+Integrasikan tombol cetak di tab Form Rapid
+Done
+Verifikasi kompilasi dan pengujian PDF
+Done
+Fitur cetak dan ekspor PDF Form Rapid (Kaji Cepat) TRC sudah ditambahkan di tab 2. Form Kaji Cepat (Rapid) sebagai dokumen bukti pendukung rekomendasi penetapan status darurat oleh Kepala Daerah (Bupati Mukomuko).
+Dokumen PDF A4 yang dihasilkan memuat Kop Surat resmi BPBD Kabupaten Mukomuko, nomor naskah dinas, sinkronisasi status SKPDB, data kejadian, korban/pengungsi, kelompok rentan, kerusakan fisik, gangguan layanan vital, kebutuhan mendesak, blok rekomendasi status darurat kepada Kepala Daerah (yang juga dapat disunting langsung di bagian bawah form), serta kolom pengesahan petugas TRC dan Kalaksa BPBD. Tombol Cetak Form Rapid (langsung ke dialog cetak sistem Android), Unduh / Bagikan PDF (tersimpan ke Downloads/SIPAGAR_KITA), dan pintasan ke draf Surat Pernyataan Status Bencana Bupati sudah terpasang serta lolos kompilasi dan uji unit.
+penting:
+Pada kolom TTE Form Rapid, penanda tangan TTE adalah "Ketua TRC BPBD Kabupaten Mukomuko" bukan ASN/Tier 1,2,3..
+Gemini 4 Hydrogen
+Ran for 29m 18s
+
+Worked for 29m 18s
+Configure Form Rapid TTE category and workflow
+Done
+Update Form Rapid PDF signature column and QR anchor
+Done
+Integrate TTE bar in Form Rapid screen
+Done
+Update tests and verify build
+Done
+Kolom pengesahan TTE pada Form Rapid (baik di pratinjau/cetak PDF, ringkasan teks, maupun alur pengajuan dan persetujuan TTE QR) kini telah ditetapkan menjadi Ketua TRC BPBD Kabupaten Mukomuko tanpa menggunakan jabatan ASN Tier 1, 2, atau 3.
+Pada tab Form Kaji Cepat (Rapid), kini juga tersedia kolom input Nama serta NIP/Reg. Ketua TRC dan bilah pengajuan TTE QR khusus Ketua TRC BPBD Kabupaten Mukomuko yang langsung menyematkan QR TTE sah ke kolom tanda tangan dokumen saat disetujui.
+
+Tidak ada file yang dipilihTidak ada file yang dipilih
+

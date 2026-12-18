@@ -494,6 +494,21 @@ fun IncidentCommandSystemTab(
         }
 
         // =========================================================================================
+        // 1B. SIKLUS WAKTU RESMI STATUS & MASA BERLAKU SK DARURAT (UU 24/2007 • PP 21/2008 • PERBAN 4/2020)
+        // =========================================================================================
+        item {
+            EmergencyStatusCyclePanel(
+                commandRecord = commandRecord,
+                icsRepo = icsRepo,
+                officerName = officerName,
+                officerNip = officerNip,
+                officerRole = officerRole,
+                canEditIcAndSk = canEditIcAndSk,
+                onOpenStatusStatementDialog = { showStatusStatementDialog = true }
+            )
+        }
+
+        // =========================================================================================
         // 2. BAGIAN PENUNJUKAN INCIDENT COMMANDER (IC) — INPUT MANUAL & LEGALITAS SK
         // =========================================================================================
         item {

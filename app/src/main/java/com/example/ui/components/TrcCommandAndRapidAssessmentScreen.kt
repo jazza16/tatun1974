@@ -137,12 +137,13 @@ enum class KomandoCluster(
         title = "KAJI CEPAT & POSKO",
         testTag = "cluster_kaji_posko",
         defaultTabIndex = 0,
-        allTabIndices = setOf(0, 1, 3, 7, 8),
+        allTabIndices = setOf(0, 1, 3, 7, 8, 17),
         subTabs = listOf(
             KomandoSubTab("Kaji Cepat Insiden", 0, "tab_incident_command_system"),
             KomandoSubTab("Personil & Posko", 3, "tab_trc_posko_coordination"),
             KomandoSubTab("Kesehatan Posko", 7, "tab_trc_posko_health"),
-            KomandoSubTab("Kapasitas Shelter", 8, "tab_shelter_facility")
+            KomandoSubTab("Kapasitas Shelter", 8, "tab_shelter_facility"),
+            KomandoSubTab("RFL & DVI", 17, "tab_missing_rfl_dvi")
         )
     ),
     OPERASI_TRC(
@@ -160,11 +161,12 @@ enum class KomandoCluster(
         title = "LOGISTIK & DONASI",
         testTag = "cluster_logistik_donasi",
         defaultTabIndex = 2,
-        allTabIndices = setOf(2, 11, 15),
+        allTabIndices = setOf(2, 11, 15, 18),
         subTabs = listOf(
             KomandoSubTab("Gudang/Logistik", 2, "tab_trc_needs_logistics"),
             KomandoSubTab("Distribusi", 15, "tab_donation_csr"),
-            KomandoSubTab("Manajemen Donasi", 11, "tab_donation_management")
+            KomandoSubTab("Manajemen Donasi", 11, "tab_donation_management"),
+            KomandoSubTab("BTT & DSP", 18, "tab_btt_dsp_budget")
         )
     ),
     PASCA_BENCANA(
@@ -201,9 +203,9 @@ enum class KomandoCluster(
     companion object {
         fun fromTabIndex(tabIndex: Int): KomandoCluster {
             return when (tabIndex) {
-                0, 1, 3, 7, 8 -> KAJI_POSKO
+                0, 1, 3, 7, 8, 17 -> KAJI_POSKO
                 4, 5, 6 -> OPERASI_TRC
-                11, 15 -> LOGISTIK_DONASI
+                11, 15, 18 -> LOGISTIK_DONASI
                 10 -> PASCA_BENCANA
                 2 -> LOGISTIK_DONASI
                 13, 14 -> MITIGASI_EWS
@@ -764,6 +766,27 @@ fun TrcCommandAndRapidAssessmentScreen(
                                 lansia = it.lansia
                             )
                         }
+                    )
+                }
+                17 -> if (isOfficerSessionActive) {
+                    MissingPersonRflDviPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName,
+                        availablePoskos = poskoUnits.map { it.poskoId to it.poskoName }
+                    )
+                }
+                18 -> if (isOfficerSessionActive) {
+                    EmergencyBudgetBttDspPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName,
+                        activeSkNumber = commandRecord.skSkpdbNumber.ifBlank { commandRecord.skNumber },
+                        activeDisasterStatus = commandRecord.status
                     )
                 }
             }
