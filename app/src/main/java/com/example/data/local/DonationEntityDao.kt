@@ -12,10 +12,16 @@ interface DonationEntityDao {
     suspend fun upsertDonation(donation: DonationEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(donation: DonationEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDonations(donations: List<DonationEntity>)
 
     @Query("SELECT * FROM donations ORDER BY receivedAt DESC")
     fun observeAllDonations(): Flow<List<DonationEntity>>
+
+    @Query("SELECT * FROM donations ORDER BY receivedAt DESC")
+    fun getAllFlow(): Flow<List<DonationEntity>>
 
     @Query("SELECT * FROM donations WHERE targetIncidentId = :incidentId ORDER BY receivedAt DESC")
     fun observeDonationsByIncident(incidentId: String): Flow<List<DonationEntity>>
@@ -28,6 +34,9 @@ interface DonationEntityDao {
 
     @Query("SELECT * FROM donations WHERE syncStatus = 'PENDING_RELAY' ORDER BY receivedAt ASC")
     suspend fun getPendingRelayDonations(): List<DonationEntity>
+
+    @Query("SELECT * FROM donations WHERE syncStatus = 'PENDING_RELAY' ORDER BY receivedAt ASC")
+    suspend fun getPending(): List<DonationEntity>
 
     @Query("UPDATE donations SET syncStatus = :syncStatus WHERE donationId = :donationId")
     suspend fun updateSyncStatus(donationId: String, syncStatus: String)

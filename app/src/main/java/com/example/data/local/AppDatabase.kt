@@ -205,6 +205,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_15_16,
                     MIGRATION_22_23
                 )
+                // ⚠️ Untuk produksi: ganti fallbackToDestructiveMigration dengan Migration eksplisit
+                // agar antrean PENDING_RELAY (Mesh, Aset, Dapur/WASH, Donasi) tidak hilang saat update.
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .allowMainThreadQueries()
