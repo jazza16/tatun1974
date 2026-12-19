@@ -109,6 +109,7 @@ fun EwsAndGeoJsonZonasiPanel(
 
     LaunchedEffect(manager) {
         manager.ensureSeededStations()
+        manager.cacheKrbZonesIfNeeded(context)
     }
 
     DisposableEffect(manager, context) {

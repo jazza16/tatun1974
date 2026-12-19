@@ -827,9 +827,9 @@ abstract class VolunteerDatabase : RoomDatabase() {
                     if (com.example.BuildConfig.DEBUG) {
                         fallbackToDestructiveMigration(true)
                         fallbackToDestructiveMigrationOnDowngrade(true)
+                        allowMainThreadQueries()
                     }
                 }
-                .allowMainThreadQueries()
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

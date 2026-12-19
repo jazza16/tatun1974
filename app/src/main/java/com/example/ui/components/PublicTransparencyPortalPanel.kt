@@ -54,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
 import com.example.data.local.PublicTransparencySummaryEntity
 import com.example.data.repository.IncidentSummaryRepository
+import com.example.model.BudgetPlanStatus
+import com.example.model.EmergencyBudgetEvaluator
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -80,11 +82,32 @@ fun PublicTransparencyPortalPanel(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember(context) { AppDatabase.getDatabase(context).publicTransparencyDao() }
+    val budgetDao = remember(context) { AppDatabase.getDatabase(context).emergencyBudgetDao() }
     val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
     val summaries by dao.observeAllSummaries().collectAsStateWithLifecycle(initialValue = emptyList())
+    val budgetPlans by budgetDao.observePlans().collectAsStateWithLifecycle(initialValue = emptyList())
+    val budgetExpenses by budgetDao.observeExpenses().collectAsStateWithLifecycle(initialValue = emptyList())
     val liveSsot by summaryRepo.observeSummary().collectAsStateWithLifecycle(
         initialValue = remember(summaryRepo) { summaryRepo.getSnapshot() }
     )
+
+    val approvedPlanIds = remember(budgetPlans) {
+        budgetPlans.filter {
+            it.status == BudgetPlanStatus.DISETUJUI.code || it.status == BudgetPlanStatus.SELESAI_LPJ.code
+        }.map { it.planId }.toSet()
+    }
+    val totalApprovedBttDspPagu = remember(budgetPlans, approvedPlanIds) {
+        budgetPlans.filter { it.planId in approvedPlanIds }.sumOf { it.totalPaguRupiah.coerceAtLeast(0L) }
+    }
+    val totalRealizedBttDsp = remember(budgetExpenses, approvedPlanIds) {
+        budgetExpenses.filter { approvedPlanIds.isEmpty() || it.planId in approvedPlanIds }
+            .sumOf { it.amountRupiah.coerceAtLeast(0L) }
+    }
+    val bttDspAbsorptionPct = remember(totalApprovedBttDspPagu, totalRealizedBttDsp) {
+        if (totalApprovedBttDspPagu > 0L) {
+            ((totalRealizedBttDsp.toDouble() / totalApprovedBttDspPagu.toDouble()) * 100.0).toInt().coerceIn(0, 999)
+        } else 0
+    }
 
     var showDialog by remember { mutableStateOf(false) }
     var districtInput by remember { mutableStateOf(liveSsot.primaryDistrict) }
@@ -292,6 +315,89 @@ fun PublicTransparencyPortalPanel(
                     accent = HudGreen,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // AGREGAT ANONIM BTT/DSP (KHUSUS PORTAL TRANSPARANSI PUBLIK — NON-PII)
+        item {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = HudCard,
+                border = BorderStroke(1.dp, HudAmber.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_transparency_btt_dsp_aggregate")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "AGREGAT ANGGARAN BTT / DSP (NON-PII)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Monospace,
+                            color = HudAmber,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = HudAmber.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "SERAPAN $bttDspAbsorptionPct%",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = HudAmber,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Pagu Disetujui", fontSize = 9.5.sp, color = HudSlate)
+                            Text(
+                                text = EmergencyBudgetEvaluator.formatRupiah(totalApprovedBttDspPagu),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Total Realisasi", fontSize = 9.5.sp, color = HudSlate)
+                            Text(
+                                text = EmergencyBudgetEvaluator.formatRupiah(totalRealizedBttDsp),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                color = HudGreen,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Hanya menampilkan total agregat anonim tanpa nama vendor, nomor SPJ, atau identitas petugas (PP 22/2008 & UU PDP 27/2022).",
+                        fontSize = 9.sp,
+                        color = HudSlate,
+                        lineHeight = 12.5.sp
+                    )
+                }
             }
         }
 

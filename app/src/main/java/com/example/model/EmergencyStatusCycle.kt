@@ -410,6 +410,34 @@ object EmergencyStatusCycleEvaluator {
         )
     }
 
+    const val PERLU_PERPANJANGAN_THRESHOLD_DAYS = 2
+    const val FLAG_PERLU_PERPANJANGAN = "PERLU_PERPANJANGAN"
+
+    fun isPerluPerpanjangan(snapshot: EmergencyCycleStatusSnapshot): Boolean {
+        return snapshot.phase != EmergencyLifecyclePhase.NORMAL &&
+            snapshot.remainingDays <= PERLU_PERPANJANGAN_THRESHOLD_DAYS
+    }
+
+    /**
+     * Helper advisory untuk menandai kesesuaian modul operasional terhadap fase status darurat resmi.
+     * Bersifat panduan (advisory), tidak memblokir petugas secara kaku.
+     */
+    fun isModulAktif(phase: EmergencyLifecyclePhase, moduleKey: String): Boolean {
+        val key = moduleKey.trim().lowercase(Locale.ROOT)
+        return when (key) {
+            "destana", "spab", "ksb", "ews", "krb", "warga_rentan", "routing" -> true
+            "posko", "dapur_wash", "kesehatan_posko", "rfl_dvi", "btt_dsp", "ternak" ->
+                phase == EmergencyLifecyclePhase.SIAGA_DARURAT ||
+                    phase == EmergencyLifecyclePhase.TANGGAP_DARURAT ||
+                    phase == EmergencyLifecyclePhase.TRANSISI_DARURAT
+            "dala", "jitupasna", "rehab_rumah", "r3p", "huntap" ->
+                phase == EmergencyLifecyclePhase.TANGGAP_DARURAT ||
+                    phase == EmergencyLifecyclePhase.TRANSISI_DARURAT ||
+                    phase == EmergencyLifecyclePhase.NORMAL
+            else -> true
+        }
+    }
+
     /**
      * Memvalidasi keputusan penetapan/perpanjangan/transisi status darurat berdasarkan RBAC dan kelengkapan hukum.
      */

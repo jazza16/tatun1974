@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 16
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 17
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -344,6 +344,13 @@ object AdminPrdChecklistStore {
             title = "Routing Evakuasi Dinamis Turn-by-Turn (OSRM) & Peta Sektor/Grid SAR Gabungan",
             category = "v2.1.2 • Tab 14 (Room v36)",
             note = "Terpasang (Tab 14 • Room v36): kalkulasi rute OSRM turn-by-turn dengan detour otomatis menghindari blokade aktif + fallback estimasi luring, laporan blokade jalan persisten (road_block_reports), peta sektor/grid SAR gabungan (sar_search_grids), laporan non-PII, & aturan Firestore aktif.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_closure_sweep_v37",
+            title = "Penutupan Celah Lintas Modul (Room v37, Cache Luring, Badge Klaster & Hardening Rilis)",
+            category = "v2.1.2 • Room v37",
+            note = "Terpasang: family_reunion_queries & findCandidates advisory (RFL), krb_zone_cache (EWS/KRB), evacuation_route_cache + badge CACHE LURING (OSRM), nikMasked (Evakuasi Rentan), beritaAcaraPhotoUri (Destana), PERLU_PERPANJANGAN & isModulAktif advisory (Siklus Status), agregat anonim BTT/DSP di Transparansi Publik, badge live 6 klaster, serta guard BuildConfig.DEBUG pada allowMainThreadQueries().",
             defaultCompleted = true
         ),
         PrdChecklistItem(

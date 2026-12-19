@@ -57,6 +57,19 @@ data class EwsReadingHistoryEntity(
     val syncStatus: String
 )
 
+@Entity(tableName = "krb_zone_cache")
+data class KrbZoneCacheEntity(
+    @PrimaryKey val zoneId: String,
+    val zoneName: String,
+    val district: String,
+    val hazardType: String,
+    val riskLevelCode: String,
+    val colorRgbHex: String,
+    val exposedPopulation: Int,
+    val geoJsonCoordsJson: String,
+    val cachedAt: Long
+)
+
 @Dao
 interface EwsTelemetryDao {
     @Query("SELECT * FROM ews_sensors ORDER BY updatedAt DESC")
@@ -97,4 +110,10 @@ interface EwsTelemetryDao {
 
     @Query("UPDATE ews_reading_history SET syncStatus = :syncStatus WHERE readingId = :readingId")
     suspend fun updateReadingSyncStatus(readingId: String, syncStatus: String)
+
+    @Query("SELECT * FROM krb_zone_cache ORDER BY exposedPopulation DESC")
+    fun observeKrbZoneCache(): Flow<List<KrbZoneCacheEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertKrbZones(zones: List<KrbZoneCacheEntity>)
 }

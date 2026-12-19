@@ -446,4 +446,77 @@ object RflDviEvaluator {
             appendLine("Dasar Hukum: UU 29/2014 Ps. 34 • UU 1/2018 & PP 7/2019 • Perkap 12/2011 • UU 35/2014 • Perban BNPB 9/2023.")
         }
     }
+
+    data class RflCandidateInput(
+        val caseId: String,
+        val fullName: String,
+        val ageYears: Int,
+        val gender: String,
+        val district: String,
+        val status: String
+    )
+
+    data class RflReunionCandidateMatch(
+        val caseId: String,
+        val maskedName: String,
+        val ageYears: Int,
+        val district: String,
+        val status: String,
+        val similarityScore: Int,
+        val matchReason: String
+    )
+
+    /**
+     * Mencocokkan query pencarian keluarga secara advisory berdasarkan kemiripan nama, usia (±3 th), & jenis kelamin.
+     * Sesuai prinsip privasi: TIDAK membuka kontak dan TIDAK melakukan reuni otomatis tanpa tinjauan petugas.
+     */
+    fun findCandidates(
+        targetName: String,
+        targetAgeYears: Int?,
+        targetGender: String?,
+        candidates: List<RflCandidateInput>
+    ): List<RflReunionCandidateMatch> {
+        val cleanQuery = targetName.trim().lowercase(Locale.ROOT)
+        if (cleanQuery.length < 2) return emptyList()
+        val queryTokens = cleanQuery.split(Regex("\\s+")).filter { it.length >= 2 }.toSet()
+
+        return candidates.mapNotNull { c ->
+            val cleanCand = c.fullName.trim().lowercase(Locale.ROOT)
+            val candTokens = cleanCand.split(Regex("\\s+")).filter { it.length >= 2 }.toSet()
+            val nameScore = when {
+                cleanCand == cleanQuery -> 60
+                cleanCand.contains(cleanQuery) || cleanQuery.contains(cleanCand) -> 45
+                queryTokens.isNotEmpty() && candTokens.isNotEmpty() -> {
+                    val overlap = queryTokens.intersect(candTokens).size
+                    if (overlap > 0) (overlap * 40 / maxOf(queryTokens.size, candTokens.size)).coerceAtMost(40) else 0
+                }
+                else -> 0
+            }
+            if (nameScore == 0) return@mapNotNull null
+
+            var score = nameScore
+            val reasons = mutableListOf("Nama cocok")
+
+            if (targetAgeYears != null && abs(c.ageYears - targetAgeYears) <= 3) {
+                score += 25
+                reasons.add("Usia ±3 th")
+            }
+            if (!targetGender.isNullOrBlank() && c.gender.equals(targetGender.trim(), ignoreCase = true)) {
+                score += 15
+                reasons.add("Gender sama")
+            }
+
+            RflReunionCandidateMatch(
+                caseId = c.caseId,
+                maskedName = maskNameForPublicSearch(c.fullName),
+                ageYears = c.ageYears,
+                district = c.district,
+                status = c.status,
+                similarityScore = score.coerceIn(0, 100),
+                matchReason = reasons.joinToString(" • ")
+            )
+        }.sortedByDescending { it.similarityScore }.take(10)
+    }
+
+    private fun abs(v: Int): Int = if (v < 0) -v else v
 }

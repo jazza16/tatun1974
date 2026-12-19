@@ -173,4 +173,45 @@ class MissingPersonRflDviEvaluatorTest {
             )
         )
     }
+
+    @Test
+    fun findCandidatesRanksSimilarityAndKeepsNameMasked() {
+        val candidates = listOf(
+            RflDviEvaluator.RflCandidateInput(
+                caseId = "RFL-A",
+                fullName = "Budi Santoso",
+                ageYears = 41,
+                gender = GenderCategory.LAKI_LAKI.code,
+                district = "Kota Mukomuko",
+                status = MissingCaseStatus.TERIDENTIFIKASI_POSKO.code
+            ),
+            RflDviEvaluator.RflCandidateInput(
+                caseId = "RFL-B",
+                fullName = "Budi Hartono",
+                ageYears = 25,
+                gender = GenderCategory.LAKI_LAKI.code,
+                district = "Ipuh",
+                status = MissingCaseStatus.PENCARIAN_AKTIF.code
+            ),
+            RflDviEvaluator.RflCandidateInput(
+                caseId = "RFL-C",
+                fullName = "Siti Aminah",
+                ageYears = 40,
+                gender = GenderCategory.PEREMPUAN.code,
+                district = "Penarik",
+                status = MissingCaseStatus.PENCARIAN_AKTIF.code
+            )
+        )
+        val matches = RflDviEvaluator.findCandidates(
+            targetName = "Budi Santoso",
+            targetAgeYears = 40,
+            targetGender = GenderCategory.LAKI_LAKI.code,
+            candidates = candidates
+        )
+        assertEquals(2, matches.size)
+        assertEquals("RFL-A", matches.first().caseId)
+        assertEquals("B*** S***", matches.first().maskedName)
+        assertEquals(100, matches.first().similarityScore)
+        assertTrue(matches.first().matchReason.contains("Usia ±3 th"))
+    }
 }

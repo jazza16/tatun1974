@@ -42,7 +42,8 @@ data class VulnerableEvacPriorityEntity(
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val syncStatus: String
+    val syncStatus: String,
+    val nikMasked: String = ""
 )
 
 @Dao

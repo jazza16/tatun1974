@@ -105,4 +105,28 @@ class EmergencyStatusCycleEvaluatorTest {
         assertTrue(transisiText.contains("Perban BNPB 4/2020"))
         assertNotNull(EmergencyStatusCycleEvaluator.daysBetweenIso("2026-12-15", "2026-12-18"))
     }
+
+    @Test
+    fun `isPerluPerpanjangan flags remaining days less than or equal to 2 and isModulAktif guides phases`() {
+        val base = IncidentCommandRecord(
+            status = IncidentCommandRecord.STATUS_TANGGAP_DARURAT,
+            skpdbActivatedAt = "2026-12-01",
+            skSkpdbActiveDurationDays = 14,
+            skSkpdbNumber = "300.2.6/012-SKPDB/BUPATI-MMK/XII/2026"
+        )
+        val day5 = EmergencyStatusCycleEvaluator.evaluate(base, referenceTodayIso = "2026-12-05")
+        val day12 = EmergencyStatusCycleEvaluator.evaluate(base, referenceTodayIso = "2026-12-12")
+        val normal = EmergencyStatusCycleEvaluator.evaluate(
+            IncidentCommandRecord(status = IncidentCommandRecord.STATUS_KONDUSIF),
+            referenceTodayIso = "2026-12-05"
+        )
+        assertFalse(EmergencyStatusCycleEvaluator.isPerluPerpanjangan(day5))
+        assertTrue(EmergencyStatusCycleEvaluator.isPerluPerpanjangan(day12))
+        assertFalse(EmergencyStatusCycleEvaluator.isPerluPerpanjangan(normal))
+
+        assertTrue(EmergencyStatusCycleEvaluator.isModulAktif(EmergencyLifecyclePhase.NORMAL, "ews"))
+        assertFalse(EmergencyStatusCycleEvaluator.isModulAktif(EmergencyLifecyclePhase.NORMAL, "btt_dsp"))
+        assertTrue(EmergencyStatusCycleEvaluator.isModulAktif(EmergencyLifecyclePhase.TANGGAP_DARURAT, "rfl_dvi"))
+        assertTrue(EmergencyStatusCycleEvaluator.isModulAktif(EmergencyLifecyclePhase.TRANSISI_DARURAT, "r3p"))
+    }
 }

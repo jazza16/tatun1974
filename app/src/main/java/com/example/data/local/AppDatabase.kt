@@ -59,9 +59,12 @@ import androidx.room.RoomDatabase
         EwsSensorEntity::class,
         EwsReadingHistoryEntity::class,
         RoadBlockReportEntity::class,
-        SarSearchGridEntity::class
+        SarSearchGridEntity::class,
+        FamilyReunionQueryEntity::class,
+        KrbZoneCacheEntity::class,
+        EvacuationRouteCacheEntity::class
     ],
-    version = 36,
+    version = 37,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -952,6 +955,68 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_36_37 = object : androidx.room.migration.Migration(36, 37) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `missing_person_rfl_dvi_records` ADD COLUMN `antemortemDetailNotes` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `missing_person_rfl_dvi_records` ADD COLUMN `antemortemPhotoUri` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `vulnerable_evac_priorities` ADD COLUMN `nikMasked` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `community_drill_logs` ADD COLUMN `beritaAcaraPhotoUri` TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `family_reunion_queries` (
+                        `queryId` TEXT NOT NULL,
+                        `namaPencari` TEXT NOT NULL,
+                        `hubungan` TEXT NOT NULL,
+                        `kontakPencariMasked` TEXT NOT NULL,
+                        `targetNama` TEXT NOT NULL,
+                        `targetUsia` INTEGER NOT NULL,
+                        `targetGender` TEXT NOT NULL,
+                        `targetCiri` TEXT NOT NULL,
+                        `missingIdRef` TEXT NOT NULL,
+                        `pesan` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`queryId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `krb_zone_cache` (
+                        `zoneId` TEXT NOT NULL,
+                        `zoneName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `hazardType` TEXT NOT NULL,
+                        `riskLevelCode` TEXT NOT NULL,
+                        `colorRgbHex` TEXT NOT NULL,
+                        `exposedPopulation` INTEGER NOT NULL,
+                        `geoJsonCoordsJson` TEXT NOT NULL,
+                        `cachedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`zoneId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `evacuation_route_cache` (
+                        `cacheKey` TEXT NOT NULL,
+                        `originLabel` TEXT NOT NULL,
+                        `destinationLabel` TEXT NOT NULL,
+                        `distanceKm` REAL NOT NULL,
+                        `durationMinutes` INTEGER NOT NULL,
+                        `sourceTag` TEXT NOT NULL,
+                        `polylineCsv` TEXT NOT NULL,
+                        `stepsJoined` TEXT NOT NULL,
+                        `avoidsRoadBlockCount` INTEGER NOT NULL,
+                        `cachedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`cacheKey`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -979,15 +1044,16 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_32_33,
                     MIGRATION_33_34,
                     MIGRATION_34_35,
-                    MIGRATION_35_36
+                    MIGRATION_35_36,
+                    MIGRATION_36_37
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {
                         fallbackToDestructiveMigration(true)
                         fallbackToDestructiveMigrationOnDowngrade(true)
+                        allowMainThreadQueries()
                     }
                 }
-                .allowMainThreadQueries()
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         super.onCreate(db)

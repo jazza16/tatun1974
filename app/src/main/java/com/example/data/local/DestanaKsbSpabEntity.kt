@@ -69,7 +69,8 @@ data class CommunityDrillLogEntity(
     val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
-    val syncStatus: String
+    val syncStatus: String,
+    val beritaAcaraPhotoUri: String = ""
 )
 
 @Dao

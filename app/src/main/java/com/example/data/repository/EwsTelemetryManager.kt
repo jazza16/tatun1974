@@ -12,6 +12,7 @@ import com.example.data.local.EwsReadingHistoryEntity
 import com.example.data.local.EwsSensorEntity
 import com.example.data.local.EwsTelemetryDao
 import com.example.data.local.FirestoreHelper
+import com.example.data.local.KrbZoneCacheEntity
 import com.example.data.local.OfficerAuthManager
 import com.example.model.EwsAlertStatus
 import com.example.model.EwsSensorType
@@ -33,6 +34,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
@@ -101,6 +103,39 @@ class EwsTelemetryManager(
             }
         }
         dao.insertReadingsIfAbsent(baselineReadings)
+    }
+
+    suspend fun cacheKrbZonesIfNeeded(context: Context) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val polygons = loadMukomukoKrbPolygons(context)
+                if (polygons.isEmpty()) return@runCatching
+                val now = System.currentTimeMillis()
+                val entities = polygons.map { feature ->
+                    val coordsArray = JSONArray()
+                    feature.polygonPoints.forEach { pt ->
+                        coordsArray.put(JSONArray().apply {
+                            put(pt.longitude)
+                            put(pt.latitude)
+                        })
+                    }
+                    KrbZoneCacheEntity(
+                        zoneId = feature.zoneId,
+                        zoneName = feature.zoneName,
+                        district = feature.district,
+                        hazardType = feature.hazardType,
+                        riskLevelCode = feature.riskLevel.code,
+                        colorRgbHex = feature.colorRgbHex,
+                        exposedPopulation = feature.exposedPopulation,
+                        geoJsonCoordsJson = coordsArray.toString(),
+                        cachedAt = now
+                    )
+                }
+                dao.upsertKrbZones(entities)
+            }.onFailure { err ->
+                Log.w(TAG, "Gagal cache zona KRB lokal: ${err.message}")
+            }
+        }
     }
 
     suspend fun recordReading(

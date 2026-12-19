@@ -78,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,6 +263,9 @@ fun TrcCommandAndRapidAssessmentScreen(
     val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
     val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
     val incidentSummary by summaryRepo.observeSummary().collectAsStateWithLifecycle(initialValue = summaryRepo.getSnapshot())
+    val crossOpsSnapshot by remember(context) {
+        CrossModuleOpsAggregator.observeSnapshot(context)
+    }.collectAsStateWithLifecycle(initialValue = CrossModuleOpsSnapshot())
 
     val assessment by trcRepo.assessment.collectAsStateWithLifecycle()
     val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
@@ -472,6 +476,15 @@ fun TrcCommandAndRapidAssessmentScreen(
                         KomandoCluster.KOMANDO_PUBLIK -> CmdCyan
                     }
 
+                    val clusterBadgeCount = when (cluster) {
+                        KomandoCluster.KAJI_POSKO -> crossOpsSnapshot.totalShelters + crossOpsSnapshot.rflActiveMissingCount
+                        KomandoCluster.OPERASI_TRC -> assignmentOrders.size + crossOpsSnapshot.vulnerableEvacP1Count
+                        KomandoCluster.LOGISTIK_DONASI -> crossOpsSnapshot.donationRecordsCount + warehouseStocks.count { it.currentStock <= it.minThreshold }
+                        KomandoCluster.PASCA_BENCANA -> crossOpsSnapshot.jitupasnaTotalItems + crossOpsSnapshot.r3pHuntapTotalItems
+                        KomandoCluster.MITIGASI_EWS -> crossOpsSnapshot.ewsActiveAlertCount + crossOpsSnapshot.activeRoadBlocksCount + crossOpsSnapshot.sarActiveGridsCount
+                        KomandoCluster.KOMANDO_PUBLIK -> crossOpsSnapshot.opdCoordinationsCount
+                    }
+
                     FilterChip(
                         selected = isClusterSelected,
                         onClick = {
@@ -482,12 +495,34 @@ fun TrcCommandAndRapidAssessmentScreen(
                             }
                         },
                         label = {
-                            Text(
-                                text = cluster.title,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isClusterSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = if (isClusterSelected) Color.White else Color(0xFF94A3B8)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = cluster.title,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isClusterSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                    color = if (isClusterSelected) Color.White else Color(0xFF94A3B8)
+                                )
+                                if (clusterBadgeCount > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = clusterAccent.copy(alpha = if (isClusterSelected) 0.35f else 0.18f),
+                                        border = BorderStroke(0.8.dp, clusterAccent.copy(alpha = 0.7f))
+                                    ) {
+                                        Text(
+                                            text = clusterBadgeCount.toString(),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = if (isClusterSelected) Color.White else clusterAccent,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Color(0xFF1E293B),
@@ -597,10 +632,6 @@ fun TrcCommandAndRapidAssessmentScreen(
                     )
                 }
             }
-
-            val crossOpsSnapshot by remember(context) {
-                CrossModuleOpsAggregator.observeSnapshot(context)
-            }.collectAsStateWithLifecycle(initialValue = CrossModuleOpsSnapshot())
 
             if (selectedTab != 18) {
                 CrossModuleCoordinationStrip(

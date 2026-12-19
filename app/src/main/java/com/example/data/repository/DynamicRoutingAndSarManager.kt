@@ -3,16 +3,19 @@ package com.example.data.repository
 import android.content.Context
 import android.util.Log
 import com.example.data.local.AppDatabase
+import com.example.data.local.EvacuationRouteCacheEntity
 import com.example.data.local.OfficerAuthManager
 import com.example.data.local.RoadBlockReportEntity
 import com.example.data.local.SarSearchGridEntity
 import com.example.model.ComputedEvacuationRoute
 import com.example.model.DynamicRoutingAndSarEvaluator
+import com.example.model.GeoPointCoord
 import com.example.model.RoadBlockCoordinate
 import com.example.model.RoadBlockObstacleType
 import com.example.model.RoadBlockStatus
 import com.example.model.SarGridStatus
 import com.example.model.SarPriorityLevel
+import com.example.model.TurnByTurnStep
 import com.example.training.SandboxTrainingManager
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -385,30 +388,39 @@ class DynamicRoutingAndSarManager(private val context: Context) {
             )
         }
 
+        val cacheKey = String.format(Locale.US, "%.4f,%.4f_%.4f,%.4f", originLat, originLon, destLat, destLon)
+
         if (directRoute != null) {
             val conflicts = DynamicRoutingAndSarEvaluator.findConflictingBlocks(directRoute.polylinePoints, blockCoords)
-            if (conflicts.isEmpty()) {
-                return@withContext directRoute
-            }
-            val detourWp = DynamicRoutingAndSarEvaluator.suggestInlandDetourWaypoint(conflicts.first())
-            val detourCoords = String.format(
-                Locale.US,
-                "%.6f,%.6f;%.6f,%.6f;%.6f,%.6f",
-                originLon, originLat,
-                detourWp.longitude, detourWp.latitude,
-                destLon, destLat
-            )
-            val detourJson = fetchOsrmJson(detourCoords)
-            val detourRoute = detourJson?.let {
-                DynamicRoutingAndSarEvaluator.parseOsrmRouteJson(
-                    rawJson = it,
-                    originLabel = originLabel,
-                    destinationLabel = destLabel,
-                    activeBlocks = blockCoords,
-                    sourceTag = "OSRM_DETOUR_LIVE"
+            val chosen = if (conflicts.isEmpty()) {
+                directRoute
+            } else {
+                val detourWp = DynamicRoutingAndSarEvaluator.suggestInlandDetourWaypoint(conflicts.first())
+                val detourCoords = String.format(
+                    Locale.US,
+                    "%.6f,%.6f;%.6f,%.6f;%.6f,%.6f",
+                    originLon, originLat,
+                    detourWp.longitude, detourWp.latitude,
+                    destLon, destLat
                 )
+                val detourJson = fetchOsrmJson(detourCoords)
+                val detourRoute = detourJson?.let {
+                    DynamicRoutingAndSarEvaluator.parseOsrmRouteJson(
+                        rawJson = it,
+                        originLabel = originLabel,
+                        destinationLabel = destLabel,
+                        activeBlocks = blockCoords,
+                        sourceTag = "OSRM_DETOUR_LIVE"
+                    )
+                }
+                detourRoute ?: directRoute
             }
-            return@withContext detourRoute ?: directRoute
+            saveRouteCacheSafe(cacheKey, chosen)
+            return@withContext chosen
+        }
+
+        loadRouteCacheSafe(cacheKey)?.let { cached ->
+            return@withContext cached
         }
 
         DynamicRoutingAndSarEvaluator.computeOfflineDetourRoute(
@@ -420,6 +432,68 @@ class DynamicRoutingAndSarManager(private val context: Context) {
             destLabel = destLabel,
             blocks = blockCoords
         )
+    }
+
+    private suspend fun saveRouteCacheSafe(cacheKey: String, route: ComputedEvacuationRoute) {
+        runCatching {
+            val polyCsv = route.polylinePoints.joinToString(";") {
+                String.format(Locale.US, "%.6f,%.6f", it.latitude, it.longitude)
+            }
+            val stepsStr = route.turnByTurnSteps.take(25).joinToString("||") {
+                "${it.instruction}::${it.streetName}::${it.distanceMeters.toInt()}::${it.durationSeconds.toInt()}"
+            }
+            dao.upsertRouteCache(
+                EvacuationRouteCacheEntity(
+                    cacheKey = cacheKey,
+                    originLabel = route.originLabel,
+                    destinationLabel = route.destinationLabel,
+                    distanceKm = route.distanceKm,
+                    durationMinutes = route.durationMinutes,
+                    sourceTag = route.sourceTag,
+                    polylineCsv = polyCsv,
+                    stepsJoined = stepsStr,
+                    avoidsRoadBlockCount = route.avoidsRoadBlockCount,
+                    cachedAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private suspend fun loadRouteCacheSafe(cacheKey: String): ComputedEvacuationRoute? {
+        return runCatching {
+            val cached = dao.getRouteCache(cacheKey) ?: return@runCatching null
+            val pts = cached.polylineCsv.split(";").mapNotNull { pair ->
+                val parts = pair.split(",")
+                if (parts.size == 2) {
+                    val lat = parts[0].toDoubleOrNull()
+                    val lon = parts[1].toDoubleOrNull()
+                    if (lat != null && lon != null) GeoPointCoord(lat, lon) else null
+                } else null
+            }
+            if (pts.size < 2) return@runCatching null
+            val steps = cached.stepsJoined.split("||").mapNotNull { token ->
+                val p = token.split("::")
+                if (p.size >= 4) {
+                    TurnByTurnStep(
+                        instruction = p[0],
+                        streetName = p[1],
+                        distanceMeters = p[2].toDoubleOrNull() ?: 0.0,
+                        durationSeconds = p[3].toDoubleOrNull() ?: 0.0
+                    )
+                } else null
+            }
+            ComputedEvacuationRoute(
+                originLabel = cached.originLabel,
+                destinationLabel = cached.destinationLabel,
+                distanceKm = cached.distanceKm,
+                durationMinutes = cached.durationMinutes,
+                sourceTag = "OFFLINE_CACHE",
+                avoidsRoadBlockCount = cached.avoidsRoadBlockCount,
+                polylinePoints = pts,
+                turnByTurnSteps = steps,
+                warningMessage = "Menampilkan rute tersimpan offline (${DynamicRoutingAndSarEvaluator.formatTimestampWib(cached.cachedAt)})."
+            )
+        }.getOrNull()
     }
 
     private fun fetchOsrmJson(coordsSegment: String): String? {

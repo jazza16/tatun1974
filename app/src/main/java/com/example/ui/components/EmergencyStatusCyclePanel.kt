@@ -341,6 +341,14 @@ fun EmergencyStatusCyclePanel(
                         border = CycleAmber.copy(alpha = 0.55f)
                     )
                 }
+                if (EmergencyStatusCycleEvaluator.isPerluPerpanjangan(snapshot)) {
+                    CycleBadge(
+                        text = EmergencyStatusCycleEvaluator.FLAG_PERLU_PERPANJANGAN,
+                        bg = CycleRed.copy(alpha = 0.24f),
+                        fg = Color(0xFFFCA5A5),
+                        border = CycleRed
+                    )
+                }
                 if (pendingRelayCount > 0) {
                     CycleBadge(
                         text = "PENDING_RELAY: $pendingRelayCount",
@@ -454,6 +462,20 @@ fun EmergencyStatusCyclePanel(
                         fontSize = 9.5.sp,
                         color = Color(0xFF86EFAC),
                         lineHeight = 13.sp
+                    )
+                    val activeModules = listOf(
+                        "EWS/KRB" to "ews",
+                        "Posko/WASH" to "posko",
+                        "RFL/DVI" to "rfl_dvi",
+                        "BTT/DSP" to "btt_dsp",
+                        "JITUPASNA/R3P" to "jitupasna"
+                    ).filter { (_, key) -> EmergencyStatusCycleEvaluator.isModulAktif(snapshot.phase, key) }
+                        .joinToString(" • ") { it.first }
+                    Text(
+                        text = "Modul Prioritas Fase (Advisory): $activeModules",
+                        fontSize = 9.sp,
+                        color = CycleCyan.copy(alpha = 0.9f),
+                        lineHeight = 12.5.sp
                     )
                 }
             }

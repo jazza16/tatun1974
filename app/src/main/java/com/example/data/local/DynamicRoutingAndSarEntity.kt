@@ -55,6 +55,20 @@ data class SarSearchGridEntity(
     val syncStatus: String
 )
 
+@Entity(tableName = "evacuation_route_cache")
+data class EvacuationRouteCacheEntity(
+    @PrimaryKey val cacheKey: String,
+    val originLabel: String,
+    val destinationLabel: String,
+    val distanceKm: Double,
+    val durationMinutes: Int,
+    val sourceTag: String,
+    val polylineCsv: String,
+    val stepsJoined: String,
+    val avoidsRoadBlockCount: Int,
+    val cachedAt: Long
+)
+
 @Dao
 interface DynamicRoutingAndSarDao {
 
@@ -99,4 +113,10 @@ interface DynamicRoutingAndSarDao {
 
     @Query("UPDATE sar_search_grids SET syncStatus = :syncStatus WHERE gridId = :gridId")
     suspend fun updateSarGridSync(gridId: String, syncStatus: String)
+
+    @Query("SELECT * FROM evacuation_route_cache WHERE cacheKey = :cacheKey LIMIT 1")
+    suspend fun getRouteCache(cacheKey: String): EvacuationRouteCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRouteCache(entity: EvacuationRouteCacheEntity)
 }

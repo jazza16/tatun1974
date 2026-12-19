@@ -227,6 +227,7 @@ fun DynamicEvacuationAndSarOsmMap(
                                 setPoints(computedRoute.polylinePoints.map { GeoPoint(it.latitude, it.longitude) })
                                 outlinePaint.color = when (computedRoute.sourceTag) {
                                     "OSRM_DETOUR_LIVE" -> AndroidColor.parseColor("#FBBF24")
+                                    "OFFLINE_CACHE" -> AndroidColor.parseColor("#22D3EE")
                                     "OFFLINE_ESTIMATE" -> AndroidColor.parseColor("#38BDF8")
                                     else -> AndroidColor.parseColor("#22C55E")
                                 }
@@ -316,11 +317,13 @@ fun TurnByTurnDirectionsCard(
     val badgeColor = when (route.sourceTag) {
         "OSRM_LIVE" -> MapGreen
         "OSRM_DETOUR_LIVE" -> MapAmber
+        "OFFLINE_CACHE" -> MapCyan
         else -> MapBlue
     }
     val badgeLabel = when (route.sourceTag) {
         "OSRM_LIVE" -> "OSRM LIVE"
         "OSRM_DETOUR_LIVE" -> "OSRM DETOUR"
+        "OFFLINE_CACHE" -> "CACHE LURING"
         else -> "ESTIMASI LURING"
     }
 

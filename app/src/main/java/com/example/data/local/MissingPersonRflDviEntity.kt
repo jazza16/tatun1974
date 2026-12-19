@@ -49,6 +49,25 @@ data class MissingPersonRflDviEntity(
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
+    val syncStatus: String,
+    val antemortemDetailNotes: String = "",
+    val antemortemPhotoUri: String = ""
+)
+
+@Entity(tableName = "family_reunion_queries")
+data class FamilyReunionQueryEntity(
+    @PrimaryKey val queryId: String,
+    val namaPencari: String,
+    val hubungan: String,
+    val kontakPencariMasked: String,
+    val targetNama: String,
+    val targetUsia: Int,
+    val targetGender: String,
+    val targetCiri: String,
+    val missingIdRef: String,
+    val pesan: String,
+    val statusCode: String, // "MENUNJUK_TINJAUAN" | "DITINJAU_PETUGAS" | "TERHUBUNG"
+    val timestamp: Long,
     val syncStatus: String
 )
 
@@ -96,4 +115,13 @@ interface MissingPersonRflDviDao {
 
     @Query("UPDATE missing_person_rfl_dvi_records SET syncStatus = :syncStatus WHERE caseId = :caseId")
     suspend fun updateSyncStatus(caseId: String, syncStatus: String)
+
+    @Query("SELECT * FROM family_reunion_queries ORDER BY timestamp DESC LIMIT 100")
+    fun observeReunionQueries(): Flow<List<FamilyReunionQueryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReunionQuery(query: FamilyReunionQueryEntity)
+
+    @Query("UPDATE family_reunion_queries SET statusCode = :statusCode, missingIdRef = :missingIdRef WHERE queryId = :queryId")
+    suspend fun updateReunionQueryStatus(queryId: String, statusCode: String, missingIdRef: String)
 }
