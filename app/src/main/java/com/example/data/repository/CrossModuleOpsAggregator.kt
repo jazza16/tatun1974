@@ -8,13 +8,18 @@ import com.example.model.CrossModuleOpsSnapshot
 import com.example.model.DestanaTier
 import com.example.model.DrillStatus
 import com.example.model.EvacPriorityTier
+import com.example.model.EwsAlertStatus
 import com.example.model.EvacReadinessStatus
 import com.example.model.HuntaraComplianceLevel
 import com.example.model.HuntaraGedsiEvaluator
 import com.example.model.InsuranceProgramType
+import com.example.model.JitupasnaVerificationStatus
 import com.example.model.LivestockLivelihoodEvaluator
 import com.example.model.MissingCaseStatus
+import com.example.model.R3pProgramStatus
 import com.example.model.ReferralAgency
+import com.example.model.RoadBlockStatus
+import com.example.model.SarGridStatus
 import com.example.model.ShelterVetReadiness
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -72,9 +77,40 @@ object CrossModuleOpsAggregator {
             RecoveryAndResilienceBundle(donations.size, rehabs.size, destana, units, drills)
         }
 
-        val evacPriorityFlow = db.vulnerableEvacPriorityDao().observeAll()
+        val evacAndJitupasnaFlow = combine(
+            db.vulnerableEvacPriorityDao().observeAll(),
+            db.jitupasnaDao().observeDamages(),
+            db.jitupasnaDao().observeLosses(),
+            db.r3pHuntapDao().observePrograms(),
+            db.r3pHuntapDao().observeHuntaps()
+        ) { evacList, jtpDamages, jtpLosses, r3pPrograms, huntaps ->
+            PostRecoveryBundle(evacList, jtpDamages, jtpLosses, r3pPrograms, huntaps)
+        }
 
-        return combine(coreFlow, humanitarianFlow, gbvAndLivelihoodFlow, recoveryFlow, evacPriorityFlow) { core, hum, gl, rec, evacList ->
+        val ewsFlow = combine(
+            db.ewsTelemetryDao().observeSensors(),
+            db.ewsTelemetryDao().observeRecentReadings(),
+            db.dynamicRoutingAndSarDao().observeRoadBlocks(),
+            db.dynamicRoutingAndSarDao().observeSarGrids()
+        ) { ewsSensors, ewsReadings, roadBlocks, sarGrids ->
+            EwsBundle(ewsSensors, ewsReadings.size, roadBlocks, sarGrids)
+        }
+
+        val combinedOpsFlow = combine(coreFlow, humanitarianFlow, gbvAndLivelihoodFlow, recoveryFlow, evacAndJitupasnaFlow) { core, hum, gl, rec, postRec ->
+            OpsIntermediateBundle(core, hum, gl, rec, postRec)
+        }
+
+        return combine(combinedOpsFlow, ewsFlow) { ops, ews ->
+            val core = ops.core
+            val hum = ops.hum
+            val gl = ops.gl
+            val rec = ops.rec
+            val postRec = ops.postRec
+            val evacList = postRec.evacList
+            val jtpDamages = postRec.jtpDamages
+            val jtpLosses = postRec.jtpLosses
+            val r3pPrograms = postRec.r3pPrograms
+            val huntaps = postRec.huntaps
             val cmd = core.cmd
             val shelterAlerts = core.shelters.count {
                 it.overcapacityAlert || !it.cleanWaterStatus.equals("CUKUP", ignoreCase = true)
@@ -161,6 +197,32 @@ object CrossModuleOpsAggregator {
                 vulnerableEvacP1Count = evacList.count { it.priorityTierCode == EvacPriorityTier.P1_MERAH.code },
                 vulnerableEvacMedDeviceCount = evacList.count { it.needsMedicalDevice },
                 vulnerableEvacSafeCount = evacList.count { it.evacStatusCode == EvacReadinessStatus.TEREVAKUASI_AMAN.code },
+                jitupasnaDamageCount = jtpDamages.size,
+                jitupasnaLossCount = jtpLosses.size,
+                jitupasnaDamageRupiah = jtpDamages.sumOf { it.damageValueRupiah.coerceAtLeast(0L) },
+                jitupasnaLossRupiah = jtpLosses.sumOf { it.lossValueRupiah.coerceAtLeast(0L) },
+                jitupasnaVerifiedCount = jtpDamages.count {
+                    it.statusCode == JitupasnaVerificationStatus.TERVERIFIKASI_DALA.code ||
+                        it.statusCode == JitupasnaVerificationStatus.MASUK_R3P.code
+                } + jtpLosses.count {
+                    it.statusCode == JitupasnaVerificationStatus.TERVERIFIKASI_DALA.code ||
+                        it.statusCode == JitupasnaVerificationStatus.MASUK_R3P.code
+                },
+                r3pProgramCount = r3pPrograms.size,
+                r3pCompletedProgramCount = r3pPrograms.count { it.statusCode == R3pProgramStatus.SELESAI.code },
+                huntapSiteCount = huntaps.size,
+                huntapCompletedUnitCount = huntaps.sumOf { it.completedUnits.coerceAtLeast(0) },
+                huntapTargetUnitCount = huntaps.sumOf { it.targetUnits.coerceAtLeast(0) },
+                ewsTotalSensors = ews.sensors.size,
+                ewsActiveAlertCount = ews.sensors.count {
+                    val st = EwsAlertStatus.fromCode(it.statusCode)
+                    st == EwsAlertStatus.WASPADA || st == EwsAlertStatus.SIAGA || st == EwsAlertStatus.AWAS
+                },
+                ewsAwasCount = ews.sensors.count { EwsAlertStatus.fromCode(it.statusCode) == EwsAlertStatus.AWAS },
+                ewsReadingHistoryCount = ews.readingsCount,
+                activeRoadBlocksCount = ews.roadBlocks.count { RoadBlockStatus.fromCode(it.statusCode) == RoadBlockStatus.ACTIVE_BLOCKED },
+                sarActiveGridsCount = ews.sarGrids.count { SarGridStatus.fromCode(it.statusCode) == SarGridStatus.SEARCHING },
+                sarTotalVictimFoundCount = ews.sarGrids.sumOf { it.victimFoundCount.coerceAtLeast(0) },
                 generatedAtMillis = System.currentTimeMillis()
             )
         }
@@ -196,5 +258,28 @@ object CrossModuleOpsAggregator {
         val destana: List<com.example.data.local.DestanaAssessmentEntity>,
         val units: List<com.example.data.local.KsbSpabUnitEntity>,
         val drills: List<com.example.data.local.CommunityDrillLogEntity>
+    )
+
+    private data class PostRecoveryBundle(
+        val evacList: List<com.example.data.local.VulnerableEvacPriorityEntity>,
+        val jtpDamages: List<com.example.data.local.JitupasnaDamageEntity>,
+        val jtpLosses: List<com.example.data.local.JitupasnaLossEntity>,
+        val r3pPrograms: List<com.example.data.local.R3pProgramEntity>,
+        val huntaps: List<com.example.data.local.HuntapProgressEntity>
+    )
+
+    private data class EwsBundle(
+        val sensors: List<com.example.data.local.EwsSensorEntity>,
+        val readingsCount: Int,
+        val roadBlocks: List<com.example.data.local.RoadBlockReportEntity>,
+        val sarGrids: List<com.example.data.local.SarSearchGridEntity>
+    )
+
+    private data class OpsIntermediateBundle(
+        val core: CoreBundle,
+        val hum: HumanitarianBundle,
+        val gl: GbvLivestockBundle,
+        val rec: RecoveryAndResilienceBundle,
+        val postRec: PostRecoveryBundle
     )
 }

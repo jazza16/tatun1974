@@ -58,6 +58,23 @@ data class CrossModuleOpsSnapshot(
     val vulnerableEvacP1Count: Int = 0,
     val vulnerableEvacMedDeviceCount: Int = 0,
     val vulnerableEvacSafeCount: Int = 0,
+    val jitupasnaDamageCount: Int = 0,
+    val jitupasnaLossCount: Int = 0,
+    val jitupasnaDamageRupiah: Long = 0L,
+    val jitupasnaLossRupiah: Long = 0L,
+    val jitupasnaVerifiedCount: Int = 0,
+    val r3pProgramCount: Int = 0,
+    val r3pCompletedProgramCount: Int = 0,
+    val huntapSiteCount: Int = 0,
+    val huntapCompletedUnitCount: Int = 0,
+    val huntapTargetUnitCount: Int = 0,
+    val ewsTotalSensors: Int = 0,
+    val ewsActiveAlertCount: Int = 0,
+    val ewsAwasCount: Int = 0,
+    val ewsReadingHistoryCount: Int = 0,
+    val activeRoadBlocksCount: Int = 0,
+    val sarActiveGridsCount: Int = 0,
+    val sarTotalVictimFoundCount: Int = 0,
     val generatedAtMillis: Long = System.currentTimeMillis()
 ) {
     /**
@@ -75,12 +92,20 @@ data class CrossModuleOpsSnapshot(
                 livestockSheltersCount + livelihoodAssetsCount + feedDistributionsCount +
                 opdCoordinationsCount + donationRecordsCount + rehabRecordsCount +
                 destanaCount + ksbCount + spabCount + communityDrillsCompletedCount +
-                vulnerableEvacTotalCount
+                vulnerableEvacTotalCount + jitupasnaDamageCount + jitupasnaLossCount +
+                r3pProgramCount + huntapSiteCount + ewsTotalSensors + ewsReadingHistoryCount +
+                activeRoadBlocksCount + sarActiveGridsCount + sarTotalVictimFoundCount
             return statusActive || totalOpsRecords > 0
         }
 
     val totalRflRecords: Int
         get() = rflActiveMissingCount + rflReunitedCount
+
+    val jitupasnaTotalItems: Int
+        get() = jitupasnaDamageCount + jitupasnaLossCount
+
+    val r3pHuntapTotalItems: Int
+        get() = r3pProgramCount + huntapSiteCount
 }
 
 object CrossModuleOpsFormatter {
@@ -113,6 +138,10 @@ object CrossModuleOpsFormatter {
         appendLine("• Ternak & Aset Kerja: ${snapshot.livestockSheltersCount} kandang (${snapshot.livestockCompliantSheltersCount} layak Permentan 14/2024) • ternak hidup: ${snapshot.livestockAliveCount} ekor (mati: ${snapshot.livestockDeceasedCount}) • aset/perahu: ${snapshot.livelihoodAssetsCount} unit (${snapshot.livelihoodInsuredCount} terdaftar asuransi) • distribusi pakan/vet: ${snapshot.feedDistributionsCount} log.")
         appendLine("• Ketangguhan Desa/Sekolah (Non-PII): ${snapshot.destanaCount} Destana (Utama/Madya: ${snapshot.destanaUtamaMadyaCount}) • ${snapshot.ksbCount} KSB • ${snapshot.spabCount} SPAB • gladi selesai/BA: ${snapshot.communityDrillsCompletedCount}.")
         appendLine("• Prioritas Evakuasi Rentan (Non-PII): ${snapshot.vulnerableEvacTotalCount} jiwa terdata (P1 kritis: ${snapshot.vulnerableEvacP1Count}, alat medis/O2: ${snapshot.vulnerableEvacMedDeviceCount}, aman: ${snapshot.vulnerableEvacSafeCount}).")
+        appendLine("• JITUPASNA 5 Sektor (Non-PII): ${snapshot.jitupasnaDamageCount} objek kerusakan (Damage) • ${snapshot.jitupasnaLossCount} arus kerugian (Loss) • terverif DALA/R3P: ${snapshot.jitupasnaVerifiedCount} item.")
+        appendLine("• R3P & Huntap (Non-PII): ${snapshot.r3pProgramCount} program R3P (selesai: ${snapshot.r3pCompletedProgramCount}) • ${snapshot.huntapSiteCount} tapak Huntap (${snapshot.huntapCompletedUnitCount}/${snapshot.huntapTargetUnitCount} unit selesai).")
+        appendLine("• EWS & KRB GeoJSON (Non-PII): ${snapshot.ewsTotalSensors} stasiun (${snapshot.ewsActiveAlertCount} waspada/siaga/awas, ${snapshot.ewsAwasCount} awas) • ${snapshot.ewsReadingHistoryCount} log telemetri.")
+        appendLine("• Routing & Grid SAR (Non-PII): ${snapshot.activeRoadBlocksCount} blokade jalan aktif • ${snapshot.sarActiveGridsCount} grid SAR aktif • temuan korban: ${snapshot.sarTotalVictimFoundCount} jiwa.")
         appendLine("• Lintas Klaster: ${snapshot.opdCoordinationsCount} koordinasi OPD • ${snapshot.donationRecordsCount} catatan donasi • ${snapshot.rehabRecordsCount} progres rehabilitasi.")
         appendLine(BTT_DSP_EXCLUSION_NOTE)
     }.trim()

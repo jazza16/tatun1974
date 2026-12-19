@@ -178,9 +178,11 @@ enum class KomandoCluster(
         title = "PASCA-BENCANA",
         testTag = "cluster_pasca_bencana",
         defaultTabIndex = 23,
-        allTabIndices = setOf(23, 10),
+        allTabIndices = setOf(23, 24, 25, 10),
         subTabs = listOf(
             KomandoSubTab("Ringkasan & Pintu DALA", 23, "tab_pasca_dala_overview"),
+            KomandoSubTab("JITUPASNA 5 Sektor", 24, "tab_jitupasna_five_sector"),
+            KomandoSubTab("R3P & Huntap", 25, "tab_r3p_huntap_tracker"),
             KomandoSubTab("Rehabilitasi Rumah", 10, "tab_rehabilitation_progress")
         )
     ),
@@ -213,7 +215,7 @@ enum class KomandoCluster(
                 0, 1, 3, 7, 8, 16, 17, 19, 20 -> KAJI_POSKO
                 4, 5, 6 -> OPERASI_TRC
                 2, 11, 15, 18 -> LOGISTIK_DONASI
-                10, 23 -> PASCA_BENCANA
+                10, 23, 24, 25 -> PASCA_BENCANA
                 13, 14, 21, 22 -> MITIGASI_EWS
                 9, 12 -> KOMANDO_PUBLIK
                 else -> KAJI_POSKO
@@ -275,12 +277,12 @@ fun TrcCommandAndRapidAssessmentScreen(
     }
 
     var selectedCluster by rememberSaveable {
-        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 23)))
+        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 25)))
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 23)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 25)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..23) {
-            val target = initialSubTab.coerceIn(0, 23)
+        if (highlightIcInstructionId != null || initialSubTab in 0..25) {
+            val target = initialSubTab.coerceIn(0, 25)
             selectedTab = target
             selectedCluster = KomandoCluster.fromTabIndex(target)
         }
@@ -830,6 +832,14 @@ fun TrcCommandAndRapidAssessmentScreen(
                         assessment = assessment,
                         commandRecord = commandRecord,
                         onOpenDalaModule = onOpenDalaModule,
+                        onJumpToJitupasna = {
+                            selectedCluster = KomandoCluster.PASCA_BENCANA
+                            selectedTab = 24
+                        },
+                        onJumpToR3pHuntap = {
+                            selectedCluster = KomandoCluster.PASCA_BENCANA
+                            selectedTab = 25
+                        },
                         onJumpToRehab = {
                             selectedCluster = KomandoCluster.PASCA_BENCANA
                             selectedTab = 10
@@ -837,6 +847,30 @@ fun TrcCommandAndRapidAssessmentScreen(
                         onJumpToLogistics = {
                             selectedCluster = KomandoCluster.LOGISTIK_DONASI
                             selectedTab = 2
+                        }
+                    )
+                }
+                24 -> if (isOfficerSessionActive) {
+                    JitupasnaFiveSectorPanel(
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        officerNip = officerNip,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName,
+                        incidentSummary = incidentSummary,
+                        onOpenDalaModule = onOpenDalaModule
+                    )
+                }
+                25 -> if (isOfficerSessionActive) {
+                    R3pHuntapPanel(
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        officerNip = officerNip,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName,
+                        onJumpToTab = { targetTab ->
+                            selectedCluster = KomandoCluster.fromTabIndex(targetTab)
+                            selectedTab = targetTab
                         }
                     )
                 }
@@ -2381,6 +2415,8 @@ private fun PascaBencanaDalaOverviewTab(
     assessment: TrcRapidAssessmentState,
     commandRecord: IncidentCommandRecord,
     onOpenDalaModule: () -> Unit,
+    onJumpToJitupasna: () -> Unit,
+    onJumpToR3pHuntap: () -> Unit,
     onJumpToRehab: () -> Unit,
     onJumpToLogistics: () -> Unit
 ) {
@@ -2495,6 +2531,32 @@ private fun PascaBencanaDalaOverviewTab(
                         ) {
                             Text("Progres Rehab", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF86EFAC))
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onJumpToJitupasna,
+                        border = BorderStroke(1.dp, Color(0xFF818CF8)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_jump_jitupasna_from_pasca")
+                    ) {
+                        Icon(Icons.Default.Assessment, contentDescription = null, tint = Color(0xFFA5B4FC), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Buka Matriks JITUPASNA 5 Sektor (Damage vs Loss)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA5B4FC))
+                    }
+                    OutlinedButton(
+                        onClick = onJumpToR3pHuntap,
+                        border = BorderStroke(1.dp, Color(0xFF2DD4BF)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_jump_r3p_huntap_from_pasca")
+                    ) {
+                        Icon(Icons.Default.Assessment, contentDescription = null, tint = Color(0xFF2DD4BF), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Buka Dokumen R3P Multi-Pendanaan & Huntap", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2DD4BF))
                     }
                     OutlinedButton(
                         onClick = onJumpToLogistics,

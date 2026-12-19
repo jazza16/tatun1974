@@ -51,7 +51,7 @@ class TrcCommandClusterNavigationTest {
     }
 
     @Test
-    fun `komando cluster enum maps all 24 tabs correctly to 6 clusters`() {
+    fun `komando cluster enum maps all 26 tabs correctly to 6 clusters`() {
         val clusters = KomandoCluster.entries
         assertEquals(6, clusters.size)
 
@@ -88,7 +88,7 @@ class TrcCommandClusterNavigationTest {
             KomandoCluster.LOGISTIK_DONASI.subTabs.map { it.title }
         )
         assertEquals(
-            listOf("Ringkasan & Pintu DALA", "Rehabilitasi Rumah"),
+            listOf("Ringkasan & Pintu DALA", "JITUPASNA 5 Sektor", "R3P & Huntap", "Rehabilitasi Rumah"),
             KomandoCluster.PASCA_BENCANA.subTabs.map { it.title }
         )
         assertEquals(
@@ -104,7 +104,7 @@ class TrcCommandClusterNavigationTest {
         val allSubTabIndices = clusters.flatMap { cluster -> cluster.subTabs.map { it.tabIndex } }
         assertEquals(allSubTabIndices.size, allSubTabIndices.toSet().size)
 
-        // Verify fromTabIndex mapping across 0..23
+        // Verify fromTabIndex mapping across 0..25
         assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(0))
         assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(1))
         assertEquals(KomandoCluster.LOGISTIK_DONASI, KomandoCluster.fromTabIndex(2))
@@ -129,6 +129,8 @@ class TrcCommandClusterNavigationTest {
         assertEquals(KomandoCluster.MITIGASI_EWS, KomandoCluster.fromTabIndex(21))
         assertEquals(KomandoCluster.MITIGASI_EWS, KomandoCluster.fromTabIndex(22))
         assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(23))
+        assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(24))
+        assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(25))
     }
 
     @Test
@@ -177,19 +179,35 @@ class TrcCommandClusterNavigationTest {
         composeTestRule.onNodeWithText("Manajemen Donasi").assertIsDisplayed()
         composeTestRule.onNodeWithText("RKB, BTT & DSP").assertIsDisplayed()
 
-        // 6. Switch to PASCA-BENCANA
+        // 6. Switch to PASCA-BENCANA & open JITUPASNA Tab 24 + R3P & Huntap Tab 25
         composeTestRule.onNodeWithTag("cluster_pasca_bencana").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Ringkasan & Pintu DALA").assertIsDisplayed()
+        composeTestRule.onNodeWithText("JITUPASNA 5 Sektor").assertIsDisplayed()
+        composeTestRule.onNodeWithText("R3P & Huntap").assertIsDisplayed()
         composeTestRule.onNodeWithText("Rehabilitasi Rumah").assertIsDisplayed()
         composeTestRule.onNodeWithTag("panel_pasca_dala_overview").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_jitupasna_five_sector").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("panel_jitupasna_five_sector").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_r3p_huntap_tracker").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("panel_r3p_huntap_tracker").assertIsDisplayed()
 
-        // 7. Switch to PRA-BENCANA & MITIGASI
+        // 7. Switch to PRA-BENCANA & MITIGASI (Default sub-tab: Sensor EWS & Zonasi Tab 13)
         composeTestRule.onNodeWithTag("cluster_mitigasi_ews").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Sensor EWS & Zonasi").assertIsDisplayed()
         composeTestRule.onNodeWithText("Alat Berat & Rute").assertIsDisplayed()
         composeTestRule.onNodeWithText("Destana, KSB & SPAB").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ews_geojson_zonasi_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_ews_sub_1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("krb_geojson_osm_map_card").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Alat Berat & Rute").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("heavy_equipment_routing_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("routing_sar_osm_map_card").assertIsDisplayed()
 
         // 8. Switch to PUSDALOPS, OPD & PUBLIK
         composeTestRule.onNodeWithTag("cluster_komando_publik").performClick()

@@ -49,6 +49,10 @@ fun CrossModuleCoordinationStrip(
         Triple(21, "Destana ${snapshot.destanaCount}", Color(0xFF14B8A6)),
         Triple(22, "Rentan ${snapshot.vulnerableEvacTotalCount}", Color(0xFFF43F5E)),
         Triple(23, "Pasca/DALA", Color(0xFF818CF8)),
+        Triple(24, "JITUPASNA ${snapshot.jitupasnaTotalItems}", Color(0xFF818CF8)),
+        Triple(25, "R3P/Huntap ${snapshot.r3pHuntapTotalItems}", Color(0xFF2DD4BF)),
+        Triple(13, "EWS ${snapshot.ewsActiveAlertCount}/${snapshot.ewsTotalSensors}", Color(0xFF22D3EE)),
+        Triple(14, "Rute/SAR ${snapshot.activeRoadBlocksCount}/${snapshot.sarActiveGridsCount}", Color(0xFFF97316)),
         Triple(9, "OPD ${snapshot.opdCoordinationsCount}", Color(0xFF94A3B8))
     )
 

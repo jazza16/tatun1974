@@ -2125,6 +2125,295 @@ service cloud.firestore {
                     && isVulnerableEvacOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Audit trail & kepatuhan UU PDP No. 27/2022
     }
+
+    // 31. JITUPASNA 5 Sektor Penuh (Perka BNPB 15/2011: Damage vs Loss & Arsip 300.2.8)
+    function isJitupasnaOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|dala|rehab|rekon|pupr|bappeda|logistik|posko).*');
+    }
+
+    match /jitupasna_damage_records/{damageId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(damageId)
+                    && incoming().damageId == damageId
+                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
+                    && incoming().damageLevelCode in ['RUSAK_BERAT', 'RUSAK_SEDANG', 'RUSAK_RINGAN', 'HILANG_HANCUR']
+                    && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
+                    && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
+                    && incoming().volume is number && incoming().volume > 0 && incoming().volume <= 1000000
+                    && incoming().unitCostRupiah is int && incoming().unitCostRupiah > 0
+                    && incoming().damageValueRupiah is int && incoming().damageValueRupiah > 0
+                    && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
+                    && isJitupasnaOfficerRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(damageId)
+                    && incoming().damageId == damageId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
+                    && incoming().damageLevelCode in ['RUSAK_BERAT', 'RUSAK_SEDANG', 'RUSAK_RINGAN', 'HILANG_HANCUR']
+                    && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
+                    && (
+                      incoming().statusCode == existing().statusCode
+                      || (existing().statusCode == 'TERDATA' && incoming().statusCode == 'TERVERIFIKASI_DALA')
+                      || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
+                    )
+                    && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
+                    && incoming().volume is number && incoming().volume > 0 && incoming().volume <= 1000000
+                    && incoming().unitCostRupiah is int && incoming().unitCostRupiah > 0
+                    && incoming().damageValueRupiah is int && incoming().damageValueRupiah > 0
+                    && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
+                    && isJitupasnaOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
+    }
+
+    match /jitupasna_loss_records/{lossId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(lossId)
+                    && incoming().lossId == lossId
+                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
+                    && incoming().affectedUnitsOrHouseholds is int && incoming().affectedUnitsOrHouseholds >= 1 && incoming().affectedUnitsOrHouseholds <= 500000
+                    && incoming().durationDays is int && incoming().durationDays >= 1 && incoming().durationDays <= 3650
+                    && incoming().dailyLossRupiah is int && incoming().dailyLossRupiah >= 1
+                    && incoming().lossValueRupiah is int && incoming().lossValueRupiah > 0
+                    && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
+                    && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
+                    && isJitupasnaOfficerRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(lossId)
+                    && incoming().lossId == lossId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
+                    && incoming().affectedUnitsOrHouseholds is int && incoming().affectedUnitsOrHouseholds >= 1 && incoming().affectedUnitsOrHouseholds <= 500000
+                    && incoming().durationDays is int && incoming().durationDays >= 1 && incoming().durationDays <= 3650
+                    && incoming().dailyLossRupiah is int && incoming().dailyLossRupiah >= 1
+                    && incoming().lossValueRupiah is int && incoming().lossValueRupiah > 0
+                    && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
+                    && (
+                      incoming().statusCode == existing().statusCode
+                      || (existing().statusCode == 'TERDATA' && incoming().statusCode == 'TERVERIFIKASI_DALA')
+                      || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
+                    )
+                    && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
+                    && isJitupasnaOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
+    }
+
+    // 32. Dokumen R3P Multi-Pendanaan (Perban BNPB 5/2017) & Pemantauan Huntap / Relokasi KRB
+    function isR3pHuntapOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|dala|rehab|rekon|pupr|bappeda|perkim|logistik|posko).*');
+    }
+
+    match /r3p_program_items/{programId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(programId)
+                    && incoming().programId == programId
+                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
+                    && incoming().fundingSourceCode in ['APBD_KAB', 'APBN_HIBAH_RR', 'KEMENTERIAN_LEMBAGA', 'CSR_MITRA', 'DANA_DESA_SWADAYA']
+                    && incoming().statusCode in ['USULAN_R3P', 'TERVALIDASI_BAPPEDA', 'PELAKSANAAN', 'SELESAI']
+                    && (incoming().statusCode == 'USULAN_R3P' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 2))
+                    && incoming().fiscalYear is int && incoming().fiscalYear >= 2024 && incoming().fiscalYear <= 2040
+                    && incoming().budgetPaguRupiah is int && incoming().budgetPaguRupiah > 0
+                    && incoming().realizationRupiah is int && incoming().realizationRupiah >= 0
+                    && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(programId)
+                    && incoming().programId == programId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
+                    && incoming().fundingSourceCode in ['APBD_KAB', 'APBN_HIBAH_RR', 'KEMENTERIAN_LEMBAGA', 'CSR_MITRA', 'DANA_DESA_SWADAYA']
+                    && incoming().statusCode in ['USULAN_R3P', 'TERVALIDASI_BAPPEDA', 'PELAKSANAAN', 'SELESAI']
+                    && (
+                      incoming().statusCode == existing().statusCode
+                      || (existing().statusCode == 'USULAN_R3P' && incoming().statusCode == 'TERVALIDASI_BAPPEDA')
+                      || (existing().statusCode == 'TERVALIDASI_BAPPEDA' && incoming().statusCode == 'PELAKSANAAN')
+                      || (existing().statusCode == 'PELAKSANAAN' && incoming().statusCode == 'SELESAI')
+                    )
+                    && (incoming().statusCode == 'USULAN_R3P' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 2))
+                    && incoming().fiscalYear is int && incoming().fiscalYear >= 2024 && incoming().fiscalYear <= 2040
+                    && incoming().budgetPaguRupiah is int && incoming().budgetPaguRupiah > 0
+                    && incoming().realizationRupiah is int && incoming().realizationRupiah >= 0
+                    && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
+    }
+
+    match /huntap_relocation_units/{huntapId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(huntapId)
+                    && incoming().huntapId == huntapId
+                    && incoming().stageCode in ['LAHAN_CLEAR', 'PONDASI', 'BANGUNAN_STRUKTUR', 'UTILITAS_PSU', 'SERAH_TERIMA']
+                    && incoming().targetUnits is int && incoming().targetUnits >= 1 && incoming().targetUnits <= 10000
+                    && incoming().completedUnits is int && incoming().completedUnits >= 0 && incoming().completedUnits <= incoming().targetUnits
+                    && incoming().progressPercent is int && incoming().progressPercent >= 0 && incoming().progressPercent <= 100
+                    && incoming().isRelocationSafeKrb is bool
+                    && incoming().hasCleanWaterPsu is bool
+                    && incoming().hasElectricityAccess is bool
+                    && incoming().hasDisabilityRamp is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(huntapId)
+                    && incoming().huntapId == huntapId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().stageCode in ['LAHAN_CLEAR', 'PONDASI', 'BANGUNAN_STRUKTUR', 'UTILITAS_PSU', 'SERAH_TERIMA']
+                    && incoming().targetUnits is int && incoming().targetUnits >= 1 && incoming().targetUnits <= 10000
+                    && incoming().completedUnits is int && incoming().completedUnits >= 0 && incoming().completedUnits <= incoming().targetUnits
+                    && incoming().progressPercent is int && incoming().progressPercent >= 0 && incoming().progressPercent <= 100
+                    && incoming().isRelocationSafeKrb is bool
+                    && incoming().hasCleanWaterPsu is bool
+                    && incoming().hasElectricityAccess is bool
+                    && incoming().hasDisabilityRamp is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Audit trail & kepatuhan UU PDP No. 27/2022
+    }
+
+    // 33. Telemetri Sensor EWS Real-Time (AWLR/ARR) & Riwayat Pembacaan Append-Only (Arsip 300.2.8)
+    function isEwsOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|pupr|bbws|logistik|posko|relawan).*');
+    }
+
+    match /ews_sensors/{sensorId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(sensorId)
+                    && incoming().sensorId == sensorId
+                    && incoming().sensorTypeCode in ['WATER_LEVEL_AWLR', 'RAIN_GAUGE', 'ACCELEROMETER']
+                    && incoming().statusCode in ['NORMAL', 'WASPADA', 'SIAGA', 'AWAS']
+                    && incoming().currentValue is number && incoming().currentValue >= 0 && incoming().currentValue <= 50000
+                    && incoming().waspadaThreshold is number && incoming().waspadaThreshold > 0
+                    && incoming().siagaThreshold is number && incoming().siagaThreshold > incoming().waspadaThreshold
+                    && incoming().awasThreshold is number && incoming().awasThreshold > incoming().siagaThreshold
+                    && incoming().batteryPct is int && incoming().batteryPct >= 0 && incoming().batteryPct <= 100
+                    && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
+                    && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
+                    && incoming().isSimulation is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isEwsOfficerRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(sensorId)
+                    && incoming().sensorId == sensorId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().sensorTypeCode in ['WATER_LEVEL_AWLR', 'RAIN_GAUGE', 'ACCELEROMETER']
+                    && incoming().statusCode in ['NORMAL', 'WASPADA', 'SIAGA', 'AWAS']
+                    && incoming().currentValue is number && incoming().currentValue >= 0 && incoming().currentValue <= 50000
+                    && incoming().waspadaThreshold is number && incoming().waspadaThreshold > 0
+                    && incoming().siagaThreshold is number && incoming().siagaThreshold > incoming().waspadaThreshold
+                    && incoming().awasThreshold is number && incoming().awasThreshold > incoming().siagaThreshold
+                    && incoming().batteryPct is int && incoming().batteryPct >= 0 && incoming().batteryPct <= 100
+                    && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
+                    && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
+                    && incoming().isSimulation is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isEwsOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
+    }
+
+    match /ews_reading_history/{readingId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(readingId)
+                    && incoming().readingId == readingId
+                    && incoming().sensorTypeCode in ['WATER_LEVEL_AWLR', 'RAIN_GAUGE', 'ACCELEROMETER']
+                    && incoming().statusCode in ['NORMAL', 'WASPADA', 'SIAGA', 'AWAS']
+                    && incoming().readingValue is number && incoming().readingValue >= 0 && incoming().readingValue <= 50000
+                    && incoming().isSimulation is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isEwsOfficerRole(incoming().recordedByRole);
+      allow update: if false; // Log deret waktu telemetri append-only
+      allow delete: if false;
+    }
+
+    // 34. Routing Evakuasi Dinamis (Blokade Jalan) & Peta Sektor/Grid SAR Gabungan (Arsip 300.2.8)
+    function isRoutingOrSarOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|pupr|dishub|polri|tni|basarnas|sar|posko|logistik|relawan).*');
+    }
+
+    match /road_block_reports/{blockId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(blockId)
+                    && incoming().blockId == blockId
+                    && incoming().obstacleTypeCode in ['FLOOD', 'LANDSLIDE', 'FALLEN_TREE', 'BRIDGE_COLLAPSE', 'DEBRIS_EARTHQUAKE', 'OTHER']
+                    && incoming().statusCode in ['ACTIVE_BLOCKED', 'PARTIAL_PASSABLE', 'CLEARED']
+                    && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
+                    && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
+                    && incoming().isSimulation is bool
+                    && (!('reportedByNip' in incoming()) || (incoming().reportedByNip is string && incoming().reportedByNip.size() <= 40))
+                    && isRoutingOrSarOfficerRole(incoming().reportedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(blockId)
+                    && incoming().blockId == blockId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().obstacleTypeCode in ['FLOOD', 'LANDSLIDE', 'FALLEN_TREE', 'BRIDGE_COLLAPSE', 'DEBRIS_EARTHQUAKE', 'OTHER']
+                    && incoming().statusCode in ['ACTIVE_BLOCKED', 'PARTIAL_PASSABLE', 'CLEARED']
+                    && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
+                    && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
+                    && incoming().isSimulation is bool
+                    && (!('reportedByNip' in incoming()) || (incoming().reportedByNip is string && incoming().reportedByNip.size() <= 40))
+                    && isRoutingOrSarOfficerRole(incoming().reportedByRole);
+      allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
+    }
+
+    match /sar_search_grids/{gridId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(gridId)
+                    && incoming().gridId == gridId
+                    && incoming().priorityCode in ['P1_KRITIS', 'P2_TINGGI', 'P3_SEDANG']
+                    && incoming().statusCode in ['PLANNED', 'SEARCHING', 'CLEARED_NEGATIVE', 'VICTIM_FOUND']
+                    && incoming().centerLat is number && incoming().centerLat >= -90 && incoming().centerLat <= 90
+                    && incoming().centerLon is number && incoming().centerLon >= -180 && incoming().centerLon <= 180
+                    && incoming().victimFoundCount is int && incoming().victimFoundCount >= 0 && incoming().victimFoundCount <= 10000
+                    && incoming().isSimulation is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isRoutingOrSarOfficerRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(gridId)
+                    && incoming().gridId == gridId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().priorityCode in ['P1_KRITIS', 'P2_TINGGI', 'P3_SEDANG']
+                    && incoming().statusCode in ['PLANNED', 'SEARCHING', 'CLEARED_NEGATIVE', 'VICTIM_FOUND']
+                    && incoming().centerLat is number && incoming().centerLat >= -90 && incoming().centerLat <= 90
+                    && incoming().centerLon is number && incoming().centerLon >= -180 && incoming().centerLon <= 180
+                    && incoming().victimFoundCount is int && incoming().victimFoundCount >= 0 && incoming().victimFoundCount <= 10000
+                    && incoming().isSimulation is bool
+                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isRoutingOrSarOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
+    }
   }
 }
 

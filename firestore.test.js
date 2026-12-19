@@ -2284,6 +2284,303 @@ test("Emergency budget plans validate status enum including DITOLAK and optional
   await assertFails(alice.collection("emergency_budget_plans").doc("RKB-001").delete());
 });
 
+// 33. JITUPASNA 5 Sektor Penuh (jitupasna_damage_records & jitupasna_loss_records) Rules Tests
+test("JITUPASNA damage and loss rules enforce auth, RBAC, 5-sector enums, state machine, createdAt immutability, and block delete", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validDamage = {
+    damageId: "JTP-DMG-001",
+    incidentId: "INC-MM-ACTIVE",
+    sectorCode: "INFRASTRUKTUR",
+    subSector: "Jembatan Air Dikit",
+    damageLevelCode: "RUSAK_BERAT",
+    district: "Air Dikit",
+    locationDetail: "Desa Air Dikit Jembatan Lintas",
+    volume: 1.0,
+    unitLabel: "Unit",
+    unitCostRupiah: 450000000,
+    damageValueRupiah: 450000000,
+    recoveryNeedRupiah: 500000000,
+    photoUri: "",
+    statusCode: "TERDATA",
+    notes: "Oprit jembatan tergerus banjir",
+    recordedByName: "Petugas TRC",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "Koord. TRC",
+    verifiedByName: "",
+    verifiedByNip: "",
+    assessmentDateIso: "2026-12-19",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("jitupasna_damage_records").doc("JTP-DMG-001").set(validDamage));
+  await assertFails(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").set({ ...validDamage, recordedByRole: "Warga" }));
+  await assertFails(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").set({ ...validDamage, sectorCode: "UNKNOWN_SECTOR" }));
+  await assertFails(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").set({ ...validDamage, statusCode: "TERVERIFIKASI_DALA", verifiedByName: "" }));
+  await assertSucceeds(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").set(validDamage));
+  await assertFails(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").update({ createdAt: now + 1000, statusCode: "TERVERIFIKASI_DALA", verifiedByName: "KALAK BPBD" }));
+  // Tidak boleh melompat langsung dari TERDATA ke MASUK_R3P tanpa TERVERIFIKASI_DALA
+  await assertFails(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").update({ statusCode: "MASUK_R3P", verifiedByName: "KALAK BPBD", updatedAt: now + 1500 }));
+  await assertSucceeds(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").update({ statusCode: "TERVERIFIKASI_DALA", verifiedByName: "HITATUN ARAZAK", verifiedByNip: "197401282006041006", updatedAt: now + 2000 }));
+  await assertSucceeds(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").update({ statusCode: "MASUK_R3P", verifiedByName: "KALAK BPBD", verifiedByNip: "197001011999031001", updatedAt: now + 3000 }));
+  await assertFails(alice.collection("jitupasna_damage_records").doc("JTP-DMG-001").delete());
+
+  const validLoss = {
+    lossId: "JTP-LSS-001",
+    incidentId: "INC-MM-ACTIVE",
+    sectorCode: "EKONOMI_PRODUKTIF",
+    lossType: "Nelayan gagal melaut akibat gelombang ekstrem",
+    district: "Teramang Jaya",
+    affectedUnitsOrHouseholds: 45,
+    durationDays: 10,
+    dailyLossRupiah: 200000,
+    lossValueRupiah: 90000000,
+    statusCode: "TERDATA",
+    notes: "Pendataan TPI Pasar Bantal",
+    recordedByName: "Petugas DALA",
+    recordedByNip: "197401282006041006",
+    recordedByRole: "Manajer Pusdalops-PB",
+    verifiedByName: "",
+    verifiedByNip: "",
+    assessmentDateIso: "2026-12-19",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("jitupasna_loss_records").doc("JTP-LSS-001").set(validLoss));
+  await assertFails(alice.collection("jitupasna_loss_records").doc("JTP-LSS-001").set({ ...validLoss, durationDays: 0 }));
+  await assertFails(alice.collection("jitupasna_loss_records").doc("JTP-LSS-001").set({ ...validLoss, recordedByRole: "Tamu" }));
+  await assertSucceeds(alice.collection("jitupasna_loss_records").doc("JTP-LSS-001").set(validLoss));
+  await assertSucceeds(alice.collection("jitupasna_loss_records").doc("JTP-LSS-001").update({ statusCode: "TERVERIFIKASI_DALA", verifiedByName: "HITATUN ARAZAK", verifiedByNip: "197401282006041006", updatedAt: now + 1000 }));
+  await assertFails(alice.collection("jitupasna_loss_records").doc("JTP-LSS-001").delete());
+});
+
+// 34. Dokumen R3P Multi-Pendanaan (r3p_program_items) & Pemantauan Huntap (huntap_relocation_units) Rules Tests
+test("R3P multi-funding and Huntap relocation rules enforce auth, RBAC, enums, bounds, state machine, createdAt immutability, and block delete", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validProgram = {
+    programId: "R3P-PRG-001",
+    incidentId: "INC-MM-ACTIVE",
+    sourceJitupasnaId: "JTP-DMG-001",
+    sectorCode: "INFRASTRUKTUR",
+    activityTitle: "Rekonstruksi Jembatan Air Dikit Multi-Tahun",
+    fundingSourceCode: "APBN_HIBAH_RR",
+    fiscalYear: 2026,
+    targetDistrict: "Air Dikit",
+    budgetPaguRupiah: 500000000,
+    realizationRupiah: 0,
+    physicalProgressPercent: 0,
+    statusCode: "USULAN_R3P",
+    picAgency: "Dinas PUPR",
+    notes: "Pengajuan Dana Hibah RR BNPB",
+    recordedByName: "Petugas DALA",
+    recordedByNip: "197401282006041006",
+    recordedByRole: "Manajer Pusdalops-PB",
+    approvedByName: "",
+    approvedByNip: "",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("r3p_program_items").doc("R3P-PRG-001").set(validProgram));
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").set({ ...validProgram, recordedByRole: "Warga" }));
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").set({ ...validProgram, fundingSourceCode: "DANA_GAIB" }));
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").set({ ...validProgram, fiscalYear: 2019 }));
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").set({ ...validProgram, statusCode: "TERVALIDASI_BAPPEDA", approvedByName: "" }));
+  await assertSucceeds(alice.collection("r3p_program_items").doc("R3P-PRG-001").set(validProgram));
+
+  // createdAt immutable & tidak boleh lompat langsung ke SELESAI
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").update({ createdAt: now + 1000, statusCode: "TERVALIDASI_BAPPEDA", approvedByName: "KALAK BPBD" }));
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").update({ statusCode: "SELESAI", approvedByName: "KALAK BPBD", updatedAt: now + 1500 }));
+  await assertSucceeds(alice.collection("r3p_program_items").doc("R3P-PRG-001").update({ statusCode: "TERVALIDASI_BAPPEDA", approvedByName: "KALAK BPBD", approvedByNip: "197001011999031001", updatedAt: now + 2000 }));
+  await assertSucceeds(alice.collection("r3p_program_items").doc("R3P-PRG-001").update({ statusCode: "PELAKSANAAN", realizationRupiah: 250000000, physicalProgressPercent: 50, approvedByName: "KALAK BPBD", updatedAt: now + 3000 }));
+  await assertSucceeds(alice.collection("r3p_program_items").doc("R3P-PRG-001").update({ statusCode: "SELESAI", realizationRupiah: 500000000, physicalProgressPercent: 100, approvedByName: "KALAK BPBD", updatedAt: now + 4000 }));
+  await assertFails(alice.collection("r3p_program_items").doc("R3P-PRG-001").delete());
+
+  const validHuntap = {
+    huntapId: "HNT-001",
+    incidentId: "INC-MM-ACTIVE",
+    siteName: "Tapak Relokasi Huntap Bukit Makmur",
+    district: "Kota Mukomuko",
+    originHazardZone: "KRB Zona Merah Tsunami",
+    isRelocationSafeKrb: true,
+    targetUnits: 40,
+    completedUnits: 12,
+    stageCode: "BANGUNAN_STRUKTUR",
+    progressPercent: 65,
+    hasCleanWaterPsu: true,
+    hasElectricityAccess: true,
+    hasDisabilityRamp: true,
+    photoUri: "",
+    notes: "Sesuai Perda RTRW 12/2025",
+    recordedByName: "Petugas Perkim",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "Koord. TRC",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("huntap_relocation_units").doc("HNT-001").set(validHuntap));
+  await assertFails(alice.collection("huntap_relocation_units").doc("HNT-001").set({ ...validHuntap, recordedByRole: "Masyarakat" }));
+  await assertFails(alice.collection("huntap_relocation_units").doc("HNT-001").set({ ...validHuntap, completedUnits: 50 }));
+  await assertFails(alice.collection("huntap_relocation_units").doc("HNT-001").set({ ...validHuntap, stageCode: "TAHAP_ILEGAL" }));
+  await assertSucceeds(alice.collection("huntap_relocation_units").doc("HNT-001").set(validHuntap));
+  await assertFails(alice.collection("huntap_relocation_units").doc("HNT-001").update({ createdAt: now + 1000, stageCode: "SERAH_TERIMA" }));
+  await assertSucceeds(alice.collection("huntap_relocation_units").doc("HNT-001").update({ stageCode: "SERAH_TERIMA", completedUnits: 40, progressPercent: 100, updatedAt: now + 2000 }));
+  await assertFails(alice.collection("huntap_relocation_units").doc("HNT-001").delete());
+});
+
+// 35. Telemetri Sensor EWS (ews_sensors & ews_reading_history) Rules Tests
+test("EWS telemetry sensors and append-only reading history enforce auth, RBAC, threshold order, bounds, and immutability", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validSensor = {
+    sensorId: "EWS-MANJUNTO-01",
+    sensorName: "AWLR Bendung Air Manjunto (BWS)",
+    district: "Lubuk Pinang",
+    riverOrStation: "DAS Air Manjunto",
+    sensorTypeCode: "WATER_LEVEL_AWLR",
+    currentValue: 175.5,
+    unitLabel: "cm",
+    waspadaThreshold: 150.0,
+    siagaThreshold: 200.0,
+    awasThreshold: 250.0,
+    statusCode: "WASPADA",
+    batteryPct: 92,
+    latitude: -2.4510,
+    longitude: 101.1520,
+    isSimulation: false,
+    dataSource: "TMA_BWS_AWLR",
+    linkedTmaStationId: "manjunto_weir",
+    recordedByName: "Ahmad Hidayat Syah",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "Koord. TRC",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("ews_sensors").doc("EWS-MANJUNTO-01").set(validSensor));
+  await assertFails(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").set({ ...validSensor, recordedByRole: "Warga" }));
+  await assertFails(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").set({ ...validSensor, siagaThreshold: 140.0 }));
+  await assertFails(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").set({ ...validSensor, batteryPct: 120 }));
+  await assertFails(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").set({ ...validSensor, statusCode: "DARURAT_PALSU" }));
+  await assertSucceeds(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").set(validSensor));
+  await assertFails(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").update({ createdAt: now + 1000, currentValue: 210.0, statusCode: "SIAGA" }));
+  await assertSucceeds(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").update({ currentValue: 215.0, statusCode: "SIAGA", updatedAt: now + 2000 }));
+  await assertFails(alice.collection("ews_sensors").doc("EWS-MANJUNTO-01").delete());
+
+  const validReading = {
+    readingId: "EWS-RD-001",
+    sensorId: "EWS-MANJUNTO-01",
+    sensorName: "AWLR Bendung Air Manjunto (BWS)",
+    district: "Lubuk Pinang",
+    sensorTypeCode: "WATER_LEVEL_AWLR",
+    readingValue: 215.0,
+    unitLabel: "cm",
+    statusCode: "SIAGA",
+    isSimulation: false,
+    dataSource: "TMA_BWS_AWLR",
+    notes: "Elevasi sungai naik akibat hujan hulu",
+    recordedByName: "Ahmad Hidayat Syah",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "Koord. TRC",
+    recordedAt: now + 2000,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("ews_reading_history").doc("EWS-RD-001").set(validReading));
+  await assertFails(alice.collection("ews_reading_history").doc("EWS-RD-001").set({ ...validReading, recordedByRole: "Tamu" }));
+  await assertFails(alice.collection("ews_reading_history").doc("EWS-RD-001").set({ ...validReading, readingValue: -5.0 }));
+  await assertSucceeds(alice.collection("ews_reading_history").doc("EWS-RD-001").set(validReading));
+  await assertFails(alice.collection("ews_reading_history").doc("EWS-RD-001").update({ readingValue: 100.0 }));
+  await assertFails(alice.collection("ews_reading_history").doc("EWS-RD-001").delete());
+});
+
+// 36. Routing Evakuasi Dinamis (road_block_reports) & Peta Sektor/Grid SAR (sar_search_grids) Rules Tests
+test("Road block reports and SAR search grids enforce auth, RBAC, enum/bounds validation, createdAt immutability, and no deletion", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validBlock = {
+    blockId: "BLK-SELAGAN-01",
+    routeRefId: "RT-01",
+    title: "Genangan Jembatan Selagan Kota Mukomuko",
+    district: "Kota Mukomuko",
+    obstacleTypeCode: "FLOOD",
+    statusCode: "ACTIVE_BLOCKED",
+    latitude: -2.5765,
+    longitude: 101.1190,
+    severityNote: "Luapan sungai 60 cm menutup oprit jembatan",
+    bypassRecommendation: "Alihkan via Jalan Poros Air Manjunto",
+    isSimulation: false,
+    reportedByName: "Ahmad Hidayat Syah",
+    reportedByNip: "197302182006041005",
+    reportedByRole: "Koord. TRC",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("road_block_reports").doc("BLK-SELAGAN-01").set(validBlock));
+  await assertFails(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").set({ ...validBlock, reportedByRole: "Warga" }));
+  await assertFails(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").set({ ...validBlock, obstacleTypeCode: "TIDAK_VALID" }));
+  await assertFails(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").set({ ...validBlock, latitude: 120.0 }));
+  await assertSucceeds(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").set(validBlock));
+  await assertFails(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").update({ createdAt: now + 1000, statusCode: "CLEARED" }));
+  await assertSucceeds(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").update({ statusCode: "CLEARED", updatedAt: now + 2000 }));
+  await assertFails(alice.collection("road_block_reports").doc("BLK-SELAGAN-01").delete());
+
+  const validGrid = {
+    gridId: "SAR-A1-MMK",
+    gridCode: "A-1",
+    incidentId: "OPS-AKTIF",
+    sectorName: "Sektor Pesisir Pantai Indah",
+    district: "Kota Mukomuko",
+    priorityCode: "P1_KRITIS",
+    statusCode: "SEARCHING",
+    assignedUnit: "Basarnas + TRC BPBD",
+    centerLat: -2.5750,
+    centerLon: 101.1140,
+    halfSpanLatDeg: 0.015,
+    halfSpanLonDeg: 0.017,
+    victimFoundCount: 0,
+    notes: "Penyisiran perahu karet",
+    isSimulation: false,
+    recordedByName: "Ahmad Hidayat Syah",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "Basarnas Mukomuko",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("sar_search_grids").doc("SAR-A1-MMK").set(validGrid));
+  await assertFails(alice.collection("sar_search_grids").doc("SAR-A1-MMK").set({ ...validGrid, recordedByRole: "Masyarakat" }));
+  await assertFails(alice.collection("sar_search_grids").doc("SAR-A1-MMK").set({ ...validGrid, victimFoundCount: -1 }));
+  await assertFails(alice.collection("sar_search_grids").doc("SAR-A1-MMK").set({ ...validGrid, statusCode: "STATUS_ILEGAL" }));
+  await assertSucceeds(alice.collection("sar_search_grids").doc("SAR-A1-MMK").set(validGrid));
+  await assertFails(alice.collection("sar_search_grids").doc("SAR-A1-MMK").update({ createdAt: now + 1000, statusCode: "CLEARED_NEGATIVE" }));
+  await assertSucceeds(alice.collection("sar_search_grids").doc("SAR-A1-MMK").update({ statusCode: "VICTIM_FOUND", victimFoundCount: 2, updatedAt: now + 2000 }));
+  await assertFails(alice.collection("sar_search_grids").doc("SAR-A1-MMK").delete());
+});
+
+
+
+
 
 
 

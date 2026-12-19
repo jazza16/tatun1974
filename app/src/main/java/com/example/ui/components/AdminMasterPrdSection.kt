@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 12
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 16
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -190,16 +190,16 @@ object AdminPrdChecklistStore {
         // --- SUDAH TERPASANG (MODUL LINTAS KLASTER & INFRASTRUKTUR v2.1.0) ---
         PrdChecklistItem(
             id = "prd_roadmap_iot_ews",
-            title = "Kerangka HUD Telemetri Sensor EWS / IoT Lapangan (Preset Memori)",
-            category = "v2.1.0 • Tab 13 Komando TRC",
-            note = "Terpasang via EwsSensorRepository & EwsAndGeoJsonZonasiPanel (Tab 13): masih berbasis preset/simulasi memori aplikasi, belum terhubung telemetri AWLR/ARR real-time persisten.",
+            title = "Telemetri Sensor EWS Real-Time & Persisten (AWLR BWS / ARR / Open-Meteo)",
+            category = "v2.1.2 • Tab 13 (Room v35)",
+            note = "Terpasang via EwsTelemetryManager & EwsAndGeoJsonZonasiPanel (Tab 13): Room v35 (ews_sensors, ews_reading_history), grafik deret waktu Canvas persisten, jembatan TMA nyata BWS Sumatera VII, sync curah hujan Open-Meteo Live, pemisahan DATA SIMULASI vs TELEMETRI NYATA, & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "prd_roadmap_geojson_krb",
-            title = "Kerangka Deskriptif Zonasi KRB & RPB/RTRW GeoJSON per Desa",
-            category = "v2.1.0 • Tab 13 Komando TRC",
-            note = "Terpasang via GeoJsonZonasiRepository & EwsAndGeoJsonZonasiPanel (Tab 13): berkas res/raw/krb_mukomuko.geojson belum dirender penuh sebagai poligon interaktif & kalkulasi jiwa terpapar.",
+            title = "Overlay Poligon Interaktif krb_mukomuko.geojson & Jiwa Terpapar KRB",
+            category = "v2.1.2 • Tab 13 (OSMDroid)",
+            note = "Terpasang via KrbGeoJsonParser & KrbGeoJsonInteractiveOsmMap (Tab 13): parsing res/raw/krb_mukomuko.geojson + zona RTRW, render poligon & marker sensor di peta OSMDroid, kalkulasi otomatis jiwa terpapar & radius Waspada/Siaga/Awas terhubung Tab 22.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
@@ -211,9 +211,9 @@ object AdminPrdChecklistStore {
         ),
         PrdChecklistItem(
             id = "prd_roadmap_dynamic_routing",
-            title = "Simulasi Daftar Rute Evakuasi Alternatif & Blokade Jalan Putus",
-            category = "v2.1.0 • Tab 14 Komando TRC",
-            note = "Terpasang via EvacuationRoutingRepository & HeavyEquipmentAndRoutingPanel (Tab 14): masih simulasi daftar rute statis di memori, belum navigasi OSRM turn-by-turn.",
+            title = "Routing Evakuasi Dinamis Turn-by-Turn (OSRM) & Blokade Jalan Putus",
+            category = "v2.1.2 • Tab 14 (Room v36)",
+            note = "Terpasang via DynamicRoutingAndSarManager & HeavyEquipmentAndRoutingPanel (Tab 14): routing OSRM live dengan detour otomatis + fallback estimasi luring, peta OSMDroid, & blokade jalan persisten Room v36.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
@@ -335,16 +335,16 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_ews_realtime_geojson_pop",
             title = "Telemetri Sensor EWS Real-Time (AWLR/ARR) & Overlay Interaktif krb_mukomuko.geojson",
-            category = "Belum Terpasang • Jangka Menengah",
-            note = "Tarik data stasiun BBWS/PUPR beserta grafik muka air persisten, render penuh poligon krb_mukomuko.geojson di peta, & hitung otomatis estimasi jiwa terpapar.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 13 (Room v35)",
+            note = "Terpasang (Tab 13 • Room v35): grafik muka air/curah hujan persisten (ews_reading_history), jembatan TMA nyata BWS (TmaMonitoringRepository) + sync Open-Meteo Live, peta poligon interaktif krb_mukomuko.geojson (OSMDroid), kalkulasi jiwa terpapar & radius siaga non-PII, serta aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_dynamic_osrm_sar_grid",
             title = "Routing Evakuasi Dinamis Turn-by-Turn (OSRM) & Peta Sektor/Grid SAR Gabungan",
-            category = "Belum Terpasang • Jangka Menengah",
-            note = "Navigasi dinamis GPS warga ke shelter terdekat menghindari titik jalan putus/longsor terverifikasi petugas & peta grid sektor pencarian SAR.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 14 (Room v36)",
+            note = "Terpasang (Tab 14 • Room v36): kalkulasi rute OSRM turn-by-turn dengan detour otomatis menghindari blokade aktif + fallback estimasi luring, laporan blokade jalan persisten (road_block_reports), peta sektor/grid SAR gabungan (sar_search_grids), laporan non-PII, & aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_external_cluster_portal",
@@ -372,16 +372,16 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_jitupasna_5_sector",
             title = "JITUPASNA Lengkap 5 Sektor & Pemisahan Damage vs Loss (Perka BNPB 15/2011)",
-            category = "Belum Terpasang • Jangka Panjang",
-            note = "Memisahkan nilai Kerusakan Fisik (Damage) vs Kerugian Ekonomi/Arus Pendapatan Hilang (Loss) pada Permukiman, Infrastruktur, Ekonomi Produktif, Sosial, & Lintas Sektor.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 24 (JITUPASNA)",
+            note = "Terpasang (Tab 24 • Room v33): pemisahan ketat Kerusakan Fisik (Damage) vs Kerugian Ekonomi (Loss) lintas 5 sektor resmi Perka BNPB 15/2011, jembatan baseline SSOT DALA, mesin status verifikasi DALA -> R3P, ekspor BNPB/CSV, agregasi non-PII Pusdalops, & aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_r3p_huntap_relocation",
             title = "Penyusunan Dokumen R3P Multi-Pendanaan (Perban 5/2017) & Pemantauan Huntap",
-            category = "Belum Terpasang • Jangka Panjang",
-            note = "Matriks R3P lintas tahun & sumber dana (APBD/APBN/Hibah RR/CSR), pemulihan infrastruktur/ekonomi non-rumah, & pelacakan Hunian Tetap/relokasi KRB.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 25 (R3P & Huntap)",
+            note = "Terpasang (Tab 25 • Room v34): matriks R3P multi-tahun & 5 sumber pendanaan (APBD/APBN Hibah RR/K-L/CSR/APBDes), jembatan impor langsung JITUPASNA terverifikasi (Perka 15/2011), alur validasi berjenjang (Usulan -> Tervalidasi R3P -> Pelaksanaan -> BAST), pemantauan Hunian Tetap/relokasi KRB-aman RTRW 12/2025 + PSU, agregasi non-PII Pusdalops, & aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_dibi_satudata_export",
@@ -662,10 +662,10 @@ fun AdminMasterPrdSection(
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Ketangguhan v2.1.2 (Terpasang Tab 0–22 • Room v31)",
+                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Ketangguhan v2.1.2 (Terpasang Tab 0–25 • Room v36)",
                             body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko, serta Siklus Waktu Status Keadaan Darurat (Room v25).\n" +
-                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–22): Mesh Offline TRC (Fix Error 8032), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Kerangka EWS & GeoJSON, Alat Berat & Rute, Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), serta Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22).\n" +
-                                "• Koneksi Otomatis Laporan Harian Pusdalops (CrossModuleOpsAggregator non-PII), E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), Backup Terjadwal Firestore ke Cloud Storage, & aturan Firestore produksi aktif (17/17 pass & deployed).",
+                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–25): Mesh Offline TRC (Fix Error 8032), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Telemetri EWS Persisten + Grafik AWLR/ARR + Overlay Poligon Interaktif krb_mukomuko.geojson (Tab 13 • Room v35), Routing Evakuasi OSRM Dinamis + Blokade Jalan + Grid SAR Gabungan & Alat Berat (Tab 14 • Room v36), Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22), JITUPASNA 5 Sektor Penuh Damage vs Loss Perka BNPB 15/2011 & Jembatan SSOT DALA (Tab 24), serta Dokumen R3P Multi-Pendanaan Perban BNPB 5/2017 & Pemantauan Huntap Relokasi KRB (Tab 25).\n" +
+                                "• Koneksi Otomatis Laporan Harian Pusdalops (CrossModuleOpsAggregator non-PII), E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), Backup Terjadwal Firestore ke Cloud Storage, & aturan Firestore produksi aktif.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
@@ -675,13 +675,13 @@ fun AdminMasterPrdSection(
                         )
                         PrdSummaryBlock(
                             title = "Master PRD Gap — Prioritas Jangka Menengah (Integrasi Nyata & Blackout)",
-                            body = "• Konversi Simulasi ke Data Nyata: Telemetri EWS real-time (AWLR/ARR BBWS/PUPR + grafik muka air), overlay poligon interaktif krb_mukomuko.geojson + estimasi jiwa terpapar, serta Routing Evakuasi dinamis turn-by-turn (OSRM) & Grid SAR gabungan.\n" +
-                                "• Kolaborasi & Blackout: Portal/Akun Eksternal 2-Arah OPD, TNI/Polri, Basarnas & PMI (BKO/SPMT), Mode Offline SMS Fallback, & Buku Log Radio VHF/HF BPBD–RAPI–ORARI.",
+                            body = "• Terpasang Terbaru: Telemetri EWS Persisten + Overlay KRB GeoJSON (Tab 13 • Room v35) & Routing Evakuasi Dinamis OSRM + Blokade Jalan + Grid SAR Gabungan (Tab 14 • Room v36).\n" +
+                                "• Masih Dalam Antrean: Portal/Akun Eksternal 2-Arah OPD/TNI/Polri/Basarnas/PMI (BKO/SPMT), Mode Offline SMS Fallback, & Buku Log Radio VHF/HF BPBD–RAPI–ORARI.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Master PRD Gap — Prioritas Jangka Panjang & Pra-Play Store",
-                            body = "• Pasca-Bencana Lengkap: JITUPASNA 5 Sektor dengan pemisahan eksplisit Damage vs Loss (Perka BNPB 15/2011) serta Dokumen R3P lintas pendanaan (Perban 5/2017) & pemantauan Huntap/relokasi KRB.\n" +
+                            body = "• Pasca-Bencana Lanjutan: JITUPASNA 5 Sektor Damage vs Loss (Tab 24 • Room v33) & Dokumen R3P Multi-Pendanaan + Pemantauan Huntap Relokasi KRB (Tab 25 • Room v34) sudah terpasang.\n" +
                                 "• Interoperabilitas & API Resmi: Ekspor otomatis DIBI BNPB & Satu Data (kode Kemendagri/XML/JSON) serta koneksi live PKS Disdukcapil, TTE tersertifikasi BSrE BSSN, & Live API InaRISK/BRIN GEOMIMO.\n" +
                                 "• Pra-Rilis Play Console: Atribusi resmi instansi, applicationId permanen, Google Play In-App Updates, URL Privasi .go.id + Data Safety, & Akun Uji App Access.",
                             isDark = isDark

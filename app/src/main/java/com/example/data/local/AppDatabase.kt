@@ -51,9 +51,17 @@ import androidx.room.RoomDatabase
         DestanaAssessmentEntity::class,
         KsbSpabUnitEntity::class,
         CommunityDrillLogEntity::class,
-        VulnerableEvacPriorityEntity::class
+        VulnerableEvacPriorityEntity::class,
+        JitupasnaDamageEntity::class,
+        JitupasnaLossEntity::class,
+        R3pProgramEntity::class,
+        HuntapProgressEntity::class,
+        EwsSensorEntity::class,
+        EwsReadingHistoryEntity::class,
+        RoadBlockReportEntity::class,
+        SarSearchGridEntity::class
     ],
-    version = 32,
+    version = 36,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -83,6 +91,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun livestockLivelihoodDao(): LivestockLivelihoodDao
     abstract fun destanaKsbSpabDao(): DestanaKsbSpabDao
     abstract fun vulnerableEvacPriorityDao(): VulnerableEvacPriorityDao
+    abstract fun jitupasnaDao(): JitupasnaDao
+    abstract fun r3pHuntapDao(): R3pHuntapDao
+    abstract fun ewsTelemetryDao(): EwsTelemetryDao
+    abstract fun dynamicRoutingAndSarDao(): DynamicRoutingAndSarDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -699,6 +711,247 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_32_33 = object : androidx.room.migration.Migration(32, 33) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `jitupasna_damage_records` (
+                        `damageId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sectorCode` TEXT NOT NULL,
+                        `subSector` TEXT NOT NULL,
+                        `damageLevelCode` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `locationDetail` TEXT NOT NULL,
+                        `volume` REAL NOT NULL,
+                        `unitLabel` TEXT NOT NULL,
+                        `unitCostRupiah` INTEGER NOT NULL,
+                        `damageValueRupiah` INTEGER NOT NULL,
+                        `recoveryNeedRupiah` INTEGER NOT NULL,
+                        `photoUri` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `verifiedByName` TEXT NOT NULL,
+                        `verifiedByNip` TEXT NOT NULL,
+                        `assessmentDateIso` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`damageId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `jitupasna_loss_records` (
+                        `lossId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sectorCode` TEXT NOT NULL,
+                        `lossType` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `affectedUnitsOrHouseholds` INTEGER NOT NULL,
+                        `durationDays` INTEGER NOT NULL,
+                        `dailyLossRupiah` INTEGER NOT NULL,
+                        `lossValueRupiah` INTEGER NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `verifiedByName` TEXT NOT NULL,
+                        `verifiedByNip` TEXT NOT NULL,
+                        `assessmentDateIso` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`lossId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `r3p_program_items` (
+                        `programId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sourceJitupasnaId` TEXT NOT NULL,
+                        `sectorCode` TEXT NOT NULL,
+                        `activityTitle` TEXT NOT NULL,
+                        `fundingSourceCode` TEXT NOT NULL,
+                        `fiscalYear` INTEGER NOT NULL,
+                        `targetDistrict` TEXT NOT NULL,
+                        `budgetPaguRupiah` INTEGER NOT NULL,
+                        `realizationRupiah` INTEGER NOT NULL,
+                        `physicalProgressPercent` INTEGER NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `picAgency` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `approvedByName` TEXT NOT NULL,
+                        `approvedByNip` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`programId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `huntap_relocation_units` (
+                        `huntapId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `siteName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `originHazardZone` TEXT NOT NULL,
+                        `isRelocationSafeKrb` INTEGER NOT NULL,
+                        `targetUnits` INTEGER NOT NULL,
+                        `completedUnits` INTEGER NOT NULL,
+                        `stageCode` TEXT NOT NULL,
+                        `progressPercent` INTEGER NOT NULL,
+                        `hasCleanWaterPsu` INTEGER NOT NULL,
+                        `hasElectricityAccess` INTEGER NOT NULL,
+                        `hasDisabilityRamp` INTEGER NOT NULL,
+                        `photoUri` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`huntapId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ews_sensors` (
+                        `sensorId` TEXT NOT NULL,
+                        `sensorName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `riverOrStation` TEXT NOT NULL,
+                        `sensorTypeCode` TEXT NOT NULL,
+                        `currentValue` REAL NOT NULL,
+                        `unitLabel` TEXT NOT NULL,
+                        `waspadaThreshold` REAL NOT NULL,
+                        `siagaThreshold` REAL NOT NULL,
+                        `awasThreshold` REAL NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `batteryPct` INTEGER NOT NULL,
+                        `latitude` REAL NOT NULL,
+                        `longitude` REAL NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `dataSource` TEXT NOT NULL,
+                        `linkedTmaStationId` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`sensorId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ews_reading_history` (
+                        `readingId` TEXT NOT NULL,
+                        `sensorId` TEXT NOT NULL,
+                        `sensorName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `sensorTypeCode` TEXT NOT NULL,
+                        `readingValue` REAL NOT NULL,
+                        `unitLabel` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `dataSource` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `recordedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`readingId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_35_36 = object : androidx.room.migration.Migration(35, 36) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `road_block_reports` (
+                        `blockId` TEXT NOT NULL,
+                        `routeRefId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `obstacleTypeCode` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `latitude` REAL NOT NULL,
+                        `longitude` REAL NOT NULL,
+                        `severityNote` TEXT NOT NULL,
+                        `bypassRecommendation` TEXT NOT NULL,
+                        `photoUri` TEXT NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `reportedByName` TEXT NOT NULL,
+                        `reportedByNip` TEXT NOT NULL,
+                        `reportedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`blockId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sar_search_grids` (
+                        `gridId` TEXT NOT NULL,
+                        `gridCode` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sectorName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `priorityCode` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `assignedUnit` TEXT NOT NULL,
+                        `centerLat` REAL NOT NULL,
+                        `centerLon` REAL NOT NULL,
+                        `halfSpanLatDeg` REAL NOT NULL,
+                        `halfSpanLonDeg` REAL NOT NULL,
+                        `victimFoundCount` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`gridId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -722,7 +975,11 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_28_29,
                     MIGRATION_29_30,
                     MIGRATION_30_31,
-                    MIGRATION_31_32
+                    MIGRATION_31_32,
+                    MIGRATION_32_33,
+                    MIGRATION_33_34,
+                    MIGRATION_34_35,
+                    MIGRATION_35_36
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {
