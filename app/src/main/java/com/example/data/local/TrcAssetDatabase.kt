@@ -27,7 +27,11 @@ abstract class TrcAssetDatabase : RoomDatabase() {
                     TrcAssetDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .fallbackToDestructiveMigration(true)
+                    .apply {
+                        if (com.example.BuildConfig.DEBUG) {
+                            fallbackToDestructiveMigration(true)
+                        }
+                    }
                     .build()
                     .also { INSTANCE = it }
             }

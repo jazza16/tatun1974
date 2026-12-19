@@ -28,6 +28,7 @@ data class HuntaraUnitEntity(
     val status: String,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -51,6 +52,7 @@ data class DisabilityAidNeedEntity(
     val fulfillmentStatus: String,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -76,6 +78,7 @@ data class GbvProtectionReportEntity(
     val caseStatus: String,
     val confidentialityConsent: Boolean,
     val reportedByRole: String,
+    val recordedByNip: String = "",
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: String

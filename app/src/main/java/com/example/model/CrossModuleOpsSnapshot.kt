@@ -54,6 +54,10 @@ data class CrossModuleOpsSnapshot(
     val ksbCount: Int = 0,
     val spabCount: Int = 0,
     val communityDrillsCompletedCount: Int = 0,
+    val vulnerableEvacTotalCount: Int = 0, // AGREGAT NON-PII (UU PDP 27/2022)
+    val vulnerableEvacP1Count: Int = 0,
+    val vulnerableEvacMedDeviceCount: Int = 0,
+    val vulnerableEvacSafeCount: Int = 0,
     val generatedAtMillis: Long = System.currentTimeMillis()
 ) {
     /**
@@ -70,7 +74,8 @@ data class CrossModuleOpsSnapshot(
                 huntaraUnitsCount + disabilityAidsNeededQty + disabilityAidsFulfilledQty + gbvAggregateReportCount +
                 livestockSheltersCount + livelihoodAssetsCount + feedDistributionsCount +
                 opdCoordinationsCount + donationRecordsCount + rehabRecordsCount +
-                destanaCount + ksbCount + spabCount + communityDrillsCompletedCount
+                destanaCount + ksbCount + spabCount + communityDrillsCompletedCount +
+                vulnerableEvacTotalCount
             return statusActive || totalOpsRecords > 0
         }
 
@@ -107,6 +112,7 @@ object CrossModuleOpsFormatter {
         appendLine("• Huntara & GEDSI (Non-PII): ${snapshot.huntaraUnitsCount} bilik (${snapshot.huntaraCompliantCount} layak ≥3,5 m²/jiwa, ramp: ${snapshot.huntaraRampUnitsCount}, CFS: ${snapshot.huntaraCfsUnitsCount}) • alat bantu disabilitas: ${snapshot.disabilityAidsFulfilledQty}/${snapshot.disabilityAidsNeededQty + snapshot.disabilityAidsFulfilledQty} terpenuhi • laporan aman GBV: ${snapshot.gbvAggregateReportCount} kasus (agregat anonim).")
         appendLine("• Ternak & Aset Kerja: ${snapshot.livestockSheltersCount} kandang (${snapshot.livestockCompliantSheltersCount} layak Permentan 14/2024) • ternak hidup: ${snapshot.livestockAliveCount} ekor (mati: ${snapshot.livestockDeceasedCount}) • aset/perahu: ${snapshot.livelihoodAssetsCount} unit (${snapshot.livelihoodInsuredCount} terdaftar asuransi) • distribusi pakan/vet: ${snapshot.feedDistributionsCount} log.")
         appendLine("• Ketangguhan Desa/Sekolah (Non-PII): ${snapshot.destanaCount} Destana (Utama/Madya: ${snapshot.destanaUtamaMadyaCount}) • ${snapshot.ksbCount} KSB • ${snapshot.spabCount} SPAB • gladi selesai/BA: ${snapshot.communityDrillsCompletedCount}.")
+        appendLine("• Prioritas Evakuasi Rentan (Non-PII): ${snapshot.vulnerableEvacTotalCount} jiwa terdata (P1 kritis: ${snapshot.vulnerableEvacP1Count}, alat medis/O2: ${snapshot.vulnerableEvacMedDeviceCount}, aman: ${snapshot.vulnerableEvacSafeCount}).")
         appendLine("• Lintas Klaster: ${snapshot.opdCoordinationsCount} koordinasi OPD • ${snapshot.donationRecordsCount} catatan donasi • ${snapshot.rehabRecordsCount} progres rehabilitasi.")
         appendLine(BTT_DSP_EXCLUSION_NOTE)
     }.trim()

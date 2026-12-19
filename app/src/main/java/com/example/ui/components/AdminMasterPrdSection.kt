@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 10
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 12
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -169,7 +169,7 @@ object AdminPrdChecklistStore {
             id = "prd_quiz_simulasi_v146",
             title = "Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat",
             category = "v1.4.6 • Pra-Bencana & Edukasi",
-            note = "Skenario darurat berjenjang & kuis interaktif 100% offline untuk Masyarakat, Pelajar (SPAB), & Perangkat Desa (Destana) di 15 Kecamatan Mukomuko (catatan: manajemen operasional 20 indikator Destana belum terpasang).",
+            note = "Skenario darurat berjenjang & kuis interaktif 100% offline untuk Masyarakat, Pelajar (SPAB), & Perangkat Desa (Destana) di 15 Kecamatan Mukomuko (terhubung dengan modul operasional 20 indikator Destana/KSB/SPAB di Tab 21).",
             defaultCompleted = true
         ),
         PrdChecklistItem(
@@ -277,36 +277,36 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_missing_person_rfl",
             title = "Pelacakan Korban Hilang, Reuni Keluarga (RFL) & Antemortem DVI",
-            category = "v2.1.1 • Posko, RFL & DVI",
-            note = "Terpasang (Tab 17 • Room v26): pencatatan orang hilang/anak terpisah/DVI, batas SAR 7 hari (UU 29/2014 Ps. 34), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), form Ante-Mortem Merah/Pink (Perkap 12/2011: ≥1 primer / ≥2 sekunder), 8 dasar hukum riil (UU 1/2018 & PP 7/2019, UU 35/2014, Perban 9/2023), & sync Firestore.",
+            category = "v2.1.1 • Tab 17 (RFL & DVI)",
+            note = "Terpasang (Tab 17 • Room v26): pencatatan orang hilang/anak terpisah/DVI, batas SAR 7 hari (UU 29/2014 Ps. 34), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), form Ante-Mortem Merah/Pink (Perkap 12/2011: ≥1 primer / ≥2 sekunder), 8 dasar hukum riil (UU 1/2018 & PP 7/2019, UU 35/2014, Perban 9/2023), scroll penuh, & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_emergency_status_cycle",
             title = "Siklus Waktu Resmi Status Keadaan Darurat (Siaga -> Tanggap -> Transisi)",
-            category = "v2.1.1 • Komando & SKPDB",
+            category = "v2.1.1 • Tab 0 (SKPDB)",
             note = "Terpasang (Room v25): countdown H-3/H-1/kedaluwarsa SK, evaluasi SAR 7 hari (PP 21/2008), perpanjangan SK ke-N, katalog 8 regulasi riil (UU 24/2007, PP 21/2008, PP 22/2008, Perka 3/2016, Perban 4/2020, Perban 3/2022, Permendagri 77/2020, 83/2022), audit log append-only & pengayaan PDF SK Bupati.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_btt_dsp_budget",
             title = "Modul Operasional Realisasi Belanja Tidak Terduga (BTT) & DSP BNPB",
-            category = "v2.1.1 • Keuangan Darurat",
-            note = "Terpasang (Tab 18 • Room v27): RKB & Pagu BTT/DSP/Refocusing DPA, checklist 7 syarat dokumen DSP (Perban BNPB 4/2020), serapan harian Swakelola/Penunjukan Langsung (PerLKPP 6/2024), verifikasi SPJ dengan pemisahan fungsi (Permendagri 77/2020), 8 regulasi riil (PP 12/2019 Ps. 68–69, PP 22/2008 Ps. 6, Perpres 16/2018 jo. 12/2021, UU 24/2007 Ps. 60–61, Permendagri 83/2022 kode 300.2/900), & sync Firestore.",
+            category = "v2.1.1 • Tab 18 (BTT & DSP)",
+            note = "Terpasang (Tab 18 • Room v27): RKB & Pagu BTT/DSP/Refocusing DPA, checklist 7 syarat dokumen DSP (Perban BNPB 4/2020), serapan harian Swakelola/Penunjukan Langsung (PerLKPP 6/2024), verifikasi SPJ dengan pemisahan fungsi (Permendagri 77/2020), scroll penuh, dikecualikan dari Laporan Harian Pusdalops, & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_huntara_gedsi_gbv",
             title = "Pengelolaan Huntara & Perlindungan Rentan (GEDSI, Disabilitas, GBV, CFS)",
-            category = "v2.1.1 • Huntara & GEDSI",
-            note = "Terpasang (Tab 19 • Room v28): standar ruang Huntara ≥3,5 m²/jiwa (Perka BNPB 3/2023), sekat privasi/ventilasi, akses ramp & CFS (PP 42/2020 & PP 78/2021), inventaris alat bantu disabilitas terpilah ULD-PB (Perka 14/2014 & Perban 9/2023), kanal aman GBV/TPKS anonim dengan RBAC ketat (UU 12/2022 Ps. 68 & UU PDP 27/2022), 8 dasar hukum riil, & sync Firestore.",
+            category = "v2.1.1 • Tab 19 (Huntara & GEDSI)",
+            note = "Terpasang (Tab 19 • Room v28): standar ruang Huntara ≥3,5 m²/jiwa (Perka BNPB 3/2023), sekat privasi/ventilasi, akses ramp & CFS (PP 42/2020 & PP 78/2021), inventaris alat bantu disabilitas terpilah ULD-PB (Perka 14/2014 & Perban 9/2023), kanal aman GBV/TPKS anonim dengan RBAC ketat (UU 12/2022 Ps. 68 & UU PDP 27/2022), & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_livestock_livelihood",
             title = "Penanganan Aset Mata Pencaharian, Perahu Kerja & Evakuasi Ternak",
-            category = "v2.1.1 • Ternak & Aset",
-            note = "Terpasang (Tab 20 • Room v29): kandang evakuasi ternak & segregasi sehat/sakit serta sanitasi bangkai (Permentan 14/2024, PP 95/2012 Ps. 107, UU 18/2009 jo. 41/2014), aset perahu/sawah/alsintan + status AUTP/AUTS/Asuransi Nelayan (UU 19/2013, Permentan 40/2015, UU 7/2016, Permen KP 12/2014 & 18/2016), log distribusi pakan/veteriner lintas Dinas, 8 dasar hukum riil, & sync Firestore.",
+            category = "v2.1.1 • Tab 20 (Ternak & Aset)",
+            note = "Terpasang (Tab 20 • Room v29): kandang evakuasi ternak & segregasi sehat/sakit serta sanitasi bangkai (Permentan 14/2024, PP 95/2012 Ps. 107, UU 18/2009 jo. 41/2014), aset perahu/sawah/alsintan + status AUTP/AUTS/Asuransi Nelayan (UU 19/2013, Permentan 40/2015, UU 7/2016, Permen KP 12/2014 & 18/2016), log distribusi pakan/veteriner lintas Dinas, & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
@@ -321,16 +321,16 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_destana_spab_ops",
             title = "Manajemen Operasional Destana (20 Indikator Perka 1/2012), KSB & SPAB",
-            category = "v2.1.1 • Destana, KSB & SPAB",
+            category = "v2.1.2 • Tab 21 (Destana/KSB/SPAB)",
             note = "Terpasang (Tab 21 • Room v30): 20 indikator resmi Perka BNPB 1/2012 (Pratama 20–35, Madya 36–50, Utama 51–60), SNI 8357:2017, KSB/Lumbung Sosial (Permensos 128/2011), SPAB 3 Pilar (Permendikbud 33/2019), jadwal & BA gladi evakuasi, koneksi Laporan Harian Pusdalops & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_vulnerable_evac_priority",
             title = "Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana (By-Name By-Address)",
-            category = "Belum Terpasang • Jangka Menengah",
-            note = "Basis data bersama perangkat desa/Puskesmas untuk lokasi lansia lumpuh atau pasien ketergantungan alat medis di zona merah agar dijemput TRC lebih dulu.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 22 (Evakuasi Rentan)",
+            note = "Terpasang (Tab 22 • Room v31): skoring prioritas otomatis P1/P2/P3 (Merah/Oranye/Kuning), masking bawaan UU PDP No. 27/2022 + persetujuan wajib, 8 dasar hukum resmi, rekap agregat non-PII otomatis ke Laporan Harian Pusdalops, & aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_ews_realtime_geojson_pop",
@@ -662,23 +662,20 @@ fun AdminMasterPrdSection(
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Dapur Umum/WASH (Terpasang)",
-                            body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko.\n" +
-                                "• Lintas Modul Komando TRC (Tab 5–16): Mesh Offline TRC (Fix Error 8032), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Dapur Umum & WASH Posko Standar Sphere (Tab 16 • Room v24), Klaster OPD [Internal BPBD], Rehabilitasi Rumah, Donasi CSR, Portal Transparansi Non-PII, Kerangka EWS & GeoJSON [Preset Memori], serta Alat Berat & Simulasi Rute [Statis].\n" +
-                                "• DaLA Auto-Snapshot Posko, E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), & Backup Terjadwal Firestore ke Cloud Storage.",
+                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Ketangguhan v2.1.2 (Terpasang Tab 0–22 • Room v31)",
+                            body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko, serta Siklus Waktu Status Keadaan Darurat (Room v25).\n" +
+                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–22): Mesh Offline TRC (Fix Error 8032), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Kerangka EWS & GeoJSON, Alat Berat & Rute, Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), serta Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22).\n" +
+                                "• Koneksi Otomatis Laporan Harian Pusdalops (CrossModuleOpsAggregator non-PII), E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), Backup Terjadwal Firestore ke Cloud Storage, & aturan Firestore produksi aktif (17/17 pass & deployed).",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Master PRD Gap — Prioritas Jangka Pendek (Belum Terpasang)",
-                            body = "• Pelacakan Korban Hilang, Reuni Keluarga (Restoring Family Links / RFL), & Form Antemortem awal DVI Polri/Basarnas/PMI.\n" +
-                                "• SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT (catatan: Siklus Waktu Resmi Status Keadaan Darurat sudah terpasang di Room v25).\n" +
-                                "• Modul Realisasi BTT & DSP (RKB pengajuan DSP BNPB/BTT Pemda, serapan harian BBM/logistik/dapur umum, & bukti SPJ darurat), Pengelolaan Huntara (GEDSI/GBV/Disabilitas/CFS), serta Evakuasi Ternak & Aset Mata Pencaharian.",
+                            title = "Master PRD — Status Khusus Kebijakan Pimpinan (Ditunda)",
+                            body = "• SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT: ditahan sementara menunggu izin resmi Bupati Mukomuko (catatan: Siklus Waktu Resmi Status Keadaan Darurat sudah terpasang di Room v25).",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Master PRD Gap — Prioritas Jangka Menengah (Integrasi Nyata & Blackout)",
-                            body = "• Pra-Bencana Komunitas: Manajemen Operasional Destana (20 indikator Perka BNPB 1/2012), KSB & SPAB (pengurus, rambu mikro RT/RW, drill), serta Daftar Prioritas Evakuasi Warga Rentan By-Name By-Address.\n" +
-                                "• Konversi Simulasi ke Data Nyata: Telemetri EWS real-time (AWLR/ARR BBWS/PUPR + grafik muka air), overlay poligon interaktif krb_mukomuko.geojson + estimasi jiwa terpapar, serta Routing Evakuasi dinamis turn-by-turn (OSRM) & Grid SAR gabungan.\n" +
+                            body = "• Konversi Simulasi ke Data Nyata: Telemetri EWS real-time (AWLR/ARR BBWS/PUPR + grafik muka air), overlay poligon interaktif krb_mukomuko.geojson + estimasi jiwa terpapar, serta Routing Evakuasi dinamis turn-by-turn (OSRM) & Grid SAR gabungan.\n" +
                                 "• Kolaborasi & Blackout: Portal/Akun Eksternal 2-Arah OPD, TNI/Polri, Basarnas & PMI (BKO/SPMT), Mode Offline SMS Fallback, & Buku Log Radio VHF/HF BPBD–RAPI–ORARI.",
                             isDark = isDark
                         )
@@ -686,7 +683,7 @@ fun AdminMasterPrdSection(
                             title = "Master PRD Gap — Prioritas Jangka Panjang & Pra-Play Store",
                             body = "• Pasca-Bencana Lengkap: JITUPASNA 5 Sektor dengan pemisahan eksplisit Damage vs Loss (Perka BNPB 15/2011) serta Dokumen R3P lintas pendanaan (Perban 5/2017) & pemantauan Huntap/relokasi KRB.\n" +
                                 "• Interoperabilitas & API Resmi: Ekspor otomatis DIBI BNPB & Satu Data (kode Kemendagri/XML/JSON) serta koneksi live PKS Disdukcapil, TTE tersertifikasi BSrE BSSN, & Live API InaRISK/BRIN GEOMIMO.\n" +
-                                "• Pra-Rilis Play Console: Atribusi resmi instansi, applicationId permanen, Google Play In-App Updates, URL Privasi .go.id + Data Safety, deploy final firestore.rules produksi, & Akun Uji App Access.",
+                                "• Pra-Rilis Play Console: Atribusi resmi instansi, applicationId permanen, Google Play In-App Updates, URL Privasi .go.id + Data Safety, & Akun Uji App Access.",
                             isDark = isDark
                         )
                     } else {

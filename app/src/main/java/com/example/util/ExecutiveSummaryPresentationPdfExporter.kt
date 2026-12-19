@@ -103,7 +103,7 @@ object ExecutiveSummaryPresentationPdfExporter {
         "(Fokus: Kepatuhan Standar Pusdalops Nasional, SKPDB Perka BNPB 3/2016, UU PDP, SPBE/TTE, & IKD)"
 
     val focusBannerText: String =
-        "SIPAGAR KITA v${BuildConfig.VERSION_NAME} dirancang selaras dengan pedoman Pusdalops-PB & SKPDB (Perka BNPB 3/2016), BMKG InaTEWS/CAP XML, Perbup Mukomuko No. 16/2024, serta UU PDP No. 27/2022. Sistem kini mengintegrasikan penuh 15 Tab Komando TRC lintas modul (Mesh Offline TRC + Fix 8032, Aset & Alat Berat QR/GPS, Surveilans Kesehatan Posko WASPADA_KLB, Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR, Portal Transparansi Non-PII, Sensor EWS IoT, GeoJSON KRB, & Routing Evakuasi Dinamis), Triase 4 Warna Anti-Spam, Scan Cepat e-KTP/NIK Terkunci, SKPDB + SK Bupati Garuda Pancasila, Audio Sirine Darurat Autentik, TTE QR berjenjang, serta Mode Sandbox Terisolasi guna mendukung peningkatan IKD Kabupaten Mukomuko."
+        "SIPAGAR KITA v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE} • Room v31) dirancang selaras dengan pedoman Pusdalops-PB & SKPDB (Perka BNPB 3/2016), BMKG InaTEWS/CAP XML, Perbup Mukomuko No. 16/2024, serta UU PDP No. 27/2022. Sistem mengintegrasikan penuh 6 Klaster Komando TRC (Tab 0–22): mulai dari Mesh Offline TRC, Aset/Alat Berat, Kesehatan Posko, Shelter, Klaster OPD, Rehab, Donasi CSR ber-Kwitansi TTE, Portal Non-PII, EWS IoT/GeoJSON & Routing, hingga Dapur Umum & WASH (Tab 16), Cetak Rapid TTE Ketua TRC, Siklus Waktu SK (Room v25), RFL/DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV (Tab 19), Ternak & Aset (Tab 20), Destana 20 Indikator, KSB & SPAB (Tab 21), serta Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP (Tab 22), yang otomatis tersaji di Laporan Harian Pusdalops dan diamankan aturan Cloud Firestore produksi."
 
     fun buildExecutiveSections(): List<ExecutiveSection> = listOf(
         ExecutiveSection(
@@ -180,8 +180,8 @@ object ExecutiveSummaryPresentationPdfExporter {
                     description = "Seluruh dokumen pengesahan memakai TTE Internal QR Code berjenjang (Slide ON/OFF kolom TTE kiri & verifikasi publik bermasking NIP). Laporan warga tidak dapat ditutup 'Selesai' sebelum Petugas TRC mengunggah Foto Bukti Penanganan ber-watermark GPS permanen, dan setiap aksi kritis tercatat pada Immutable Audit Trail."
                 ),
                 ExecutivePoint(
-                    label = "Portal Transparansi Publik Non-PII (UU PDP) & Akuntabilitas Donasi CSR / Klaster OPD",
-                    description = "Menyajikan ringkasan agregat kinerja tanggap darurat, penyaluran logistik, shelter, dan donasi CSR bertanda terima digital tanpa pernah mengekspos data identitas pribadi warga (NIK/alamat rinci), sekaligus memisahkan kewenangan lintas Klaster OPD berbasis RBAC."
+                    label = "Portal Transparansi Publik Non-PII, Perlindungan RFL/GBV/Rentan UU PDP, Pemisahan SPJ & Rules Produksi",
+                    description = "Menyajikan ringkasan agregat kinerja tanggap darurat, penyaluran logistik, shelter, dan donasi CSR ber-Kwitansi TTE QR Petugas Login tanpa mengekspos data pribadi (UU PDP No. 27/2022). Pencarian keluarga RFL dan daftar prioritas warga rentan BNBA memakai masking bawaan tanpa ekspos PII publik, kanal GBV/TPKS anonim ber-RBAC ketat (UU 12/2022), verifikasi SPJ BTT/DSP menerapkan pemisahan fungsi (Permendagri 77/2020), dan seluruh koleksi operasional telah diamankan aturan keamanan Cloud Firestore produksi yang aktif (termasuk dapur_umum_logs, wash_posko_daily, destana_assessments, ksb_spab_units, community_drill_logs, & vulnerable_evac_priorities)."
                 )
             )
         ),
@@ -210,8 +210,8 @@ object ExecutiveSummaryPresentationPdfExporter {
                     description = "Menyediakan Mode Latihan petugas serta Akun Demo Bersama bagi BPBD/pegiat kebencanaan se-Indonesia untuk menjajal alur Lapor–Tanggap dan Ruang Kerja secara aman tanpa menyentuh data operasional produksi Mukomuko."
                 ),
                 ExecutivePoint(
-                    label = "Integrasi Lintas Modul Komando TRC (15 Tab Operasional Terpadu)",
-                    description = "Melengkapi layar Komando TRC dengan Mesh Offline TRC (Nearby Connections + auto-relay Cloud), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR, Portal Transparansi Non-PII, Telemetri Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, serta Routing Evakuasi Dinamis."
+                    label = "Integrasi Lintas Modul Komando TRC (6 Klaster Induk, Tab 0–22) & Koneksi Otomatis Laporan Harian",
+                    description = "Menyatukan Mesh Offline TRC (Nearby Connections + Fix 8032), Aset & Alat Berat ber-QR/GPS, Surveilans Kesehatan Posko (WASPADA_KLB & rujukan IGD), Shelter, Klaster OPD, Rehab Rumah, Donasi CSR ber-Kwitansi TTE, Portal Non-PII, EWS IoT, GeoJSON KRB, & Routing Evakuasi Dinamis bersama modul darurat v2.1.1–v2.1.2: Dapur Umum & WASH Sphere (Tab 16 • guard Demo/Sandbox & input porsi cepat), Cetak PDF/TTE QR Form Kaji Cepat Ketua TRC, Siklus Waktu Status SK (Room v25), RFL/PHK & DVI (Tab 17), Realisasi Anggaran BTT & DSP (Tab 18), Huntara & GEDSI/Disabilitas/GBV/CFS (Tab 19), Evakuasi Ternak & Aset (Tab 20), Destana 20 Indikator, KSB & SPAB (Tab 21), serta Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP (Tab 22 • Room v31). Seluruh aktivitas operasional aktif (RFL/GBV/Rentan hanya agregat anonim; BTT & DSP dikecualikan) otomatis dikonsolidasikan oleh CrossModuleOpsAggregator ke Laporan Harian Pusdalops & PDF Pimpinan."
                 )
             )
         ),
@@ -243,6 +243,10 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ExecutivePoint(
                     label = "Sosialisasi kepada Kades, Lurah, Camat, Masyarakat & Perangkat Daerah",
                     description = "Agar SIPAGAR KITA disosialisasikan secara menyeluruh kepada Kepala Desa (Kades), Lurah, Camat, masyarakat luas, dan perangkat daerah lainnya di Kabupaten Mukomuko sebagai sarana resmi penyampaian informasi kebencanaan, edukasi kesiapsiagaan, pelaporan cepat kejadian di lapangan, serta koordinasi tindak lanjut sesuai tugas dan fungsi masing-masing."
+                ),
+                ExecutivePoint(
+                    label = "Pemisahan Peran Dev vs Dinas (ARSITEK SISTEM)",
+                    description = "Naskah presentasi ini merupakan inisiatif pribadi Pengembang Mandiri (ARSITEK SISTEM) tanpa membebani APBD dan terpisah tegas dari tata naskah dinas internal BPBD Kabupaten Mukomuko; seluruh kewenangan penetapan regulasi, SK operasional, serta komando ASN tetap berada penuh di tangan Pimpinan Daerah dan BPBD."
                 )
             ),
             closingQuote = "\"SIPAGAR KITA v${BuildConfig.VERSION_NAME} diyakini dan dihadirkan sebagai pionir Aplikasi Rujukan resmi kebencanaan Kabupaten Mukomuko bersifat Dual-Entry yang menyatukan informasi kebencanaan, pelaporan masyarakat, operasional petugas, serta kendali pemangku kebijakan dalam satu platform—melampaui capaian aplikasi kebencanaan yang hanya berfokus pada satu aspek penilaian dan capaian tertentu. Melalui naskah paparan ini, kami menyerahkan hasil ikhtiar inovasi teknologi tersebut kepada Pimpinan Pemerintah Daerah dan Kepala Pelaksana BPBD Kabupaten Mukomuko. Keputusan penetapan regulasi, SOP operasional kedinasan, serta pemanfaatan penuhnya sepenuhnya menjadi kewenangan Pimpinan dan Dinas terkait.\""

@@ -823,8 +823,12 @@ abstract class VolunteerDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .addMigrations(MIGRATION_2_3)
-                .fallbackToDestructiveMigration(true)
-                .fallbackToDestructiveMigrationOnDowngrade(true)
+                .apply {
+                    if (com.example.BuildConfig.DEBUG) {
+                        fallbackToDestructiveMigration(true)
+                        fallbackToDestructiveMigrationOnDowngrade(true)
+                    }
+                }
                 .allowMainThreadQueries()
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

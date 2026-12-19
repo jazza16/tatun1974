@@ -50,9 +50,10 @@ import androidx.room.RoomDatabase
         LivestockFeedDistributionEntity::class,
         DestanaAssessmentEntity::class,
         KsbSpabUnitEntity::class,
-        CommunityDrillLogEntity::class
+        CommunityDrillLogEntity::class,
+        VulnerableEvacPriorityEntity::class
     ],
-    version = 30,
+    version = 32,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -81,6 +82,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun huntaraGedsiDao(): HuntaraGedsiDao
     abstract fun livestockLivelihoodDao(): LivestockLivelihoodDao
     abstract fun destanaKsbSpabDao(): DestanaKsbSpabDao
+    abstract fun vulnerableEvacPriorityDao(): VulnerableEvacPriorityDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -631,6 +633,72 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `vulnerable_evac_priorities` (
+                        `recordId` TEXT NOT NULL,
+                        `fullName` TEXT NOT NULL,
+                        `maskedName` TEXT NOT NULL,
+                        `ageYears` INTEGER NOT NULL,
+                        `categoryCode` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `villageName` TEXT NOT NULL,
+                        `addressDetail` TEXT NOT NULL,
+                        `latitude` REAL,
+                        `longitude` REAL,
+                        `hazardZoneCode` TEXT NOT NULL,
+                        `roadAccessCode` TEXT NOT NULL,
+                        `needsMedicalDevice` INTEGER NOT NULL,
+                        `needsAmbulanceOrStretcher` INTEGER NOT NULL,
+                        `needsWheelchair` INTEGER NOT NULL,
+                        `needsSpecialEscort` INTEGER NOT NULL,
+                        `needsRubberBoat` INTEGER NOT NULL,
+                        `livesAloneNoCaregiver` INTEGER NOT NULL,
+                        `medicalNotes` TEXT NOT NULL,
+                        `caregiverName` TEXT NOT NULL,
+                        `caregiverPhone` TEXT NOT NULL,
+                        `dataSourceCode` TEXT NOT NULL,
+                        `priorityScore` INTEGER NOT NULL,
+                        `priorityTierCode` TEXT NOT NULL,
+                        `evacStatusCode` TEXT NOT NULL,
+                        `pdpConsentConfirmed` INTEGER NOT NULL,
+                        `lastVerifiedAt` INTEGER NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`recordId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                listOf(
+                    "huntara_units",
+                    "disability_aid_needs",
+                    "gbv_protection_reports",
+                    "livestock_shelters",
+                    "livelihood_assets",
+                    "livestock_feed_distributions",
+                    "destana_assessments",
+                    "ksb_spab_units",
+                    "community_drill_logs",
+                    "vulnerable_evac_priorities"
+                ).forEach { table ->
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `recordedByNip` TEXT NOT NULL DEFAULT ''")
+                }
+                db.execSQL("ALTER TABLE `emergency_budget_plans` ADD COLUMN `approvedByName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `emergency_budget_plans` ADD COLUMN `approvedByNip` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `emergency_budget_plans` ADD COLUMN `approvedAt` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -652,12 +720,16 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_26_27,
                     MIGRATION_27_28,
                     MIGRATION_28_29,
-                    MIGRATION_29_30
+                    MIGRATION_29_30,
+                    MIGRATION_30_31,
+                    MIGRATION_31_32
                 )
-                // ⚠️ Untuk produksi: ganti fallbackToDestructiveMigration dengan Migration eksplisit
-                // agar antrean PENDING_RELAY (Mesh, Aset, Dapur/WASH, Donasi) tidak hilang saat update.
-                .fallbackToDestructiveMigration(true)
-                .fallbackToDestructiveMigrationOnDowngrade(true)
+                .apply {
+                    if (com.example.BuildConfig.DEBUG) {
+                        fallbackToDestructiveMigration(true)
+                        fallbackToDestructiveMigrationOnDowngrade(true)
+                    }
+                }
                 .allowMainThreadQueries()
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -609,6 +610,11 @@ private fun BudgetRkbSection(
             )
             val src = EmergencyFundingSource.fromCode(p.fundingSource)
             val st = BudgetPlanStatus.fromCode(p.status)
+            val stColor = when (st) {
+                BudgetPlanStatus.DISETUJUI, BudgetPlanStatus.SELESAI_LPJ -> BudGreen
+                BudgetPlanStatus.DITOLAK -> BudRed
+                else -> BudGold
+            }
             Card(
                 colors = CardDefaults.cardColors(containerColor = BudCardBg),
                 border = BorderStroke(1.dp, if (spent > p.totalPaguRupiah) BudRed else BudBorder),
@@ -618,33 +624,97 @@ private fun BudgetRkbSection(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(p.planTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        BudBadge(st.shortLabel, if (st == BudgetPlanStatus.DISETUJUI || st == BudgetPlanStatus.SELESAI_LPJ) BudGreen else BudGold)
+                        BudBadge(st.shortLabel, stColor)
                     }
                     Text("${p.planId} • ${src.shortLabel} (${DisbursementChannel.fromCode(p.disbursementChannel).shortLabel}) • Syarat: $reqDone/$reqTotal", color = Color(0xFF94A3B8), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                     Text("Pagu: ${EmergencyBudgetEvaluator.formatRupiah(p.totalPaguRupiah)} • Serapan: ${EmergencyBudgetEvaluator.formatRupiah(spent)}", color = BudCyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                     Text("SK Status: ${p.skStatusRef} • ${src.refundTargetLabel}", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                    if (p.approvedByName.isNotBlank()) {
+                        val tteNip = if (p.approvedByNip.isNotBlank()) " (NIP ${p.approvedByNip})" else ""
+                        val tteTime = if (p.approvedAt > 0L) " • ${EmergencyBudgetEvaluator.formatTimestampWib(p.approvedAt)}" else ""
+                        val tteLabel = if (st == BudgetPlanStatus.DITOLAK) "Ditolak" else "Disetujui TTE"
+                        Text(
+                            text = "$tteLabel: ${p.approvedByName}$tteNip$tteTime",
+                            color = if (st == BudgetPlanStatus.DITOLAK) BudRed else BudGreen,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     if (canRecord) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (st == BudgetPlanStatus.DRAFT_RKB) {
-                                OutlinedButton(onClick = { scope.launch { manager.advancePlanStatus(p.planId, BudgetPlanStatus.DIAJUKAN, officerRole, context) } }) {
-                                    Text("Ajukan", fontSize = 10.sp)
-                                }
-                            }
-                            if (canApprove && st != BudgetPlanStatus.DISETUJUI && st != BudgetPlanStatus.SELESAI_LPJ) {
                                 OutlinedButton(
                                     onClick = {
                                         scope.launch {
-                                            manager.advancePlanStatus(p.planId, BudgetPlanStatus.DISETUJUI, officerRole, context)
-                                                .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                                            manager.advancePlanStatus(
+                                                planId = p.planId,
+                                                newStatus = BudgetPlanStatus.DIAJUKAN,
+                                                officerRole = officerRole,
+                                                context = context,
+                                                officerName = officerName,
+                                                officerNip = officerNip
+                                            ).onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                                         }
                                     },
-                                    border = BorderStroke(1.dp, BudGreen.copy(alpha = 0.7f))
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Ajukan", fontSize = 10.sp)
+                                }
+                            }
+                            if (canApprove && st == BudgetPlanStatus.DIAJUKAN) {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            manager.advancePlanStatus(
+                                                planId = p.planId,
+                                                newStatus = BudgetPlanStatus.DISETUJUI,
+                                                officerRole = officerRole,
+                                                context = context,
+                                                officerName = officerName,
+                                                officerNip = officerNip
+                                            ).onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, BudGreen.copy(alpha = 0.7f)),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text("Setujui Pagu", color = BudGreen, fontSize = 10.sp)
                                 }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            manager.advancePlanStatus(
+                                                planId = p.planId,
+                                                newStatus = BudgetPlanStatus.DITOLAK,
+                                                officerRole = officerRole,
+                                                context = context,
+                                                officerName = officerName,
+                                                officerNip = officerNip
+                                            ).onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, BudRed.copy(alpha = 0.7f)),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Tolak", color = BudRed, fontSize = 10.sp)
+                                }
                             }
                             if (canApprove && st == BudgetPlanStatus.DISETUJUI) {
-                                OutlinedButton(onClick = { scope.launch { manager.advancePlanStatus(p.planId, BudgetPlanStatus.SELESAI_LPJ, officerRole, context) } }) {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            manager.advancePlanStatus(
+                                                planId = p.planId,
+                                                newStatus = BudgetPlanStatus.SELESAI_LPJ,
+                                                officerRole = officerRole,
+                                                context = context,
+                                                officerName = officerName,
+                                                officerNip = officerNip
+                                            ).onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                                        }
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
                                     Text("Tandai Selesai LPJ", fontSize = 10.sp)
                                 }
                             }

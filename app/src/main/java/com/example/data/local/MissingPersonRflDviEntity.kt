@@ -60,6 +60,9 @@ interface MissingPersonRflDviDao {
     @Query("SELECT * FROM missing_person_rfl_dvi_records WHERE incidentId = :incidentId ORDER BY updatedAt DESC")
     fun observeByIncident(incidentId: String): Flow<List<MissingPersonRflDviEntity>>
 
+    @Query("SELECT * FROM missing_person_rfl_dvi_records WHERE caseId = :caseId LIMIT 1")
+    suspend fun getById(caseId: String): MissingPersonRflDviEntity?
+
     @Query("SELECT * FROM missing_person_rfl_dvi_records WHERE syncStatus = 'PENDING_RELAY' ORDER BY updatedAt ASC")
     suspend fun getPendingRelay(): List<MissingPersonRflDviEntity>
 

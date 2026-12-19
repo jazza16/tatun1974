@@ -23,6 +23,7 @@ data class DestanaAssessmentEntity(
     val signageCount: Int,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -45,6 +46,7 @@ data class KsbSpabUnitEntity(
     val assemblyPointDesc: String,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -64,6 +66,7 @@ data class CommunityDrillLogEntity(
     val statusCode: String, // DIJADWALKAN / SELESAI_TERVERIFIKASI / DITUNDA
     val reportMinutesSummary: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val syncStatus: String

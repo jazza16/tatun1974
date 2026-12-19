@@ -47,6 +47,8 @@ fun CrossModuleCoordinationStrip(
         Triple(19, "Huntara ${snapshot.huntaraUnitsCount}", Color(0xFFA78BFA)),
         Triple(20, "Ternak ${snapshot.livestockAliveCount}", Color(0xFF4ADE80)),
         Triple(21, "Destana ${snapshot.destanaCount}", Color(0xFF14B8A6)),
+        Triple(22, "Rentan ${snapshot.vulnerableEvacTotalCount}", Color(0xFFF43F5E)),
+        Triple(23, "Pasca/DALA", Color(0xFF818CF8)),
         Triple(9, "OPD ${snapshot.opdCoordinationsCount}", Color(0xFF94A3B8))
     )
 

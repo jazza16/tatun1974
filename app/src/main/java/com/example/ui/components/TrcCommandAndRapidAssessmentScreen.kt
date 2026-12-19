@@ -126,7 +126,7 @@ data class KomandoSubTab(
 
 /**
  * 6 Klaster Induk Navigasi Layar Komando TRC & Kaji Cepat BPBD Kabupaten Mukomuko.
- * Mengkonsolidasikan seluruh fungsi operasional dan modul PRD ke dalam arsitektur terstruktur.
+ * Mengkonsolidasikan seluruh 24 tab operasional (0..23) ke dalam siklus pra, saat, dan pasca-bencana.
  */
 enum class KomandoCluster(
     val title: String,
@@ -136,7 +136,7 @@ enum class KomandoCluster(
     val subTabs: List<KomandoSubTab>
 ) {
     KAJI_POSKO(
-        title = "KAJI CEPAT & POSKO",
+        title = "KOMANDO, POSKO & KEMANUSIAAN",
         testTag = "cluster_kaji_posko",
         defaultTabIndex = 0,
         allTabIndices = setOf(0, 1, 3, 7, 8, 16, 17, 19, 20),
@@ -145,13 +145,14 @@ enum class KomandoCluster(
             KomandoSubTab("Personil & Posko", 3, "tab_trc_posko_coordination"),
             KomandoSubTab("Kesehatan Posko", 7, "tab_trc_posko_health"),
             KomandoSubTab("Kapasitas Shelter", 8, "tab_shelter_facility"),
+            KomandoSubTab("Dapur Umum & WASH", 16, "tab_dapur_umum_wash"),
             KomandoSubTab("RFL & DVI", 17, "tab_missing_rfl_dvi"),
             KomandoSubTab("Huntara & GEDSI", 19, "tab_huntara_gedsi"),
             KomandoSubTab("Ternak & Aset", 20, "tab_livestock_livelihood")
         )
     ),
     OPERASI_TRC(
-        title = "OPERASI TRC",
+        title = "OPERASI TRC & MESH",
         testTag = "cluster_operasi_trc",
         defaultTabIndex = 4,
         allTabIndices = setOf(4, 5, 6),
@@ -162,7 +163,7 @@ enum class KomandoCluster(
         )
     ),
     LOGISTIK_DONASI(
-        title = "LOGISTIK & DONASI",
+        title = "LOGISTIK, DONASI & ANGGARAN",
         testTag = "cluster_logistik_donasi",
         defaultTabIndex = 2,
         allTabIndices = setOf(2, 11, 15, 18),
@@ -170,32 +171,33 @@ enum class KomandoCluster(
             KomandoSubTab("Gudang/Logistik", 2, "tab_trc_needs_logistics"),
             KomandoSubTab("Distribusi", 15, "tab_donation_csr"),
             KomandoSubTab("Manajemen Donasi", 11, "tab_donation_management"),
-            KomandoSubTab("BTT & DSP", 18, "tab_btt_dsp_budget")
+            KomandoSubTab("RKB, BTT & DSP", 18, "tab_btt_dsp_budget")
         )
     ),
     PASCA_BENCANA(
         title = "PASCA-BENCANA",
         testTag = "cluster_pasca_bencana",
-        defaultTabIndex = 2,
-        allTabIndices = setOf(2, 10),
+        defaultTabIndex = 23,
+        allTabIndices = setOf(23, 10),
         subTabs = listOf(
-            KomandoSubTab("DALA", 2, "tab_trc_dala"),
+            KomandoSubTab("Ringkasan & Pintu DALA", 23, "tab_pasca_dala_overview"),
             KomandoSubTab("Rehabilitasi Rumah", 10, "tab_rehabilitation_progress")
         )
     ),
     MITIGASI_EWS(
-        title = "MITIGASI & EWS",
+        title = "PRA-BENCANA & MITIGASI",
         testTag = "cluster_mitigasi_ews",
         defaultTabIndex = 13,
-        allTabIndices = setOf(13, 14, 21),
+        allTabIndices = setOf(13, 14, 21, 22),
         subTabs = listOf(
             KomandoSubTab("Sensor EWS & Zonasi", 13, "tab_ews_geojson_zonasi"),
-            KomandoSubTab("Rute Evakuasi/Alat Berat & Rute", 14, "tab_heavy_equipment_routing"),
-            KomandoSubTab("Destana, KSB & SPAB", 21, "tab_destana_ksb_spab")
+            KomandoSubTab("Alat Berat & Rute", 14, "tab_heavy_equipment_routing"),
+            KomandoSubTab("Destana, KSB & SPAB", 21, "tab_destana_ksb_spab"),
+            KomandoSubTab("Evakuasi Rentan", 22, "tab_vulnerable_evac_priority")
         )
     ),
     KOMANDO_PUBLIK(
-        title = "KOMANDO & PUBLIK",
+        title = "PUSDALOPS, OPD & PUBLIK",
         testTag = "cluster_komando_publik",
         defaultTabIndex = 9,
         allTabIndices = setOf(9, 12),
@@ -210,10 +212,9 @@ enum class KomandoCluster(
             return when (tabIndex) {
                 0, 1, 3, 7, 8, 16, 17, 19, 20 -> KAJI_POSKO
                 4, 5, 6 -> OPERASI_TRC
-                11, 15, 18 -> LOGISTIK_DONASI
-                10 -> PASCA_BENCANA
-                2 -> LOGISTIK_DONASI
-                13, 14, 21 -> MITIGASI_EWS
+                2, 11, 15, 18 -> LOGISTIK_DONASI
+                10, 23 -> PASCA_BENCANA
+                13, 14, 21, 22 -> MITIGASI_EWS
                 9, 12 -> KOMANDO_PUBLIK
                 else -> KAJI_POSKO
             }
@@ -274,12 +275,12 @@ fun TrcCommandAndRapidAssessmentScreen(
     }
 
     var selectedCluster by rememberSaveable {
-        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 21)))
+        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 23)))
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 21)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 23)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..21) {
-            val target = initialSubTab.coerceIn(0, 21)
+        if (highlightIcInstructionId != null || initialSubTab in 0..23) {
+            val target = initialSubTab.coerceIn(0, 23)
             selectedTab = target
             selectedCluster = KomandoCluster.fromTabIndex(target)
         }
@@ -473,8 +474,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                         selected = isClusterSelected,
                         onClick = {
                             selectedCluster = cluster
-                            val keepsTab = selectedTab in cluster.allTabIndices ||
-                                (cluster == KomandoCluster.KAJI_POSKO && selectedTab == 16)
+                            val keepsTab = selectedTab in cluster.allTabIndices
                             if (!keepsTab) {
                                 selectedTab = cluster.defaultTabIndex
                             }
@@ -508,13 +508,9 @@ fun TrcCommandAndRapidAssessmentScreen(
             // 2. BARIS SUB-TAB INTERNAL KLASTER TERPILIH
             // =========================================================================
             val currentSubTabs = selectedCluster.subTabs
-            val activeSubTabIndex = if (selectedCluster == KomandoCluster.KAJI_POSKO && selectedTab == 16) {
-                currentSubTabs.size
-            } else {
-                currentSubTabs.indexOfFirst {
-                    if (it.tabIndex == 0) selectedTab == 0 || selectedTab == 1 else selectedTab == it.tabIndex
-                }.coerceAtLeast(0)
-            }
+            val activeSubTabIndex = currentSubTabs.indexOfFirst {
+                if (it.tabIndex == 0) selectedTab == 0 || selectedTab == 1 else selectedTab == it.tabIndex
+            }.coerceAtLeast(0)
 
             PrimaryScrollableTabRow(
                 selectedTabIndex = activeSubTabIndex,
@@ -537,21 +533,6 @@ fun TrcCommandAndRapidAssessmentScreen(
                                 text = subTab.title,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSubTabSelected) FontWeight.ExtraBold else FontWeight.Bold
-                            )
-                        }
-                    )
-                }
-
-                if (selectedCluster == KomandoCluster.KAJI_POSKO) {
-                    Tab(
-                        selected = selectedTab == 16,
-                        onClick = { selectedTab = 16 },
-                        modifier = Modifier.testTag("tab_dapur_umum_wash"),
-                        text = {
-                            Text(
-                                text = "Dapur Umum & WASH",
-                                fontSize = 12.sp,
-                                fontWeight = if (selectedTab == 16) FontWeight.ExtraBold else FontWeight.Bold
                             )
                         }
                     )
@@ -812,7 +793,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                         officerName = officerName,
                         officerRole = officerRole,
                         incidentId = commandRecord.id,
-                        incidentName = commandRecord.incidentName
+                        incidentName = commandRecord.incidentName,
+                        officerNip = officerNip
                     )
                 }
                 20 -> if (isOfficerSessionActive) {
@@ -820,13 +802,42 @@ fun TrcCommandAndRapidAssessmentScreen(
                         officerName = officerName,
                         officerRole = officerRole,
                         incidentId = commandRecord.id,
-                        incidentName = commandRecord.incidentName
+                        incidentName = commandRecord.incidentName,
+                        officerNip = officerNip
                     )
                 }
                 21 -> if (isOfficerSessionActive) {
                     DestanaKsbSpabPanel(
                         officerName = officerName,
-                        officerRole = officerRole
+                        officerRole = officerRole,
+                        officerNip = officerNip
+                    )
+                }
+                22 -> if (isOfficerSessionActive) {
+                    VulnerableEvacPriorityPanel(
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        onJumpToTab = { targetTab ->
+                            selectedCluster = KomandoCluster.fromTabIndex(targetTab)
+                            selectedTab = targetTab
+                        },
+                        officerNip = officerNip
+                    )
+                }
+                23 -> if (isOfficerSessionActive) {
+                    PascaBencanaDalaOverviewTab(
+                        incidentSummary = incidentSummary,
+                        assessment = assessment,
+                        commandRecord = commandRecord,
+                        onOpenDalaModule = onOpenDalaModule,
+                        onJumpToRehab = {
+                            selectedCluster = KomandoCluster.PASCA_BENCANA
+                            selectedTab = 10
+                        },
+                        onJumpToLogistics = {
+                            selectedCluster = KomandoCluster.LOGISTIK_DONASI
+                            selectedTab = 2
+                        }
                     )
                 }
             }
@@ -2361,6 +2372,146 @@ private fun TrcPoskoAndCoordinationTab(
         }
 
         item { Spacer(modifier = Modifier.height(36.dp)) }
+    }
+}
+
+@Composable
+private fun PascaBencanaDalaOverviewTab(
+    incidentSummary: com.example.data.repository.IncidentSummaryData,
+    assessment: TrcRapidAssessmentState,
+    commandRecord: IncidentCommandRecord,
+    onOpenDalaModule: () -> Unit,
+    onJumpToRehab: () -> Unit,
+    onJumpToLogistics: () -> Unit
+) {
+    val lossMillions = incidentSummary.estimatedLossIdr / 1_000_000L
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("panel_pasca_dala_overview"),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "RINGKASAN PASCA-BENCANA & PINTU DALA",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFA5B4FC)
+                    )
+                    Text(
+                        text = "${commandRecord.incidentName.ifBlank { "Insiden Aktif Kab. Mukomuko" }} • Kec. ${incidentSummary.primaryDistrict}",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Data SSOT Pusdalops-PB & DALA menjadi acuan bersama pasca-darurat sebelum penentuan kebutuhan rehabilitasi dan rekonstruksi.",
+                        fontSize = 11.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 15.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF0F172A),
+                            border = BorderStroke(1.dp, Color(0xFF334155)),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Rumah Rusak (SSOT)", fontSize = 10.sp, color = Color(0xFF94A3B8))
+                                Text(
+                                    "${incidentSummary.totalRumahRusak} Unit",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = CmdAmber
+                                )
+                                Text(
+                                    "RB ${incidentSummary.houseHeavyDamaged} • RS ${incidentSummary.houseModerateDamaged} • RR ${incidentSummary.houseLightDamaged}",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFFCBD5E1)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF0F172A),
+                            border = BorderStroke(1.dp, Color(0xFF334155)),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Estimasi Kerugian DALA", fontSize = 10.sp, color = Color(0xFF94A3B8))
+                                Text(
+                                    "Rp ${lossMillions} Jt",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFFA5B4FC)
+                                )
+                                Text(
+                                    if (assessment.lastSyncedDalaAt.isNotBlank()) "Sinkron: ${assessment.lastSyncedDalaAt}" else "Belum sinkron manual",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFFCBD5E1),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onOpenDalaModule,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_open_dala_from_pasca")
+                        ) {
+                            Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Buka Form DALA", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onJumpToRehab,
+                            border = BorderStroke(1.dp, CmdGreen),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_jump_rehab_from_pasca")
+                        ) {
+                            Text("Progres Rehab", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF86EFAC))
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onJumpToLogistics,
+                        border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_jump_trc_sync_from_pasca")
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = null, tint = CmdCyan, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sinkron Kebutuhan & Logistik TRC", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = CmdCyan)
+                    }
+                }
+            }
+        }
     }
 }
 

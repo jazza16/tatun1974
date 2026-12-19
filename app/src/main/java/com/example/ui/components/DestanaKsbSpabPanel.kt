@@ -109,9 +109,13 @@ private val DksOrange = Color(0xFFFB923C)
 fun DestanaKsbSpabPanel(
     officerName: String,
     officerRole: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    officerNip: String = ""
 ) {
     val context = LocalContext.current
+    val effectiveOfficerNip = remember(officerNip, context) {
+        officerNip.ifBlank { com.example.data.local.OfficerAuthManager(context).getOfficerBadgeId() }
+    }
     val scope = rememberCoroutineScope()
     val manager = remember(context) { DestanaKsbSpabManager.createDefault(context) }
 
@@ -296,6 +300,7 @@ fun DestanaKsbSpabPanel(
                     item {
                         DestanaAssessmentFormCard(
                             officerName = officerName,
+                            officerNip = effectiveOfficerNip,
                             officerRole = officerRole,
                             manager = manager
                         )
@@ -315,6 +320,7 @@ fun DestanaKsbSpabPanel(
                     item {
                         KsbSpabUnitFormCard(
                             officerName = officerName,
+                            officerNip = effectiveOfficerNip,
                             officerRole = officerRole,
                             manager = manager
                         )
@@ -334,6 +340,7 @@ fun DestanaKsbSpabPanel(
                     item {
                         CommunityDrillFormCard(
                             officerName = officerName,
+                            officerNip = effectiveOfficerNip,
                             officerRole = officerRole,
                             manager = manager
                         )
@@ -385,6 +392,7 @@ fun DestanaKsbSpabPanel(
 @Composable
 private fun DestanaAssessmentFormCard(
     officerName: String,
+    officerNip: String,
     officerRole: String,
     manager: DestanaKsbSpabManager
 ) {
@@ -623,7 +631,8 @@ private fun DestanaAssessmentFormCard(
                             notes = notes,
                             officerName = officerName,
                             officerRole = officerRole,
-                            context = context
+                            context = context,
+                            officerNip = officerNip
                         ).onSuccess {
                             villageName = ""; skNumber = ""; notes = ""
                             Toast.makeText(context, "Asesmen Destana tersimpan (${it.totalScore}/60 • ${it.tierCode}).", Toast.LENGTH_SHORT).show()
@@ -646,6 +655,7 @@ private fun DestanaAssessmentFormCard(
 @Composable
 private fun KsbSpabUnitFormCard(
     officerName: String,
+    officerNip: String,
     officerRole: String,
     manager: DestanaKsbSpabManager
 ) {
@@ -799,7 +809,8 @@ private fun KsbSpabUnitFormCard(
                             notes = notes,
                             officerName = officerName,
                             officerRole = officerRole,
-                            context = context
+                            context = context,
+                            officerNip = officerNip
                         ).onSuccess {
                             unitName = ""; assemblyDesc = ""; notes = ""
                             Toast.makeText(context, "Unit ${it.programTypeCode} tersimpan.", Toast.LENGTH_SHORT).show()
@@ -822,6 +833,7 @@ private fun KsbSpabUnitFormCard(
 @Composable
 private fun CommunityDrillFormCard(
     officerName: String,
+    officerNip: String,
     officerRole: String,
     manager: DestanaKsbSpabManager
 ) {
@@ -957,7 +969,8 @@ private fun CommunityDrillFormCard(
                             reportMinutesSummary = baSummary,
                             officerName = officerName,
                             officerRole = officerRole,
-                            context = context
+                            context = context,
+                            officerNip = officerNip
                         ).onSuccess {
                             locationName = ""; baSummary = ""
                             Toast.makeText(context, "Jadwal/BA gladi tersimpan.", Toast.LENGTH_SHORT).show()

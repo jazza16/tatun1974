@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.DisabilityAidNeedEntity
 import com.example.data.local.GbvProtectionReportEntity
 import com.example.data.local.HuntaraUnitEntity
+import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.HuntaraGedsiManager
 import com.example.model.AidFulfillmentStatus
 import com.example.model.DisabilityAidType
@@ -113,9 +114,13 @@ fun HuntaraGedsiProtectionPanel(
     officerRole: String,
     incidentId: String,
     incidentName: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    officerNip: String = ""
 ) {
     val context = LocalContext.current
+    val effectiveOfficerNip = remember(officerNip, context) {
+        officerNip.ifBlank { OfficerAuthManager(context).getOfficerBadgeId() }
+    }
     val scope = rememberCoroutineScope()
     val manager = remember(context) { HuntaraGedsiManager.createDefault(context) }
 
@@ -352,7 +357,8 @@ fun HuntaraGedsiProtectionPanel(
                                     notes = notes,
                                     officerName = officerName,
                                     officerRole = officerRole,
-                                    context = context
+                                    context = context,
+                                    officerNip = effectiveOfficerNip
                                 )
                                 Toast.makeText(
                                     context,
@@ -400,7 +406,8 @@ fun HuntaraGedsiProtectionPanel(
                                     notes = notes,
                                     officerName = officerName,
                                     officerRole = officerRole,
-                                    context = context
+                                    context = context,
+                                    officerNip = effectiveOfficerNip
                                 )
                                 Toast.makeText(
                                     context,
@@ -448,7 +455,8 @@ fun HuntaraGedsiProtectionPanel(
                                     referralAgency = agency,
                                     confidentialityConsent = consent,
                                     reporterRole = officerRole,
-                                    context = context
+                                    context = context,
+                                    officerNip = effectiveOfficerNip
                                 )
                                 Toast.makeText(
                                     context,

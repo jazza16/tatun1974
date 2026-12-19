@@ -6,12 +6,13 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
-## [2.1.2] — "Rilis Stabil Penguatan Dapur Umum & WASH Posko + Konsolidasi Lintas Modul" (18 Desember 2026 • Build 31)
+## [2.1.2] — "Rilis Stabil Penguatan Dapur Umum & WASH Posko + Prioritas Evakuasi Warga Rentan & Konsolidasi Lintas Modul" (19 Desember 2026 • Build 31)
 
-### 🛠️ Penguatan Modul Dapur Umum & WASH Posko (`Tab 16 • Room v24`)
-- **Sinkronisasi Cloud Resmi & Guard Demo/Sandbox**: Memperbaiki fallback koneksi Firestore di `PoskoKitchenWashPanel` agar selalu mengarah ke database bernama resmi aplikasi (`FirestoreHelper`), serta menambahkan pengaman mode Demo/Sandbox pada `PoskoKitchenWashSyncManager` supaya log latihan tidak terunggah ke database produksi.
+### 🛠️ Penguatan Modul Dapur Umum & WASH Posko (`Tab 16 • Room v24`) & Daftar Prioritas Evakuasi Warga Rentan (`Tab 22 • Room v31`)
+- **Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana By-Name By-Address (`Tab 22 • Room v31`)**: Basis data lintas Desa/Puskesmas/ULD-PB/TRC dengan skoring otomatis P1 Merah (≥70)/P2 Oranye (45–69)/P3 Kuning (<45), persetujuan wajib & masking bawaan **UU PDP No. 27/2022**, 8 dasar hukum resmi, rekap desa & kebutuhan alat medis/ambulans/perahu karet non-PII untuk **Laporan Harian Pusdalops** (`CrossModuleOpsAggregator`), pintasan koordinasi lintas Tab (`Tab 7, 8, 17, 19`), serta aturan Firestore produksi aktif (`vulnerable_evac_priorities`, terverifikasi `17/17 pass` & *deployed*).
+- **Sinkronisasi Cloud Resmi & Guard Demo/Sandbox (`Tab 16`)**: Memperbaiki fallback koneksi Firestore di `PoskoKitchenWashPanel` agar selalu mengarah ke database bernama resmi aplikasi (`FirestoreHelper`), serta menambahkan pengaman mode Demo/Sandbox pada `PoskoKitchenWashSyncManager` supaya log latihan tidak terunggah ke database produksi.
 - **Usabilitas Lapangan & Validasi Form**: Menambahkan tombol cepat porsi makan (`-10` / input angka langsung / `+10`), kolom total pengungsi WASH adaptif dengan nilai otomatis posko, validasi jamban berfungsi terhadap total jamban, penanganan fallback posko siaga saat daftar posko belum terisi, serta perluasan izin simpan RBAC lintas jabatan petugas BPBD.
-- **Keamanan & Navigasi**: Memperketat validasi skema `firestore.rules` pada koleksi `dapur_umum_logs` dan `wash_posko_daily` (non-negatif, pembatasan field, larangan hapus log), dan menyelaraskan pemetaan indeks `Tab 16–21` pada layar Komando TRC.
+- **Keamanan, Navigasi & Sinkronisasi Dokumen Admin**: Memperketat validasi skema `firestore.rules` pada koleksi `dapur_umum_logs`, `wash_posko_daily`, dan `vulnerable_evac_priorities`, menyelaraskan pemetaan indeks `Tab 0–22` pada layar Komando TRC, serta menyinkronkan checklist Master PRD Admin (`35 selesai / 16 tertunda`) dan 5 Dokumen PDF Sesi Admin.
 
 ### 📱 Peningkatan Versi Aplikasi (`v2.1.2`)
 - **In-Place Upgrade Build 31**: Meningkatkan `versionCode` menjadi **`31`** dan `versionName` menjadi **`2.1.2`** dengan tetap menjaga kompatibilitas pembaruan langsung tanpa menghapus data lokal atau sesi login petugas.

@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.LivelihoodAssetEntity
 import com.example.data.local.LivestockFeedDistributionEntity
 import com.example.data.local.LivestockShelterEntity
+import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.LivestockLivelihoodManager
 import com.example.model.FeedSupportType
 import com.example.model.InsuranceProgramType
@@ -109,9 +110,13 @@ fun LivestockLivelihoodPanel(
     officerRole: String,
     incidentId: String,
     incidentName: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    officerNip: String = ""
 ) {
     val context = LocalContext.current
+    val effectiveOfficerNip = remember(officerNip, context) {
+        officerNip.ifBlank { OfficerAuthManager(context).getOfficerBadgeId() }
+    }
     val scope = rememberCoroutineScope()
     val manager = remember(context) { LivestockLivelihoodManager.createDefault(context) }
 
@@ -290,7 +295,7 @@ fun LivestockLivelihoodPanel(
                                     headCount = head, sickCount = sick, deceasedCount = dead,
                                     hasCleanWater = water, hasFeedSupply = feed, hasVetAccess = vet,
                                     hasHealthySickSegregation = seg, carcassSanitized = san,
-                                    notes = notes, officerName = officerName, officerRole = officerRole, context = context
+                                    notes = notes, officerName = officerName, officerRole = officerRole, context = context, officerNip = effectiveOfficerNip
                                 )
                                 Toast.makeText(
                                     context,
@@ -326,7 +331,7 @@ fun LivestockLivelihoodPanel(
                                     incidentId = incidentId, district = dist, sector = sector, ownerCode = ownerCode,
                                     assetName = name, quantity = qty, condition = cond, insurance = ins,
                                     estimatedLossRupiah = loss, notes = notes,
-                                    officerName = officerName, officerRole = officerRole, context = context
+                                    officerName = officerName, officerRole = officerRole, context = context, officerNip = effectiveOfficerNip
                                 )
                                 Toast.makeText(
                                     context,
@@ -355,7 +360,7 @@ fun LivestockLivelihoodPanel(
                                     incidentId = incidentId, shelterId = sId, shelterName = sName,
                                     supportType = type, quantity = qty, unitLabel = unit,
                                     sourceAgency = agency, notes = notes,
-                                    officerName = officerName, officerRole = officerRole, context = context
+                                    officerName = officerName, officerRole = officerRole, context = context, officerNip = effectiveOfficerNip
                                 )
                                 Toast.makeText(
                                     context,

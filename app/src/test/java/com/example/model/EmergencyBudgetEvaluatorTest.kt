@@ -89,4 +89,51 @@ class EmergencyBudgetEvaluatorTest {
         assertTrue(numbers.any { it.contains("24 Tahun 2007") })
         assertTrue(numbers.any { it.contains("83 Tahun 2022") })
     }
+
+    @Test
+    fun planStatusMachineRequiresSubmissionBeforeApprovalOrRejection() {
+        assertEquals(BudgetPlanStatus.DITOLAK, BudgetPlanStatus.fromCode("DITOLAK"))
+        assertTrue(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.DRAFT_RKB,
+                BudgetPlanStatus.DIAJUKAN
+            )
+        )
+        assertFalse(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.DRAFT_RKB,
+                BudgetPlanStatus.DISETUJUI
+            )
+        )
+        assertTrue(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.DIAJUKAN,
+                BudgetPlanStatus.DISETUJUI
+            )
+        )
+        assertTrue(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.DIAJUKAN,
+                BudgetPlanStatus.DITOLAK
+            )
+        )
+        assertTrue(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.DISETUJUI,
+                BudgetPlanStatus.SELESAI_LPJ
+            )
+        )
+        assertFalse(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.DITOLAK,
+                BudgetPlanStatus.DISETUJUI
+            )
+        )
+        assertFalse(
+            EmergencyBudgetEvaluator.canTransitionPlanStatus(
+                BudgetPlanStatus.SELESAI_LPJ,
+                BudgetPlanStatus.DIAJUKAN
+            )
+        )
+    }
 }

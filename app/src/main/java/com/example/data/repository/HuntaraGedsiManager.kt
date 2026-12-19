@@ -62,7 +62,8 @@ class HuntaraGedsiManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<HuntaraUnitEntity> {
         HuntaraGedsiEvaluator.validateUnitInput(officerRole, siteName, blockCode, floorAreaSqm, occupantCount)
             .onFailure { return Result.failure(it) }
@@ -84,6 +85,7 @@ class HuntaraGedsiManager(
             status = status.code,
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Posko" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             updatedAt = now,
@@ -105,7 +107,8 @@ class HuntaraGedsiManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<DisabilityAidNeedEntity> {
         HuntaraGedsiEvaluator.validateAidInput(officerRole, beneficiaryCode, quantity)
             .onFailure { return Result.failure(it) }
@@ -123,6 +126,7 @@ class HuntaraGedsiManager(
             fulfillmentStatus = AidFulfillmentStatus.DIBUTUHKAN.code,
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas ULD-PB" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             updatedAt = now,
@@ -159,7 +163,8 @@ class HuntaraGedsiManager(
         referralAgency: GbvReferralAgency,
         confidentialityConsent: Boolean,
         reporterRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<GbvProtectionReportEntity> {
         HuntaraGedsiEvaluator.validateGbvReport(huntaraOrPosko, incidentSummary, confidentialityConsent)
             .onFailure { return Result.failure(it) }
@@ -180,6 +185,7 @@ class HuntaraGedsiManager(
             caseStatus = GbvCaseStatus.DITERIMA_RAHASIA.code,
             confidentialityConsent = confidentialityConsent,
             reportedByRole = reporterRole.trim().ifBlank { "Petugas" },
+            recordedByNip = officerNip.trim().take(40),
             createdAt = now,
             updatedAt = now,
             syncStatus = STATUS_PENDING_RELAY
@@ -277,7 +283,8 @@ class HuntaraGedsiManager(
         "hasPrivacyPartition" to hasPrivacyPartition, "hasVentilationLight" to hasVentilationLight,
         "hasDisabilityRamp" to hasDisabilityRamp, "hasChildFriendlyAccess" to hasChildFriendlyAccess,
         "status" to status, "notes" to notes, "recordedByName" to recordedByName,
-        "recordedByRole" to recordedByRole, "createdAt" to createdAt, "updatedAt" to updatedAt,
+        "recordedByNip" to recordedByNip, "recordedByRole" to recordedByRole,
+        "createdAt" to createdAt, "updatedAt" to updatedAt,
         "syncStatus" to STATUS_SENT_CLOUD
     )
 
@@ -285,7 +292,8 @@ class HuntaraGedsiManager(
         "aidId" to aidId, "incidentId" to incidentId, "huntaraUnitId" to huntaraUnitId,
         "beneficiaryCode" to beneficiaryCode, "ageGroup" to ageGroup, "gender" to gender,
         "aidType" to aidType, "quantity" to quantity, "fulfillmentStatus" to fulfillmentStatus,
-        "notes" to notes, "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "notes" to notes, "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "updatedAt" to updatedAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 
@@ -295,7 +303,8 @@ class HuntaraGedsiManager(
         "isMinorUnder18" to isMinorUnder18, "incidentSummary" to incidentSummary,
         "immediateSafetyAction" to immediateSafetyAction, "referralAgency" to referralAgency,
         "caseStatus" to caseStatus, "confidentialityConsent" to confidentialityConsent,
-        "reportedByRole" to reportedByRole, "createdAt" to createdAt, "updatedAt" to updatedAt,
+        "reportedByRole" to reportedByRole, "recordedByNip" to recordedByNip,
+        "createdAt" to createdAt, "updatedAt" to updatedAt,
         "syncStatus" to STATUS_SENT_CLOUD
     )
 

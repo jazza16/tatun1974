@@ -2175,6 +2175,116 @@ test("Dapur Umum and WASH rules require authentication, validate non-negative fi
   await assertFails(alice.collection("wash_posko_daily").doc("WSH-001").delete());
 });
 
+// 31. Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana (vulnerable_evac_priorities) UU PDP & RBAC Tests
+test("Vulnerable evac priority rules enforce auth, RBAC, UU PDP consent, score/age/coord bounds, createdAt immutability, and block delete", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validRecord = {
+    recordId: "VRN-001",
+    fullName: "Budi Santoso",
+    maskedName: "B*** S***",
+    ageYears: 76,
+    categoryCode: "ALAT_MEDIS_KRITIS",
+    district: "Kota Mukomuko",
+    villageName: "Bandar Ratu",
+    addressDetail: "RT 03 RW 01 dekat Mushola Al-Ikhlas",
+    latitude: -2.578,
+    longitude: 101.124,
+    hazardZoneCode: "ZONA_MERAH",
+    roadAccessCode: "TERISOLASI_PERAHU",
+    needsMedicalDevice: true,
+    needsAmbulanceOrStretcher: true,
+    needsWheelchair: false,
+    needsSpecialEscort: true,
+    needsRubberBoat: true,
+    livesAloneNoCaregiver: true,
+    medicalNotes: "Tabung oksigen portabel",
+    caregiverName: "Siti Aminah",
+    caregiverPhone: "081234567890",
+    dataSourceCode: "PUSKESMAS",
+    priorityScore: 95,
+    priorityTierCode: "P1_MERAH",
+    evacStatusCode: "SIAGA_PRA_BENCANA",
+    pdpConsentConfirmed: true,
+    lastVerifiedAt: now,
+    recordedByName: "Petugas TRC",
+    recordedByRole: "Koord. TRC",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("vulnerable_evac_priorities").doc("VRN-001").set(validRecord));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, recordedByRole: "Warga" }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, recordedByRole: "Tamu" }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, pdpConsentConfirmed: false }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, ageYears: 150 }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, priorityScore: 101 }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, priorityTierCode: "P9_UNKNOWN" }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, evacStatusCode: "INVALID_STATUS" }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, latitude: 120 }));
+  await assertSucceeds(alice.collection("vulnerable_evac_priorities").doc("VRN-001").set({ ...validRecord, recordedByNip: "197302182006041005" }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").update({ createdAt: now + 1000, evacStatusCode: "TEREVAKUASI_AMAN" }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").update({ recordedByNip: 12345, updatedAt: now + 1500 }));
+  await assertSucceeds(alice.collection("vulnerable_evac_priorities").doc("VRN-001").update({ evacStatusCode: "TEREVAKUASI_AMAN", recordedByNip: "197302182006041005", updatedAt: now + 2000 }));
+  await assertFails(alice.collection("vulnerable_evac_priorities").doc("VRN-001").delete());
+});
+
+// 32. RKB BTT/DSP State & TTE Approval Audit Metadata Tests
+test("Emergency budget plans validate status enum including DITOLAK and optional TTE approval fields", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validPlan = {
+    planId: "RKB-001",
+    incidentId: "ics_active_mukomuko",
+    fundingSource: "BTT_APBD",
+    planTitle: "RKB Operasi Tanggap Darurat Air Dikit",
+    skStatusRef: "SK-BUPATI-01/2026",
+    disbursementChannel: "TU",
+    totalPaguRupiah: 250000000,
+    status: "DRAFT_RKB",
+    createdByName: "HITATUN ARAZAK",
+    createdByNip: "197401282006041006",
+    createdByRole: "Manajer Pusdalops-PB",
+    approvedByName: "",
+    approvedByNip: "",
+    approvedAt: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await assertFails(unauth.collection("emergency_budget_plans").doc("RKB-001").set(validPlan));
+  await assertSucceeds(alice.collection("emergency_budget_plans").doc("RKB-001").set(validPlan));
+  await assertSucceeds(
+    alice.collection("emergency_budget_plans").doc("RKB-001").update({
+      status: "DIAJUKAN",
+      updatedAt: now + 1000,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("emergency_budget_plans").doc("RKB-001").update({
+      status: "DITOLAK",
+      approvedByName: "KALAK BPBD",
+      approvedByNip: "197001011999031001",
+      approvedAt: now + 2000,
+      updatedAt: now + 2000,
+    })
+  );
+  await assertFails(
+    alice.collection("emergency_budget_plans").doc("RKB-001").update({
+      status: "DISETUJUI",
+      approvedAt: "invalid-timestamp",
+      updatedAt: now + 3000,
+    })
+  );
+  await assertFails(alice.collection("emergency_budget_plans").doc("RKB-001").delete());
+});
+
+
 
 
 

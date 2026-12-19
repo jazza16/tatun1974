@@ -282,6 +282,43 @@ object RflDviEvaluator {
         return "${digits.take(4)}****${digits.takeLast(3)}"
     }
 
+    /**
+     * Penyamaran NIK audit sesuai prinsip minimisasi data UU PDP (6 digit wilayah + bintang).
+     */
+    fun maskNikForAudit(nik: String): String {
+        val digits = nik.trim().filter(Char::isDigit)
+        if (digits.isBlank()) return "-"
+        if (digits.length <= 6) return "${digits.take(2)}****"
+        return "${digits.take(6)}${"*".repeat((digits.length - 6).coerceAtLeast(6))}"
+    }
+
+    /**
+     * Penyamaran nomor telepon ringkas hanya menampilkan 4 digit terakhir.
+     */
+    fun maskPhoneLast4(phone: String): String {
+        val digits = phone.trim().filter { it.isDigit() || it == '+' }
+        if (digits.isBlank()) return "-"
+        if (digits.length <= 4) return "****"
+        return "****${digits.takeLast(4)}"
+    }
+
+    /**
+     * Validasi mesin status RFL/DVI agar status final tidak dapat dibuka ulang mundur.
+     */
+    fun canTransitionStatus(from: MissingCaseStatus, to: MissingCaseStatus): Boolean {
+        if (from == to) return true
+        return when (from) {
+            MissingCaseStatus.REUNI_SELESAI,
+            MissingCaseStatus.MENINGGAL_TERIDENTIFIKASI -> false
+            MissingCaseStatus.PENCARIAN_AKTIF -> true
+            MissingCaseStatus.TERIDENTIFIKASI_POSKO,
+            MissingCaseStatus.RUJUK_BASARNAS_SAR -> to != MissingCaseStatus.PENCARIAN_AKTIF
+            MissingCaseStatus.RUJUK_DVI_POLRI ->
+                to == MissingCaseStatus.MENINGGAL_TERIDENTIFIKASI ||
+                    to == MissingCaseStatus.REUNI_SELESAI
+        }
+    }
+
     fun ageGroupLabel(ageYears: Int): String = when {
         ageYears < 5 -> "Balita (0–4 th)"
         ageYears < 18 -> "Anak/Remaja (5–17 th)"

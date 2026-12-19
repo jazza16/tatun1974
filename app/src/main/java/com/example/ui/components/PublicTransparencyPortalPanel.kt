@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
 import com.example.data.local.PublicTransparencySummaryEntity
+import com.example.data.repository.IncidentSummaryRepository
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,15 +80,19 @@ fun PublicTransparencyPortalPanel(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember(context) { AppDatabase.getDatabase(context).publicTransparencyDao() }
+    val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
     val summaries by dao.observeAllSummaries().collectAsStateWithLifecycle(initialValue = emptyList())
+    val liveSsot by summaryRepo.observeSummary().collectAsStateWithLifecycle(
+        initialValue = remember(summaryRepo) { summaryRepo.getSnapshot() }
+    )
 
     var showDialog by remember { mutableStateOf(false) }
-    var districtInput by remember { mutableStateOf("") }
-    var refugeesInput by remember { mutableStateOf("120") }
-    var heavyInput by remember { mutableStateOf("15") }
-    var moderateInput by remember { mutableStateOf("25") }
-    var lightInput by remember { mutableStateOf("40") }
-    var logisticInput by remember { mutableStateOf("180") }
+    var districtInput by remember { mutableStateOf(liveSsot.primaryDistrict) }
+    var refugeesInput by remember { mutableStateOf(liveSsot.totalPengungsi.toString()) }
+    var heavyInput by remember { mutableStateOf(liveSsot.houseHeavyDamaged.toString()) }
+    var moderateInput by remember { mutableStateOf(liveSsot.houseModerateDamaged.toString()) }
+    var lightInput by remember { mutableStateOf(liveSsot.houseLightDamaged.toString()) }
+    var logisticInput by remember { mutableStateOf(liveSsot.totalLogistikTersalur.toString()) }
 
     val totalRefugees = summaries.sumOf { it.totalRefugees }
     val totalHousesDamaged = summaries.sumOf { it.housesHeavyDamaged + it.housesModerateDamaged + it.housesLightDamaged }
@@ -153,7 +158,15 @@ fun PublicTransparencyPortalPanel(
                         }
 
                         Button(
-                            onClick = { showDialog = true },
+                            onClick = {
+                                districtInput = liveSsot.primaryDistrict
+                                refugeesInput = liveSsot.totalPengungsi.toString()
+                                heavyInput = liveSsot.houseHeavyDamaged.toString()
+                                moderateInput = liveSsot.houseModerateDamaged.toString()
+                                lightInput = liveSsot.houseLightDamaged.toString()
+                                logisticInput = liveSsot.totalLogistikTersalur.toString()
+                                showDialog = true
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = HudCyan),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier
@@ -185,6 +198,69 @@ fun PublicTransparencyPortalPanel(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // LIVE SSOT READ-ONLY CARD (PUSDALOPS & DALA)
+        item {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = HudCard,
+                border = BorderStroke(1.dp, HudGreen.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_transparency_live_ssot")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "RINGKASAN SSOT LIVE (PUSDALOPS & DALA)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Monospace,
+                            color = HudGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = HudGreen.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "NON-PII • OTOMATIS",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = HudGreen,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${liveSsot.totalPoskoAktif} Posko Aktif • ${liveSsot.totalPengungsi} Pengungsi • ${liveSsot.totalKelompokRentan} Kelompok Rentan • ${liveSsot.totalLogistikTersalur} Paket Salur",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Kerusakan DALA (${liveSsot.primaryDistrict}): ${liveSsot.totalRumahRusak} Rumah (RB ${liveSsot.houseHeavyDamaged} • RS ${liveSsot.houseModerateDamaged} • RR ${liveSsot.houseLightDamaged})",
+                        fontSize = 11.sp,
+                        color = HudAmber
+                    )
+                    Text(
+                        text = "Sumber: ${liveSsot.dataSourceLabel} • KLB: ${liveSsot.statusKlbRingkas} (${liveSsot.lastUpdatedIso})",
+                        fontSize = 9.5.sp,
+                        color = HudSlate
+                    )
                 }
             }
         }

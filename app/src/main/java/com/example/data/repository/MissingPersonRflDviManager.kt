@@ -133,6 +133,14 @@ class MissingPersonRflDviManager(
         if (!RflDviEvaluator.canManageFullRflDvi(officerRole)) {
             return Result.failure(SecurityException("RBAC: Hanya petugas resmi BPBD/TRC/Posko yang dapat memperbarui status RFL/DVI."))
         }
+        val existing = dao.getById(caseId)
+            ?: return Result.failure(IllegalArgumentException("Kasus $caseId tidak ditemukan."))
+        val currentStatus = MissingCaseStatus.fromCode(existing.status)
+        if (!RflDviEvaluator.canTransitionStatus(currentStatus, newStatus)) {
+            return Result.failure(
+                IllegalStateException("Transisi status tidak diizinkan: ${currentStatus.shortLabel} -> ${newStatus.shortLabel}.")
+            )
+        }
         dao.updateCaseProgress(
             caseId = caseId,
             status = newStatus.code,

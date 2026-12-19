@@ -55,7 +55,8 @@ class DestanaKsbSpabManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<DestanaAssessmentEntity> {
         DestanaKsbSpabEvaluator.validateDestanaInput(
             officerRole = officerRole,
@@ -82,6 +83,7 @@ class DestanaKsbSpabManager(
             signageCount = signageCount.coerceAtLeast(0),
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Lapangan" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             updatedAt = now,
@@ -107,7 +109,8 @@ class DestanaKsbSpabManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<KsbSpabUnitEntity> {
         DestanaKsbSpabEvaluator.validateKsbSpabUnitInput(
             officerRole = officerRole,
@@ -135,6 +138,7 @@ class DestanaKsbSpabManager(
             assemblyPointDesc = assemblyPointDesc.trim(),
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Lapangan" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             updatedAt = now,
@@ -157,7 +161,8 @@ class DestanaKsbSpabManager(
         reportMinutesSummary: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<CommunityDrillLogEntity> {
         DestanaKsbSpabEvaluator.validateDrillInput(
             officerRole = officerRole,
@@ -181,6 +186,7 @@ class DestanaKsbSpabManager(
             statusCode = status.code,
             reportMinutesSummary = reportMinutesSummary.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Lapangan" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             syncStatus = STATUS_PENDING_RELAY
@@ -276,7 +282,8 @@ class DestanaKsbSpabManager(
         "totalScore" to totalScore, "tierCode" to tierCode,
         "volunteerCount" to volunteerCount, "femaleVolunteerCount" to femaleVolunteerCount,
         "assemblyPointCount" to assemblyPointCount, "signageCount" to signageCount,
-        "notes" to notes, "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "notes" to notes, "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "updatedAt" to updatedAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 
@@ -288,7 +295,8 @@ class DestanaKsbSpabManager(
         "pilar1SafeFacility" to pilar1SafeFacility, "pilar2DisasterMgmt" to pilar2DisasterMgmt,
         "pilar3RiskEducation" to pilar3RiskEducation,
         "assemblyPointDesc" to assemblyPointDesc, "notes" to notes,
-        "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "updatedAt" to updatedAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 
@@ -297,7 +305,8 @@ class DestanaKsbSpabManager(
         "district" to district, "hazardScenario" to hazardScenario, "drillDateLabel" to drillDateLabel,
         "participantsCount" to participantsCount, "evacuationMinutes" to evacuationMinutes,
         "statusCode" to statusCode, "reportMinutesSummary" to reportMinutesSummary,
-        "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 

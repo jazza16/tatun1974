@@ -61,7 +61,8 @@ class LivestockLivelihoodManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<LivestockShelterEntity> {
         LivestockLivelihoodEvaluator.validateShelterInput(officerRole, shelterName, headCount, sickCount, deceasedCount)
             .onFailure { return Result.failure(it) }
@@ -83,6 +84,7 @@ class LivestockLivelihoodManager(
             carcassSanitized = carcassSanitized,
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Lapangan" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             updatedAt = now,
@@ -120,7 +122,8 @@ class LivestockLivelihoodManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<LivelihoodAssetEntity> {
         LivestockLivelihoodEvaluator.validateAssetInput(officerRole, ownerCode, assetName, quantity, estimatedLossRupiah)
             .onFailure { return Result.failure(it) }
@@ -139,6 +142,7 @@ class LivestockLivelihoodManager(
             estimatedLossRupiah = estimatedLossRupiah,
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Lapangan" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             updatedAt = now,
@@ -160,7 +164,8 @@ class LivestockLivelihoodManager(
         notes: String,
         officerName: String,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerNip: String = ""
     ): Result<LivestockFeedDistributionEntity> {
         LivestockLivelihoodEvaluator.validateFeedDistributionInput(officerRole, shelterName, quantity, sourceAgency)
             .onFailure { return Result.failure(it) }
@@ -177,6 +182,7 @@ class LivestockLivelihoodManager(
             sourceAgency = sourceAgency.trim(),
             notes = notes.trim(),
             recordedByName = officerName.trim().ifBlank { "Petugas Lapangan" },
+            recordedByNip = officerNip.trim().take(40),
             recordedByRole = officerRole.trim().ifBlank { "Operator" },
             createdAt = now,
             syncStatus = STATUS_PENDING_RELAY
@@ -259,7 +265,8 @@ class LivestockLivelihoodManager(
         "hasCleanWater" to hasCleanWater, "hasFeedSupply" to hasFeedSupply,
         "hasVetAccess" to hasVetAccess, "hasHealthySickSegregation" to hasHealthySickSegregation,
         "carcassSanitized" to carcassSanitized, "notes" to notes,
-        "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "updatedAt" to updatedAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 
@@ -268,7 +275,8 @@ class LivestockLivelihoodManager(
         "sectorCode" to sectorCode, "ownerCode" to ownerCode, "assetName" to assetName,
         "quantity" to quantity, "conditionCode" to conditionCode, "insuranceCode" to insuranceCode,
         "estimatedLossRupiah" to estimatedLossRupiah, "notes" to notes,
-        "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "updatedAt" to updatedAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 
@@ -276,7 +284,8 @@ class LivestockLivelihoodManager(
         "distId" to distId, "incidentId" to incidentId, "shelterId" to shelterId,
         "shelterName" to shelterName, "supportTypeCode" to supportTypeCode,
         "quantity" to quantity, "unitLabel" to unitLabel, "sourceAgency" to sourceAgency,
-        "notes" to notes, "recordedByName" to recordedByName, "recordedByRole" to recordedByRole,
+        "notes" to notes, "recordedByName" to recordedByName, "recordedByNip" to recordedByNip,
+        "recordedByRole" to recordedByRole,
         "createdAt" to createdAt, "syncStatus" to STATUS_SENT_CLOUD
     )
 

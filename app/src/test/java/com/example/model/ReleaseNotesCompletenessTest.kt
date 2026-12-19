@@ -25,6 +25,8 @@ class ReleaseNotesCompletenessTest {
         assertTrue(joined.contains("GBV/TPKS"))
         assertTrue(joined.contains("Evakuasi Ternak"))
         assertTrue(joined.contains("Destana (20 Indikator), KSB & SPAB"))
+        assertTrue(joined.contains("Prioritas Evakuasi Warga Rentan"))
+        assertTrue(joined.contains("UU PDP No. 27/2022"))
         assertTrue(joined.contains("Laporan Harian Pusdalops"))
         assertTrue(joined.contains("dikecualikan"))
         assertFalse(joined.contains("SLA Kalaksa 1 Jam", ignoreCase = true))

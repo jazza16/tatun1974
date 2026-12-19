@@ -136,4 +136,41 @@ class MissingPersonRflDviEvaluatorTest {
         assertTrue(numbers.any { it.contains("35 Tahun 2014") })
         assertTrue(numbers.any { it.contains("9 Tahun 2023") })
     }
+
+    @Test
+    fun nikAndLast4PhoneMaskingAndStatusMachineProtectAuditTrail() {
+        assertEquals("170601**********", RflDviEvaluator.maskNikForAudit("1706011234567890"))
+        assertEquals("****7890", RflDviEvaluator.maskPhoneLast4("081234567890"))
+
+        assertTrue(
+            RflDviEvaluator.canTransitionStatus(
+                MissingCaseStatus.PENCARIAN_AKTIF,
+                MissingCaseStatus.TERIDENTIFIKASI_POSKO
+            )
+        )
+        assertTrue(
+            RflDviEvaluator.canTransitionStatus(
+                MissingCaseStatus.RUJUK_DVI_POLRI,
+                MissingCaseStatus.MENINGGAL_TERIDENTIFIKASI
+            )
+        )
+        assertFalse(
+            RflDviEvaluator.canTransitionStatus(
+                MissingCaseStatus.REUNI_SELESAI,
+                MissingCaseStatus.PENCARIAN_AKTIF
+            )
+        )
+        assertFalse(
+            RflDviEvaluator.canTransitionStatus(
+                MissingCaseStatus.MENINGGAL_TERIDENTIFIKASI,
+                MissingCaseStatus.TERIDENTIFIKASI_POSKO
+            )
+        )
+        assertTrue(
+            RflDviEvaluator.canTransitionStatus(
+                MissingCaseStatus.REUNI_SELESAI,
+                MissingCaseStatus.REUNI_SELESAI
+            )
+        )
+    }
 }

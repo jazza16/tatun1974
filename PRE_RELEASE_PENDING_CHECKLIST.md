@@ -2,8 +2,8 @@
 
 Dokumen ini mencatat seluruh item tindak lanjut pra-rilis resmi **SIPAGAR KITA** (BPBD Kabupaten Mukomuko) untuk eksekusi penyelesaian akhir sebelum publikasi ke **Google Play Store**.
 
-> **Tanggal Pencatatan:** 26 November 2026  
-> **Versi Kode Saat Ini:** `1.1.0` (`versionCode = 12`)  
+> **Tanggal Pencatatan / Pembaruan:** 19 Desember 2026  
+> **Versi Kode Saat Ini:** `2.1.2` (`versionCode = 31` • Room `v30`)  
 > **Status Dokumen:** Acuan Penyelesaian Akhir Pra-Rilis Resmi Pemkab / BPBD Kabupaten Mukomuko
 
 ---
@@ -13,7 +13,7 @@ Dokumen ini mencatat seluruh item tindak lanjut pra-rilis resmi **SIPAGAR KITA**
 ### A. Sudah Dieksekusi (Selesai di Sisi Kode Aplikasi)
 - [x] **Penguncian Modul Internal di Balik Sesi Petugas (`isOfficerLoggedIn`)**: `DatabaseExplorerScreen`, `DalaAssessmentScreen`, `PoskoLogisticsManagementScreen`, `FormLaporanHarianScreen`, `FormLaporanActivity`, `FormLaporanHarianActivity`, `OfficerDashboardConsoleView`, dan Panel Keamanan sudah terkunci di balik sesi petugas aktif dan tidak dapat dibuka langsung dari tab/pintasan Warga.
 - [x] **Isolasi Sinkronisasi & Cache Lokal Mode Warga**: Perangkat warga umum tidak menarik maupun menyimpan data sensitif internal petugas (`officers`, `officer_sessions`, `device_security_sessions`, `device_login_activities`, `device_heartbeats`, dan PII `bpbd_volunteers`) ke penyimpanan lokal.
-- [x] **Pengetatan Awal `firestore.rules` & Disklaimer/Kebijakan Privasi In-App (UU PDP)**: Aturan keamanan Firestore tahap awal sudah diperketat dan dialog persetujuan serta teks lengkap Disklaimer & Kebijakan Privasi (UU No. 27/2022) sudah tersedia di dalam aplikasi (`SipagarDisclaimerAndPrivacyModal.kt`).
+- [x] **Pengetatan & Penerapan (`Deploy`) `firestore.rules` Produksi serta Disklaimer/Kebijakan Privasi In-App (UU PDP)**: Aturan keamanan Firestore untuk seluruh koleksi operasional termasuk modul **v2.1.1–v2.1.2** (`dapur_umum_logs`, `wash_posko_daily`, RFL/DVI, BTT/DSP, Huntara/GEDSI/GBV, Ternak/Aset, `destana_assessments`, `ksb_spab_units`, `community_drill_logs`) sudah diterapkan (*deployed*) ke server produksi dan lulus uji emulator (`16/16 pass`). Dialog persetujuan serta teks lengkap Disklaimer & Kebijakan Privasi (UU No. 27/2022) sudah tersedia di dalam aplikasi (`SipagarDisclaimerAndPrivacyModal.kt`).
 
 ---
 
@@ -89,4 +89,4 @@ Dokumen ini mencatat seluruh item tindak lanjut pra-rilis resmi **SIPAGAR KITA**
 - **Detail Item:**
   - Pengamanan *Single-APK* saat ini sudah berjalan (modul internal terkunci di balik sesi petugas dan data sensitif terisolasi di mode Warga).
   - [ ] Konfirmasi keputusan resmi BPBD Kabupaten Mukomuko apakah untuk rilis jangka panjang akan tetap memakai 1 APK atau dipisah menjadi 2 aplikasi terpisah (`SIPAGAR Warga` & `SIPAGAR Petugas`).
-  - [ ] Lakukan pengetatan `firestore.rules` tahap final setelah seluruh data/skema konfirmasi dari BPBD lengkap (terutama peninjauan koleksi yang masih mengizinkan akses baca/tulis tanpa Firebase Auth penuh).
+  - [x] Aturan keamanan `firestore.rules` untuk seluruh koleksi operasional hingga `v2.1.2` (`Tab 0–22`) telah diterapkan ke produksi dan terverifikasi emulator (`17/17 pass`); audit pengetatan lanjutan tetap dilanjutkan apabila skema autentikasi Firebase penuh ditetapkan BPBD.

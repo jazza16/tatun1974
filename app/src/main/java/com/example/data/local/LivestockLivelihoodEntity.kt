@@ -25,6 +25,7 @@ data class LivestockShelterEntity(
     val carcassSanitized: Boolean,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -45,6 +46,7 @@ data class LivelihoodAssetEntity(
     val estimatedLossRupiah: Long,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val updatedAt: Long,
@@ -63,6 +65,7 @@ data class LivestockFeedDistributionEntity(
     val sourceAgency: String,
     val notes: String,
     val recordedByName: String,
+    val recordedByNip: String = "",
     val recordedByRole: String,
     val createdAt: Long,
     val syncStatus: String

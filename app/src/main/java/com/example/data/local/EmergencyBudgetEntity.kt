@@ -35,6 +35,9 @@ data class EmergencyBudgetPlanEntity(
     val createdByName: String,
     val createdByNip: String,
     val createdByRole: String,
+    val approvedByName: String = "",
+    val approvedByNip: String = "",
+    val approvedAt: Long = 0L,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: String
@@ -89,8 +92,21 @@ interface EmergencyBudgetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExpense(expense: EmergencyBudgetExpenseEntity)
 
+    @Query("SELECT * FROM emergency_budget_plans WHERE planId = :planId LIMIT 1")
+    suspend fun getPlanById(planId: String): EmergencyBudgetPlanEntity?
+
     @Query("UPDATE emergency_budget_plans SET status = :status, updatedAt = :updatedAt, syncStatus = 'PENDING_RELAY' WHERE planId = :planId")
     suspend fun updatePlanStatus(planId: String, status: String, updatedAt: Long)
+
+    @Query("UPDATE emergency_budget_plans SET status = :status, approvedByName = :approvedByName, approvedByNip = :approvedByNip, approvedAt = :approvedAt, updatedAt = :updatedAt, syncStatus = 'PENDING_RELAY' WHERE planId = :planId")
+    suspend fun updatePlanStatusWithApproval(
+        planId: String,
+        status: String,
+        approvedByName: String,
+        approvedByNip: String,
+        approvedAt: Long,
+        updatedAt: Long
+    )
 
     @Query("UPDATE emergency_budget_expenses SET spjStatus = :spjStatus, verifiedByName = :verifiedByName, updatedAt = :updatedAt, syncStatus = 'PENDING_RELAY' WHERE expenseId = :expenseId")
     suspend fun updateExpenseSpjStatus(expenseId: String, spjStatus: String, verifiedByName: String, updatedAt: Long)

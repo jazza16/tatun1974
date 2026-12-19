@@ -81,6 +81,7 @@ enum class BudgetPlanStatus(val code: String, val shortLabel: String) {
     DRAFT_RKB("DRAFT_RKB", "Draf RKB"),
     DIAJUKAN("DIAJUKAN", "Diajukan"),
     DISETUJUI("DISETUJUI", "Disetujui"),
+    DITOLAK("DITOLAK", "Ditolak"),
     SELESAI_LPJ("SELESAI_LPJ", "Selesai LPJ");
 
     companion object {
@@ -223,6 +224,20 @@ object EmergencyBudgetEvaluator {
             "manajer", "kalak", "kepala pelaksana", "pengawas", "supervisor",
             "sekretaris", "kabid", "kepala pusdalops", "koord. administrasi", "bendahara", "keuangan"
         ).any { lower.contains(it) }
+    }
+
+    /**
+     * Mesin status berurutan RKB BTT/DSP: DRAFT_RKB -> DIAJUKAN -> DISETUJUI/DITOLAK -> SELESAI_LPJ.
+     */
+    fun canTransitionPlanStatus(from: BudgetPlanStatus, to: BudgetPlanStatus): Boolean {
+        if (from == to) return true
+        return when (from) {
+            BudgetPlanStatus.DRAFT_RKB -> to == BudgetPlanStatus.DIAJUKAN
+            BudgetPlanStatus.DIAJUKAN ->
+                to == BudgetPlanStatus.DISETUJUI || to == BudgetPlanStatus.DITOLAK
+            BudgetPlanStatus.DISETUJUI -> to == BudgetPlanStatus.SELESAI_LPJ
+            BudgetPlanStatus.DITOLAK, BudgetPlanStatus.SELESAI_LPJ -> false
+        }
     }
 
     fun validatePlanInput(

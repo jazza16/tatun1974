@@ -7,6 +7,8 @@ import com.example.model.CommunityProgramType
 import com.example.model.CrossModuleOpsSnapshot
 import com.example.model.DestanaTier
 import com.example.model.DrillStatus
+import com.example.model.EvacPriorityTier
+import com.example.model.EvacReadinessStatus
 import com.example.model.HuntaraComplianceLevel
 import com.example.model.HuntaraGedsiEvaluator
 import com.example.model.InsuranceProgramType
@@ -70,7 +72,9 @@ object CrossModuleOpsAggregator {
             RecoveryAndResilienceBundle(donations.size, rehabs.size, destana, units, drills)
         }
 
-        return combine(coreFlow, humanitarianFlow, gbvAndLivelihoodFlow, recoveryFlow) { core, hum, gl, rec ->
+        val evacPriorityFlow = db.vulnerableEvacPriorityDao().observeAll()
+
+        return combine(coreFlow, humanitarianFlow, gbvAndLivelihoodFlow, recoveryFlow, evacPriorityFlow) { core, hum, gl, rec, evacList ->
             val cmd = core.cmd
             val shelterAlerts = core.shelters.count {
                 it.overcapacityAlert || !it.cleanWaterStatus.equals("CUKUP", ignoreCase = true)
@@ -153,6 +157,10 @@ object CrossModuleOpsAggregator {
                 ksbCount = rec.units.count { it.programTypeCode == CommunityProgramType.KSB.code },
                 spabCount = rec.units.count { it.programTypeCode == CommunityProgramType.SPAB.code },
                 communityDrillsCompletedCount = rec.drills.count { it.statusCode == DrillStatus.SELESAI_TERVERIFIKASI.code },
+                vulnerableEvacTotalCount = evacList.size,
+                vulnerableEvacP1Count = evacList.count { it.priorityTierCode == EvacPriorityTier.P1_MERAH.code },
+                vulnerableEvacMedDeviceCount = evacList.count { it.needsMedicalDevice },
+                vulnerableEvacSafeCount = evacList.count { it.evacStatusCode == EvacReadinessStatus.TEREVAKUASI_AMAN.code },
                 generatedAtMillis = System.currentTimeMillis()
             )
         }

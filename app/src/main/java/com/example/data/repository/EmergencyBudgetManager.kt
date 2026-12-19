@@ -108,17 +108,41 @@ class EmergencyBudgetManager(
         planId: String,
         newStatus: BudgetPlanStatus,
         officerRole: String,
-        context: Context? = null
+        context: Context? = null,
+        officerName: String = "",
+        officerNip: String = ""
     ): Result<Unit> {
-        if ((newStatus == BudgetPlanStatus.DISETUJUI || newStatus == BudgetPlanStatus.SELESAI_LPJ) &&
+        if ((newStatus == BudgetPlanStatus.DISETUJUI ||
+                newStatus == BudgetPlanStatus.DITOLAK ||
+                newStatus == BudgetPlanStatus.SELESAI_LPJ) &&
             !EmergencyBudgetEvaluator.canApprovePlanOrVerifySpj(officerRole)
         ) {
-            return Result.failure(SecurityException("RBAC: Persetujuan RKB / Selesai LPJ hanya oleh pimpinan atau pejabat pengelola keuangan/administrasi."))
+            return Result.failure(SecurityException("RBAC: Persetujuan/Penolakan RKB & Selesai LPJ hanya oleh pimpinan atau pejabat pengelola keuangan/administrasi."))
         }
         if (!EmergencyBudgetEvaluator.canRecordBudgetAndExpense(officerRole)) {
             return Result.failure(SecurityException("RBAC: Akses tidak diizinkan."))
         }
-        dao.updatePlanStatus(planId, newStatus.code, System.currentTimeMillis())
+        val existing = dao.getPlanById(planId)
+            ?: return Result.failure(IllegalArgumentException("RKB $planId tidak ditemukan."))
+        val currentStatus = BudgetPlanStatus.fromCode(existing.status)
+        if (!EmergencyBudgetEvaluator.canTransitionPlanStatus(currentStatus, newStatus)) {
+            return Result.failure(
+                IllegalStateException("Alur RKB tidak sah: ${currentStatus.shortLabel} -> ${newStatus.shortLabel}. Ajukan RKB terlebih dahulu sebelum persetujuan.")
+            )
+        }
+        val now = System.currentTimeMillis()
+        if (newStatus == BudgetPlanStatus.DISETUJUI || newStatus == BudgetPlanStatus.DITOLAK) {
+            dao.updatePlanStatusWithApproval(
+                planId = planId,
+                status = newStatus.code,
+                approvedByName = officerName.trim().ifBlank { officerRole.trim() },
+                approvedByNip = officerNip.trim(),
+                approvedAt = now,
+                updatedAt = now
+            )
+        } else {
+            dao.updatePlanStatus(planId, newStatus.code, now)
+        }
         attemptImmediateRelay(context)
         return Result.success(Unit)
     }
@@ -317,6 +341,9 @@ class EmergencyBudgetManager(
         "createdByName" to createdByName,
         "createdByNip" to createdByNip,
         "createdByRole" to createdByRole,
+        "approvedByName" to approvedByName,
+        "approvedByNip" to approvedByNip,
+        "approvedAt" to approvedAt,
         "createdAt" to createdAt,
         "updatedAt" to updatedAt,
         "syncStatus" to STATUS_SENT_CLOUD
