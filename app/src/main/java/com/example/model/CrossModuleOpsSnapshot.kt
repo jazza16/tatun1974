@@ -75,6 +75,10 @@ data class CrossModuleOpsSnapshot(
     val activeRoadBlocksCount: Int = 0,
     val sarActiveGridsCount: Int = 0,
     val sarTotalVictimFoundCount: Int = 0,
+    val externalTasksActiveCount: Int = 0,
+    val externalBkoPersonnelCount: Int = 0,
+    val meshRelayPendingCount: Int = 0,
+    val dibiExportsCount: Int = 0,
     val generatedAtMillis: Long = System.currentTimeMillis()
 ) {
     /**
@@ -94,7 +98,8 @@ data class CrossModuleOpsSnapshot(
                 destanaCount + ksbCount + spabCount + communityDrillsCompletedCount +
                 vulnerableEvacTotalCount + jitupasnaDamageCount + jitupasnaLossCount +
                 r3pProgramCount + huntapSiteCount + ewsTotalSensors + ewsReadingHistoryCount +
-                activeRoadBlocksCount + sarActiveGridsCount + sarTotalVictimFoundCount
+                activeRoadBlocksCount + sarActiveGridsCount + sarTotalVictimFoundCount +
+                externalTasksActiveCount + externalBkoPersonnelCount + meshRelayPendingCount + dibiExportsCount
             return statusActive || totalOpsRecords > 0
         }
 
@@ -142,6 +147,8 @@ object CrossModuleOpsFormatter {
         appendLine("• R3P & Huntap (Non-PII): ${snapshot.r3pProgramCount} program R3P (selesai: ${snapshot.r3pCompletedProgramCount}) • ${snapshot.huntapSiteCount} tapak Huntap (${snapshot.huntapCompletedUnitCount}/${snapshot.huntapTargetUnitCount} unit selesai).")
         appendLine("• EWS & KRB GeoJSON (Non-PII): ${snapshot.ewsTotalSensors} stasiun (${snapshot.ewsActiveAlertCount} waspada/siaga/awas, ${snapshot.ewsAwasCount} awas) • ${snapshot.ewsReadingHistoryCount} log telemetri.")
         appendLine("• Routing & Grid SAR (Non-PII): ${snapshot.activeRoadBlocksCount} blokade jalan aktif • ${snapshot.sarActiveGridsCount} grid SAR aktif • temuan korban: ${snapshot.sarTotalVictimFoundCount} jiwa.")
+        appendLine("• Klaster Eksternal & BKO (Non-PII): ${snapshot.externalTasksActiveCount} disposisi aktif • ${snapshot.externalBkoPersonnelCount} personel BKO aktif.")
+        appendLine("• Mesh Multi-Hop & Ekspor DIBI (Non-PII): ${snapshot.meshRelayPendingCount} paket antre relay • ${snapshot.dibiExportsCount} ekspor DIBI/Satu Data.")
         appendLine("• Lintas Klaster: ${snapshot.opdCoordinationsCount} koordinasi OPD • ${snapshot.donationRecordsCount} catatan donasi • ${snapshot.rehabRecordsCount} progres rehabilitasi.")
         appendLine(BTT_DSP_EXCLUSION_NOTE)
     }.trim()

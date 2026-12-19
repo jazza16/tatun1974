@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 17
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 18
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -356,9 +356,16 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_external_cluster_portal",
             title = "Portal / Akun Eksternal 2-Arah Lintas OPD, TNI/Polri, Basarnas & PMI",
-            category = "Belum Terpasang • Jangka Menengah",
-            note = "Akses terbatas instansi luar BPBD untuk menerima disposisi, memperbarui progres klaster secara langsung, & melaporkan BKO/SPMT personel 2-arah.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 26 (Room v38)",
+            note = "Terpasang (Tab 26 • Room v38): akun eksternal least-privilege dengan approval Manajer/Kalaksa, disposisi tugas 2-arah terhubung Tab 9, log BKO/SPMT masked, ringkasan non-PII, & aturan Firestore aktif.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "pending_gap_multihop_drone_relay",
+            title = "Multi-Hop Mesh Relay (TTL, seenBy, Dedupe) & Soket Drone Relay",
+            category = "v2.1.2 • Tab 27 (Room v38)",
+            note = "Terpasang (Tab 27 • Room v38): wrapper additive TacticalMeshRelay.kt tanpa menyentuh Mesh frozen core, aturan TTL & seenBy anti-loop, dedupe packetId, prioritas SOS, kontrak JSON soket drone standby, & aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_sms_fallback",
@@ -393,9 +400,9 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_dibi_satudata_export",
             title = "Ekspor Otomatis Terstandar ke DIBI BNPB & Satu Data Kebencanaan",
-            category = "Belum Terpasang • Jangka Panjang",
-            note = "Ekspor Excel/JSON/XML terpetakan langsung ke kode wilayah Kemendagri dan taksonomi kejadian dibi.bnpb.go.id tanpa input ulang manual.",
-            defaultCompleted = false
+            category = "v2.1.2 • Tab 28 (Room v38)",
+            note = "Terpasang (Tab 28 • Room v38): ekspor JSON/CSV/XML terpetakan kode Kemendagri 17.06 (15 kec. Mukomuko) & taksonomi DIBI BNPB langsung dari SSOT non-PII lengkap dengan checksum SHA-256 & log audit append-only Firestore.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "prd_roadmap_geomimo_api",

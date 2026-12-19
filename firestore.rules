@@ -2414,6 +2414,128 @@ service cloud.firestore {
                     && isRoutingOrSarOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
     }
+
+    // 35. Modul #14 — Akun Eksternal Klaster Nasional, Disposisi 2-Arah & BKO/SPMT
+    function isExternalClusterParticipantRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|kalak|kepala pelaksana|admin|sekretaris|pengawas|supervisor|pusdalops|kabid|koord|operator|trc|logistik|posko|eksternal_opd|eksternal_tni_polri|eksternal_basarnas|eksternal_pmi|tni|polri|basarnas|pmi|opd|pupr|dinkes|dinsos).*');
+    }
+
+    function isExternalAccountApproverRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(eksternal|warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|kalak|kepala pelaksana|admin|sekretaris|pengawas|supervisor|pusdalops|kabid).*');
+    }
+
+    match /external_cluster_accounts/{accountId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(accountId)
+                    && incoming().accountId == accountId
+                    && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
+                    && incoming().approvalStatus == 'PENDING'
+                    && incoming().isSimulation is bool;
+      allow update: if isSignedIn()
+                    && isValidId(accountId)
+                    && incoming().accountId == accountId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
+                    && incoming().approvalStatus in ['PENDING', 'APPROVED', 'REVOKED']
+                    && (incoming().approvalStatus == 'PENDING' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 1))
+                    && incoming().isSimulation is bool;
+      allow delete: if false; // Audit trail akun eksternal
+    }
+
+    match /external_cluster_tasks/{taskId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(taskId)
+                    && incoming().taskId == taskId
+                    && incoming().statusCode in ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED']
+                    && incoming().bkoPersonnelCount is int && incoming().bkoPersonnelCount >= 0 && incoming().bkoPersonnelCount <= 5000
+                    && incoming().isSimulation is bool
+                    && isExternalClusterParticipantRole(incoming().updatedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(taskId)
+                    && incoming().taskId == taskId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().statusCode in ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED']
+                    && incoming().bkoPersonnelCount is int && incoming().bkoPersonnelCount >= 0 && incoming().bkoPersonnelCount <= 5000
+                    && incoming().isSimulation is bool
+                    && isExternalClusterParticipantRole(incoming().updatedByRole);
+      allow delete: if false;
+    }
+
+    match /external_bko_logs/{bkoId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(bkoId)
+                    && incoming().bkoId == bkoId
+                    && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
+                    && incoming().statusCode in ['ACTIVE_BKO', 'ROTATED', 'DEMOBILIZED']
+                    && incoming().personnelCount is int && incoming().personnelCount >= 1 && incoming().personnelCount <= 5000
+                    && incoming().isSimulation is bool
+                    && isExternalClusterParticipantRole(incoming().recordedByRole);
+      allow update: if false; // Append-only arsip SPMT/BKO
+      allow delete: if false;
+    }
+
+    // 36. Modul #15 — Multi-Hop Mesh & Soket Drone Relay (Additive wrapper)
+    function isMeshRelayOperatorRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|kalak|kepala pelaksana|pusdalops|pengawas|supervisor|kabid|sekretaris|koord|operator|trc|logistik|posko|sar|basarnas|relawan).*');
+    }
+
+    match /tactical_mesh_relay_packets/{packetId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(packetId)
+                    && incoming().packetId == packetId
+                    && incoming().originNodeType in ['TRC_HP', 'DRONE_RELAY', 'GATEWAY']
+                    && incoming().priorityCode in ['SOS_CRITICAL', 'URGENT', 'NORMAL']
+                    && incoming().ttl is int && incoming().ttl >= 1 && incoming().ttl <= 8
+                    && incoming().hopCount is int && incoming().hopCount >= 0 && incoming().hopCount <= incoming().ttl
+                    && incoming().batteryPct is int && incoming().batteryPct >= 0 && incoming().batteryPct <= 100
+                    && incoming().isSimulation is bool
+                    && isMeshRelayOperatorRole(incoming().recordedByRole);
+      allow update: if isSignedIn()
+                    && isValidId(packetId)
+                    && incoming().packetId == packetId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().hopCount >= existing().hopCount
+                    && incoming().hopCount <= incoming().ttl
+                    && isMeshRelayOperatorRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
+
+    // 37. Modul #16 — Log Audit Ekspor DIBI BNPB & Satu Data Bencana (Append-Only Non-PII)
+    function isDibiExporterRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|kalak|kepala pelaksana|operator|pusdalops|koord|administrasi|sekretaris|kabid|pengawas|supervisor|admin).*');
+    }
+
+    match /dibi_export_audit_logs/{exportId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(exportId)
+                    && incoming().exportId == exportId
+                    && incoming().formatCode in ['JSON_SATUDATA', 'CSV_EXCEL_DIBI', 'XML_DIBI_BNPB']
+                    && incoming().fileSizeBytes is int && incoming().fileSizeBytes >= 0
+                    && isDibiExporterRole(incoming().exportedByRole);
+      allow update: if false; // Append-only kearsipan UU 43/2009
+      allow delete: if false;
+    }
   }
 }
 

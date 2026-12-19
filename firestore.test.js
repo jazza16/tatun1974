@@ -2578,6 +2578,157 @@ test("Road block reports and SAR search grids enforce auth, RBAC, enum/bounds va
   await assertFails(alice.collection("sar_search_grids").doc("SAR-A1-MMK").delete());
 });
 
+// 37. Modul #14 (Akun Eksternal/Disposisi/BKO), Modul #15 (Multi-Hop Mesh & Drone Relay), Modul #16 (Audit Ekspor DIBI)
+test("External cluster portal, multi-hop mesh relay, and DIBI export audit logs enforce auth, RBAC, enum/bounds validation, append-only archives, and no deletion", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  // Section 35a: external_cluster_accounts
+  const validExtAcc = {
+    accountId: "EXT-ACC-TEST-01",
+    agencyName: "Basarnas Pos SAR Mukomuko",
+    externalRoleCode: "EKSTERNAL_BASARNAS",
+    clusterScope: "SAR_BASARNAS",
+    liaisonName: "Petugas Penghubung SAR",
+    liaisonBadgeMasked: "****1024",
+    phoneMasked: "****8821",
+    skApprovalRef: "",
+    approvalStatus: "PENDING",
+    approvedByNip: "",
+    approvedByName: "",
+    isSimulation: false,
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+  await assertFails(unauth.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").set(validExtAcc));
+  await assertFails(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").set({ ...validExtAcc, approvalStatus: "APPROVED" }));
+  await assertFails(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").set({ ...validExtAcc, externalRoleCode: "ROLE_ILEGAL" }));
+  await assertSucceeds(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").set(validExtAcc));
+  await assertFails(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").update({ approvalStatus: "APPROVED", approvedByName: "", updatedAt: now + 1000 }));
+  await assertFails(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").update({ createdAt: now + 1000, approvalStatus: "APPROVED", approvedByName: "Kalaksa BPBD" }));
+  await assertSucceeds(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").update({ approvalStatus: "APPROVED", approvedByName: "Kalaksa BPBD", skApprovalRef: "SK/001/2026", updatedAt: now + 1000 }));
+  await assertFails(alice.collection("external_cluster_accounts").doc("EXT-ACC-TEST-01").delete());
+
+  // Section 35b: external_cluster_tasks
+  const validExtTask = {
+    taskId: "EXT-TSK-TEST-01",
+    incidentId: "OPS-AKTIF",
+    sourceCoordinationId: "",
+    title: "Penyisiran Grid SAR A-1",
+    description: "Konfirmasi tim perahu karet di titik kumpul",
+    clusterScope: "SAR_BASARNAS",
+    assignedAgency: "Basarnas",
+    priority: "DARURAT",
+    statusCode: "ASSIGNED",
+    progressNote: "",
+    bkoPersonnelCount: 6,
+    spmtNumber: "SPMT/SAR/01",
+    isSimulation: false,
+    updatedByName: "Ahmad Hidayat Syah",
+    updatedByNip: "197302182006041005",
+    updatedByRole: "Operator Pusdalops",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+  await assertFails(unauth.collection("external_cluster_tasks").doc("EXT-TSK-TEST-01").set(validExtTask));
+  await assertFails(alice.collection("external_cluster_tasks").doc("EXT-TSK-TEST-01").set({ ...validExtTask, updatedByRole: "Warga" }));
+  await assertFails(alice.collection("external_cluster_tasks").doc("EXT-TSK-TEST-01").set({ ...validExtTask, bkoPersonnelCount: 9999 }));
+  await assertSucceeds(alice.collection("external_cluster_tasks").doc("EXT-TSK-TEST-01").set(validExtTask));
+  await assertSucceeds(alice.collection("external_cluster_tasks").doc("EXT-TSK-TEST-01").update({ statusCode: "IN_PROGRESS", updatedByRole: "EKSTERNAL_BASARNAS", updatedAt: now + 1000 }));
+  await assertFails(alice.collection("external_cluster_tasks").doc("EXT-TSK-TEST-01").delete());
+
+  // Section 35c: external_bko_logs (append-only)
+  const validBko = {
+    bkoId: "EXT-BKO-TEST-01",
+    incidentId: "OPS-AKTIF",
+    agencyName: "Kodim 0428/Mukomuko",
+    externalRoleCode: "EKSTERNAL_TNI_POLRI",
+    spmtNumber: "BKO/0428/2026",
+    personnelCount: 12,
+    commanderNameMasked: "D*** P***",
+    deploymentSector: "Posko Utama",
+    statusCode: "ACTIVE_BKO",
+    startDateIso: "2026-12-19",
+    endDateIso: "",
+    isSimulation: false,
+    recordedByName: "Ahmad Hidayat Syah",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "Operator Pusdalops",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+  await assertFails(unauth.collection("external_bko_logs").doc("EXT-BKO-TEST-01").set(validBko));
+  await assertFails(alice.collection("external_bko_logs").doc("EXT-BKO-TEST-01").set({ ...validBko, personnelCount: 0 }));
+  await assertFails(alice.collection("external_bko_logs").doc("EXT-BKO-TEST-01").set({ ...validBko, recordedByRole: "Tamu" }));
+  await assertSucceeds(alice.collection("external_bko_logs").doc("EXT-BKO-TEST-01").set(validBko));
+  await assertFails(alice.collection("external_bko_logs").doc("EXT-BKO-TEST-01").update({ personnelCount: 20 }));
+  await assertFails(alice.collection("external_bko_logs").doc("EXT-BKO-TEST-01").delete());
+
+  // Section 36: tactical_mesh_relay_packets
+  const validRelayPkt = {
+    packetId: "MESH-TEST-01",
+    originNodeId: "TRC-01",
+    originNodeType: "TRC_HP",
+    viaNodeId: "TRC-01",
+    hopCount: 0,
+    ttl: 5,
+    seenByCsv: "TRC-01",
+    priorityCode: "SOS_CRITICAL",
+    payloadType: "SOS_BEACON",
+    summaryText: "SOS tim TRC butuh evakuasi perahu karet.",
+    lat: -2.5833,
+    lon: 101.1167,
+    batteryPct: 80,
+    rssiDbm: -68,
+    isDroneBridgeReady: false,
+    isSimulation: false,
+    recordedByName: "Ahmad Hidayat Syah",
+    recordedByNip: "197302182006041005",
+    recordedByRole: "TRC",
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+  await assertFails(unauth.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").set(validRelayPkt));
+  await assertFails(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").set({ ...validRelayPkt, recordedByRole: "Warga" }));
+  await assertFails(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").set({ ...validRelayPkt, ttl: 12 }));
+  await assertFails(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").set({ ...validRelayPkt, hopCount: 6 }));
+  await assertSucceeds(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").set(validRelayPkt));
+  await assertFails(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").update({ hopCount: 6, updatedAt: now + 1000 }));
+  await assertSucceeds(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").update({ hopCount: 1, viaNodeId: "DRONE-01", seenByCsv: "TRC-01,DRONE-01", updatedAt: now + 1000 }));
+  await assertFails(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").update({ hopCount: 0, updatedAt: now + 2000 }));
+  await assertFails(alice.collection("tactical_mesh_relay_packets").doc("MESH-TEST-01").delete());
+
+  // Section 37: dibi_export_audit_logs (append-only)
+  const validDibiAudit = {
+    exportId: "DIBI-TEST-01",
+    incidentId: "OPS-AKTIF",
+    mapperVersion: "DIBI-1.0",
+    formatCode: "JSON_SATUDATA",
+    kemendagriCode: "17.06.01",
+    districtName: "Kota Mukomuko",
+    hazardCode: "101",
+    recordSummaryNonPii: "Shelter:1 • RFL:0/0 • Dmg:2 • Loss:1 • R3P:1",
+    sha256Checksum: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    fileSizeBytes: 1024,
+    exportedByName: "Ahmad Hidayat Syah",
+    exportedByNip: "197302182006041005",
+    exportedByRole: "Operator Pusdalops",
+    exportedAt: now,
+    syncStatus: "SENT_CLOUD",
+  };
+  await assertFails(unauth.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").set(validDibiAudit));
+  await assertFails(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").set({ ...validDibiAudit, exportedByRole: "Warga" }));
+  await assertFails(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").set({ ...validDibiAudit, formatCode: "PDF_INVALID" }));
+  await assertSucceeds(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").set(validDibiAudit));
+  await assertFails(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").update({ fileSizeBytes: 2048 }));
+  await assertFails(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").delete());
+});
+
 
 
 

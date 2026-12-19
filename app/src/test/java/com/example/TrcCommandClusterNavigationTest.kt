@@ -51,7 +51,7 @@ class TrcCommandClusterNavigationTest {
     }
 
     @Test
-    fun `komando cluster enum maps all 26 tabs correctly to 6 clusters`() {
+    fun `komando cluster enum maps all 29 tabs correctly to 6 clusters`() {
         val clusters = KomandoCluster.entries
         assertEquals(6, clusters.size)
 
@@ -80,7 +80,7 @@ class TrcCommandClusterNavigationTest {
             KomandoCluster.KAJI_POSKO.subTabs.map { it.title }
         )
         assertEquals(
-            listOf("Personil TRC & SPT", "Aset & Alat TRC", "Mesh Offline TRC"),
+            listOf("Personil TRC & SPT", "Aset & Alat TRC", "Mesh Offline TRC", "Multi-Hop & Drone"),
             KomandoCluster.OPERASI_TRC.subTabs.map { it.title }
         )
         assertEquals(
@@ -88,7 +88,7 @@ class TrcCommandClusterNavigationTest {
             KomandoCluster.LOGISTIK_DONASI.subTabs.map { it.title }
         )
         assertEquals(
-            listOf("Ringkasan & Pintu DALA", "JITUPASNA 5 Sektor", "R3P & Huntap", "Rehabilitasi Rumah"),
+            listOf("Ringkasan & Pintu DALA", "JITUPASNA 5 Sektor", "R3P & Huntap", "Rehabilitasi Rumah", "Ekspor DIBI"),
             KomandoCluster.PASCA_BENCANA.subTabs.map { it.title }
         )
         assertEquals(
@@ -96,7 +96,7 @@ class TrcCommandClusterNavigationTest {
             KomandoCluster.MITIGASI_EWS.subTabs.map { it.title }
         )
         assertEquals(
-            listOf("Koordinasi OPD", "Transparansi Publik"),
+            listOf("Koordinasi OPD", "Akun Eksternal", "Transparansi Publik"),
             KomandoCluster.KOMANDO_PUBLIK.subTabs.map { it.title }
         )
 
@@ -104,7 +104,7 @@ class TrcCommandClusterNavigationTest {
         val allSubTabIndices = clusters.flatMap { cluster -> cluster.subTabs.map { it.tabIndex } }
         assertEquals(allSubTabIndices.size, allSubTabIndices.toSet().size)
 
-        // Verify fromTabIndex mapping across 0..25
+        // Verify fromTabIndex mapping across 0..28
         assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(0))
         assertEquals(KomandoCluster.KAJI_POSKO, KomandoCluster.fromTabIndex(1))
         assertEquals(KomandoCluster.LOGISTIK_DONASI, KomandoCluster.fromTabIndex(2))
@@ -131,6 +131,9 @@ class TrcCommandClusterNavigationTest {
         assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(23))
         assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(24))
         assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(25))
+        assertEquals(KomandoCluster.KOMANDO_PUBLIK, KomandoCluster.fromTabIndex(26))
+        assertEquals(KomandoCluster.OPERASI_TRC, KomandoCluster.fromTabIndex(27))
+        assertEquals(KomandoCluster.PASCA_BENCANA, KomandoCluster.fromTabIndex(28))
     }
 
     @Test
@@ -166,10 +169,13 @@ class TrcCommandClusterNavigationTest {
         composeTestRule.onNodeWithText("Aset & Alat TRC").assertIsDisplayed()
         composeTestRule.onNodeWithText("Mesh Offline TRC").assertIsDisplayed()
 
-        // 4. Click Mesh Offline TRC - must remain accessible
+        // 4. Click Mesh Offline TRC & Multi-Hop & Drone (Tab 27)
         composeTestRule.onNodeWithTag("tab_trc_tactical_mesh").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Mesh Offline TRC").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_tactical_mesh_relay").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("panel_tactical_mesh_relay").assertIsDisplayed()
 
         // 5. Switch to LOGISTIK, DONASI & ANGGARAN
         composeTestRule.onNodeWithTag("cluster_logistik_donasi").performClick()
@@ -179,13 +185,14 @@ class TrcCommandClusterNavigationTest {
         composeTestRule.onNodeWithText("Manajemen Donasi").assertIsDisplayed()
         composeTestRule.onNodeWithText("RKB, BTT & DSP").assertIsDisplayed()
 
-        // 6. Switch to PASCA-BENCANA & open JITUPASNA Tab 24 + R3P & Huntap Tab 25
+        // 6. Switch to PASCA-BENCANA & open JITUPASNA Tab 24, R3P & Huntap Tab 25, Ekspor DIBI Tab 28
         composeTestRule.onNodeWithTag("cluster_pasca_bencana").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Ringkasan & Pintu DALA").assertIsDisplayed()
         composeTestRule.onNodeWithText("JITUPASNA 5 Sektor").assertIsDisplayed()
         composeTestRule.onNodeWithText("R3P & Huntap").assertIsDisplayed()
         composeTestRule.onNodeWithText("Rehabilitasi Rumah").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ekspor DIBI").assertIsDisplayed()
         composeTestRule.onNodeWithTag("panel_pasca_dala_overview").assertIsDisplayed()
         composeTestRule.onNodeWithTag("tab_jitupasna_five_sector").performClick()
         composeTestRule.waitForIdle()
@@ -193,6 +200,9 @@ class TrcCommandClusterNavigationTest {
         composeTestRule.onNodeWithTag("tab_r3p_huntap_tracker").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("panel_r3p_huntap_tracker").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_dibi_satudata_export").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("panel_dibi_satudata_export").assertIsDisplayed()
 
         // 7. Switch to PRA-BENCANA & MITIGASI (Default sub-tab: Sensor EWS & Zonasi Tab 13)
         composeTestRule.onNodeWithTag("cluster_mitigasi_ews").performClick()
@@ -209,10 +219,14 @@ class TrcCommandClusterNavigationTest {
         composeTestRule.onNodeWithTag("heavy_equipment_routing_panel").assertIsDisplayed()
         composeTestRule.onNodeWithTag("routing_sar_osm_map_card").assertIsDisplayed()
 
-        // 8. Switch to PUSDALOPS, OPD & PUBLIK
+        // 8. Switch to PUSDALOPS, OPD & PUBLIK & open Akun Eksternal Tab 26
         composeTestRule.onNodeWithTag("cluster_komando_publik").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Koordinasi OPD").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Akun Eksternal").assertIsDisplayed()
         composeTestRule.onNodeWithText("Transparansi Publik").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tab_external_cluster_portal").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("panel_external_cluster_portal").assertIsDisplayed()
     }
 }

@@ -3,11 +3,13 @@ package com.example.data.repository
 import android.content.Context
 import com.example.data.local.AppDatabase
 import com.example.model.AidFulfillmentStatus
+import com.example.model.BkoDeploymentStatus
 import com.example.model.CommunityProgramType
 import com.example.model.CrossModuleOpsSnapshot
 import com.example.model.DestanaTier
 import com.example.model.DrillStatus
 import com.example.model.EvacPriorityTier
+import com.example.model.ExternalTaskStatus
 import com.example.model.EwsAlertStatus
 import com.example.model.EvacReadinessStatus
 import com.example.model.HuntaraComplianceLevel
@@ -96,11 +98,25 @@ object CrossModuleOpsAggregator {
             EwsBundle(ewsSensors, ewsReadings.size, roadBlocks, sarGrids)
         }
 
+        val interopFlow = combine(
+            db.externalClusterPortalDao().observeTasks(),
+            db.externalClusterPortalDao().observeBkoLogs(),
+            db.tacticalMeshRelayDao().observePackets(),
+            db.dibiExportAuditDao().observeExports()
+        ) { extTasks, extBko, meshPackets, dibiLogs ->
+            InteropBundle(
+                externalTasksActiveCount = extTasks.count { it.statusCode != ExternalTaskStatus.COMPLETED.code },
+                externalBkoPersonnelCount = extBko.filter { it.statusCode == BkoDeploymentStatus.ACTIVE_BKO.code }.sumOf { it.personnelCount },
+                meshRelayPendingCount = meshPackets.count { it.syncStatus != "SENT_CLOUD" },
+                dibiExportsCount = dibiLogs.size
+            )
+        }
+
         val combinedOpsFlow = combine(coreFlow, humanitarianFlow, gbvAndLivelihoodFlow, recoveryFlow, evacAndJitupasnaFlow) { core, hum, gl, rec, postRec ->
             OpsIntermediateBundle(core, hum, gl, rec, postRec)
         }
 
-        return combine(combinedOpsFlow, ewsFlow) { ops, ews ->
+        return combine(combinedOpsFlow, ewsFlow, interopFlow) { ops, ews, interop ->
             val core = ops.core
             val hum = ops.hum
             val gl = ops.gl
@@ -223,6 +239,10 @@ object CrossModuleOpsAggregator {
                 activeRoadBlocksCount = ews.roadBlocks.count { RoadBlockStatus.fromCode(it.statusCode) == RoadBlockStatus.ACTIVE_BLOCKED },
                 sarActiveGridsCount = ews.sarGrids.count { SarGridStatus.fromCode(it.statusCode) == SarGridStatus.SEARCHING },
                 sarTotalVictimFoundCount = ews.sarGrids.sumOf { it.victimFoundCount.coerceAtLeast(0) },
+                externalTasksActiveCount = interop.externalTasksActiveCount,
+                externalBkoPersonnelCount = interop.externalBkoPersonnelCount,
+                meshRelayPendingCount = interop.meshRelayPendingCount,
+                dibiExportsCount = interop.dibiExportsCount,
                 generatedAtMillis = System.currentTimeMillis()
             )
         }
@@ -273,6 +293,13 @@ object CrossModuleOpsAggregator {
         val readingsCount: Int,
         val roadBlocks: List<com.example.data.local.RoadBlockReportEntity>,
         val sarGrids: List<com.example.data.local.SarSearchGridEntity>
+    )
+
+    private data class InteropBundle(
+        val externalTasksActiveCount: Int,
+        val externalBkoPersonnelCount: Int,
+        val meshRelayPendingCount: Int,
+        val dibiExportsCount: Int
     )
 
     private data class OpsIntermediateBundle(

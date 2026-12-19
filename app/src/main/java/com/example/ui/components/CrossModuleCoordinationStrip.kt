@@ -53,7 +53,10 @@ fun CrossModuleCoordinationStrip(
         Triple(25, "R3P/Huntap ${snapshot.r3pHuntapTotalItems}", Color(0xFF2DD4BF)),
         Triple(13, "EWS ${snapshot.ewsActiveAlertCount}/${snapshot.ewsTotalSensors}", Color(0xFF22D3EE)),
         Triple(14, "Rute/SAR ${snapshot.activeRoadBlocksCount}/${snapshot.sarActiveGridsCount}", Color(0xFFF97316)),
-        Triple(9, "OPD ${snapshot.opdCoordinationsCount}", Color(0xFF94A3B8))
+        Triple(9, "OPD ${snapshot.opdCoordinationsCount}", Color(0xFF94A3B8)),
+        Triple(26, "Eksternal ${snapshot.externalTasksActiveCount}", Color(0xFF22D3EE)),
+        Triple(27, "Mesh Relay ${snapshot.meshRelayPendingCount}", Color(0xFFF97316)),
+        Triple(28, "DIBI ${snapshot.dibiExportsCount}", Color(0xFF818CF8))
     )
 
     Row(

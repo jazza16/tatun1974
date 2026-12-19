@@ -156,11 +156,12 @@ enum class KomandoCluster(
         title = "OPERASI TRC & MESH",
         testTag = "cluster_operasi_trc",
         defaultTabIndex = 4,
-        allTabIndices = setOf(4, 5, 6),
+        allTabIndices = setOf(4, 5, 6, 27),
         subTabs = listOf(
             KomandoSubTab("Personil TRC & SPT", 4, "tab_trc_personnel_spt"),
             KomandoSubTab("Aset & Alat TRC", 6, "tab_trc_asset_inventory"),
-            KomandoSubTab("Mesh Offline TRC", 5, "tab_trc_tactical_mesh")
+            KomandoSubTab("Mesh Offline TRC", 5, "tab_trc_tactical_mesh"),
+            KomandoSubTab("Multi-Hop & Drone", 27, "tab_tactical_mesh_relay")
         )
     ),
     LOGISTIK_DONASI(
@@ -179,12 +180,13 @@ enum class KomandoCluster(
         title = "PASCA-BENCANA",
         testTag = "cluster_pasca_bencana",
         defaultTabIndex = 23,
-        allTabIndices = setOf(23, 24, 25, 10),
+        allTabIndices = setOf(23, 24, 25, 10, 28),
         subTabs = listOf(
             KomandoSubTab("Ringkasan & Pintu DALA", 23, "tab_pasca_dala_overview"),
             KomandoSubTab("JITUPASNA 5 Sektor", 24, "tab_jitupasna_five_sector"),
             KomandoSubTab("R3P & Huntap", 25, "tab_r3p_huntap_tracker"),
-            KomandoSubTab("Rehabilitasi Rumah", 10, "tab_rehabilitation_progress")
+            KomandoSubTab("Rehabilitasi Rumah", 10, "tab_rehabilitation_progress"),
+            KomandoSubTab("Ekspor DIBI", 28, "tab_dibi_satudata_export")
         )
     ),
     MITIGASI_EWS(
@@ -203,9 +205,10 @@ enum class KomandoCluster(
         title = "PUSDALOPS, OPD & PUBLIK",
         testTag = "cluster_komando_publik",
         defaultTabIndex = 9,
-        allTabIndices = setOf(9, 12),
+        allTabIndices = setOf(9, 12, 26),
         subTabs = listOf(
             KomandoSubTab("Koordinasi OPD", 9, "tab_clustered_opd"),
+            KomandoSubTab("Akun Eksternal", 26, "tab_external_cluster_portal"),
             KomandoSubTab("Transparansi Publik", 12, "tab_public_transparency")
         )
     );
@@ -214,11 +217,11 @@ enum class KomandoCluster(
         fun fromTabIndex(tabIndex: Int): KomandoCluster {
             return when (tabIndex) {
                 0, 1, 3, 7, 8, 16, 17, 19, 20 -> KAJI_POSKO
-                4, 5, 6 -> OPERASI_TRC
+                4, 5, 6, 27 -> OPERASI_TRC
                 2, 11, 15, 18 -> LOGISTIK_DONASI
-                10, 23, 24, 25 -> PASCA_BENCANA
+                10, 23, 24, 25, 28 -> PASCA_BENCANA
                 13, 14, 21, 22 -> MITIGASI_EWS
-                9, 12 -> KOMANDO_PUBLIK
+                9, 12, 26 -> KOMANDO_PUBLIK
                 else -> KAJI_POSKO
             }
         }
@@ -281,12 +284,12 @@ fun TrcCommandAndRapidAssessmentScreen(
     }
 
     var selectedCluster by rememberSaveable {
-        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 25)))
+        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 28)))
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 25)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 28)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..25) {
-            val target = initialSubTab.coerceIn(0, 25)
+        if (highlightIcInstructionId != null || initialSubTab in 0..28) {
+            val target = initialSubTab.coerceIn(0, 28)
             selectedTab = target
             selectedCluster = KomandoCluster.fromTabIndex(target)
         }
@@ -478,11 +481,11 @@ fun TrcCommandAndRapidAssessmentScreen(
 
                     val clusterBadgeCount = when (cluster) {
                         KomandoCluster.KAJI_POSKO -> crossOpsSnapshot.totalShelters + crossOpsSnapshot.rflActiveMissingCount
-                        KomandoCluster.OPERASI_TRC -> assignmentOrders.size + crossOpsSnapshot.vulnerableEvacP1Count
+                        KomandoCluster.OPERASI_TRC -> assignmentOrders.size + crossOpsSnapshot.vulnerableEvacP1Count + crossOpsSnapshot.meshRelayPendingCount
                         KomandoCluster.LOGISTIK_DONASI -> crossOpsSnapshot.donationRecordsCount + warehouseStocks.count { it.currentStock <= it.minThreshold }
-                        KomandoCluster.PASCA_BENCANA -> crossOpsSnapshot.jitupasnaTotalItems + crossOpsSnapshot.r3pHuntapTotalItems
+                        KomandoCluster.PASCA_BENCANA -> crossOpsSnapshot.jitupasnaTotalItems + crossOpsSnapshot.r3pHuntapTotalItems + crossOpsSnapshot.dibiExportsCount
                         KomandoCluster.MITIGASI_EWS -> crossOpsSnapshot.ewsActiveAlertCount + crossOpsSnapshot.activeRoadBlocksCount + crossOpsSnapshot.sarActiveGridsCount
-                        KomandoCluster.KOMANDO_PUBLIK -> crossOpsSnapshot.opdCoordinationsCount
+                        KomandoCluster.KOMANDO_PUBLIK -> crossOpsSnapshot.opdCoordinationsCount + crossOpsSnapshot.externalTasksActiveCount
                     }
 
                     FilterChip(
@@ -903,6 +906,29 @@ fun TrcCommandAndRapidAssessmentScreen(
                             selectedCluster = KomandoCluster.fromTabIndex(targetTab)
                             selectedTab = targetTab
                         }
+                    )
+                }
+                26 -> if (isOfficerSessionActive) {
+                    ExternalClusterPortalPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id
+                    )
+                }
+                27 -> if (isOfficerSessionActive) {
+                    TacticalMeshRelayPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
+                    )
+                }
+                28 -> if (isOfficerSessionActive) {
+                    DibiSatuDataExportPanel(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id
                     )
                 }
             }

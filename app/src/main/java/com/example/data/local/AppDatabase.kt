@@ -62,9 +62,14 @@ import androidx.room.RoomDatabase
         SarSearchGridEntity::class,
         FamilyReunionQueryEntity::class,
         KrbZoneCacheEntity::class,
-        EvacuationRouteCacheEntity::class
+        EvacuationRouteCacheEntity::class,
+        ExternalClusterAccountEntity::class,
+        ExternalClusterTaskEntity::class,
+        ExternalBkoLogEntity::class,
+        TacticalMeshRelayPacketEntity::class,
+        DibiExportAuditEntity::class
     ],
-    version = 37,
+    version = 38,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -98,6 +103,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun r3pHuntapDao(): R3pHuntapDao
     abstract fun ewsTelemetryDao(): EwsTelemetryDao
     abstract fun dynamicRoutingAndSarDao(): DynamicRoutingAndSarDao
+    abstract fun externalClusterPortalDao(): ExternalClusterPortalDao
+    abstract fun tacticalMeshRelayDao(): TacticalMeshRelayDao
+    abstract fun dibiExportAuditDao(): DibiExportAuditDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1017,6 +1025,135 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_37_38 = object : androidx.room.migration.Migration(37, 38) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `external_cluster_accounts` (
+                        `accountId` TEXT NOT NULL,
+                        `agencyName` TEXT NOT NULL,
+                        `externalRoleCode` TEXT NOT NULL,
+                        `clusterScope` TEXT NOT NULL,
+                        `liaisonName` TEXT NOT NULL,
+                        `liaisonBadgeMasked` TEXT NOT NULL,
+                        `phoneMasked` TEXT NOT NULL,
+                        `skApprovalRef` TEXT NOT NULL,
+                        `approvalStatus` TEXT NOT NULL,
+                        `approvedByNip` TEXT NOT NULL,
+                        `approvedByName` TEXT NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`accountId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `external_cluster_tasks` (
+                        `taskId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sourceCoordinationId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `clusterScope` TEXT NOT NULL,
+                        `assignedAgency` TEXT NOT NULL,
+                        `priority` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `progressNote` TEXT NOT NULL,
+                        `bkoPersonnelCount` INTEGER NOT NULL,
+                        `spmtNumber` TEXT NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `updatedByName` TEXT NOT NULL,
+                        `updatedByNip` TEXT NOT NULL,
+                        `updatedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`taskId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `external_bko_logs` (
+                        `bkoId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `agencyName` TEXT NOT NULL,
+                        `externalRoleCode` TEXT NOT NULL,
+                        `spmtNumber` TEXT NOT NULL,
+                        `personnelCount` INTEGER NOT NULL,
+                        `commanderNameMasked` TEXT NOT NULL,
+                        `deploymentSector` TEXT NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `startDateIso` TEXT NOT NULL,
+                        `endDateIso` TEXT NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`bkoId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tactical_mesh_relay_packets` (
+                        `packetId` TEXT NOT NULL,
+                        `originNodeId` TEXT NOT NULL,
+                        `originNodeType` TEXT NOT NULL,
+                        `viaNodeId` TEXT NOT NULL,
+                        `hopCount` INTEGER NOT NULL,
+                        `ttl` INTEGER NOT NULL,
+                        `seenByCsv` TEXT NOT NULL,
+                        `priorityCode` TEXT NOT NULL,
+                        `payloadType` TEXT NOT NULL,
+                        `summaryText` TEXT NOT NULL,
+                        `lat` REAL NOT NULL,
+                        `lon` REAL NOT NULL,
+                        `batteryPct` INTEGER NOT NULL,
+                        `rssiDbm` INTEGER NOT NULL,
+                        `isDroneBridgeReady` INTEGER NOT NULL,
+                        `isSimulation` INTEGER NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByNip` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`packetId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `dibi_export_audit_logs` (
+                        `exportId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `mapperVersion` TEXT NOT NULL,
+                        `formatCode` TEXT NOT NULL,
+                        `kemendagriCode` TEXT NOT NULL,
+                        `districtName` TEXT NOT NULL,
+                        `hazardCode` TEXT NOT NULL,
+                        `recordSummaryNonPii` TEXT NOT NULL,
+                        `sha256Checksum` TEXT NOT NULL,
+                        `fileSizeBytes` INTEGER NOT NULL,
+                        `exportedByName` TEXT NOT NULL,
+                        `exportedByNip` TEXT NOT NULL,
+                        `exportedByRole` TEXT NOT NULL,
+                        `exportedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`exportId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1045,7 +1182,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_33_34,
                     MIGRATION_34_35,
                     MIGRATION_35_36,
-                    MIGRATION_36_37
+                    MIGRATION_36_37,
+                    MIGRATION_37_38
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {
