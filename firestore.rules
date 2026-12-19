@@ -1732,11 +1732,73 @@ service cloud.firestore {
     }
 
     // 23. Dapur Umum & WASH Posko (Offline-First Officer Sync)
+    function isValidDapurUmumLog(data, logId) {
+      return data.keys().hasAll([
+               'logId', 'poskoId', 'tanggal', 'porsiPagi', 'porsiSiang', 'porsiMalam',
+               'porsiBayiMpasi', 'porsiIbuMenyusui', 'porsiLansia',
+               'petugasNip', 'petugasName', 'timestamp', 'syncStatus'
+             ])
+          && data.keys().hasOnly([
+               'logId', 'poskoId', 'tanggal', 'porsiPagi', 'porsiSiang', 'porsiMalam',
+               'porsiBayiMpasi', 'porsiIbuMenyusui', 'porsiLansia',
+               'bahanBakuHarian', 'kebutuhanBahanKurang',
+               'petugasNip', 'petugasName', 'catatan', 'timestamp', 'syncStatus'
+             ])
+          && data.logId == logId
+          && data.poskoId is string && data.poskoId.size() >= 2 && data.poskoId.size() <= 128
+          && data.tanggal is int && data.tanggal > 0
+          && data.porsiPagi is int && data.porsiPagi >= 0
+          && data.porsiSiang is int && data.porsiSiang >= 0
+          && data.porsiMalam is int && data.porsiMalam >= 0
+          && data.porsiBayiMpasi is int && data.porsiBayiMpasi >= 0
+          && data.porsiIbuMenyusui is int && data.porsiIbuMenyusui >= 0
+          && data.porsiLansia is int && data.porsiLansia >= 0
+          && data.petugasNip is string && data.petugasNip.size() >= 2 && data.petugasNip.size() <= 40
+          && data.petugasName is string && data.petugasName.size() >= 2 && data.petugasName.size() <= 150
+          && data.timestamp is int && data.timestamp > 0
+          && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
+    function isValidWashPoskoDaily(data, washId) {
+      return data.keys().hasAll([
+               'washId', 'poskoId', 'tanggal', 'totalPengungsi', 'jumlahJamban',
+               'jambanBerfungsi', 'airBersihLiterPerHari', 'bilikAmanPerempuan',
+               'bilikAmanAnak', 'tempatSampahTerpisah', 'pengelolaanLimbahMedis',
+               'petugasNip', 'petugasName', 'timestamp', 'syncStatus'
+             ])
+          && data.keys().hasOnly([
+               'washId', 'poskoId', 'tanggal', 'totalPengungsi', 'jumlahJamban',
+               'jambanBerfungsi', 'airBersihLiterPerHari', 'bilikAmanPerempuan',
+               'bilikAmanAnak', 'tempatSampahTerpisah', 'pengelolaanLimbahMedis',
+               'kondisiMck', 'petugasNip', 'petugasName', 'catatan', 'timestamp', 'syncStatus'
+             ])
+          && data.washId == washId
+          && data.poskoId is string && data.poskoId.size() >= 2 && data.poskoId.size() <= 128
+          && data.tanggal is int && data.tanggal > 0
+          && data.totalPengungsi is int && data.totalPengungsi >= 0
+          && data.jumlahJamban is int && data.jumlahJamban >= 0
+          && data.jambanBerfungsi is int && data.jambanBerfungsi >= 0 && data.jambanBerfungsi <= data.jumlahJamban
+          && data.airBersihLiterPerHari is number && data.airBersihLiterPerHari >= 0
+          && data.bilikAmanPerempuan is int && data.bilikAmanPerempuan >= 0
+          && data.bilikAmanAnak is int && data.bilikAmanAnak >= 0
+          && data.tempatSampahTerpisah is bool
+          && data.pengelolaanLimbahMedis is bool
+          && (!('kondisiMck' in data) || data.kondisiMck in ['BAIK', 'PERLU_PERBAIKAN', 'RUSAK'])
+          && data.petugasNip is string && data.petugasNip.size() >= 2 && data.petugasNip.size() <= 40
+          && data.petugasName is string && data.petugasName.size() >= 2 && data.petugasName.size() <= 150
+          && data.timestamp is int && data.timestamp > 0
+          && data.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD'];
+    }
+
     match /dapur_umum_logs/{logId} {
-      allow read, write: if request.auth != null;
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(logId) && isValidDapurUmumLog(incoming(), logId);
+      allow delete: if false;
     }
     match /wash_posko_daily/{washId} {
-      allow read, write: if request.auth != null;
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(washId) && isValidWashPoskoDaily(incoming(), washId);
+      allow delete: if false;
     }
 
     // 24. Siklus Waktu Resmi Status Keadaan Darurat Bencana (UU 24/2007, PP 21/2008, Perka BNPB 3/2016, Perban 4/2020)
@@ -1865,6 +1927,147 @@ service cloud.firestore {
                     && isValidEmergencyBudgetExpense(incoming());
       allow delete: if false; // Bukti SPJ/BKU tidak boleh dihapus
     }
+
+    // 27. Huntara, Alat Bantu Disabilitas & Kanal Aman GBV/TPKS (Perka BNPB 3/2023, UU 8/2016, PP 42/2020, UU 12/2022)
+    function isHuntaraOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|kesehatan|medis|dinsos|p3a|ppa|relawan).*');
+    }
+
+    match /huntara_units/{unitId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(unitId)
+                            && incoming().unitId == unitId
+                            && incoming().floorAreaSqm is number && incoming().floorAreaSqm > 0 && incoming().floorAreaSqm <= 5000
+                            && incoming().occupantCount is int && incoming().occupantCount >= 0 && incoming().occupantCount <= 200
+                            && incoming().status in ['SIAP_HUNI', 'TERISI', 'PERLU_PERBAIKAN', 'PENUH']
+                            && isHuntaraOfficerRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
+
+    match /disability_aid_needs/{aidId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(aidId)
+                            && incoming().aidId == aidId
+                            && incoming().quantity is int && incoming().quantity >= 1 && incoming().quantity <= 500
+                            && incoming().fulfillmentStatus in ['DIBUTUHKAN', 'DALAM_PROSES', 'TERPENUHI']
+                            && isHuntaraOfficerRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
+
+    match /gbv_protection_reports/{reportId} {
+      // UU TPKS Ps. 68: tanpa nama lengkap/HP korban; akses baca terbatas petugas terautentikasi & log permanen
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(reportId)
+                    && incoming().reportId == reportId
+                    && incoming().confidentialityConsent == true
+                    && incoming().category in ['RISIKO_KEAMANAN_LOKASI', 'PELECEHAN_VERBAL_FISIK', 'KEKERASAN_SEKSUAL_TPKS', 'KDRT_DI_PENGUNGSIAN', 'EKSPLOITASI_PENELANTARAN_ANAK']
+                    && incoming().referralAgency in ['UPTD_PPA', 'UNIT_PPA_POLRES', 'LPSK', 'RSUD_PUSKESMAS', 'DINSOS_P3A']
+                    && incoming().caseStatus == 'DITERIMA_RAHASIA';
+      allow update: if isSignedIn()
+                    && isValidId(reportId)
+                    && incoming().reportId == reportId
+                    && incoming().createdAt == existing().createdAt
+                    && incoming().caseStatus in ['DITERIMA_RAHASIA', 'PENDAMPINGAN_AWAL', 'DIRUJUK_RESMI', 'SELESAI_AMAN'];
+      allow delete: if false; // Rekam perlindungan korban bersifat permanen
+    }
+
+    // 28. Evakuasi Ternak, Aset Mata Pencaharian & Pakan Darurat (Permentan 14/2024, UU 18/2009 jo. 41/2014, UU 19/2013, UU 7/2016)
+    function isLivestockOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|pertanian|peternakan|perikanan|keswan|veteriner|relawan).*');
+    }
+
+    match /livestock_shelters/{shelterId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(shelterId)
+                            && incoming().shelterId == shelterId
+                            && incoming().headCount is int && incoming().headCount >= 0 && incoming().headCount <= 50000
+                            && incoming().sickCount is int && incoming().sickCount >= 0
+                            && incoming().deceasedCount is int && incoming().deceasedCount >= 0
+                            && isLivestockOfficerRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
+
+    match /livelihood_assets/{assetId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(assetId)
+                            && incoming().assetId == assetId
+                            && incoming().quantity is int && incoming().quantity >= 1 && incoming().quantity <= 10000
+                            && incoming().estimatedLossRupiah is int && incoming().estimatedLossRupiah >= 0
+                            && isLivestockOfficerRole(incoming().recordedByRole);
+      allow delete: if false; // Arsip bukti AUTP/AUTS/Asuransi Nelayan
+    }
+
+    match /livestock_feed_distributions/{distId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(distId)
+                    && incoming().distId == distId
+                    && incoming().quantity is number && incoming().quantity > 0 && incoming().quantity <= 100000
+                    && isLivestockOfficerRole(incoming().recordedByRole);
+      allow update: if false; // Log distribusi pakan append-only
+      allow delete: if false;
+    }
+
+    // 29. Manajemen Operasional Destana (20 Indikator Perka BNPB 1/2012), KSB (Permensos 128/2011) & SPAB (Permendikbud 33/2019)
+    function isCommunityResilienceOfficerRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|pencegahan|kesiapsiagaan|dinsos|disdik|destana|ksb|spab|relawan).*');
+    }
+
+    match /destana_assessments/{assessmentId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(assessmentId)
+                            && incoming().assessmentId == assessmentId
+                            && incoming().totalScore is int && incoming().totalScore >= 20 && incoming().totalScore <= 60
+                            && incoming().tierCode in ['PRATAMA', 'MADYA', 'UTAMA']
+                            && incoming().volunteerCount is int && incoming().volunteerCount >= 0 && incoming().volunteerCount <= 5000
+                            && incoming().femaleVolunteerCount is int && incoming().femaleVolunteerCount >= 0 && incoming().femaleVolunteerCount <= incoming().volunteerCount
+                            && isCommunityResilienceOfficerRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
+
+    match /ksb_spab_units/{unitId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(unitId)
+                            && incoming().unitId == unitId
+                            && incoming().programTypeCode in ['KSB', 'SPAB']
+                            && incoming().activeMembersCount is int && incoming().activeMembersCount >= 0 && incoming().activeMembersCount <= 10000
+                            && incoming().femaleMembersCount is int && incoming().femaleMembersCount >= 0 && incoming().femaleMembersCount <= incoming().activeMembersCount
+                            && isCommunityResilienceOfficerRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
+
+    match /community_drill_logs/{drillId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(drillId)
+                            && incoming().drillId == drillId
+                            && incoming().programTypeCode in ['DESTANA', 'KSB', 'SPAB']
+                            && incoming().statusCode in ['DIJADWALKAN', 'SELESAI_TERVERIFIKASI', 'DITUNDA']
+                            && incoming().participantsCount is int && incoming().participantsCount >= 0 && incoming().participantsCount <= 50000
+                            && incoming().evacuationMinutes is int && incoming().evacuationMinutes >= 0 && incoming().evacuationMinutes <= 600
+                            && isCommunityResilienceOfficerRole(incoming().recordedByRole);
+      allow delete: if false;
+    }
   }
 }
+
 

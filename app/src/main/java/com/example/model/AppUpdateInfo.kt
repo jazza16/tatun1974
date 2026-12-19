@@ -27,20 +27,33 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.1.1",
-    releaseDate = "17 Desember 2026",
+    version = "2.1.2",
+    releaseDate = "18 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Pemasangan Lintas Modul & Kwitansi TTE Donasi Terkunci Sesi v2.1.1: Cetak Kwitansi Donasi & CSR Bertanda Tangan Elektronik (TTE) Petugas Sesi Login, Hardening R8/ProGuard Release APK & Pembaruan In-Place Build 30",
+    releaseName = "Rilis Stabil v2.1.2: Penguatan Modul Dapur Umum & WASH Posko + Konsolidasi Penuh Lintas Modul Komando TRC",
     highlights = listOf(
-        "Cetak & Bagikan Kwitansi Tanda Terima Donasi & CSR Ber-TTE Petugas Sesi Login: Penerbitan PDF kwitansi resmi BPBD Kabupaten Mukomuko dengan QR verifikasi TTE yang terkunci otomatis pada petugas yang sedang login (opsi nama ASN lain tidak tersedia), serta kontras cetak hitam pekat & kop putih.",
-        "Penguatan Keamanan Rilis Produksi (R8/ProGuard, FileProvider ClipData & Manifest Queries PDF): Penambahan aturan proteksi serialisasi & SDK Supabase/Ktor/OSMDroid/Firebase, dukungan ClipData pada Intent berbagi PDF Android 10–16, dan receiver berizin Android 14+.",
-        "Pembaruan Langsung (In-Place Upgrade Build 30): Menaikkan versionCode ke 30 dan versionName ke 2.1.1 dengan tetap menjaga applicationId serta kunci penandatanganan agar perangkat versi sebelumnya langsung terpasang tanpa uninstall dan tanpa menghapus sesi maupun arsip lokal."
+        "Pembaruan & Audit Menyeluruh Dapur Umum & WASH Posko (Tab 16 • Room v24): Penyelarasan koneksi Firestore ke database resmi aplikasi (menghapus fallback database default), guard Mode Demo/Sandbox agar data latihan tidak mencemari cloud, pengisian cepat porsi makan (-10 / input angka / +10), input total pengungsi WASH adaptif + validasi jamban berfungsi, perluasan RBAC petugas BPBD, aturan Firestore tervalidasi skema, serta pemetaan navigasi tab langsung.",
+        "Manajemen Operasional Destana (20 Indikator), KSB & SPAB (Tab 21 • Room v30): Penilaian 20 indikator resmi Perka BNPB 1/2012 (Pratama 20–35, Madya 36–50, Utama 51–60) & SNI 8357:2017, unit KSB & lumbung sosial (Permensos 128/2011), 3 Pilar SPAB (Permendikbud 33/2019), jadwal/berita acara gladi evakuasi, UU Desa 6/2014 & Permendesa 7/2023, serta ringkasan non-PII.",
+        "Modul Operasional Darurat Lengkap Terpasang: Cetak PDF & TTE QR Form Rapid Ketua TRC BPBD Kabupaten Mukomuko, Siklus Waktu Resmi Status Keadaan Darurat (Room v25), RFL/PHK & Antemortem DVI (Tab 17 • Room v26), BTT & DSP (Tab 18 • Room v27), Huntara & Perlindungan Rentan GEDSI/Disabilitas/GBV/TPKS/CFS (Tab 19 • Room v28), serta Penanganan Aset Mata Pencaharian & Evakuasi Ternak (Tab 20 • Room v29).",
+        "Koneksi Otomatis Lintas Modul ke Laporan Harian Pusdalops & Bilah Koordinasi HUD: Seluruh modul operasional (termasuk Destana/KSB/SPAB) otomatis terhubung menjadi sajian ringkasan pimpinan di Laporan Harian Pusdalops & PDF saat terjadi kejadian bencana/data aktif (RFL/GBV hanya agregat anonim), sedangkan BTT & DSP dikecualikan sebagai tanggung jawab keuangan spesifik.",
+        "Cetak & Bagikan Kwitansi Tanda Terima Donasi & CSR Ber-TTE Petugas Sesi Login, Hardening R8/ProGuard, Aturan Cloud Firestore Produksi Terpasang (Deploy), serta Pembaruan In-Place Build 31 (versionCode 31 / versionName 2.1.2)."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.1.1",
+        releaseDate = "18 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Lengkap Operasional Darurat & Lintas Modul v2.1.1: Dapur/WASH, Cetak Rapid TTE, Siklus Status SK, RFL/DVI, BTT/DSP, Huntara/GEDSI, Ternak & Aset, Koneksi Laporan Harian Pusdalops & Kwitansi TTE Donasi",
+        highlights = listOf(
+            "Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (Tab 16 • Room v24), Cetak PDF & TTE QR Ketua TRC Form Rapid, Siklus Waktu Resmi Status Keadaan Darurat (Room v25), RFL/PHK & Antemortem DVI (Tab 17 • Room v26), Operasional BTT & DSP (Tab 18 • Room v27), Huntara & GEDSI/GBV/CFS (Tab 19 • Room v28), Evakuasi Ternak & Aset Mata Pencaharian (Tab 20 • Room v29), serta Destana 20 Indikator, KSB & SPAB (Tab 21 • Room v30).",
+            "Koneksi otomatis lintas modul ke Laporan Harian Pusdalops (kecuali BTT & DSP), perbaikan fungsi scroll penuh, Kwitansi TTE Donasi terkunci petugas login, serta Build 30."
+        )
+    ),
     VersionChangelog(
         version = "2.1.0",
         releaseDate = "16 Desember 2026",
@@ -399,8 +412,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.1.1",
-    val latestVersion: String = "2.1.1",
+    val currentVersion: String = "2.1.2",
+    val latestVersion: String = "2.1.2",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -412,9 +425,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.1.1",
+    val lastCheckedVersion: String = "2.1.2",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.1 \"Pemasangan Lintas Modul Komando TRC, Kwitansi TTE Donasi Terkunci Sesi & Hardening Rilis Produksi\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.2 \"Penguatan Dapur Umum & WASH Posko, Lintas Modul Darurat & Destana/KSB/SPAB\" terbaru secara permanen.",
     val packageSizeMb: Float = 21.2f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

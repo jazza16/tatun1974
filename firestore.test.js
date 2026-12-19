@@ -2072,6 +2072,109 @@ test("Donations collection enforces authentication, officer RBAC, schema validat
   await assertFails(alice.collection("donations").doc(donationId).delete());
 });
 
+// 29. Destana (20 Indikator), KSB/SPAB & Gladi Evakuasi RBAC + Schema Tests
+test("Destana, KSB/SPAB, and community drill rules enforce auth, role RBAC, and score bounds", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  const validDestana = {
+    assessmentId: "DST-001",
+    villageName: "Air Dikit",
+    district: "Air Dikit",
+    totalScore: 42,
+    tierCode: "MADYA",
+    volunteerCount: 20,
+    femaleVolunteerCount: 8,
+    recordedByRole: "Operator Pusdalops",
+  };
+  await assertFails(unauth.collection("destana_assessments").doc("DST-001").set(validDestana));
+  await assertFails(alice.collection("destana_assessments").doc("DST-001").set({ ...validDestana, recordedByRole: "Warga" }));
+  await assertFails(alice.collection("destana_assessments").doc("DST-001").set({ ...validDestana, totalScore: 19 }));
+  await assertFails(alice.collection("destana_assessments").doc("DST-001").set({ ...validDestana, femaleVolunteerCount: 25 }));
+  await assertSucceeds(alice.collection("destana_assessments").doc("DST-001").set(validDestana));
+  await assertFails(alice.collection("destana_assessments").doc("DST-001").delete());
+
+  const validUnit = {
+    unitId: "SPB-001",
+    programTypeCode: "SPAB",
+    unitName: "SMAN 1 Mukomuko",
+    activeMembersCount: 30,
+    femaleMembersCount: 15,
+    recordedByRole: "Fasilitator Destana",
+  };
+  await assertFails(alice.collection("ksb_spab_units").doc("SPB-001").set({ ...validUnit, programTypeCode: "INVALID" }));
+  await assertSucceeds(alice.collection("ksb_spab_units").doc("SPB-001").set(validUnit));
+  await assertFails(alice.collection("ksb_spab_units").doc("SPB-001").delete());
+
+  const validDrill = {
+    drillId: "GLD-001",
+    programTypeCode: "DESTANA",
+    locationName: "Air Dikit",
+    statusCode: "SELESAI_TERVERIFIKASI",
+    participantsCount: 120,
+    evacuationMinutes: 11,
+    recordedByRole: "Koord. Kesiapsiagaan",
+  };
+  await assertFails(alice.collection("community_drill_logs").doc("GLD-001").set({ ...validDrill, statusCode: "WRONG" }));
+  await assertSucceeds(alice.collection("community_drill_logs").doc("GLD-001").set(validDrill));
+  await assertFails(alice.collection("community_drill_logs").doc("GLD-001").delete());
+});
+
+// 30. Dapur Umum & WASH Posko (dapur_umum_logs, wash_posko_daily) Schema & Audit Trail Tests
+test("Dapur Umum and WASH rules require authentication, validate non-negative fields and MCK enum, and block delete", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  const validDapur = {
+    logId: "DPR-001",
+    poskoId: "POSKO_01",
+    tanggal: now,
+    porsiPagi: 120,
+    porsiSiang: 120,
+    porsiMalam: 110,
+    porsiBayiMpasi: 15,
+    porsiIbuMenyusui: 8,
+    porsiLansia: 12,
+    bahanBakuHarian: "Beras 80 kg, Telur 10 papan",
+    petugasNip: "197401282006041006",
+    petugasName: "HITATUN ARAZAK",
+    timestamp: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("dapur_umum_logs").doc("DPR-001").set(validDapur));
+  await assertFails(alice.collection("dapur_umum_logs").doc("DPR-001").set({ ...validDapur, porsiPagi: -5 }));
+  await assertFails(alice.collection("dapur_umum_logs").doc("DPR-001").set({ ...validDapur, ghostField: true }));
+  await assertSucceeds(alice.collection("dapur_umum_logs").doc("DPR-001").set(validDapur, { merge: true }));
+  await assertFails(alice.collection("dapur_umum_logs").doc("DPR-001").delete());
+
+  const validWash = {
+    washId: "WSH-001",
+    poskoId: "POSKO_01",
+    tanggal: now,
+    totalPengungsi: 60,
+    jumlahJamban: 4,
+    jambanBerfungsi: 3,
+    airBersihLiterPerHari: 1200.5,
+    bilikAmanPerempuan: 2,
+    bilikAmanAnak: 1,
+    tempatSampahTerpisah: true,
+    pengelolaanLimbahMedis: false,
+    kondisiMck: "BAIK",
+    petugasNip: "197401282006041006",
+    petugasName: "HITATUN ARAZAK",
+    timestamp: now,
+    syncStatus: "SENT_CLOUD",
+  };
+
+  await assertFails(unauth.collection("wash_posko_daily").doc("WSH-001").set(validWash));
+  await assertFails(alice.collection("wash_posko_daily").doc("WSH-001").set({ ...validWash, jambanBerfungsi: 10 }));
+  await assertFails(alice.collection("wash_posko_daily").doc("WSH-001").set({ ...validWash, kondisiMck: "INVALID" }));
+  await assertSucceeds(alice.collection("wash_posko_daily").doc("WSH-001").set(validWash, { merge: true }));
+  await assertFails(alice.collection("wash_posko_daily").doc("WSH-001").delete());
+});
+
 
 
 

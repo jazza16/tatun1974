@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -179,9 +181,11 @@ fun MissingPersonRflDviPanel(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .background(RflBg)
-            .padding(12.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 104.dp)
+            .testTag("panel_rfl_dvi_scrollable"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // HEADER TACTICAL HUD

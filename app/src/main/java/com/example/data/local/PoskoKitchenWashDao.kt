@@ -24,6 +24,12 @@ interface PoskoKitchenWashDao {
     @Query("SELECT * FROM wash_posko_daily WHERE poskoId = :poskoId ORDER BY tanggal DESC, timestamp DESC")
     fun getWashByPoskoFlow(poskoId: String): Flow<List<WashPoskoDailyEntity>>
 
+    @Query("SELECT * FROM dapur_umum_logs ORDER BY tanggal DESC, timestamp DESC")
+    fun observeAllDapur(): Flow<List<DapurUmumLogEntity>>
+
+    @Query("SELECT * FROM wash_posko_daily ORDER BY tanggal DESC, timestamp DESC")
+    fun observeAllWash(): Flow<List<WashPoskoDailyEntity>>
+
     @Query("SELECT * FROM wash_posko_daily WHERE poskoId = :poskoId ORDER BY tanggal DESC, timestamp DESC LIMIT 1")
     suspend fun getLatestWash(poskoId: String): WashPoskoDailyEntity?
 

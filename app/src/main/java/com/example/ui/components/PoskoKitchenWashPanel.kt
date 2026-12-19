@@ -90,7 +90,6 @@ import com.example.data.repository.PoskoKitchenWashManager
 import com.example.data.repository.PoskoKitchenWashSyncManager
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.WashPoskoRingkasan
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -144,12 +143,15 @@ private sealed interface KitchenWashHistoryItem {
 
 private fun hasKitchenWashWritePermission(officerRole: String): Boolean {
     val role = officerRole.trim()
-    return role.contains("Manajer", ignoreCase = true) ||
-        role.contains("Operator", ignoreCase = true) ||
-        role.contains("Logistik", ignoreCase = true) ||
-        role.contains("TRC", ignoreCase = true) ||
-        role.contains("Koord. Administrasi", ignoreCase = true) ||
-        role.contains("Koord", ignoreCase = true)
+    if (role.isBlank()) return false
+    val blocked = listOf("Warga", "Tamu", "Masyarakat", "Relawan")
+    if (blocked.any { role.contains(it, ignoreCase = true) }) return false
+    val allowed = listOf(
+        "Manajer", "Pusdalops", "Kalak", "Kepala Pelaksana", "Pengawas",
+        "Supervisor", "Kabid", "Sekretaris", "Operator", "Logistik",
+        "TRC", "Posko", "Koord"
+    )
+    return allowed.any { role.contains(it, ignoreCase = true) }
 }
 
 @Composable
@@ -200,18 +202,16 @@ private fun PoskoKitchenWashPanelContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val appCtx = context.applicationContext ?: context
     val scope = rememberCoroutineScope()
-    val dao = remember(context) { AppDatabase.getInstance(context).poskoKitchenWashDao() }
+    val dao = remember(appCtx) { AppDatabase.getInstance(appCtx).poskoKitchenWashDao() }
     val manager = remember(dao) { PoskoKitchenWashManager(dao) }
-    val syncManager = remember(context, dao) {
-        runCatching {
-            val fs = FirestoreHelper.getFirestoreOrThrow(context.applicationContext ?: context).getOrNull()
-                ?: FirebaseFirestore.getInstance()
-            PoskoKitchenWashSyncManager(dao, fs)
-        }.getOrNull()
+    val syncManager = remember(appCtx, dao) {
+        val fs = FirestoreHelper.getFirestoreOrThrow(appCtx).getOrNull()
+        if (fs != null) PoskoKitchenWashSyncManager(dao, fs, appCtx) else null
     }
 
-    val authManager = remember(context) { OfficerAuthManager(context.applicationContext ?: context) }
+    val authManager = remember(appCtx) { OfficerAuthManager(appCtx) }
     val effectiveNip = remember(officerNip, authManager) {
         officerNip.trim().ifBlank { authManager.getOfficerBadgeId().trim() }.ifBlank { "BPBD-MM" }
     }
@@ -223,25 +223,47 @@ private fun PoskoKitchenWashPanelContent(
     }
     val canSave = remember(effectiveRole) { hasKitchenWashWritePermission(effectiveRole) }
 
-    val ssotUnits by remember(context) {
-        PoskoLogisticsRepository.getInstance(context).poskoUnits
+    val ssotUnits by remember(appCtx) {
+        PoskoLogisticsRepository.getInstance(appCtx).poskoUnits
     }.collectAsStateWithLifecycle()
 
     val resolvedPoskoList = remember(daftarPoskoPairs, daftarPoskoMeta, ssotUnits) {
         val metaMap = daftarPoskoMeta.associateBy { it.poskoId }
         val ssotMap = ssotUnits.associateBy { it.poskoId }
-        daftarPoskoPairs.map { (id, name) ->
-            val meta = metaMap[id]
-            val unit = ssotMap[id]
-            PoskoRingkas(
-                poskoId = id,
-                namaPosko = name,
-                totalPengungsi = meta?.totalPengungsi ?: unit?.totalJiwa ?: 0,
-                balita = meta?.balita ?: unit?.balita ?: 0,
-                ibuMenyusui = meta?.ibuMenyusui ?: unit?.ibuHamil ?: 0,
-                lansia = meta?.lansia ?: unit?.lansia ?: 0
+        val baseList = if (daftarPoskoPairs.isNotEmpty()) {
+            daftarPoskoPairs.map { (id, name) ->
+                val meta = metaMap[id]
+                val unit = ssotMap[id]
+                PoskoRingkas(
+                    poskoId = id,
+                    namaPosko = name,
+                    totalPengungsi = meta?.totalPengungsi ?: unit?.totalJiwa ?: 0,
+                    balita = meta?.balita ?: unit?.balita ?: 0,
+                    ibuMenyusui = meta?.ibuMenyusui ?: unit?.ibuHamil ?: 0,
+                    lansia = meta?.lansia ?: unit?.lansia ?: 0
+                )
+            }
+        } else if (ssotUnits.isNotEmpty()) {
+            ssotUnits.map { unit ->
+                PoskoRingkas(
+                    poskoId = unit.poskoId,
+                    namaPosko = unit.poskoName,
+                    totalPengungsi = unit.totalJiwa,
+                    balita = unit.balita,
+                    ibuMenyusui = unit.ibuHamil,
+                    lansia = unit.lansia
+                )
+            }
+        } else {
+            listOf(
+                PoskoRingkas(
+                    poskoId = "POSKO_INDUK_BPBD_MM",
+                    namaPosko = "Posko Induk BPBD Kab. Mukomuko (Siaga)",
+                    totalPengungsi = 0
+                )
             )
         }
+        baseList
     }
 
     var selectedPoskoId by rememberSaveable { mutableStateOf("") }
@@ -257,10 +279,10 @@ private fun PoskoKitchenWashPanelContent(
     }
     val activePoskoId = selectedPosko?.poskoId ?: ""
 
-    DisposableEffect(context, syncManager) {
-        syncManager?.observeConnectivityAndSync(context, scope)
+    DisposableEffect(appCtx, syncManager) {
+        syncManager?.observeConnectivityAndSync(appCtx, scope)
         onDispose {
-            syncManager?.unregisterConnectivityObserver(context)
+            syncManager?.unregisterConnectivityObserver(appCtx)
         }
     }
 
@@ -298,6 +320,10 @@ private fun PoskoKitchenWashPanelContent(
     var dapurCatatanInput by rememberSaveable { mutableStateOf("") }
 
     // Form Harian WASH
+    var totalPengungsiWashInput by rememberSaveable { mutableStateOf("0") }
+    LaunchedEffect(selectedPosko?.poskoId, selectedPosko?.totalPengungsi) {
+        totalPengungsiWashInput = (selectedPosko?.totalPengungsi ?: 0).toString()
+    }
     var jumlahJambanInput by rememberSaveable { mutableStateOf("2") }
     var jambanBerfungsiInput by rememberSaveable { mutableStateOf("2") }
     var airBersihInput by rememberSaveable { mutableStateOf("1500") }
@@ -321,7 +347,7 @@ private fun PoskoKitchenWashPanelContent(
             .fillMaxSize()
             .background(KitchenWashHudColors.Void)
             .testTag("posko_kitchen_wash_panel"),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. HEADER TACTICAL HUD
@@ -659,6 +685,20 @@ private fun PoskoKitchenWashPanelContent(
                                     Toast.makeText(context, "Pilih posko terlebih dahulu.", Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
+                                val totalMenuPorsi = porsiPagi + porsiSiang + porsiMalam +
+                                    porsiBayiMpasi + porsiIbuMenyusui + porsiLansia
+                                if (totalMenuPorsi <= 0 &&
+                                    bahanBakuInput.isBlank() &&
+                                    bahanKurangInput.isBlank() &&
+                                    dapurCatatanInput.isBlank()
+                                ) {
+                                    Toast.makeText(
+                                        context,
+                                        "Isi minimal 1 porsi atau catatan kebutuhan dapur.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@Button
+                                }
                                 scope.launch {
                                     manager.simpanDapur(
                                         DapurUmumLogEntity(
@@ -678,8 +718,12 @@ private fun PoskoKitchenWashPanelContent(
                                             catatan = dapurCatatanInput.trim().ifBlank { null }
                                         )
                                     )
-                                    syncManager?.syncAllNow()
-                                    Toast.makeText(context, "Log Dapur Umum tersimpan.", Toast.LENGTH_SHORT).show()
+                                    val synced = syncManager?.syncAllNow() ?: false
+                                    Toast.makeText(
+                                        context,
+                                        if (synced) "Log Dapur Umum tersimpan & tersinkron ke cloud." else "Log Dapur Umum tersimpan lokal (menunggu sync cloud).",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             enabled = canSave && activePoskoId.isNotBlank(),
@@ -710,13 +754,11 @@ private fun PoskoKitchenWashPanelContent(
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )
-                        OutlinedTextField(
-                            value = (selectedPosko?.totalPengungsi ?: 0).toString(),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Total Pengungsi (Auto Posko)", fontSize = 11.sp) },
-                            textStyle = TextStyle(fontFamily = FontFamily.Monospace, color = KitchenWashHudColors.Cyan),
-                            colors = hudTextFieldColors(),
+                        val poskoAutoPengungsi = selectedPosko?.totalPengungsi ?: 0
+                        HudNumericField(
+                            label = if (poskoAutoPengungsi > 0) "Total Pengungsi (Auto Posko, bisa disesuaikan)" else "Total Pengungsi di Posko",
+                            value = totalPengungsiWashInput,
+                            onValueChange = { totalPengungsiWashInput = it },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -779,16 +821,30 @@ private fun PoskoKitchenWashPanelContent(
                                     Toast.makeText(context, "Pilih posko terlebih dahulu.", Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
+                                val totalJamban = jumlahJambanInput.toIntOrNull() ?: 0
+                                val berfungsi = jambanBerfungsiInput.toIntOrNull() ?: 0
+                                if (berfungsi > totalJamban) {
+                                    Toast.makeText(
+                                        context,
+                                        "Jamban berfungsi tidak boleh melebihi jumlah jamban total.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@Button
+                                }
+                                val pengungsiCount = (totalPengungsiWashInput.toIntOrNull()
+                                    ?: selectedPosko?.totalPengungsi
+                                    ?: 0).coerceAtLeast(0)
+                                val airBersihVal = airBersihInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                                 scope.launch {
                                     manager.simpanWash(
                                         WashPoskoDailyEntity(
                                             washId = "",
                                             poskoId = activePoskoId,
                                             tanggal = System.currentTimeMillis(),
-                                            totalPengungsi = selectedPosko?.totalPengungsi ?: 0,
-                                            jumlahJamban = jumlahJambanInput.toIntOrNull() ?: 0,
-                                            jambanBerfungsi = jambanBerfungsiInput.toIntOrNull() ?: 0,
-                                            airBersihLiterPerHari = airBersihInput.toDoubleOrNull() ?: 0.0,
+                                            totalPengungsi = pengungsiCount,
+                                            jumlahJamban = totalJamban,
+                                            jambanBerfungsi = berfungsi,
+                                            airBersihLiterPerHari = airBersihVal,
                                             bilikAmanPerempuan = bilikPerempuanInput.toIntOrNull() ?: 0,
                                             bilikAmanAnak = bilikAnakInput.toIntOrNull() ?: 0,
                                             tempatSampahTerpisah = sampahTerpisah,
@@ -799,8 +855,12 @@ private fun PoskoKitchenWashPanelContent(
                                             catatan = washCatatanInput.trim().ifBlank { null }
                                         )
                                     )
-                                    syncManager?.syncAllNow()
-                                    Toast.makeText(context, "Log WASH Posko tersimpan.", Toast.LENGTH_SHORT).show()
+                                    val synced = syncManager?.syncAllNow() ?: false
+                                    Toast.makeText(
+                                        context,
+                                        if (synced) "Log WASH Posko tersimpan & tersinkron ke cloud." else "Log WASH Posko tersimpan lokal (menunggu sync cloud).",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             enabled = canSave && activePoskoId.isNotBlank(),
@@ -845,27 +905,71 @@ private fun PoskoKitchenWashPanelContent(
 
 @Composable
 private fun PortionCounterRow(label: String, value: Int, onChange: (Int) -> Unit) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = { if (value > 0) onChange(value - 1) }) {
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(
+                onClick = { onChange((value - 10).coerceAtLeast(0)) },
+                shape = RoundedCornerShape(8.dp),
+                color = KitchenWashHudColors.Surface,
+                border = BorderStroke(1.dp, KitchenWashHudColors.Border),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                ) {
+                    Text("-10", color = KitchenWashHudColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            IconButton(
+                onClick = { if (value > 0) onChange(value - 1) }
+            ) {
                 Icon(Icons.Default.Remove, contentDescription = "Kurangi $label", tint = KitchenWashHudColors.Amber, modifier = Modifier.size(18.dp))
             }
-            Text(
-                text = value.toString(),
-                color = KitchenWashHudColors.Cyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(40.dp)
+            OutlinedTextField(
+                value = value.toString(),
+                onValueChange = { raw ->
+                    val cleaned = raw.filter { it.isDigit() }
+                    onChange(cleaned.toIntOrNull()?.coerceAtMost(99999) ?: 0)
+                },
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = KitchenWashHudColors.Cyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    textAlign = TextAlign.Center
+                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = hudTextFieldColors(),
+                modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = { onChange(value + 1) }) {
+            IconButton(
+                onClick = { onChange((value + 1).coerceAtMost(99999)) }
+            ) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah $label", tint = KitchenWashHudColors.Green, modifier = Modifier.size(18.dp))
+            }
+            Surface(
+                onClick = { onChange((value + 10).coerceAtMost(99999)) },
+                shape = RoundedCornerShape(8.dp),
+                color = KitchenWashHudColors.Surface,
+                border = BorderStroke(1.dp, KitchenWashHudColors.Border),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                ) {
+                    Text("+10", color = KitchenWashHudColors.Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

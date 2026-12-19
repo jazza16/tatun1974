@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 7
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 10
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -175,8 +175,8 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "prd_dapur_umum_wash",
             title = "Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (Tab 16)",
-            category = "v2.1.1 • Tab 16 Komando TRC",
-            note = "Room v24 (dapur_umum_logs, wash_posko_daily), rasio jamban & liter air/jiwa/hari, deteksi PERLU_BILIK_AMAN, peringatan MPASI/busui/lansia, auto-relay Firestore, & Ekspor Pusdalops (rules produksi menunggu deploy akhir).",
+            category = "v2.1.2 • Tab 16 Komando TRC",
+            note = "Room v24 (dapur_umum_logs, wash_posko_daily), input cepat porsi, validasi rasio jamban & liter air/jiwa/hari, deteksi PERLU_BILIK_AMAN, auto-relay Firestore resmi, guard Demo/Sandbox, & aturan produksi terpasang.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
@@ -298,22 +298,22 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_huntara_gedsi_gbv",
             title = "Pengelolaan Huntara & Perlindungan Rentan (GEDSI, Disabilitas, GBV, CFS)",
-            category = "Belum Terpasang • Jangka Pendek",
-            note = "Alokasi bilik/KK Huntara, alat bantu disabilitas (kursi roda/obat kronis), Child-Friendly Space, & kanal aman pelaporan pencegahan kekerasan berbasis gender.",
-            defaultCompleted = false
+            category = "v2.1.1 • Huntara & GEDSI",
+            note = "Terpasang (Tab 19 • Room v28): standar ruang Huntara ≥3,5 m²/jiwa (Perka BNPB 3/2023), sekat privasi/ventilasi, akses ramp & CFS (PP 42/2020 & PP 78/2021), inventaris alat bantu disabilitas terpilah ULD-PB (Perka 14/2014 & Perban 9/2023), kanal aman GBV/TPKS anonim dengan RBAC ketat (UU 12/2022 Ps. 68 & UU PDP 27/2022), 8 dasar hukum riil, & sync Firestore.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_livestock_livelihood",
             title = "Penanganan Aset Mata Pencaharian, Perahu Kerja & Evakuasi Ternak",
-            category = "Belum Terpasang • Jangka Pendek",
-            note = "Pencatatan titik kandang pengungsian darurat ternak, aset kerja nelayan/petani, & distribusi pakan darurat lintas Dinas Pertanian/Peternakan.",
-            defaultCompleted = false
+            category = "v2.1.1 • Ternak & Aset",
+            note = "Terpasang (Tab 20 • Room v29): kandang evakuasi ternak & segregasi sehat/sakit serta sanitasi bangkai (Permentan 14/2024, PP 95/2012 Ps. 107, UU 18/2009 jo. 41/2014), aset perahu/sawah/alsintan + status AUTP/AUTS/Asuransi Nelayan (UU 19/2013, Permentan 40/2015, UU 7/2016, Permen KP 12/2014 & 18/2016), log distribusi pakan/veteriner lintas Dinas, 8 dasar hukum riil, & sync Firestore.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "prd_roadmap_kalaksa_sla",
             title = "SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT",
-            category = "Belum Terpasang • Jangka Pendek",
-            note = "Alert eskalasi dan kolom wajib alasan jika laporan warga belum terbit SPT > 1 jam.",
+            category = "Ditunda • Menunggu Izin Bupati",
+            note = "Ditahan sementara menunggu persetujuan/izin resmi Bupati Mukomuko sebelum alert eskalasi & alasan wajib SPT (> 1 jam) diaktifkan.",
             defaultCompleted = false
         ),
 
@@ -321,9 +321,9 @@ object AdminPrdChecklistStore {
         PrdChecklistItem(
             id = "pending_gap_destana_spab_ops",
             title = "Manajemen Operasional Destana (20 Indikator Perka 1/2012), KSB & SPAB",
-            category = "Belum Terpasang • Jangka Menengah",
-            note = "Penilaian indeks ketangguhan desa (20 indikator), daftar pengurus/relawan desa, rambu/titik kumpul mikro RT/RW, serta jadwal & berita acara drill evakuasi.",
-            defaultCompleted = false
+            category = "v2.1.1 • Destana, KSB & SPAB",
+            note = "Terpasang (Tab 21 • Room v30): 20 indikator resmi Perka BNPB 1/2012 (Pratama 20–35, Madya 36–50, Utama 51–60), SNI 8357:2017, KSB/Lumbung Sosial (Permensos 128/2011), SPAB 3 Pilar (Permendikbud 33/2019), jadwal & BA gladi evakuasi, koneksi Laporan Harian Pusdalops & aturan Firestore aktif.",
+            defaultCompleted = true
         ),
         PrdChecklistItem(
             id = "pending_gap_vulnerable_evac_priority",
@@ -436,9 +436,9 @@ object AdminPrdChecklistStore {
         ),
         PrdChecklistItem(
             id = "pending_twotier_decision_rules",
-            title = "Keputusan 1-APK vs 2-APK & Deploy Final Aturan Produksi firestore.rules",
+            title = "Keputusan 1-APK vs 2-APK & Finalisasi Play Console",
             category = "Pra-Play Store #6",
-            note = "Konfirmasi resmi pimpinan BPBD serta penggabungan/deploy final firestore.rules produksi (termasuk dapur_umum_logs, wash_posko_daily, emergency_status_cycle_logs, missing_person_rfl_dvi_records, emergency_budget_plans, & emergency_budget_expenses).",
+            note = "Aturan keamanan firestore.rules produksi sudah diterapkan (deploy); menunggu keputusan resmi pimpinan BPBD untuk arsitektur 1-APK vs 2-APK di Play Store.",
             defaultCompleted = false
         )
     )

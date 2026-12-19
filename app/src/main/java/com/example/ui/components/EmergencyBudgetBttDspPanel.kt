@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -157,9 +159,11 @@ fun EmergencyBudgetBttDspPanel(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .background(BudBg)
-            .padding(12.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 104.dp)
+            .testTag("panel_btt_dsp_scrollable"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // HEADER
@@ -222,6 +226,28 @@ fun EmergencyBudgetBttDspPanel(
                             Icons.Default.Sync,
                             contentDescription = "Sinkronkan BTT & DSP",
                             tint = if (isSyncing) BudGold else BudGreen
+                        )
+                    }
+                }
+
+                // Kebijakan Pemisahan: BTT & DSP dikecualikan dari Laporan Harian Pusdalops
+                Surface(
+                    color = BudGold.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, BudGold.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("badge_btt_excluded_daily_report")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = BudGold, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Dikecualikan dari Laporan Harian Pusdalops (tanggung jawab keuangan spesifik BTT/DSP).",
+                            color = Color(0xFFFDE68A),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

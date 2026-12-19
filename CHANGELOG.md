@@ -6,6 +6,38 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [2.1.2] — "Rilis Stabil Penguatan Dapur Umum & WASH Posko + Konsolidasi Lintas Modul" (18 Desember 2026 • Build 31)
+
+### 🛠️ Penguatan Modul Dapur Umum & WASH Posko (`Tab 16 • Room v24`)
+- **Sinkronisasi Cloud Resmi & Guard Demo/Sandbox**: Memperbaiki fallback koneksi Firestore di `PoskoKitchenWashPanel` agar selalu mengarah ke database bernama resmi aplikasi (`FirestoreHelper`), serta menambahkan pengaman mode Demo/Sandbox pada `PoskoKitchenWashSyncManager` supaya log latihan tidak terunggah ke database produksi.
+- **Usabilitas Lapangan & Validasi Form**: Menambahkan tombol cepat porsi makan (`-10` / input angka langsung / `+10`), kolom total pengungsi WASH adaptif dengan nilai otomatis posko, validasi jamban berfungsi terhadap total jamban, penanganan fallback posko siaga saat daftar posko belum terisi, serta perluasan izin simpan RBAC lintas jabatan petugas BPBD.
+- **Keamanan & Navigasi**: Memperketat validasi skema `firestore.rules` pada koleksi `dapur_umum_logs` dan `wash_posko_daily` (non-negatif, pembatasan field, larangan hapus log), dan menyelaraskan pemetaan indeks `Tab 16–21` pada layar Komando TRC.
+
+### 📱 Peningkatan Versi Aplikasi (`v2.1.2`)
+- **In-Place Upgrade Build 31**: Meningkatkan `versionCode` menjadi **`31`** dan `versionName` menjadi **`2.1.2`** dengan tetap menjaga kompatibilitas pembaruan langsung tanpa menghapus data lokal atau sesi login petugas.
+
+---
+
+## [2.1.1] — "Rilis Lengkap Operasional Darurat & Lintas Modul: Dapur/WASH, Cetak Rapid TTE, Siklus Status SK, RFL/DVI, BTT/DSP, Huntara/GEDSI, Ternak & Aset, Koneksi Laporan Harian Pusdalops & Kwitansi TTE Donasi" (18 Desember 2026 • Build 30)
+
+### 🚀 Modul Operasional Baru Terpasang (`Tab 16–20` & Komando SKPDB)
+- **Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (`Tab 16 • Room v24`)**: Validasi rasio jamban & air bersih, badge `PERLU_BILIK_AMAN`, peringatan porsi MPASI/busui/lansia, auto-sync Firestore offline-first, ekspor ringkasan, serta perapian tab ganda.
+- **Cetak PDF & TTE QR Form Kaji Cepat (Rapid) TRC**: Generator PDF A4 bukti pendukung rekomendasi penetapan status darurat ke Kepala Daerah dengan penanda tangan TTE QR khusus jabatan **`Ketua TRC BPBD Kabupaten Mukomuko`**.
+- **Siklus Waktu Resmi Status Keadaan Darurat (`Room v25` di `IncidentCommandSystemTab`)**: Hitung mundur H-3/H-1/kedaluwarsa SK, evaluasi SAR optimal 7 hari (PP 21/2008), perpanjangan SK ke-N, fase formal **Transisi Darurat ke Pemulihan**, 8 regulasi riil (UU 24/2007, PP 21 & 22/2008, Perka 3/2016, Perban 4/2020 & 3/2022, Permendagri 77/2020 & 83/2022), audit log append-only & pengayaan PDF SK Bupati.
+- **Pelacakan Korban Hilang, Reuni Keluarga (RFL/PHK) & Antemortem DVI (`Tab 17 • Room v26`)**: Batas SAR 7 hari (UU 29/2014 Ps. 34), layanan PHK/RFL PMI (UU 1/2018 & PP 7/2019), Form Ante-Mortem Merah/Pink (Perkap 12/2011 & 5/2014), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), perlindungan anak (UU 35/2014 & PP 78/2021), data terpilah (Perban 9/2023), serta sinkronisasi Firestore.
+- **Operasional Realisasi Anggaran BTT & DSP (`Tab 18 • Room v27`)**: RKB & Pagu BTT/DSP/Refocusing DPA (PP 12/2019 Ps. 68–69), checklist 7 syarat DSP (Perban 4/2020), serapan harian Swakelola/Penunjukan Langsung (Peraturan LKPP 6/2024 pencabut 13/2018), verifikasi SPJ dengan pemisahan fungsi (Permendagri 77/2020), serta penegasan pengecualian dari Laporan Harian Pusdalops.
+- **Manajemen Huntara & Perlindungan Rentan GEDSI/Disabilitas/GBV/CFS (`Tab 19 • Room v28`)**: Standar ruang ≥3,5 m²/jiwa (Perka BNPB 3/2023), sekat privasi/ventilasi (Perka 13/2014), ramp disabilitas & Ruang Ramah Anak/CFS (UU 8/2016, PP 42/2020, PP 78/2021), alat bantu ULD-PB terpilah (Perka 14/2014 & Perban 9/2023), serta kanal aman GBV/TPKS anonim bebas PII dengan isolasi RBAC ketat (UU 12/2022 Ps. 68 & UU PDP 27/2022).
+- **Penanganan Aset Mata Pencaharian, Perahu Kerja & Evakuasi Ternak (`Tab 20 • Room v29`)**: Kandang evakuasi ternak, air/pakan/dokter hewan, segregasi sehat/sakit & sanitasi bangkai (Permentan 14/2024, PP 95/2012 Ps. 107, UU 18/2009 jo. 41/2014), inventaris perahu/sawah/alsintan + status AUTP/AUTS/Asuransi Nelayan (UU 19/2013, Permentan 40/2015, UU 7/2016, Permen KP 12/2014 & 18/2016), log distribusi pakan/veteriner lintas Dinas, & ringkasan non-PII.
+- **Manajemen Operasional Destana (20 Indikator), KSB & SPAB (`Tab 21 • Room v30`)**: Skoring 20 indikator resmi Perka BNPB 1/2012 (Pratama 20–35, Madya 36–50, Utama 51–60) & SNI 8357:2017, unit KSB & lumbung sosial (Permensos 128/2011), 3 Pilar SPAB (Permendikbud 33/2019), jadwal & berita acara gladi evakuasi, rujukan UU Desa 6/2014 & Permendesa PDTT 7/2023, serta ringkasan non-PII.
+
+### 🔗 Integrasi Lintas Modul, Perbaikan Bug & Keamanan Rilis
+- **Koneksi Otomatis Lintas Modul ke Laporan Harian Pusdalops (`CrossModuleOpsAggregator`)**: Seluruh modul operasional (termasuk Destana/KSB/SPAB) otomatis tersaji untuk pimpinan pada **Form Laporan Harian Pusdalops & PDF** saat terjadi kejadian bencana/data aktif (RFL/GBV hanya angka agregat anonim), dilengkapi bilah navigasi koordinasi lintas modul di layar Komando TRC; **penggunaan BTT & DSP dikecualikan secara tegas** sebagai tanggung jawab keuangan spesifik.
+- **Perbaikan Fungsi *Scroll* Penuh**: Memperbaiki masalah tidak bisa digulir pada panel **BTT & DSP** (`Tab 18`) dan **RFL & DVI** (`Tab 17`) setelah audit menyeluruh seluruh tab Komando TRC.
+- **Kwitansi Donasi & CSR Ber-TTE Petugas Sesi Login, Hardening R8/ProGuard & *In-Place Upgrade* Build 30**: PDF kwitansi resmi terkunci pada petugas login, perlindungan `FileProvider ClipData` Android 10–16, sinkronisasi Master PRD/Checklist Admin (34 selesai, 17 tertunda), serta `versionCode = 30` / `versionName = "2.1.1"`.
+- **Status Aturan Cloud**: Aturan keamanan `firestore.rules` untuk seluruh koleksi operasional termasuk `destana_assessments`, `ksb_spab_units`, dan `community_drill_logs` telah diterapkan (*deployed*) ke server produksi.
+
+---
+
 ## [2.1.0] — "Pemasangan Lintas Modul 15 Tab Komando TRC Terpadu, Optimasi Layar Tab 9–13, Sensor EWS IoT & GeoJSON KRB, Alat Berat & Routing Dinamis, Fix Nearby 8032 & Sinkronisasi Penuh Dokumen Admin" (16 Desember 2026 • Build 29)
 
 ### 🚀 Pemasangan Lintas Modul Komando TRC (`Tab 6–15` & `Tab 5 Posko`)

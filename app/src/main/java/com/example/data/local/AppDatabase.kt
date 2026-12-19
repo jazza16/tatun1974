@@ -41,9 +41,18 @@ import androidx.room.RoomDatabase
         EmergencyStatusCycleLogEntity::class,
         MissingPersonRflDviEntity::class,
         EmergencyBudgetPlanEntity::class,
-        EmergencyBudgetExpenseEntity::class
+        EmergencyBudgetExpenseEntity::class,
+        HuntaraUnitEntity::class,
+        DisabilityAidNeedEntity::class,
+        GbvProtectionReportEntity::class,
+        LivestockShelterEntity::class,
+        LivelihoodAssetEntity::class,
+        LivestockFeedDistributionEntity::class,
+        DestanaAssessmentEntity::class,
+        KsbSpabUnitEntity::class,
+        CommunityDrillLogEntity::class
     ],
-    version = 27,
+    version = 30,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -69,6 +78,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun emergencyStatusCycleDao(): EmergencyStatusCycleDao
     abstract fun missingPersonRflDviDao(): MissingPersonRflDviDao
     abstract fun emergencyBudgetDao(): EmergencyBudgetDao
+    abstract fun huntaraGedsiDao(): HuntaraGedsiDao
+    abstract fun livestockLivelihoodDao(): LivestockLivelihoodDao
+    abstract fun destanaKsbSpabDao(): DestanaKsbSpabDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -394,6 +406,231 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `huntara_units` (
+                        `unitId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `siteName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `blockCode` TEXT NOT NULL,
+                        `familyKkCount` INTEGER NOT NULL,
+                        `occupantCount` INTEGER NOT NULL,
+                        `floorAreaSqm` REAL NOT NULL,
+                        `hasPrivacyPartition` INTEGER NOT NULL,
+                        `hasVentilationLight` INTEGER NOT NULL,
+                        `hasDisabilityRamp` INTEGER NOT NULL,
+                        `hasChildFriendlyAccess` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`unitId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `disability_aid_needs` (
+                        `aidId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `huntaraUnitId` TEXT NOT NULL,
+                        `beneficiaryCode` TEXT NOT NULL,
+                        `ageGroup` TEXT NOT NULL,
+                        `gender` TEXT NOT NULL,
+                        `aidType` TEXT NOT NULL,
+                        `quantity` INTEGER NOT NULL,
+                        `fulfillmentStatus` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`aidId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `gbv_protection_reports` (
+                        `reportId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `huntaraOrPosko` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `victimAliasCode` TEXT NOT NULL,
+                        `isMinorUnder18` INTEGER NOT NULL,
+                        `incidentSummary` TEXT NOT NULL,
+                        `immediateSafetyAction` TEXT NOT NULL,
+                        `referralAgency` TEXT NOT NULL,
+                        `caseStatus` TEXT NOT NULL,
+                        `confidentialityConsent` INTEGER NOT NULL,
+                        `reportedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`reportId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `livestock_shelters` (
+                        `shelterId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `shelterName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `speciesCode` TEXT NOT NULL,
+                        `headCount` INTEGER NOT NULL,
+                        `sickCount` INTEGER NOT NULL,
+                        `deceasedCount` INTEGER NOT NULL,
+                        `hasCleanWater` INTEGER NOT NULL,
+                        `hasFeedSupply` INTEGER NOT NULL,
+                        `hasVetAccess` INTEGER NOT NULL,
+                        `hasHealthySickSegregation` INTEGER NOT NULL,
+                        `carcassSanitized` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`shelterId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `livelihood_assets` (
+                        `assetId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `sectorCode` TEXT NOT NULL,
+                        `ownerCode` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `quantity` INTEGER NOT NULL,
+                        `conditionCode` TEXT NOT NULL,
+                        `insuranceCode` TEXT NOT NULL,
+                        `estimatedLossRupiah` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`assetId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `livestock_feed_distributions` (
+                        `distId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `shelterId` TEXT NOT NULL,
+                        `shelterName` TEXT NOT NULL,
+                        `supportTypeCode` TEXT NOT NULL,
+                        `quantity` REAL NOT NULL,
+                        `unitLabel` TEXT NOT NULL,
+                        `sourceAgency` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`distId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_29_30 = object : androidx.room.migration.Migration(29, 30) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `destana_assessments` (
+                        `assessmentId` TEXT NOT NULL,
+                        `villageName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `skDestanaNumber` TEXT NOT NULL,
+                        `indicatorScoresCsv` TEXT NOT NULL,
+                        `totalScore` INTEGER NOT NULL,
+                        `tierCode` TEXT NOT NULL,
+                        `volunteerCount` INTEGER NOT NULL,
+                        `femaleVolunteerCount` INTEGER NOT NULL,
+                        `assemblyPointCount` INTEGER NOT NULL,
+                        `signageCount` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`assessmentId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ksb_spab_units` (
+                        `unitId` TEXT NOT NULL,
+                        `programTypeCode` TEXT NOT NULL,
+                        `unitName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `villageName` TEXT NOT NULL,
+                        `activeMembersCount` INTEGER NOT NULL,
+                        `femaleMembersCount` INTEGER NOT NULL,
+                        `hasEmergencyBarnOrKit` INTEGER NOT NULL,
+                        `pilar1SafeFacility` INTEGER NOT NULL,
+                        `pilar2DisasterMgmt` INTEGER NOT NULL,
+                        `pilar3RiskEducation` INTEGER NOT NULL,
+                        `assemblyPointDesc` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`unitId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `community_drill_logs` (
+                        `drillId` TEXT NOT NULL,
+                        `programTypeCode` TEXT NOT NULL,
+                        `locationName` TEXT NOT NULL,
+                        `district` TEXT NOT NULL,
+                        `hazardScenario` TEXT NOT NULL,
+                        `drillDateLabel` TEXT NOT NULL,
+                        `participantsCount` INTEGER NOT NULL,
+                        `evacuationMinutes` INTEGER NOT NULL,
+                        `statusCode` TEXT NOT NULL,
+                        `reportMinutesSummary` TEXT NOT NULL,
+                        `recordedByName` TEXT NOT NULL,
+                        `recordedByRole` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`drillId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -412,7 +649,10 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_23_24,
                     MIGRATION_24_25,
                     MIGRATION_25_26,
-                    MIGRATION_26_27
+                    MIGRATION_26_27,
+                    MIGRATION_27_28,
+                    MIGRATION_28_29,
+                    MIGRATION_29_30
                 )
                 // ⚠️ Untuk produksi: ganti fallbackToDestructiveMigration dengan Migration eksplisit
                 // agar antrean PENDING_RELAY (Mesh, Aset, Dapur/WASH, Donasi) tidak hilang saat update.

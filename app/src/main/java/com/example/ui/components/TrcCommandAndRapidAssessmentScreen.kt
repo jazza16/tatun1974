@@ -86,8 +86,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.MukomukoVolunteerPoskoCatalog
 import com.example.data.local.OfficerAuthManager
+import com.example.data.repository.CrossModuleOpsAggregator
 import com.example.data.repository.IncidentCommandRecord
 import com.example.data.repository.IncidentCommandRepository
+import com.example.model.CrossModuleOpsSnapshot
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.IncidentSummaryRepository
 import com.example.data.repository.PoskoLogisticsRepository
@@ -137,13 +139,15 @@ enum class KomandoCluster(
         title = "KAJI CEPAT & POSKO",
         testTag = "cluster_kaji_posko",
         defaultTabIndex = 0,
-        allTabIndices = setOf(0, 1, 3, 7, 8, 17),
+        allTabIndices = setOf(0, 1, 3, 7, 8, 16, 17, 19, 20),
         subTabs = listOf(
             KomandoSubTab("Kaji Cepat Insiden", 0, "tab_incident_command_system"),
             KomandoSubTab("Personil & Posko", 3, "tab_trc_posko_coordination"),
             KomandoSubTab("Kesehatan Posko", 7, "tab_trc_posko_health"),
             KomandoSubTab("Kapasitas Shelter", 8, "tab_shelter_facility"),
-            KomandoSubTab("RFL & DVI", 17, "tab_missing_rfl_dvi")
+            KomandoSubTab("RFL & DVI", 17, "tab_missing_rfl_dvi"),
+            KomandoSubTab("Huntara & GEDSI", 19, "tab_huntara_gedsi"),
+            KomandoSubTab("Ternak & Aset", 20, "tab_livestock_livelihood")
         )
     ),
     OPERASI_TRC(
@@ -183,10 +187,11 @@ enum class KomandoCluster(
         title = "MITIGASI & EWS",
         testTag = "cluster_mitigasi_ews",
         defaultTabIndex = 13,
-        allTabIndices = setOf(13, 14),
+        allTabIndices = setOf(13, 14, 21),
         subTabs = listOf(
             KomandoSubTab("Sensor EWS & Zonasi", 13, "tab_ews_geojson_zonasi"),
-            KomandoSubTab("Rute Evakuasi/Alat Berat & Rute", 14, "tab_heavy_equipment_routing")
+            KomandoSubTab("Rute Evakuasi/Alat Berat & Rute", 14, "tab_heavy_equipment_routing"),
+            KomandoSubTab("Destana, KSB & SPAB", 21, "tab_destana_ksb_spab")
         )
     ),
     KOMANDO_PUBLIK(
@@ -203,12 +208,12 @@ enum class KomandoCluster(
     companion object {
         fun fromTabIndex(tabIndex: Int): KomandoCluster {
             return when (tabIndex) {
-                0, 1, 3, 7, 8, 17 -> KAJI_POSKO
+                0, 1, 3, 7, 8, 16, 17, 19, 20 -> KAJI_POSKO
                 4, 5, 6 -> OPERASI_TRC
                 11, 15, 18 -> LOGISTIK_DONASI
                 10 -> PASCA_BENCANA
                 2 -> LOGISTIK_DONASI
-                13, 14 -> MITIGASI_EWS
+                13, 14, 21 -> MITIGASI_EWS
                 9, 12 -> KOMANDO_PUBLIK
                 else -> KAJI_POSKO
             }
@@ -269,20 +274,18 @@ fun TrcCommandAndRapidAssessmentScreen(
     }
 
     var selectedCluster by rememberSaveable {
-        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 15)))
+        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 21)))
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 16)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 21)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..16) {
-            val target = initialSubTab.coerceIn(0, 16)
+        if (highlightIcInstructionId != null || initialSubTab in 0..21) {
+            val target = initialSubTab.coerceIn(0, 21)
             selectedTab = target
-            if (target != 16) {
-                selectedCluster = KomandoCluster.fromTabIndex(target)
-            }
+            selectedCluster = KomandoCluster.fromTabIndex(target)
         }
     }
     LaunchedEffect(selectedTab) {
-        if (selectedTab != 16 && selectedTab !in selectedCluster.allTabIndices) {
+        if (selectedTab !in selectedCluster.allTabIndices) {
             selectedCluster = KomandoCluster.fromTabIndex(selectedTab)
         }
     }
@@ -612,6 +615,21 @@ fun TrcCommandAndRapidAssessmentScreen(
                 }
             }
 
+            val crossOpsSnapshot by remember(context) {
+                CrossModuleOpsAggregator.observeSnapshot(context)
+            }.collectAsStateWithLifecycle(initialValue = CrossModuleOpsSnapshot())
+
+            if (selectedTab != 18) {
+                CrossModuleCoordinationStrip(
+                    snapshot = crossOpsSnapshot,
+                    selectedTabIndex = selectedTab,
+                    onJumpToTab = { targetTab ->
+                        selectedCluster = KomandoCluster.fromTabIndex(targetTab)
+                        selectedTab = targetTab
+                    }
+                )
+            }
+
             when (selectedTab) {
                 0 -> IncidentCommandSystemTab(
                     assessment = assessment,
@@ -787,6 +805,28 @@ fun TrcCommandAndRapidAssessmentScreen(
                         incidentName = commandRecord.incidentName,
                         activeSkNumber = commandRecord.skSkpdbNumber.ifBlank { commandRecord.skNumber },
                         activeDisasterStatus = commandRecord.status
+                    )
+                }
+                19 -> if (isOfficerSessionActive) {
+                    HuntaraGedsiProtectionPanel(
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName
+                    )
+                }
+                20 -> if (isOfficerSessionActive) {
+                    LivestockLivelihoodPanel(
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName
+                    )
+                }
+                21 -> if (isOfficerSessionActive) {
+                    DestanaKsbSpabPanel(
+                        officerName = officerName,
+                        officerRole = officerRole
                     )
                 }
             }

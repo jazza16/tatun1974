@@ -2,7 +2,7 @@
 
 Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta status realisasi implementasi aplikasi **SIPAGAR KITA (Sistem Informasi & Mitigasi Kebencanaan Terpadu)** Pusdalops-PB BPBD Kabupaten Mukomuko.
 
-> **Status Pembaruan Terakhir:** 18 Desember 2026 (`v2.1.1` / `Build 30` / Room `v25`)  
+> **Status Pembaruan Terakhir:** 18 Desember 2026 (`v2.1.2` / `Build 31` / Room `v30`)  
 > **Keterangan Status:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Belum Terpasang / Antrean Rilis Berikutnya*
 
 ---
@@ -73,11 +73,11 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
   - [x] **Inventaris & Kesiapan Aset TRC (`Tab 7 Komando TRC`)**: Pencatatan aset peralatan darurat Room + auto-sync Firestore, checkout/checkin GPS, jadwal servis berkala, dan QR Label aset.
   - [x] **Surveilans Kesehatan & Psikososial Posko (`Tab 8 Komando TRC` & `Tab 5 Posko`)**: Laporan harian surveilans dengan deteksi dini **`WASPADA_KLB`**, kontrol stok obat P3K kritis/kedaluwarsa, rujukan medis IGD + kirim lokasi via WhatsApp/telepon, log dukungan psikososial, RBAC petugas, dan aturan `firestore.rules`.
 
-- [x] **Pemasangan Lintas Modul Komando TRC Terpadu (`Tab 8–16`, `v2.1.0–v2.1.1`) — [SELESAI DITERAPKAN]**
+- [x] **Pemasangan Lintas Modul Komando TRC Terpadu (`Tab 8–16`, `v2.1.0–v2.1.2`) — [SELESAI DITERAPKAN]**
   - [x] **Shelter Real-Time (`Tab 8`), Klaster OPD Internal (`Tab 9`), Rehabilitasi Rumah (`Tab 10`), Donasi CSR (`Tab 11/15`), & Portal Transparansi Non-PII (`Tab 12`)**: Terpasang penuh dengan perapian UI/UX bebas teks tergencet dan sentuhan minimal `48.dp`.
   - [x] **Kerangka Sensor EWS & Zonasi GeoJSON KRB (`Tab 13`)**: Panel HUD taktis terhubung ke `EwsSensorRepository` dan `GeoJsonZonasiRepository` (*saat ini masih preset/simulasi memori*).
   - [x] **Pemeliharaan Alat Berat BPBD & Simulasi Rute Evakuasi (`Tab 14`)**: Panel HUD taktis terhubung ke `HeavyEquipmentAssetRepository` dan `EvacuationRoutingRepository` (*rute masih daftar statis memori*).
-  - [x] **Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (`Tab 16`, `v2.1.1`)**: Room v24 (`dapur_umum_logs`, `wash_posko_daily`), validasi rasio jamban & air bersih, badge `PERLU_BILIK_AMAN`, peringatan porsi MPASI/busui/lansia, auto-sync Firestore offline-first, RBAC, & ekspor ringkasan Pusdalops *(aturan produksi Firestore menunggu deploy gabungan akhir)*.
+  - [x] **Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (`Tab 16`, `v2.1.1–v2.1.2`)**: Room v24 (`dapur_umum_logs`, `wash_posko_daily`), input cepat porsi `-10/angka/+10`, validasi rasio jamban & air bersih, badge `PERLU_BILIK_AMAN`, peringatan porsi MPASI/busui/lansia, auto-sync Firestore resmi offline-first (dengan guard Demo/Sandbox), RBAC, ekspor ringkasan Pusdalops, & aturan produksi ter-deploy.
   - [x] **Cetak PDF & TTE QR Form Kaji Cepat (Rapid) TRC (`v2.1.1`)**: Generator PDF A4 bukti pendukung rekomendasi penetapan status darurat ke Kepala Daerah dengan penanda tangan TTE QR khusus jabatan **`Ketua TRC BPBD Kabupaten Mukomuko`**.
 
 - [x] **Otomatisasi Backup Terjadwal Mingguan/Bulanan Firestore ke Cloud Storage — [SELESAI DITERAPKAN]**
@@ -91,8 +91,9 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
 - [x] **Siklus Waktu Resmi Status Keadaan Darurat (`Normal -> Siaga -> Tanggap -> Transisi Darurat ke Pemulihan`, `Room v25`)** — *Selesai diterapkan*: Pengingat H-3/H-1/kedaluwarsa SK, evaluasi SAR optimal 7 hari (PP 21/2008), perpanjangan SK ke-N, katalog 8 regulasi riil (UU 24/2007, PP 21/2008, PP 22/2008, Perka 3/2016, Perban 4/2020, Perban 3/2022, Permendagri 77/2020, Permendagri 83/2022), audit log append-only Room ↔ Firestore *(rules produksi menunggu deploy akhir)*, & konsideran hukum PDF SK Bupati diperkaya.
 - [x] **Pelacakan Korban Hilang, Reuni Keluarga (*Restoring Family Links*), & Antemortem DVI (`Tab 17 • Room v26`)** — *Selesai diterapkan*: Batas SAR 7 hari (UU 29/2014 Ps. 34), layanan PHK/RFL PMI (UU 1/2018 & PP 7/2019), Form Ante-Mortem Merah/Pink 5 fase (Perkap 12/2011 & 5/2014), pencarian aman UU PDP (UU 27/2022 Ps. 4 ayat 2), perlindungan khusus anak (UU 35/2014 & PP 78/2021), data terpilah (Perban BNPB 9/2023), & sync Firestore *(rules produksi menunggu deploy akhir)*.
 - [x] **Modul Operasional Realisasi Anggaran BTT & DSP (`Tab 18 • Room v27`)** — *Selesai diterapkan*: RKB & Pagu BTT/DSP/Refocusing DPA, checklist 7 syarat DSP (Perban BNPB 4/2020), serapan harian Swakelola/Penunjukan Langsung (PerLKPP 6/2024 pencabut 13/2018), verifikasi SPJ dengan pemisahan fungsi (Permendagri 77/2020), 8 regulasi riil (PP 12/2019 Ps. 68–69, PP 22/2008 Ps. 6, Perpres 16/2018 jo. 12/2021, UU 24/2007 Ps. 60–61, Permendagri 83/2022), & sync Firestore *(rules produksi menunggu deploy akhir)*.
-- [ ] **Manajemen Huntara & Layanan Perlindungan Rentan (GEDSI/GBV, Disabilitas, *Child-Friendly Space*)**, serta **Penanganan Aset Mata Pencaharian & Evakuasi Ternak**.
-- [ ] **SLA Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT**.
+- [x] **Manajemen Huntara & Layanan Perlindungan Rentan (GEDSI, Disabilitas, GBV/TPKS & CFS, `Tab 19 • Room v28`)** — *Selesai diterapkan*: Standar ≥3,5 m²/jiwa (Perka BNPB 3/2023), sekat privasi/ventilasi (Perka 13/2014), ramp disabilitas & CFS (UU 8/2016, PP 42/2020, PP 78/2021), alat bantu ULD-PB terpilah (Perka 14/2014 & Perban 9/2023), kanal aman GBV/TPKS anonim bebas PII & RBAC ketat (UU 12/2022 Ps. 68 & UU PDP 27/2022), 8 dasar hukum riil, & sync Firestore *(rules produksi menunggu deploy akhir)*.
+- [x] **Penanganan Aset Mata Pencaharian, Perahu Kerja & Evakuasi Ternak (`Tab 20 • Room v29`)** — *Selesai diterapkan*: Kandang sementara, air/pakan/dokter hewan, segregasi sehat/sakit & sanitasi bangkai (Permentan 14/2024, PP 95/2012 Ps. 107, UU 18/2009 jo. 41/2014), aset kerja/perahu/sawah + status AUTP/AUTS/Asuransi Nelayan (UU 19/2013, Permentan 40/2015, UU 7/2016, Permen KP 12/2014 & 18/2016), log distribusi pakan lintas Dinas, 8 dasar hukum riil, & sync Firestore *(rules produksi menunggu deploy akhir)*.
+- [ ] **SLA Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT** *(Ditunda — menunggu izin resmi Bupati Mukomuko)*.
 
 ### Prioritas Jangka Menengah (Integrasi Nyata & Lintas Instansi)
 - [ ] **Manajemen Operasional Destana (20 Indikator Perka BNPB No. 1/2012), KSB & SPAB** + **Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana (*By-Name By-Address*)**.

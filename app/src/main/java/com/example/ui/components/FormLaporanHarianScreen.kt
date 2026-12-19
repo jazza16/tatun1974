@@ -99,7 +99,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AppDatabase
 import com.example.data.local.DistribusiLogistikEntity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.LaporanHarian
+import com.example.data.repository.CrossModuleOpsAggregator
+import com.example.model.CrossModuleOpsFormatter
+import com.example.model.CrossModuleOpsSnapshot
 import com.example.data.local.LogKomunikasi
 import com.example.data.local.OfficialAsnBpbdPersonnel
 import com.example.data.repository.WeatherRepository
@@ -445,6 +449,20 @@ fun FormLaporanHarianScreen(
     val sandboxReportsSnapshot by com.example.training.SandboxTrainingManager.sandboxReports.collectAsState()
     val unreadCitizenCount = remember(incomingCitizenReports) {
         incomingCitizenReports.count { it.isUnreadOrUnprocessed }
+    }
+
+    val crossModuleSnapshot by remember(context) {
+        CrossModuleOpsAggregator.observeSnapshot(context)
+    }.collectAsStateWithLifecycle(initialValue = CrossModuleOpsSnapshot())
+    var autoMergedCrossModuleOnce by remember { mutableStateOf(false) }
+
+    LaunchedEffect(crossModuleSnapshot.hasActiveEventOrData, isKondusifMode) {
+        if (!autoMergedCrossModuleOnce && !isKondusifMode && crossModuleSnapshot.hasActiveEventOrData) {
+            if (!upayaDilakukan.contains(CrossModuleOpsFormatter.SYNC_MARKER)) {
+                upayaDilakukan = CrossModuleOpsFormatter.mergeIntoUpayaDilakukan(upayaDilakukan, crossModuleSnapshot)
+                autoMergedCrossModuleOnce = true
+            }
+        }
     }
 
     LaunchedEffect(isSandboxModeActive, sandboxReportsSnapshot) {
@@ -1312,7 +1330,19 @@ fun FormLaporanHarianScreen(
                             com.example.util.ImageUtils.lastSelectedTrcProofPhotoUri = null
                         },
                         catatanTindakLanjutTrc = catatanTindakLanjutTrc,
-                        onCatatanTindakLanjutTrcChange = { catatanTindakLanjutTrc = it }
+                        onCatatanTindakLanjutTrcChange = { catatanTindakLanjutTrc = it },
+                        crossModuleSnapshot = crossModuleSnapshot,
+                        onMergeCrossModuleIntoReport = {
+                            upayaDilakukan = CrossModuleOpsFormatter.mergeIntoUpayaDilakukan(
+                                upayaDilakukan,
+                                crossModuleSnapshot
+                            )
+                            Toast.makeText(
+                                context,
+                                "Sajian lintas modul diperbarui (BTT & DSP dikecualikan).",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     )
                     3 -> Step4AdministrasiDanKomunikasi(
                         tanggalSurat = tanggalSurat,
@@ -2197,7 +2227,9 @@ private fun Step3UpayaDanKondisi(
     onPickTrcProofPhoto: () -> Unit = {},
     onClearTrcProofPhoto: () -> Unit = {},
     catatanTindakLanjutTrc: String = "",
-    onCatatanTindakLanjutTrcChange: (String) -> Unit = {}
+    onCatatanTindakLanjutTrcChange: (String) -> Unit = {},
+    crossModuleSnapshot: CrossModuleOpsSnapshot = CrossModuleOpsSnapshot(),
+    onMergeCrossModuleIntoReport: () -> Unit = {}
 ) {
     val keyboardActions = rememberFormKeyboardActions()
     var showZoomProofDialog by remember { mutableStateOf(false) }
@@ -2254,6 +2286,12 @@ private fun Step3UpayaDanKondisi(
                 )
             }
         }
+
+        CrossModuleDailyBriefingCard(
+            snapshot = crossModuleSnapshot,
+            isMergedIntoReport = upayaDilakukan.contains(CrossModuleOpsFormatter.SYNC_MARKER),
+            onMergeIntoNarrative = onMergeCrossModuleIntoReport
+        )
 
         // Kolom Khusus: Integrasi Sumber Data Resmi & Kalibrasi Telemetri
         // (CAP XML BMKG, Anomali Hidrometeorologi 30 Hari, TMA Sungai Nyata, & Gempa BMKG WRS Khusus Lokal Kab. Mukomuko)

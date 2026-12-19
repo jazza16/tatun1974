@@ -7,8 +7,10 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.util.Log
 import com.example.data.local.DapurUmumLogEntity
+import com.example.data.local.OfficerAuthManager
 import com.example.data.local.PoskoKitchenWashDao
 import com.example.data.local.WashPoskoDailyEntity
+import com.example.training.SandboxTrainingManager
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
@@ -27,17 +29,29 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class PoskoKitchenWashSyncManager(
     private val dao: PoskoKitchenWashDao,
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    context: Context? = null
 ) {
+    private val appContext: Context? = context?.applicationContext ?: context
     private val syncMutex = Mutex()
     private val isCallbackRegistered = AtomicBoolean(false)
 
     @Volatile
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+    private fun isDemoOrSandboxActive(): Boolean {
+        val ctx = appContext
+        return SandboxTrainingManager.isSandboxModeActive() ||
+            (ctx != null && OfficerAuthManager.isDemoSessionActive(ctx))
+    }
+
     suspend fun syncAllNow(): Boolean = syncPendingToFirestore()
 
     suspend fun syncPendingToFirestore(): Boolean = syncMutex.withLock {
+        if (isDemoOrSandboxActive()) {
+            Log.d(TAG, "Mode Demo/Sandbox aktif; sinkronisasi Dapur & WASH tetap lokal.")
+            return@withLock false
+        }
         var allSucceeded = true
 
         val pendingDapur = try {
