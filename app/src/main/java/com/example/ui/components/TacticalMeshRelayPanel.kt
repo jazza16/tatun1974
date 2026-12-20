@@ -200,12 +200,8 @@ fun TacticalMeshRelayPanel(
                         selected = subTab == idx,
                         onClick = { subTab = idx },
                         label = { Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MeshCard,
-                            labelColor = MeshSlate,
-                            selectedContainerColor = MeshOrange.copy(alpha = 0.25f),
-                            selectedLabelColor = Color.White
-                        ),
+                        colors = HudFilterChipDefaults.colors(accent = MeshOrange),
+                        border = HudFilterChipDefaults.border(selected = subTab == idx, accent = MeshOrange),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("tab_mesh_relay_sub_$idx")
                     )
                 }

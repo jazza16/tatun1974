@@ -30,8 +30,12 @@ class SlaMonitorWorker(
             return@withContext Result.success()
         }
         try {
-            val dao = AppDatabase.getInstance(appContext).weatherDao()
+            val appDb = AppDatabase.getInstance(appContext)
+            val dao = appDb.weatherDao()
             val now = System.currentTimeMillis()
+            runCatching {
+                appDb.slaDelegationDao().expireOldMandates(now)
+            }
             val threshold = now - SLA_MS
             val overdue = dao.getOverdueSlaReports(threshold)
             if (overdue.isEmpty()) return@withContext Result.success()

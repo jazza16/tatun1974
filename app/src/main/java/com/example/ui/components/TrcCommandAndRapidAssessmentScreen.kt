@@ -527,16 +527,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                                 }
                             }
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF1E293B),
-                            selectedContainerColor = clusterAccent.copy(alpha = 0.25f),
-                            labelColor = Color(0xFF94A3B8),
-                            selectedLabelColor = Color.White
-                        ),
-                        border = BorderStroke(
-                            width = if (isClusterSelected) 1.5.dp else 1.dp,
-                            color = if (isClusterSelected) clusterAccent else Color(0xFF334155)
-                        ),
+                        colors = HudFilterChipDefaults.colors(accent = clusterAccent),
+                        border = HudFilterChipDefaults.border(selected = isClusterSelected, accent = clusterAccent),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag(cluster.testTag)
@@ -601,13 +593,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF1E293B),
-                            selectedContainerColor = CmdAmber.copy(alpha = 0.25f),
-                            labelColor = Color(0xFF94A3B8),
-                            selectedLabelColor = CmdAmber
-                        ),
-                        border = BorderStroke(1.dp, if (selectedTab == 0) CmdAmber else Color(0xFF334155)),
+                        colors = HudFilterChipDefaults.colors(accent = CmdAmber),
+                        border = HudFilterChipDefaults.border(selected = selectedTab == 0, accent = CmdAmber),
                         modifier = Modifier
                             .heightIn(min = 40.dp)
                             .testTag("tab_sub_incident_command")
@@ -622,13 +609,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF1E293B),
-                            selectedContainerColor = CmdCyan.copy(alpha = 0.25f),
-                            labelColor = Color(0xFF94A3B8),
-                            selectedLabelColor = CmdCyan
-                        ),
-                        border = BorderStroke(1.dp, if (selectedTab == 1) CmdCyan else Color(0xFF334155)),
+                        colors = HudFilterChipDefaults.colors(accent = CmdCyan),
+                        border = HudFilterChipDefaults.border(selected = selectedTab == 1, accent = CmdCyan),
                         modifier = Modifier
                             .heightIn(min = 40.dp)
                             .testTag("tab_trc_rapid_assessment")

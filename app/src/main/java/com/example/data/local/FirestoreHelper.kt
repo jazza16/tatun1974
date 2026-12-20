@@ -773,7 +773,9 @@ object FirestoreHelper {
             slaExceededAt = doc.getLong("slaExceededAt"),
             kalaksaReason = doc.getString("kalaksaReason")?.trim()?.takeIf { it.isNotBlank() },
             kalaksaReasonAt = doc.getLong("kalaksaReasonAt"),
-            kalaksaNip = doc.getString("kalaksaNip")?.trim()?.takeIf { it.isNotBlank() }
+            kalaksaNip = doc.getString("kalaksaNip")?.trim()?.takeIf { it.isNotBlank() },
+            slaActedByNip = doc.getString("slaActedByNip")?.trim()?.takeIf { it.isNotBlank() },
+            slaDelegationId = doc.getString("slaDelegationId")?.trim()?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -890,6 +892,8 @@ object FirestoreHelper {
         report.kalaksaReason?.trim()?.takeIf { it.isNotBlank() }?.let { map["kalaksaReason"] = it.take(1000) }
         report.kalaksaReasonAt?.let { map["kalaksaReasonAt"] = it }
         report.kalaksaNip?.trim()?.takeIf { it.isNotBlank() }?.let { map["kalaksaNip"] = it.take(64) }
+        report.slaActedByNip?.trim()?.takeIf { it.isNotBlank() }?.let { map["slaActedByNip"] = it.take(64) }
+        report.slaDelegationId?.trim()?.takeIf { it.isNotBlank() }?.let { map["slaDelegationId"] = it.take(128) }
         return map
     }
 

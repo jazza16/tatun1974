@@ -160,12 +160,8 @@ fun DibiSatuDataExportPanel(
                         selected = subTab == idx,
                         onClick = { subTab = idx },
                         label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = DibiCard,
-                            labelColor = DibiSlate,
-                            selectedContainerColor = DibiIndigo.copy(alpha = 0.25f),
-                            selectedLabelColor = Color.White
-                        ),
+                        colors = HudFilterChipDefaults.colors(accent = DibiIndigo),
+                        border = HudFilterChipDefaults.border(selected = subTab == idx, accent = DibiIndigo),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("tab_dibi_sub_$idx")
                     )
                 }

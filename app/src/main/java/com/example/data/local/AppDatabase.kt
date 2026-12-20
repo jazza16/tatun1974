@@ -69,9 +69,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExternalClusterTaskEntity::class,
         ExternalBkoLogEntity::class,
         TacticalMeshRelayPacketEntity::class,
-        DibiExportAuditEntity::class
+        DibiExportAuditEntity::class,
+        SlaDelegationMandateEntity::class,
+        SlaDelegationStandbyEntity::class
     ],
-    version = 39,
+    version = 40,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -108,6 +110,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun externalClusterPortalDao(): ExternalClusterPortalDao
     abstract fun tacticalMeshRelayDao(): TacticalMeshRelayDao
     abstract fun dibiExportAuditDao(): DibiExportAuditDao
+    abstract fun slaDelegationDao(): SlaDelegationDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1167,6 +1170,57 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_39_40 = object : Migration(39, 40) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sla_delegation_mandates` (
+                        `mandateId` TEXT NOT NULL,
+                        `delegatorNip` TEXT NOT NULL,
+                        `delegatorName` TEXT NOT NULL,
+                        `delegatorRole` TEXT NOT NULL,
+                        `delegateNip` TEXT NOT NULL,
+                        `delegateName` TEXT NOT NULL,
+                        `delegateRole` TEXT NOT NULL,
+                        `scope` TEXT NOT NULL,
+                        `reason` TEXT NOT NULL,
+                        `durationHours` INTEGER NOT NULL,
+                        `activatedAt` INTEGER NOT NULL,
+                        `expiresAt` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `revokedAt` INTEGER,
+                        `revokedByNip` TEXT,
+                        `revokeReason` TEXT,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`mandateId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sla_delegation_mandates_status` ON `sla_delegation_mandates` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sla_delegation_mandates_delegateNip` ON `sla_delegation_mandates` (`delegateNip`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sla_delegation_mandates_delegatorNip` ON `sla_delegation_mandates` (`delegatorNip`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sla_delegation_mandates_expiresAt` ON `sla_delegation_mandates` (`expiresAt`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sla_delegation_standby` (
+                        `slotId` TEXT NOT NULL,
+                        `delegateNip` TEXT NOT NULL,
+                        `delegateName` TEXT NOT NULL,
+                        `delegateRole` TEXT NOT NULL,
+                        `setByNip` TEXT NOT NULL,
+                        `setByName` TEXT NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`slotId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `slaActedByNip` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `slaDelegationId` TEXT")
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1197,7 +1251,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_35_36,
                     MIGRATION_36_37,
                     MIGRATION_37_38,
-                    MIGRATION_38_39
+                    MIGRATION_38_39,
+                    MIGRATION_39_40
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

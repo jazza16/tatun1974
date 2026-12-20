@@ -227,12 +227,8 @@ fun ExternalClusterPortalPanel(
                         selected = subTab == idx,
                         onClick = { subTab = idx },
                         label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = ExtCard,
-                            labelColor = ExtSlate,
-                            selectedContainerColor = ExtCyan.copy(alpha = 0.24f),
-                            selectedLabelColor = Color.White
-                        ),
+                        colors = HudFilterChipDefaults.colors(accent = ExtCyan),
+                        border = HudFilterChipDefaults.border(selected = subTab == idx, accent = ExtCyan),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("tab_external_sub_$idx")

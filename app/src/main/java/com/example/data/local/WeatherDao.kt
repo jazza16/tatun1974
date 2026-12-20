@@ -170,10 +170,18 @@ interface WeatherDao {
     @Query(
         "UPDATE citizen_disaster_reports " +
             "SET kalaksaReason = :reason, kalaksaReasonAt = :now, kalaksaNip = :nip, " +
+            "slaActedByNip = :slaActedByNip, slaDelegationId = :slaDelegationId, " +
             "updatedAt = :now, isSyncedToCloud = 0 " +
             "WHERE id = :reportId"
     )
-    suspend fun updateKalaksaReason(reportId: String, reason: String, now: Long, nip: String)
+    suspend fun updateKalaksaReason(
+        reportId: String,
+        reason: String,
+        now: Long,
+        nip: String,
+        slaActedByNip: String? = nip,
+        slaDelegationId: String? = null
+    )
 
     @Query(
         "UPDATE citizen_disaster_reports " +

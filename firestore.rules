@@ -97,7 +97,9 @@ service cloud.firestore {
           && (!('slaExceededAt' in data) || data.slaExceededAt == null || data.slaExceededAt is int)
           && (!('kalaksaReason' in data) || data.kalaksaReason == null || (data.kalaksaReason is string && data.kalaksaReason.size() <= 1000))
           && (!('kalaksaReasonAt' in data) || data.kalaksaReasonAt == null || data.kalaksaReasonAt is int)
-          && (!('kalaksaNip' in data) || data.kalaksaNip == null || (data.kalaksaNip is string && data.kalaksaNip.size() <= 64));
+          && (!('kalaksaNip' in data) || data.kalaksaNip == null || (data.kalaksaNip is string && data.kalaksaNip.size() <= 64))
+          && (!('slaActedByNip' in data) || data.slaActedByNip == null || (data.slaActedByNip is string && data.slaActedByNip.size() <= 64))
+          && (!('slaDelegationId' in data) || data.slaDelegationId == null || (data.slaDelegationId is string && data.slaDelegationId.size() <= 128));
     }
 
     function isValidOfficerProfile(data) {
@@ -418,17 +420,34 @@ service cloud.firestore {
                         && (!('sptIssuedAt' in incoming()) || incoming().sptIssuedAt == null || incoming().sptIssuedAt is int)
                         && (!('slaExceededAt' in incoming()) || incoming().slaExceededAt == null || incoming().slaExceededAt is int)
                       )
-                      // Action: Kalaksa / Manajer / Manajer Pusdalops accountability reason
+                      // Action: Kalaksa / Manajer / Manajer Pusdalops OR active SLA Delegate accountability reason
                       || (
                         isSignedIn()
                         && incoming().diff(existing()).affectedKeys().hasOnly([
-                          'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip', 'handledByOfficerRole', 'updatedAt', 'isSyncedToCloud'
+                          'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip',
+                          'slaActedByNip', 'slaDelegationId',
+                          'handledByOfficerRole', 'updatedAt', 'isSyncedToCloud'
                         ])
                         && incoming().kalaksaReason is string
                         && incoming().kalaksaReason.size() >= 10
                         && incoming().kalaksaReason.size() <= 1000
                         && incoming().kalaksaReasonAt is int
                         && incoming().kalaksaNip is string
+                        && (
+                          (
+                            'handledByOfficerRole' in incoming()
+                            && incoming().handledByOfficerRole is string
+                            && incoming().handledByOfficerRole.matches('(?i).*(kalaksa|kepala pelaksana|manajer|pengawas bpbd).*')
+                          )
+                          || (
+                            'slaDelegationId' in incoming()
+                            && incoming().slaDelegationId is string
+                            && exists(/databases/$(database)/documents/sla_delegation_mandates/$(incoming().slaDelegationId))
+                            && get(/databases/$(database)/documents/sla_delegation_mandates/$(incoming().slaDelegationId)).data.status == 'ACTIVE'
+                            && get(/databases/$(database)/documents/sla_delegation_mandates/$(incoming().slaDelegationId)).data.expiresAt > incoming().kalaksaReasonAt
+                            && (!('slaActedByNip' in incoming()) || incoming().slaActedByNip == get(/databases/$(database)/documents/sla_delegation_mandates/$(incoming().slaDelegationId)).data.delegateNip)
+                          )
+                        )
                       )
                       // Action: Full report sync update (preserving existing non-empty id, authorUid & timestamp)
                       || (
@@ -442,7 +461,8 @@ service cloud.firestore {
                              'timestamp', 'updatedAt', 'status',
                              'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
                              'receivedByOfficerAt', 'sptIssuedAt', 'slaExceededAt',
-                             'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip'
+                             'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip',
+                             'slaActedByNip', 'slaDelegationId'
                            ])
                       )
                     );
@@ -2559,6 +2579,46 @@ service cloud.firestore {
                     && isDibiExporterRole(incoming().exportedByRole);
       allow update: if false; // Append-only kearsipan UU 43/2009
       allow delete: if false;
+    }
+
+    // 38. Modul Mandat Delegasi SLA ("Ban Sarep") untuk Kalaksa BPBD
+    function isKalaksaDelegatorRole(role) {
+      return role is string
+          && role.size() >= 1
+          && role.size() <= 80
+          && role.matches('(?i).*(kalaksa|kepala pelaksana).*');
+    }
+
+    match /sla_delegation_standby/{slotId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(slotId)
+                            && incoming().slotId == slotId
+                            && incoming().delegateNip is string && incoming().delegateNip.size() >= 1
+                            && incoming().delegateName is string && incoming().delegateName.size() >= 1
+                            && isKalaksaDelegatorRole(incoming().delegatorRole);
+      allow delete: if false;
+    }
+
+    match /sla_delegation_mandates/{mandateId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && isValidId(mandateId)
+                    && incoming().mandateId == mandateId
+                    && incoming().status == 'ACTIVE'
+                    && incoming().durationHours is int && incoming().durationHours >= 1 && incoming().durationHours <= 168
+                    && incoming().reason is string && incoming().reason.size() >= 10 && incoming().reason.size() <= 500
+                    && incoming().expiresAt is int && incoming().expiresAt > incoming().activatedAt
+                    && isKalaksaDelegatorRole(incoming().delegatorRole);
+      allow update: if isSignedIn()
+                    && isValidId(mandateId)
+                    && incoming().mandateId == mandateId
+                    && incoming().status in ['ACTIVE', 'REVOKED', 'EXPIRED']
+                    && (
+                      isKalaksaDelegatorRole(incoming().delegatorRole)
+                      || (incoming().status == 'EXPIRED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                    );
+      allow delete: if false; // Audit trail permanen
     }
   }
 }

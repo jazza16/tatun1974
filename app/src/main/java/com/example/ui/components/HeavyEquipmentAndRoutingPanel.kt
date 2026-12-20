@@ -338,13 +338,8 @@ fun HeavyEquipmentAndRoutingPanel(
                         selected = subTab == idx,
                         onClick = { subTab = idx },
                         label = { Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, softWrap = false) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = HeSurface,
-                            labelColor = Color(0xFFCBD5E1),
-                            selectedContainerColor = HeOrange.copy(alpha = 0.24f),
-                            selectedLabelColor = HeOrange
-                        ),
-                        border = BorderStroke(1.dp, if (subTab == idx) HeOrange else HeBorder),
+                        colors = HudFilterChipDefaults.colors(accent = HeOrange),
+                        border = HudFilterChipDefaults.border(selected = subTab == idx, accent = HeOrange),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("tab_routing_sub_$idx")

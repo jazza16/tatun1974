@@ -454,13 +454,8 @@ fun DonationPanel(
                                         }
                                     },
                                     label = { Text(option, fontSize = 11.5.sp, fontWeight = FontWeight.Bold) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = DonHudSurface,
-                                        selectedContainerColor = DonHudCyan.copy(alpha = 0.22f),
-                                        labelColor = DonHudSlate,
-                                        selectedLabelColor = DonHudCyan
-                                    ),
-                                    border = BorderStroke(1.dp, if (selected) DonHudCyan else DonHudBorder),
+                                    colors = HudFilterChipDefaults.colors(accent = DonHudCyan),
+                                    border = HudFilterChipDefaults.border(selected = selected, accent = DonHudCyan),
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("chip_donation_type_$option")
@@ -711,13 +706,8 @@ fun DonationPanel(
                                     fontWeight = FontWeight.Bold
                                 )
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = DonHudCard,
-                                selectedContainerColor = DonHudCyan.copy(alpha = 0.22f),
-                                labelColor = DonHudSlate,
-                                selectedLabelColor = DonHudCyan
-                            ),
-                            border = BorderStroke(1.dp, if (selected) DonHudCyan else DonHudBorder),
+                            colors = HudFilterChipDefaults.colors(accent = DonHudCyan),
+                            border = HudFilterChipDefaults.border(selected = selected, accent = DonHudCyan),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("chip_filter_incident_$incidentOption")

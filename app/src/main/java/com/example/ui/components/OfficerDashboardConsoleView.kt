@@ -291,6 +291,35 @@ fun OfficerDashboardConsoleView(
     val isKalaksaOrManajer = remember(hasVerifiedOfficerSession, officerRole) {
         hasVerifiedOfficerSession && officerRole.trim().lowercase() in allowedSlaRoles
     }
+    val isStrictKalaksa = remember(hasVerifiedOfficerSession, officerRole) {
+        hasVerifiedOfficerSession && com.example.data.repository.SlaDelegationManager.isKalaksaRole(officerRole)
+    }
+    val slaDelegationDao = remember(context) {
+        com.example.data.local.AppDatabase.getInstance(context).slaDelegationDao()
+    }
+    var slaNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            slaNowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(30_000L)
+        }
+    }
+    val activeSlaMandate by slaDelegationDao.observeActiveMandate(slaNowMs)
+        .collectAsStateWithLifecycle(initialValue = null)
+    val isActiveSlaDelegate = remember(hasVerifiedOfficerSession, officerBadgeId, activeSlaMandate) {
+        val m = activeSlaMandate ?: return@remember false
+        hasVerifiedOfficerSession &&
+            officerBadgeId.trim().isNotBlank() &&
+            officerBadgeId.trim().equals(m.delegateNip.trim(), ignoreCase = true) &&
+            m.scope.contains("SLA_REASON", ignoreCase = true)
+    }
+    val slaDialogMode = remember(isKalaksaOrManajer, isActiveSlaDelegate) {
+        when {
+            isKalaksaOrManajer -> "DIRECT"
+            isActiveSlaDelegate -> "DELEGATED"
+            else -> "NONE"
+        }
+    }
     val slaDao = remember(context) {
         com.example.data.local.AppDatabase.getInstance(context).weatherDao()
     }
@@ -2889,6 +2918,9 @@ fun OfficerDashboardConsoleView(
                     add(3 to "⚙️ Sistem (${activeDevices.size})")
                 }
                 add(4 to "📝 Catatan")
+                if (isStrictKalaksa || isActiveSlaDelegate) {
+                    add(5 to "🛡 Mandat & Delegasi")
+                }
             }
             FlowRow(
                 modifier = Modifier
@@ -2944,6 +2976,19 @@ fun OfficerDashboardConsoleView(
         if (dashboardSubTab == 2 && canViewStatistics) {
             item {
                 DisasterMonthlyBarChartCard(reports = reports)
+            }
+        }
+
+        // 3C. MANDAT DELEGASI SLA (BAN SAREP) — KALAKSA / DELEGATE AKTIF READ-ONLY
+        if (dashboardSubTab == 5 && (isStrictKalaksa || isActiveSlaDelegate)) {
+            item {
+                SlaDelegationScreen(
+                    actingNip = officerBadgeId,
+                    actingName = officerName,
+                    actingRole = officerRole,
+                    isDemoOrSandbox = isDemoSessionActive || isSandboxModeActive,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -7277,7 +7322,8 @@ fun OfficerDashboardConsoleView(
         )
     }
 
-    if (isKalaksaOrManajer && activeSlaReport != null) {
+    if (slaDialogMode != "NONE" && activeSlaReport != null) {
+        val delegatedMandate = if (slaDialogMode == "DELEGATED") activeSlaMandate else null
         AlertDialog(
             onDismissRequest = { /* Wajib diisi, tidak dapat ditutup */ },
             properties = DialogProperties(
@@ -7293,6 +7339,26 @@ fun OfficerDashboardConsoleView(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (delegatedMandate != null) {
+                        val endHour = remember(delegatedMandate.expiresAt) {
+                            java.text.SimpleDateFormat("HH:mm 'WIB' (dd MMM)", java.util.Locale.forLanguageTag("id-ID"))
+                                .format(java.util.Date(delegatedMandate.expiresAt))
+                        }
+                        Surface(
+                            color = Color(0xFFFFF7ED),
+                            shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEA580C)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Didelegasikan oleh Kalaksa ${delegatedMandate.delegatorName} — Mandat ${delegatedMandate.mandateId}, berlaku s.d. $endHour",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF9A3412),
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = "${overdueSlaReports.size} laporan warga melewati SLA 25 menit sejak diterima hingga SPT terbit.",
                         style = MaterialTheme.typography.bodySmall
@@ -7328,28 +7394,42 @@ fun OfficerDashboardConsoleView(
                 Button(
                     enabled = !isSavingKalaksaReason && trimmed.length >= 10,
                     onClick = {
-                        if (officerRole.trim().lowercase() !in allowedSlaRoles) return@Button
+                        val isAuthorizedDirect = officerRole.trim().lowercase() in allowedSlaRoles
+                        val isAuthorizedDelegated = delegatedMandate != null &&
+                            officerBadgeId.trim().equals(delegatedMandate.delegateNip.trim(), ignoreCase = true) &&
+                            delegatedMandate.scope.contains("SLA_REASON", ignoreCase = true) &&
+                            delegatedMandate.expiresAt > System.currentTimeMillis()
+                        if (!isAuthorizedDirect && !isAuthorizedDelegated) return@Button
                         val targetId = activeSlaReport.id
                         val now = System.currentTimeMillis()
-                        val nip = officerBadgeId.trim()
+                        val actingNip = officerBadgeId.trim()
+                        val effectiveKalaksaNip = delegatedMandate?.delegatorNip ?: actingNip
+                        val effectiveDelegationId = delegatedMandate?.mandateId
                         isSavingKalaksaReason = true
                         coroutineScope.launch(Dispatchers.IO) {
-                            slaDao.updateKalaksaReason(targetId, trimmed, now, nip)
+                            slaDao.updateKalaksaReason(
+                                reportId = targetId,
+                                reason = trimmed,
+                                now = now,
+                                nip = effectiveKalaksaNip,
+                                slaActedByNip = actingNip,
+                                slaDelegationId = effectiveDelegationId
+                            )
                             if (!isDemoSessionActive && !isSandboxModeActive) {
                                 runCatching {
+                                    val payload = mutableMapOf<String, Any>(
+                                        "kalaksaReason" to trimmed,
+                                        "kalaksaReasonAt" to now,
+                                        "kalaksaNip" to effectiveKalaksaNip,
+                                        "slaActedByNip" to actingNip,
+                                        "handledByOfficerRole" to officerRole.trim(),
+                                        "updatedAt" to now
+                                    )
+                                    effectiveDelegationId?.let { payload["slaDelegationId"] = it }
                                     com.example.data.local.FirestoreHelper.getFirestoreOrThrow(context).getOrNull()
                                         ?.collection("citizen_disaster_reports")
                                         ?.document(targetId)
-                                        ?.set(
-                                            mapOf(
-                                                "kalaksaReason" to trimmed,
-                                                "kalaksaReasonAt" to now,
-                                                "kalaksaNip" to nip,
-                                                "handledByOfficerRole" to officerRole.trim(),
-                                                "updatedAt" to now
-                                            ),
-                                            com.google.firebase.firestore.SetOptions.merge()
-                                        )
+                                        ?.set(payload, com.google.firebase.firestore.SetOptions.merge())
                                 }
                             }
                             withContext(Dispatchers.Main) {

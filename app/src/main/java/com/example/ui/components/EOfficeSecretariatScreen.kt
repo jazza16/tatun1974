@@ -1020,11 +1020,9 @@ private fun IncomingMailTabContent(
                             softWrap = false
                         )
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = EOfficeAccentCyan.copy(alpha = 0.25f),
-                        selectedLabelColor = Color.White,
-                        labelColor = Color(0xFF94A3B8)
-                    )
+                    colors = HudFilterChipDefaults.colors(accent = EOfficeAccentCyan),
+                    border = HudFilterChipDefaults.border(selected = statusFilter == st, accent = EOfficeAccentCyan),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -1128,11 +1126,9 @@ private fun OutgoingMailTabContent(
                             softWrap = false
                         )
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = EOfficeAccentGreen.copy(alpha = 0.25f),
-                        selectedLabelColor = Color.White,
-                        labelColor = Color(0xFF94A3B8)
-                    )
+                    colors = HudFilterChipDefaults.colors(accent = EOfficeAccentGreen),
+                    border = HudFilterChipDefaults.border(selected = statusFilter == st, accent = EOfficeAccentGreen),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -1189,11 +1185,9 @@ private fun DispositionTabContent(
                             softWrap = false
                         )
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = EOfficeAccentAmber.copy(alpha = 0.25f),
-                        selectedLabelColor = Color.White,
-                        labelColor = Color(0xFF94A3B8)
-                    )
+                    colors = HudFilterChipDefaults.colors(accent = EOfficeAccentAmber),
+                    border = HudFilterChipDefaults.border(selected = filter == f, accent = EOfficeAccentAmber),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }

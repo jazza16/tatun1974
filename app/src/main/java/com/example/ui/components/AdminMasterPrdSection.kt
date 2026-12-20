@@ -311,10 +311,10 @@ object AdminPrdChecklistStore {
         ),
         PrdChecklistItem(
             id = "prd_roadmap_kalaksa_sla",
-            title = "SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT",
-            category = "Ditunda • Menunggu Izin Bupati",
-            note = "Ditahan sementara menunggu persetujuan/izin resmi Bupati Mukomuko sebelum alert eskalasi & alasan wajib SPT (> 1 jam) diaktifkan.",
-            defaultCompleted = false
+            title = "SLA & Akuntabilitas Kalaksa (25 Menit) & Tanggapan Wajib",
+            category = "v2.1.2 • Akuntabilitas Kalaksa",
+            note = "Terpasang (Room v39): SLA 25 menit (1.500.000 ms) sejak receivedByOfficerAt hingga sptIssuedAt, WorkManager periodik 15m + one-time 25m, AlertDialog wajib Kalaksa/Manajer (RBAC ketat, min. 10 karakter, non-dismissible), Card Umpan Balik Warga (SharedPreferences Toast), & aturan Firestore rules ter-deploy.",
+            defaultCompleted = true
         ),
 
         // --- MASTER PRD GAP: BELUM TERPASANG (PRIORITAS JANGKA MENENGAH) ---

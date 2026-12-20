@@ -619,12 +619,8 @@ private fun PoskoKitchenWashPanelContent(
                         selected = activeTab == idx,
                         onClick = { activeTab = idx },
                         label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = KitchenWashHudColors.Cyan.copy(alpha = 0.22f),
-                            selectedLabelColor = KitchenWashHudColors.Cyan,
-                            containerColor = KitchenWashHudColors.Surface,
-                            labelColor = KitchenWashHudColors.Slate
-                        ),
+                        colors = HudFilterChipDefaults.colors(accent = KitchenWashHudColors.Cyan),
+                        border = HudFilterChipDefaults.border(selected = activeTab == idx, accent = KitchenWashHudColors.Cyan),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("chip_kitchen_wash_tab_$idx")

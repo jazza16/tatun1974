@@ -52,7 +52,9 @@ data class CitizenDisasterReportEntity(
     val slaExceededAt: Long? = null,
     val kalaksaReason: String? = null,
     val kalaksaReasonAt: Long? = null,
-    val kalaksaNip: String? = null
+    val kalaksaNip: String? = null,
+    val slaActedByNip: String? = null,
+    val slaDelegationId: String? = null
 ) {
     fun effectiveUpdatedAt(): Long = maxOf(updatedAt, timestamp)
 }

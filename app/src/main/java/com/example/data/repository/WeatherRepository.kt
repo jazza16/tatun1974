@@ -190,7 +190,9 @@ class WeatherRepository(
             slaExceededAt = entity.slaExceededAt,
             kalaksaReason = entity.kalaksaReason,
             kalaksaReasonAt = entity.kalaksaReasonAt,
-            kalaksaNip = entity.kalaksaNip
+            kalaksaNip = entity.kalaksaNip,
+            slaActedByNip = entity.slaActedByNip,
+            slaDelegationId = entity.slaDelegationId
         )
     }
 
@@ -229,7 +231,9 @@ class WeatherRepository(
             slaExceededAt = report.slaExceededAt,
             kalaksaReason = report.kalaksaReason,
             kalaksaReasonAt = report.kalaksaReasonAt,
-            kalaksaNip = report.kalaksaNip
+            kalaksaNip = report.kalaksaNip,
+            slaActedByNip = report.slaActedByNip,
+            slaDelegationId = report.slaDelegationId
         )
     }
 

@@ -168,7 +168,9 @@ object IntegrityCheckWorker {
         slaExceededAt = r.slaExceededAt,
         kalaksaReason = r.kalaksaReason,
         kalaksaReasonAt = r.kalaksaReasonAt,
-        kalaksaNip = r.kalaksaNip
+        kalaksaNip = r.kalaksaNip,
+        slaActedByNip = r.slaActedByNip,
+        slaDelegationId = r.slaDelegationId
     )
 
     private fun toModel(e: CitizenDisasterReportEntity) = CitizenDisasterReport(
@@ -202,7 +204,9 @@ object IntegrityCheckWorker {
         slaExceededAt = e.slaExceededAt,
         kalaksaReason = e.kalaksaReason,
         kalaksaReasonAt = e.kalaksaReasonAt,
-        kalaksaNip = e.kalaksaNip
+        kalaksaNip = e.kalaksaNip,
+        slaActedByNip = e.slaActedByNip,
+        slaDelegationId = e.slaDelegationId
     )
 }
 
