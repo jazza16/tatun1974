@@ -517,7 +517,10 @@ private fun BudgetRkbSection(
                                         fundingSource = src
                                         if (src == EmergencyFundingSource.DSP_BNPB) channel = DisbursementChannel.HIBAH_DSP
                                     },
-                                    label = { Text(src.shortLabel, fontSize = 10.sp, softWrap = false) }
+                                    label = { Text(src.shortLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                                    colors = HudFilterChipDefaults.colors(accent = BudGold),
+                                    border = HudFilterChipDefaults.border(selected = fundingSource == src, accent = BudGold),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 )
                             }
                         }
@@ -527,7 +530,14 @@ private fun BudgetRkbSection(
                         OutlinedTextField(value = skBttRef, onValueChange = { skBttRef = it }, label = { Text("No. SK Penggunaan BTT / Surat Permohonan DSP") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             DisbursementChannel.entries.forEach { ch ->
-                                FilterChip(selected = channel == ch, onClick = { channel = ch }, label = { Text(ch.shortLabel, fontSize = 10.sp, softWrap = false) })
+                                FilterChip(
+                                    selected = channel == ch,
+                                    onClick = { channel = ch },
+                                    label = { Text(ch.shortLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                                    colors = HudFilterChipDefaults.colors(accent = BudGold),
+                                    border = HudFilterChipDefaults.border(selected = channel == ch, accent = BudGold),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
                             }
                         }
                         Surface(
@@ -796,12 +806,26 @@ private fun BudgetExpenseSection(
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         EmergencyBudgetCategory.entries.forEach { cat ->
-                            FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.shortLabel, fontSize = 10.sp, softWrap = false) })
+                            FilterChip(
+                                selected = category == cat,
+                                onClick = { category = cat },
+                                label = { Text(cat.shortLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                                colors = HudFilterChipDefaults.colors(accent = BudGold),
+                                border = HudFilterChipDefaults.border(selected = category == cat, accent = BudGold),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ProcurementMethod.entries.forEach { m ->
-                            FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m.shortLabel, fontSize = 10.sp, softWrap = false) })
+                            FilterChip(
+                                selected = method == m,
+                                onClick = { method = m },
+                                label = { Text(m.shortLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                                colors = HudFilterChipDefaults.colors(accent = BudCyan),
+                                border = HudFilterChipDefaults.border(selected = method == m, accent = BudCyan),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
                         }
                     }
                     OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Uraian Belanja (mis. BBM Solar Excavator 200 L)") }, colors = fieldColors, modifier = Modifier.fillMaxWidth().testTag("budget_input_desc"))

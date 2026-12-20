@@ -178,7 +178,9 @@ internal fun JitupasnaDamageInputCard(
                     FilterChip(
                         selected = subSector == preset,
                         onClick = { subSector = preset },
-                        label = { Text(preset, fontSize = 10.5.sp) },
+                        label = { Text(preset, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(),
+                        border = HudFilterChipDefaults.border(selected = subSector == preset),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -205,7 +207,9 @@ internal fun JitupasnaDamageInputCard(
                     FilterChip(
                         selected = levelCode == lvl.code,
                         onClick = { levelCode = lvl.code },
-                        label = { Text(lvl.shortLabel, fontSize = 10.5.sp) },
+                        label = { Text(lvl.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(),
+                        border = HudFilterChipDefaults.border(selected = levelCode == lvl.code),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -439,7 +443,9 @@ internal fun JitupasnaLossInputCard(
                     FilterChip(
                         selected = selectedSector == sec,
                         onClick = { selectedSectorCode = sec.code },
-                        label = { Text(sec.shortLabel, fontSize = 11.sp) },
+                        label = { Text(sec.shortLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(),
+                        border = HudFilterChipDefaults.border(selected = selectedSector == sec),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }

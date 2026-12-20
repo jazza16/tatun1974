@@ -106,6 +106,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -178,6 +179,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -283,6 +286,43 @@ fun OfficerDashboardConsoleView(
     }
     val isSandboxModeActive by com.example.training.SandboxTrainingManager.isSandboxEnabled.collectAsStateWithLifecycle()
     val sandboxReportsList by com.example.training.SandboxTrainingManager.sandboxReports.collectAsStateWithLifecycle()
+
+    val allowedSlaRoles = remember { setOf("kalaksa", "manajer", "manajer pusdalops", "kepala pelaksana", "pengawas bpbd") }
+    val isKalaksaOrManajer = remember(hasVerifiedOfficerSession, officerRole) {
+        hasVerifiedOfficerSession && officerRole.trim().lowercase() in allowedSlaRoles
+    }
+    val slaDao = remember(context) {
+        com.example.data.local.AppDatabase.getInstance(context).weatherDao()
+    }
+    val overdueSlaEntities by slaDao.observeOverdueSlaReports()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val overdueSlaReports = remember(isSandboxModeActive, sandboxReportsList, overdueSlaEntities) {
+        if (isSandboxModeActive) {
+            sandboxReportsList.filter { it.slaExceededAt != null && it.kalaksaReason.isNullOrBlank() }
+        } else {
+            overdueSlaEntities.map { e ->
+                CitizenDisasterReport(
+                    id = e.id,
+                    disasterType = e.disasterType,
+                    incidentTime = e.incidentTime,
+                    incidentLocation = e.incidentLocation,
+                    district = e.district,
+                    village = e.village,
+                    latitude = e.latitude,
+                    longitude = e.longitude,
+                    status = e.status,
+                    slaExceededAt = e.slaExceededAt,
+                    kalaksaReason = e.kalaksaReason
+                )
+            }
+        }
+    }
+    var selectedSlaReportId by remember { mutableStateOf<String?>(null) }
+    var kalaksaReasonInput by remember { mutableStateOf("") }
+    var isSavingKalaksaReason by remember { mutableStateOf(false) }
+    val activeSlaReport = remember(overdueSlaReports, selectedSlaReportId) {
+        overdueSlaReports.firstOrNull { it.id == selectedSlaReportId } ?: overdueSlaReports.firstOrNull()
+    }
 
     val liveReports = remember(reports, realtimeCloudReports, isSandboxModeActive, sandboxReportsList) {
         if (isSandboxModeActive) {
@@ -7232,6 +7272,95 @@ fun OfficerDashboardConsoleView(
                     enabled = !isUploadingProofPhoto
                 ) {
                     Text("Batal", fontSize = 11.sp)
+                }
+            }
+        )
+    }
+
+    if (isKalaksaOrManajer && activeSlaReport != null) {
+        AlertDialog(
+            onDismissRequest = { /* Wajib diisi, tidak dapat ditutup */ },
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            ),
+            title = {
+                Text(
+                    text = "TANGGAPAN WAJIB KALAKSA",
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFB91C1C)
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "${overdueSlaReports.size} laporan warga melewati SLA 25 menit sejak diterima hingga SPT terbit.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(overdueSlaReports, key = { it.id }) { item ->
+                            FilterChip(
+                                selected = item.id == activeSlaReport.id,
+                                onClick = {
+                                    selectedSlaReportId = item.id
+                                    kalaksaReasonInput = ""
+                                },
+                                label = { Text("${item.disasterType} #${item.id.takeLast(5)}") }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Lokasi: Desa ${activeSlaReport.village}, Kec. ${activeSlaReport.district}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OutlinedTextField(
+                        value = kalaksaReasonInput,
+                        onValueChange = { kalaksaReasonInput = it },
+                        label = { Text("Alasan Keterlambatan SLA (Wajib min. 10 karakter)") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                val trimmed = kalaksaReasonInput.trim()
+                Button(
+                    enabled = !isSavingKalaksaReason && trimmed.length >= 10,
+                    onClick = {
+                        if (officerRole.trim().lowercase() !in allowedSlaRoles) return@Button
+                        val targetId = activeSlaReport.id
+                        val now = System.currentTimeMillis()
+                        val nip = officerBadgeId.trim()
+                        isSavingKalaksaReason = true
+                        coroutineScope.launch(Dispatchers.IO) {
+                            slaDao.updateKalaksaReason(targetId, trimmed, now, nip)
+                            if (!isDemoSessionActive && !isSandboxModeActive) {
+                                runCatching {
+                                    com.example.data.local.FirestoreHelper.getFirestoreOrThrow(context).getOrNull()
+                                        ?.collection("citizen_disaster_reports")
+                                        ?.document(targetId)
+                                        ?.set(
+                                            mapOf(
+                                                "kalaksaReason" to trimmed,
+                                                "kalaksaReasonAt" to now,
+                                                "kalaksaNip" to nip,
+                                                "handledByOfficerRole" to officerRole.trim(),
+                                                "updatedAt" to now
+                                            ),
+                                            com.google.firebase.firestore.SetOptions.merge()
+                                        )
+                                }
+                            }
+                            withContext(Dispatchers.Main) {
+                                kalaksaReasonInput = ""
+                                selectedSlaReportId = null
+                                isSavingKalaksaReason = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("Kirim Tanggapan")
                 }
             }
         )

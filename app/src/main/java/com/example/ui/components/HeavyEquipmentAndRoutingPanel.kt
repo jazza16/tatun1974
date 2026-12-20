@@ -383,10 +383,13 @@ fun HeavyEquipmentAndRoutingPanel(
                                     label = {
                                         Text(
                                             text = corridor.id.uppercase() + " • " + corridor.destinationName.take(20),
-                                            fontSize = 10.sp,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (selectedCorridorIdx == idx) FontWeight.Bold else FontWeight.Medium,
                                             softWrap = false
                                         )
                                     },
+                                    colors = HudFilterChipDefaults.colors(accent = HeCyan),
+                                    border = HudFilterChipDefaults.border(selected = selectedCorridorIdx == idx, accent = HeCyan),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 )
                             }

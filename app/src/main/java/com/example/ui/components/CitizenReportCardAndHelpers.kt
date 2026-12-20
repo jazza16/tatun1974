@@ -811,6 +811,44 @@ internal fun CitizenReportItemCard(
                 }
             }
 
+            if (!report.kalaksaReason.isNullOrBlank()) {
+                val context = LocalContext.current
+                val formattedDate = remember(report.kalaksaReasonAt) {
+                    report.kalaksaReasonAt?.let {
+                        java.text.SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", java.util.Locale("id", "ID"))
+                            .format(java.util.Date(it))
+                    } ?: "-"
+                }
+                LaunchedEffect(report.id, report.kalaksaReason) {
+                    val prefs = context.getSharedPreferences("sla_kalaksa_prefs", android.content.Context.MODE_PRIVATE)
+                    val key = "toast_seen_${report.id}"
+                    if (!prefs.getBoolean(key, false)) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Tanggapan Kalaksa BPBD tersedia untuk laporan #${report.id.takeLast(5)}",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        prefs.edit().putBoolean(key, true).apply()
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7ED)),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Tanggapan Kalaksa BPBD: ${report.kalaksaReason} — $formattedDate",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF9A3412),
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
             CitizenReportVerticalFeedbackStepper(report = report)
 

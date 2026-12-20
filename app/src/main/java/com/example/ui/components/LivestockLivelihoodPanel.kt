@@ -537,7 +537,14 @@ private fun LivelihoodAssetFormCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LivelihoodSector.entries.forEach { s ->
-                    FilterChip(selected = sector == s, onClick = { sector = s }, label = { Text(s.shortLabel, fontSize = 11.sp, softWrap = false) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = sector == s,
+                        onClick = { sector = s },
+                        label = { Text(s.shortLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = LvkAmber),
+                        border = HudFilterChipDefaults.border(selected = sector == s, accent = LvkAmber),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             ExposedDropdownMenuBox(expanded = distExp, onExpandedChange = { distExp = !distExp }) {
@@ -554,7 +561,14 @@ private fun LivelihoodAssetFormCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LivelihoodAssetCondition.entries.forEach { c ->
-                    FilterChip(selected = condition == c, onClick = { condition = c }, label = { Text(c.shortLabel, fontSize = 10.5.sp, softWrap = false) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = condition == c,
+                        onClick = { condition = c },
+                        label = { Text(c.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = LvkCyan),
+                        border = HudFilterChipDefaults.border(selected = condition == c, accent = LvkCyan),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             ExposedDropdownMenuBox(expanded = insExp, onExpandedChange = { insExp = !insExp }) {

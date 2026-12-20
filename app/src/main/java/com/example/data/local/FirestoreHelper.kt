@@ -767,7 +767,13 @@ object FirestoreHelper {
             handledByOfficerNip = handledByOfficerNip,
             handledByOfficerRole = handledByOfficerRole,
             isSyncedToCloud = true,
-            reporterDeviceId = reporterDeviceId
+            reporterDeviceId = reporterDeviceId,
+            receivedByOfficerAt = doc.getLong("receivedByOfficerAt"),
+            sptIssuedAt = doc.getLong("sptIssuedAt"),
+            slaExceededAt = doc.getLong("slaExceededAt"),
+            kalaksaReason = doc.getString("kalaksaReason")?.trim()?.takeIf { it.isNotBlank() },
+            kalaksaReasonAt = doc.getLong("kalaksaReasonAt"),
+            kalaksaNip = doc.getString("kalaksaNip")?.trim()?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -878,6 +884,12 @@ object FirestoreHelper {
         if (safeDeviceId.isNotBlank()) {
             map["reporterDeviceId"] = safeDeviceId
         }
+        report.receivedByOfficerAt?.let { map["receivedByOfficerAt"] = it }
+        report.sptIssuedAt?.let { map["sptIssuedAt"] = it }
+        report.slaExceededAt?.let { map["slaExceededAt"] = it }
+        report.kalaksaReason?.trim()?.takeIf { it.isNotBlank() }?.let { map["kalaksaReason"] = it.take(1000) }
+        report.kalaksaReasonAt?.let { map["kalaksaReasonAt"] = it }
+        report.kalaksaNip?.trim()?.takeIf { it.isNotBlank() }?.let { map["kalaksaNip"] = it.take(64) }
         return map
     }
 

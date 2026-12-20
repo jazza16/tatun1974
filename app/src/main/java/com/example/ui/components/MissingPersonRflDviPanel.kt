@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -596,7 +597,10 @@ private fun RflCasesAndFormSection(
                                         FilterChip(
                                             selected = selectedGender == g,
                                             onClick = { selectedGender = g },
-                                            label = { Text(g.code, fontSize = 10.sp, softWrap = false) }
+                                            label = { Text(g.code, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                                            colors = HudFilterChipDefaults.colors(accent = RflPink),
+                                            border = HudFilterChipDefaults.border(selected = selectedGender == g, accent = RflPink),
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         )
                                     }
                                 }
@@ -730,7 +734,10 @@ private fun RflCasesAndFormSection(
                                             FilterChip(
                                                 selected = amBloodType == bt,
                                                 onClick = { amBloodType = bt },
-                                                label = { Text(if (bt == "TIDAK_TAHU") "?" else bt, fontSize = 10.sp, softWrap = false) }
+                                                label = { Text(if (bt == "TIDAK_TAHU") "?" else bt, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                                                colors = HudFilterChipDefaults.colors(accent = RflPink),
+                                                border = HudFilterChipDefaults.border(selected = amBloodType == bt, accent = RflPink),
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             )
                                         }
                                     }

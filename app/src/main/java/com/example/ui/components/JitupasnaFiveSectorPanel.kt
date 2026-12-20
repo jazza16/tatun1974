@@ -582,14 +582,18 @@ private fun JitupasnaSectorFilterRow(
         FilterChip(
             selected = selectedCode == "ALL",
             onClick = { onSelect("ALL") },
-            label = { Text("Semua Sektor", fontSize = 10.5.sp) },
+            label = { Text("Semua Sektor", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+            colors = HudFilterChipDefaults.colors(accent = JtpCyan),
+            border = HudFilterChipDefaults.border(selected = selectedCode == "ALL", accent = JtpCyan),
             modifier = Modifier.heightIn(min = 48.dp)
         )
         JitupasnaSector.entries.forEach { sector ->
             FilterChip(
                 selected = selectedCode == sector.code,
                 onClick = { onSelect(sector.code) },
-                label = { Text(sector.shortLabel, fontSize = 10.5.sp) },
+                label = { Text(sector.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                colors = HudFilterChipDefaults.colors(accent = JtpCyan),
+                border = HudFilterChipDefaults.border(selected = selectedCode == sector.code, accent = JtpCyan),
                 modifier = Modifier.heightIn(min = 48.dp)
             )
         }

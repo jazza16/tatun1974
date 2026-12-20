@@ -701,6 +701,8 @@ private fun KsbSpabUnitFormCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
+                        colors = HudFilterChipDefaults.colors(accent = if (type == CommunityProgramType.SPAB) DksCyan else DksOrange),
+                        border = HudFilterChipDefaults.border(selected = selected, accent = if (type == CommunityProgramType.SPAB) DksCyan else DksOrange),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -865,7 +867,9 @@ private fun CommunityDrillFormCard(
                     FilterChip(
                         selected = programType == t.code,
                         onClick = { programType = t.code },
-                        label = { Text(t.label, fontSize = 11.5.sp, softWrap = false) },
+                        label = { Text(t.label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = DksGreen),
+                        border = HudFilterChipDefaults.border(selected = programType == t.code, accent = DksGreen),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -940,7 +944,9 @@ private fun CommunityDrillFormCard(
                     FilterChip(
                         selected = status == s.code,
                         onClick = { status = s.code },
-                        label = { Text(s.label, fontSize = 11.5.sp, softWrap = false) },
+                        label = { Text(s.label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = DksGreen),
+                        border = HudFilterChipDefaults.border(selected = status == s.code, accent = DksGreen),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }

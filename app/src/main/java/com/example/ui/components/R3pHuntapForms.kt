@@ -141,7 +141,9 @@ internal fun R3pProgramInputCard(
                     FilterChip(
                         selected = sectorCode == sec.code,
                         onClick = { sectorCode = sec.code },
-                        label = { Text(sec.shortLabel, fontSize = 10.5.sp) },
+                        label = { Text(sec.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(),
+                        border = HudFilterChipDefaults.border(selected = sectorCode == sec.code),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -157,7 +159,9 @@ internal fun R3pProgramInputCard(
                     FilterChip(
                         selected = fundingCode == src.code,
                         onClick = { fundingCode = src.code },
-                        label = { Text(src.shortLabel, fontSize = 10.5.sp) },
+                        label = { Text(src.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(),
+                        border = HudFilterChipDefaults.border(selected = fundingCode == src.code),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -439,7 +443,9 @@ internal fun HuntapSiteInputCard(
                     FilterChip(
                         selected = stageCode == st.code,
                         onClick = { stageCode = st.code },
-                        label = { Text(st.shortLabel, fontSize = 10.5.sp) },
+                        label = { Text(st.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(),
+                        border = HudFilterChipDefaults.border(selected = stageCode == st.code),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }

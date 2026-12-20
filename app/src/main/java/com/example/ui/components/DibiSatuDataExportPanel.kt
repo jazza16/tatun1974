@@ -188,7 +188,9 @@ fun DibiSatuDataExportPanel(
                                     FilterChip(
                                         selected = selectedDistrict == dist,
                                         onClick = { selectedDistrict = dist },
-                                        label = { Text(dist, fontSize = 9.5.sp) },
+                                        label = { Text(dist, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                        colors = HudFilterChipDefaults.colors(accent = DibiCyan),
+                                        border = HudFilterChipDefaults.border(selected = selectedDistrict == dist, accent = DibiCyan),
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     )
                                 }
@@ -200,7 +202,9 @@ fun DibiSatuDataExportPanel(
                                     FilterChip(
                                         selected = selectedHazard == hz,
                                         onClick = { selectedHazard = hz },
-                                        label = { Text("${hz.code} ${hz.label}", fontSize = 9.5.sp) },
+                                        label = { Text("${hz.code} ${hz.label}", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                        colors = HudFilterChipDefaults.colors(accent = DibiAmber),
+                                        border = HudFilterChipDefaults.border(selected = selectedHazard == hz, accent = DibiAmber),
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     )
                                 }
@@ -213,6 +217,8 @@ fun DibiSatuDataExportPanel(
                                         selected = selectedFormat == fmt,
                                         onClick = { selectedFormat = fmt },
                                         label = { Text(fmt.label, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                        colors = HudFilterChipDefaults.colors(accent = DibiGreen),
+                                        border = HudFilterChipDefaults.border(selected = selectedFormat == fmt, accent = DibiGreen),
                                         modifier = Modifier.heightIn(min = 48.dp).testTag("chip_dibi_fmt_${fmt.extension}")
                                     )
                                 }

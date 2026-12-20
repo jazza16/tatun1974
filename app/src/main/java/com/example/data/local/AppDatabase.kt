@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -69,7 +71,7 @@ import androidx.room.RoomDatabase
         TacticalMeshRelayPacketEntity::class,
         DibiExportAuditEntity::class
     ],
-    version = 38,
+    version = 39,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -1154,6 +1156,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_38_39 = object : Migration(38, 39) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN receivedByOfficerAt INTEGER")
+                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN sptIssuedAt INTEGER")
+                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN slaExceededAt INTEGER")
+                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN kalaksaReason TEXT")
+                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN kalaksaReasonAt INTEGER")
+                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN kalaksaNip TEXT")
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1183,7 +1196,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_34_35,
                     MIGRATION_35_36,
                     MIGRATION_36_37,
-                    MIGRATION_37_38
+                    MIGRATION_37_38,
+                    MIGRATION_38_39
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

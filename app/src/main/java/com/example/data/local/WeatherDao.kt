@@ -147,6 +147,48 @@ interface WeatherDao {
     @Query("SELECT COUNT(*) FROM citizen_disaster_reports WHERE status = :status")
     suspend fun getCitizenReportCountByStatus(status: String): Int
 
+    @Query(
+        "SELECT * FROM citizen_disaster_reports " +
+            "WHERE receivedByOfficerAt IS NOT NULL " +
+            "AND sptIssuedAt IS NULL " +
+            "AND slaExceededAt IS NULL " +
+            "AND receivedByOfficerAt < :threshold"
+    )
+    suspend fun getOverdueSlaReports(threshold: Long): List<CitizenDisasterReportEntity>
+
+    @Query("UPDATE citizen_disaster_reports SET slaExceededAt = :now, updatedAt = :now WHERE id = :reportId")
+    suspend fun updateSlaExceeded(reportId: String, now: Long)
+
+    @Query(
+        "SELECT * FROM citizen_disaster_reports " +
+            "WHERE slaExceededAt IS NOT NULL " +
+            "AND (kalaksaReason IS NULL OR TRIM(kalaksaReason) = '') " +
+            "ORDER BY slaExceededAt ASC"
+    )
+    fun observeOverdueSlaReports(): Flow<List<CitizenDisasterReportEntity>>
+
+    @Query(
+        "UPDATE citizen_disaster_reports " +
+            "SET kalaksaReason = :reason, kalaksaReasonAt = :now, kalaksaNip = :nip, " +
+            "updatedAt = :now, isSyncedToCloud = 0 " +
+            "WHERE id = :reportId"
+    )
+    suspend fun updateKalaksaReason(reportId: String, reason: String, now: Long, nip: String)
+
+    @Query(
+        "UPDATE citizen_disaster_reports " +
+            "SET receivedByOfficerAt = :now, updatedAt = :now, isSyncedToCloud = 0 " +
+            "WHERE id = :reportId AND receivedByOfficerAt IS NULL"
+    )
+    suspend fun updateReceivedByOfficerAt(reportId: String, now: Long): Int
+
+    @Query(
+        "UPDATE citizen_disaster_reports " +
+            "SET sptIssuedAt = :now, updatedAt = :now, isSyncedToCloud = 0 " +
+            "WHERE id = :reportId AND sptIssuedAt IS NULL"
+    )
+    suspend fun updateSptIssuedAt(reportId: String, now: Long): Int
+
     @Query("DELETE FROM citizen_disaster_reports WHERE timestamp < :cutoffTimestamp")
     suspend fun deleteReportsOlderThan(cutoffTimestamp: Long): Int
 

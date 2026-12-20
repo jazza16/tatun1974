@@ -620,13 +620,17 @@ fun RoadBlockInputCard(
                 FilterChip(
                     selected = !isSimulation,
                     onClick = { isSimulation = false },
-                    label = { Text("DATA LAPANGAN", fontSize = 10.sp) },
+                    label = { Text("DATA LAPANGAN", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                    colors = HudFilterChipDefaults.colors(accent = MapCyan),
+                    border = HudFilterChipDefaults.border(selected = !isSimulation, accent = MapCyan),
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
                 FilterChip(
                     selected = isSimulation,
                     onClick = { isSimulation = true },
-                    label = { Text("SIMULASI UJI", fontSize = 10.sp) },
+                    label = { Text("SIMULASI UJI", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                    colors = HudFilterChipDefaults.colors(accent = MapAmber),
+                    border = HudFilterChipDefaults.border(selected = isSimulation, accent = MapAmber),
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
@@ -757,7 +761,9 @@ fun SarGridInputCard(
                     FilterChip(
                         selected = priority == p,
                         onClick = { priority = p },
-                        label = { Text(p.label, fontSize = 10.sp) },
+                        label = { Text(p.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(accent = MapCyan),
+                        border = HudFilterChipDefaults.border(selected = priority == p, accent = MapCyan),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }

@@ -162,7 +162,13 @@ object IntegrityCheckWorker {
         handledByOfficerName = r.handledByOfficerName,
         handledByOfficerNip = r.handledByOfficerNip,
         handledByOfficerRole = r.handledByOfficerRole,
-        isSyncedToCloud = r.isSyncedToCloud
+        isSyncedToCloud = r.isSyncedToCloud,
+        receivedByOfficerAt = r.receivedByOfficerAt,
+        sptIssuedAt = r.sptIssuedAt,
+        slaExceededAt = r.slaExceededAt,
+        kalaksaReason = r.kalaksaReason,
+        kalaksaReasonAt = r.kalaksaReasonAt,
+        kalaksaNip = r.kalaksaNip
     )
 
     private fun toModel(e: CitizenDisasterReportEntity) = CitizenDisasterReport(
@@ -190,7 +196,13 @@ object IntegrityCheckWorker {
         handledByOfficerName = e.handledByOfficerName,
         handledByOfficerNip = e.handledByOfficerNip,
         handledByOfficerRole = e.handledByOfficerRole,
-        isSyncedToCloud = e.isSyncedToCloud
+        isSyncedToCloud = e.isSyncedToCloud,
+        receivedByOfficerAt = e.receivedByOfficerAt,
+        sptIssuedAt = e.sptIssuedAt,
+        slaExceededAt = e.slaExceededAt,
+        kalaksaReason = e.kalaksaReason,
+        kalaksaReasonAt = e.kalaksaReasonAt,
+        kalaksaNip = e.kalaksaNip
     )
 }
 

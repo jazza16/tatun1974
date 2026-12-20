@@ -53,6 +53,7 @@ class SipagarApplication : Application() {
             SipagarBackgroundAlertScheduler.ensureBackgroundMonitoringArmed(this)
             KarhutlaSyncScheduler.schedulePeriodicSync(this)
             PreparednessEducationScheduler.schedulePeriodic(this)
+            com.example.data.sync.SlaMonitorScheduler.schedulePeriodic(this)
         } catch (t: Throwable) {
             Log.w(TAG, "Penjadwalan pemantauan latar belakang di Application dilewati: ${t.message}")
         }

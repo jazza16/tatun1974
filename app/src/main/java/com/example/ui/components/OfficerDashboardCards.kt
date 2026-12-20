@@ -64,7 +64,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -350,6 +352,7 @@ internal fun OfficerIncidentReportCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val canValidate = UserRole.canValidateReports(officerRole)
     val canComplete = UserRole.canCompleteReports(officerRole)
     val canDelete = UserRole.canDeleteReports(officerRole) && onDeleteReport != null
@@ -1189,6 +1192,23 @@ internal fun OfficerIncidentReportCard(
                                 assignmentBasisSummary = deployment.basisSummary
                             )
                             trcRepo.issueAssignmentOrderAuthorized(officerRole, order)
+                            val sptNow = System.currentTimeMillis()
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                com.example.data.local.AppDatabase.getInstance(context)
+                                    .weatherDao()
+                                    .updateSptIssuedAt(report.id, sptNow)
+                                if (!com.example.training.SandboxTrainingManager.isSandboxModeActive()) {
+                                    runCatching {
+                                        com.example.data.local.FirestoreHelper.getFirestoreOrThrow(context).getOrNull()
+                                            ?.collection("citizen_disaster_reports")
+                                            ?.document(report.id)
+                                            ?.set(
+                                                mapOf("sptIssuedAt" to sptNow, "updatedAt" to sptNow),
+                                                com.google.firebase.firestore.SetOptions.merge()
+                                            )
+                                    }
+                                }
+                            }
                             com.example.util.TrcAssignmentPdfGenerator.generateAndDownloadAssignmentPdf(
                                 context = context,
                                 order = order,

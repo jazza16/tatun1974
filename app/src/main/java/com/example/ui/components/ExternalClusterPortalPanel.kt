@@ -590,7 +590,14 @@ private fun ExternalTaskFormCard(onSave: (String, String, String, Int, String, B
     var bkoCount by remember { mutableStateOf("4") }
     var spmt by remember { mutableStateOf("") }
     var isSim by remember { mutableStateOf(false) }
-    val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ExtCyan, unfocusedBorderColor = ExtBorder, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = ExtCyan,
+        unfocusedBorderColor = ExtBorder,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = ExtCyan,
+        unfocusedLabelColor = Color(0xFFCBD5E1)
+    )
 
     Surface(shape = RoundedCornerShape(12.dp), color = ExtCard, border = BorderStroke(1.dp, ExtCyan), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -601,8 +608,22 @@ private fun ExternalTaskFormCard(onSave: (String, String, String, Int, String, B
             }
             OutlinedTextField(value = spmt, onValueChange = { spmt = it }, label = { Text("No. SPMT (opsional)") }, singleLine = true, colors = colors, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !isSim, onClick = { isSim = false }, label = { Text("DATA NYATA", fontSize = 10.sp) }, modifier = Modifier.heightIn(min = 48.dp))
-                FilterChip(selected = isSim, onClick = { isSim = true }, label = { Text("SIMULASI", fontSize = 10.sp) }, modifier = Modifier.heightIn(min = 48.dp))
+                FilterChip(
+                    selected = !isSim,
+                    onClick = { isSim = false },
+                    label = { Text("DATA NYATA", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                    colors = HudFilterChipDefaults.colors(accent = ExtCyan),
+                    border = HudFilterChipDefaults.border(selected = !isSim, accent = ExtCyan),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+                FilterChip(
+                    selected = isSim,
+                    onClick = { isSim = true },
+                    label = { Text("SIMULASI", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                    colors = HudFilterChipDefaults.colors(accent = ExtAmber),
+                    border = HudFilterChipDefaults.border(selected = isSim, accent = ExtAmber),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
             }
             Button(
                 onClick = { onSave(title, agency, scopeName, bkoCount.toIntOrNull() ?: 0, spmt, isSim) },
@@ -622,14 +643,28 @@ private fun ExternalBkoFormCard(onSave: (String, ExternalClusterRole, String, In
     var commander by remember { mutableStateOf("") }
     var sector by remember { mutableStateOf("Posko Utama") }
     var isSim by remember { mutableStateOf(false) }
-    val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ExtGreen, unfocusedBorderColor = ExtBorder, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = ExtGreen,
+        unfocusedBorderColor = ExtBorder,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = ExtGreen,
+        unfocusedLabelColor = Color(0xFFCBD5E1)
+    )
 
     Surface(shape = RoundedCornerShape(12.dp), color = ExtCard, border = BorderStroke(1.dp, ExtGreen), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = agency, onValueChange = { agency = it }, label = { Text("Satuan / Instansi BKO") }, singleLine = true, colors = colors, modifier = Modifier.fillMaxWidth())
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ExternalClusterRole.entries.forEach { r ->
-                    FilterChip(selected = role == r, onClick = { role = r }, label = { Text(r.code.removePrefix("EKSTERNAL_"), fontSize = 9.5.sp) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = role == r,
+                        onClick = { role = r },
+                        label = { Text(r.code.removePrefix("EKSTERNAL_"), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(accent = ExtGreen),
+                        border = HudFilterChipDefaults.border(selected = role == r, accent = ExtGreen),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -655,14 +690,28 @@ private fun ExternalAccountFormCard(onSave: (String, ExternalClusterRole, String
     var badge by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var isSim by remember { mutableStateOf(false) }
-    val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ExtAmber, unfocusedBorderColor = ExtBorder, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = ExtAmber,
+        unfocusedBorderColor = ExtBorder,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = ExtAmber,
+        unfocusedLabelColor = Color(0xFFCBD5E1)
+    )
 
     Surface(shape = RoundedCornerShape(12.dp), color = ExtCard, border = BorderStroke(1.dp, ExtAmber), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = agency, onValueChange = { agency = it }, label = { Text("Nama Instansi Eksternal") }, singleLine = true, colors = colors, modifier = Modifier.fillMaxWidth())
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ExternalClusterRole.entries.forEach { r ->
-                    FilterChip(selected = role == r, onClick = { role = r }, label = { Text(r.code.removePrefix("EKSTERNAL_"), fontSize = 9.5.sp) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = role == r,
+                        onClick = { role = r },
+                        label = { Text(r.code.removePrefix("EKSTERNAL_"), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(accent = ExtAmber),
+                        border = HudFilterChipDefaults.border(selected = role == r, accent = ExtAmber),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             OutlinedTextField(value = liaison, onValueChange = { liaison = it }, label = { Text("Nama Liaison Officer (LO)") }, singleLine = true, colors = colors, modifier = Modifier.fillMaxWidth())

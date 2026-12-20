@@ -682,7 +682,9 @@ private fun HuntaraUnitFormCard(
                     FilterChip(
                         selected = status == st,
                         onClick = { status = st },
-                        label = { Text(st.shortLabel, fontSize = 11.sp, softWrap = false) },
+                        label = { Text(st.shortLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = HntCyan),
+                        border = HudFilterChipDefaults.border(selected = status == st, accent = HntCyan),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -865,10 +867,24 @@ private fun DisabilityAidFormCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Anak", "Dewasa", "Lansia").forEach { ag ->
-                    FilterChip(selected = ageGroup == ag, onClick = { ageGroup = ag }, label = { Text(ag, softWrap = false) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = ageGroup == ag,
+                        onClick = { ageGroup = ag },
+                        label = { Text(ag, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = HntPurple),
+                        border = HudFilterChipDefaults.border(selected = ageGroup == ag, accent = HntPurple),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
                 listOf("L", "P").forEach { g ->
-                    FilterChip(selected = gender == g, onClick = { gender = g }, label = { Text(if (g == "L") "Laki-laki" else "Perempuan", softWrap = false) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = gender == g,
+                        onClick = { gender = g },
+                        label = { Text(if (g == "L") "Laki-laki" else "Perempuan", fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = HntCyan),
+                        border = HudFilterChipDefaults.border(selected = gender == g, accent = HntCyan),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             OutlinedTextField(
@@ -931,7 +947,9 @@ private fun DisabilityAidItemCard(
                         FilterChip(
                             selected = st == target,
                             onClick = { onChangeStatus(target) },
-                            label = { Text(target.shortLabel, fontSize = 11.sp, softWrap = false) },
+                            label = { Text(target.shortLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                            colors = HudFilterChipDefaults.colors(accent = HntPurple),
+                            border = HudFilterChipDefaults.border(selected = st == target, accent = HntPurple),
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
@@ -1104,7 +1122,9 @@ private fun GbvReportItemCard(
                     FilterChip(
                         selected = status == target,
                         onClick = { onUpdateStatus(target, agency) },
-                        label = { Text(target.shortLabel, fontSize = 10.5.sp, softWrap = false) },
+                        label = { Text(target.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, softWrap = false) },
+                        colors = HudFilterChipDefaults.colors(accent = HntPurple),
+                        border = HudFilterChipDefaults.border(selected = status == target, accent = HntPurple),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }

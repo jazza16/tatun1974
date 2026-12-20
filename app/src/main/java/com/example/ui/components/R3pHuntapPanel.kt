@@ -391,14 +391,18 @@ fun R3pHuntapPanel(
                         FilterChip(
                             selected = selectedFundingFilter == "ALL",
                             onClick = { selectedFundingFilter = "ALL" },
-                            label = { Text("Semua Sumber", fontSize = 10.5.sp) },
+                            label = { Text("Semua Sumber", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                            colors = HudFilterChipDefaults.colors(accent = RpCyan),
+                            border = HudFilterChipDefaults.border(selected = selectedFundingFilter == "ALL", accent = RpCyan),
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                         R3pFundingSource.entries.forEach { src ->
                             FilterChip(
                                 selected = selectedFundingFilter == src.code,
                                 onClick = { selectedFundingFilter = src.code },
-                                label = { Text(src.shortLabel, fontSize = 10.5.sp) },
+                                label = { Text(src.shortLabel, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = HudFilterChipDefaults.colors(accent = RpCyan),
+                                border = HudFilterChipDefaults.border(selected = selectedFundingFilter == src.code, accent = RpCyan),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             )
                         }

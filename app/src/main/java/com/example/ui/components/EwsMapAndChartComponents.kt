@@ -486,10 +486,11 @@ fun EwsFieldReadingInputCard(
                     FilterChip(
                         selected = st.sensorId == (activeSensor?.sensorId ?: ""),
                         onClick = { onSelectSensorId(st.sensorId) },
-                        label = { Text(st.district, fontSize = 10.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = ChartCyan.copy(alpha = 0.2f),
-                            selectedLabelColor = ChartCyan
+                        label = { Text(st.district, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(accent = ChartCyan),
+                        border = HudFilterChipDefaults.border(
+                            selected = st.sensorId == (activeSensor?.sensorId ?: ""),
+                            accent = ChartCyan
                         ),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
@@ -512,7 +513,9 @@ fun EwsFieldReadingInputCard(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
                     focusedBorderColor = ChartCyan,
-                    unfocusedBorderColor = ChartBorder
+                    unfocusedBorderColor = ChartBorder,
+                    focusedLabelColor = ChartCyan,
+                    unfocusedLabelColor = Color(0xFFCBD5E1)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -527,7 +530,9 @@ fun EwsFieldReadingInputCard(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
                     focusedBorderColor = ChartCyan,
-                    unfocusedBorderColor = ChartBorder
+                    unfocusedBorderColor = ChartBorder,
+                    focusedLabelColor = ChartCyan,
+                    unfocusedLabelColor = Color(0xFFCBD5E1)
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -535,13 +540,17 @@ fun EwsFieldReadingInputCard(
                 FilterChip(
                     selected = !isSimulation,
                     onClick = { isSimulation = false },
-                    label = { Text("Data Nyata Lapangan", fontSize = 10.sp) },
+                    label = { Text("Data Nyata Lapangan", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                    colors = HudFilterChipDefaults.colors(accent = ChartCyan),
+                    border = HudFilterChipDefaults.border(selected = !isSimulation, accent = ChartCyan),
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
                 FilterChip(
                     selected = isSimulation,
                     onClick = { isSimulation = true },
-                    label = { Text("Mode Simulasi Uji", fontSize = 10.sp) },
+                    label = { Text("Mode Simulasi Uji", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                    colors = HudFilterChipDefaults.colors(accent = Color(0xFFFBBF24)),
+                    border = HudFilterChipDefaults.border(selected = isSimulation, accent = Color(0xFFFBBF24)),
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }

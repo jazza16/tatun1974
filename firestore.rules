@@ -91,7 +91,13 @@ service cloud.firestore {
           && (!('updatedAt' in data) || data.updatedAt is int)
           && (!('handledByOfficerName' in data) || (data.handledByOfficerName is string && data.handledByOfficerName.size() <= 150))
           && (!('handledByOfficerNip' in data) || (data.handledByOfficerNip is string && data.handledByOfficerNip.size() <= 64))
-          && (!('handledByOfficerRole' in data) || (data.handledByOfficerRole is string && data.handledByOfficerRole.size() <= 80));
+          && (!('handledByOfficerRole' in data) || (data.handledByOfficerRole is string && data.handledByOfficerRole.size() <= 80))
+          && (!('receivedByOfficerAt' in data) || data.receivedByOfficerAt == null || data.receivedByOfficerAt is int)
+          && (!('sptIssuedAt' in data) || data.sptIssuedAt == null || data.sptIssuedAt is int)
+          && (!('slaExceededAt' in data) || data.slaExceededAt == null || data.slaExceededAt is int)
+          && (!('kalaksaReason' in data) || data.kalaksaReason == null || (data.kalaksaReason is string && data.kalaksaReason.size() <= 1000))
+          && (!('kalaksaReasonAt' in data) || data.kalaksaReasonAt == null || data.kalaksaReasonAt is int)
+          && (!('kalaksaNip' in data) || data.kalaksaNip == null || (data.kalaksaNip is string && data.kalaksaNip.size() <= 64));
     }
 
     function isValidOfficerProfile(data) {
@@ -389,12 +395,13 @@ service cloud.firestore {
                     && (!('authorUid' in existing()) || existing().authorUid == '' || incoming().authorUid == existing().authorUid)
                     && (!('timestamp' in existing()) || !('timestamp' in incoming()) || incoming().timestamp == existing().timestamp)
                     && (
-                      // Action: Officer status / follow-up / TRC proof photo / HOAX / tombstone update
+                      // Action: Officer status / follow-up / TRC proof photo / SLA timestamps / HOAX / tombstone update
                       (
                         incoming().diff(existing()).affectedKeys().hasOnly([
                           'status', 'additionalNotes', 'updatedAt',
                           'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran',
-                          'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
+                          'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
+                          'receivedByOfficerAt', 'sptIssuedAt', 'slaExceededAt'
                         ])
                         && incoming().status is string
                         && incoming().status in ['Diproses', 'Divalidasi', 'Selesai', 'HOAX', 'DIHAPUS_RESET_V110']
@@ -407,6 +414,21 @@ service cloud.firestore {
                         && (!('handledByOfficerName' in incoming()) || (incoming().handledByOfficerName is string && incoming().handledByOfficerName.size() <= 150))
                         && (!('handledByOfficerNip' in incoming()) || (incoming().handledByOfficerNip is string && incoming().handledByOfficerNip.size() <= 64))
                         && (!('handledByOfficerRole' in incoming()) || (incoming().handledByOfficerRole is string && incoming().handledByOfficerRole.size() <= 80))
+                        && (!('receivedByOfficerAt' in incoming()) || incoming().receivedByOfficerAt == null || incoming().receivedByOfficerAt is int)
+                        && (!('sptIssuedAt' in incoming()) || incoming().sptIssuedAt == null || incoming().sptIssuedAt is int)
+                        && (!('slaExceededAt' in incoming()) || incoming().slaExceededAt == null || incoming().slaExceededAt is int)
+                      )
+                      // Action: Kalaksa / Manajer / Manajer Pusdalops accountability reason
+                      || (
+                        isSignedIn()
+                        && incoming().diff(existing()).affectedKeys().hasOnly([
+                          'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip', 'handledByOfficerRole', 'updatedAt', 'isSyncedToCloud'
+                        ])
+                        && incoming().kalaksaReason is string
+                        && incoming().kalaksaReason.size() >= 10
+                        && incoming().kalaksaReason.size() <= 1000
+                        && incoming().kalaksaReasonAt is int
+                        && incoming().kalaksaNip is string
                       )
                       // Action: Full report sync update (preserving existing non-empty id, authorUid & timestamp)
                       || (
@@ -418,7 +440,9 @@ service cloud.firestore {
                              'casualtiesDead', 'casualtiesInjured', 'casualtiesMissing',
                              'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'reporterDeviceId', 'additionalNotes',
                              'timestamp', 'updatedAt', 'status',
-                             'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
+                             'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
+                             'receivedByOfficerAt', 'sptIssuedAt', 'slaExceededAt',
+                             'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip'
                            ])
                       )
                     );

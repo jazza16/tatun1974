@@ -311,14 +311,10 @@ private fun ClusteredFilterChip(label: String, selected: Boolean, onClick: () ->
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, fontSize = 11.sp) },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = HudCard,
-            selectedContainerColor = HudCyan.copy(alpha = 0.2f),
-            labelColor = HudSlate,
-            selectedLabelColor = HudCyan
-        ),
-        border = BorderStroke(1.dp, if (selected) HudCyan else HudBorder)
+        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+        colors = HudFilterChipDefaults.colors(accent = HudCyan),
+        border = HudFilterChipDefaults.border(selected = selected, accent = HudCyan),
+        modifier = Modifier.heightIn(min = 48.dp)
     )
 }
 

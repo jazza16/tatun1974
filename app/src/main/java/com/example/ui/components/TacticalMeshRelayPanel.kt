@@ -405,19 +405,40 @@ private fun MeshRelayCreateForm(onSubmit: (String, MeshNodeType, MeshPacketPrior
     var prio by remember { mutableStateOf(MeshPacketPriority.URGENT) }
     var summary by remember { mutableStateOf("") }
     var isSim by remember { mutableStateOf(true) }
-    val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MeshOrange, unfocusedBorderColor = MeshBorder, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MeshOrange,
+        unfocusedBorderColor = MeshBorder,
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = MeshOrange,
+        unfocusedLabelColor = Color(0xFFCBD5E1)
+    )
 
     Surface(shape = RoundedCornerShape(12.dp), color = MeshCard, border = BorderStroke(1.dp, MeshOrange), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = origin, onValueChange = { origin = it }, label = { Text("Node Asal (mis. TRC-05)") }, singleLine = true, colors = colors, modifier = Modifier.fillMaxWidth())
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MeshNodeType.entries.forEach { t ->
-                    FilterChip(selected = nodeType == t, onClick = { nodeType = t }, label = { Text(t.code, fontSize = 9.5.sp) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = nodeType == t,
+                        onClick = { nodeType = t },
+                        label = { Text(t.code, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(accent = MeshOrange),
+                        border = HudFilterChipDefaults.border(selected = nodeType == t, accent = MeshOrange),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MeshPacketPriority.entries.forEach { p ->
-                    FilterChip(selected = prio == p, onClick = { prio = p }, label = { Text(p.label, fontSize = 9.5.sp) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(
+                        selected = prio == p,
+                        onClick = { prio = p },
+                        label = { Text(p.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = HudFilterChipDefaults.colors(accent = MeshOrange),
+                        border = HudFilterChipDefaults.border(selected = prio == p, accent = MeshOrange),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
             OutlinedTextField(value = summary, onValueChange = { summary = it }, label = { Text("Ringkasan Taktis Non-PII") }, colors = colors, modifier = Modifier.fillMaxWidth())

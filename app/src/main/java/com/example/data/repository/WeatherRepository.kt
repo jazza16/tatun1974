@@ -184,7 +184,13 @@ class WeatherRepository(
             handledByOfficerName = entity.handledByOfficerName,
             handledByOfficerNip = entity.handledByOfficerNip,
             handledByOfficerRole = entity.handledByOfficerRole,
-            isSyncedToCloud = entity.isSyncedToCloud
+            isSyncedToCloud = entity.isSyncedToCloud,
+            receivedByOfficerAt = entity.receivedByOfficerAt,
+            sptIssuedAt = entity.sptIssuedAt,
+            slaExceededAt = entity.slaExceededAt,
+            kalaksaReason = entity.kalaksaReason,
+            kalaksaReasonAt = entity.kalaksaReasonAt,
+            kalaksaNip = entity.kalaksaNip
         )
     }
 
@@ -217,7 +223,13 @@ class WeatherRepository(
             handledByOfficerName = report.handledByOfficerName,
             handledByOfficerNip = report.handledByOfficerNip,
             handledByOfficerRole = report.handledByOfficerRole,
-            isSyncedToCloud = isSyncedOverride
+            isSyncedToCloud = isSyncedOverride,
+            receivedByOfficerAt = report.receivedByOfficerAt,
+            sptIssuedAt = report.sptIssuedAt,
+            slaExceededAt = report.slaExceededAt,
+            kalaksaReason = report.kalaksaReason,
+            kalaksaReasonAt = report.kalaksaReasonAt,
+            kalaksaNip = report.kalaksaNip
         )
     }
 
@@ -646,6 +658,7 @@ class WeatherRepository(
             officerRole = officerRole.trim(),
             isSynced = false
         )
+        weatherDao.updateReceivedByOfficerAt(reportId, now)
 
         val localEntity = weatherDao.getCitizenReportById(reportId)
         val fallbackReport = localEntity?.let { mapCitizenEntityToModel(it) }

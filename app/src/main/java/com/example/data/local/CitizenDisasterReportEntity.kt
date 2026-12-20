@@ -46,7 +46,13 @@ data class CitizenDisasterReportEntity(
     val handledByOfficerName: String = "",
     val handledByOfficerNip: String = "",
     val handledByOfficerRole: String = "",
-    val isSyncedToCloud: Boolean = true
+    val isSyncedToCloud: Boolean = true,
+    val receivedByOfficerAt: Long? = null,
+    val sptIssuedAt: Long? = null,
+    val slaExceededAt: Long? = null,
+    val kalaksaReason: String? = null,
+    val kalaksaReasonAt: Long? = null,
+    val kalaksaNip: String? = null
 ) {
     fun effectiveUpdatedAt(): Long = maxOf(updatedAt, timestamp)
 }
