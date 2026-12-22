@@ -118,6 +118,7 @@ fun AppUpdateBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val systemInDark = isSystemInDarkTheme()
     val isActuallyDark = isDarkMode ?: systemInDark
+    var showGlossary by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -310,6 +311,30 @@ fun AppUpdateBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("SOP Evakuasi (Panduan Offline)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+
+                        OutlinedButton(
+                            onClick = { showGlossary = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_open_glossary_from_info"),
+                            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFF59E0B)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = "Glosarium SIPAGAR KITA",
+                                modifier = Modifier.size(18.dp),
+                                tint = Color(0xFFF59E0B)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Glosarium SIPAGAR KITA",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isActuallyDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+                            )
                         }
 
                         OutlinedButton(
@@ -544,6 +569,20 @@ fun AppUpdateBottomSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
             }
+        }
+    }
+
+    if (showGlossary) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showGlossary = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            com.example.ui.glossary.GlossaryScreen(
+                onBack = { showGlossary = false }
+            )
         }
     }
 }

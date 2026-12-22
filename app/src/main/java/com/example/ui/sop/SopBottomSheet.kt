@@ -51,8 +51,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,15 +63,27 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.data.glossary.GlossaryEntry
+import com.example.data.glossary.GlossaryProvider
 import com.example.data.sop.SopAuditLogger
 import com.example.data.sop.SopProvider
+import com.example.ui.glossary.GlossaryBottomSheet
+import com.example.ui.glossary.GlossaryScreen
 import kotlinx.coroutines.launch
 
 internal val CentralSopBg = Color(0xFF0F172A)
@@ -102,6 +117,8 @@ fun SopBottomSheet(
     val scope = rememberCoroutineScope()
     val content = remember(sopId) { SopProvider.get(sopId) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showGlossaryScreen by remember { mutableStateOf(false) }
+    var activeGlossaryTerm by remember { mutableStateOf<GlossaryEntry?>(null) }
 
     LaunchedEffect(sopId, content?.versi) {
         if (content != null) {
@@ -317,11 +334,12 @@ fun SopBottomSheet(
                                     color = Color.White
                                 )
                                 step.poin.forEach { point ->
-                                    Text(
+                                    SopGlossaryText(
                                         text = "• $point",
                                         fontSize = 10.8.sp,
                                         color = Color(0xFFCBD5E1),
-                                        lineHeight = 14.sp
+                                        lineHeight = 14.sp,
+                                        onTermClick = { activeGlossaryTerm = it }
                                     )
                                 }
                             }
@@ -360,7 +378,13 @@ fun SopBottomSheet(
                             )
                         }
                         content.larangan.forEach { rule ->
-                            Text("✕ $rule", fontSize = 11.sp, color = Color(0xFFFEE2E2), lineHeight = 15.sp)
+                            SopGlossaryText(
+                                text = "✕ $rule",
+                                fontSize = 11.sp,
+                                color = Color(0xFFFEE2E2),
+                                lineHeight = 15.sp,
+                                onTermClick = { activeGlossaryTerm = it }
+                            )
                         }
                     }
                 }
@@ -396,7 +420,13 @@ fun SopBottomSheet(
                             )
                         }
                         content.kewajiban.forEach { duty ->
-                            Text("✓ $duty", fontSize = 11.sp, color = Color(0xFFDCFCE7), lineHeight = 15.sp)
+                            SopGlossaryText(
+                                text = "✓ $duty",
+                                fontSize = 11.sp,
+                                color = Color(0xFFDCFCE7),
+                                lineHeight = 15.sp,
+                                onTermClick = { activeGlossaryTerm = it }
+                            )
                         }
                     }
                 }
@@ -491,7 +521,126 @@ fun SopBottomSheet(
                     Text("Tutup SOP", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
+
+            TextButton(
+                onClick = { showGlossaryScreen = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_sop_open_glossary_${sopId.lowercase()}")
+            ) {
+                Text(
+                    text = "Istilah bingung? Buka Glosarium",
+                    color = CentralSopAmber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
+    }
+
+    activeGlossaryTerm?.let { term ->
+        GlossaryBottomSheet(
+            entry = term,
+            onDismiss = { activeGlossaryTerm = null },
+            onSelectRelated = { next -> activeGlossaryTerm = next }
+        )
+    }
+
+    if (showGlossaryScreen) {
+        Dialog(
+            onDismissRequest = { showGlossaryScreen = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            GlossaryScreen(
+                onBack = { showGlossaryScreen = false }
+            )
+        }
+    }
+}
+
+/**
+ * Menampilkan teks langkah/aturan SOP dengan tautan interaktif otomatis untuk
+ * 5 istilah populer glosarium (ACK, SLA, Ban Sarep, Triase 4 Warna, GBV).
+ */
+@Composable
+private fun SopGlossaryText(
+    text: String,
+    fontSize: TextUnit,
+    color: Color,
+    lineHeight: TextUnit,
+    onTermClick: (GlossaryEntry) -> Unit
+) {
+    val annotated = remember(text, color) {
+        val matches = mutableListOf<Triple<Int, Int, String>>()
+        GlossaryProvider.popularInlineTerms.forEach { (keyword, termId) ->
+            val regex = Regex("(?i)\\b${Regex.escape(keyword)}\\b")
+            regex.findAll(text).forEach { m ->
+                val start = m.range.first
+                val end = m.range.last + 1
+                val overlaps = matches.any { (ms, me, _) -> start < me && end > ms }
+                if (!overlaps) {
+                    matches.add(Triple(start, end, termId))
+                }
+            }
+        }
+        if (matches.isEmpty()) {
+            null
+        } else {
+            matches.sortBy { it.first }
+            buildAnnotatedString {
+                var cursor = 0
+                matches.forEach { (start, end, termId) ->
+                    if (cursor < start) {
+                        append(text.substring(cursor, start))
+                    }
+                    val entry = GlossaryProvider.get(termId)
+                    val segment = text.substring(start, end)
+                    if (entry != null) {
+                        pushLink(
+                            LinkAnnotation.Clickable(
+                                tag = termId,
+                                styles = TextLinkStyles(
+                                    style = SpanStyle(
+                                        color = CentralSopAmber,
+                                        fontWeight = FontWeight.Bold,
+                                        textDecoration = TextDecoration.Underline
+                                    )
+                                ),
+                                linkInteractionListener = { onTermClick(entry) }
+                            )
+                        )
+                        append(segment)
+                        pop()
+                    } else {
+                        append(segment)
+                    }
+                    cursor = end
+                }
+                if (cursor < text.length) {
+                    append(text.substring(cursor))
+                }
+            }
+        }
+    }
+
+    if (annotated != null) {
+        Text(
+            text = annotated,
+            fontSize = fontSize,
+            color = color,
+            lineHeight = lineHeight
+        )
+    } else {
+        Text(
+            text = text,
+            fontSize = fontSize,
+            color = color,
+            lineHeight = lineHeight
+        )
     }
 }
 
