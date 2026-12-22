@@ -170,7 +170,18 @@ object IntegrityCheckWorker {
         kalaksaReasonAt = r.kalaksaReasonAt,
         kalaksaNip = r.kalaksaNip,
         slaActedByNip = r.slaActedByNip,
-        slaDelegationId = r.slaDelegationId
+        slaDelegationId = r.slaDelegationId,
+        jenisPelapor = r.jenisPelapor,
+        asalInstansi = r.asalInstansi,
+        nomorSurat = r.nomorSurat,
+        tanggalSurat = r.tanggalSurat,
+        perihalSurat = r.perihalSurat,
+        dokumenSuratUrl = r.dokumenSuratUrl,
+        dokumenSuratNama = r.dokumenSuratNama,
+        dokumenSuratSize = r.dokumenSuratSize,
+        dokumenSuratMime = r.dokumenSuratMime,
+        archiveId = r.archiveId,
+        archivedAt = r.archivedAt
     )
 
     private fun toModel(e: CitizenDisasterReportEntity) = CitizenDisasterReport(
@@ -206,7 +217,18 @@ object IntegrityCheckWorker {
         kalaksaReasonAt = e.kalaksaReasonAt,
         kalaksaNip = e.kalaksaNip,
         slaActedByNip = e.slaActedByNip,
-        slaDelegationId = e.slaDelegationId
+        slaDelegationId = e.slaDelegationId,
+        jenisPelapor = e.jenisPelapor,
+        asalInstansi = e.asalInstansi,
+        nomorSurat = e.nomorSurat,
+        tanggalSurat = e.tanggalSurat,
+        perihalSurat = e.perihalSurat,
+        dokumenSuratUrl = e.dokumenSuratUrl,
+        dokumenSuratNama = e.dokumenSuratNama,
+        dokumenSuratSize = e.dokumenSuratSize,
+        dokumenSuratMime = e.dokumenSuratMime,
+        archiveId = e.archiveId,
+        archivedAt = e.archivedAt
     )
 }
 

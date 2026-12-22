@@ -29,7 +29,7 @@ sealed class SlaDelegationResult<out T> {
 }
 
 /**
- * Manager for SLA Delegation Mandate ("Ban Sarep").
+ * Manager for SLA Delegation Mandate.
  * Enforces strict Kalaksa RBAC, offline-first Room persistence (PENDING_RELAY),
  * Firestore SetOptions.merge() relay, audit trail logging, and local mandate notifications.
  */
@@ -70,7 +70,7 @@ class SlaDelegationManager(private val context: Context) {
     ): SlaDelegationResult<SlaDelegationStandbyEntity> = withContext(Dispatchers.IO) {
         if (!isKalaksaRole(actorRole)) {
             return@withContext SlaDelegationResult.Error(
-                "Akses ditolak: Hanya Kalaksa BPBD yang berwenang menetapkan Pejabat Standby (Ban Sarep)."
+                "Akses ditolak: Hanya Kalaksa BPBD yang berwenang menetapkan Pejabat Standby."
             )
         }
         val cleanDelegateNip = delegateNip.trim()
@@ -163,7 +163,7 @@ class SlaDelegationManager(private val context: Context) {
 
         val standby = dao.getStandbySync()
             ?: return@withContext SlaDelegationResult.Error(
-                "Pejabat Standby (Ban Sarep) belum ditetapkan."
+                "Pejabat Standby belum ditetapkan."
             )
 
         val datePart = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(now))

@@ -174,7 +174,7 @@ fun EOfficeSecretariatScreen(
         UserRole.canAccessOfficialReleaseAndLeadershipReport(officerRole)
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var searchQuery by remember { mutableStateOf("") }
     var incomingStatusFilter by remember { mutableStateOf("Semua") }
     var outgoingStatusFilter by remember { mutableStateOf("Semua") }
@@ -577,9 +577,24 @@ fun EOfficeSecretariatScreen(
                         )
                     }
                 )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    modifier = Modifier.testTag("tab_eoffice_arsip_surat"),
+                    text = {
+                        Text(
+                            text = "Arsip Surat",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
             }
 
-            // Search Bar
+            // Search Bar (khusus tab Masuk / Keluar / Disposisi; tab Arsip Surat memiliki filter lengkap tersendiri)
+            if (selectedTab != 3) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -615,6 +630,7 @@ fun EOfficeSecretariatScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("input_eoffice_search")
             )
+            }
 
             when (selectedTab) {
                 0 -> {
@@ -673,7 +689,7 @@ fun EOfficeSecretariatScreen(
                     )
                 }
 
-                else -> {
+                2 -> {
                     val cleanCurrentNip = officerNip.trim().replace(Regex("[\\s\\-]+"), "")
                     val filtered = remember(dispositionMails, searchQuery, dispositionFilter, cleanCurrentNip, officerName) {
                         dispositionMails.filter { mail ->
@@ -703,6 +719,14 @@ fun EOfficeSecretariatScreen(
                         onViewDetail = { selectedMailDetail = it },
                         onEditDisposition = { dispositionTargetMail = it },
                         onMarkCompleted = { completeTargetMail = it }
+                    )
+                }
+
+                else -> {
+                    EOfficeArchiveTabSection(
+                        officerName = officerName,
+                        officerNip = officerNip,
+                        officerRole = officerRole
                     )
                 }
             }

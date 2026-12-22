@@ -41,7 +41,18 @@ data class CitizenDisasterReport(
     val kalaksaReasonAt: Long? = null,
     val kalaksaNip: String? = null,
     val slaActedByNip: String? = null,
-    val slaDelegationId: String? = null
+    val slaDelegationId: String? = null,
+    val jenisPelapor: String = "WARGA", // WARGA / PEMDES / KELURAHAN / KECAMATAN / KOMUNITAS / OPD / LAINNYA
+    val asalInstansi: String? = null,
+    val nomorSurat: String? = null,
+    val tanggalSurat: Long? = null,
+    val perihalSurat: String? = null,
+    val dokumenSuratUrl: String? = null,
+    val dokumenSuratNama: String? = null,
+    val dokumenSuratSize: Long? = null,
+    val dokumenSuratMime: String? = null,
+    val archiveId: String? = null,
+    val archivedAt: Long? = null
 ) {
     fun effectiveUpdatedAt(): Long = maxOf(updatedAt, timestamp)
 }
@@ -94,6 +105,49 @@ object CitizenReportStatusHelper {
             STATUS_HOAX -> isHoax(rawStatus)
             else -> normalizeStatus(rawStatus).equals(normalizeStatus(selectedFilter), ignoreCase = true)
         }
+    }
+}
+
+/**
+ * Daftar jenis pelapor untuk dukungan laporan warga & laporan institusional (Lampiran Surat / Proposal).
+ */
+object CitizenReporterTypes {
+    const val WARGA = "WARGA"
+    const val PEMDES = "PEMDES"
+    const val KELURAHAN = "KELURAHAN"
+    const val KECAMATAN = "KECAMATAN"
+    const val KOMUNITAS = "KOMUNITAS"
+    const val OPD = "OPD"
+    const val LAINNYA = "LAINNYA"
+
+    val ALL: List<String> = listOf(
+        WARGA,
+        PEMDES,
+        KELURAHAN,
+        KECAMATAN,
+        KOMUNITAS,
+        OPD,
+        LAINNYA
+    )
+
+    fun isInstitutional(raw: String?): Boolean {
+        val norm = raw?.trim()?.uppercase().orEmpty()
+        return norm.isNotBlank() && norm != WARGA
+    }
+
+    fun normalize(raw: String?): String {
+        val norm = raw?.trim()?.uppercase().orEmpty()
+        return if (norm in ALL) norm else WARGA
+    }
+
+    fun displayLabel(code: String): String = when (normalize(code)) {
+        PEMDES -> "Pemerintah Desa (Pemdes)"
+        KELURAHAN -> "Kelurahan"
+        KECAMATAN -> "Kecamatan"
+        KOMUNITAS -> "Komunitas / Relawan"
+        OPD -> "OPD / Instansi Daerah"
+        LAINNYA -> "Lainnya"
+        else -> "Warga / Individu"
     }
 }
 

@@ -2979,7 +2979,7 @@ fun OfficerDashboardConsoleView(
             }
         }
 
-        // 3C. MANDAT DELEGASI SLA (BAN SAREP) — KALAKSA / DELEGATE AKTIF READ-ONLY
+        // 3C. MANDAT DELEGASI SLA — KALAKSA / DELEGATE AKTIF READ-ONLY
         if (dashboardSubTab == 5 && (isStrictKalaksa || isActiveSlaDelegate)) {
             item {
                 SlaDelegationScreen(

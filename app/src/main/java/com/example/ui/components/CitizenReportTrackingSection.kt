@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1101,6 +1102,28 @@ fun CitizenReportStatusTrackerCard(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // Kartu kecil Lampiran Surat / Proposal (hanya untuk pelapor sendiri)
+                    val trackerContext = LocalContext.current
+                    if (!effectiveReport.dokumenSuratNama.isNullOrBlank()) {
+                        val currentDeviceHash = remember(trackerContext) {
+                            runCatching {
+                                com.example.security.CitizenHoaxBlockManager.resolveDeviceBindingHash(trackerContext)
+                            }.getOrDefault("")
+                        }
+                        val isOwnReport = remember(effectiveReport.id, effectiveReport.reporterDeviceId, currentDeviceHash) {
+                            val reportDevice = effectiveReport.reporterDeviceId.trim()
+                            (currentDeviceHash.isNotBlank() && reportDevice == currentDeviceHash) ||
+                                com.example.data.api.CitizenSuratStorageHelper.getPendingUploadForReport(
+                                    trackerContext,
+                                    effectiveReport.id
+                                ) != null
+                        }
+                        if (isOwnReport) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            CitizenSuratHistoryCard(report = effectiveReport)
                         }
                     }
 

@@ -118,7 +118,7 @@ data class EmergencyLegalBasisItem(
 )
 
 /**
- * Katalog dasar hukum riil & terverifikasi untuk tata kelola Siklus Status Keadaan Darurat Bencana
+ * Katalog dasar hukum & terverifikasi untuk tata kelola Siklus Status Keadaan Darurat Bencana
  * di Kabupaten Mukomuko.
  */
 object EmergencyStatusLegalBasisCatalog {

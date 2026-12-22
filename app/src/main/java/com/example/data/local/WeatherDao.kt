@@ -197,6 +197,37 @@ interface WeatherDao {
     )
     suspend fun updateSptIssuedAt(reportId: String, now: Long): Int
 
+    @Query(
+        "UPDATE citizen_disaster_reports " +
+            "SET dokumenSuratUrl = :url, dokumenSuratNama = :nama, " +
+            "dokumenSuratSize = :size, dokumenSuratMime = :mime, " +
+            "updatedAt = :now, isSyncedToCloud = :isSynced " +
+            "WHERE id = :reportId"
+    )
+    suspend fun updateDokumenSuratCloud(
+        reportId: String,
+        url: String?,
+        nama: String?,
+        size: Long?,
+        mime: String?,
+        now: Long,
+        isSynced: Boolean = false
+    ): Int
+
+    @Query(
+        "UPDATE citizen_disaster_reports " +
+            "SET archiveId = :archiveId, archivedAt = :archivedAt, " +
+            "updatedAt = :now, isSyncedToCloud = :isSynced " +
+            "WHERE id = :reportId"
+    )
+    suspend fun updateArchiveLink(
+        reportId: String,
+        archiveId: String,
+        archivedAt: Long,
+        now: Long,
+        isSynced: Boolean = false
+    ): Int
+
     @Query("DELETE FROM citizen_disaster_reports WHERE timestamp < :cutoffTimestamp")
     suspend fun deleteReportsOlderThan(cutoffTimestamp: Long): Int
 

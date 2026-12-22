@@ -79,6 +79,8 @@ import com.example.data.local.TacticalMeshPacketEntity
 import com.example.data.local.TacticalMeshRelayStatus
 import com.example.data.mesh.TacticalMeshManager
 import com.example.data.mesh.TacticalMeshStatusCode
+import com.example.ui.sop.SopGate
+import com.example.ui.sop.SopInfoIcon
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -218,6 +220,12 @@ fun TacticalMeshPanel(
         }
     }
 
+    SopGate(
+        sopId = "SOP_MESH_TRC",
+        officerNip = officerNip,
+        officerName = officerName,
+        officerRole = officerRole
+    ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -285,6 +293,14 @@ fun TacticalMeshPanel(
                                 )
                             }
                         }
+
+                        SopInfoIcon(
+                            sopId = "SOP_MESH_TRC",
+                            officerNip = officerNip,
+                            officerName = officerName,
+                            officerRole = officerRole,
+                            tint = HudCyan
+                        )
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -667,6 +683,7 @@ fun TacticalMeshPanel(
                 TacticalMeshPacketHudCard(packet = packet)
             }
         }
+    }
     }
 }
 

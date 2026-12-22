@@ -775,7 +775,18 @@ object FirestoreHelper {
             kalaksaReasonAt = doc.getLong("kalaksaReasonAt"),
             kalaksaNip = doc.getString("kalaksaNip")?.trim()?.takeIf { it.isNotBlank() },
             slaActedByNip = doc.getString("slaActedByNip")?.trim()?.takeIf { it.isNotBlank() },
-            slaDelegationId = doc.getString("slaDelegationId")?.trim()?.takeIf { it.isNotBlank() }
+            slaDelegationId = doc.getString("slaDelegationId")?.trim()?.takeIf { it.isNotBlank() },
+            jenisPelapor = com.example.model.CitizenReporterTypes.normalize(doc.getString("jenisPelapor")),
+            asalInstansi = doc.getString("asalInstansi")?.trim()?.takeIf { it.isNotBlank() },
+            nomorSurat = doc.getString("nomorSurat")?.trim()?.takeIf { it.isNotBlank() },
+            tanggalSurat = doc.getLong("tanggalSurat"),
+            perihalSurat = doc.getString("perihalSurat")?.trim()?.takeIf { it.isNotBlank() },
+            dokumenSuratUrl = doc.getString("dokumenSuratUrl")?.trim()?.takeIf { it.isNotBlank() },
+            dokumenSuratNama = doc.getString("dokumenSuratNama")?.trim()?.takeIf { it.isNotBlank() },
+            dokumenSuratSize = doc.getLong("dokumenSuratSize"),
+            dokumenSuratMime = doc.getString("dokumenSuratMime")?.trim()?.takeIf { it.isNotBlank() },
+            archiveId = doc.getString("archiveId")?.trim()?.takeIf { it.isNotBlank() },
+            archivedAt = doc.getLong("archivedAt")
         )
     }
 
@@ -894,6 +905,19 @@ object FirestoreHelper {
         report.kalaksaNip?.trim()?.takeIf { it.isNotBlank() }?.let { map["kalaksaNip"] = it.take(64) }
         report.slaActedByNip?.trim()?.takeIf { it.isNotBlank() }?.let { map["slaActedByNip"] = it.take(64) }
         report.slaDelegationId?.trim()?.takeIf { it.isNotBlank() }?.let { map["slaDelegationId"] = it.take(128) }
+        map["jenisPelapor"] = com.example.model.CitizenReporterTypes.normalize(report.jenisPelapor)
+        report.asalInstansi?.trim()?.takeIf { it.isNotBlank() }?.let { map["asalInstansi"] = it.take(200) }
+        report.nomorSurat?.trim()?.takeIf { it.isNotBlank() }?.let { map["nomorSurat"] = it.take(120) }
+        report.tanggalSurat?.let { map["tanggalSurat"] = it }
+        report.perihalSurat?.trim()?.takeIf { it.isNotBlank() }?.let { map["perihalSurat"] = it.take(300) }
+        report.dokumenSuratUrl?.trim()?.takeIf {
+            it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+        }?.let { map["dokumenSuratUrl"] = it.take(2048) }
+        report.dokumenSuratNama?.trim()?.takeIf { it.isNotBlank() }?.let { map["dokumenSuratNama"] = it.take(160) }
+        report.dokumenSuratSize?.let { if (it >= 0L) map["dokumenSuratSize"] = it }
+        report.dokumenSuratMime?.trim()?.takeIf { it.isNotBlank() }?.let { map["dokumenSuratMime"] = it.take(80) }
+        report.archiveId?.trim()?.takeIf { it.isNotBlank() }?.let { map["archiveId"] = it.take(128) }
+        report.archivedAt?.let { map["archivedAt"] = it }
         return map
     }
 

@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /surat_laporan/{reportId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/jpg','image/png','application/pdf'];
+    }
+
+    match /arsip_eoffice/{tahun}/{bulan}/{kecamatan}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+    }
+
+    match /arsip_eoffice/{tahun}/{bulan}/{kecamatan}/thumbnail/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size < 512 * 1024
+        && request.resource.contentType in ['image/jpeg','image/jpg'];
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -109,7 +109,7 @@ private val BudRed = Color(0xFFDC2626)
  * Panel Tactical Dark HUD untuk Tahap 3 Master PRD:
  * **Operasional Realisasi Anggaran Belanja Tidak Terduga (BTT) & Dana Siap Pakai (DSP)**.
  *
- * Dasar hukum riil:
+ * Dasar hukum:
  * - PP No. 12 Tahun 2019 (Pasal 68 & 69 — BTT keadaan darurat & keperluan mendesak)
  * - Permendagri No. 77 Tahun 2020 (RKB, pencairan TU/LS, BKU tersendiri, LPJ)
  * - PP No. 22 Tahun 2008 (Pasal 6 ayat 2–4 — Dana Siap Pakai)
@@ -151,7 +151,7 @@ fun EmergencyBudgetBttDspPanel(
         )
     }
 
-    var activeSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: RKB & Pagu, 1: Serapan Harian, 2: Verifikasi SPJ, 3: Dasar Hukum Riil
+    var activeSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: RKB & Pagu, 1: Serapan Harian, 2: Verifikasi SPJ, 3: Dasar Hukum
     var isSyncing by remember { mutableStateOf(false) }
 
     val isStatusEmergencyActive = activeDisasterStatus.contains("Siaga", ignoreCase = true) ||
@@ -352,7 +352,7 @@ fun EmergencyBudgetBttDspPanel(
                 Triple(0, "RKB & Pagu", "budget_tab_rkb"),
                 Triple(1, "Serapan Harian", "budget_tab_expense"),
                 Triple(2, "Verifikasi SPJ", "budget_tab_spj"),
-                Triple(3, "Dasar Hukum Riil", "budget_tab_legal")
+                Triple(3, "Dasar Hukum", "budget_tab_legal")
             ).forEach { (idx, label, tag) ->
                 val selected = activeSubTab == idx
                 FilterChip(

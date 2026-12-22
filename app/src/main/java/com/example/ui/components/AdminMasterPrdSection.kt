@@ -278,7 +278,7 @@ object AdminPrdChecklistStore {
             id = "pending_gap_missing_person_rfl",
             title = "Pelacakan Korban Hilang, Reuni Keluarga (RFL) & Antemortem DVI",
             category = "v2.1.1 • Tab 17 (RFL & DVI)",
-            note = "Terpasang (Tab 17 • Room v26): pencatatan orang hilang/anak terpisah/DVI, batas SAR 7 hari (UU 29/2014 Ps. 34), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), form Ante-Mortem Merah/Pink (Perkap 12/2011: ≥1 primer / ≥2 sekunder), 8 dasar hukum riil (UU 1/2018 & PP 7/2019, UU 35/2014, Perban 9/2023), scroll penuh, & aturan Firestore aktif.",
+            note = "Terpasang (Tab 17 • Room v26): pencatatan orang hilang/anak terpisah/DVI, batas SAR 7 hari (UU 29/2014 Ps. 34), pencarian keluarga aman UU PDP (masking nama tanpa HP/medis), form Ante-Mortem Merah/Pink (Perkap 12/2011: ≥1 primer / ≥2 sekunder), 8 dasar hukum (UU 1/2018 & PP 7/2019, UU 35/2014, Perban 9/2023), scroll penuh, & aturan Firestore aktif.",
             defaultCompleted = true
         ),
         PrdChecklistItem(

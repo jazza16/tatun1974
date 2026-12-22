@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -57,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +79,9 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.OrangePrimary
 import com.example.ui.theme.WeatherGoodGreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Dedicated Developer Information Card displaying profile, contributions,
@@ -103,6 +109,9 @@ fun DeveloperInfoCard(
     var showSopOperasionalDialog by remember { mutableStateOf(false) }
     var showRegionalReplicationDialog by remember { mutableStateOf(false) }
     var showExecutiveSummaryDialog by remember { mutableStateOf(false) }
+    var showIadiWorkingPaperDialog by remember { mutableStateOf(false) }
+    var isExportingIadiPdf by remember { mutableStateOf(false) }
+    val iadiScope = rememberCoroutineScope()
 
     if (showTechnicalDocDialog && isAdminActive) {
         val auth = remember(context) { com.example.data.local.OfficerAuthManager(context) }
@@ -143,6 +152,12 @@ fun DeveloperInfoCard(
             officerName = auth.getOfficerName().ifBlank { "Administrator Pusdalops-PB" },
             officerNip = auth.getSavedNip().ifBlank { "ADMIN-TI-BPBD" },
             onDismiss = { showExecutiveSummaryDialog = false }
+        )
+    }
+
+    if (showIadiWorkingPaperDialog && isAdminActive) {
+        com.example.util.IadiWorkingPaperPdfExporter.IadiWorkingPaperPreviewDialog(
+            onDismiss = { showIadiWorkingPaperDialog = false }
         )
     }
 
@@ -633,7 +648,7 @@ fun DeveloperInfoCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "5 Dokumen Pribadi Developer (Penandatangan TTE: ARSITEK SISTEM) — Ditujukan kepada Pemerintah/BPBD & terpisah dari Naskah Dinas BPBD.",
+                        text = "6 Dokumen Pribadi Developer & Working Paper (Khusus Sesi Login Admin) — Terpisah dari Naskah Dinas BPBD.",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
@@ -1099,6 +1114,148 @@ fun DeveloperInfoCard(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) Color(0xFFEDE9FE) else Color(0xFF4C1D95),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Working Paper IADI v1.0 (WP/IADI/001/2026) — HANYA MUNCUL SAAT SESI LOGIN ADMINISTRATOR AKTIF
+                Surface(
+                    color = if (isDark) Color(0xFF0C1D24) else Color(0xFFF0FDFA),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.2.dp,
+                        if (isDark) Color(0xFF14B8A6) else Color(0xFF0D9488)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .testTag("developer_admin_iadi_working_paper_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "6. Working Paper IADI v1.0 (PDF)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59)
+                                )
+                                Text(
+                                    text = "${com.example.util.IadiWorkingPaperPdfExporter.DOCUMENT_NUMBER} • Draft Konsultasi Terbatas • 20 Des 2026",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Indeks Aksi Dini Inklusif (Inclusive Early Action Index): kerangka 5 dimensi & 20 sub-indikator lengkap dengan bukti empiris SIPAGAR KITA, penyelarasan Sendai/EW4All/Sphere/UU PDP, peta jalan adopsi nasional 12 bulan, Daftar Pustaka, serta Lampiran A–C siap cetak A4.",
+                            fontSize = 10.5.sp,
+                            lineHeight = 15.sp,
+                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showIadiWorkingPaperDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0D9488)
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_admin_preview_iadi_working_paper")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "Baca Pratinjau Working Paper IADI PDF",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "6. Baca PDF IADI",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                enabled = !isExportingIadiPdf,
+                                onClick = {
+                                    isExportingIadiPdf = true
+                                    iadiScope.launch {
+                                        val saved = try {
+                                            withContext(Dispatchers.IO) {
+                                                com.example.util.IadiWorkingPaperPdfExporter.generateAndSavePdf(context)
+                                            }
+                                        } catch (e: Exception) {
+                                            Toast.makeText(
+                                                context,
+                                                "Gagal membuat PDF Working Paper IADI: ${e.localizedMessage}",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            null
+                                        }
+                                        if (saved != null) {
+                                            com.example.util.IadiWorkingPaperPdfExporter.openOrShareSavedPdf(
+                                                context = context,
+                                                result = saved,
+                                                preferDirectView = true
+                                            )
+                                        }
+                                        isExportingIadiPdf = false
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_admin_direct_download_iadi_pdf")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Unduh Langsung PDF Working Paper IADI",
+                                    tint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isExportingIadiPdf) "Memproses..." else "Unduh PDF IADI",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFF99F6E4) else Color(0xFF115E59),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

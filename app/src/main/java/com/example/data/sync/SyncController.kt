@@ -505,7 +505,18 @@ class SyncController(
                             handledByOfficerName = doc.getString("handledByOfficerName") ?: "",
                             handledByOfficerNip = doc.getString("handledByOfficerNip") ?: "",
                             handledByOfficerRole = doc.getString("handledByOfficerRole") ?: "",
-                            isSyncedToCloud = true
+                            isSyncedToCloud = true,
+                            jenisPelapor = com.example.model.CitizenReporterTypes.normalize(doc.getString("jenisPelapor")),
+                            asalInstansi = doc.getString("asalInstansi")?.trim()?.takeIf { it.isNotBlank() },
+                            nomorSurat = doc.getString("nomorSurat")?.trim()?.takeIf { it.isNotBlank() },
+                            tanggalSurat = doc.getLong("tanggalSurat"),
+                            perihalSurat = doc.getString("perihalSurat")?.trim()?.takeIf { it.isNotBlank() },
+                            dokumenSuratUrl = doc.getString("dokumenSuratUrl")?.trim()?.takeIf { it.isNotBlank() },
+                            dokumenSuratNama = doc.getString("dokumenSuratNama")?.trim()?.takeIf { it.isNotBlank() },
+                            dokumenSuratSize = doc.getLong("dokumenSuratSize"),
+                            dokumenSuratMime = doc.getString("dokumenSuratMime")?.trim()?.takeIf { it.isNotBlank() },
+                            archiveId = doc.getString("archiveId")?.trim()?.takeIf { it.isNotBlank() },
+                            archivedAt = doc.getLong("archivedAt")
                         )
                         incomingReports.add(r)
                     }
@@ -544,7 +555,18 @@ class SyncController(
                                 handledByOfficerName = resolved.handledByOfficerName,
                                 handledByOfficerNip = resolved.handledByOfficerNip,
                                 handledByOfficerRole = resolved.handledByOfficerRole,
-                                isSyncedToCloud = resolved.isSyncedToCloud
+                                isSyncedToCloud = resolved.isSyncedToCloud,
+                                jenisPelapor = resolved.jenisPelapor,
+                                asalInstansi = resolved.asalInstansi,
+                                nomorSurat = resolved.nomorSurat,
+                                tanggalSurat = resolved.tanggalSurat,
+                                perihalSurat = resolved.perihalSurat,
+                                dokumenSuratUrl = resolved.dokumenSuratUrl,
+                                dokumenSuratNama = resolved.dokumenSuratNama,
+                                dokumenSuratSize = resolved.dokumenSuratSize,
+                                dokumenSuratMime = resolved.dokumenSuratMime,
+                                archiveId = resolved.archiveId,
+                                archivedAt = resolved.archivedAt
                             )
                         )
 
@@ -669,7 +691,18 @@ class SyncController(
                         handledByOfficerName = r.handledByOfficerName,
                         handledByOfficerNip = r.handledByOfficerNip,
                         handledByOfficerRole = r.handledByOfficerRole,
-                        isSyncedToCloud = r.isSyncedToCloud
+                        isSyncedToCloud = r.isSyncedToCloud,
+                        jenisPelapor = r.jenisPelapor,
+                        asalInstansi = r.asalInstansi,
+                        nomorSurat = r.nomorSurat,
+                        tanggalSurat = r.tanggalSurat,
+                        perihalSurat = r.perihalSurat,
+                        dokumenSuratUrl = r.dokumenSuratUrl,
+                        dokumenSuratNama = r.dokumenSuratNama,
+                        dokumenSuratSize = r.dokumenSuratSize,
+                        dokumenSuratMime = r.dokumenSuratMime,
+                        archiveId = r.archiveId,
+                        archivedAt = r.archivedAt
                     )
                     val res = com.example.data.local.FirestoreHelper.syncReportToCloudSuspend(reportModel)
                     if (res.isSuccess) {

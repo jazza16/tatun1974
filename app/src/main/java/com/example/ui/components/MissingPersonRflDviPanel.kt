@@ -94,6 +94,8 @@ import com.example.model.ReferralAgency
 import com.example.model.RflDviEvaluator
 import com.example.model.RflDviLegalBasisCatalog
 import com.example.model.RflReportInput
+import com.example.ui.sop.SopGate
+import com.example.ui.sop.SopInfoIcon
 import kotlinx.coroutines.launch
 
 private val RflBg = Color(0xFF09111E)
@@ -110,7 +112,7 @@ private val RflPink = Color(0xFFF472B6)
  * Panel Tactical Dark HUD untuk Tahap 2 Master PRD:
  * **Pelacakan Korban Hilang, Reuni Keluarga (RFL/PHK), & Antemortem DVI**.
  *
- * Dasar hukum riil:
+ * Dasar hukum:
  * - UU No. 29 Tahun 2014 (Pasal 34 — batas optimal SAR 7 hari)
  * - UU No. 1 Tahun 2018 & PP No. 7 Tahun 2019 (Layanan RFL/PHK PMI)
  * - Perkap No. 12 Tahun 2011 & Perkap No. 5 Tahun 2014 (DVI 5 fase & Form Ante-Mortem Merah/Pink)
@@ -180,6 +182,12 @@ fun MissingPersonRflDviPanel(
         }
     }
 
+    SopGate(
+        sopId = "SOP_RFL",
+        officerNip = officerNip,
+        officerName = officerName,
+        officerRole = officerRole
+    ) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -234,6 +242,13 @@ fun MissingPersonRflDviPanel(
                             fontFamily = FontFamily.Monospace
                         )
                     }
+                    SopInfoIcon(
+                        sopId = "SOP_RFL",
+                        officerNip = officerNip,
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        tint = RflCyan
+                    )
                     IconButton(
                         onClick = {
                             if (!isSyncing) {
@@ -338,7 +353,7 @@ fun MissingPersonRflDviPanel(
                 Triple(0, "Lapor & Kasus", "rfl_tab_cases"),
                 Triple(1, "Cari Keluarga (RFL)", "rfl_tab_public_search"),
                 Triple(2, "Antemortem DVI", "rfl_tab_antemortem"),
-                Triple(3, "Dasar Hukum Riil", "rfl_tab_legal")
+                Triple(3, "Dasar Hukum", "rfl_tab_legal")
             ).forEach { (idx, label, tag) ->
                 val selected = activeSubTab == idx
                 FilterChip(
@@ -421,6 +436,7 @@ fun MissingPersonRflDviPanel(
             )
             3 -> RflLegalBasisSection()
         }
+    }
     }
 }
 

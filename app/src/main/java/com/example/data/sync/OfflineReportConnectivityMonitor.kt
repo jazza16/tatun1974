@@ -104,6 +104,14 @@ object OfflineReportConnectivityMonitor {
                     val synced = repo.syncCitizenDisasterReportsOnline()
                     Log.i(TAG, "Sinkronisasi otomatis saat sinyal kembali selesai ($synced laporan terkirim).")
                 }
+                val suratUploaded = com.example.data.api.CitizenSuratStorageHelper.flushPendingSuratUploads(appCtx)
+                if (suratUploaded > 0) {
+                    Log.i(TAG, "Relay otomatis selesai mengunggah $suratUploaded lampiran surat tertunda.")
+                }
+                val archiveUploaded = com.example.data.api.ArchiveUploader.flushPendingArchives(appCtx)
+                if (archiveUploaded > 0) {
+                    Log.i(TAG, "Relay otomatis selesai mengunggah $archiveUploaded arsip E-Office tertunda.")
+                }
             } catch (e: Throwable) {
                 Log.w(TAG, "Pengiriman otomatis laporan offline tertunda, menjadwalkan ulang via WorkManager: ${e.message}")
                 CitizenReportSyncWorker.enqueueWhenConnected(appCtx)

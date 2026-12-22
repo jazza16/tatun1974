@@ -16,7 +16,7 @@ object SlaDelegationSyncStatus {
 }
 
 /**
- * Room entity for SLA Delegation Mandate ("Ban Sarep") issued by Kalaksa BPBD.
+ * Room entity for SLA Delegation Mandate issued by Kalaksa BPBD.
  * Supports offline-first persistence (PENDING_RELAY -> Firestore SetOptions.merge()).
  */
 @Entity(
@@ -51,7 +51,7 @@ data class SlaDelegationMandateEntity(
 )
 
 /**
- * Room entity for designated Standby Delegate ("Ban Sarep") selected by Kalaksa.
+ * Room entity for designated Standby Delegate selected by Kalaksa.
  * Single canonical active row keyed by [slotId] = "KALAKSA_SLA_STANDBY".
  */
 @Entity(tableName = "sla_delegation_standby")

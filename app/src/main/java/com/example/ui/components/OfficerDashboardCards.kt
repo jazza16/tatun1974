@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
@@ -566,6 +569,17 @@ internal fun OfficerIncidentReportCard(
                 }
             }
 
+            // Badge & aksi Lampiran Surat / Proposal (untuk laporan institusional / bersurat)
+            val hasSuratBlock = com.example.model.CitizenReporterTypes.isInstitutional(report.jenisPelapor) ||
+                !report.nomorSurat.isNullOrBlank() ||
+                !report.asalInstansi.isNullOrBlank() ||
+                !report.dokumenSuratNama.isNullOrBlank() ||
+                !report.dokumenSuratUrl.isNullOrBlank()
+            if (hasSuratBlock) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OfficerSuratAttachmentSection(report = report)
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "1. Foto Bukti Kejadian dari Warga (GPS):",
@@ -1010,14 +1024,99 @@ internal fun OfficerIncidentReportCard(
             }
 
             val showValidateButton = canValidate && !report.status.equals("Divalidasi", ignoreCase = true)
-            val showMarkHoaxButton = onMarkHoax != null &&
-                !com.example.model.CitizenReportStatusHelper.isHoax(report.status) &&
-                !com.example.model.CitizenReportStatusHelper.isResolved(report.status)
+            val isReportHoax = com.example.model.CitizenReportStatusHelper.isHoax(report.status)
+            val isReportResolved = com.example.model.CitizenReportStatusHelper.isResolved(report.status)
+            val showMarkHoaxButton = onMarkHoax != null && !isReportHoax && !isReportResolved
+            val showOperatorPreSptCrossCheck = isOfficerLoggedIn &&
+                UserRole.isOperatorOrFieldStaff(officerRole) &&
+                report.sptIssuedAt == null &&
+                !isReportHoax &&
+                !isReportResolved
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Baris 0 (Khusus Sesi Operator • Pra-SPT): Respon Awal Cross-Check ke Kades/Lurah/Camat
+                if (showOperatorPreSptCrossCheck) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF2B1F0A),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_operator_crosscheck_${report.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Respon Awal Operator (Pra-SPT): Konfirmasi kebenaran laporan kepada Kades, Lurah, atau Camat sebelum penerbitan SPT oleh Kalaksa/Delegasi Tugas (identitas pelapor tidak dibagikan).",
+                                fontSize = 10.sp,
+                                lineHeight = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFFFDE68A)
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val message = com.example.security.CitizenHoaxBlockManager
+                                        .buildPrivacySafeCrossCheckMessage(report)
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_SUBJECT,
+                                            "Cross-Check Pembuktian Terbalik BPBD #${report.id.takeLast(8)}"
+                                        )
+                                        putExtra(Intent.EXTRA_TEXT, message)
+                                    }
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent.createChooser(
+                                                sendIntent,
+                                                "Kirim Cross-Check ke Kades / Lurah / Camat"
+                                            )
+                                        )
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "Tidak dapat membuka menu berbagi di perangkat ini.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0xFF3D2B0B),
+                                    contentColor = Color(0xFFFDE68A)
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFFFBBF24)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_operator_crosscheck_${report.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Kirim Cross-Check ke Kades, Lurah, atau Camat",
+                                    tint = Color(0xFFFBBF24),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Kirim Cross-Check ke Kades/Lurah/Camat",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFDE68A),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Baris 1: Aksi Utama SOP Bukti Penanganan TRC (Full-Width, tepat di bawah info SOP)
                 Button(
                     onClick = onOpenNoteEditor,

@@ -99,7 +99,18 @@ service cloud.firestore {
           && (!('kalaksaReasonAt' in data) || data.kalaksaReasonAt == null || data.kalaksaReasonAt is int)
           && (!('kalaksaNip' in data) || data.kalaksaNip == null || (data.kalaksaNip is string && data.kalaksaNip.size() <= 64))
           && (!('slaActedByNip' in data) || data.slaActedByNip == null || (data.slaActedByNip is string && data.slaActedByNip.size() <= 64))
-          && (!('slaDelegationId' in data) || data.slaDelegationId == null || (data.slaDelegationId is string && data.slaDelegationId.size() <= 128));
+          && (!('slaDelegationId' in data) || data.slaDelegationId == null || (data.slaDelegationId is string && data.slaDelegationId.size() <= 128))
+          && (!('jenisPelapor' in data) || (data.jenisPelapor is string && data.jenisPelapor in ['WARGA', 'PEMDES', 'KELURAHAN', 'KECAMATAN', 'KOMUNITAS', 'OPD', 'LAINNYA']))
+          && (!('asalInstansi' in data) || data.asalInstansi == null || (data.asalInstansi is string && data.asalInstansi.size() <= 200))
+          && (!('nomorSurat' in data) || data.nomorSurat == null || (data.nomorSurat is string && data.nomorSurat.size() <= 120))
+          && (!('tanggalSurat' in data) || data.tanggalSurat == null || data.tanggalSurat is int)
+          && (!('perihalSurat' in data) || data.perihalSurat == null || (data.perihalSurat is string && data.perihalSurat.size() <= 300))
+          && (!('dokumenSuratUrl' in data) || isSafeMediaUri(data.dokumenSuratUrl))
+          && (!('dokumenSuratNama' in data) || data.dokumenSuratNama == null || (data.dokumenSuratNama is string && data.dokumenSuratNama.size() <= 160))
+          && (!('dokumenSuratSize' in data) || data.dokumenSuratSize == null || (data.dokumenSuratSize is int && data.dokumenSuratSize >= 0 && data.dokumenSuratSize <= 5242880))
+          && (!('dokumenSuratMime' in data) || data.dokumenSuratMime == null || (data.dokumenSuratMime is string && data.dokumenSuratMime in ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf']))
+          && (!('archiveId' in data) || data.archiveId == null || (data.archiveId is string && data.archiveId.size() <= 128))
+          && (!('archivedAt' in data) || data.archivedAt == null || data.archivedAt is int);
     }
 
     function isValidOfficerProfile(data) {
@@ -389,7 +400,9 @@ service cloud.firestore {
                          'isGpsVerified', 'casualtiesDead', 'casualtiesInjured', 'casualtiesMissing',
                          'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran', 'reporterName', 'reporterPhone', 'reporterDeviceId', 'additionalNotes',
                          'timestamp', 'updatedAt', 'status',
-                         'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole'
+                         'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
+                         'jenisPelapor', 'asalInstansi', 'nomorSurat', 'tanggalSurat', 'perihalSurat',
+                         'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime'
                        ])
                     && isValidCitizenDisasterReport(incoming());
       allow update: if isValidId(reportId)
@@ -449,6 +462,21 @@ service cloud.firestore {
                           )
                         )
                       )
+                      // Action: Offline relay upload update for Lampiran Surat / Proposal & Archive Link fields
+                      || (
+                        isSignedIn()
+                        && incoming().diff(existing()).affectedKeys().hasOnly([
+                          'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
+                          'archiveId', 'archivedAt', 'updatedAt'
+                        ])
+                        && (!('dokumenSuratUrl' in incoming()) || isSafeMediaUri(incoming().dokumenSuratUrl))
+                        && (!('dokumenSuratNama' in incoming()) || incoming().dokumenSuratNama == null || (incoming().dokumenSuratNama is string && incoming().dokumenSuratNama.size() <= 160))
+                        && (!('dokumenSuratSize' in incoming()) || incoming().dokumenSuratSize == null || (incoming().dokumenSuratSize is int && incoming().dokumenSuratSize >= 0 && incoming().dokumenSuratSize <= 5242880))
+                        && (!('dokumenSuratMime' in incoming()) || incoming().dokumenSuratMime == null || (incoming().dokumenSuratMime is string && incoming().dokumenSuratMime in ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf']))
+                        && (!('archiveId' in incoming()) || incoming().archiveId == null || (incoming().archiveId is string && incoming().archiveId.size() <= 128))
+                        && (!('archivedAt' in incoming()) || incoming().archivedAt == null || incoming().archivedAt is int)
+                        && (!('updatedAt' in incoming()) || incoming().updatedAt is int)
+                      )
                       // Action: Full report sync update (preserving existing non-empty id, authorUid & timestamp)
                       || (
                         isValidCitizenDisasterReport(incoming())
@@ -462,7 +490,10 @@ service cloud.firestore {
                              'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
                              'receivedByOfficerAt', 'sptIssuedAt', 'slaExceededAt',
                              'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip',
-                             'slaActedByNip', 'slaDelegationId'
+                             'slaActedByNip', 'slaDelegationId',
+                             'jenisPelapor', 'asalInstansi', 'nomorSurat', 'tanggalSurat', 'perihalSurat',
+                             'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
+                             'archiveId', 'archivedAt'
                            ])
                       )
                     );
@@ -2581,7 +2612,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 38. Modul Mandat Delegasi SLA ("Ban Sarep") untuk Kalaksa BPBD
+    // 38. Modul Mandat Delegasi SLA untuk Kalaksa BPBD
     function isKalaksaDelegatorRole(role) {
       return role is string
           && role.size() >= 1
@@ -2619,6 +2650,32 @@ service cloud.firestore {
                       || (incoming().status == 'EXPIRED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
                     );
       allow delete: if false; // Audit trail permanen
+    }
+
+    // 39. Modul Arsip Surat Laporan Warga Terkompresi (E-Office)
+    function isEofficeArchiveWriterRole() {
+      return isSignedIn() && (
+        ('role' in request.auth.token && request.auth.token.role in ['Operator', 'Logistik', 'Koord. Administrasi', 'Manajer', 'Kalaksa'])
+        || ('petugasVerifikasi' in request.resource.data && request.resource.data.petugasVerifikasi is string
+            && request.resource.data.petugasVerifikasi.matches('(?i).*(operator|logistik|koord|administrasi|manajer|kalak|kepala pelaksana).*'))
+      );
+    }
+
+    function isEofficeArchiveAdminRole() {
+      return isSignedIn() && (
+        ('role' in request.auth.token && request.auth.token.role in ['Manajer', 'Kalaksa'])
+      );
+    }
+
+    match /eoffice_archives/{archiveId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(archiveId)
+                            && incoming().archiveId == archiveId
+                            && incoming().status in ['BARU', 'DIVERIFIKASI', 'ARSIP_FINAL']
+                            && incoming().fileSize is int && incoming().fileSize >= 0 && incoming().fileSize <= 2097152
+                            && isEofficeArchiveWriterRole();
+      allow delete: if isEofficeArchiveAdminRole();
     }
   }
 }

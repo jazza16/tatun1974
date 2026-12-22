@@ -127,7 +127,18 @@ class SyncConflictHandler(
                 handledByOfficerName = local.handledByOfficerName.ifBlank { normalizedRemote.handledByOfficerName },
                 handledByOfficerNip = local.handledByOfficerNip.ifBlank { normalizedRemote.handledByOfficerNip },
                 handledByOfficerRole = local.handledByOfficerRole.ifBlank { normalizedRemote.handledByOfficerRole },
-                isSyncedToCloud = local.isSyncedToCloud
+                isSyncedToCloud = local.isSyncedToCloud,
+                jenisPelapor = local.jenisPelapor.ifBlank { normalizedRemote.jenisPelapor },
+                asalInstansi = local.asalInstansi ?: normalizedRemote.asalInstansi,
+                nomorSurat = local.nomorSurat ?: normalizedRemote.nomorSurat,
+                tanggalSurat = local.tanggalSurat ?: normalizedRemote.tanggalSurat,
+                perihalSurat = local.perihalSurat ?: normalizedRemote.perihalSurat,
+                dokumenSuratUrl = local.dokumenSuratUrl?.takeIf { it.isNotBlank() } ?: normalizedRemote.dokumenSuratUrl,
+                dokumenSuratNama = local.dokumenSuratNama ?: normalizedRemote.dokumenSuratNama,
+                dokumenSuratSize = local.dokumenSuratSize ?: normalizedRemote.dokumenSuratSize,
+                dokumenSuratMime = local.dokumenSuratMime ?: normalizedRemote.dokumenSuratMime,
+                archiveId = local.archiveId?.takeIf { it.isNotBlank() } ?: normalizedRemote.archiveId,
+                archivedAt = local.archivedAt ?: normalizedRemote.archivedAt
             )
             logConflict(
                 reportId = normalizedRemote.id,
@@ -156,7 +167,18 @@ class SyncConflictHandler(
             handledByOfficerNip = normalizedRemote.handledByOfficerNip.ifBlank { local.handledByOfficerNip },
             handledByOfficerRole = normalizedRemote.handledByOfficerRole.ifBlank { local.handledByOfficerRole },
             updatedAt = maxOf(localEffectiveTime, remoteEffectiveTime),
-            isSyncedToCloud = true
+            isSyncedToCloud = true,
+            jenisPelapor = normalizedRemote.jenisPelapor.ifBlank { local.jenisPelapor },
+            asalInstansi = normalizedRemote.asalInstansi ?: local.asalInstansi,
+            nomorSurat = normalizedRemote.nomorSurat ?: local.nomorSurat,
+            tanggalSurat = normalizedRemote.tanggalSurat ?: local.tanggalSurat,
+            perihalSurat = normalizedRemote.perihalSurat ?: local.perihalSurat,
+            dokumenSuratUrl = normalizedRemote.dokumenSuratUrl?.takeIf { it.isNotBlank() } ?: local.dokumenSuratUrl,
+            dokumenSuratNama = normalizedRemote.dokumenSuratNama ?: local.dokumenSuratNama,
+            dokumenSuratSize = normalizedRemote.dokumenSuratSize ?: local.dokumenSuratSize,
+            dokumenSuratMime = normalizedRemote.dokumenSuratMime ?: local.dokumenSuratMime,
+            archiveId = normalizedRemote.archiveId?.takeIf { it.isNotBlank() } ?: local.archiveId,
+            archivedAt = normalizedRemote.archivedAt ?: local.archivedAt
         )
         if (normalizedLocalStatus != normalizedRemoteStatus) {
             logConflict(

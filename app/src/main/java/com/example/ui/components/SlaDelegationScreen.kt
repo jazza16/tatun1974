@@ -72,6 +72,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
+import com.example.ui.sop.SopGate
+import com.example.ui.sop.SopInfoIcon
 import java.util.Locale
 
 private val SlaHudVoid = Color(0xFF070B12)
@@ -87,7 +89,7 @@ private val SlaHudTextPrimary = Color(0xFFF8FAFC)
 private val SlaHudTextSecondary = Color(0xFFCBD5E1)
 
 /**
- * Tactical Dark HUD screen for SLA Delegation Mandate ("Ban Sarep").
+ * Tactical Dark HUD screen for SLA Delegation Mandate.
  * - Kalaksa: full control (set standby, activate mandate, revoke mandate, view history).
  * - Active Delegate: read-only view of own active mandate and relevant history.
  */
@@ -137,6 +139,12 @@ fun SlaDelegationScreen(
     var showActivateDialog by remember { mutableStateOf(false) }
     var showRevokeDialog by remember { mutableStateOf(false) }
 
+    SopGate(
+        sopId = "SOP_SLA_KALAKSA",
+        officerNip = actingNip,
+        officerName = actingName,
+        officerRole = actingRole
+    ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -164,7 +172,7 @@ fun SlaDelegationScreen(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "MANDAT DELEGASI SLA (BAN SAREP)",
+                        text = "MANDAT DELEGASI SLA",
                         color = SlaHudTextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -180,6 +188,13 @@ fun SlaDelegationScreen(
                         fontSize = 10.5.sp
                     )
                 }
+                SopInfoIcon(
+                    sopId = "SOP_SLA_KALAKSA",
+                    officerNip = actingNip,
+                    officerName = actingName,
+                    officerRole = actingRole,
+                    tint = if (isKalaksa) SlaHudOrange else SlaHudCyan
+                )
             }
         }
 
@@ -202,7 +217,7 @@ fun SlaDelegationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "PEJABAT STANDBY (BAN SAREP)",
+                        text = "PEJABAT STANDBY",
                         color = SlaHudAmber,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -538,6 +553,7 @@ fun SlaDelegationScreen(
                 }
             }
         )
+    }
     }
 }
 

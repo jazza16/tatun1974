@@ -7,7 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * DAO for SLA Delegation Mandates and Standby Delegate ("Ban Sarep").
+ * DAO for SLA Delegation Mandates and Standby Delegate.
  */
 @Dao
 interface SlaDelegationDao {

@@ -192,7 +192,18 @@ class WeatherRepository(
             kalaksaReasonAt = entity.kalaksaReasonAt,
             kalaksaNip = entity.kalaksaNip,
             slaActedByNip = entity.slaActedByNip,
-            slaDelegationId = entity.slaDelegationId
+            slaDelegationId = entity.slaDelegationId,
+            jenisPelapor = entity.jenisPelapor,
+            asalInstansi = entity.asalInstansi,
+            nomorSurat = entity.nomorSurat,
+            tanggalSurat = entity.tanggalSurat,
+            perihalSurat = entity.perihalSurat,
+            dokumenSuratUrl = entity.dokumenSuratUrl,
+            dokumenSuratNama = entity.dokumenSuratNama,
+            dokumenSuratSize = entity.dokumenSuratSize,
+            dokumenSuratMime = entity.dokumenSuratMime,
+            archiveId = entity.archiveId,
+            archivedAt = entity.archivedAt
         )
     }
 
@@ -233,7 +244,18 @@ class WeatherRepository(
             kalaksaReasonAt = report.kalaksaReasonAt,
             kalaksaNip = report.kalaksaNip,
             slaActedByNip = report.slaActedByNip,
-            slaDelegationId = report.slaDelegationId
+            slaDelegationId = report.slaDelegationId,
+            jenisPelapor = report.jenisPelapor,
+            asalInstansi = report.asalInstansi,
+            nomorSurat = report.nomorSurat,
+            tanggalSurat = report.tanggalSurat,
+            perihalSurat = report.perihalSurat,
+            dokumenSuratUrl = report.dokumenSuratUrl,
+            dokumenSuratNama = report.dokumenSuratNama,
+            dokumenSuratSize = report.dokumenSuratSize,
+            dokumenSuratMime = report.dokumenSuratMime,
+            archiveId = report.archiveId,
+            archivedAt = report.archivedAt
         )
     }
 

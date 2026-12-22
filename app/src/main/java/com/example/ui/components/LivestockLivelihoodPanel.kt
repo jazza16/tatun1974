@@ -263,7 +263,7 @@ fun LivestockLivelihoodPanel(
                     Triple(0, "Kandang Ternak", "subtab_livestock_shelters"),
                     Triple(1, "Perahu & Aset Kerja", "subtab_livelihood_assets"),
                     Triple(2, "Pakan & Veteriner", "subtab_livestock_feed"),
-                    Triple(3, "Dasar Hukum Riil", "subtab_livestock_legal")
+                    Triple(3, "Dasar Hukum", "subtab_livestock_legal")
                 ).forEach { (idx, label, tag) ->
                     val selected = activeSubTab == idx
                     FilterChip(

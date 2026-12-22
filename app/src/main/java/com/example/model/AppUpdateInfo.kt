@@ -27,22 +27,35 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.1.2",
-    releaseDate = "19 Desember 2026",
+    version = "2.1.3",
+    releaseDate = "20 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.1.2: Penguatan Modul Dapur Umum & WASH Posko, 6 Klaster Komando TRC (Tab 0–22 • Room v31), Destana/KSB/SPAB & Prioritas Evakuasi Warga Rentan",
+    releaseName = "Rilis Stabil v2.1.3: SLA & Akuntabilitas Kalaksa 25 Menit, Mandat Delegasi SLA (Room v40), Kontras Tinggi HUD & Sinkronisasi Admin PRD",
     highlights = listOf(
-        "Pembaruan & Audit Menyeluruh Dapur Umum & WASH Posko (Tab 16 • Room v24): Penyelarasan koneksi Firestore ke database resmi aplikasi (menghapus fallback database default), guard Mode Demo/Sandbox agar data latihan tidak mencemari cloud, pengisian cepat porsi makan (-10 / input angka / +10), input total pengungsi WASH adaptif + validasi jamban berfungsi, perluasan RBAC petugas BPBD, aturan Firestore tervalidasi skema, serta pemetaan navigasi tab langsung.",
-        "Manajemen Operasional Destana (20 Indikator), KSB & SPAB (Tab 21 • Room v30) serta Prioritas Evakuasi Warga Rentan Pra-Bencana (Tab 22 • Room v31): Penilaian 20 indikator Perka BNPB 1/2012 & SNI 8357:2017, KSB/lumbung sosial (Permensos 128/2011), 3 Pilar SPAB (Permendikbud 33/2019), jadwal/BA gladi, serta basis data BNBA warga rentan pra-bencana ber-skoring otomatis P1/P2/P3, masking bawaan & persetujuan wajib UU PDP No. 27/2022, dan 8 dasar hukum resmi.",
-        "Modul Operasional Darurat Lengkap Terpasang: Cetak PDF & TTE QR Form Rapid Ketua TRC BPBD Kabupaten Mukomuko, Siklus Waktu Resmi Status Keadaan Darurat (Room v25), RFL/PHK & Antemortem DVI (Tab 17 • Room v26), BTT & DSP (Tab 18 • Room v27), Huntara & Perlindungan Rentan GEDSI/Disabilitas/GBV/TPKS/CFS (Tab 19 • Room v28), serta Penanganan Aset Mata Pencaharian & Evakuasi Ternak (Tab 20 • Room v29).",
-        "Koneksi Otomatis Lintas Modul ke Laporan Harian Pusdalops & Bilah Koordinasi HUD: Seluruh modul operasional (termasuk Destana/KSB/SPAB & ringkasan agregat non-PII Prioritas Evakuasi Warga Rentan Tab 22) otomatis terhubung menjadi sajian ringkasan pimpinan di Laporan Harian Pusdalops & PDF saat terjadi kejadian bencana/data aktif (RFL/GBV/Rentan hanya agregat anonim), sedangkan BTT & DSP dikecualikan sebagai tanggung jawab keuangan spesifik.",
-        "Cetak & Bagikan Kwitansi Tanda Terima Donasi & CSR Ber-TTE Petugas Sesi Login, Hardening R8/ProGuard, Aturan Cloud Firestore Produksi Terpasang (Deploy & Verifikasi Emulator 17/17), serta Pembaruan In-Place Build 31 (versionCode 31 / versionName 2.1.2)."
+        "Modul SLA & Akuntabilitas Kalaksa 25 Menit (Room v39): Pengawasan otomatis batas waktu 25 menit (1.500.000 ms) sejak laporan warga diterima hingga SPT terbit via WorkManager (periodik 15 menit + one-time presisi 25 menit), AlertDialog wajib non-dismissible khusus Kalaksa/Manajer (min. 10 karakter, offline-first PENDING_RELAY → Firestore SetOptions.merge()), serta Kartu Umpan Balik Kalaksa pada Riwayat Laporan Warga dengan Toast satu kali (SharedPreferences).",
+        "Modul Mandat Delegasi SLA (Room v40): Penetapan pejabat standby, aktivasi mandat (6/12/24/kustom jam, alasan ≥10 karakter, teks konfirmasi wajib), pencabutan mandat, riwayat 20 terakhir, kedaluwarsa otomatis di SlaMonitorWorker, notifikasi lokal ke perangkat delegate, jejak audit lengkap (SET_STANDBY_DELEGATE, ACTIVATE_DELEGATION, REVOKE_DELEGATION), layar Tactical Dark HUD khusus Kalaksa/delegate baca-saja, serta banner oranye mode DELEGATED lengkap dengan pencatatan slaActedByNip & slaDelegationId.",
+        "Peningkatan Keterbacaan & Aksesibilitas Mode HUD Lintas Modul: Penyelarasan seluruh chip filter kontras tinggi menggunakan standar HudFilterChipDefaults pada layar komando utama, panel routing/alat berat, E-Office, DIBI, donasi, portal eksternal, dapur/WASH, dan mesh relay agar teks tetap tajam bagi pengguna dengan gangguan penglihatan.",
+        "Sinkronisasi Dokumen Admin, Aturan Cloud Firestore & Pembaruan Build 32: Sinkronisasi penuh modul baru ke Dokumen Sesi Login Admin (AdminMasterPrdSection), MASTER_PRD.md & ROADMAP.md, penambahan aturan keamanan Firestore untuk koleksi sla_delegation_mandates, sla_delegation_standby serta update SLA terdelegasi, pengaktifan build cache Gradle aman, dan Pembaruan In-Place Build 32 (versionCode 32 / versionName 2.1.3)."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.1.2",
+        releaseDate = "19 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Stabil v2.1.2: Penguatan Modul Dapur Umum & WASH Posko, 6 Klaster Komando TRC (Tab 0–22 • Room v31), Destana/KSB/SPAB & Prioritas Evakuasi Warga Rentan",
+        highlights = listOf(
+            "Pembaruan & Audit Menyeluruh Dapur Umum & WASH Posko (Tab 16 • Room v24): Penyelarasan koneksi Firestore ke database resmi aplikasi (menghapus fallback database default), guard Mode Demo/Sandbox agar data latihan tidak mencemari cloud, pengisian cepat porsi makan (-10 / input angka / +10), input total pengungsi WASH adaptif + validasi jamban berfungsi, perluasan RBAC petugas BPBD, aturan Firestore tervalidasi skema, serta pemetaan navigasi tab langsung.",
+            "Manajemen Operasional Destana (20 Indikator), KSB & SPAB (Tab 21 • Room v30) serta Prioritas Evakuasi Warga Rentan Pra-Bencana (Tab 22 • Room v31): Penilaian 20 indikator Perka BNPB 1/2012 & SNI 8357:2017, KSB/lumbung sosial (Permensos 128/2011), 3 Pilar SPAB (Permendikbud 33/2019), jadwal/BA gladi, serta basis data BNBA warga rentan pra-bencana ber-skoring otomatis P1/P2/P3, masking bawaan & persetujuan wajib UU PDP No. 27/2022, dan 8 dasar hukum resmi.",
+            "Modul Operasional Darurat Lengkap Terpasang: Cetak PDF & TTE QR Form Rapid Ketua TRC BPBD Kabupaten Mukomuko, Siklus Waktu Resmi Status Keadaan Darurat (Room v25), RFL/PHK & Antemortem DVI (Tab 17 • Room v26), BTT & DSP (Tab 18 • Room v27), Huntara & Perlindungan Rentan GEDSI/Disabilitas/GBV/TPKS/CFS (Tab 19 • Room v28), serta Penanganan Aset Mata Pencaharian & Evakuasi Ternak (Tab 20 • Room v29).",
+            "Koneksi Otomatis Lintas Modul ke Laporan Harian Pusdalops & Bilah Koordinasi HUD: Seluruh modul operasional (termasuk Destana/KSB/SPAB & ringkasan agregat non-PII Prioritas Evakuasi Warga Rentan Tab 22) otomatis terhubung menjadi sajian ringkasan pimpinan di Laporan Harian Pusdalops & PDF saat terjadi kejadian bencana/data aktif (RFL/GBV/Rentan hanya agregat anonim), sedangkan BTT & DSP dikecualikan sebagai tanggung jawab keuangan spesifik.",
+            "Cetak & Bagikan Kwitansi Tanda Terima Donasi & CSR Ber-TTE Petugas Sesi Login, Hardening R8/ProGuard, Aturan Cloud Firestore Produksi Terpasang (Deploy & Verifikasi Emulator 17/17), serta Pembaruan In-Place Build 31 (versionCode 31 / versionName 2.1.2)."
+        )
+    ),
     VersionChangelog(
         version = "2.1.1",
         releaseDate = "18 Desember 2026",
@@ -412,8 +425,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.1.2",
-    val latestVersion: String = "2.1.2",
+    val currentVersion: String = "2.1.3",
+    val latestVersion: String = "2.1.3",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -425,9 +438,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.1.2",
+    val lastCheckedVersion: String = "2.1.3",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.2 \"Penguatan Dapur Umum & WASH Posko, Destana/KSB/SPAB & Prioritas Evakuasi Warga Rentan\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.3 \"SLA & Akuntabilitas Kalaksa 25 Menit, Mandat Delegasi SLA (Room v40) & Kontras Tinggi HUD\" terbaru secara permanen.",
     val packageSizeMb: Float = 21.2f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

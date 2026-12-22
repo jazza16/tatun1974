@@ -54,7 +54,18 @@ data class CitizenDisasterReportEntity(
     val kalaksaReasonAt: Long? = null,
     val kalaksaNip: String? = null,
     val slaActedByNip: String? = null,
-    val slaDelegationId: String? = null
+    val slaDelegationId: String? = null,
+    val jenisPelapor: String = "WARGA",
+    val asalInstansi: String? = null,
+    val nomorSurat: String? = null,
+    val tanggalSurat: Long? = null,
+    val perihalSurat: String? = null,
+    val dokumenSuratUrl: String? = null,
+    val dokumenSuratNama: String? = null,
+    val dokumenSuratSize: Long? = null,
+    val dokumenSuratMime: String? = null,
+    val archiveId: String? = null,
+    val archivedAt: Long? = null
 ) {
     fun effectiveUpdatedAt(): Long = maxOf(updatedAt, timestamp)
 }

@@ -90,6 +90,8 @@ import com.example.data.repository.PoskoKitchenWashManager
 import com.example.data.repository.PoskoKitchenWashSyncManager
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.WashPoskoRingkasan
+import com.example.ui.sop.SopGate
+import com.example.ui.sop.SopInfoIcon
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -342,6 +344,12 @@ private fun PoskoKitchenWashPanelContent(
         else -> KitchenWashHudColors.Slate
     }
 
+    SopGate(
+        sopId = "SOP_DAPUR_WASH",
+        officerNip = effectiveNip,
+        officerName = effectiveName,
+        officerRole = effectiveRole
+    ) {
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -399,6 +407,13 @@ private fun PoskoKitchenWashPanelContent(
                             }
                         }
 
+                        SopInfoIcon(
+                            sopId = "SOP_DAPUR_WASH",
+                            officerNip = effectiveNip,
+                            officerName = effectiveName,
+                            officerRole = effectiveRole,
+                            tint = KitchenWashHudColors.Cyan
+                        )
                         IconButton(
                             onClick = {
                                 scope.launch {
@@ -896,6 +911,7 @@ private fun PoskoKitchenWashPanelContent(
                 }
             }
         }
+    }
     }
 }
 

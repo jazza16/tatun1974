@@ -661,6 +661,16 @@ fun CitizenReportScreen(
     var reporterPhone by rememberSaveable { mutableStateOf("") }
     var additionalNotes by rememberSaveable { mutableStateOf("") }
 
+    // Lampiran Surat / Proposal (Opsional — laporan institusional & warga)
+    var jenisPelapor by rememberSaveable { mutableStateOf(com.example.model.CitizenReporterTypes.WARGA) }
+    var asalInstansi by rememberSaveable { mutableStateOf("") }
+    var nomorSurat by rememberSaveable { mutableStateOf("") }
+    var tanggalSurat by rememberSaveable { mutableStateOf<Long?>(null) }
+    var perihalSurat by rememberSaveable { mutableStateOf("") }
+    var selectedSuratAttachment by remember {
+        mutableStateOf<com.example.data.api.CitizenSuratStorageHelper.LocalSuratAttachment?>(null)
+    }
+
     // Autofill otomatis saat tombol "Tindak Lanjuti" diklik dari Rilis Resmi Hotspot BMKG / Sipongi
     LaunchedEffect(pendingHotspotFollowUpDraft?.requestId) {
         val draft = pendingHotspotFollowUpDraft ?: return@LaunchedEffect
@@ -2372,6 +2382,29 @@ fun CitizenReportScreen(
                             }
                         }
 
+                        // Blok Lampiran Surat / Proposal (Opsional) untuk laporan institusional & warga
+                        item {
+                            CitizenSuratFormSection(
+                                jenisPelapor = jenisPelapor,
+                                onJenisPelaporChange = { jenisPelapor = it },
+                                asalInstansi = asalInstansi,
+                                onAsalInstansiChange = { asalInstansi = it },
+                                nomorSurat = nomorSurat,
+                                onNomorSuratChange = { nomorSurat = it },
+                                tanggalSurat = tanggalSurat,
+                                onTanggalSuratChange = { tanggalSurat = it },
+                                perihalSurat = perihalSurat,
+                                onPerihalSuratChange = { perihalSurat = it },
+                                selectedAttachment = selectedSuratAttachment,
+                                onAttachmentSelected = { selectedSuratAttachment = it },
+                                onValidationError = { errorMsg ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(message = errorMsg)
+                                    }
+                                }
+                            )
+                        }
+
                         // Dedicated Card: Deskripsi Kejadian / Jenis Bencana Lainnya (Wajib Diisi)
                         item {
                             Card(
@@ -2595,10 +2628,13 @@ fun CitizenReportScreen(
                                     if (isSubmittingReport) return@Button
                                     val nowMs = System.currentTimeMillis()
                                     val reportId = "LAP-MMK-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs)) + "-R" + (100..999).random()
+                                     val pendingSurat = selectedSuratAttachment
                                      val isOnlineNow = com.example.data.sync.OfflineReportConnectivityMonitor.refreshConnectivityState(context)
                                      isSubmittingReport = true
                                      submitStatusLabel = if (!isOnlineNow) {
                                          FirestoreHelper.OFFLINE_REPORT_SAVED_MESSAGE
+                                     } else if (pendingSurat != null) {
+                                         "Mengunggah surat..."
                                      } else if (!photoUriString.isNullOrBlank() || rawCameraBitmap != null || cameraCapturedBitmap != null) {
                                          "Mengunggah foto bukti GPS ke server (0-100%)..."
                                      } else {
@@ -2606,6 +2642,50 @@ fun CitizenReportScreen(
                                      }
 
                                      coroutineScope.launch {
+                                         var uploadedSuratUrl: String? = null
+                                         var uploadedSuratNama: String? = null
+                                         var uploadedSuratSize: Long? = null
+                                         var uploadedSuratMime: String? = null
+
+                                         if (pendingSurat != null) {
+                                             if (isOnlineNow) {
+                                                 submitStatusLabel = "Mengunggah surat..."
+                                             }
+                                             when (
+                                                 val suratOutcome = com.example.data.api.CitizenSuratStorageHelper.uploadDokumenSurat(
+                                                     context = context,
+                                                     reportId = reportId,
+                                                     uri = android.net.Uri.parse(pendingSurat.uriString),
+                                                     overrideMime = pendingSurat.mimeType,
+                                                     overrideName = pendingSurat.fileName
+                                                 )
+                                             ) {
+                                                 is com.example.data.api.CitizenSuratStorageHelper.UploadOutcome.Success -> {
+                                                     uploadedSuratUrl = suratOutcome.uploaded.url
+                                                     uploadedSuratNama = suratOutcome.uploaded.nama
+                                                     uploadedSuratSize = suratOutcome.uploaded.size
+                                                     uploadedSuratMime = suratOutcome.uploaded.mime
+                                                 }
+                                                 is com.example.data.api.CitizenSuratStorageHelper.UploadOutcome.DeferredOffline -> {
+                                                     uploadedSuratUrl = null
+                                                     uploadedSuratNama = suratOutcome.fileName
+                                                     uploadedSuratSize = suratOutcome.sizeBytes
+                                                     uploadedSuratMime = suratOutcome.mimeType
+                                                 }
+                                                 is com.example.data.api.CitizenSuratStorageHelper.UploadOutcome.ValidationFailed -> {
+                                                     isSubmittingReport = false
+                                                     submitStatusLabel = ""
+                                                     snackbarHostState.showSnackbar(message = suratOutcome.message)
+                                                     return@launch
+                                                 }
+                                             }
+                                             if (isOnlineNow && (!photoUriString.isNullOrBlank() || rawCameraBitmap != null || cameraCapturedBitmap != null)) {
+                                                 submitStatusLabel = "Mengunggah foto bukti GPS ke server (0-100%)..."
+                                             } else if (isOnlineNow) {
+                                                 submitStatusLabel = "Mengirim laporan resmi ke PUSDALOPS BPBD..."
+                                             }
+                                         }
+
                                          // Pastikan jika ada foto kamera, gambar yang di-upload adalah hasil render watermark GPS final
                                          val finalWatermarkedPhotoUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                              val sourceRaw = rawCameraBitmap
@@ -2630,6 +2710,9 @@ fun CitizenReportScreen(
                                              }
                                          }
 
+                                         val normalizedJenisPelapor = com.example.model.CitizenReporterTypes.normalize(jenisPelapor)
+                                         val isInstitutional = com.example.model.CitizenReporterTypes.isInstitutional(normalizedJenisPelapor)
+
                                          val report = CitizenDisasterReport(
                                              id = reportId,
                                              disasterType = selectedDisasterType,
@@ -2647,12 +2730,31 @@ fun CitizenReportScreen(
                                              photoUri = finalWatermarkedPhotoUri,
                                              reporterName = reporterName.ifBlank { "Warga $selectedDistrict" },
                                              reporterPhone = reporterPhone,
+                                             reporterDeviceId = com.example.security.CitizenHoaxBlockManager.resolveDeviceBindingHash(context),
                                              additionalNotes = additionalNotes,
                                              timestamp = nowMs,
                                              status = com.example.model.CitizenReportStatusHelper.STATUS_DIPROSES,
                                              updatedAt = nowMs,
-                                             isSyncedToCloud = false
+                                             isSyncedToCloud = false,
+                                             jenisPelapor = normalizedJenisPelapor,
+                                             asalInstansi = if (isInstitutional) asalInstansi.trim().ifBlank { null } else null,
+                                             nomorSurat = if (isInstitutional) nomorSurat.trim().ifBlank { null } else null,
+                                             tanggalSurat = if (isInstitutional) tanggalSurat else null,
+                                             perihalSurat = if (isInstitutional) perihalSurat.trim().ifBlank { null } else null,
+                                             dokumenSuratUrl = uploadedSuratUrl,
+                                             dokumenSuratNama = uploadedSuratNama,
+                                             dokumenSuratSize = uploadedSuratSize,
+                                             dokumenSuratMime = uploadedSuratMime
                                          )
+
+                                         val resetSuratForm = {
+                                             jenisPelapor = com.example.model.CitizenReporterTypes.WARGA
+                                             asalInstansi = ""
+                                             nomorSurat = ""
+                                             tanggalSurat = null
+                                             perihalSurat = ""
+                                             selectedSuratAttachment = null
+                                         }
 
                                          if (onSubmitReportWithResult != null) {
                                              onSubmitReportWithResult(report) { result ->
@@ -2669,6 +2771,7 @@ fun CitizenReportScreen(
                                                      }
                                                      return@onSubmitReportWithResult
                                                  }
+                                                 resetSuratForm()
                                                  submittedReportId = reportId
                                                  trackingReportIdQuery = reportId
                                                  if (result.deferredOffline || !result.syncedToCloud || !isOnlineNow) {
@@ -2687,6 +2790,7 @@ fun CitizenReportScreen(
                                              }
                                          } else {
                                              onSubmitReport(report)
+                                             resetSuratForm()
                                              isSubmittingReport = false
                                              submitStatusLabel = ""
                                              lastSubmitResult = null

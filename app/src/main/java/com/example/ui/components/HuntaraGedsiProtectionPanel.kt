@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Accessible
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.HomeWork
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
@@ -57,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +83,10 @@ import com.example.data.local.GbvProtectionReportEntity
 import com.example.data.local.HuntaraUnitEntity
 import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.HuntaraGedsiManager
+import com.example.data.sop.SopGbvAuditLogger
+import com.example.data.sop.SopGbvPrefs
+import com.example.ui.sop.SopGate
+import com.example.ui.sop.SopInfoIcon
 import com.example.model.AidFulfillmentStatus
 import com.example.model.DisabilityAidType
 import com.example.model.GbvCaseStatus
@@ -138,6 +144,28 @@ fun HuntaraGedsiProtectionPanel(
 
     var activeSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: Huntara, 1: Disabilitas/CFS, 2: GBV, 3: Dasar Hukum
     var isSyncing by remember { mutableStateOf(false) }
+
+    // State SOP TPKS/GBV in-app (offline-first, khusus sub-tab Kanal Aman GBV)
+    var showSopOnboardingDialog by remember { mutableStateOf(false) }
+    var showSopSheet by remember { mutableStateOf(false) }
+    var sopSheetIsOnboarding by remember { mutableStateOf(false) }
+    var sopSheetIsQuickMode by remember { mutableStateOf(false) }
+
+    val openSopSheet: (String, Boolean, Boolean) -> Unit = { konteks, onboarding, quickMode ->
+        sopSheetIsOnboarding = onboarding
+        sopSheetIsQuickMode = quickMode
+        showSopSheet = true
+        SopGbvAuditLogger.logOpen(
+            context = context,
+            scope = scope,
+            nip = effectiveOfficerNip,
+            officerName = officerName,
+            officerRole = officerRole,
+            konteks = konteks
+        )
+    }
+
+    // Onboarding/ACK SOP_GBV kini dikelola terpusat oleh SopGate (versioned, offline-first).
 
     val compliantUnits = remember(units) {
         units.count {
@@ -304,7 +332,7 @@ fun HuntaraGedsiProtectionPanel(
                     Triple(0, "Bilik Huntara", "subtab_huntara_units"),
                     Triple(1, "Disabilitas & CFS", "subtab_disability_cfs"),
                     Triple(2, "Kanal Aman GBV", "subtab_gbv_safe_channel"),
-                    Triple(3, "Dasar Hukum Riil", "subtab_huntara_legal")
+                    Triple(3, "Dasar Hukum", "subtab_huntara_legal")
                 ).forEach { (idx, label, tag) ->
                     val selected = activeSubTab == idx
                     FilterChip(
@@ -439,82 +467,98 @@ fun HuntaraGedsiProtectionPanel(
             }
 
             2 -> {
-                item {
-                    GbvSafeChannelFormCard(
-                        onSubmit = { loc, district, category, alias, minor, summary, action, agency, consent ->
-                            scope.launch {
-                                val res = manager.submitGbvReport(
-                                    incidentId = incidentId,
-                                    huntaraOrPosko = loc,
-                                    district = district,
-                                    category = category,
-                                    victimAliasInput = alias,
-                                    isMinorUnder18 = minor,
-                                    incidentSummary = summary,
-                                    immediateSafetyAction = action,
-                                    referralAgency = agency,
-                                    confidentialityConsent = consent,
-                                    reporterRole = officerRole,
-                                    context = context,
-                                    officerNip = effectiveOfficerNip
+                item(key = "gbv_sop_gate_container") {
+                    SopGate(
+                        sopId = "SOP_GBV",
+                        officerNip = effectiveOfficerNip,
+                        officerName = officerName,
+                        officerRole = officerRole
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (canReadFullGbv && gbvReports.any { isCriticalGbvCase(it) }) {
+                                SopGbvCriticalBanner(
+                                    onOpenSop = { openSopSheet("dari kasus", false, false) }
                                 )
-                                Toast.makeText(
-                                    context,
-                                    res.fold(
-                                        onSuccess = { "Laporan rahasia ${it.reportId} diterima." },
-                                        onFailure = { it.message ?: "Gagal mengirim laporan aman." }
-                                    ),
-                                    Toast.LENGTH_LONG
-                                ).show()
                             }
-                        }
-                    )
-                }
-                if (!canReadFullGbv) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1633)),
-                            border = BorderStroke(1.dp, HntPurple.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("card_gbv_rbac_locked")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(Icons.Default.Lock, contentDescription = "Akses detail dibatasi", tint = HntPurple)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Akses Detail Dilindungi (UU TPKS Ps. 68)",
-                                        color = HntPurple,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    )
-                                    Text(
-                                        text = "Terdapat ${gbvReports.size} laporan agregat anonim. Rincian kasus hanya dapat dibaca Pimpinan, Pengawas/Sekretaris, Koord. Administrasi, Tenaga Kesehatan/Psikolog, & Petugas PPA/Dinsos.",
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else if (gbvReports.isEmpty()) {
-                    item { HntEmptyCard("Tidak ada laporan pada Kanal Aman GBV/TPKS.") }
-                } else {
-                    items(gbvReports, key = { it.reportId }) { report ->
-                        GbvReportItemCard(
-                            report = report,
-                            onUpdateStatus = { newStatus, agency ->
-                                scope.launch {
-                                    val res = manager.updateGbvProgress(report.reportId, newStatus, agency, officerRole, context)
-                                    res.onFailure {
-                                        Toast.makeText(context, it.message ?: "Gagal memperbarui status.", Toast.LENGTH_SHORT).show()
+                            GbvSafeChannelFormCard(
+                                officerNip = effectiveOfficerNip,
+                                officerName = officerName,
+                                officerRole = officerRole,
+                                onSubmit = { loc, district, category, alias, minor, summary, action, agency, consent ->
+                                    scope.launch {
+                                        val res = manager.submitGbvReport(
+                                            incidentId = incidentId,
+                                            huntaraOrPosko = loc,
+                                            district = district,
+                                            category = category,
+                                            victimAliasInput = alias,
+                                            isMinorUnder18 = minor,
+                                            incidentSummary = summary,
+                                            immediateSafetyAction = action,
+                                            referralAgency = agency,
+                                            confidentialityConsent = consent,
+                                            reporterRole = officerRole,
+                                            context = context,
+                                            officerNip = effectiveOfficerNip
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            res.fold(
+                                                onSuccess = { "Laporan rahasia ${it.reportId} diterima." },
+                                                onFailure = { it.message ?: "Gagal mengirim laporan aman." }
+                                            ),
+                                            Toast.LENGTH_LONG
+                                        ).show()
                                     }
                                 }
+                            )
+                            if (!canReadFullGbv) {
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1633)),
+                                    border = BorderStroke(1.dp, HntPurple.copy(alpha = 0.6f)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("card_gbv_rbac_locked")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(Icons.Default.Lock, contentDescription = "Akses detail dibatasi", tint = HntPurple)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Akses Detail Dilindungi (UU TPKS Ps. 68)",
+                                                color = HntPurple,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp
+                                            )
+                                            Text(
+                                                text = "Terdapat ${gbvReports.size} laporan agregat anonim. Rincian kasus hanya dapat dibaca Pimpinan, Pengawas/Sekretaris, Koord. Administrasi, Tenaga Kesehatan/Psikolog, & Petugas PPA/Dinsos.",
+                                                color = Color(0xFFCBD5E1),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            } else if (gbvReports.isEmpty()) {
+                                HntEmptyCard("Tidak ada laporan pada Kanal Aman GBV/TPKS.")
+                            } else {
+                                gbvReports.forEach { report ->
+                                    GbvReportItemCard(
+                                        report = report,
+                                        onOpenQuickSop = { openSopSheet("dari kasus", false, true) },
+                                        onUpdateStatus = { newStatus, agency ->
+                                            scope.launch {
+                                                val res = manager.updateGbvProgress(report.reportId, newStatus, agency, officerRole, context)
+                                                res.onFailure {
+                                                    Toast.makeText(context, it.message ?: "Gagal memperbarui status.", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -555,6 +599,36 @@ fun HuntaraGedsiProtectionPanel(
                 }
             }
         }
+    }
+
+    if (showSopOnboardingDialog) {
+        SopGbvOnboardingDialog(
+            onOpenSop = {
+                showSopOnboardingDialog = false
+                openSopSheet("dari onboarding", true, false)
+            },
+            onDismiss = { showSopOnboardingDialog = false }
+        )
+    }
+
+    if (showSopSheet) {
+        SopGbvSheet(
+            isOnboarding = sopSheetIsOnboarding,
+            isQuickMode = sopSheetIsQuickMode,
+            onAcknowledge = {
+                SopGbvPrefs.markAcknowledged(context, effectiveOfficerNip)
+                SopGbvAuditLogger.logAck(
+                    context = context,
+                    scope = scope,
+                    nip = effectiveOfficerNip,
+                    officerName = officerName,
+                    officerRole = officerRole
+                )
+                showSopSheet = false
+                Toast.makeText(context, "SOP TPKS/GBV telah dibaca & disetujui.", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showSopSheet = false }
+        )
     }
 }
 
@@ -962,6 +1036,9 @@ private fun DisabilityAidItemCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GbvSafeChannelFormCard(
+    officerNip: String = "",
+    officerName: String = "",
+    officerRole: String = "",
     onSubmit: (String, String, GbvIncidentCategory, String, Boolean, String, String, GbvReferralAgency, Boolean) -> Unit
 ) {
     val districts = remember { MukomukoDistricts.list.map { it.name } }
@@ -990,6 +1067,14 @@ private fun GbvSafeChannelFormCard(
                     Text("Kanal Aman Pelaporan GBV / TPKS", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     Text("Anonim/alias • Tanpa nama lengkap & HP korban (UU TPKS Ps. 68)", color = HntPurple, fontSize = 10.sp)
                 }
+                SopInfoIcon(
+                    sopId = "SOP_GBV",
+                    officerNip = officerNip,
+                    officerName = officerName,
+                    officerRole = officerRole,
+                    tint = HntCyan,
+                    contentDescription = "Buka SOP Pelaporan TPKS/GBV"
+                )
             }
             OutlinedTextField(
                 value = location,
@@ -1085,17 +1170,30 @@ private fun GbvSafeChannelFormCard(
     }
 }
 
+private fun isCriticalGbvCase(report: GbvProtectionReportEntity): Boolean {
+    val statusUpper = report.caseStatus.trim().uppercase(Locale.ROOT)
+    if (statusUpper.contains("KRITIS")) return true
+    val isResolved = statusUpper == GbvCaseStatus.SELESAI_AMAN.code
+    return !isResolved && (
+        report.isMinorUnder18 ||
+            report.category.equals(GbvIncidentCategory.KEKERASAN_SEKSUAL_TPKS.code, ignoreCase = true) ||
+            report.category.equals(GbvIncidentCategory.EKSPLOITASI_PENELANTARAN_ANAK.code, ignoreCase = true)
+        )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GbvReportItemCard(
     report: GbvProtectionReportEntity,
+    onOpenQuickSop: () -> Unit = {},
     onUpdateStatus: (GbvCaseStatus, GbvReferralAgency) -> Unit
 ) {
     val status = GbvCaseStatus.fromCode(report.caseStatus)
     val agency = GbvReferralAgency.fromCode(report.referralAgency)
+    val isCritical = isCriticalGbvCase(report)
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1429)),
-        border = BorderStroke(1.dp, HntPurple.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, if (isCritical) HntRed.copy(alpha = 0.85f) else HntPurple.copy(alpha = 0.55f)),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1107,7 +1205,10 @@ private fun GbvReportItemCard(
                     fontSize = 12.5.sp,
                     modifier = Modifier.weight(1f)
                 )
-                HntBadge(status.shortLabel, HntPurple)
+                HntBadge(status.shortLabel, if (isCritical) HntRed else HntPurple)
+            }
+            if (isCritical) {
+                SopGbvCriticalBanner(onOpenSop = onOpenQuickSop)
             }
             Text("Alias: ${report.victimAliasCode} • ${report.huntaraOrPosko} (${report.district})", color = Color(0xFFCBD5E1), fontSize = 11.sp)
             if (report.isMinorUnder18) HntBadge("PERLINDUNGAN_ANAK_<18", HntRed)
@@ -1115,7 +1216,36 @@ private fun GbvReportItemCard(
             if (report.immediateSafetyAction.isNotBlank()) {
                 Text("Pengamanan: ${report.immediateSafetyAction}", color = HntAmber, fontSize = 11.sp)
             }
-            Text("Rujukan: ${agency.label} • ${HuntaraGedsiEvaluator.formatTimestampWib(report.createdAt)}", color = HntCyan, fontSize = 10.5.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Rujukan: ${agency.label} • ${HuntaraGedsiEvaluator.formatTimestampWib(report.createdAt)}",
+                    color = HntCyan,
+                    fontSize = 10.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = onOpenQuickSop,
+                    border = BorderStroke(1.dp, HntCyan.copy(alpha = 0.65f)),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_gbv_sop_cepat_${report.reportId}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = "Buka SOP Cepat",
+                        tint = HntCyan,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("SOP Cepat", color = HntCyan, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, softWrap = false)
+                }
+            }
             HorizontalDivider(color = HntBorder)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GbvCaseStatus.entries.forEach { target ->

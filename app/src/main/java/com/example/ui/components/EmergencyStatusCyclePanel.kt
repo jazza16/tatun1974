@@ -554,7 +554,7 @@ fun EmergencyStatusCyclePanel(
                 CycleSubTabChip("Aksi SK & Fase", selectedSubTab == 0, Icons.Default.Schedule, "tab_cycle_action") {
                     selectedSubTab = 0
                 }
-                CycleSubTabChip("Dasar Hukum Riil (${EmergencyStatusLegalBasisCatalog.PRIMARY_REGULATIONS.size})", selectedSubTab == 1, Icons.Default.Balance, "tab_cycle_legal") {
+                CycleSubTabChip("Dasar Hukum (${EmergencyStatusLegalBasisCatalog.PRIMARY_REGULATIONS.size})", selectedSubTab == 1, Icons.Default.Balance, "tab_cycle_legal") {
                     selectedSubTab = 1
                 }
                 CycleSubTabChip("Riwayat SK (${cycleLogs.size})", selectedSubTab == 2, Icons.Default.History, "tab_cycle_history") {
@@ -890,7 +890,7 @@ fun EmergencyStatusCyclePanel(
                 }
 
                 1 -> {
-                    // Dasar Hukum Riil Terverifikasi
+                    // Dasar Hukum Terverifikasi
                     Text(
                         text = "PAYUNG HUKUM STATUS KEADAAN DARURAT BENCANA",
                         fontSize = 10.5.sp,

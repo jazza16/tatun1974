@@ -71,9 +71,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TacticalMeshRelayPacketEntity::class,
         DibiExportAuditEntity::class,
         SlaDelegationMandateEntity::class,
-        SlaDelegationStandbyEntity::class
+        SlaDelegationStandbyEntity::class,
+        EofficeArchiveEntity::class
     ],
-    version = 40,
+    version = 42,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -111,6 +112,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tacticalMeshRelayDao(): TacticalMeshRelayDao
     abstract fun dibiExportAuditDao(): DibiExportAuditDao
     abstract fun slaDelegationDao(): SlaDelegationDao
+    abstract fun eofficeArchiveDao(): EofficeArchiveDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1221,6 +1223,61 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_40_41 = object : Migration(40, 41) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `jenisPelapor` TEXT NOT NULL DEFAULT 'WARGA'")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `asalInstansi` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `nomorSurat` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `tanggalSurat` INTEGER")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `perihalSurat` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratUrl` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratNama` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratSize` INTEGER")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratMime` TEXT")
+            }
+        }
+
+        val MIGRATION_41_42 = object : Migration(41, 42) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `eoffice_archives` (
+                        `archiveId` TEXT NOT NULL,
+                        `reportId` TEXT NOT NULL,
+                        `jenisPelapor` TEXT NOT NULL,
+                        `asalInstansi` TEXT NOT NULL,
+                        `kecamatan` TEXT NOT NULL,
+                        `nomorSurat` TEXT NOT NULL,
+                        `tanggalSurat` INTEGER NOT NULL,
+                        `perihalSurat` TEXT NOT NULL,
+                        `kategoriArsip` TEXT NOT NULL,
+                        `fileUrl` TEXT NOT NULL,
+                        `thumbnailUrl` TEXT NOT NULL,
+                        `fileSize` INTEGER NOT NULL,
+                        `fileSizeOriginal` INTEGER NOT NULL,
+                        `mimeType` TEXT NOT NULL,
+                        `tahun` INTEGER NOT NULL,
+                        `bulan` INTEGER NOT NULL,
+                        `petugasVerifikasi` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`archiveId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_reportId` ON `eoffice_archives` (`reportId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_tahun_bulan` ON `eoffice_archives` (`tahun`, `bulan`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_kecamatan` ON `eoffice_archives` (`kecamatan`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_jenisPelapor` ON `eoffice_archives` (`jenisPelapor`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_kategoriArsip` ON `eoffice_archives` (`kategoriArsip`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_status` ON `eoffice_archives` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_syncStatus` ON `eoffice_archives` (`syncStatus`)")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `archiveId` TEXT")
+                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `archivedAt` INTEGER")
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1252,7 +1309,9 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_36_37,
                     MIGRATION_37_38,
                     MIGRATION_38_39,
-                    MIGRATION_39_40
+                    MIGRATION_39_40,
+                    MIGRATION_40_41,
+                    MIGRATION_41_42
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

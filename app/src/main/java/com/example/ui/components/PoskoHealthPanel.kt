@@ -83,6 +83,8 @@ import com.example.data.repository.PoskoKlbEvaluationResult
 import com.example.data.repository.PoskoKlbStatus
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.sync.PoskoHealthSyncManager
+import com.example.ui.sop.SopGate
+import com.example.ui.sop.SopInfoIcon
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -326,6 +328,12 @@ fun PoskoHealthPanel(
     val effectiveLat = currentLat ?: selectedPoskoItem.latitude
     val effectiveLon = currentLon ?: selectedPoskoItem.longitude
 
+    SopGate(
+        sopId = "SOP_KESEHATAN_KLB",
+        officerNip = effectiveNip,
+        officerName = effectiveName,
+        officerRole = effectiveRole
+    ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -383,6 +391,13 @@ fun PoskoHealthPanel(
                             }
                         }
 
+                        SopInfoIcon(
+                            sopId = "SOP_KESEHATAN_KLB",
+                            officerNip = effectiveNip,
+                            officerName = effectiveName,
+                            officerRole = effectiveRole,
+                            tint = HealthHudColors.Cyan
+                        )
                         IconButton(
                             onClick = {
                                 if (isSyncing) return@IconButton
@@ -773,6 +788,7 @@ fun PoskoHealthPanel(
             },
             onDismiss = { dialTargetHospital = null }
         )
+    }
     }
 }
 
