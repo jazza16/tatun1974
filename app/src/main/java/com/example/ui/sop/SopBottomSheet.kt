@@ -564,7 +564,7 @@ fun SopBottomSheet(
 
 /**
  * Menampilkan teks langkah/aturan SOP dengan tautan interaktif otomatis untuk
- * 5 istilah populer glosarium (ACK, SLA, Ban Sarep, Triase 4 Warna, GBV).
+ * 5 istilah populer glosarium (ACK, SLA, Delegasi Mandat, Triase 4 Warna, GBV).
  */
 @Composable
 private fun SopGlossaryText(

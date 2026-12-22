@@ -62,7 +62,7 @@ object GlossaryAudiens {
 /**
  * Model satu entri istilah pada Glosarium SIPAGAR KITA (offline-first, lokal).
  *
- * @property id ID unik UPPER_SNAKE_CASE (contoh: "ACK", "BAN_SAREP", "TRIASE_4_WARNA").
+ * @property id ID unik UPPER_SNAKE_CASE (contoh: "ACK", "DELEGASI_MANDAT", "TRIASE_4_WARNA").
  * @property istilah Nama istilah yang ditampilkan kepada pengguna.
  * @property definisiSingkat Penjelasan singkat (≤15 kata, bahasa awam).
  * @property definisiPanjang Penjelasan lengkap (2–4 kalimat).

@@ -19,7 +19,7 @@ object GlossaryRegistry {
             kategori = GlossaryKategori.TEKNIS,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Audit Trail Internal SIPAGAR KITA",
-            terkait = listOf("AUDIT_TRAIL", "SLA", "BAN_SAREP")
+            terkait = listOf("AUDIT_TRAIL", "SLA", "DELEGASI_MANDAT")
         ),
         GlossaryEntry(
             id = "SLA",
@@ -30,14 +30,14 @@ object GlossaryRegistry {
             kategori = GlossaryKategori.TEKNIS,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Standar Pelayanan Minimal Kebencanaan BPBD",
-            terkait = listOf("ACK", "MANDAT_DELEGASI", "BAN_SAREP", "PUSDALOPS")
+            terkait = listOf("ACK", "MANDAT_DELEGASI", "DELEGASI_MANDAT", "PUSDALOPS")
         ),
         GlossaryEntry(
-            id = "BAN_SAREP",
-            istilah = "Ban Sarep",
-            definisiSingkat = "Pejabat pengganti sementara bila Kalaksa berhalangan mengambil keputusan.",
-            definisiPanjang = "Ban Sarep adalah mekanisme cadangan komando agar layanan darurat tidak berhenti saat pimpinan utama tidak dapat diakses. Melalui Mandat Delegasi resmi, wewenang seperti penerbitan SPT atau persetujuan kritis berpindah sementara ke pejabat yang ditunjuk. Setiap tindakan Ban Sarep tetap tercatat dengan identitas asli dalam Audit Trail.",
-            contoh = "Saat Kalaksa bertugas di luar daerah, Sekretaris BPBD aktif sebagai Ban Sarep untuk menyetujui SPT darurat.",
+            id = "DELEGASI_MANDAT",
+            istilah = "Delegasi Mandat",
+            definisiSingkat = "Pelimpahan wewenang resmi sementara kepada pejabat penerima mandat saat Kalaksa berhalangan.",
+            definisiPanjang = "Delegasi Mandat adalah mekanisme keberlanjutan komando agar layanan darurat tidak terhenti saat pimpinan utama berhalangan hadir atau menjalankan tugas lain. Melalui pelimpahan wewenang tertulis, tugas strategis seperti penerbitan SPT atau persetujuan kritis dijalankan sementara oleh pejabat penerima mandat yang ditunjuk. Setiap tindakan Delegasi Mandat tetap tercatat transparan bersama identitas asli dalam Audit Trail.",
+            contoh = "Saat Kalaksa bertugas di luar daerah, Sekretaris BPBD menjalankan peran penerima Delegasi Mandat untuk menyetujui SPT darurat.",
             kategori = GlossaryKategori.TEKNIS,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Mekanisme Delegasi Wewenang SIPAGAR KITA",
@@ -52,7 +52,7 @@ object GlossaryRegistry {
             kategori = GlossaryKategori.TEKNIS,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Tata Naskah Dinas & SOP Eskalasi BPBD",
-            terkait = listOf("BAN_SAREP", "SLA", "RBAC", "SPT")
+            terkait = listOf("DELEGASI_MANDAT", "SLA", "RBAC", "SPT")
         ),
         GlossaryEntry(
             id = "MESH_OFFLINE",
@@ -484,12 +484,12 @@ object GlossaryRegistry {
             id = "SPT",
             istilah = "SPT (Surat Perintah Tugas)",
             definisiSingkat = "Dokumen resmi penugasan personel atau TRC untuk turun ke lokasi bencana.",
-            definisiPanjang = "SPT adalah dasar hukum yang sah bagi petugas dan relawan terverifikasi saat menjalankan misi lapangan. Dokumen mencantumkan nama personel, lokasi penugasan, durasi, serta pengesahan pimpinan atau Ban Sarep. SPT melindungi hak dan kewajiban petugas sekaligus mencegah penugasan ilegal.",
+            definisiPanjang = "SPT adalah dasar hukum yang sah bagi petugas dan relawan terverifikasi saat menjalankan misi lapangan. Dokumen mencantumkan nama personel, lokasi penugasan, durasi, serta pengesahan pimpinan atau pejabat penerima Delegasi Mandat. SPT melindungi hak dan kewajiban petugas sekaligus mencegah penugasan ilegal.",
             contoh = "Kalaksa menerbitkan SPT ber-TTE kepada lima anggota TRC untuk berangkat menuju titik banjir.",
             kategori = GlossaryKategori.INSTANSI,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Tata Naskah Dinas BPBD",
-            terkait = listOf("TTE", "BAN_SAREP", "TRC", "PROOF_OF_WORK")
+            terkait = listOf("TTE", "DELEGASI_MANDAT", "TRC", "PROOF_OF_WORK")
         ),
         GlossaryEntry(
             id = "UPTD_PPA",
@@ -782,7 +782,7 @@ object GlossaryRegistry {
             id = "PERKA_BNPB_3_2016",
             istilah = "Perka BNPB No. 3 Tahun 2016",
             definisiSingkat = "Peraturan resmi tentang Sistem Komando Penanganan Darurat Bencana (SKPDB).",
-            definisiPanjang = "Perka BNPB No. 3 Tahun 2016 menjadi pedoman wajib pembentukan Posko, struktur komando insiden, dan koordinasi terpadu antar-lembaga saat siaga maupun tanggap darurat. Di SIPAGAR KITA, struktur penugasan SPT, delegasi Ban Sarep, dan sinergi OPD mengacu langsung pada peraturan ini.",
+            definisiPanjang = "Perka BNPB No. 3 Tahun 2016 menjadi pedoman wajib pembentukan Posko, struktur komando insiden, dan koordinasi terpadu antar-lembaga saat siaga maupun tanggap darurat. Di SIPAGAR KITA, struktur penugasan SPT, Delegasi Mandat, dan sinergi OPD mengacu langsung pada peraturan ini.",
             contoh = "Struktur organisasi Posko Utama tanggap darurat BPBD mengacu pada Perka BNPB No. 3 Tahun 2016.",
             kategori = GlossaryKategori.HUKUM,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),

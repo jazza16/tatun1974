@@ -11,7 +11,7 @@ object GlossaryProvider {
      */
     val popularInlineTerms: List<Pair<String, String>> = listOf(
         "Triase 4 Warna" to "TRIASE_4_WARNA",
-        "Ban Sarep" to "BAN_SAREP",
+        "Delegasi Mandat" to "DELEGASI_MANDAT",
         "ACK" to "ACK",
         "SLA" to "SLA",
         "GBV" to "GBV"
