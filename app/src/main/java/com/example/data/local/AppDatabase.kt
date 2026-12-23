@@ -1432,8 +1432,10 @@ abstract class AppDatabase : RoomDatabase() {
                 val appContext = context.applicationContext
                 val instance = try {
                     val candidate = buildRoomInstance(appContext)
-                    // Verifikasi integritas skema secara langsung; jika gagal pasca-update, pulihkan otomatis
-                    candidate.openHelper.writableDatabase
+                    // Verifikasi integritas skema secara langsung di background thread (hindari stall UI Thread saat Frame 1)
+                    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                        candidate.openHelper.writableDatabase
+                    }
                     candidate
                 } catch (t: Throwable) {
                     android.util.Log.e(

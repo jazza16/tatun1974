@@ -3,10 +3,16 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -302,7 +308,7 @@ fun TrcCommandAndRapidAssessmentScreen(
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
-    val isImeVisible = adaptiveInsets.imeBottomInset > 40.dp
+    val isImeVisible = adaptiveInsets.isKeyboardOpen
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -406,7 +412,11 @@ fun TrcCommandAndRapidAssessmentScreen(
                 .consumeWindowInsets(innerPadding)
         ) {
             // RINGKASAN KOMANDO INSIDEN & STATUS SIAGA HIDROMETEOROLOGI (otomatis terlipat saat keyboard aktif)
-            AnimatedVisibility(visible = !isImeVisible) {
+            AnimatedVisibility(
+                visible = !isImeVisible,
+                enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+                exit = fadeOut(tween(80)) + shrinkVertically(tween(110))
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -467,7 +477,11 @@ fun TrcCommandAndRapidAssessmentScreen(
             // 2. BARIS SUB-TAB INTERNAL KLASTER TERPILIH
             // Otomatis terlipat saat keyboard aktif di tab Mesh Chat agar kolom chat luas
             // =========================================================================
-            AnimatedVisibility(visible = !(isImeVisible && selectedTab == 5)) {
+            AnimatedVisibility(
+                visible = !(isImeVisible && selectedTab == 5),
+                enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+                exit = fadeOut(tween(80)) + shrinkVertically(tween(110))
+            ) {
                 Column {
                     Row(
                         modifier = Modifier
@@ -630,7 +644,11 @@ fun TrcCommandAndRapidAssessmentScreen(
                 }
             }
 
-            AnimatedVisibility(visible = !isImeVisible && selectedTab != 18) {
+            AnimatedVisibility(
+                visible = !isImeVisible && selectedTab != 18,
+                enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+                exit = fadeOut(tween(80)) + shrinkVertically(tween(110))
+            ) {
                 CrossModuleCoordinationStrip(
                     snapshot = crossOpsSnapshot,
                     selectedTabIndex = selectedTab,
@@ -641,6 +659,11 @@ fun TrcCommandAndRapidAssessmentScreen(
                 )
             }
 
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
             when (selectedTab) {
                 0 -> IncidentCommandSystemTab(
                     assessment = assessment,
@@ -926,6 +949,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                         incidentId = commandRecord.id
                     )
                 }
+            }
             }
         }
     }

@@ -165,7 +165,9 @@ class SyncController(
     private val _activeDevices = MutableStateFlow<List<DeviceHeartbeat>>(emptyList())
     val activeDevices: StateFlow<List<DeviceHeartbeat>> = _activeDevices.asStateFlow()
 
+    @Volatile
     private var reportsListener: ListenerRegistration? = null
+    @Volatile
     private var heartbeatsListener: ListenerRegistration? = null
     private var heartbeatJob: Job? = null
     private var latencyJob: Job? = null
@@ -176,37 +178,42 @@ class SyncController(
     @Volatile
     private var isFirstSnapshot = true
 
+    @Volatile
     private var authStateListener: com.google.firebase.auth.FirebaseAuth.AuthStateListener? = null
 
     init {
-        createNotificationChannel()
-        OfficerPushNotificationHelper.syncOfficerTopicSubscription(context)
         scope.launch {
+            runCatching { createNotificationChannel() }
+            runCatching { OfficerPushNotificationHelper.syncOfficerTopicSubscription(context) }
             runCatching {
                 if (weatherDao.getUnsyncedCitizenReports().isNotEmpty()) {
                     CitizenReportSyncWorker.enqueueWhenConnected(context)
                 }
             }
-        }
-        setupNetworkCallback()
-        attachRealtimeReportsListener()
-        startHeartbeatAndLatencyMonitoring()
-        val initOfficerAuth = OfficerAuthManager(context)
-        if (initOfficerAuth.isOfficerLoggedIn() && !initOfficerAuth.isDemoSession()) {
-            attachRealtimeHeartbeatsListener()
-        }
-        try {
-            val firebaseAuth = com.google.firebase.auth.FirebaseAuth.getInstance()
-            val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { _ ->
-                OfficerPushNotificationHelper.syncOfficerTopicSubscription(context)
-                startHeartbeatAndLatencyMonitoring()
-                attachRealtimeReportsListener()
-                syncModeWithOfficerSession()
+            runCatching { setupNetworkCallback() }
+            runCatching { attachRealtimeReportsListener() }
+            runCatching { startHeartbeatAndLatencyMonitoring() }
+            runCatching {
+                val initOfficerAuth = OfficerAuthManager(context)
+                if (initOfficerAuth.isOfficerLoggedIn() && !initOfficerAuth.isDemoSession()) {
+                    attachRealtimeHeartbeatsListener()
+                }
             }
-            authStateListener = listener
-            firebaseAuth.addAuthStateListener(listener)
-        } catch (e: Exception) {
-            Log.w(TAG, "FirebaseAuth listener skipped: ${e.message}")
+            try {
+                val firebaseAuth = com.google.firebase.auth.FirebaseAuth.getInstance()
+                val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { _ ->
+                    scope.launch {
+                        runCatching { OfficerPushNotificationHelper.syncOfficerTopicSubscription(context) }
+                        runCatching { startHeartbeatAndLatencyMonitoring() }
+                        runCatching { attachRealtimeReportsListener() }
+                        runCatching { syncModeWithOfficerSession() }
+                    }
+                }
+                authStateListener = listener
+                firebaseAuth.addAuthStateListener(listener)
+            } catch (e: Exception) {
+                Log.w(TAG, "FirebaseAuth listener skipped: ${e.message}")
+            }
         }
     }
 

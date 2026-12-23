@@ -9,6 +9,10 @@ import com.example.BuildConfig
 import com.example.data.local.AppDatabase
 import com.example.security.SecureStorageHelper
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Menangani pembersihan cache otomatis, migrasi database SQLite/Room yang aman,
@@ -56,40 +60,54 @@ object AppUpgradeSanitizer {
                     "Deteksi pembaruan aplikasi ($recordedVersionName [$recordedVersionCode] -> $currentVersionName [$currentVersionCode]). Menjalankan auto-sanitasi..."
                 )
 
-                // 1. Bersihkan direktori cache aplikasi (setara dengan "Hapus Cache" otomatis)
-                clearApplicationCaches(appContext)
-
-                // 2. Bersihkan notifikasi update yang masih menggantung di status bar
-                try {
-                    NotificationManagerCompat.from(appContext).cancel(UPDATE_NOTIFICATION_ID)
-                } catch (_: Exception) {
-                }
-
-                // 3. Hapus extra intent update lama agar tidak memicu loop update sesaat setelah APK baru terbuka
+                // 1. Hapus extra intent update lama agar tidak memicu loop update sesaat setelah APK baru terbuka
                 try {
                     launchIntent?.removeExtra("EXTRA_OPEN_UPDATE_SHEET")
                     launchIntent?.removeExtra("EXTRA_AUTO_START_UPDATE")
                 } catch (_: Exception) {
                 }
 
-                // 4. Sanitasi SharedPreferences agar bebas dari ClassCastException atau token Play Integrity usang
-                sanitizeSharedPreferencesOnUpgrade(appContext, currentVersionName)
+                // 2. Sanitasi ringan mukomuko_update_persistence secara langsung agar AppUpdatePreferences sinkron
+                try {
+                    val updatePrefs = appContext.getSharedPreferences("mukomuko_update_persistence", Context.MODE_PRIVATE)
+                    updatePrefs.edit()
+                        .clear()
+                        .putString("recorded_build_version", currentVersionName)
+                        .putString("installed_version", currentVersionName)
+                        .putString("latest_server_version", currentVersionName)
+                        .putString("last_checked_version", currentVersionName)
+                        .putBoolean("is_permanently_installed", true)
+                        .putString("dismissed_dialog_version", currentVersionName)
+                        .apply()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Gagal mereset mukomuko_update_persistence: ${e.message}")
+                }
 
-                // 5. Reset & bersihkan antrean WorkManager lama yang mungkin menyimpan nama kelas ter-obfuscate R8 dari versi lama
-                resetStaleWorkManagerJobs(appContext)
-
-                // 6. Pastikan database Room SQLite lama yang berbeda hash skema di-reset dengan aman jika berasal dari versi < 8
-                if (recordedVersionCode < 8) {
+                // 3. Reset database Room SQLite lama hanya jika benar-benar upgrade dari versi < 8
+                if (recordedVersionCode in 0..7) {
                     safelyResetLegacyDatabaseFiles(appContext)
                 }
 
-                // 7. Simpan penanda bahwa versi ini sudah disanitasi secara sinkron
+                // 4. Simpan penanda bahwa versi ini sudah diproses (non-blocking)
                 guardPrefs.edit()
                     .putInt(KEY_LAST_VERSION_CODE, currentVersionCode)
                     .putString(KEY_LAST_VERSION_NAME, currentVersionName)
-                    .commit()
+                    .apply()
 
-                Log.i(TAG, "Auto-sanitasi pasca-update ke v$currentVersionName ($currentVersionCode) selesai dengan sukses.")
+                // 5. Offload operasi disk I/O, KeyStore crypto, notifikasi, dan WorkManager ke Dispatchers.IO
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    clearApplicationCaches(appContext)
+
+                    try {
+                        NotificationManagerCompat.from(appContext).cancel(UPDATE_NOTIFICATION_ID)
+                    } catch (_: Exception) {
+                    }
+
+                    sanitizeHeavyPreferencesOnUpgrade(appContext)
+                    resetStaleWorkManagerJobs(appContext)
+
+                    Log.i(TAG, "Auto-sanitasi pasca-update ke v$currentVersionName ($currentVersionCode) selesai dengan sukses.")
+                }
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Gagal menjalankan AppUpgradeSanitizer: ${t.message}", t)
@@ -124,23 +142,7 @@ object AppUpgradeSanitizer {
         }
     }
 
-    private fun sanitizeSharedPreferencesOnUpgrade(context: Context, currentVersionName: String) {
-        // A. Sanitasi mukomuko_update_persistence agar langsung mengenali versi baru yang sudah terinstal
-        try {
-            val updatePrefs = context.getSharedPreferences("mukomuko_update_persistence", Context.MODE_PRIVATE)
-            updatePrefs.edit()
-                .clear()
-                .putString("recorded_build_version", currentVersionName)
-                .putString("installed_version", currentVersionName)
-                .putString("latest_server_version", currentVersionName)
-                .putString("last_checked_version", currentVersionName)
-                .putBoolean("is_permanently_installed", true)
-                .putString("dismissed_dialog_version", currentVersionName)
-                .commit()
-        } catch (e: Exception) {
-            Log.w(TAG, "Gagal mereset mukomuko_update_persistence: ${e.message}")
-        }
-
+    private fun sanitizeHeavyPreferencesOnUpgrade(context: Context) {
         // B. Hapus file DataStore update lama jika korup atau menyimpan state versi lama yang memicu konflik
         try {
             val dataStoreFile = File(context.filesDir, "datastore/mukomuko_app_update_prefs.preferences_pb")
@@ -153,13 +155,21 @@ object AppUpgradeSanitizer {
         // C. Bersihkan cache sesi Play Integrity lama di bpbd_security_manager_prefs
         try {
             val securityPrefs = context.getSharedPreferences("bpbd_security_manager_prefs", Context.MODE_PRIVATE)
-            securityPrefs.edit().clear().commit()
+            securityPrefs.edit().clear().apply()
         } catch (_: Exception) {
         }
 
         // D. Validasi bpbd_officer_auth_prefs tanpa menghapus roster personil, status PIN custom Cloud, atau identitas petugas
         try {
             val authPrefs = context.getSharedPreferences("bpbd_officer_auth_prefs", Context.MODE_PRIVATE)
+            val alreadySchema3 = authPrefs.getInt("officer_storage_schema_version", 0) >= 3 &&
+                !authPrefs.contains("officer_pin") &&
+                !authPrefs.contains("officer_pin_hash") &&
+                !authPrefs.contains("officer_pin_salt")
+            if (alreadySchema3) {
+                return
+            }
+
             val savedNip = try {
                 SecureStorageHelper.getDecrypted(authPrefs, "saved_nip")?.trim().orEmpty()
                     .ifBlank { SecureStorageHelper.getDecrypted(authPrefs, "officer_badge_id")?.trim().orEmpty() }
@@ -216,7 +226,7 @@ object AppUpgradeSanitizer {
             if (officerShift.isNotBlank()) {
                 SecureStorageHelper.putEncrypted(editor, "officer_shift", officerShift)
             }
-            editor.commit()
+            editor.apply()
         } catch (e: Exception) {
             Log.w(TAG, "Sanitasi bpbd_officer_auth_prefs fallback: ${e.message}")
         }

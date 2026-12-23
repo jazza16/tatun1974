@@ -38,39 +38,43 @@ class SipagarApplication : Application() {
             runCatching { com.example.data.local.FirestoreHelper.ensureOfflinePersistenceEnabled(this) }
         }
 
-        try {
-            DisasterTriageNotificationManager.initNotificationChannels(this)
-            OfficerPushNotificationHelper.ensureNotificationChannels(this)
-            EarthquakeNotificationHelper.initNotificationChannel(this)
-            WeatherNotificationHelper.initNotificationChannel(this)
-            WeatherNotificationHelper.initAppUpdateNotificationChannel(this)
-            EOfficeNotificationHelper.initNotificationChannel(this)
-            IcCommandNotificationHelper.initNotificationChannel(this)
-            PreparednessEducationNotificationHelper.initNotificationChannel(this)
-            OfficerPushNotificationHelper.registerAppContext(this)
-            OfficerPushNotificationHelper.syncOfficerTopicSubscription(this)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Inisialisasi kanal notifikasi/FCM di Application dilewati: ${t.message}")
-        }
+        runCatching { OfficerPushNotificationHelper.registerAppContext(this) }
 
-        try {
-            SipagarBackgroundAlertScheduler.ensureBackgroundMonitoringArmed(this)
-            KarhutlaSyncScheduler.schedulePeriodicSync(this)
-            PreparednessEducationScheduler.schedulePeriodic(this)
-            com.example.data.sync.SlaMonitorScheduler.schedulePeriodic(this)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Penjadwalan pemantauan latar belakang di Application dilewati: ${t.message}")
-        }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                DisasterTriageNotificationManager.initNotificationChannels(this@SipagarApplication)
+                OfficerPushNotificationHelper.ensureNotificationChannels(this@SipagarApplication)
+                EarthquakeNotificationHelper.initNotificationChannel(this@SipagarApplication)
+                WeatherNotificationHelper.initNotificationChannel(this@SipagarApplication)
+                WeatherNotificationHelper.initAppUpdateNotificationChannel(this@SipagarApplication)
+                EOfficeNotificationHelper.initNotificationChannel(this@SipagarApplication)
+                IcCommandNotificationHelper.initNotificationChannel(this@SipagarApplication)
+                PreparednessEducationNotificationHelper.initNotificationChannel(this@SipagarApplication)
+                OfficerPushNotificationHelper.syncOfficerTopicSubscription(this@SipagarApplication)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Inisialisasi kanal notifikasi/FCM di Application dilewati: ${t.message}")
+            }
 
-        try {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                SipagarBackgroundAlertScheduler.ensureBackgroundMonitoringArmed(this@SipagarApplication)
+                KarhutlaSyncScheduler.schedulePeriodicSync(this@SipagarApplication)
+                PreparednessEducationScheduler.schedulePeriodic(this@SipagarApplication)
+                com.example.data.sync.SlaMonitorScheduler.schedulePeriodic(this@SipagarApplication)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Penjadwalan pemantauan latar belakang di Application dilewati: ${t.message}")
+            }
+
+            // Warm up Room database & verify schema off the Main Thread
+            runCatching { com.example.data.local.AppDatabase.getDatabase(this@SipagarApplication) }
+
+            try {
                 com.example.data.meshchat.MeshChatManager.cleanupOldMessages(
                     context = this@SipagarApplication,
                     days = 30
                 )
+            } catch (t: Throwable) {
+                Log.w(TAG, "Cleanup Mesh Chat di Application dilewati: ${t.message}")
             }
-        } catch (t: Throwable) {
-            Log.w(TAG, "Cleanup Mesh Chat di Application dilewati: ${t.message}")
         }
     }
 

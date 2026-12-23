@@ -232,7 +232,10 @@ class WeatherViewModel(
         }
         loadWeatherForDistrict(MukomukoDistricts.defaultDistrict)
         loadHistoricalWeather(MukomukoDistricts.defaultDistrict, "2024-05-15")
-        loadEarlyWarnings(MukomukoDistricts.defaultDistrict)
+        viewModelScope.launch {
+            kotlinx.coroutines.yield()
+            loadEarlyWarnings(MukomukoDistricts.defaultDistrict)
+        }
         loadAllDistrictsSummary()
         loadEarthquakeData()
         startPeriodicEarthquakeMonitoring()
@@ -250,29 +253,37 @@ class WeatherViewModel(
         val ctx = context.applicationContext
         val isFirstAttach = (appContext == null)
         appContext = ctx
-        val savedSettings = com.example.util.DisasterTriageNotificationManager.getSettings(ctx)
-        com.example.data.repository.TmaMonitoringRepository.ensureInitialized(ctx)
-        val cachedCap = com.example.data.api.BmkgNowcastingCapService.getCachedResult(ctx)
-        val cachedAnomaly = com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(
-            ctx,
-            _uiState.value.selectedDistrict
-        )
-        val initialTma = com.example.data.repository.TmaMonitoringRepository.getObservations(ctx)
-        _uiState.value = _uiState.value.copy(
-            triageNotificationSettings = savedSettings,
-            bmkgCapSyncResult = cachedCap,
-            hydroAnomalySnapshot = cachedAnomaly,
-            tmaObservations = initialTma
-        )
-        if (isFirstAttach) {
-            viewModelScope.launch {
-                com.example.data.repository.TmaMonitoringRepository.observationsFlow.collect { records ->
-                    _uiState.value = _uiState.value.copy(tmaObservations = records)
-                    loadEarlyWarnings(_uiState.value.selectedDistrict, ctx)
-                }
+        viewModelScope.launch {
+            val selectedDistrict = _uiState.value.selectedDistrict
+            val (savedSettings, cachedCap, cachedAnomaly, initialTma) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.example.data.repository.TmaMonitoringRepository.ensureInitialized(ctx)
+                val settings = com.example.util.DisasterTriageNotificationManager.getSettings(ctx)
+                val cap = com.example.data.api.BmkgNowcastingCapService.getCachedResult(ctx)
+                val anomaly = com.example.data.api.HydrometeorologyAnomalyService.getCachedSnapshot(
+                    ctx,
+                    selectedDistrict
+                )
+                val tma = com.example.data.repository.TmaMonitoringRepository.getObservations(ctx)
+                @Suppress("ArrayInDataClass")
+                listOf(settings, cap, anomaly, tma)
             }
-            refreshBmkgCapAndHydroAnomaly(ctx, forceRefresh = false)
-            evaluateAllModuleTriageAndNotify(ctx)
+            @Suppress("UNCHECKED_CAST")
+            _uiState.value = _uiState.value.copy(
+                triageNotificationSettings = savedSettings as com.example.util.TriageNotificationSettings,
+                bmkgCapSyncResult = cachedCap as com.example.data.api.BmkgNowcastingCapSyncResult?,
+                hydroAnomalySnapshot = cachedAnomaly as com.example.data.api.HydrometeorologyAnomalySnapshot?,
+                tmaObservations = initialTma as List<com.example.data.repository.TmaObservationRecord>
+            )
+            if (isFirstAttach) {
+                viewModelScope.launch {
+                    com.example.data.repository.TmaMonitoringRepository.observationsFlow.collect { records ->
+                        _uiState.value = _uiState.value.copy(tmaObservations = records)
+                        loadEarlyWarnings(_uiState.value.selectedDistrict, ctx)
+                    }
+                }
+                refreshBmkgCapAndHydroAnomaly(ctx, forceRefresh = false)
+                evaluateAllModuleTriageAndNotify(ctx)
+            }
         }
     }
 

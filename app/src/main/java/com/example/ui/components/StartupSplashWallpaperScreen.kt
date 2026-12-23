@@ -85,7 +85,9 @@ import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.SmartOfficerAuthRepository
 import com.example.ui.theme.OrangeOnPrimary
 import com.example.ui.theme.OrangePrimary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Wallpaper Awal & Analisis Alam-Kebencanaan Kabupaten Mukomuko
@@ -107,15 +109,28 @@ fun StartupSplashWallpaperScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val officerAuthManager = remember { OfficerAuthManager(context) }
-    val savedNip = remember(isVisible) {
-        officerAuthManager.getSavedNip().ifBlank { officerAuthManager.getOfficerBadgeId() }.trim()
+    var savedNip by remember { mutableStateOf("") }
+    var savedOfficerName by remember { mutableStateOf("") }
+    var canAuthenticateBiometric by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isVisible) {
+        if (isVisible) {
+            val (nip, name, bioOk) = withContext(Dispatchers.IO) {
+                val n = runCatching {
+                    officerAuthManager.getSavedNip().ifBlank { officerAuthManager.getOfficerBadgeId() }.trim()
+                }.getOrDefault("")
+                val nm = runCatching { officerAuthManager.getOfficerName().trim() }.getOrDefault("")
+                val b = runCatching {
+                    com.example.security.checkBiometricAvailability(context) == BiometricManager.BIOMETRIC_SUCCESS
+                }.getOrDefault(false)
+                Triple(n, nm, b)
+            }
+            savedNip = nip
+            savedOfficerName = name
+            canAuthenticateBiometric = bioOk
+        }
     }
-    val savedOfficerName = remember(isVisible) {
-        officerAuthManager.getOfficerName().trim()
-    }
-    val canAuthenticateBiometric = remember(context, isVisible) {
-        com.example.security.checkBiometricAvailability(context) == BiometricManager.BIOMETRIC_SUCCESS
-    }
+
     val showBiometricButton = canAuthenticateBiometric && savedNip.isNotBlank()
     var isBiometricAuthenticating by remember(isVisible) { mutableStateOf(false) }
 

@@ -257,62 +257,36 @@ class MainActivity : FragmentActivity() {
         // Eliminates post-update Force Close without requiring manual "Hapus Cache & Hapus Data"
         com.example.util.AppUpgradeSanitizer.runOnStartupIfUpdated(this, intent)
 
-        // STEP 1: Configure App Check with launch intent before any UI, ViewModels, or Firebase operations
-        configureAppCheck(this, intent)
+        // STEP 1: Ensure App Check is configured if not already initialized in SipagarApplication
+        if (FirebaseApp.getApps(this).isEmpty() || (BuildConfig.DEBUG && intent?.hasExtra(DEBUG_TOKEN_EXTRA) == true)) {
+            configureAppCheck(this, intent)
+        }
         notificationIntentFlow.value = intent
 
-        // STEP 1b: Sync Supabase Storage configuration with Firestore & SharedPreferences cache
-        // Ensures both AI Studio builds and local Android Studio builds share the configured SUPABASE_URL & SUPABASE_KEY
-        try {
-            com.example.data.api.SupabaseClient.syncConfigWithFirestore(this)
-        } catch (e: Throwable) {
-            Log.w("MainActivity", "Supabase config sync skipped: ${e.message}")
-        }
-
-        // Seed 34 data ASN BPBD Kabupaten Mukomuko (hanya jika NIP belum terdaftar)
+        // STEP 1b: Seed 34 data ASN BPBD Kabupaten Mukomuko (sudah berjalan di Dispatchers.IO)
         try {
             com.example.data.local.seedDataAsnMukomuko2026(this)
         } catch (e: Throwable) {
             Log.w("MainActivity", "Seed ASN skipped: ${e.message}")
         }
 
-        // Jadwalkan WorkManager sinkronisasi periodik titik panas FIRMS (1-3 jam), BMKG (3-6 jam),
-        // serta Pemantauan Latar Belakang 24 Jam SIPAGAR KITA (Laporan Warga, Potensi Ancaman & Kejadian Bencana tanpa perlu login)
-        try {
-            com.example.service.KarhutlaSyncScheduler.schedulePeriodicSync(this)
-            com.example.service.PreparednessEducationScheduler.schedulePeriodic(this)
-            com.example.service.ScheduledBackupScheduler.schedulePeriodicBackups(this)
-            com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
-                context = this,
-                triggerImmediateCheck = false,
-                replaceExisting = false
-            )
-        } catch (e: Throwable) {
-            Log.w("MainActivity", "Background Scheduler skipped: ${e.message}")
+        // STEP 1c: Offload inisialisasi non-blocking (Supabase sync, backup scheduler, SyncController, connectivity monitor)
+        val appCtx = applicationContext
+        CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { com.example.data.api.SupabaseClient.syncConfigWithFirestore(appCtx) }
+                .onFailure { Log.w("MainActivity", "Supabase config sync skipped: ${it.message}") }
+            runCatching { com.example.service.ScheduledBackupScheduler.schedulePeriodicBackups(appCtx) }
+                .onFailure { Log.w("MainActivity", "Scheduled backup skipped: ${it.message}") }
+            runCatching {
+                com.example.data.sync.SyncController.getInstance(
+                    appCtx,
+                    AppDatabase.getInstance(appCtx)
+                )
+                com.example.data.sync.OfflineReportConnectivityMonitor.ensureRegistered(appCtx)
+            }.onFailure { Log.w("MainActivity", "SyncController / ConnectivityMonitor init skipped: ${it.message}") }
         }
 
-        // Initialize BMKG Earthquake, Severe Weather, and Real-Time Citizen/Officer Push Notification Channels
-        try {
-            com.example.util.DisasterTriageNotificationManager.initNotificationChannels(this)
-            com.example.data.sync.OfficerPushNotificationHelper.ensureNotificationChannels(this)
-            com.example.util.EarthquakeNotificationHelper.initNotificationChannel(this)
-            com.example.util.WeatherNotificationHelper.initNotificationChannel(this)
-            com.example.util.WeatherNotificationHelper.initAppUpdateNotificationChannel(this)
-            com.example.util.EOfficeNotificationHelper.initNotificationChannel(this)
-            com.example.util.IcCommandNotificationHelper.initNotificationChannel(this)
-            com.example.util.PreparednessEducationNotificationHelper.initNotificationChannel(this)
-            com.example.data.sync.OfficerPushNotificationHelper.registerAppContext(applicationContext)
-            com.example.data.sync.OfficerPushNotificationHelper.syncOfficerTopicSubscription(applicationContext)
-            com.example.data.sync.SyncController.getInstance(
-                applicationContext,
-                AppDatabase.getInstance(applicationContext)
-            )
-            com.example.data.sync.OfflineReportConnectivityMonitor.ensureRegistered(applicationContext)
-        } catch (e: Throwable) {
-            Log.w("MainActivity", "NotificationChannel / SyncController init skipped: ${e.message}")
-        }
-
-        // Pemicu pemeriksaan Auto-Update GitHub saat aplikasi dibuka
+        // Pemicu pemeriksaan Auto-Update GitHub saat aplikasi dibuka (sudah berjalan di Dispatchers.IO)
         checkForAppUpdates(this)
 
         enableEdgeToEdge()
@@ -603,15 +577,17 @@ fun WeatherAppScreen(
     ) { _ -> }
 
     LaunchedEffect(Unit) {
-        try {
-            viewModel.runAutomatedCleanup90Days()
-            com.example.data.sync.IntegrityCheckWorker.performCheck(context, database)
-            com.example.service.WeatherReportAggregator.schedulePeriodic(context)
-            com.example.service.TteSlaReminderWorker.schedulePeriodic(context)
-            com.example.data.sync.DatabaseMaintenanceWorker.schedule(context)
-            com.example.data.local.DatabaseIndexManager.ensureIndexes(database)
-        } catch (e: Throwable) {
-            Log.w("WeatherAppScreen", "Startup DB maintenance warning: ${e.message}")
+        withContext(Dispatchers.IO) {
+            try {
+                viewModel.runAutomatedCleanup90Days()
+                com.example.data.sync.IntegrityCheckWorker.performCheck(context, database)
+                com.example.service.WeatherReportAggregator.schedulePeriodic(context)
+                com.example.service.TteSlaReminderWorker.schedulePeriodic(context)
+                com.example.data.sync.DatabaseMaintenanceWorker.schedule(context)
+                com.example.data.local.DatabaseIndexManager.ensureIndexes(database)
+            } catch (e: Throwable) {
+                Log.w("WeatherAppScreen", "Startup DB maintenance warning: ${e.message}")
+            }
         }
 
         // Request notification permission for Android 13+ so simultaneous disaster alerts are delivered
@@ -684,6 +660,25 @@ fun WeatherAppScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Defer heavy Scaffold composition behind opaque StartupSplashWallpaperScreen on Frame 1
+    // so SurfaceSyncGroup receives transaction ready immediately without waiting for 12+ dashboard cards.
+    var allowDashboardComposition by remember { mutableStateOf(!effectiveSplashVisible) }
+    LaunchedEffect(effectiveSplashVisible) {
+        if (!effectiveSplashVisible) {
+            allowDashboardComposition = true
+        } else if (!allowDashboardComposition) {
+            kotlinx.coroutines.delay(450L)
+            allowDashboardComposition = true
+        }
+    }
+
+    if (!allowDashboardComposition) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0B1120))
+        )
+    } else {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.systemBars,
@@ -1665,6 +1660,7 @@ fun WeatherAppScreen(
             isDark = isActuallyDark
         )
         }
+    }
     }
 
     // Layar Penuh Modul Koordinasi Relawan Kebencanaan (Accessible directly from QuickActionsFab)

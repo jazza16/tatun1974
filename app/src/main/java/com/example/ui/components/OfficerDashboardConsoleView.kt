@@ -6399,9 +6399,20 @@ fun OfficerDashboardConsoleView(
             androidx.compose.runtime.SideEffect {
                 dialogWindow?.let { win ->
                     androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, false)
+                    win.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
                     win.setLayout(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    win.addFlags(
+                        android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
+                            android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    )
+                    @Suppress("DEPRECATION")
+                    win.clearFlags(
+                        android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                            android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION or
+                            android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND
                     )
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                         win.attributes = win.attributes.apply {
@@ -6412,18 +6423,22 @@ fun OfficerDashboardConsoleView(
                             }
                         }
                     }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        win.isStatusBarContrastEnforced = false
+                        win.isNavigationBarContrastEnforced = false
+                    }
+                    // Gunakan SOFT_INPUT_ADJUST_RESIZE pada seluruh versi Android agar WindowInsets.ime
+                    // tetap terkirim penuh ke Dialog edge-to-edge (SOFT_INPUT_ADJUST_NOTHING menekan IME insets pada beberapa OEM).
                     @Suppress("DEPRECATION")
-                    win.setSoftInputMode(
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                        } else {
-                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                        }
-                    )
+                    win.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
                     @Suppress("DEPRECATION")
                     run {
                         win.statusBarColor = android.graphics.Color.TRANSPARENT
                         win.navigationBarColor = android.graphics.Color.TRANSPARENT
+                    }
+                    androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)?.apply {
+                        isAppearanceLightStatusBars = false
+                        isAppearanceLightNavigationBars = false
                     }
                     win.setDimAmount(0f)
                 }

@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +23,13 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -95,7 +103,8 @@ data class AdaptiveSystemBarInsets(
     val effectiveBottomInset: Dp,
     val isThreeButtonNavigation: Boolean,
     val leftSafeInset: Dp = 0.dp,
-    val rightSafeInset: Dp = 0.dp
+    val rightSafeInset: Dp = 0.dp,
+    val isKeyboardOpen: Boolean = imeBottomInset > 40.dp
 )
 
 /**
@@ -172,35 +181,182 @@ fun rememberAdaptiveSystemBarInsets(): AdaptiveSystemBarInsets {
     val composeCutoutPadding = WindowInsets.displayCutout.asPaddingValues()
     val composeNavPadding = WindowInsets.navigationBars.asPaddingValues()
     val composeImeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val composeNavBottom = composeNavPadding.calculateBottomPadding()
 
-    // Fallback pembacaan IME langsung dari jendela dialog/root agar elevasi keyboard selalu sinkron
-    val viewImeBottom = remember(localView, density, composeImeBottom) {
-        val imePx = ViewCompat.getRootWindowInsets(localView)
-            ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-        with(density) { imePx.toDp() }
+    // Observer reaktif ke ViewTreeObserver + OnLayoutChangeListener pada Dialog dan Activity decorView
+    // agar kemunculan keyboard (IME) & ruang aman sistem selalu sinkron pada semua OEM/Android 11-16.
+    var liveImeOverlapPx by remember(localView) { mutableIntStateOf(0) }
+    var liveImeRawPx by remember(localView) { mutableIntStateOf(0) }
+    var liveNavOverlapPx by remember(localView) { mutableIntStateOf(-1) }
+    var liveRawNavPx by remember(localView) { mutableIntStateOf(0) }
+    var liveTopOverlapPx by remember(localView) { mutableIntStateOf(-1) }
+    var liveRawTopPx by remember(localView) { mutableIntStateOf(0) }
+    var liveIsThreeButton by remember(localView) { mutableStateOf(systemSnapshot.isThreeButtonNavigation) }
+
+    val recomputeLiveInsets = remember(localView, context, density) {
+        {
+            val activityDecor = com.example.util.DisplayScaleLockHelper.findActivity(context)?.window?.decorView
+            val localRootInsets = ViewCompat.getRootWindowInsets(localView)
+            val activityRootInsets = activityDecor?.let { ViewCompat.getRootWindowInsets(it) }
+
+            val topTypes = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            val navTypes = WindowInsetsCompat.Type.navigationBars()
+            val imeTypes = WindowInsetsCompat.Type.ime()
+
+            val localImePx = localRootInsets?.getInsets(imeTypes)?.bottom ?: 0
+            val activityImePx = activityRootInsets?.getInsets(imeTypes)?.bottom ?: 0
+
+            val localNavPx = localRootInsets?.getInsetsIgnoringVisibility(navTypes)?.bottom
+                ?: localRootInsets?.getInsets(navTypes)?.bottom
+                ?: 0
+            val activityNavPx = activityRootInsets?.getInsetsIgnoringVisibility(navTypes)?.bottom
+                ?: activityRootInsets?.getInsets(navTypes)?.bottom
+                ?: 0
+
+            val localTopPx = localRootInsets?.getInsetsIgnoringVisibility(topTypes)?.top
+                ?: localRootInsets?.getInsets(topTypes)?.top
+                ?: 0
+            val activityTopPx = activityRootInsets?.getInsetsIgnoringVisibility(topTypes)?.top
+                ?: activityRootInsets?.getInsets(topTypes)?.top
+                ?: 0
+
+            val navPxForMode = maxOf(localNavPx, activityNavPx)
+            val topPxForMode = maxOf(localTopPx, activityTopPx)
+            liveRawNavPx = navPxForMode
+            liveRawTopPx = topPxForMode
+
+            // Fallback pengukuran rect layar Activity jika WindowInsets.ime tertekan oleh sistem/OEM
+            val visibleFrameImePx = if (activityDecor != null && activityDecor.height > 0) {
+                val hostLoc = IntArray(2)
+                activityDecor.getLocationOnScreen(hostLoc)
+                val hostBottomOnScreen = hostLoc[1] + activityDecor.height
+                val rect = android.graphics.Rect()
+                activityDecor.getWindowVisibleDisplayFrame(rect)
+                val diff = (hostBottomOnScreen - rect.bottom).coerceAtLeast(0)
+                val threshold = navPxForMode + with(density) { 48.dp.roundToPx() }
+                if (diff > threshold) diff else 0
+            } else {
+                0
+            }
+            val resolvedActivityImePx = maxOf(activityImePx, visibleFrameImePx)
+            liveImeRawPx = maxOf(localImePx, resolvedActivityImePx)
+
+            val isSameWindow = activityDecor == null ||
+                localView === activityDecor ||
+                localView.rootView === activityDecor
+
+            if (isSameWindow || !localView.isLaidOut || localView.height <= 0 || activityDecor!!.height <= 0) {
+                liveImeOverlapPx = liveImeRawPx
+                if (navPxForMode > 0) liveNavOverlapPx = navPxForMode
+                if (topPxForMode > 0) liveTopOverlapPx = topPxForMode
+            } else {
+                val hostLoc = IntArray(2)
+                val viewLoc = IntArray(2)
+                activityDecor.getLocationOnScreen(hostLoc)
+                localView.getLocationOnScreen(viewLoc)
+                val hostTopY = hostLoc[1]
+                val hostBottomY = hostLoc[1] + activityDecor.height
+                val viewTopY = viewLoc[1]
+                val viewBottomY = viewLoc[1] + localView.height
+
+                val activityImeOverlap = if (resolvedActivityImePx > 0) {
+                    val keyboardTopY = hostBottomY - resolvedActivityImePx
+                    (viewBottomY - keyboardTopY).coerceIn(0, resolvedActivityImePx)
+                } else {
+                    0
+                }
+                liveImeOverlapPx = maxOf(localImePx, activityImeOverlap)
+
+                liveNavOverlapPx = if (navPxForMode > 0) {
+                    val navTopY = hostBottomY - navPxForMode
+                    (viewBottomY - navTopY).coerceIn(0, navPxForMode)
+                } else {
+                    0
+                }
+
+                liveTopOverlapPx = if (topPxForMode > 0) {
+                    val statusBottomY = hostTopY + topPxForMode
+                    (statusBottomY - viewTopY).coerceIn(0, topPxForMode)
+                } else {
+                    0
+                }
+            }
+
+            val navDpForMode = with(density) { navPxForMode.toDp() }
+            if (navDpForMode >= 40.dp) {
+                liveIsThreeButton = true
+            }
+        }
     }
 
-    val composeNavBottom = composeNavPadding.calculateBottomPadding()
-    val isThreeButton = systemSnapshot.isThreeButtonNavigation || composeNavBottom >= 40.dp
+    DisposableEffect(localView, context, density) {
+        val activityDecor = com.example.util.DisplayScaleLockHelper.findActivity(context)?.window?.decorView
+        val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+            recomputeLiveInsets()
+        }
+        val layoutChangeListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            recomputeLiveInsets()
+        }
+        recomputeLiveInsets()
+        localView.viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
+        localView.addOnLayoutChangeListener(layoutChangeListener)
+        activityDecor?.addOnLayoutChangeListener(layoutChangeListener)
+        onDispose {
+            if (localView.viewTreeObserver.isAlive) {
+                localView.viewTreeObserver.removeOnGlobalLayoutListener(globalLayoutListener)
+            }
+            localView.removeOnLayoutChangeListener(layoutChangeListener)
+            activityDecor?.removeOnLayoutChangeListener(layoutChangeListener)
+        }
+    }
+
+    LaunchedEffect(composeImeBottom, composeNavBottom, composeStatusTop) {
+        recomputeLiveInsets()
+    }
+
+    val isThreeButton = liveIsThreeButton || composeNavBottom >= 40.dp
     val minBottomForMode = if (isThreeButton) {
         SipagarSafeAreaStandard.MIN_THREE_BUTTON_NAV_BOTTOM
     } else {
         SipagarSafeAreaStandard.MIN_GESTURE_NAV_BOTTOM
     }
 
-    val finalTop = maxOf(
-        composeStatusTop,
-        composeCutoutPadding.calculateTopPadding(),
-        systemSnapshot.topBarInset,
-        SipagarSafeAreaStandard.MIN_STATUS_TOP
-    )
-    val finalNavBottom = maxOf(
-        composeNavBottom + 4.dp,
-        systemSnapshot.bottomNavInset,
-        minBottomForMode
-    )
-    val finalImeBottom = maxOf(composeImeBottom, viewImeBottom)
+    val finalTop = if (liveTopOverlapPx >= 0 && liveRawTopPx > 0) {
+        val measuredTopDp = with(density) { liveTopOverlapPx.toDp() }
+        if (measuredTopDp > 0.dp) {
+            maxOf(composeStatusTop, composeCutoutPadding.calculateTopPadding(), measuredTopDp, SipagarSafeAreaStandard.MIN_STATUS_TOP)
+        } else {
+            0.dp
+        }
+    } else {
+        maxOf(
+            composeStatusTop,
+            composeCutoutPadding.calculateTopPadding(),
+            systemSnapshot.topBarInset,
+            SipagarSafeAreaStandard.MIN_STATUS_TOP
+        )
+    }
+
+    val finalNavBottom = if (liveNavOverlapPx >= 0 && liveRawNavPx > 0) {
+        val measuredNavDp = with(density) { liveNavOverlapPx.toDp() }
+        if (measuredNavDp > 0.dp) {
+            maxOf(measuredNavDp + 4.dp, minBottomForMode)
+        } else {
+            0.dp
+        }
+    } else {
+        maxOf(
+            composeNavBottom + 4.dp,
+            systemSnapshot.bottomNavInset,
+            minBottomForMode
+        )
+    }
+
+    val liveImeOverlapDp = with(density) { liveImeOverlapPx.toDp() }
+    val liveImeRawDp = with(density) { liveImeRawPx.toDp() }
+    val finalImeBottom = maxOf(composeImeBottom, liveImeOverlapDp)
     val effectiveBottom = maxOf(finalNavBottom, finalImeBottom)
+    val isKeyboardOpen = maxOf(finalImeBottom, liveImeRawDp) > 40.dp
 
     val finalLeft = maxOf(
         composeNavPadding.calculateLeftPadding(layoutDirection),
@@ -220,7 +376,8 @@ fun rememberAdaptiveSystemBarInsets(): AdaptiveSystemBarInsets {
         effectiveBottomInset = effectiveBottom,
         isThreeButtonNavigation = isThreeButton,
         leftSafeInset = finalLeft,
-        rightSafeInset = finalRight
+        rightSafeInset = finalRight,
+        isKeyboardOpen = isKeyboardOpen
     )
 }
 
