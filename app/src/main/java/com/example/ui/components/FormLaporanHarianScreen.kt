@@ -2812,6 +2812,23 @@ private fun Step4AdministrasiDanKomunikasi(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text = "Administrasi Stasiun & Operator", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0284C7))
 
+                Surface(
+                    color = Color(0xFFEFF6FF),
+                    shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Acuan Perka BNPB No. 15/2012 (Bab II.C.3–4, Bab VI & Lampiran I–IV): " +
+                            "Operator menyusun Log Book, SMS Berita, Laporan Harian/Khusus serta mengajukan QR TTE (Blok Operator Hal. 1); " +
+                            "Supervisor memeriksa & menandatangani Blok Supervisor (Hal. 2).",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = Color(0xFF1E3A8A),
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = tanggalSurat,
@@ -3235,7 +3252,15 @@ private fun DialogTambahLogKomunikasi(
         mutableStateOf(officerAuthManager.getOfficerName().ifBlank { session.getNamaPetugas() })
     }
 
-    val saluranList = listOf("Radio VHF Ch.1", "Radio SSB", "Call Center 117", "WhatsApp Siaga", "Telepon Satelit")
+    val saluranList = listOf(
+        "Radio VHF Ch.1",
+        "Radio SSB",
+        "Call Center 117",
+        "WhatsApp Siaga",
+        "Telepon Satelit",
+        "InaTEWS / BMKG",
+        "Media / Faksimili"
+    )
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,

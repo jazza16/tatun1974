@@ -225,4 +225,71 @@ class UserRoleRbacTest {
             )
         }
     }
+
+    @Test
+    fun perka15PusdalopsAuthorities_matchRespectiveRolesAndRestrictions() {
+        // 1. Operator Pusdalops-PB: 7 tugas pokok Operator (Bab II.C.4), pengajuan QR TTE, tidak tanda tangan blok Supervisor
+        val operatorRole = "Operator Pusdalops-PB"
+        assertTrue(UserRole.isOperatorPusdalops(operatorRole))
+        assertTrue(UserRole.canMonitorAndCrossCheckEarlyWarning(operatorRole))
+        assertTrue(UserRole.canPrepareThematicMapsAndDatabase(operatorRole))
+        assertTrue(UserRole.canPerformMinorIctAndEquipmentMaintenance(operatorRole))
+        assertTrue(UserRole.canPrepareDailyAndSpecialReports(operatorRole))
+        assertTrue(UserRole.canRequestTte(operatorRole))
+        assertFalse(UserRole.canSignAndVerifyDailyReportAsSupervisor(operatorRole))
+        assertFalse(UserRole.canManageShiftRosterAndAdmin(operatorRole))
+        assertFalse(UserRole.canActivatePoskoTanggapDarurat(operatorRole))
+        assertTrue(UserRole.describePusdalopsAuthority(operatorRole).contains("Pemantauan"))
+
+        // 2. Supervisor Pusdalops-PB: Pimpinan regu, verifikasi & tanda tangan Blok Supervisor Laporan Harian Hal. 2
+        val supervisorRole = "Supervisor"
+        assertFalse(UserRole.isOperatorPusdalops(supervisorRole))
+        assertTrue(UserRole.canMonitorAndCrossCheckEarlyWarning(supervisorRole))
+        assertTrue(UserRole.canPrepareThematicMapsAndDatabase(supervisorRole))
+        assertTrue(UserRole.canPrepareDailyAndSpecialReports(supervisorRole))
+        assertTrue(UserRole.canSignAndVerifyDailyReportAsSupervisor(supervisorRole))
+        assertTrue(UserRole.canActivatePoskoTanggapDarurat(supervisorRole))
+        assertFalse(UserRole.canManageShiftRosterAndAdmin(supervisorRole))
+        assertFalse(UserRole.canRequestTte(supervisorRole))
+        assertTrue(UserRole.describePusdalopsAuthority(supervisorRole).contains("Supervisor") ||
+            UserRole.describePusdalopsAuthority(supervisorRole).contains("Laporan Harian"))
+
+        // 3. Koordinator Administrasi: Jadwal piket 24/7, SDM, sarpras; bukan penandatangan Blok Supervisor
+        val koordRole = "Koord. Administrasi"
+        assertFalse(UserRole.isOperatorPusdalops(koordRole))
+        assertTrue(UserRole.canManageShiftRosterAndAdmin(koordRole))
+        assertTrue(UserRole.canPerformMinorIctAndEquipmentMaintenance(koordRole))
+        assertFalse(UserRole.canSignAndVerifyDailyReportAsSupervisor(koordRole))
+        assertFalse(UserRole.canActivatePoskoTanggapDarurat(koordRole))
+        assertFalse(UserRole.canRequestTte(koordRole))
+        assertTrue(UserRole.describePusdalopsAuthority(koordRole).contains("24/7"))
+
+        // 4. Manajer Pusdalops-PB: Kendali operasional, aktivasi Posko TD, manajemen shift
+        val manajerRole = "Manajer Pusdalops-PB"
+        assertFalse(UserRole.isOperatorPusdalops(manajerRole))
+        assertTrue(UserRole.canManageShiftRosterAndAdmin(manajerRole))
+        assertTrue(UserRole.canActivatePoskoTanggapDarurat(manajerRole))
+        assertTrue(UserRole.canSignAndVerifyDailyReportAsSupervisor(manajerRole))
+        assertFalse(UserRole.canRequestTte(manajerRole))
+        assertTrue(UserRole.describePusdalopsAuthority(manajerRole).contains("Posko TD"))
+
+        // 5. Pengawas (Kalaksa BPBD)
+        val pengawasRole = "Pengawas BPBD"
+        assertTrue(UserRole.canActivatePoskoTanggapDarurat(pengawasRole))
+        assertTrue(UserRole.canSignAndVerifyDailyReportAsSupervisor(pengawasRole))
+        assertTrue(UserRole.describePusdalopsAuthority(pengawasRole).contains("Pengawasan"))
+
+        // 6. TRC / Logistik / Warga / Null tidak dihitung Operator Pusdalops atau pimpinan Pusdalops
+        listOf("TRC", "Staf Logistik/TRC", "Warga", "Relawan", null, "").forEach { nonOp ->
+            assertFalse("'$nonOp' bukan Operator Pusdalops", UserRole.isOperatorPusdalops(nonOp))
+            assertFalse("'$nonOp' tidak boleh tanda tangan Supervisor", UserRole.canSignAndVerifyDailyReportAsSupervisor(nonOp))
+            assertFalse("'$nonOp' tidak boleh aktivasi Posko TD", UserRole.canActivatePoskoTanggapDarurat(nonOp))
+            assertFalse("'$nonOp' tidak boleh kelola roster 24/7", UserRole.canManageShiftRosterAndAdmin(nonOp))
+        }
+        assertFalse(UserRole.canMonitorAndCrossCheckEarlyWarning("Warga"))
+        assertFalse(UserRole.canMonitorAndCrossCheckEarlyWarning("Relawan"))
+        assertFalse(UserRole.canMonitorAndCrossCheckEarlyWarning(null))
+        assertTrue(UserRole.canMonitorAndCrossCheckEarlyWarning("TRC"))
+    }
 }
+

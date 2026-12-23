@@ -37,16 +37,16 @@ object SopContextualCatalog {
         SopModuleKey.LAPORAN_WARGA to ContextualSopContent(
             key = SopModuleKey.LAPORAN_WARGA,
             judul = "SOP Penerimaan Laporan Warga",
-            subJudulPeran = "Operator Pusdalops & Pelapor Warga",
-            nomorSop = "SOP-01 • Validasi Laporan",
+            subJudulPeran = "Operator Pusdalops-PB & Pelapor Warga (Perka BNPB No. 15/2012)",
+            nomorSop = "SOP-01 • Validasi & Cross-Check",
             poinSop = listOf(
-                "Periksa foto bukti lapangan, keterangan kronologi, dan titik koordinat GPS pelapor secara teliti.",
-                "Jika Valid, klik tombol \"DARI WARGA\" pada Form Laporan Harian untuk autofill data kejadian secara otomatis.",
-                "Jika Palsu / tidak sesuai fakta lapangan, klik \"Tandai HOAX\" (akun pelapor akan diblokir oleh sistem).",
-                "Segera tugaskan Tim Reaksi Cepat (TRC) untuk laporan darurat agar melakukan kaji cepat dan unggah foto bukti GPS.",
+                "Operator memantau dan mencatat laporan warga beserta foto bukti, kronologi, serta koordinat GPS ke Log Book Bencana (Perka 15/2012 Bab II.C.4 & Lampiran I).",
+                "Lakukan komunikasi verifikasi & cross-check ke Kades/Lurah/Camat (Bab II.C.4.b). Jika valid, klik \"DARI WARGA\" pada Form Laporan Harian untuk autofill.",
+                "Jika palsu setelah cross-check, klik \"Tandai HOAX\" (identitas pelapor tetap dilindungi; akun penyalahguna dapat diblokir).",
+                "Teruskan laporan terverifikasi kepada Supervisor/Manajer/Kalaksa untuk pengerahan TRC, kaji cepat, dan unggah foto bukti GPS.",
                 "Setiap pembaruan status (Menunggu, Divalidasi, Diproses TRC, Selesai) otomatis tampil real-time pada pelacakan warga."
             ),
-            catatanPenting = "Setiap tindakan validasi maupun penandaan HOAX tercatat dalam jejak audit lengkap dengan identitas NIP petugas."
+            catatanPenting = "Setiap tindakan verifikasi, cross-check, maupun penandaan HOAX tercatat dalam Audit Trail lengkap dengan identitas NIP Operator Pusdalops."
         ),
 
         SopModuleKey.LOGISTIK to ContextualSopContent(
@@ -67,15 +67,15 @@ object SopContextualCatalog {
         SopModuleKey.SIRENE to ContextualSopContent(
             key = SopModuleKey.SIRENE,
             judul = "SOP Aktivasi Sirene (Four-Eyes)",
-            subJudulPeran = "Operator & Manajer Pusdalops / Kalaksa",
+            subJudulPeran = "Operator, Supervisor & Manajer Pusdalops / Kalaksa (Perka 15/2012)",
             nomorSop = "SOP-03 • Peringatan Dini",
             poinSop = listOf(
-                "Operator membuat draf teks peringatan dini dan menentukan wilayah kecamatan sasaran terdampak.",
-                "Manajer Pusdalops / Kalaksa WAJIB menyetujui aktivasi melalui PIN/Biometrik (NIP penyetuju wajib berbeda dari pembuat draf).",
+                "Operator memantau BMKG/PVMBG/InaTEWS/LAPAN, memverifikasi peringatan dini (Bab II.C.4.c), membuat draf teks peringatan, dan menentukan kecamatan terdampak.",
+                "Supervisor/Manajer Pusdalops/Kalaksa WAJIB menyetujui aktivasi melalui PIN/Biometrik (prinsip Four-Eyes; NIP penyetuju wajib berbeda dari Operator pembuat draf).",
                 "Pengecualian Darurat: Peringatan Gempa Bumi kuat (M ≥ 5.0) & Tsunami otomatis berbunyi langsung melalui sensor resmi BMKG.",
-                "Segera nonaktifkan sirene dan terbitkan pernyataan situasi aman apabila ancaman bahaya telah berakhir."
+                "Segera nonaktifkan sirene dan catat pengembalian ke situasi normal apabila ancaman bahaya telah berakhir (Perka 15/2012 Bab V.E)."
             ),
-            catatanPenting = "Prinsip Four-Eyes melarang pembuat draf menyetujui drafnya sendiri demi mencegah kesalahan pemicuan alarm publik."
+            catatanPenting = "Prinsip Four-Eyes melarang pembuat draf menyetujui drafnya sendiri dan selaras dengan alur verifikasi berlapis Perka BNPB No. 15/2012."
         ),
 
         SopModuleKey.ICS to ContextualSopContent(
@@ -108,16 +108,16 @@ object SopContextualCatalog {
 
         SopModuleKey.LAPORAN_HARIAN to ContextualSopContent(
             key = SopModuleKey.LAPORAN_HARIAN,
-            judul = "SOP Form Laporan Harian Pusdalops",
-            subJudulPeran = "Operator Piket & Pimpinan Pusdalops-PB",
-            nomorSop = "SOP-06 • Laporan Harian",
+            judul = "SOP Form Laporan Harian Pusdalops (Perka 15/2012)",
+            subJudulPeran = "Operator Pusdalops (Penyiap) & Supervisor (Pemeriksa/Penandatangan)",
+            nomorSop = "SOP-06 • Lampiran III & IV Perka 15/2012",
             poinSop = listOf(
-                "Biarkan mode bawaan \"Tidak Ada Bencana (Kondusif)\" bila 15 kecamatan aman, atau pilih jenis kejadian bila ada bencana.",
-                "Gunakan tombol \"DARI WARGA\" atau aksi cepat \"Tindak Lanjuti\" Karhutla untuk autofill lokasi, koordinat, dan uraian kejadian.",
-                "Lampirkan foto satelit/cuaca, foto GPS pelapor, serta foto Proof of Work TRC (Halaman 2 Bagian V) sebelum ekspor PDF.",
-                "Ajukan Tanda Tangan Elektronik (TTE) QR Code berjenjang agar dokumen resmi siap didistribusikan ke pimpinan daerah."
+                "Operator menyiapkan Laporan Harian 24 jam (Lampiran III: kejadian, cuaca/hujan, gelombang, Log Komunikasi radio & tindak lanjut); biarkan \"Tidak Ada Bencana (Kondusif)\" bila 15 kecamatan aman.",
+                "Gunakan \"DARI WARGA\" atau \"Tindak Lanjuti\" Karhutla untuk autofill data terverifikasi Log Book beserta foto satelit, GPS pelapor, dan Proof of Work TRC (Bagian V).",
+                "Khusus Operator Pusdalops: ajukan QR TTE untuk menandatangani Blok Operator (Halaman 1) dan meneruskan ke Blok Supervisor (Halaman 2) sesuai Lampiran III hal. 39–41.",
+                "Untuk kejadian besar berdampak luas, siapkan Laporan Khusus (Lampiran IV) melalui Rilis & Saran Tindak Pimpinan untuk diperiksa Supervisor -> Manajer & Kalaksa."
             ),
-            catatanPenting = "Periksa ulang akurasi tanggal, titik koordinat, serta jumlah korban/kerusakan sebelum membagikan PDF atau JPG."
+            catatanPenting = "Sesuai Perka BNPB No. 15/2012 Lampiran hal. 39–41, Laporan Harian ditandatangani oleh 2 pejabat resmi: Operator dan Supervisor; pengajuan QR TTE dikhususkan bagi Operator."
         ),
 
         SopModuleKey.KESEKRETARIATAN to ContextualSopContent(

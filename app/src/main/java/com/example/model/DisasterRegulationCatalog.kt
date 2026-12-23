@@ -150,8 +150,8 @@ object DisasterRegulationCatalog {
             year = 2012,
             categoryTag = "Pusdalops-PB",
             title = "Pedoman Pusat Pengendalian Operasi Penanggulangan Bencana (Pusdalops-PB)",
-            scopeSummary = "Mengatur standar operasional 24 jam/7 hari Pusdalops-PB dalam menerima, memverifikasi, mengolah, mendistribusikan informasi kebencanaan, menyusun laporan harian/kejadian, dan mendukung kendali komando pimpinan.",
-            appliedModules = "Tab 1 (Konsol Pusdalops / Ruang Kerja), Deteksi Real-Time 24 Jam, Triase Laporan Warga, Form Laporan Harian, Tab 3 (Statistik Bencana)"
+            scopeSummary = "Mengatur kedudukan Pusdalops-PB yang bertanggung jawab langsung kepada Kalaksa BPBD; 4 fungsi utama; struktur Pengawas, Manajer, Koord. Administrasi, Supervisor & 4 Operator/regu (1 radio, 1 TI/TIK, 2 database/pelaporan); 7 tugas & kewenangan Operator (pantau EWS/BMKG/media ke Log Book, komunikasi cross-check & pemutakhiran data, siapkan berita peringatan dini terverifikasi, produksi peta tematik & database, atasi gangguan minor & rawat sarpras TIK, siapkan Laporan Harian & Khusus); sistem piket 24/7 (3 shift normal vs 2 shift tanggap darurat); protokol kegagalan komunikasi; serta 4 bentuk laporan (Log Book, SMS Berita, Laporan Harian Operator+Supervisor, Laporan Khusus).",
+            appliedModules = "Tab 1 (Konsol Pusdalops / Ruang Kerja), Deteksi Real-Time 24 Jam, Triase & Cross-Check Laporan Warga, Form Laporan Harian (2 Penanda Tangan Operator & Supervisor + Pengajuan TTE Operator), Log Komunikasi, Rilis & Saran Tindak Pimpinan, Tab 3 (Statistik Bencana)"
         ),
         BnpbRegulationRule(
             regulationNumber = "Perka BNPB No. 3 Tahun 2016",
@@ -285,7 +285,7 @@ object DisasterRegulationCatalog {
             title = "Sistem Pemerintahan Berbasis Elektronik (SPBE) & Arsip Dinamis Terintegrasi",
             scopeSummary = "Mengamanatkan transformasi tata kelola pemerintahan elektronik yang terpadu, efisien, transparan, dan minim kertas (paperless), termasuk penerapan sistem kearsipan dinamis terpadu antar-unit kerja.",
             studyAndRationale = "Kajian Efisiensi Respon Birokrasi: Pada fase tanggap darurat 1×24 jam, alur disposisi dan surat perintah tidak dapat menunggu tanda tangan fisik meja ke meja. Digitalisasi SPBE memangkas waktu disposisi dari hitungan hari menjadi hitungan menit serta menghemat biaya arsip fisik.",
-            appliedModules = "E-Office (Alur Disposisi Real-Time & Notifikasi Push), Penomoran Surat Keluar Otomatis & Kompresi Arsip <= 2 MB"
+            appliedModules = "E-Office (Alur Disposisi Real-Time & Notifikasi Push), Penomoran Surat Keluar Otomatis & Kompresi Arsip <= 5 MB"
         ),
         DigitalArchivingRegulationRule(
             regulationNumber = "Peraturan ANRI No. 4 & No. 5 Tahun 2021",
@@ -310,9 +310,9 @@ object DisasterRegulationCatalog {
             year = 2019,
             categoryTag = "Arsip Pusdalops & Satu Data",
             title = "Integrasi Kearsipan Digital Pusdalops-PB dengan Standar Satu Data Bencana",
-            scopeSummary = "Mewajibkan Pusdalops-PB merekam, memverifikasi, mengarsipkan, dan melaporkan setiap kejadian, instruksi komando, serta tindak lanjut lintas instansi secara kontinu 24/7.",
-            studyAndRationale = "Kajian Akuntabilitas Siklus Bencana: Mengaitkan korespondensi kesekretariatan dan SK komando dengan peta risiko KRB 2026–2030 serta target penurunan IRBI dalam RPB 2025–2029 untuk mendukung audit BPK/Inspektorat dan evaluasi R3P.",
-            appliedModules = "Sinkronisasi E-Office, Kotak Masuk TTE, Laporan Harian Pusdalops-PB & Ekspor Arsip Terverifikasi"
+            scopeSummary = "Mewajibkan Operator & Supervisor Pusdalops-PB merekam, memverifikasi/cross-check, mengarsipkan, dan melaporkan 4 bentuk laporan baku (Log Book, SMS Berita, Laporan Harian Operator+Supervisor Lampiran III hal. 39–41, serta Laporan Khusus Lampiran IV) secara kontinu 24/7 (3 shift normal / 2 shift tanggap darurat).",
+            studyAndRationale = "Kajian Akuntabilitas Siklus Bencana: Memastikan tertib administrasi Pusdalops di mana pengajuan QR TTE dilakukan oleh Operator, penandatanganan Laporan Harian dilakukan berjenjang oleh Operator dan Supervisor, dan seluruh catatan dikaitkan dengan KRB 2026–2030 serta RPB 2025–2029 untuk mendukung audit BPK/Inspektorat.",
+            appliedModules = "Sinkronisasi E-Office, Kotak Masuk TTE (Operator Ajukan -> Supervisor/Manajer Sahkan), Form Laporan Harian Pusdalops-PB & Ekspor Arsip Terverifikasi"
         )
     )
 
@@ -535,7 +535,7 @@ object DisasterRegulationCatalog {
             categoryGroup = "Ruang Kerja & Komando (Petugas)",
             targetTabIndex = 1,
             featureName = "Kesekretariatan (E-Office) • Kearsipan Digital, Surat & Disposisi",
-            functionSummary = "Pengarsipan digital Surat Masuk, Disposisi Pimpinan (Manajer/Sekretaris/Kalaksa), serta penerbitan dan pencatatan Surat Keluar terintegrasi Cloud dengan kompresi PDF/Foto <= 2 MB, metadata standar ANRI, dan jejak audit NIP.",
+            functionSummary = "Pengarsipan digital Surat Masuk, Disposisi Pimpinan (Manajer/Sekretaris/Kalaksa), serta penerbitan dan pencatatan Surat Keluar terintegrasi Cloud dengan kompresi PDF/Foto <= 5 MB, metadata standar ANRI, dan jejak audit NIP.",
             uu24Articles = "UU No. 24 Tahun 2007 Pasal 18–21, Pasal 48 & Pasal 75",
             perkaBnpbRefs = "Perka BNPB No. 15 Tahun 2012 (Pusdalops-PB), Peraturan BNPB No. 8 Tahun 2019 (Satu Data) & Peraturan BNPB No. 7 Tahun 2020 (Tata Naskah Dinas)",
             literacyNote = "Kajian Kearsipan Digital & Tertib Administrasi: Surat dan disposisi kebencanaan menggunakan kode klasifikasi resmi Permendagri No. 83/2022 (300.2 / 800.1.11.1 / 000.1) dan struktur Permendagri No. 1/2023, serta dilindungi keautentikan, RBAC, dan ketersediaannya secara berkesinambungan meski terjadi bencana fisik di posko.",

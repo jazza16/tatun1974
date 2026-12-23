@@ -459,6 +459,127 @@ enum class UserRole(
         fun canAccessOfficialReleaseAndLeadershipReport(role: String?): Boolean {
             return canShareReportAsJpg(role)
         }
+
+        /**
+         * Menentukan apakah peran adalah Operator Pusdalops-PB sesuai Perka BNPB No. 15 Tahun 2012
+         * (Bab I.D.26 & Bab II.C.4), terpisah dari jabatan staf TRC/Logistik/Posko umum.
+         */
+        fun isOperatorPusdalops(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+            if (isManajer(clean) || isPengawasOrKoordinator(clean)) return false
+            if (clean.contains("warga", ignoreCase = true) ||
+                clean.contains("tamu", ignoreCase = true) ||
+                clean.contains("masyarakat", ignoreCase = true) ||
+                clean.contains("relawan", ignoreCase = true) ||
+                clean.contains("volunteer", ignoreCase = true)
+            ) {
+                return false
+            }
+            if (clean.contains("trc", ignoreCase = true) ||
+                clean.contains("logistik", ignoreCase = true) ||
+                clean.contains("gudang", ignoreCase = true) ||
+                clean.contains("posko", ignoreCase = true) ||
+                clean.contains("dala", ignoreCase = true) ||
+                clean.contains("kaji cepat", ignoreCase = true)
+            ) {
+                return false
+            }
+            return clean.contains("operator", ignoreCase = true)
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.4 huruf a–c:
+         * Hak memantau BMKG/PVMBG/InaTEWS/LAPAN/media, mencatat Log Book, serta melakukan komunikasi
+         * verifikasi, cross-check, & diseminasi peringatan dini terverifikasi kepada pejabat berwenang.
+         */
+        fun canMonitorAndCrossCheckEarlyWarning(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+            val prd = PrdOperationalRole.fromRoleString(clean)
+            return prd.isOfficerTier
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.4 huruf d:
+         * Kewenangan Operator Pusdalops-PB (beserta Supervisor, Manajer, dan DaLA) memproduksi
+         * peta tematik kebencanaan dan mengelola database kebencanaan daerah.
+         */
+        fun canPrepareThematicMapsAndDatabase(role: String?): Boolean {
+            val tier = fromRoleString(role)
+            if (tier == MANAJER || tier == PENGAWAS_KOORDINATOR) return true
+            if (isOperatorPusdalops(role)) return true
+            return PrdOperationalRole.fromRoleString(role).canManageDalaAssessment
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.4 huruf e–f:
+         * Kewenangan Operator Pusdalops-PB (beserta Koord. Administrasi, Supervisor, dan Manajer)
+         * mengatasi gangguan minor TIK serta melakukan perawatan harian sarana dan peralatan kerja.
+         */
+        fun canPerformMinorIctAndEquipmentMaintenance(role: String?): Boolean {
+            val tier = fromRoleString(role)
+            return tier == MANAJER || tier == PENGAWAS_KOORDINATOR || isOperatorPusdalops(role)
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.4 huruf g & Bab VI (Lampiran I–IV):
+         * Kewenangan menyiapkan draf Log Book Bencana, SMS Berita, Laporan Harian, dan Laporan Khusus.
+         * Operator Pusdalops menyiapkan dan mengajukan QR TTE; Supervisor/Manajer memeriksa & mengesahkan.
+         */
+        fun canPrepareDailyAndSpecialReports(role: String?): Boolean {
+            val tier = fromRoleString(role)
+            return tier == MANAJER || tier == PENGAWAS_KOORDINATOR || isOperatorPusdalops(role)
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.3 & Lampiran III hal. 39–41:
+         * Kewenangan memeriksa, merangkum, dan menandatangani Laporan Harian pada Blok Supervisor
+         * (dan memeriksa Laporan Khusus) serta mengkoordinir serah terima piket.
+         * Operator Pusdalops menandatangani Blok Operator (Halaman 1) dan TIDAK menandatangani sebagai Supervisor.
+         */
+        fun canSignAndVerifyDailyReportAsSupervisor(role: String?): Boolean {
+            val tier = fromRoleString(role)
+            return tier == MANAJER || isPengawas(role)
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.2:
+         * Kewenangan mengatur jadwal piket 24/7 (3 shift normal / 2 shift tanggap darurat),
+         * SDM, keuangan, dan ketersediaan sarpras Pusdalops-PB.
+         */
+        fun canManageShiftRosterAndAdmin(role: String?): Boolean {
+            return isManajer(role) || isKoordAdministrasi(role)
+        }
+
+        /**
+         * Perka BNPB No. 15/2012 Bab II.C.2 & Bab V.D:
+         * Kewenangan menetapkan peningkatan fungsi / aktivasi Pusdalops-PB menjadi Posko Tanggap Darurat.
+         */
+        fun canActivatePoskoTanggapDarurat(role: String?): Boolean {
+            return isManajer(role) || isPengawas(role)
+        }
+
+        /**
+         * Ringkasan singkat kewenangan operasional sesuai Perka BNPB No. 15 Tahun 2012
+         * untuk ditampilkan di Kartu Identitas Petugas Ruang Kerja.
+         */
+        fun describePusdalopsAuthority(role: String?): String {
+            return when {
+                isManajer(role) ->
+                    com.example.model.Perka15PusdalopsStandard.PusdalopsRoleKey.MANAJER.tierLabel
+                isKoordAdministrasi(role) ->
+                    com.example.model.Perka15PusdalopsStandard.PusdalopsRoleKey.KOORD_ADMINISTRASI.tierLabel
+                isSupervisor(role) ->
+                    com.example.model.Perka15PusdalopsStandard.PusdalopsRoleKey.SUPERVISOR.tierLabel
+                isPengawas(role) ->
+                    com.example.model.Perka15PusdalopsStandard.PusdalopsRoleKey.PENGAWAS.tierLabel
+                isOperatorPusdalops(role) ->
+                    com.example.model.Perka15PusdalopsStandard.PusdalopsRoleKey.OPERATOR_PUSDALOPS.tierLabel
+                else ->
+                    "Pelaksana Lapangan TRC / Logistik / Posko (Pendukung SKPDB)"
+            }
+        }
     }
 }
 

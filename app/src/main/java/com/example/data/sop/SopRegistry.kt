@@ -39,16 +39,17 @@ object SopLaporanWarga {
         subtitle = "Penanganan aduan kejadian bencana masyarakat & instansi secara offline-first",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Standar Pusdalops & SKPDB",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Tugas Operator: Cross-Check, Log Book & Pemutakhiran Data)",
+            "Perka BNPB No. 3 Tahun 2016 tentang Sistem Komando Penanganan Darurat Bencana (SKPDB)",
             "UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)"
         ),
         langkah = listOf(
             SopStep(
                 nomor = 1,
-                judul = "Terima & Catat Laporan Masuk",
+                judul = "Terima & Catat ke Log Book Bencana (Lampiran I)",
                 poin = listOf(
-                    "Pastikan identitas pelapor, jenis bencana, lokasi (desa/kelurahan/kecamatan), dan waktu kejadian tercatat lengkap.",
-                    "Periksa apakah laporan berasal dari warga atau instansi resmi beserta lampiran surat/proposal bila ada."
+                    "Operator Pusdalops memantau laporan warga, BMKG, PVMBG, InaTEWS, media elektronik/cetak, lalu mencatat identitas pelapor, jenis bencana, lokasi, dan waktu kejadian ke Log Book.",
+                    "Periksa apakah laporan berasal dari warga atau instansi resmi beserta lampiran foto/GPS atau surat/proposal."
                 )
             ),
             SopStep(
@@ -61,9 +62,9 @@ object SopLaporanWarga {
             ),
             SopStep(
                 nomor = 3,
-                judul = "Cross-Check Wilayah (Anti-Hoax)",
+                judul = "Komunikasi Verifikasi & Cross-Check Wilayah (Anti-Hoax)",
                 poin = listOf(
-                    "Konfirmasi kebenaran kejadian kepada Kades, Lurah, Camat, perangkat desa, TRC, Babinsa, atau Bhabinkamtibmas.",
+                    "Sesuai Perka BNPB No. 15/2012 Bab II.C.4.b, Operator melakukan komunikasi verifikasi & cross-check ke Kades, Lurah, Camat, TRC, Babinsa, atau Bhabinkamtibmas.",
                     "Jangan membagikan identitas pelapor kepada pihak luar selama proses pembuktian terbalik."
                 )
             ),
@@ -77,9 +78,9 @@ object SopLaporanWarga {
             ),
             SopStep(
                 nomor = 5,
-                judul = "Eskalasi ke Pusdalops & Penerbitan SPT",
+                judul = "Siapkan Berita/Laporan, Eskalasi Supervisor & SPT",
                 poin = listOf(
-                    "Teruskan laporan terverifikasi kepada Kalaksa/Delegasi Tugas untuk keputusan pengerahan TRC dan penerbitan SPT.",
+                    "Setelah terverifikasi, Operator menyiapkan berita cepat (SMS Berita) / draf Laporan Harian atau Laporan Khusus untuk diperiksa Supervisor dan diteruskan ke Manajer/Kalaksa untuk pengerahan TRC & penerbitan SPT.",
                     "Sertakan ringkasan hasil cross-check dan kontak koordinasi lapangan yang valid."
                 )
             ),
@@ -120,7 +121,8 @@ object SopKajiCepat {
         subtitle = "Pendataan lapangan dampak kerusakan, korban, & kebutuhan mendesak tanggap darurat",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Standar Pusdalops & SKPDB",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Dukungan Posko TD & Pengolahan Data)",
+            "Perka BNPB No. 3 Tahun 2016 tentang Sistem Komando Penanganan Darurat Bencana (SKPDB)",
             "Perka BNPB No. 15 Tahun 2011 (JITUPASNA)",
             "Sphere Handbook 2018 (Assessment & Minimum Standards)"
         ),
@@ -623,7 +625,7 @@ object SopMeshTrc {
         subtitle = "Komunikasi darurat Nearby Connections & store-and-forward saat jaringan padam",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Standar Komunikasi Pusdalops",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Komunikasi Kedaruratan & Kegagalan Komunikasi Bab V.C)",
             "UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi"
         ),
         langkah = listOf(
@@ -661,10 +663,10 @@ object SopMeshTrc {
             ),
             SopStep(
                 nomor = 5,
-                judul = "Verifikasi Sinkronisasi ke Cloud",
+                judul = "Verifikasi Sinkronisasi & Protokol Kegagalan Komunikasi",
                 poin = listOf(
-                    "Ketika kembali ke area bersinyal, pantau indikator antrean pending hingga status terkirim.",
-                    "Konfirmasi penerimaan paket kritis kepada operator Pusdalops via radio/telepon cadangan."
+                    "Ketika kembali ke area bersinyal, pantau indikator antrean pending hingga status terkirim dan cocokkan dengan Operator Komunikasi Radio/TI Pusdalops.",
+                    "Jika terjadi kegagalan komunikasi total (Perka 15/2012 Bab V.C): Operator TI menangani gangguan teknis, sedangkan gangguan non-teknis dilaporkan Supervisor -> Manajer untuk ditelusuri via Koramil/Polsek."
                 )
             )
         ),
@@ -694,7 +696,8 @@ object SopAsetTrc {
         subtitle = "Tata kelola serah terima, inspeksi kelayakan, dan pelacakan aset darurat",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Kesiapsiagaan & Peralatan Pusdalops",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Pemeliharaan Harian Sarpras & TIK Bab II.C.4)",
+            "Perka BNPB No. 3 Tahun 2016 tentang SKPDB",
             "Ketentuan Pengelolaan Barang Milik Daerah (BMD)"
         ),
         langkah = listOf(
@@ -905,7 +908,8 @@ object SopStatusDarurat {
         subtitle = "Transisi status Siaga Darurat, Tanggap Darurat, & Transisi Darurat ke Pemulihan",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Standar Pusdalops & SKPDB",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Peningkatan Fungsi menjadi Posko TD & Pengembalian Normal)",
+            "Perka BNPB No. 3 Tahun 2016 tentang Sistem Komando Penanganan Darurat Bencana (SKPDB)",
             "Pedoman BNPB tentang Penetapan Status Keadaan Darurat Bencana"
         ),
         langkah = listOf(
@@ -1050,16 +1054,16 @@ object SopPersonilSpt {
         subtitle = "Tata naskah penugasan lapangan, manajemen shift siaga, & verifikasi tugas",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Standar Personel Pusdalops",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Regu Piket 24/7, Tugas Operator, Supervisor & Koord. Administrasi)",
             "Perbup Mukomuko No. 16 Tahun 2024 tentang Tata Naskah Dinas"
         ),
         langkah = listOf(
             SopStep(
                 nomor = 1,
-                judul = "Identifikasi Kebutuhan Personel & Shift",
+                judul = "Identifikasi Regu Piket 24/7 & Keahlian Operator (Perka 15/2012)",
                 poin = listOf(
-                    "Tentukan jumlah personel, keahlian (TRC/Logistik/Operator/Medis), dan durasi penugasan.",
-                    "Pastikan rotasi shift seimbang untuk mencegah kelelahan berlebih saat tanggap darurat."
+                    "Koordinator Administrasi mengatur rotasi 4 regu piket 24/7: Kondisi Normal 3 shift (08.00–16.00, 16.00–24.00, 24.00–08.00; 3 kerja 1 libur cadangan), Kondisi Tanggap Darurat 2 shift (08.00–20.00, 20.00–08.00; Monitoring & Posko TD).",
+                    "Setiap regu berisikan 1 Supervisor dan 4 Operator terampil (1 Komunikasi Radio, 1 Operasi & Perawatan TI/TIK, 2 Database & Pelaporan); serah terima piket dikoordinir Supervisor."
                 )
             ),
             SopStep(
@@ -1331,7 +1335,8 @@ object SopEws {
         subtitle = "Pemantauan ancaman multi-bencana, aktivasi sirene, & peringatan inklusif",
         acuan = listOf(
             "UU No. 24 Tahun 2007 tentang Penanggulangan Bencana",
-            "Perka BNPB No. 3 Tahun 2016 tentang Standar Pusdalops & Diseminasi",
+            "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB (Fungsi Peringatan Dini, Operator & Protokol Siaga)",
+            "Perka BNPB No. 1 Tahun 2018 tentang Tata Kelola Informasi Publik & Peringatan Dini",
             "Sphere Handbook 2018 & IASC Guidelines 2019 (Accessible Early Warning)"
         ),
         langkah = listOf(

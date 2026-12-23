@@ -1,7 +1,7 @@
 package com.example.data.glossary
 
 /**
- * Registri terpusat Glosarium SIPAGAR KITA (69 istilah lokal, offline-first).
+ * Registri terpusat Glosarium SIPAGAR KITA (74 istilah lokal, offline-first).
  * Tidak bergantung pada koneksi internet maupun Firestore.
  */
 object GlossaryRegistry {
@@ -168,12 +168,23 @@ object GlossaryRegistry {
             id = "TTE",
             istilah = "TTE (Tanda Tangan Elektronik)",
             definisiSingkat = "Tanda tangan digital sah dengan kode QR untuk verifikasi keaslian dokumen.",
-            definisiPanjang = "TTE digunakan untuk mengesahkan dokumen resmi seperti SPT, laporan situasi, dan surat keputusan tanpa harus mencetak kertas. Keaslian dokumen dapat diperiksa siapa saja melalui pemindaian kode QR verifikasi publik. Setiap dokumen ber-TTE juga tercatat dalam riwayat Audit Trail sehingga sulit dipalsukan.",
-            contoh = "Warga memindai QR pada surat tugas TRC untuk memastikan petugas benar ditugaskan oleh BPBD.",
+            definisiPanjang = "TTE digunakan untuk mengesahkan dokumen resmi seperti SPT, laporan situasi, Laporan Harian Pusdalops (Blok Operator Halaman 1 & Blok Supervisor Halaman 2), dan surat keputusan tanpa harus mencetak kertas. Keaslian dokumen dapat diperiksa siapa saja melalui pemindaian kode QR verifikasi publik. Setiap dokumen ber-TTE juga tercatat dalam riwayat Audit Trail sehingga sulit dipalsukan.",
+            contoh = "Operator mengajukan QR TTE pada Laporan Harian Pusdalops lalu Supervisor menandatangani blok Supervisor sebelum dokumen terverifikasi publik.",
             kategori = GlossaryKategori.TEKNIS,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR, GlossaryAudiens.MASYARAKAT),
-            acuan = "UU ITE & Kebijakan Tanda Tangan Elektronik",
-            terkait = listOf("SPT", "AUDIT_TRAIL", "WATERMARK")
+            acuan = "UU ITE & Perka BNPB No. 15 Tahun 2012 Lampiran III",
+            terkait = listOf("SPT", "AUDIT_TRAIL", "WATERMARK", "OPERATOR_PUSDALOPS", "SUPERVISOR_PUSDALOPS")
+        ),
+        GlossaryEntry(
+            id = "LOG_BOOK_BENCANA",
+            istilah = "Log Book Bencana",
+            definisiSingkat = "Buku catatan kronologis 24/7 seluruh pantauan bencana, cuaca, media, dan komunikasi Pusdalops.",
+            definisiPanjang = "Log Book Bencana (Lampiran I Perka BNPB No. 15/2012) adalah catatan harian wajib Operator Pusdalops untuk merekam waktu kejadian, lokasi, dampak korban dan kerusakan 15 jenis objek, sumber informasi (BMKG, PVMBG, InaTEWS, LAPAN, media, laporan warga), serta nama petugas piket. Catatan Log Book menjadi bahan utama penyusunan SMS Berita, Laporan Harian, dan Laporan Khusus.",
+            contoh = "Operator mencatat informasi gempa BMKG dan hasil telepon konfirmasi Kades ke Log Book sebelum menyusun Laporan Harian.",
+            kategori = GlossaryKategori.TEKNIS,
+            audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
+            acuan = "Perka BNPB No. 15 Tahun 2012 Bab II.C.4 & Lampiran I",
+            terkait = listOf("PUSDALOPS", "OPERATOR_PUSDALOPS", "LAPORAN_KHUSUS", "PERKA_BNPB_15_2012")
         ),
 
         // =====================================================================
@@ -417,13 +428,35 @@ object GlossaryRegistry {
         GlossaryEntry(
             id = "PUSDALOPS",
             istilah = "Pusdalops",
-            definisiSingkat = "Pusat kendali operasi BPBD yang memantau laporan dan informasi darurat 24 jam.",
-            definisiPanjang = "Pusdalops (Pusat Pengendalian Operasi Penanggulangan Bencana) adalah pusat penerimaan laporan warga, pemantauan anomali cuaca, dan komunikasi radio darurat BPBD. Di SIPAGAR KITA, Operator Pusdalops menjadi garda awal yang memantau hitung mundur SLA, memverifikasi laporan masuk, serta melakukan cross-check ke perangkat wilayah sebelum laporan diteruskan atau ditandai hoaks. Seluruh data resmi yang dirilis dari Pusdalops berfungsi sebagai SSOT bagi Kalaksa dan lintas OPD.",
-            contoh = "Saat laporan banjir masuk, Operator Pusdalops mengecek koordinat GPS, melakukan cross-check ke Kades setempat, lalu meneruskannya untuk penerbitan SPT oleh Kalaksa.",
+            definisiSingkat = "Pusat Pengendalian Operasi Penanggulangan Bencana BPBD yang beroperasi 24/7.",
+            definisiPanjang = "Pusdalops-PB (Pusat Pengendalian Operasi Penanggulangan Bencana) bertanggung jawab langsung kepada Kepala Pelaksana BPBD (Perka BNPB No. 15/2012). Strukturnya terdiri atas Pengawas, Manajer Pusdalops-PB, Unit Administrasi (Koord. Administrasi, keuangan, sarpras, dokumentasi), dan Unit Teknis (Supervisor + 4 Operator per regu: 1 radio komunikasi, 1 operasi/perawatan TI, 2 database/pelaporan). Sistem piket berjalan 3 shift normal (08.00–16.00, 16.00–24.00, 24.00–08.00) atau 2 shift saat tanggap darurat (08.00–20.00, 20.00–08.00), menghasilkan Log Book, SMS Berita, Laporan Harian (Operator + Supervisor), dan Laporan Khusus sebagai SSOT daerah.",
+            contoh = "Saat laporan banjir masuk, Operator Pusdalops mencatat ke Log Book, melakukan cross-check ke Kades setempat, menyiapkan Laporan Harian ber-TTE Operator, lalu diperiksa Supervisor untuk diteruskan ke Manajer dan Kalaksa BPBD.",
             kategori = GlossaryKategori.INSTANSI,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR, GlossaryAudiens.MASYARAKAT),
             acuan = "Perka BNPB No. 15 Tahun 2012 tentang Pedoman Pusdalops-PB",
-            terkait = listOf("BPBD", "SLA", "HOAX", "SSOT", "POSKO", "EWS")
+            terkait = listOf("BPBD", "OPERATOR_PUSDALOPS", "SUPERVISOR_PUSDALOPS", "LOG_BOOK_BENCANA", "PERKA_BNPB_15_2012", "SLA", "HOAX", "SSOT", "POSKO", "EWS")
+        ),
+        GlossaryEntry(
+            id = "OPERATOR_PUSDALOPS",
+            istilah = "Operator Pusdalops-PB",
+            definisiSingkat = "Personil inti piket 24/7 Pusdalops yang memantau, memverifikasi, mengolah data/peta, dan menyiapkan laporan serta pengajuan TTE.",
+            definisiPanjang = "Sesuai Perka BNPB No. 15/2012 Bab I.D.26 & Bab II.C.4, Operator Pusdalops adalah personil berkeahlian TI/TIK, radio komunikasi, pemetaan, dan database dalam regu piket (4 Operator/regu: 1 radio, 1 TI, 2 database & pelaporan). Kewenangannya meliputi: memantau BMKG/PVMBG/InaTEWS/LAPAN/media ke Log Book, berkomunikasi untuk verifikasi & cross-check data, menyiapkan berita peringatan dini & kondisi mutakhir terverifikasi, memproduksi peta tematik & database, mengatasi masalah minor TIK dan merawat sarpras, serta menyiapkan Laporan Harian (Lampiran III) dan Laporan Khusus (Lampiran IV). Di SIPAGAR KITA, hanya Operator yang berhak mengajukan QR TTE untuk tertib administrasi.",
+            contoh = "Operator Pusdalops melakukan cross-check laporan warga ke Kepala Desa, memperbarui Log Book, menyiapkan draf Laporan Harian, lalu menekan tombol Ajukan QR TTE agar diverifikasi Supervisor.",
+            kategori = GlossaryKategori.INSTANSI,
+            audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
+            acuan = "Perka BNPB No. 15 Tahun 2012 Bab I.D.26, Bab II.C.4 & Bab V.A",
+            terkait = listOf("PUSDALOPS", "SUPERVISOR_PUSDALOPS", "LOG_BOOK_BENCANA", "LAPORAN_KHUSUS", "TTE", "HOAX", "PERKA_BNPB_15_2012")
+        ),
+        GlossaryEntry(
+            id = "SUPERVISOR_PUSDALOPS",
+            istilah = "Supervisor Pusdalops-PB",
+            definisiSingkat = "Pimpinan teknis regu piket yang mengevaluasi Operator, menganalisa bencana, dan menandatangani Laporan Harian.",
+            definisiPanjang = "Sesuai Perka BNPB No. 15/2012 Bab II.C.3 & Lampiran III (hal. 39–41), Supervisor bertugas melaksanakan program Manajer, memimpin serta memonitor dan mengevaluasi kinerja 4 Operator dalam regunya, melakukan analisa kejadian bencana, mengkoordinir serah terima piket, serta memeriksa, merangkum, menyusun, dan menandatangani Laporan Harian Pusdalops bersama Operator (dan memeriksa Laporan Khusus sebelum diteruskan ke Manajer & Kalaksa).",
+            contoh = "Pada pergantian shift pukul 16.00 WIB, Supervisor memeriksa Log Book dan menandatangani blok TTE Supervisor pada Laporan Harian Pusdalops.",
+            kategori = GlossaryKategori.INSTANSI,
+            audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
+            acuan = "Perka BNPB No. 15 Tahun 2012 Bab II.C.3 & Lampiran III hal. 39–41",
+            terkait = listOf("PUSDALOPS", "OPERATOR_PUSDALOPS", "LAPORAN_KHUSUS", "TTE", "PERKA_BNPB_15_2012")
         ),
         GlossaryEntry(
             id = "TRC",
@@ -723,12 +756,23 @@ object GlossaryRegistry {
             id = "HOAX",
             istilah = "Verifikasi Hoaks / Cross-Check",
             definisiSingkat = "Pengecekan kebenaran laporan warga ke perangkat wilayah sebelum ditandai palsu.",
-            definisiPanjang = "Sebelum menandai laporan sebagai hoaks, Operator wajib melakukan pembuktian terbalik atau cross-check kepada Kades, Lurah, Camat, atau aparat wilayah setempat. Identitas pelapor tidak dibagikan saat konfirmasi agar privasi tetap terlindungi. Seluruh hasil verifikasi dicatat pada Audit Trail sebagai dasar keputusan yang objektif.",
+            definisiPanjang = "Sebelum menandai laporan sebagai hoaks, Operator wajib melakukan pembuktian terbalik atau cross-check kepada Kades, Lurah, Camat, atau aparat wilayah setempat sesuai Perka BNPB No. 15/2012 Bab II.C.4.b. Identitas pelapor tidak dibagikan saat konfirmasi agar privasi tetap terlindungi. Seluruh hasil verifikasi dicatat pada Audit Trail sebagai dasar keputusan yang objektif.",
             contoh = "Operator menelepon Kepala Desa setempat untuk memastikan apakah kabar jembatan putus benar terjadi.",
             kategori = GlossaryKategori.DATA,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR, GlossaryAudiens.MASYARAKAT),
-            acuan = "SOP Verifikasi Laporan Pusdalops BPBD",
-            terkait = listOf("PUSDALOPS", "AUDIT_TRAIL", "MASKING", "WATERMARK")
+            acuan = "Perka BNPB No. 15 Tahun 2012 Bab II.C.4.b & SOP Verifikasi Pusdalops",
+            terkait = listOf("PUSDALOPS", "OPERATOR_PUSDALOPS", "AUDIT_TRAIL", "MASKING", "WATERMARK")
+        ),
+        GlossaryEntry(
+            id = "LAPORAN_KHUSUS",
+            istilah = "Laporan Khusus (Situasi)",
+            definisiSingkat = "Laporan insidental resmi saat terjadi bencana besar berdampak luas yang butuh perhatian pimpinan.",
+            definisiPanjang = "Selain Log Book, SMS Berita, dan Laporan Harian, Perka BNPB No. 15/2012 Bab VI & Lampiran IV mengatur penyusunan Laporan Khusus (Laporan Situasi) oleh Operator Pusdalops saat terjadi kejadian bencana menonjol/berdampak besar. Laporan ini diperiksa oleh Supervisor lalu disampaikan kepada Manajer Pusdalops-PB serta Kepala BPBD/BNPB sebagai bahan pengambilan keputusan komando darurat.",
+            contoh = "Saat banjir bandang merendam 4 kecamatan sekaligus, Operator menyiapkan Laporan Khusus melalui menu Rilis & Saran Tindak Pimpinan untuk diperiksa Supervisor dan disampaikan ke Kalaksa.",
+            kategori = GlossaryKategori.DATA,
+            audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
+            acuan = "Perka BNPB No. 15 Tahun 2012 Bab VI & Lampiran IV (hal. 42)",
+            terkait = listOf("PUSDALOPS", "OPERATOR_PUSDALOPS", "SUPERVISOR_PUSDALOPS", "LOG_BOOK_BENCANA", "PERKA_BNPB_15_2012")
         ),
 
         // =====================================================================
@@ -790,6 +834,17 @@ object GlossaryRegistry {
             terkait = listOf("UU_12_2022", "TPKS", "GBV", "UPTD_PPA", "DO_NO_HARM")
         ),
         GlossaryEntry(
+            id = "PERKA_BNPB_15_2012",
+            istilah = "Perka BNPB No. 15 Tahun 2012",
+            definisiSingkat = "Pedoman resmi Pusat Pengendalian Operasi Penanggulangan Bencana (Pusdalops-PB).",
+            definisiPanjang = "Perka BNPB No. 15 Tahun 2012 mengatur kedudukan Pusdalops-PB yang bertanggung jawab langsung kepada Kepala Pelaksana BPBD, 4 fungsi utama, struktur organisasi (Pengawas, Manajer, Koord. Administrasi, Supervisor, serta 4 Operator per regu), pola piket 24/7 (3 shift normal vs 2 shift tanggap darurat), protokol peringatan dini dan kegagalan komunikasi, serta 4 bentuk laporan baku (Log Book, SMS Berita, Laporan Harian Operator+Supervisor, dan Laporan Khusus).",
+            contoh = "Pembagian tugas Operator, Supervisor, shift piket 24/7, dan format 2 penanda tangan Laporan Harian di SIPAGAR KITA diselaraskan langsung dengan Perka BNPB No. 15 Tahun 2012.",
+            kategori = GlossaryKategori.HUKUM,
+            audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
+            acuan = "Peraturan Kepala BNPB Nomor 15 Tahun 2012 (ditetapkan 6 Desember 2012)",
+            terkait = listOf("PUSDALOPS", "OPERATOR_PUSDALOPS", "SUPERVISOR_PUSDALOPS", "LOG_BOOK_BENCANA", "LAPORAN_KHUSUS", "BNPB", "BPBD")
+        ),
+        GlossaryEntry(
             id = "PERKA_BNPB_3_2016",
             istilah = "Perka BNPB No. 3 Tahun 2016",
             definisiSingkat = "Peraturan resmi tentang Sistem Komando Penanganan Darurat Bencana (SKPDB).",
@@ -798,7 +853,7 @@ object GlossaryRegistry {
             kategori = GlossaryKategori.HUKUM,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Peraturan Kepala BNPB Nomor 3 Tahun 2016 (BN RI Tahun 2016 No. 1368)",
-            terkait = listOf("SKPDB", "ICS", "POSKO", "BNPB", "BPBD")
+            terkait = listOf("SKPDB", "ICS", "POSKO", "BNPB", "BPBD", "PERKA_BNPB_15_2012")
         )
     )
 

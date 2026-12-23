@@ -73,13 +73,13 @@ object ShiftNotificationHelper {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("⏰ Pengingat Tugas: $shiftName")
-            .setContentText("Yth. $officerName, jadwal shift dinas Anda akan dimulai dalam $minutesBefore menit. Mohon bersiap serah terima piket Pusdalops.")
+            .setContentText("Yth. $officerName, jadwal shift piket Anda dimulai dalam $minutesBefore menit. Mohon bersiap serah terima piket bersama Supervisor (Perka BNPB No. 15/2012).")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "Pusdalops-PB BPBD Kabupaten Mukomuko\n" +
+                    "Pusdalops-PB BPBD Kabupaten Mukomuko (Perka BNPB No. 15/2012)\n" +
                     "Nama Petugas: $officerName\n" +
                     "Shift: $shiftName\n" +
-                    "Status: Harap segera melakukan login absensi pada konsol petugas di Posko Pusdalops PB."
+                    "Status: Harap segera login ke konsol Pusdalops-PB, cek Log Book & peralatan TIK, dan lakukan serah terima piket yang dikoordinir Supervisor."
                 )
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)

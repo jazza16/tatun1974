@@ -241,27 +241,27 @@ object DefaultAppUsageGuideCatalog {
     val officerSteps: List<UsageGuideStep> = listOf(
         UsageGuideStep(
             stepNumber = 1,
-            title = "Masuk Sesi Petugas Pusdalops / TRC",
-            description = "Buka Pusat Akun Petugas lalu masuk memakai NIP dan PIN Cloud resmi (atau Biometrik). Mode Warga terisolasi otomatis ketika Anda keluar sesi.",
-            moduleTag = "Autentikasi Petugas"
+            title = "Masuk Sesi Regu Piket Pusdalops-PB (24/7)",
+            description = "Login memakai NIP & PIN Cloud (atau Biometrik). Sesuai Perka BNPB No. 15/2012, regu piket beroperasi 3 shift normal (08–16, 16–24, 24–08) atau 2 shift tanggap darurat (08–20, 20–08) dengan serah terima dikoordinir Supervisor.",
+            moduleTag = "Autentikasi & Piket"
         ),
         UsageGuideStep(
             stepNumber = 2,
-            title = "Verifikasi & Tindak Lanjut Laporan Warga",
-            description = "Periksa laporan warga ber-GPS pada tab Laporan Warga, lakukan cross-check ke Kades/Lurah/Camat, lalu perbarui status: Diproses → Divalidasi → Selesai.",
-            moduleTag = "Verifikasi Lapangan"
+            title = "Pantau EWS, Log Book & Cross-Check Laporan",
+            description = "Operator memantau BMKG/PVMBG/InaTEWS/media ke Log Book, melakukan komunikasi verifikasi & cross-check ke Kades/Lurah/Camat (anti-HOAX), lalu menyiapkan berita mutakhir ke Supervisor/Manajer.",
+            moduleTag = "Pemantauan & Verifikasi"
         ),
         UsageGuideStep(
             stepNumber = 3,
-            title = "Input Laporan Harian & Cetak PDF Resmi",
-            description = "Gunakan Form Laporan Harian Pusdalops & DALA untuk mencatat kronologi, korban/kerusakan, serta cetak PDF berkop BPBD/Kabupaten lengkap dengan QR.",
-            moduleTag = "Laporan & PDF"
+            title = "Siapkan Laporan Harian/Khusus & Ajukan QR TTE",
+            description = "Operator menyusun Form Laporan Harian (Lampiran III), Log Komunikasi, Peta/Database & Laporan Khusus, lalu mengajukan QR TTE untuk diperiksa & ditandatangani Supervisor (Halaman 2).",
+            moduleTag = "Laporan & TTE"
         ),
         UsageGuideStep(
             stepNumber = 4,
-            title = "Kelola Posko, Logistik & Relawan TRC",
-            description = "Catat stok logistik bantuan, pantau absensi check-in/out relawan TRC berbasis NIK, serta terbitkan Surat Tugas resmi secara cepat.",
-            moduleTag = "Posko & Relawan"
+            title = "Kendali Posko TD, Logistik FEFO, TIK & Relawan",
+            description = "Supervisor & Manajer mengendalikan aktivasi Posko TD (SKPDB), stok logistik FEFO, relawan NIK, serta pemeliharaan sarpras/TIK minor oleh Operator termasuk Mesh Offline saat komunikasi gagal.",
+            moduleTag = "Posko, TIK & Relawan"
         ),
         UsageGuideStep(
             stepNumber = 5,
@@ -272,7 +272,7 @@ object DefaultAppUsageGuideCatalog {
         UsageGuideStep(
             stepNumber = 6,
             title = "Sinkronisasi Multi-Perangkat & Update Panduan",
-            description = "Pantau status perangkat siaga di Ruang Kerja dan cadangkan data ke Cloud. Khusus Administrator, isi panduan ini dapat diperbarui langsung dari Cloud tanpa update APK.",
+            description = "Pantau status perangkat siaga di Ruang Kerja dan cadangkan data ke Cloud. Khusus Manajer/Administrator, jadwal & panduan dapat diperbarui langsung dari Cloud tanpa update APK.",
             moduleTag = "Ruang Kerja & Admin"
         )
     )

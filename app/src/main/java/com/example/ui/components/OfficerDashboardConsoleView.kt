@@ -1766,6 +1766,15 @@ fun OfficerDashboardConsoleView(
                                         fontSize = 11.sp,
                                         color = Color(0xFF94A3B8)
                                     )
+                                    Text(
+                                        text = "Perka BNPB 15/2012: ${UserRole.describePusdalopsAuthority(officerRole)}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF38BDF8),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("text_officer_perka15_authority")
+                                    )
                                 }
                             }
                         }
@@ -5298,10 +5307,10 @@ fun OfficerDashboardConsoleView(
                                     Triple(OfficerRoles.SEKRETARIS, "📑 Sekretaris", "Koordinasi kesekretariatan, administrasi umum, & tata kelola BPBD"),
                                     Triple(OfficerRoles.KABID_KL, "🚨 Kabid KL", "Kepala Bidang Kedaruratan dan Logistik penanggulangan bencana"),
                                     Triple(OfficerRoles.KABID_RR, "🏗️ Kabid RR", "Kepala Bidang Rehabilitasi dan Rekonstruksi pasca bencana"),
-                                    Triple(OfficerRoles.MANAJER, "⭐ Manajer Pusdalops PB", "Penanggung jawab koordinasi operasional komando penanggulangan bencana"),
-                                    Triple(OfficerRoles.SUPERVISOR, "🛡️ Supervisor BPBD", "Supervisi kesiapsiagaan posko darurat dan pemantauan personil"),
-                                    Triple(OfficerRoles.KOORD_ADMINISTRASI, "📋 Koord. Administrasi", "Pengelolaan administrasi data posko dan logistik kebencanaan"),
-                                    Triple(OfficerRoles.OPERATOR, "🎧 Operator Pusdalops", "Pusat panggilan darurat 117, radio komunikasi, & data spasial"),
+                                    Triple(OfficerRoles.MANAJER, "⭐ Manajer Pusdalops PB", "Kendali operasional, persetujuan laporan ke Kalaksa, & aktivasi Posko TD (Bab II.C.2)"),
+                                    Triple(OfficerRoles.SUPERVISOR, "🛡️ Supervisor BPBD", "Pimpinan regu 4 Operator, evaluasi/penandatangan Laporan Harian Hal. 2 & serah terima piket (Bab II.C.3)"),
+                                    Triple(OfficerRoles.KOORD_ADMINISTRASI, "📋 Koord. Administrasi", "Administrasi umum, SDM, keuangan, & jadwal piket 24/7 (3 shift normal / 2 darurat) (Bab II.C.2)"),
+                                    Triple(OfficerRoles.OPERATOR, "🎧 Operator Pusdalops", "Pantau EWS/BMKG ke Log Book, cross-check, peta/DB, rawat TIK, siapkan Laporan & ajukan QR TTE (Bab II.C.4)"),
                                     Triple(OfficerRoles.PETUGAS_JAGA, "🛡️ Petugas Jaga Siaga / Piket", "Piket Posko Tanggap Darurat Bencana 24 Jam"),
                                     Triple(OfficerRoles.PETUGAS_LAPANGAN, "🚜 Staff Logistik / TRC", "Tim Reaksi Cepat evakuasi, penanganan lapangan & logistik")
                                 )
@@ -5354,6 +5363,28 @@ fun OfficerDashboardConsoleView(
                             }
 
                             Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "Preset Shift Baku (Perka BNPB 15/2012 Bab V.B: 3 Shift Normal / 2 Shift Darurat):",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF475569)
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(com.example.model.Perka15PusdalopsStandard.SHIFT_PRESETS_NORMAL_AND_EMERGENCY) { presetShift ->
+                                    val isShiftSelected = inputShift.equals(presetShift, ignoreCase = true)
+                                    FilterChip(
+                                        selected = isShiftSelected,
+                                        onClick = { inputShift = presetShift },
+                                        label = { Text(presetShift, fontSize = 10.5.sp) }
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -5541,6 +5572,28 @@ fun OfficerDashboardConsoleView(
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "Preset Shift Baku (Perka BNPB 15/2012 Bab V.B):",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF475569)
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(com.example.model.Perka15PusdalopsStandard.SHIFT_PRESETS_NORMAL_AND_EMERGENCY) { presetShift ->
+                                    val isShiftSelected = editShift.equals(presetShift, ignoreCase = true)
+                                    FilterChip(
+                                        selected = isShiftSelected,
+                                        onClick = { editShift = presetShift },
+                                        label = { Text(presetShift, fontSize = 10.5.sp) }
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
