@@ -208,23 +208,38 @@ object TteSignaturePlacementStandard {
             perihalNorm.contains("LAPORAN HARIAN") ||
             perihalNorm.contains("KAJIAN DALA")
         ) {
-            if (
-                (typeNorm == "LAPORAN_HARIAN" || perihalNorm.contains("LAPORAN HARIAN")) &&
-                (combined.contains("operator") || combined.contains("petugas piket") || nameNorm.contains("yudha"))
-            ) {
-                return SLOT_PAGE1_OPERATOR
+            val targetCombined = "$jabNorm $targetRoleNorm $roleNorm"
+            if (typeNorm == "LAPORAN_HARIAN" || perihalNorm.contains("LAPORAN HARIAN")) {
+                when {
+                    jabNorm.contains("[slot:operator_pusdalops]") || jabNorm.contains("[slot:operator]") ->
+                        return SLOT_PAGE1_OPERATOR
+                    jabNorm.contains("[slot:supervisor_pusdalops]") || jabNorm.contains("[slot:supervisor]") ->
+                        return SLOT_RIGHT
+                    jabNorm.contains("[slot:koord_admin]") ->
+                        return SLOT_LEFT
+                    jabNorm.contains("[slot:manajer_pusdalops]") ->
+                        return SLOT_RIGHT
+                    jabNorm.contains("[slot:pengawas]") ->
+                        return SLOT_CENTER
+                    targetCombined.contains("supervisor") || nameNorm.contains("destri") ->
+                        return SLOT_RIGHT
+                    targetCombined.contains("operator") || targetCombined.contains("petugas piket") || nameNorm.contains("yudha") ->
+                        return SLOT_PAGE1_OPERATOR
+                }
             }
             return when {
-                combined.contains("manajer") ||
+                targetCombined.contains("supervisor") ||
+                    nameNorm.contains("destri") -> SLOT_RIGHT
+                targetCombined.contains("manajer") ||
                     nameNorm.contains("hitatun") -> SLOT_RIGHT
-                combined.contains("administrasi") ||
-                    combined.contains("koord") ||
-                    combined.contains("koordinator") ||
+                targetCombined.contains("administrasi") ||
+                    targetCombined.contains("koord") ||
+                    targetCombined.contains("koordinator") ||
                     nameNorm.contains("aan fitradinata") -> SLOT_LEFT
-                combined.contains("pengawas") ||
-                    combined.contains("kepala pelaksana") ||
-                    combined.contains("kalak") ||
-                    combined.contains("kabid") ||
+                targetCombined.contains("pengawas") ||
+                    targetCombined.contains("kepala pelaksana") ||
+                    targetCombined.contains("kalak") ||
+                    targetCombined.contains("kabid") ||
                     nameNorm.contains("ruri irwandi") ||
                     nameNorm.contains("bujang wandi") ||
                     nameNorm.contains("ahmad hidayat") -> SLOT_CENTER
@@ -318,10 +333,29 @@ object TteSignaturePlacementStandard {
         // Fallback berdasarkan kata kunci jabatan bila kategori surat bersifat umum
         return when {
             combined.contains("operator") -> SLOT_PAGE1_OPERATOR
+            combined.contains("supervisor") || nameNorm.contains("destri") -> SLOT_RIGHT
             combined.contains("manajer") || nameNorm.contains("hitatun") -> SLOT_RIGHT
             combined.contains("administrasi") || nameNorm.contains("aan fitradinata") -> SLOT_LEFT
             else -> SLOT_RIGHT_STANDARD
         }
+    }
+
+    /**
+     * Menghitung jangkar standar kolom kanan (Supervisor Pusdalops-PB) untuk Laporan Harian
+     * dengan koordinat yang identik persis dengan [SLOT_RIGHT] pada blok tanda tangan yang sudah ada.
+     */
+    fun buildDailyReportSupervisorAnchors(
+        pageIndex: Int,
+        pageWidth: Int = A4_WIDTH_PT,
+        startY: Float,
+        margin: Float
+    ): List<StandardSignatureSlotAnchor> {
+        return buildPyramidAnchors(
+            pageIndex = pageIndex,
+            pageWidth = pageWidth,
+            startY = startY,
+            margin = margin
+        ).filter { it.slotTag == SLOT_RIGHT }
     }
 
     /**

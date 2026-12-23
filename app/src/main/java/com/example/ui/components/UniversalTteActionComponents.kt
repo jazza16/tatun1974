@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -33,7 +37,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -114,7 +120,12 @@ suspend fun autoSubmitTteSpecIfNeeded(
 
     val actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" }
     val actorNip = officerAuth.getOfficerBadgeId()
-    val actorRole = officerAuth.getOfficerRole()
+    val actorRole = officerAuth.getRawStoredRoleFromPrefs().ifBlank { officerAuth.getOfficerRole() }
+    if (!UserRole.canRequestTte(actorRole) || officerAuth.isAdminLoggedIn()) {
+        return@withContext Result.failure(
+            SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
+        )
+    }
 
     val multiTargets = TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
     if (multiTargets.size >= 2) {
@@ -277,8 +288,14 @@ fun UniversalTteActionBar(
     var revokeTargetRequest by remember { mutableStateOf<SignatureRequestRecord?>(null) }
     var isRevoking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val canRevoke = remember(officerAuth.getOfficerRole()) {
-        UserRole.canRevokeDocument(officerAuth.getOfficerRole())
+    val activeOfficerRole = remember(isOfficerActive) {
+        officerAuth.getRawStoredRoleFromPrefs().ifBlank { officerAuth.getOfficerRole() }
+    }
+    val canRequestTte = remember(isOfficerActive, activeOfficerRole) {
+        isOfficerActive && UserRole.canRequestTte(activeOfficerRole) && !officerAuth.isAdminLoggedIn()
+    }
+    val canRevoke = remember(activeOfficerRole) {
+        UserRole.canRevokeDocument(activeOfficerRole)
     }
 
     val openSignedPdf: (String) -> Unit = { url ->
@@ -341,108 +358,115 @@ fun UniversalTteActionBar(
     ) {
         when {
             documentRequests.isEmpty() -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            if (isQuickSubmitting) return@Button
-                            isQuickSubmitting = true
-                            scope.launch {
-                                val res = autoSubmitTteSpecIfNeeded(context, spec)
-                                isQuickSubmitting = false
-                                res.onSuccess { list ->
-                                    val count = list.size
-                                    val targetLabel = if (isFormRapidDoc) {
-                                        "Ketua TRC (${list.firstOrNull()?.targetSignatoryName ?: TteDocumentCategory.KETUA_TRC_JABATAN_LABEL})"
-                                    } else {
-                                        list.firstOrNull()?.targetSignatoryName ?: "Pejabat"
+                if (canRequestTte) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                if (isQuickSubmitting) return@Button
+                                isQuickSubmitting = true
+                                scope.launch {
+                                    val res = autoSubmitTteSpecIfNeeded(context, spec)
+                                    isQuickSubmitting = false
+                                    res.onSuccess { list ->
+                                        val count = list.size
+                                        val targetLabel = if (isFormRapidDoc) {
+                                            "Ketua TRC (${list.firstOrNull()?.targetSignatoryName ?: TteDocumentCategory.KETUA_TRC_JABATAN_LABEL})"
+                                        } else {
+                                            list.firstOrNull()?.targetSignatoryName ?: "Pejabat"
+                                        }
+                                        val msg = if (count >= 2) {
+                                            "TTE 1-Klik terkirim sekaligus ke $count Pejabat Penandatangan."
+                                        } else {
+                                            "TTE 1-Klik terkirim ke Kotak Masuk $targetLabel."
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                    }.onFailure {
+                                        // Fallback ke dialog pemilihan manual apabila butuh tautan akun Google atau kustomisasi
+                                        showSubmitDialog = true
                                     }
-                                    val msg = if (count >= 2) {
-                                        "TTE 1-Klik terkirim sekaligus ke $count Pejabat Penandatangan."
-                                    } else {
-                                        "TTE 1-Klik terkirim ke Kotak Masuk $targetLabel."
-                                    }
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                }.onFailure {
-                                    // Fallback ke dialog pemilihan manual apabila butuh tautan akun Google atau kustomisasi
-                                    showSubmitDialog = true
                                 }
-                            }
-                        },
-                        enabled = !isQuickSubmitting,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF15803D),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
-                    ) {
-                        if (isQuickSubmitting) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Draw,
-                                contentDescription = if (isFormRapidDoc) "Ajukan TTE Ketua TRC 1-Klik" else "Ajukan TTE Pejabat 1-Klik",
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val btnLabel = when {
-                            isQuickSubmitting -> "Mengajukan TTE 1-Klik..."
-                            isMultiSignatoryDoc && compact ->
-                                "Ajukan TTE 1-Klik (${resolvedMultiSignatories.size} Pejabat)"
-                            isMultiSignatoryDoc ->
-                                "Ajukan TTE QR 1-Klik (${resolvedMultiSignatories.size} Penandatangan Sekaligus)"
-                            isDevPersonalDoc && compact ->
-                                "Ajukan TTE ARSITEK SISTEM (1-Klik)"
-                            isDevPersonalDoc ->
-                                "Ajukan TTE QR ARSITEK SISTEM (${TteDocumentCategory.toDisplayLabel(spec.category)})"
-                            isFormRapidDoc && compact ->
-                                "Ajukan TTE Ketua TRC (1-Klik)"
-                            isFormRapidDoc ->
-                                "Ajukan TTE QR Ketua TRC BPBD (1-Klik)"
-                            compact ->
-                                "Ajukan TTE QR (1-Klik)"
-                            else ->
-                                "Ajukan TTE QR 1-Klik (${TteDocumentCategory.toDisplayLabel(spec.category)})"
-                        }
-                        Text(
-                            text = btnLabel,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = { showSubmitDialog = true },
-                        enabled = !isQuickSubmitting,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (darkSurface) Color(0xFF38BDF8) else Color(0xFF0284C7)),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            text = when {
-                                isDevPersonalDoc -> "Pilih Akun TTE"
-                                isFormRapidDoc -> "Pilih Ketua TRC"
-                                else -> "Pilih Pejabat"
                             },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (darkSurface) Color(0xFF7DD3FC) else Color(0xFF0369A1)
-                        )
+                            enabled = !isQuickSubmitting,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF15803D),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
+                        ) {
+                            if (isQuickSubmitting) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Draw,
+                                    contentDescription = if (isFormRapidDoc) "Ajukan TTE Ketua TRC 1-Klik" else "Ajukan TTE Pejabat 1-Klik",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val btnLabel = when {
+                                isQuickSubmitting -> "Mengajukan TTE 1-Klik..."
+                                isMultiSignatoryDoc && compact ->
+                                    "Ajukan TTE 1-Klik (${resolvedMultiSignatories.size} Pejabat)"
+                                isMultiSignatoryDoc ->
+                                    "Ajukan TTE QR 1-Klik (${resolvedMultiSignatories.size} Penandatangan Sekaligus)"
+                                isDevPersonalDoc && compact ->
+                                    "Ajukan TTE ARSITEK SISTEM (1-Klik)"
+                                isDevPersonalDoc ->
+                                    "Ajukan TTE QR ARSITEK SISTEM (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                                isFormRapidDoc && compact ->
+                                    "Ajukan TTE Ketua TRC (1-Klik)"
+                                isFormRapidDoc ->
+                                    "Ajukan TTE QR Ketua TRC BPBD (1-Klik)"
+                                compact ->
+                                    "Ajukan TTE QR (1-Klik)"
+                                else ->
+                                    "Ajukan TTE QR 1-Klik (${TteDocumentCategory.toDisplayLabel(spec.category)})"
+                            }
+                            Text(
+                                text = btnLabel,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { showSubmitDialog = true },
+                            enabled = !isQuickSubmitting,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (darkSurface) Color(0xFF38BDF8) else Color(0xFF0284C7)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    isDevPersonalDoc -> "Pilih Akun TTE"
+                                    isFormRapidDoc -> "Pilih Ketua TRC"
+                                    else -> "Pilih Pejabat"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (darkSurface) Color(0xFF7DD3FC) else Color(0xFF0369A1)
+                            )
+                        }
                     }
+                } else {
+                    TteOperatorOnlyNoticeCard(
+                        darkSurface = darkSurface,
+                        testTag = "banner_tte_operator_only_${spec.category.lowercase()}"
+                    )
                 }
             }
 
@@ -631,7 +655,7 @@ fun UniversalTteActionBar(
                             }
                         }
 
-                        if (!allApproved) {
+                        if (!allApproved && canRequestTte) {
                             OutlinedButton(
                                 onClick = { showSubmitDialog = true },
                                 border = BorderStroke(1.dp, Color(0xFF38BDF8)),
@@ -654,37 +678,51 @@ fun UniversalTteActionBar(
                                     color = if (darkSurface) Color(0xFFBAE6FD) else Color(0xFF0369A1)
                                 )
                             }
+                        } else if (!allApproved) {
+                            Text(
+                                text = "Tertib Administrasi: Pengajuan QR TTE penandatangan hanya melalui Operator Pusdalops.",
+                                fontSize = 9.8.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = textSecondary
+                            )
                         }
                     }
                 }
             }
 
             latestRequest == null -> {
-                Button(
-                    onClick = { showSubmitDialog = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF15803D),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Draw,
-                        contentDescription = "Ajukan TTE Pejabat",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (compact) "Ajukan TTE QR Pejabat" else "Ajukan TTE QR Pejabat (${TteDocumentCategory.toDisplayLabel(spec.category)})",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                if (canRequestTte) {
+                    Button(
+                        onClick = { showSubmitDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF15803D),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_ajukan_tte_${spec.category.lowercase()}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Draw,
+                            contentDescription = "Ajukan TTE Pejabat",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (compact) "Ajukan TTE QR Pejabat" else "Ajukan TTE QR Pejabat (${TteDocumentCategory.toDisplayLabel(spec.category)})",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    TteOperatorOnlyNoticeCard(
+                        darkSurface = darkSurface,
+                        testTag = "banner_tte_operator_only_${spec.category.lowercase()}"
                     )
                 }
             }
@@ -960,24 +998,26 @@ fun UniversalTteActionBar(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Button(
-                                onClick = { showSubmitDialog = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFD97706),
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text(
-                                    text = "Ajukan Ulang TTE",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            if (canRequestTte) {
+                                Button(
+                                    onClick = { showSubmitDialog = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFD97706),
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Text(
+                                        text = "Ajukan Ulang TTE",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -1023,26 +1063,35 @@ fun UniversalTteActionBar(
                             }
                         }
 
-                        Button(
-                            onClick = { showSubmitDialog = true },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFD97706),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_reapply_tte_${spec.category.lowercase()}")
-                        ) {
-                            Icon(Icons.Default.Draw, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
+                        if (canRequestTte) {
+                            Button(
+                                onClick = { showSubmitDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFD97706),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_reapply_tte_${spec.category.lowercase()}")
+                            ) {
+                                Icon(Icons.Default.Draw, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Ajukan Ulang TTE Pejabat",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
                             Text(
-                                text = "Ajukan Ulang TTE Pejabat",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "Pengajuan ulang QR TTE hanya dapat dilakukan oleh Operator Pusdalops.",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFF991B1B)
                             )
                         }
                     }
@@ -1066,7 +1115,7 @@ fun UniversalTteActionBar(
         }
     }
 
-    if (showSubmitDialog) {
+    if (showSubmitDialog && canRequestTte) {
         UniversalTteSubmissionDialog(
             spec = spec,
             onDismiss = { showSubmitDialog = false },
@@ -1126,6 +1175,43 @@ fun UniversalTteActionBar(
             DocumentVerificationScreen(
                 initialDocIdOrUrl = docId,
                 onClose = { verifyDocId = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TteOperatorOnlyNoticeCard(
+    darkSurface: Boolean,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (darkSurface) Color(0xFF1E293B) else Color(0xFFF1F5F9),
+        border = BorderStroke(1.dp, if (darkSurface) Color(0xFF334155) else Color(0xFFCBD5E1)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = "Khusus Operator Pusdalops",
+                tint = if (darkSurface) Color(0xFF94A3B8) else Color(0xFF475569),
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops (Tertib Administrasi).",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (darkSurface) Color(0xFFCBD5E1) else Color(0xFF334155),
+                lineHeight = 14.sp
             )
         }
     }
@@ -1287,8 +1373,9 @@ fun TteRevokeDocumentDialog(
  * Dialog Universal Pengajuan TTE Pejabat untuk seluruh dokumen resmi BPBD.
  * Mendukung:
  * - Dokumen 1 Penandatangan (mis. SPT TRC, Surat Keluar, Surat Tugas Relawan).
- * - Dokumen Multi-Penandatangan (2, 3, 4 atau lebih Penandatangan, seperti Laporan Harian Pusdalops 4 Penandatangan,
- *   SPT & Surat Jalan Logistik 4 Penandatangan, Laporan DaLA 3 Penandatangan, Berita Acara Stock Opname 2 Penandatangan):
+ * - Dokumen Multi-Penandatangan (2, 3, 4 atau lebih Penandatangan, seperti Laporan Harian Pusdalops 2 Penandatangan
+ *   [Operator & Supervisor sesuai Perka BNPB No. 15 Tahun 2012], SPT & Surat Jalan Logistik 4 Penandatangan,
+ *   Laporan DaLA 3 Penandatangan, Berita Acara Stock Opname 2 Penandatangan):
  *   Konfigurasi pengajuan diatur sekaligus (Auto-Request Sekaligus) ke akun ASN terkait berdasarkan NIP
  *   sehingga notifikasi permintaan TTE langsung muncul HANYA pada akun ASN bersangkutan.
  */
@@ -1421,44 +1508,88 @@ fun UniversalTteSubmissionDialog(
         }
     }
 
-    AlertDialog(
+    val scrollState = rememberScrollState()
+    LaunchedEffect(inlineError) {
+        if (!inlineError.isNullOrBlank()) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
+    Dialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = Color(0xFF0F172A),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Draw,
-                    contentDescription = null,
-                    tint = Color(0xFF38BDF8),
-                    modifier = Modifier.size(22.dp)
-                )
-                Text(
-                    text = when {
-                        isMultiSignatory -> "Auto-Request TTE (${multiSlotSelections.size} Penandatangan)"
-                        isDevDocInDialog -> "Ajukan TTE QR ARSITEK SISTEM"
-                        isFormRapidInDialog -> "Ajukan TTE Ketua TRC BPBD"
-                        else -> "Ajukan TTE QR Pejabat"
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        text = {
-            Column(
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = !isSubmitting,
+            dismissOnClickOutside = !isSubmitting
+        )
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val maxDialogHeight = (maxHeight * 0.92f).coerceAtLeast(320.dp)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF0F172A),
+                border = BorderStroke(1.dp, Color(0xFF1E293B)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .widthIn(max = 520.dp)
+                    .heightIn(max = maxDialogHeight)
             ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(
+                            onClick = { if (!isSubmitting) onDismiss() },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.testTag("btn_back_universal_tte_dialog")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali ke halaman sebelumnya",
+                                tint = if (isSubmitting) Color(0xFF475569) else Color.White
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Draw,
+                            contentDescription = null,
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = when {
+                                isMultiSignatory -> "Auto-Request TTE (${multiSlotSelections.size} Penandatangan)"
+                                isDevDocInDialog -> "Ajukan TTE QR ARSITEK SISTEM"
+                                isFormRapidInDialog -> "Ajukan TTE Ketua TRC BPBD"
+                                else -> "Ajukan TTE QR Pejabat"
+                            },
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    HorizontalDivider(color = Color(0xFF1E293B))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = Color(0xFF162032),
@@ -1767,7 +1898,7 @@ fun UniversalTteSubmissionDialog(
                         text = if (isMultiSignatory) {
                             "Permintaan TTE dikirim sekaligus (Auto-Request) ke ${multiSlotSelections.size} akun ASN terkait. Notifikasi permintaan TTE hanya muncul pada sesi login masing-masing ASN bersangkutan."
                         } else {
-                            "Draf PDF akan dikompresi otomatis (maks. 2 MB) dan dikirim ke Kotak Masuk TTE Pejabat. QR Code TTE baru ditempel setelah Pejabat menyetujui via Biometrik/PIN pribadi."
+                            "Draf PDF akan dikompresi otomatis (maks. 5 MB) dan dikirim ke Kotak Masuk TTE Pejabat. QR Code TTE baru ditempel setelah Pejabat menyetujui via Biometrik/PIN pribadi."
                         },
                         fontSize = 10.sp,
                         color = Color(0xFFBAE6FD),
@@ -1776,121 +1907,194 @@ fun UniversalTteSubmissionDialog(
                     )
                 }
 
-                if (!inlineError.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF450A0A),
-                        border = BorderStroke(1.dp, Color(0xFFEF4444)),
-                        modifier = Modifier.fillMaxWidth()
+                        if (!inlineError.isNullOrBlank()) {
+                            val isAlreadySubmittedErr = inlineError.orEmpty()
+                                .contains("sudah diajukan", ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFF450A0A),
+                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = inlineError.orEmpty(),
+                                        fontSize = 11.sp,
+                                        color = Color(0xFFFCA5A5),
+                                        lineHeight = 15.sp
+                                    )
+                                    if (isAlreadySubmittedErr) {
+                                        TextButton(
+                                            onClick = { if (!isSubmitting) onDismiss() },
+                                            modifier = Modifier
+                                                .align(Alignment.End)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("btn_close_after_already_submitted_tte")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = null,
+                                                tint = Color(0xFFFECACA),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Kembali ke Halaman Sebelumnya",
+                                                color = Color(0xFFFECACA),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.5.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFF1E293B))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = inlineError.orEmpty(),
-                            fontSize = 10.5.sp,
-                            color = Color(0xFFFCA5A5),
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSubmitting,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("Batal", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (isMultiSignatory) {
-                        isSubmitting = true
-                        inlineError = null
-                        scope.launch {
-                            val res = tteRepo.submitMultiSignatoryDocumentForTteApproval(
-                                spec = spec,
-                                signatoryAssignments = multiSlotSelections,
-                                actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
-                                actorNip = officerAuth.getOfficerBadgeId(),
-                                actorRole = officerAuth.getOfficerRole()
+                        OutlinedButton(
+                            onClick = { if (!isSubmitting) onDismiss() },
+                            enabled = !isSubmitting,
+                            border = BorderStroke(1.dp, Color(0xFF475569)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_cancel_universal_tte_dialog")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                tint = Color(0xFFE2E8F0),
+                                modifier = Modifier.size(16.dp)
                             )
-                            isSubmitting = false
-                            res.onSuccess { createdList ->
-                                val namesSummary = createdList.joinToString(", ") { it.targetSignatoryName }
-                                Toast.makeText(
-                                    context,
-                                    "Auto-Request TTE terkirim sekaligus ke ${createdList.size} penandatangan: $namesSummary.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                                createdList.firstOrNull()?.let { onSubmittedSuccess(it) }
-                            }.onFailure { err ->
-                                inlineError = err.message ?: "Gagal mengirim pengajuan TTE simultan."
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Kembali",
+                                color = Color(0xFFE2E8F0),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        val activeRoleForDialog = officerAuth.getRawStoredRoleFromPrefs().ifBlank { officerAuth.getOfficerRole() }
+                        val isOperatorAllowed = officerAuth.isOfficerLoggedIn() &&
+                            UserRole.canRequestTte(activeRoleForDialog) &&
+                            !officerAuth.isAdminLoggedIn()
+                        Button(
+                            onClick = {
+                                if (!isOperatorAllowed) {
+                                    inlineError = "Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops."
+                                    return@Button
+                                }
+                                if (isMultiSignatory) {
+                                    isSubmitting = true
+                                    inlineError = null
+                                    scope.launch {
+                                        val res = tteRepo.submitMultiSignatoryDocumentForTteApproval(
+                                            spec = spec,
+                                            signatoryAssignments = multiSlotSelections,
+                                            actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
+                                            actorNip = officerAuth.getOfficerBadgeId(),
+                                            actorRole = activeRoleForDialog
+                                        )
+                                        isSubmitting = false
+                                        res.onSuccess { createdList ->
+                                            val namesSummary = createdList.joinToString(", ") { it.targetSignatoryName }
+                                            Toast.makeText(
+                                                context,
+                                                "Auto-Request TTE terkirim sekaligus ke ${createdList.size} penandatangan: $namesSummary.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            val firstCreated = createdList.firstOrNull()
+                                            if (firstCreated != null) {
+                                                onSubmittedSuccess(firstCreated)
+                                            } else {
+                                                onDismiss()
+                                            }
+                                        }.onFailure { err ->
+                                            inlineError = err.message ?: "Gagal mengirim pengajuan TTE simultan."
+                                        }
+                                    }
+                                } else {
+                                    val target = selectedSignatory
+                                    if (target == null) {
+                                        inlineError = "Harap pilih ASN/Pejabat penandatangan terlebih dahulu."
+                                        return@Button
+                                    }
+                                    isSubmitting = true
+                                    inlineError = null
+                                    scope.launch {
+                                        val res = tteRepo.submitDocumentForTteApproval(
+                                            spec = spec,
+                                            targetSignatory = target,
+                                            actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
+                                            actorNip = officerAuth.getOfficerBadgeId(),
+                                            actorRole = activeRoleForDialog
+                                        )
+                                        isSubmitting = false
+                                        res.onSuccess { created ->
+                                            Toast.makeText(
+                                                context,
+                                                "Pengajuan TTE terkirim ke ${target.fullName} (Menunggu Persetujuan).",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                            onSubmittedSuccess(created)
+                                        }.onFailure { err ->
+                                            inlineError = err.message ?: "Gagal mengirim pengajuan TTE."
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = isOperatorAllowed && !isSubmitting && (isMultiSignatory || selectedSignatory != null),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF15803D),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_confirm_submit_universal_tte")
+                        ) {
+                            if (isSubmitting) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Mengirim...", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            } else {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isMultiSignatory) {
+                                        "Ajukan Sekaligus (${multiSlotSelections.size} ASN)"
+                                    } else {
+                                        "Kirim Pengajuan TTE"
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
-                    } else {
-                        val target = selectedSignatory
-                        if (target == null) {
-                            inlineError = "Harap pilih ASN/Pejabat penandatangan terlebih dahulu."
-                            return@Button
-                        }
-                        isSubmitting = true
-                        inlineError = null
-                        scope.launch {
-                            val res = tteRepo.submitDocumentForTteApproval(
-                                spec = spec,
-                                targetSignatory = target,
-                                actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" },
-                                actorNip = officerAuth.getOfficerBadgeId(),
-                                actorRole = officerAuth.getOfficerRole()
-                            )
-                            isSubmitting = false
-                            res.onSuccess { created ->
-                                Toast.makeText(
-                                    context,
-                                    "Pengajuan TTE terkirim ke ${target.fullName} (Menunggu Persetujuan).",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                                onSubmittedSuccess(created)
-                            }.onFailure { err ->
-                                inlineError = err.message ?: "Gagal mengirim pengajuan TTE."
-                            }
-                        }
                     }
-                },
-                enabled = !isSubmitting && (isMultiSignatory || selectedSignatory != null),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF15803D),
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("btn_confirm_submit_universal_tte")
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Mengirim...", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                } else {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isMultiSignatory) {
-                            "Ajukan Sekaligus (${multiSlotSelections.size} ASN)"
-                        } else {
-                            "Kirim Pengajuan TTE"
-                        },
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp
-                    )
                 }
             }
         }
-    )
+    }
 }

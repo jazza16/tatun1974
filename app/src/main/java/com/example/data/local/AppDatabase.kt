@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.meshchat.MeshChatDao
+import com.example.data.meshchat.MeshChatMessageEntity
 
 @Database(
     entities = [
@@ -72,9 +74,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DibiExportAuditEntity::class,
         SlaDelegationMandateEntity::class,
         SlaDelegationStandbyEntity::class,
-        EofficeArchiveEntity::class
+        EofficeArchiveEntity::class,
+        MeshChatMessageEntity::class
     ],
-    version = 42,
+    version = 43,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -113,6 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dibiExportAuditDao(): DibiExportAuditDao
     abstract fun slaDelegationDao(): SlaDelegationDao
     abstract fun eofficeArchiveDao(): EofficeArchiveDao
+    abstract fun meshChatDao(): MeshChatDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1278,6 +1282,34 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_42_43 = object : Migration(42, 43) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `mesh_chat_messages` (
+                        `messageId` TEXT NOT NULL,
+                        `senderId` TEXT NOT NULL,
+                        `senderName` TEXT NOT NULL,
+                        `senderRole` TEXT NOT NULL,
+                        `messageType` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `replyToId` TEXT,
+                        `replyToPreview` TEXT,
+                        `timestamp` INTEGER NOT NULL,
+                        `direction` TEXT NOT NULL,
+                        `deliveryStatus` TEXT NOT NULL,
+                        `hopCount` INTEGER NOT NULL,
+                        `seenBy` TEXT NOT NULL,
+                        `sourceNode` TEXT NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`messageId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1311,7 +1343,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_38_39,
                     MIGRATION_39_40,
                     MIGRATION_40_41,
-                    MIGRATION_41_42
+                    MIGRATION_41_42,
+                    MIGRATION_42_43
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

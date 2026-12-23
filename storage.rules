@@ -11,7 +11,14 @@ service firebase.storage {
     match /arsip_eoffice/{tahun}/{bulan}/{kecamatan}/{fileName} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
-        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+    }
+
+    match /e_office_mails/{subFolder}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
     }
 

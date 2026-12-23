@@ -714,4 +714,104 @@ class TteQrSignaturePlacementTest {
             officerAuth.clearSavedOfficerIdentity()
         }
     }
+
+    @Test
+    fun testLaporanHarianPerkaBnpb15OnlyOperatorAndSupervisorAnchors() {
+        val context = RuntimeEnvironment.getApplication()
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            FirebaseApp.initializeApp(context)
+        }
+        val officerAuth = OfficerAuthManager(context)
+        officerAuth.loginOfficerDirectly(
+            name = "YUDHA SOFRIANTO, S.A.P.",
+            badgeId = "199807202025061002",
+            shift = "Shift Siaga 24 Jam",
+            role = "Operator Pusdalops-PB"
+        )
+        try {
+            val laporan = com.example.data.local.LaporanHarianEntity(
+                tanggalLaporan = "23/12/2026",
+                jenisBencana = "Banjir",
+                tanggalKejadian = "23/12/2026",
+                lokasi = "Kec. Kota Mukomuko"
+            )
+            val pageW = ReportExporter.A4_PAGE_WIDTH
+            val pageH = ReportExporter.A4_PAGE_HEIGHT
+            val renderScale = 1.55f
+            val settings = com.example.data.repository.DocumentSettingsRepository.getCachedOrDefaultSettings(context)
+            val anchors = mutableListOf<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>()
+
+            val page1Bmp = Bitmap.createBitmap((pageW * renderScale).toInt(), (pageH * renderScale).toInt(), Bitmap.Config.ARGB_8888)
+            val page1Canvas = Canvas(page1Bmp)
+            page1Canvas.drawColor(Color.WHITE)
+            page1Canvas.save()
+            page1Canvas.scale(renderScale, renderScale)
+            PdfGenerator.drawPage1(
+                context = context,
+                canvas = page1Canvas,
+                laporan = laporan,
+                listLog = emptyList(),
+                mapBitmap = null,
+                evidencePhotoBitmap = null,
+                settings = settings,
+                approvedTteRecords = emptyList(),
+                onOperatorSlotAnchor = { anchors.add(it) }
+            )
+            page1Canvas.restore()
+
+            val page2Bmp = Bitmap.createBitmap((pageW * renderScale).toInt(), (pageH * renderScale).toInt(), Bitmap.Config.ARGB_8888)
+            val page2Canvas = Canvas(page2Bmp)
+            page2Canvas.drawColor(Color.WHITE)
+            page2Canvas.save()
+            page2Canvas.scale(renderScale, renderScale)
+            val drawnOnPage2 = PdfGenerator.drawPage2(
+                context = context,
+                canvas = page2Canvas,
+                laporan = laporan,
+                listLogistik = emptyList(),
+                trcProofPhotoBitmap = null,
+                settings = settings,
+                approvedTteRecords = emptyList(),
+                onPyramidAnchors = { anchors.addAll(it) }
+            )
+            page2Canvas.restore()
+
+            assertTrue("Blok tanda tangan Supervisor harus muat pada Halaman 2", drawnOnPage2)
+            assertTrue(
+                "Halaman 1 Laporan Harian wajib memiliki anchor PAGE1_OPERATOR",
+                anchors.any { it.slotTag == TteSignaturePlacementStandard.SLOT_PAGE1_OPERATOR && it.pageIndex == 0 }
+            )
+            assertTrue(
+                "Halaman 2 Laporan Harian wajib memiliki anchor RIGHT (Supervisor Pusdalops-PB)",
+                anchors.any { it.slotTag == TteSignaturePlacementStandard.SLOT_RIGHT && it.pageIndex == 1 }
+            )
+            org.junit.Assert.assertFalse(
+                "Koord. Administrasi (SLOT_LEFT) tidak boleh ada pada Laporan Harian Perka BNPB 15/2012",
+                anchors.any { it.slotTag == TteSignaturePlacementStandard.SLOT_LEFT }
+            )
+            org.junit.Assert.assertFalse(
+                "Pengawas / Kalaksa (SLOT_CENTER) tidak boleh ada pada Laporan Harian Perka BNPB 15/2012",
+                anchors.any { it.slotTag == TteSignaturePlacementStandard.SLOT_CENTER }
+            )
+
+            // Verifikasi juga visual slot detector pada Halaman 2 tetap mendeteksi kolom kanan Supervisor
+            val detectedRightSlot = SuratKeluarPdfGenerator.findSignatureColumnQrSlot(
+                bitmap = page2Bmp,
+                pageWidth = pageW,
+                pageHeight = pageH,
+                preferredColumn = TteSignaturePlacementStandard.SLOT_RIGHT
+            )
+            assertNotNull("Detektor visual wajib menemukan kolom kanan Supervisor pada Halaman 2", detectedRightSlot)
+            val rightAnchor = anchors.first { it.slotTag == TteSignaturePlacementStandard.SLOT_RIGHT }
+            assertTrue(
+                "Pusat X deteksi visual (${detectedRightSlot!!.centerX}) harus sejajar dengan jangkar RIGHT (${rightAnchor.centerXPt})",
+                kotlin.math.abs(detectedRightSlot.centerX - rightAnchor.centerXPt) <= 35f
+            )
+
+            page1Bmp.recycle()
+            page2Bmp.recycle()
+        } finally {
+            officerAuth.clearSavedOfficerIdentity()
+        }
+    }
 }

@@ -470,7 +470,7 @@ fun EOfficeArchiveTabSection(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Pilih laporan warga dengan lampiran surat untuk dikompresi (maks 2 MB) dan disimpan ke Arsip E-Office:",
+                        "Pilih laporan warga dengan lampiran surat untuk dikompresi (maks 5 MB) dan disimpan ke Arsip E-Office:",
                         fontSize = 11.5.sp,
                         color = Color(0xFFCBD5E1)
                     )

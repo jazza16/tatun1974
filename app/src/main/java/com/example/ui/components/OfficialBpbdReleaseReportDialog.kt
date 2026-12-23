@@ -437,6 +437,13 @@ fun OfficialBpbdReleaseReportFormDialog(
         auth.isOfficerLoggedIn() &&
             UserRole.canAccessOfficialReleaseAndLeadershipReport(auth.getRawStoredRoleFromPrefs())
     }
+    val canRequestTte = remember {
+        val auth = OfficerAuthManager(context)
+        val rawRole = auth.getRawStoredRoleFromPrefs().ifBlank { auth.getOfficerRole() }
+        auth.isOfficerLoggedIn() &&
+            UserRole.canRequestTte(rawRole) &&
+            !auth.isAdminLoggedIn()
+    }
 
     StandardFullScreenModalDialog(
         onDismissRequest = onDismiss
@@ -513,7 +520,7 @@ fun OfficialBpbdReleaseReportFormDialog(
         var penandatanganNip by remember { mutableStateOf(initialDraft.penandatanganNip) }
 
         var isSavingEOffice by remember { mutableStateOf(false) }
-        var autoSubmitTteOnArchive by remember { mutableStateOf(true) }
+        var autoSubmitTteOnArchive by remember(canRequestTte) { mutableStateOf(canRequestTte) }
         var includeLeftSignatureColumn by remember {
             mutableStateOf(initialDraft.includeLeftSignatureColumn)
         }
@@ -1592,92 +1599,123 @@ fun OfficialBpbdReleaseReportFormDialog(
                         )
                     }
 
-                    // Panel Mini Auto-Request TTE 1-Klik (Petugas Tidak Perlu Kerja Dua Kali)
-                    Surface(
-                        color = Color(0xFF15803D).copy(alpha = 0.10f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF15803D).copy(alpha = 0.40f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("panel_release_auto_tte_toggle")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                    // Panel Mini Auto-Request TTE 1-Klik (Eksklusif Operator Pusdalops untuk tertib administrasi)
+                    if (canRequestTte) {
+                        Surface(
+                            color = Color(0xFF15803D).copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFF15803D).copy(alpha = 0.40f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_release_auto_tte_toggle")
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Draw,
-                                        contentDescription = null,
-                                        tint = Color(0xFF15803D),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = "Sekaligus Ajukan TTE ke Kotak Masuk Pejabat (1-Klik)",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFF15803D)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Draw,
+                                            contentDescription = null,
+                                            tint = Color(0xFF15803D),
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                        Text(
-                                            text = if (autoSubmitTteOnArchive) {
-                                                "Aktif: Saat Arsip/Unduh/Cetak ditekan, permohonan TTE langsung terkirim tanpa perlu buka E-Office lagi."
-                                            } else {
-                                                "Nonaktif: Hanya menyimpan sebagai Draf Surat Keluar tanpa mengirim permohonan TTE."
-                                            },
-                                            fontSize = 10.sp,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
-                                            lineHeight = 13.5.sp
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "Sekaligus Ajukan TTE ke Kotak Masuk Pejabat (1-Klik)",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF15803D)
+                                            )
+                                            Text(
+                                                text = if (autoSubmitTteOnArchive) {
+                                                    "Aktif: Saat Arsip/Unduh/Cetak ditekan, permohonan TTE langsung terkirim tanpa perlu buka E-Office lagi."
+                                                } else {
+                                                    "Nonaktif: Hanya menyimpan sebagai Draf Surat Keluar tanpa mengirim permohonan TTE."
+                                                },
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                                                lineHeight = 13.5.sp
+                                            )
+                                        }
+                                    }
+                                    Switch(
+                                        checked = autoSubmitTteOnArchive,
+                                        onCheckedChange = { autoSubmitTteOnArchive = it },
+                                        modifier = Modifier.testTag("switch_release_auto_submit_tte")
+                                    )
+                                }
+
+                                if (autoSubmitTteOnArchive && includeLeftSignatureColumn) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = submitDualTteSignatories,
+                                            onClick = { submitDualTteSignatories = true },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = {
+                                                Text(
+                                                    text = "Auto-Request 2 Kolom (Kiri: Pelapor + Kanan: Mengetahui)",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        )
+                                        FilterChip(
+                                            selected = !submitDualTteSignatories,
+                                            onClick = { submitDualTteSignatories = false },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = {
+                                                Text(
+                                                    text = "1 Kolom Utama Saja (Kolom Kanan: Pejabat Mengetahui)",
+                                                    fontSize = 10.5.sp,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         )
                                     }
                                 }
-                                Switch(
-                                    checked = autoSubmitTteOnArchive,
-                                    onCheckedChange = { autoSubmitTteOnArchive = it },
-                                    modifier = Modifier.testTag("switch_release_auto_submit_tte")
-                                )
                             }
-
-                            if (autoSubmitTteOnArchive && includeLeftSignatureColumn) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    FilterChip(
-                                        selected = submitDualTteSignatories,
-                                        onClick = { submitDualTteSignatories = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = {
-                                            Text(
-                                                text = "Auto-Request 2 Kolom (Kiri: Pelapor + Kanan: Mengetahui)",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    )
-                                    FilterChip(
-                                        selected = !submitDualTteSignatories,
-                                        onClick = { submitDualTteSignatories = false },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = {
-                                            Text(
-                                                text = "1 Kolom Utama Saja (Kolom Kanan: Pejabat Mengetahui)",
-                                                fontSize = 10.5.sp,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    )
-                                }
+                        }
+                    } else {
+                        Surface(
+                            color = Color(0xFFB45309).copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("panel_release_tte_operator_only_notice")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = Color(0xFFB45309),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Tertib Administrasi Pusdalops: Pengajuan QR TTE hanya dapat dilakukan oleh akun Operator. Peran Anda tetap dapat menyusun draf, mengarsipkan ke E-Office, mengunduh, dan mencetak PDF.",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                    lineHeight = 14.sp
+                                )
                             }
                         }
                     }
@@ -1692,6 +1730,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                     shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val effectiveAutoSubmitTte = canRequestTte && autoSubmitTteOnArchive
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1719,13 +1758,13 @@ fun OfficialBpbdReleaseReportFormDialog(
                                     val repo = EOfficeRepository.getInstance(context)
                                     val res = repo.registerOfficialReleaseOrLeadershipReportToOutgoing(
                                         payload = payload,
-                                        autoSubmitTte = autoSubmitTteOnArchive,
+                                        autoSubmitTte = effectiveAutoSubmitTte,
                                         submitDualHierarchicalSignatories = includeLeftSignatureColumn && submitDualTteSignatories
                                     )
                                     isSavingEOffice = false
                                     res.onSuccess { record ->
                                         hasArchivedAndSubmittedInSession = true
-                                        val msg = if (autoSubmitTteOnArchive) {
+                                        val msg = if (effectiveAutoSubmitTte) {
                                             "Tersimpan di E-Office (${record.nomorSurat}) & Pengajuan TTE otomatis terkirim ke ${record.tteTargetSignatoryName.ifBlank { payload.penandatanganNama }}."
                                         } else {
                                             "Draf tersimpan di E-Office Surat Keluar (${record.nomorSurat})."
@@ -1743,7 +1782,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                             },
                             enabled = !isSavingEOffice,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (autoSubmitTteOnArchive) Color(0xFF15803D) else Color(0xFF1E40AF)
+                                containerColor = if (effectiveAutoSubmitTte) Color(0xFF15803D) else Color(0xFF1E40AF)
                             ),
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -1761,14 +1800,14 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                             } else {
                                 Icon(
-                                    imageVector = if (autoSubmitTteOnArchive) Icons.Default.Draw else Icons.AutoMirrored.Filled.Send,
+                                    imageVector = if (effectiveAutoSubmitTte) Icons.Default.Draw else Icons.AutoMirrored.Filled.Send,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
                             Text(
-                                text = if (autoSubmitTteOnArchive) {
+                                text = if (effectiveAutoSubmitTte) {
                                     "Arsipkan E-Office & Ajukan TTE Pejabat (1-Klik)"
                                 } else {
                                     "Arsipkan ke E-Office (Draf)"
@@ -1784,7 +1823,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                             OutlinedButton(
                                 onClick = {
                                     val payload = buildCurrentPayload()
-                                    if (autoSubmitTteOnArchive && !hasArchivedAndSubmittedInSession &&
+                                    if (effectiveAutoSubmitTte && !hasArchivedAndSubmittedInSession &&
                                         payload.nomorSurat.isNotBlank() && payload.kepadaYth.isNotBlank() && payload.perihal.isNotBlank()
                                     ) {
                                         hasArchivedAndSubmittedInSession = true
@@ -1822,7 +1861,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (autoSubmitTteOnArchive) "Unduh PDF + TTE" else "Unduh / Bagikan PDF",
+                                    text = if (effectiveAutoSubmitTte) "Unduh PDF + TTE" else "Unduh / Bagikan PDF",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
@@ -1834,7 +1873,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                             OutlinedButton(
                                 onClick = {
                                     val payload = buildCurrentPayload()
-                                    if (autoSubmitTteOnArchive && !hasArchivedAndSubmittedInSession &&
+                                    if (effectiveAutoSubmitTte && !hasArchivedAndSubmittedInSession &&
                                         payload.nomorSurat.isNotBlank() && payload.kepadaYth.isNotBlank() && payload.perihal.isNotBlank()
                                     ) {
                                         hasArchivedAndSubmittedInSession = true
@@ -1871,7 +1910,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (autoSubmitTteOnArchive) "Cetak A4 + TTE" else "Cetak A4 (Kop BPBD)",
+                                    text = if (effectiveAutoSubmitTte) "Cetak A4 + TTE" else "Cetak A4 (Kop BPBD)",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,

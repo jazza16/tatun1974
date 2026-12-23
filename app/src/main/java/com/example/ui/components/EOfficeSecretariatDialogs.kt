@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -130,7 +131,7 @@ internal fun AddIncomingMailDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Status default: Baru • Scan PDF/Foto dikompresi otomatis (maks. 2 MB) untuk hemat kuota arsip",
+                        text = "Status default: Baru • Scan PDF/Foto dikompresi otomatis (maks. 5 MB) untuk hemat kuota arsip",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF92400E),
@@ -253,6 +254,7 @@ internal fun AddIncomingMailDialog(
 @Composable
 internal fun AddOutgoingMailDialog(
     suggestedAutoNumber: String,
+    canRequestTte: Boolean = false,
     isUploading: Boolean,
     isSubmitting: Boolean,
     uploadedFile: EOfficeUploadedFile?,
@@ -343,7 +345,7 @@ internal fun AddOutgoingMailDialog(
         mutableStateOf(authorizedSignatories.firstOrNull())
     }
     var signatoryDropdownExpanded by remember { mutableStateOf(false) }
-    var autoSubmitTte by remember { mutableStateOf(true) }
+    var autoSubmitTte by remember(canRequestTte) { mutableStateOf(canRequestTte) }
     var selectedStatus by remember { mutableStateOf(EOfficeMailStatus.BARU) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -367,30 +369,59 @@ internal fun AddOutgoingMailDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFECFDF5),
-                    border = BorderStroke(1.dp, Color(0xFF10B981)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                if (canRequestTte) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFECFDF5),
+                        border = BorderStroke(1.dp, Color(0xFF10B981)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Draw,
-                            contentDescription = null,
-                            tint = Color(0xFF047857),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Alur 1-Klik: Draf PDF dibuat otomatis & pengajuan TTE langsung terkirim ke Kotak Masuk Pejabat saat Anda menekan tombol Simpan & Ajukan TTE.",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF065F46),
-                            lineHeight = 14.sp
-                        )
+                        Row(
+                            modifier = Modifier.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Draw,
+                                contentDescription = null,
+                                tint = Color(0xFF047857),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Alur 1-Klik: Draf PDF dibuat otomatis & pengajuan TTE langsung terkirim ke Kotak Masuk Pejabat saat Anda menekan tombol Simpan & Ajukan TTE.",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF065F46),
+                                lineHeight = 14.sp
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFFFFBEB),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = Color(0xFFB45309),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Tertib Administrasi Pusdalops: Pengajuan QR TTE hanya dapat dilakukan oleh akun Operator. Anda tetap dapat membuat & menyimpan Draf Surat Keluar.",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF78350F),
+                                lineHeight = 14.sp
+                            )
+                        }
                     }
                 }
 
@@ -599,31 +630,37 @@ internal fun AddOutgoingMailDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Status & Pengajuan TTE Otomatis:", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (canRequestTte) "Status & Pengajuan TTE Otomatis:" else "Status Surat Keluar:",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (canRequestTte) {
+                        FilterChip(
+                            selected = autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
+                            onClick = {
+                                selectedStatus = EOfficeMailStatus.BARU
+                                autoSubmitTte = true
+                            },
+                            label = {
+                                Text(
+                                    text = "Simpan & Langsung Ajukan TTE (1-Klik)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
                     FilterChip(
-                        selected = autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
-                        onClick = {
-                            selectedStatus = EOfficeMailStatus.BARU
-                            autoSubmitTte = true
-                        },
-                        label = {
-                            Text(
-                                text = "Simpan & Langsung Ajukan TTE (1-Klik)",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    )
-                    FilterChip(
-                        selected = !autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
+                        selected = (!canRequestTte || !autoSubmitTte) && selectedStatus == EOfficeMailStatus.BARU,
                         onClick = {
                             selectedStatus = EOfficeMailStatus.BARU
                             autoSubmitTte = false
@@ -699,6 +736,7 @@ internal fun AddOutgoingMailDialog(
             }
         },
         confirmButton = {
+            val effectiveAutoSubmitTte = canRequestTte && autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU
             Button(
                 onClick = {
                     onSubmit(
@@ -712,7 +750,7 @@ internal fun AddOutgoingMailDialog(
                         pejabatJabatan,
                         pejabatNip,
                         ringkasanIsi,
-                        autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU,
+                        effectiveAutoSubmitTte,
                         selectedOfficerOption
                     )
                 },
@@ -720,7 +758,7 @@ internal fun AddOutgoingMailDialog(
                     nomorSurat.isNotBlank() && tujuan.isNotBlank() &&
                     perihal.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU) {
+                    containerColor = if (effectiveAutoSubmitTte) {
                         Color(0xFF15803D)
                     } else {
                         Color(0xFF1E40AF)
@@ -735,7 +773,7 @@ internal fun AddOutgoingMailDialog(
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
-                    text = if (autoSubmitTte && selectedStatus == EOfficeMailStatus.BARU) {
+                    text = if (effectiveAutoSubmitTte) {
                         "Simpan & Ajukan TTE"
                     } else {
                         "Simpan Surat Keluar"
@@ -807,7 +845,7 @@ private fun EOfficeAttachmentPickerSection(
                 color = Color(0xFF0F172A)
             )
             Text(
-                text = "Batas arsip maks. 2 MB • Otomatis dikompresi agar hemat kuota Firebase Storage",
+                text = "Batas arsip maks. 5 MB • Otomatis dikompresi agar hemat kuota Firebase Storage",
                 fontSize = 10.sp,
                 color = Color(0xFF475569),
                 lineHeight = 13.5.sp
@@ -1225,6 +1263,35 @@ internal fun MailDetailDialog(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White
                                 )
+                            }
+                        } else if (!canRequestTte && mail.hasAttachment) {
+                            Surface(
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("notice_request_tte_operator_only")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = Color(0xFFB45309),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Tertib Administrasi: Tombol pengajuan QR TTE hanya dapat diakses oleh akun Operator Pusdalops.",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF78350F),
+                                        lineHeight = 14.5.sp
+                                    )
+                                }
                             }
                         }
                     }

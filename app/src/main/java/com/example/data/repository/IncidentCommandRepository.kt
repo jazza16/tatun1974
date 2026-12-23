@@ -214,7 +214,7 @@ data class IncidentCommandRecord(
             "image/png",
             "image/webp"
         )
-        const val MAX_SETDA_SK_SIZE_BYTES = 2L * 1024L * 1024L
+        const val MAX_SETDA_SK_SIZE_BYTES = 5L * 1024L * 1024L // 5_242_880 bytes
 
         fun hasLegacyBupatiNameFormat(rawText: String): Boolean {
             if (rawText.contains("Sapuan", ignoreCase = true)) return true
@@ -873,7 +873,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
 
     /**
      * Melampirkan berkas resmi SK Aktivasi SKPDB yang difasilitasi oleh Sekretariat Daerah (Setda)
-     * hasil unggahan ke Cloud Storage (PDF atau Foto/Scan <= 2 MB) dan menyinkronkannya ke Firestore.
+     * hasil unggahan ke Cloud Storage (PDF atau Foto/Scan <= 5 MB) dan menyinkronkannya ke Firestore.
      *
      * ATURAN MUTLAK RBAC: Hanya Manajer, Pusdalops, IC, atau Tim SKPDB yang berwenang.
      */
@@ -922,7 +922,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
         }
         if (sizeBytes <= 0L || sizeBytes > IncidentCommandRecord.MAX_SETDA_SK_SIZE_BYTES) {
             return Result.failure(
-                IllegalArgumentException("Ukuran berkas SK Resmi Setda tidak valid (wajib 1 byte s.d. 2 MB).")
+                IllegalArgumentException("Ukuran berkas SK Resmi Setda tidak valid (wajib 1 byte s.d. 5 MB).")
             )
         }
 

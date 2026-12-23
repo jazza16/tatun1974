@@ -70,7 +70,7 @@ private val SetdaRed = Color(0xFFF87171)
  * Dual-mode:
  * - Sistem tetap menyediakan tombol generate & cetak PDF SK Aktivasi SKPDB otomatis.
  * - Apabila Setda menerbitkan SK resmi terpisah, petugas berwenang (`canEditIcAndSk`) dapat
- *   mengunggah file PDF atau hasil scan/foto (maks. 2 MB) melalui Storage Access Framework
+ *   mengunggah file PDF atau hasil scan/foto (maks. 5 MB) melalui Storage Access Framework
  *   (`OpenDocument`, tanpa izin penyimpanan luas) untuk disinkronkan ke seluruh perangkat.
  */
 @Composable
@@ -212,7 +212,7 @@ internal fun SkpdbSetdaUploadSection(
             }
 
             Text(
-                text = "Antisipasi apabila Sekretariat Daerah (Setda) memfasilitasi penerbitan SK Aktivasi SKPDB terpisah. Unggah file PDF atau foto scan (maks. 2 MB) agar tersinkron ke seluruh perangkat; generate SK sistem tetap tersedia di atas.",
+                text = "Antisipasi apabila Sekretariat Daerah (Setda) memfasilitasi penerbitan SK Aktivasi SKPDB terpisah. Unggah file PDF atau foto scan (maks. 5 MB) agar tersinkron ke seluruh perangkat; generate SK sistem tetap tersedia di atas.",
                 fontSize = 9.5.sp,
                 color = Color(0xFFCBD5E1),
                 lineHeight = 13.sp

@@ -169,6 +169,13 @@ fun EOfficeSecretariatScreen(
     val canIssueDisposition = remember(officerRole) { UserRole.canIssueEOfficeDisposition(officerRole) }
     val canCompleteMail = remember(officerRole) { UserRole.canCompleteEOfficeMail(officerRole) }
     val canCreateMail = remember(officerRole) { UserRole.canCreateEOfficeMail(officerRole) }
+    val canRequestTte = remember(officerRole) {
+        val authMgr = OfficerAuthManager(context)
+        val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { officerRole }
+        authMgr.isOfficerLoggedIn() &&
+            UserRole.canRequestTte(rawRole) &&
+            !authMgr.isAdminLoggedIn()
+    }
     val canRevokeDocument = remember(officerRole) { UserRole.canRevokeDocument(officerRole) }
     val canAccessOfficialBpbdRelease = remember(officerRole) {
         UserRole.canAccessOfficialReleaseAndLeadershipReport(officerRole)
@@ -760,6 +767,7 @@ fun EOfficeSecretariatScreen(
     if (showAddOutgoingDialog) {
         AddOutgoingMailDialog(
             suggestedAutoNumber = viewModel.suggestNextOutgoingNumber(),
+            canRequestTte = canRequestTte,
             isUploading = isUploadingAttachment,
             isSubmitting = isSubmitting,
             uploadedFile = uploadedAttachment,
@@ -815,7 +823,7 @@ fun EOfficeSecretariatScreen(
             mail = freshMail,
             canIssueDisposition = canIssueDisposition,
             canCompleteMail = canCompleteMail,
-            canRequestTte = canCreateMail,
+            canRequestTte = canRequestTte,
             canRevokeDocument = canRevokeDocument,
             latestTteRequest = latestTteRequest,
             onOpenAttachment = { openAttachmentUrl(freshMail) },

@@ -205,8 +205,8 @@ object TechnicalArchitecturePdfExporter {
         ),
         DocSectionItem(
             badgeCode = "FITUR 14",
-            title = "Mesh Offline TRC (Fix 8032), Inventaris Aset QR/GPS & Surveilans Kesehatan Posko (Tab 5–7 & Tab 5 Posko)",
-            body = "Mengintegrasikan tiga modul ketahanan lapangan berbasis Room SQLite v30 + sinkronisasi Firestore: (1) Tab 5 Mesh Offline TRC berbasis Google Nearby Connections (Strategy.P2P_CLUSTER) lengkap dengan izin ACCESS_WIFI_STATE/CHANGE_WIFI_STATE (Fix Error 8032), antrean lokal PENDING_RELAY, dan auto-relay ke trc_mesh_messages; (2) Tab 6 Aset & Alat TRC untuk checkout/checkin QR Label (SIPAGAR-ASSET:<id>), koordinat GPS otomatis, serta pengingat servis berkala; dan (3) Tab 7 Kesehatan Posko (juga terpasang di Tab 5 Posko) dengan deteksi dini WASPADA_KLB (>=3 kasus/24 jam atau >5% pengungsi), kontrol stok obat FEFO <=7 hari, rujukan IGD WhatsApp/Telepon, serta log psikososial.",
+            title = "Mesh Offline TRC (Fix 8032) & Mesh Chat TRC, Inventaris Aset QR/GPS & Surveilans Kesehatan Posko (Tab 5–7 & Tab 5 Posko)",
+            body = "Mengintegrasikan tiga modul ketahanan lapangan berbasis Room SQLite + sinkronisasi Firestore: (1) Tab 5 Mesh Offline TRC berbasis Google Nearby Connections (Strategy.P2P_CLUSTER) lengkap dengan izin ACCESS_WIFI_STATE/CHANGE_WIFI_STATE (Fix Error 8032), antrean lokal PENDING_RELAY, auto-relay ke trc_mesh_messages, serta tab tambahan Mesh Chat TRC MVP (Room v43 • mesh_chat_messages) untuk obrolan teks channel GENERAL bergaya Tactical Dark HUD dengan multi-hop maks 5 hop, dedupe seenBy, balas/salin teks, badge unread, audit log (MESH_CHAT_SEND/OPEN/RECEIVED), dan cleanup otomatis 30 hari; (2) Tab 6 Aset & Alat TRC untuk checkout/checkin QR Label (SIPAGAR-ASSET:<id>), koordinat GPS otomatis, serta pengingat servis berkala; dan (3) Tab 7 Kesehatan Posko (juga terpasang di Tab 5 Posko) dengan deteksi dini WASPADA_KLB (>=3 kasus/24 jam atau >5% pengungsi), kontrol stok obat FEFO <=7 hari, rujukan IGD WhatsApp/Telepon, serta log psikososial.",
             accentRgb = Color.rgb(16, 185, 129)
         ),
         DocSectionItem(
@@ -795,6 +795,13 @@ object TechnicalArchitecturePdfExporter {
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
 
                     val techScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val techCanRequestTte = androidx.compose.runtime.remember(context) {
+                        val authMgr = com.example.data.local.OfficerAuthManager(context)
+                        val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
+                        authMgr.isOfficerLoggedIn() &&
+                            com.example.security.UserRole.canRequestTte(rawRole) &&
+                            !authMgr.isAdminLoggedIn()
+                    }
                     val techDocKey = com.example.model.TteDocumentCategory.buildStableKey(
                         com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
                         "DOK_TEKNIS_ALUR_SIPAGAR"
@@ -834,8 +841,10 @@ object TechnicalArchitecturePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
-                                techScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, techTteSpec)
+                                if (techCanRequestTte) {
+                                    techScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, techTteSpec)
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -855,7 +864,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Simpan PDF + TTE",
+                                text = if (techCanRequestTte) "Simpan PDF + TTE" else "Simpan PDF",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = androidx.compose.ui.graphics.Color.White
@@ -870,8 +879,10 @@ object TechnicalArchitecturePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
-                                techScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, techTteSpec)
+                                if (techCanRequestTte) {
+                                    techScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, techTteSpec)
+                                    }
                                 }
                             },
                             border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF4ADE80)),
@@ -889,7 +900,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Bagikan PDF + TTE",
+                                text = if (techCanRequestTte) "Bagikan PDF + TTE" else "Bagikan PDF",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
@@ -1661,7 +1672,7 @@ object TechnicalArchitecturePdfExporter {
         DocSectionItem(
             badgeCode = "KEUNGGULAN 8",
             title = "Ekosistem 6 Klaster Komando TRC (Tab 0–22): Mesh Offline, Kesehatan Posko, Rehab, Donasi TTE, EWS IoT & Routing Dinamis",
-            body = "Pada rilis v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE} • Room v31), layar Komando TRC terstruktur dalam 6 Klaster Induk (Tab 0–22): mencakup Mesh Offline TRC berbasis Nearby Connections (Fix Error 8032), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi Rumah Pasca-DALA, Manajemen Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Publik Non-PII patuh UU PDP, Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, dan Routing Evakuasi Dinamis.",
+            body = "Pada rilis v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE} • Room v43), layar Komando TRC terstruktur dalam 6 Klaster Induk (Tab 0–22+): mencakup Mesh Offline TRC berbasis Nearby Connections (Fix Error 8032) lengkap dengan Mesh Chat TRC MVP (channel GENERAL, multi-hop maks 5 hop, balas/salin, badge unread, audit log & retensi 30 hari), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi Rumah Pasca-DALA, Manajemen Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Publik Non-PII patuh UU PDP, Sensor EWS IoT, Overlay Zonasi GeoJSON KRB, Pemeliharaan Alat Berat BPBD, dan Routing Evakuasi Dinamis.",
             accentRgb = Color.rgb(16, 185, 129)
         ),
         DocSectionItem(
@@ -2208,6 +2219,13 @@ object TechnicalArchitecturePdfExporter {
                     HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF2D3748))
 
                     val keynoteScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val keynoteCanRequestTte = androidx.compose.runtime.remember(context) {
+                        val authMgr = com.example.data.local.OfficerAuthManager(context)
+                        val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
+                        authMgr.isOfficerLoggedIn() &&
+                            com.example.security.UserRole.canRequestTte(rawRole) &&
+                            !authMgr.isAdminLoggedIn()
+                    }
                     val keynoteDocKey = com.example.model.TteDocumentCategory.buildStableKey(
                         com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
                         "KEYNOTE_LAUNCHING_SIPAGAR"
@@ -2243,8 +2261,10 @@ object TechnicalArchitecturePdfExporter {
                                     context = context,
                                     preferDirectView = true
                                 )
-                                keynoteScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, keynoteTteSpec)
+                                if (keynoteCanRequestTte) {
+                                    keynoteScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, keynoteTteSpec)
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -2264,7 +2284,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Simpan PDF + TTE",
+                                text = if (keynoteCanRequestTte) "Simpan PDF + TTE" else "Simpan PDF",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = androidx.compose.ui.graphics.Color.White
@@ -2277,8 +2297,10 @@ object TechnicalArchitecturePdfExporter {
                                     context = context,
                                     preferDirectView = false
                                 )
-                                keynoteScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, keynoteTteSpec)
+                                if (keynoteCanRequestTte) {
+                                    keynoteScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, keynoteTteSpec)
+                                    }
                                 }
                             },
                             border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
@@ -2296,7 +2318,7 @@ object TechnicalArchitecturePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Bagikan PDF + TTE",
+                                text = if (keynoteCanRequestTte) "Bagikan PDF + TTE" else "Bagikan PDF",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = androidx.compose.ui.graphics.Color(0xFFE2E8F0)

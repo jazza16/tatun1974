@@ -294,9 +294,9 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
             )
         }
-        if (!UserRole.canCreateEOfficeMail(actorRole)) {
+        if (!UserRole.canRequestTte(actorRole)) {
             return@withContext Result.failure(
-                SecurityException("Akses ditolak: Role Anda tidak memiliki hak mengajukan TTE dokumen.")
+                SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
             )
         }
         if (signatoryAssignments.isEmpty()) {
@@ -447,7 +447,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
     /**
      * Mengajukan dokumen resmi BPBD (SPT TRC, Surat Jalan Logistik, Surat Tugas Relawan,
      * Laporan Harian, DaLA, Stock Opname, Tren Bencana, Direktori Relawan, SOP) ke alur
-     * persetujuan TTE QR Pejabat. Draf PDF dikompresi otomatis <= 2 MB lalu diunggah ke
+     * persetujuan TTE QR Pejabat. Draf PDF dikompresi otomatis <= 5 MB lalu diunggah ke
      * Firebase Storage sebelum dicatat di `signature_requests` berstatus `PENDING`.
      */
     suspend fun submitDocumentForTteApproval(
@@ -468,9 +468,9 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
             )
         }
-        if (!UserRole.canCreateEOfficeMail(actorRole)) {
+        if (!UserRole.canRequestTte(actorRole)) {
             return@withContext Result.failure(
-                SecurityException("Akses ditolak: Role Anda tidak memiliki hak mengajukan TTE dokumen.")
+                SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
             )
         }
         if (!UserRole.canSignTte(targetSignatory.role)) {
@@ -603,9 +603,9 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
             )
         }
-        if (!UserRole.canCreateEOfficeMail(actorRole)) {
+        if (!UserRole.canRequestTte(actorRole)) {
             return@withContext Result.failure(
-                SecurityException("Akses ditolak: Akun Anda tidak memiliki hak mengajukan TTE.")
+                SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
             )
         }
         if (!UserRole.canSignTte(targetSignatory.role)) {

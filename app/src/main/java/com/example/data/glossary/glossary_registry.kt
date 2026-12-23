@@ -63,7 +63,18 @@ object GlossaryRegistry {
             kategori = GlossaryKategori.TEKNIS,
             audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
             acuan = "Arsitektur Komunikasi Taktis Offline-First SIPAGAR KITA",
-            terkait = listOf("STORE_AND_FORWARD", "PENDING_RELAY", "OFFLINE_FIRST", "SYNC", "TRC")
+            terkait = listOf("STORE_AND_FORWARD", "PENDING_RELAY", "OFFLINE_FIRST", "SYNC", "TRC", "MESH_CHAT_TRC")
+        ),
+        GlossaryEntry(
+            id = "MESH_CHAT_TRC",
+            istilah = "Mesh Chat TRC",
+            definisiSingkat = "Obrolan teks offline antar-petugas TRC di jaringan Mesh dengan sinkronisasi otomatis ke cloud.",
+            definisiPanjang = "Mesh Chat TRC adalah fitur pesan teks bergaya percakapan (channel GENERAL) pada tab Chat di modul Tactical Offline Mesh TRC (Room v43). Pesan disimpan lokal terlebih dahulu, diteruskan antar-perangkat melalui mekanisme multi-hop hingga 5 hop dengan pencegahan duplikasi, serta dilengkapi fitur balas, salin teks, indikator status kirim, dan badge pesan belum dibaca. Setiap aktivitas kirim, buka, dan terima tercatat pada Audit Trail, pesan lama dibersihkan otomatis setelah 30 hari, dan antrean PENDING_RELAY disinkronkan ke Firestore mesh_chat_messages saat internet tersedia.",
+            contoh = "Saat jaringan seluler terputus akibat longsor, petugas TRC membuka tab Chat pada Mesh Offline untuk membalas koordinasi tim sebelah tanpa paket data.",
+            kategori = GlossaryKategori.TEKNIS,
+            audiens = listOf(GlossaryAudiens.PETUGAS, GlossaryAudiens.LINTAS_SEKTOR),
+            acuan = "Komunikasi Taktis Offline-First & Room v43 SIPAGAR KITA",
+            terkait = listOf("MESH_OFFLINE", "STORE_AND_FORWARD", "PENDING_RELAY", "AUDIT_TRAIL", "SYNC", "TRC")
         ),
         GlossaryEntry(
             id = "STORE_AND_FORWARD",

@@ -172,4 +172,57 @@ class UserRoleRbacTest {
             )
         }
     }
+
+    @Test
+    fun canRequestTte_strictlyAllowedOnlyForOperatorRoles() {
+        val operatorRoles = listOf(
+            "Operator",
+            "operator",
+            "Operator Pusdalops",
+            "Operator Pusdalops-PB",
+            "operator_pusdalops"
+        )
+        operatorRoles.forEach { role ->
+            assertTrue(
+                "Jabatan '$role' HARUS diizinkan mengajukan QR TTE",
+                UserRole.canRequestTte(role)
+            )
+        }
+
+        val nonOperatorRoles: List<String?> = listOf(
+            "Manajer",
+            "Manajer Pusdalops-PB",
+            "Pengawas",
+            "Pengawas BPBD",
+            "Kalaksa",
+            "Kepala Pelaksana",
+            "Supervisor",
+            "Supervisor BPBD",
+            "Koord. Administrasi",
+            "Sekretaris",
+            "Kabid KL",
+            "Kabid RR",
+            "Staf Logistik/TRC",
+            "Logistik",
+            "TRC",
+            "Petugas Posko",
+            "Petugas DaLA",
+            "Kaji Cepat",
+            "Admin",
+            "SuperAdmin",
+            "Relawan",
+            "Warga",
+            "Masyarakat",
+            "Tamu",
+            null,
+            "",
+            "   "
+        )
+        nonOperatorRoles.forEach { role ->
+            assertFalse(
+                "Jabatan '$role' TIDAK boleh mengakses tombol pengajuan QR TTE (tertib administrasi Operator only)",
+                UserRole.canRequestTte(role)
+            )
+        }
+    }
 }

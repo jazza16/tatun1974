@@ -425,7 +425,7 @@ object SuratKeluarPdfGenerator {
                                     val needsBottomExtension = isTargetStampPage && detectedSlot == null
                                     val outPageH = if (needsBottomExtension) pageH + 92 else pageH
 
-                                    // Kompres halaman sumber via JPEG ringan agar PDF hasil TTE hemat kuota (< 2 MB)
+                                    // Kompres halaman sumber via JPEG ringan agar PDF hasil TTE hemat kuota (< 5 MB)
                                     val jpegStream = ByteArrayOutputStream()
                                     rawPageBitmap.compress(
                                         Bitmap.CompressFormat.JPEG,
@@ -476,6 +476,32 @@ object SuratKeluarPdfGenerator {
                                             slot = finalSlot,
                                             verifyUrl = verifyUrl
                                         )
+                                    }
+
+                                    // Pada Laporan Harian, pengesahan Supervisor Pusdalops-PB (SLOT_RIGHT)
+                                    // juga otomatis menempel QR pada kotak pengesahan halaman lampiran
+                                    // (Statistik Bencana Bulanan Hal. 3 & Prakiraan Cuaca BMKG Hal. 4).
+                                    if (
+                                        isLaporanHarian &&
+                                        normalizedPref == TteSignaturePlacementStandard.SLOT_RIGHT &&
+                                        !isTargetStampPage
+                                    ) {
+                                        val attachmentBoxAnchor = sourceSlotAnchors.firstOrNull { a ->
+                                            a.pageIndex == i &&
+                                                a.slotTag.equals(TteSignaturePlacementStandard.SLOT_RIGHT_BOX, ignoreCase = true)
+                                        }
+                                        if (attachmentBoxAnchor != null) {
+                                            drawCenteredQrInSignatureSlot(
+                                                canvas = canvas,
+                                                slot = SignatureQrSlot(
+                                                    centerX = attachmentBoxAnchor.centerXPt,
+                                                    topPt = attachmentBoxAnchor.topPt,
+                                                    bottomPt = attachmentBoxAnchor.bottomPt,
+                                                    maxWidthPt = attachmentBoxAnchor.maxWidthPt
+                                                ),
+                                                verifyUrl = verifyUrl
+                                            )
+                                        }
                                     }
                                     newPdf.finishPage(outPage)
                                 }

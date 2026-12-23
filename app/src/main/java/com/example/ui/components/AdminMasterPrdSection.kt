@@ -368,6 +368,13 @@ object AdminPrdChecklistStore {
             defaultCompleted = true
         ),
         PrdChecklistItem(
+            id = "mesh_chat_trc_mvp",
+            title = "Mesh Chat TRC MVP (Channel GENERAL, Multi-Hop Offline & Auto-Sync Cloud)",
+            category = "Terpasang • Tab 5 Mesh (Room v43)",
+            note = "Terpasang (Tab 5 → tab Chat • Room v43): MeshChatPanel bergaya WA Tactical Dark HUD, tabel lokal mesh_chat_messages (MIGRATION_42_43), multi-hop maks 5 hop + dedupe seenBy, fitur balas/salin teks, badge unread (SharedPreferences), Audit Trail (MESH_CHAT_SEND/OPEN/RECEIVED), cleanup otomatis 30 hari di Application.onCreate, & aturan lokal firestore.rules mesh_chat_messages (siap deploy).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
             id = "pending_sms_fallback",
             title = "Mode Offline SMS Fallback Saat Jaringan Data Seluler Lumpuh Total",
             category = "Belum Terpasang • Jangka Menengah",
@@ -678,7 +685,7 @@ fun AdminMasterPrdSection(
                         PrdSummaryBlock(
                             title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Ketangguhan v2.1.2 (Terpasang Tab 0–25 • Room v36)",
                             body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko, serta Siklus Waktu Status Keadaan Darurat (Room v25).\n" +
-                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–25): Mesh Offline TRC (Fix Error 8032), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Telemetri EWS Persisten + Grafik AWLR/ARR + Overlay Poligon Interaktif krb_mukomuko.geojson (Tab 13 • Room v35), Routing Evakuasi OSRM Dinamis + Blokade Jalan + Grid SAR Gabungan & Alat Berat (Tab 14 • Room v36), Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22), JITUPASNA 5 Sektor Penuh Damage vs Loss Perka BNPB 15/2011 & Jembatan SSOT DALA (Tab 24), serta Dokumen R3P Multi-Pendanaan Perban BNPB 5/2017 & Pemantauan Huntap Relokasi KRB (Tab 25).\n" +
+                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–25): Mesh Offline TRC (Fix Error 8032) & Mesh Chat TRC MVP (tab Chat • Room v43: multi-hop maks 5 hop, balas/salin, badge unread, audit log & retensi 30 hari), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Telemetri EWS Persisten + Grafik AWLR/ARR + Overlay Poligon Interaktif krb_mukomuko.geojson (Tab 13 • Room v35), Routing Evakuasi OSRM Dinamis + Blokade Jalan + Grid SAR Gabungan & Alat Berat (Tab 14 • Room v36), Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22), JITUPASNA 5 Sektor Penuh Damage vs Loss Perka BNPB 15/2011 & Jembatan SSOT DALA (Tab 24), serta Dokumen R3P Multi-Pendanaan Perban BNPB 5/2017 & Pemantauan Huntap Relokasi KRB (Tab 25).\n" +
                                 "• Koneksi Otomatis Laporan Harian Pusdalops (CrossModuleOpsAggregator non-PII), E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), Backup Terjadwal Firestore ke Cloud Storage, & aturan Firestore produksi aktif.",
                             isDark = isDark
                         )

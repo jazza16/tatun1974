@@ -654,8 +654,9 @@ class EOfficeRepository private constructor(private val appContext: Context) {
             }
         }
 
-        // Otomatis ajukan permohonan TTE 1-klik ke Kotak Masuk Pejabat bila diaktifkan
-        if (autoSubmitTte) {
+        // Otomatis ajukan permohonan TTE 1-klik ke Kotak Masuk Pejabat bila diaktifkan & akun Operator
+        val rawStoredRole = officerAuth.getRawStoredRoleFromPrefs().ifBlank { activeRole }
+        if (autoSubmitTte && UserRole.canRequestTte(rawStoredRole) && !officerAuth.isAdminLoggedIn()) {
             val tteRepo = runCatching { TteApprovalRepository.getInstance(appContext) }.getOrNull()
             val allAuthorized = _officers.value.filter { UserRole.canSignTte(it.role) }
 

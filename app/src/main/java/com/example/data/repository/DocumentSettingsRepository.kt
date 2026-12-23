@@ -367,6 +367,7 @@ object DocumentSettingsRepository {
         val slotSpecs = listOf(
             Triple(DocumentSettings.SLOT_KOORD_ADMIN, "Koord", Pair("Koord. Administrasi", "Pusdalops-PB")),
             Triple(DocumentSettings.SLOT_MANAJER_PUSDALOPS, "Manajer", Pair("Manajer Pusdalops PB", "BPBD Mukomuko")),
+            Triple(DocumentSettings.SLOT_SUPERVISOR, "Supervisor", Pair("Supervisor Pusdalops-PB", "BPBD Mukomuko")),
             Triple(DocumentSettings.SLOT_PENGAWAS, "Pengawas", Pair("Pengawas", "Kepala Pelaksana BPBD Mukomuko"))
         )
 

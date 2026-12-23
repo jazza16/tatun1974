@@ -12,6 +12,10 @@ import com.example.util.EarthquakeNotificationHelper
 import com.example.util.IcCommandNotificationHelper
 import com.example.util.PreparednessEducationNotificationHelper
 import com.example.util.WeatherNotificationHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Kelas Application resmi SIPAGAR KITA (BPBD Kabupaten Mukomuko).
@@ -56,6 +60,17 @@ class SipagarApplication : Application() {
             com.example.data.sync.SlaMonitorScheduler.schedulePeriodic(this)
         } catch (t: Throwable) {
             Log.w(TAG, "Penjadwalan pemantauan latar belakang di Application dilewati: ${t.message}")
+        }
+
+        try {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                com.example.data.meshchat.MeshChatManager.cleanupOldMessages(
+                    context = this@SipagarApplication,
+                    days = 30
+                )
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Cleanup Mesh Chat di Application dilewati: ${t.message}")
         }
     }
 

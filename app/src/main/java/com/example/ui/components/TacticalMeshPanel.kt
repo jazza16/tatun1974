@@ -51,15 +51,21 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +85,9 @@ import com.example.data.local.TacticalMeshPacketEntity
 import com.example.data.local.TacticalMeshRelayStatus
 import com.example.data.mesh.TacticalMeshManager
 import com.example.data.mesh.TacticalMeshStatusCode
+import com.example.data.meshchat.MeshChatAuditLogger
+import com.example.data.meshchat.MeshChatUnreadPrefs
+import com.example.ui.meshchat.MeshChatPanel
 import com.example.ui.sop.SopGate
 import com.example.ui.sop.SopInfoIcon
 import com.google.android.gms.location.LocationServices
@@ -138,6 +147,19 @@ fun TacticalMeshPanel(
     var gpsFixLabel by remember { mutableStateOf("Koordinat Default Posko Mukomuko") }
     var customMessage by remember { mutableStateOf("") }
     var pendingEnableAfterPermission by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val unreadChatCount by MeshChatUnreadPrefs.unreadCountFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(context) {
+        MeshChatUnreadPrefs.load(context)
+    }
+
+    DisposableEffect(selectedTab) {
+        MeshChatUnreadPrefs.isChatTabOpen = (selectedTab == 1)
+        onDispose {
+            MeshChatUnreadPrefs.isChatTabOpen = false
+        }
+    }
 
     fun refreshCurrentGps() {
         if (!TacticalMeshManager.hasAllMeshPermissions(context)) return
@@ -226,6 +248,71 @@ fun TacticalMeshPanel(
         officerName = officerName,
         officerRole = officerRole
     ) {
+    Column(modifier = Modifier.fillMaxSize().background(HudVoid)) {
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = HudSurface,
+            contentColor = HudCyan,
+            indicator = { tabPositions ->
+                if (selectedTab < tabPositions.size) {
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                        color = HudCyan
+                    )
+                }
+            }
+        ) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = { Text("Mesh HUD", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("tab_mesh_hud")
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = {
+                    val wasClosed = selectedTab != 1
+                    selectedTab = 1
+                    MeshChatUnreadPrefs.reset(context)
+                    if (wasClosed) {
+                        scope.launch {
+                            MeshChatAuditLogger.logOpen(context, officerNip, officerName, officerRole)
+                        }
+                    }
+                },
+                text = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Chat", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if (unreadChatCount > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = HudRed,
+                                modifier = Modifier.testTag("badge_mesh_chat_unread")
+                            ) {
+                                Text(
+                                    text = if (unreadChatCount > 99) "99+" else "$unreadChatCount",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("tab_mesh_chat")
+            )
+        }
+        if (selectedTab == 1) {
+            MeshChatPanel(
+                officerNip = officerNip,
+                officerName = officerName,
+                officerRole = officerRole
+            )
+        } else {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -682,6 +769,8 @@ fun TacticalMeshPanel(
             items(packets, key = { it.packetId }) { packet ->
                 TacticalMeshPacketHudCard(packet = packet)
             }
+        }
+    }
         }
     }
     }

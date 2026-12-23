@@ -108,6 +108,22 @@ object TacticalMeshManager {
     @Volatile
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+    @Volatile
+    var onPayloadReceivedListener: ((peerId: String, payloadJson: String) -> Unit)? = null
+
+    fun broadcastRawPayload(payloadJson: String): Boolean {
+        val appCtx = appContextRef ?: return false
+        val targets = connectedNodes.keys.toList()
+        if (targets.isEmpty()) return false
+        val payloadBytes = payloadJson.toByteArray(Charsets.UTF_8)
+        return runCatching {
+            connectionsClient(appCtx).sendPayload(targets, Payload.fromBytes(payloadBytes))
+            true
+        }.onFailure { err ->
+            Log.w(TAG, "Gagal broadcastRawPayload: ${err.message}")
+        }.getOrDefault(false)
+    }
+
     fun requiredPermissions(): Array<String> {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -606,24 +622,26 @@ object TacticalMeshManager {
     private fun handleIncomingBytes(sourceEndpointId: String, bytes: ByteArray) {
         val appCtx = appContextRef ?: return
         val rawJson = bytes.toString(Charsets.UTF_8)
-        val packet = parseIncomingJson(rawJson) ?: return
-
-        scope.launch {
-            val dao = AppDatabase.getDatabase(appCtx).tacticalMeshPacketDao()
-            val insertedRowId = dao.insertIgnore(packet)
-            if (insertedRowId != -1L) {
-                // Multi-hop store-and-forward ke node lain selain pengirim awal
-                val relayPeers = connectedNodes.keys.filter { it != sourceEndpointId }
-                if (relayPeers.isNotEmpty()) {
-                    runCatching {
-                        connectionsClient(appCtx).sendPayload(relayPeers, Payload.fromBytes(bytes))
+        val packet = parseIncomingJson(rawJson)
+        if (packet != null) {
+            scope.launch {
+                val dao = AppDatabase.getDatabase(appCtx).tacticalMeshPacketDao()
+                val insertedRowId = dao.insertIgnore(packet)
+                if (insertedRowId != -1L) {
+                    // Multi-hop store-and-forward ke node lain selain pengirim awal
+                    val relayPeers = connectedNodes.keys.filter { it != sourceEndpointId }
+                    if (relayPeers.isNotEmpty()) {
+                        runCatching {
+                            connectionsClient(appCtx).sendPayload(relayPeers, Payload.fromBytes(bytes))
+                        }
                     }
-                }
-                if (isInternetAvailable(appCtx)) {
-                    relayPendingPacketsToFirestore(appCtx)
+                    if (isInternetAvailable(appCtx)) {
+                        relayPendingPacketsToFirestore(appCtx)
+                    }
                 }
             }
         }
+        onPayloadReceivedListener?.invoke(sourceEndpointId, rawJson)
     }
 
     private fun syncNodeCounts() {

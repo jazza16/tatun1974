@@ -135,6 +135,7 @@ object TteDocumentCategory {
         val signatories = com.example.data.repository.DocumentSettingsRepository.resolveSignatories(context, settings)
         val koord = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
         val manajer = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+        val supervisor = signatories[DocumentSettings.SLOT_SUPERVISOR]
         val pengawas = signatories[DocumentSettings.SLOT_PENGAWAS]
 
         val officerAuth = com.example.data.local.OfficerAuthManager(context)
@@ -161,10 +162,12 @@ object TteDocumentCategory {
                 else SignatureRequestRecord.normalizeNip(officerAuth.getOfficerBadgeId())
             }
         val manajerNip = SignatureRequestRecord.normalizeNip(manajer?.nipLine.orEmpty()).ifBlank { "197401282006041006" }
+        val supervisorNip = SignatureRequestRecord.normalizeNip(supervisor?.nipLine.orEmpty()).ifBlank { "198812242010102001" }
         val koordNip = SignatureRequestRecord.normalizeNip(koord?.nipLine.orEmpty()).ifBlank { "197903122006041007" }
         val pengawasNip = SignatureRequestRecord.normalizeNip(pengawas?.nipLine.orEmpty()).ifBlank { "197906072006041011" }
         val isOpNipCollidingWithHigherSlot = rawOpNip.isBlank() ||
             rawOpNip.equals(manajerNip, ignoreCase = true) ||
+            rawOpNip.equals(supervisorNip, ignoreCase = true) ||
             rawOpNip.equals(koordNip, ignoreCase = true) ||
             rawOpNip.equals(pengawasNip, ignoreCase = true)
         val opNip = if (isOpNipCollidingWithHigherSlot) defaultOperatorNip else rawOpNip
@@ -208,28 +211,12 @@ object TteDocumentCategory {
                     role = "Operator Pusdalops-PB"
                 ),
                 toTarget(
-                    slotKey = DocumentSettings.SLOT_KOORD_ADMIN,
-                    defaultLabel = "Koord. Administrasi Pusdalops-PB",
-                    sig = koord,
-                    defaultRole = "Koord. Administrasi",
-                    fallbackName = "AAN FITRADINATA, SE",
-                    fallbackNip = "197903122006041007"
-                ),
-                toTarget(
-                    slotKey = DocumentSettings.SLOT_MANAJER_PUSDALOPS,
-                    defaultLabel = "Manajer Pusdalops PB BPBD Mukomuko",
-                    sig = manajer,
-                    defaultRole = "Manajer Pusdalops-PB",
-                    fallbackName = "HITATUN ARAZAK",
-                    fallbackNip = "197401282006041006"
-                ),
-                toTarget(
-                    slotKey = DocumentSettings.SLOT_PENGAWAS,
-                    defaultLabel = "Pengawas Kepala Pelaksana BPBD Mukomuko",
-                    sig = pengawas,
-                    defaultRole = "Pengawas",
-                    fallbackName = "RURI IRWANDI, ST, MT",
-                    fallbackNip = "197906072006041011"
+                    slotKey = DocumentSettings.SLOT_SUPERVISOR,
+                    defaultLabel = "Supervisor Pusdalops-PB BPBD Mukomuko",
+                    sig = supervisor,
+                    defaultRole = "Supervisor BPBD",
+                    fallbackName = "DESTRI GANDALIA, S.STP, M.A.P",
+                    fallbackNip = "198812242010102001"
                 )
             )
 

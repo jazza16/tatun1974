@@ -379,6 +379,7 @@ data class DocumentSettings(
         const val SLOT_OPERATOR = "operator_pusdalops"
         const val SLOT_KOORD_ADMIN = "koord_admin"
         const val SLOT_MANAJER_PUSDALOPS = "manajer_pusdalops"
+        const val SLOT_SUPERVISOR = "supervisor_pusdalops"
         const val SLOT_PENGAWAS = "pengawas"
 
         const val DEFAULT_FONT_SIZE = 9.0f
@@ -422,6 +423,11 @@ data class DocumentSettings(
             RemoteSignatoryConfig(
                 slotKey = SLOT_MANAJER_PUSDALOPS,
                 roleLine1 = "Manajer Pusdalops PB",
+                roleLine2 = "BPBD Mukomuko"
+            ),
+            RemoteSignatoryConfig(
+                slotKey = SLOT_SUPERVISOR,
+                roleLine1 = "Supervisor Pusdalops-PB",
                 roleLine2 = "BPBD Mukomuko"
             ),
             RemoteSignatoryConfig(

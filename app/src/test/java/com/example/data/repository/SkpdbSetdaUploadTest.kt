@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 /**
  * Unit test untuk fitur unggah berkas SK Aktivasi SKPDB Resmi dari Sekretariat Daerah (Setda):
  * - Memastikan otorisasi RBAC (`Manajer`, `Pusdalops`, `IC`, `SKPDB`) ditegakkan.
- * - Memastikan validasi tautan HTTPS, tipe MIME (PDF/gambar), dan batas ukuran maksimal 2 MB.
+ * - Memastikan validasi tautan HTTPS, tipe MIME (PDF/gambar), dan batas ukuran maksimal 5 MB.
  * - Memastikan metadata berkas SK Setda tersimpan ke Firestore map dan tidak hilang saat form lain disimpan.
  * - Memastikan penghapusan berkas mengembalikan mode aktif ke `SISTEM`.
  */
@@ -124,7 +124,7 @@ class SkpdbSetdaUploadTest {
         )
         assertTrue("Format non-PDF/gambar wajib ditolak", badMimeRes.isFailure)
 
-        // 5. Ukuran > 2 MB ditolak
+        // 5. Ukuran > 5 MB ditolak
         val oversizedRes = repo.attachUploadedSetdaSk(
             downloadUrl = validUrl,
             fileName = "sk_besar.pdf",
@@ -134,7 +134,7 @@ class SkpdbSetdaUploadTest {
             officerNip = "197401282006041006",
             officerRole = "Manajer Pusdalops-PB"
         )
-        assertTrue("Ukuran file > 2 MB wajib ditolak", oversizedRes.isFailure)
+        assertTrue("Ukuran file > 5 MB wajib ditolak", oversizedRes.isFailure)
     }
 
     @Test

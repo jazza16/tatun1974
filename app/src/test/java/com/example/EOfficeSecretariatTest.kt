@@ -339,24 +339,29 @@ class EOfficeSecretariatTest {
     }
 
     @Test
-    fun storageQuota_enforces2MbCeilingAndFormatsFileSizeLabels() {
-        assertEquals(2 * 1024 * 1024, com.example.data.api.FirebaseStorageEOfficeUploader.MAX_UPLOAD_BYTES)
+    fun storageQuota_enforces5MbCeilingAndFormatsFileSizeLabels() {
+        assertEquals(5 * 1024 * 1024, com.example.data.api.FirebaseStorageEOfficeUploader.MAX_UPLOAD_BYTES)
+        assertEquals(
+            com.example.data.api.FirebaseStorageEOfficeUploader.MAX_UPLOAD_BYTES,
+            com.example.data.api.FirebaseStorageEOfficeUploader.PDF_COMPRESS_THRESHOLD_BYTES
+        )
         assertTrue(com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(512 * 1024).isSuccess)
-        assertTrue(com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(2 * 1024 * 1024).isSuccess)
+        assertTrue(com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize((2.20 * 1024 * 1024).toInt()).isSuccess)
+        assertTrue(com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(5 * 1024 * 1024).isSuccess)
 
         val zeroResult = com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(0)
         assertTrue(zeroResult.isFailure)
 
-        val overLimitResult = com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(2 * 1024 * 1024 + 1)
+        val overLimitResult = com.example.data.api.FirebaseStorageEOfficeUploader.validateFinalUploadSize(5 * 1024 * 1024 + 1)
         assertTrue(overLimitResult.isFailure)
-        assertTrue(overLimitResult.exceptionOrNull()?.message.orEmpty().contains("2 MB"))
+        assertTrue(overLimitResult.exceptionOrNull()?.message.orEmpty().contains("5 MB"))
 
         assertEquals("512 KB", com.example.data.api.FirebaseStorageEOfficeUploader.formatFileSizeLabel(512L * 1024L))
-        assertEquals("2.00 MB", com.example.data.api.FirebaseStorageEOfficeUploader.formatFileSizeLabel(2L * 1024L * 1024L))
+        assertEquals("5.00 MB", com.example.data.api.FirebaseStorageEOfficeUploader.formatFileSizeLabel(5L * 1024L * 1024L))
     }
 
     @Test
-    fun storageCompression_compressesLargeScanBitmapWellBelow2MbLimit() {
+    fun storageCompression_compressesLargeScanBitmapWellBelow5MbLimit() {
         val rawBmp = android.graphics.Bitmap.createBitmap(2400, 1800, android.graphics.Bitmap.Config.ARGB_8888)
         rawBmp.eraseColor(android.graphics.Color.WHITE)
         val rawOut = java.io.ByteArrayOutputStream()
@@ -369,7 +374,7 @@ class EOfficeSecretariatTest {
         if (compressed != null) {
             assertTrue(compressed.isNotEmpty())
             assertTrue(
-                "Compressed archive image must be <= 2 MB, got ${compressed.size} bytes",
+                "Compressed archive image must be <= 5 MB, got ${compressed.size} bytes",
                 compressed.size <= com.example.data.api.FirebaseStorageEOfficeUploader.MAX_UPLOAD_BYTES
             )
         }
@@ -546,13 +551,12 @@ class EOfficeSecretariatTest {
         assertEquals(com.example.model.TteDocumentCategory.LAPORAN_HARIAN, draftSpec.category)
         assertTrue(draftSpec.docTitle.contains("Kota Mukomuko"))
 
-        assertEquals(4, draftSpec.signatoryTargets.size)
+        // Perka BNPB No. 15 Tahun 2012 Lampiran hal. 39-41: hanya 2 pejabat penanda tangan (Operator & Supervisor)
+        assertEquals(2, draftSpec.signatoryTargets.size)
         assertEquals(
             listOf(
                 com.example.model.DocumentSettings.SLOT_OPERATOR,
-                com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
-                com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS,
-                com.example.model.DocumentSettings.SLOT_PENGAWAS
+                com.example.model.DocumentSettings.SLOT_SUPERVISOR
             ),
             draftSpec.signatoryTargets.map { it.slotKey }
         )
@@ -581,6 +585,14 @@ class EOfficeSecretariatTest {
             nip = "197401282006041006",
             nipLine = "NIP. 197401282006041006"
         )
+        val supervisorSig = com.example.model.ResolvedSignatory(
+            slotKey = com.example.model.DocumentSettings.SLOT_SUPERVISOR,
+            roleLine1 = "Supervisor Pusdalops-PB",
+            roleLine2 = "BPBD Mukomuko",
+            formattedName = "DESTRI GANDALIA, S.STP, M.A.P",
+            nip = "198812242010102001",
+            nipLine = "NIP. 198812242010102001"
+        )
         val pengawasSig = com.example.model.ResolvedSignatory(
             slotKey = com.example.model.DocumentSettings.SLOT_PENGAWAS,
             roleLine1 = "Pengawas",
@@ -599,28 +611,13 @@ class EOfficeSecretariatTest {
             targetSignatoryRole = "Operator Pusdalops-PB",
             status = SignatureRequestStatus.APPROVED
         )
-        val approvedKoord = SignatureRequestRecord(
-            id = "REQ_K",
-            docId = "doc-koord",
-            targetSignatory = "197903122006041007",
-            targetSignatoryName = "AAN FITRADINATA, SE",
-            targetSignatoryRole = "Koord. Administrasi",
-            status = SignatureRequestStatus.APPROVED
-        )
-        val approvedManajer = SignatureRequestRecord(
-            id = "REQ_M",
-            docId = "doc-manajer",
-            targetSignatory = "197401282006041006",
-            targetSignatoryName = "HITATUN ARAZAK",
-            targetSignatoryRole = "Manajer Pusdalops-PB",
-            status = SignatureRequestStatus.APPROVED
-        )
-        val approvedKalaksa = SignatureRequestRecord(
-            id = "REQ_P",
-            docId = "doc-kalaksa",
-            targetSignatory = "197906072006041011",
-            targetSignatoryName = "RURI IRWANDI, ST, MT",
-            targetSignatoryRole = "Kepala Pelaksana",
+        val approvedSupervisor = SignatureRequestRecord(
+            id = "REQ_SUP",
+            docId = "doc-supervisor",
+            targetSignatory = "198812242010102001",
+            targetSignatoryName = "DESTRI GANDALIA, S.STP, M.A.P",
+            targetSignatoryJabatan = "[SLOT:supervisor_pusdalops] Supervisor Pusdalops-PB BPBD Mukomuko",
+            targetSignatoryRole = "Supervisor BPBD",
             status = SignatureRequestStatus.APPROVED
         )
 
@@ -631,39 +628,53 @@ class EOfficeSecretariatTest {
                 koordSig,
                 manajerSig,
                 pengawasSig,
-                operatorSig.nip
+                operatorSig.nip,
+                supervisorSig
             )
         )
         assertEquals(
-            com.example.model.DocumentSettings.SLOT_KOORD_ADMIN,
+            com.example.model.DocumentSettings.SLOT_SUPERVISOR,
             com.example.util.PdfGenerator.resolveSignatorySlotForTte(
-                approvedKoord,
+                approvedSupervisor,
                 koordSig,
                 manajerSig,
                 pengawasSig,
-                operatorSig.nip
+                operatorSig.nip,
+                supervisorSig
             )
         )
         assertEquals(
-            com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS,
-            com.example.util.PdfGenerator.resolveSignatorySlotForTte(
-                approvedManajer,
-                koordSig,
-                manajerSig,
-                pengawasSig,
-                operatorSig.nip
+            com.example.util.TteSignaturePlacementStandard.SLOT_RIGHT,
+            com.example.util.TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                targetSignatoryJabatan = approvedSupervisor.targetSignatoryJabatan,
+                targetSignatoryRole = approvedSupervisor.targetSignatoryRole,
+                signerName = approvedSupervisor.targetSignatoryName
             )
         )
         assertEquals(
-            com.example.model.DocumentSettings.SLOT_PENGAWAS,
-            com.example.util.PdfGenerator.resolveSignatorySlotForTte(
-                approvedKalaksa,
-                koordSig,
-                manajerSig,
-                pengawasSig,
-                operatorSig.nip
+            com.example.util.TteSignaturePlacementStandard.SLOT_PAGE1_OPERATOR,
+            com.example.util.TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                targetSignatoryJabatan = approvedOperator.targetSignatoryJabatan,
+                targetSignatoryRole = approvedOperator.targetSignatoryRole,
+                signerName = approvedOperator.targetSignatoryName
             )
         )
+
+        // Pastikan koordinat blok TTE kolom kanan Supervisor identik persis dengan SLOT_RIGHT yang sudah ada
+        val supervisorAnchors = com.example.util.TteSignaturePlacementStandard.buildDailyReportSupervisorAnchors(
+            pageIndex = 1,
+            startY = 480f,
+            margin = 36f
+        )
+        val pyramidRightAnchor = com.example.util.TteSignaturePlacementStandard.buildPyramidAnchors(
+            pageIndex = 1,
+            startY = 480f,
+            margin = 36f
+        ).first { it.slotTag == com.example.util.TteSignaturePlacementStandard.SLOT_RIGHT }
+        assertEquals(1, supervisorAnchors.size)
+        assertEquals(pyramidRightAnchor, supervisorAnchors.first())
 
         // Verifikasi filter notifikasi dinamis: setiap permohonan PENDING hanya cocok dengan NIP ASN bersangkutan
         val pendingMultiRequests = draftSpec.signatoryTargets.mapIndexed { idx, target ->
@@ -677,16 +688,28 @@ class EOfficeSecretariatTest {
                 status = SignatureRequestStatus.PENDING
             )
         }
-        val koordTarget = draftSpec.signatoryTargets.first {
-            it.slotKey == com.example.model.DocumentSettings.SLOT_KOORD_ADMIN
+        val supervisorTarget = draftSpec.signatoryTargets.first {
+            it.slotKey == com.example.model.DocumentSettings.SLOT_SUPERVISOR
         }
-        val koordNip = SignatureRequestRecord.normalizeNip(koordTarget.nip)
-        assertTrue(koordNip.isNotBlank())
-        val onlyForKoord = pendingMultiRequests.filter {
-            it.isPending && SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(koordNip, ignoreCase = true)
+        val supervisorNip = SignatureRequestRecord.normalizeNip(supervisorTarget.nip)
+        assertEquals("198812242010102001", supervisorNip)
+        val onlyForSupervisor = pendingMultiRequests.filter {
+            it.isPending && SignatureRequestRecord.normalizeNip(it.targetSignatory).equals(supervisorNip, ignoreCase = true)
         }
-        assertEquals(1, onlyForKoord.size)
-        assertEquals(koordTarget.fullName, onlyForKoord.first().targetSignatoryName)
+        assertEquals(1, onlyForSupervisor.size)
+        assertEquals(supervisorTarget.fullName, onlyForSupervisor.first().targetSignatoryName)
+        assertTrue(
+            onlyForSupervisor.first().isIntendedForSignatorySession(
+                activeNip = supervisorNip,
+                activeRole = "Supervisor BPBD"
+            )
+        )
+        assertFalse(
+            onlyForSupervisor.first().isIntendedForSignatorySession(
+                activeNip = supervisorNip,
+                activeRole = "Pengawas BPBD"
+            )
+        )
     }
 
     @Test
@@ -1169,9 +1192,9 @@ class EOfficeSecretariatTest {
                 spec = laporanSpecOnAdminSession
             )
             val operatorSlot = resolvedSlots.first { it.slotKey == com.example.model.DocumentSettings.SLOT_OPERATOR }
-            val manajerSlot = resolvedSlots.first { it.slotKey == com.example.model.DocumentSettings.SLOT_MANAJER_PUSDALOPS }
+            val supervisorSlot = resolvedSlots.first { it.slotKey == com.example.model.DocumentSettings.SLOT_SUPERVISOR }
             assertEquals("199807202025061002", operatorSlot.nip)
-            assertEquals("197401282006041006", manajerSlot.nip)
+            assertEquals("198812242010102001", supervisorSlot.nip)
 
             // 2b. Permohonan TTE dengan peruntukan slot Operator / Koord. Administrasi / Pengawas
             //     TIDAK BOLEH muncul pada sesi Manajer Pusdalops-PB meskipun NIP tertulis 197401282006041006

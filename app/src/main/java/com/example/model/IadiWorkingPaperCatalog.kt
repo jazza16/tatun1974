@@ -397,8 +397,8 @@ object IadiWorkingPaperCatalog {
                     colWeights = listOf(0.27f, 0.51f, 0.22f),
                     rows = listOf(
                         listOf("1.1–1.2 waktu terima", "Notifikasi Triase 4 Warna + anti-spam 2 jam + log penerimaan", "Tersedia"),
-                        listOf("1.3 kanal aksesibel", "Sirene, TTS, notifikasi visual/getar, mesh offline, SMS fallback, log radio", "Tersedia (sebagian)"),
-                        listOf("1.4 desa blank spot", "Multi-hop mesh + SMS fallback + log radio VHF/HF", "Tersedia"),
+                        listOf("1.3 kanal aksesibel", "Sirene, TTS, notifikasi visual/getar, mesh offline & Mesh Chat TRC, SMS fallback, log radio", "Tersedia (sebagian)"),
+                        listOf("1.4 desa blank spot", "Multi-hop mesh & Mesh Chat TRC + SMS fallback + log radio VHF/HF", "Tersedia"),
                         listOf("2.1–2.2 by-name & jemput", "Modul By-Name By-Address + penugasan TRC prioritas", "Rencana (modul #10)"),
                         listOf("2.3 evakuasi sebelum puncak", "Kaji Cepat + Triase 4 Warna + log TRC", "Tersedia"),
                         listOf("2.4 jalur ramah", "Peta evakuasi + Data Shelter/Facility", "Tersedia"),

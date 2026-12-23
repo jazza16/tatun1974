@@ -324,7 +324,7 @@ class EOfficeViewModel(
             )
             res.onSuccess { saved ->
                 _uploadedAttachment.value = null
-                if (autoSubmitTte && status == EOfficeMailStatus.BARU) {
+                if (autoSubmitTte && status == EOfficeMailStatus.BARU && com.example.security.UserRole.canRequestTte(actorRole)) {
                     val resolvedSignatory = targetSignatoryOption ?: run {
                         val cleanNip = com.example.model.SignatureRequestRecord.normalizeNip(pejabatNip)
                         officers.value.firstOrNull {

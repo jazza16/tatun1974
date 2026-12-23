@@ -39,8 +39,8 @@ data class EOfficeUploadedFile(
  *
  * Perlindungan Kuota Firebase Storage (Arsip Surat):
  * - Foto/scan gambar dikompresi otomatis ke JPEG hemat ruang (target <= 800 KB, maks. 1600px).
- * - File PDF berukuran besar (> 1.4 MB) dikompresi otomatis melalui render halaman hemat ruang.
- * - Ukuran akhir yang diunggah ke Firebase Storage dibatasi ketat maksimal **2 MB** (`MAX_UPLOAD_BYTES`).
+ * - File PDF berukuran besar (> 5 MB) dikompresi otomatis melalui render halaman hemat ruang (JPEG ~150 DPI).
+ * - Ukuran akhir yang diunggah ke Firebase Storage dibatasi ketat maksimal **5 MB** (`MAX_UPLOAD_BYTES`).
  * - Bekerja dengan Storage Access Framework (`OpenDocument`) & Photo Picker (`PickVisualMedia`)
  *   tanpa izin penyimpanan luas (`READ_EXTERNAL_STORAGE` / `READ_MEDIA_*`).
  */
@@ -49,14 +49,14 @@ object FirebaseStorageEOfficeUploader {
     private const val TAG = "EOfficeStorageUploader"
     private const val ROOT_FOLDER = "e_office_mails"
 
-    /** Batas ketat maksimal ukuran file akhir yang diunggah ke Firebase Storage: 2 MB */
-    const val MAX_UPLOAD_BYTES: Int = 2 * 1024 * 1024
+    /** Batas ketat maksimal ukuran file akhir yang diunggah ke Firebase Storage: 5 MB (5_242_880 bytes) */
+    const val MAX_UPLOAD_BYTES: Int = 5 * 1024 * 1024
 
     /** Target ukuran ideal arsip foto terkompresi agar kuota free tier sangat awet: 800 KB */
     const val TARGET_IMAGE_BYTES: Int = 800 * 1024
 
-    /** Ambang batas pemicu kompresi otomatis PDF: 1.4 MB */
-    const val PDF_COMPRESS_THRESHOLD_BYTES: Int = (1.4 * 1024 * 1024).toInt()
+    /** Ambang batas pemicu kompresi rasterisasi PDF: 5 MB (PDF <= 5 MB disimpan asli agar teks tajam & searchable) */
+    const val PDF_COMPRESS_THRESHOLD_BYTES: Int = MAX_UPLOAD_BYTES
 
     /** Batas baca mentah sementara dari perangkat sebelum dikompresi (mencegah OOM): 15 MB */
     private const val MAX_RAW_READ_BYTES: Int = 15 * 1024 * 1024
@@ -83,7 +83,7 @@ object FirebaseStorageEOfficeUploader {
         if (sizeBytes > MAX_UPLOAD_BYTES) {
             return Result.failure(
                 IllegalArgumentException(
-                    "Ukuran file (${formatFileSizeLabel(sizeBytes.toLong())}) masih melebihi batas maksimal arsip 2 MB setelah kompresi otomatis. Gunakan scan/PDF berukuran lebih kecil."
+                    "Ukuran file (${formatFileSizeLabel(sizeBytes.toLong())}) masih melebihi batas maksimal arsip 5 MB setelah kompresi otomatis. Gunakan scan/PDF berukuran lebih kecil."
                 )
             )
         }
@@ -171,7 +171,7 @@ object FirebaseStorageEOfficeUploader {
                     total += read
                     if (total > MAX_RAW_READ_BYTES) {
                         throw IllegalArgumentException(
-                            "Ukuran file mentah terlalu besar (> 15 MB). Harap pilih file scan/PDF yang lebih ringan (maks. 2 MB)."
+                            "Ukuran file mentah terlalu besar (> 15 MB). Harap pilih file scan/PDF yang lebih ringan (maks. 5 MB)."
                         )
                     }
                     buffer.write(chunk, 0, read)
@@ -187,7 +187,7 @@ object FirebaseStorageEOfficeUploader {
                 )
             }
 
-            // Kompresi otomatis Gambar & PDF agar arsip hemat kuota (<= 2 MB)
+            // Kompresi otomatis Gambar & PDF (> 5 MB) agar arsip hemat kuota (<= 5 MB)
             val finalBytes: ByteArray
             val finalMimeType: String
             val extension: String
@@ -229,7 +229,7 @@ object FirebaseStorageEOfficeUploader {
                 }
             }
 
-            // Validasi batas ketat akhir <= 2 MB sebelum unggah ke Firebase Storage
+            // Validasi batas ketat akhir <= 5 MB sebelum unggah ke Firebase Storage
             val sizeCheck = validateFinalUploadSize(finalBytes.size)
             if (sizeCheck.isFailure) {
                 return@withContext Result.failure(sizeCheck.exceptionOrNull()!!)
@@ -252,7 +252,7 @@ object FirebaseStorageEOfficeUploader {
                 .setCustomMetadata("mailId", safeId)
                 .setCustomMetadata("mailType", mailType.name)
                 .setCustomMetadata("originalFileName", rawName.take(120))
-                .setCustomMetadata("archiveQuotaCapped2Mb", "true")
+                .setCustomMetadata("archiveQuotaCapped5Mb", "true")
                 .build()
 
             Log.i(TAG, "Mengunggah $storageFileName (${finalBytes.size} bytes, $finalMimeType) ke Cloud Storage...")
@@ -365,7 +365,7 @@ object FirebaseStorageEOfficeUploader {
 
     /**
      * Mengunggah berkas SK Aktivasi SKPDB resmi yang difasilitasi oleh Sekretariat Daerah (Setda)
-     * dalam format PDF atau foto/scan gambar (maks. 2 MB setelah kompresi otomatis).
+     * dalam format PDF atau foto/scan gambar (maks. 5 MB setelah kompresi otomatis).
      *
      * Menggunakan Storage Access Framework (`OpenDocument`) tanpa memerlukan izin penyimpanan luas.
      */
@@ -411,7 +411,7 @@ object FirebaseStorageEOfficeUploader {
                     total += read
                     if (total > MAX_RAW_READ_BYTES) {
                         throw IllegalArgumentException(
-                            "Ukuran file mentah terlalu besar (> 15 MB). Harap pilih file scan/PDF SK yang lebih ringan (maks. 2 MB)."
+                            "Ukuran file mentah terlalu besar (> 15 MB). Harap pilih file scan/PDF SK yang lebih ringan (maks. 5 MB)."
                         )
                     }
                     buffer.write(chunk, 0, read)
@@ -490,7 +490,7 @@ object FirebaseStorageEOfficeUploader {
                 .setCustomMetadata("skNumber", skNumber.trim().take(120))
                 .setCustomMetadata("documentSource", "SETDA_SK_SKPDB")
                 .setCustomMetadata("originalFileName", rawName.take(120))
-                .setCustomMetadata("archiveQuotaCapped2Mb", "true")
+                .setCustomMetadata("archiveQuotaCapped5Mb", "true")
                 .build()
 
             Log.i(TAG, "Mengunggah SK Resmi Setda $storageFileName (${finalBytes.size} bytes, $finalMimeType)...")
@@ -622,7 +622,7 @@ object FirebaseStorageEOfficeUploader {
     /**
      * Mengompresi gambar/foto surat secara adaptif untuk arsip:
      * - Menurunkan resolusi maksimal ke 1600px (lalu 1200px jika masih besar).
-     * - Menurunkan kualitas JPEG bertahap hingga <= 800 KB (dan selalu <= 2 MB).
+     * - Menurunkan kualitas JPEG bertahap hingga <= 800 KB (dan selalu <= 5 MB).
      */
     internal fun compressImageForArchive(
         rawBytes: ByteArray,
@@ -676,7 +676,7 @@ object FirebaseStorageEOfficeUploader {
                 }
             }
 
-            // Fallback tahap 2 jika gambar beresolusi tinggi masih > hardMaxBytes (2 MB)
+            // Fallback tahap 2 jika gambar beresolusi tinggi masih > hardMaxBytes (5 MB)
             if (bestBytes != null && bestBytes.size > hardMaxBytes) {
                 val curLongest = maxOf(bmp.width, bmp.height)
                 if (curLongest > 1080) {
@@ -709,8 +709,8 @@ object FirebaseStorageEOfficeUploader {
     }
 
     /**
-     * Mengompresi PDF berukuran besar (> 1.4 MB) menjadi PDF arsip hemat ruang (<= 2 MB)
-     * menggunakan Android native `PdfRenderer` + re-encode halaman JPEG + `PdfDocument`.
+     * Mengompresi PDF berukuran besar (> 5 MB) menjadi PDF arsip hemat ruang (<= 5 MB)
+     * menggunakan Android native `PdfRenderer` + re-encode halaman JPEG ~150 DPI + `PdfDocument`.
      */
     private fun compressPdfForArchive(context: Context, rawBytes: ByteArray): ByteArray? {
         if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return null
@@ -728,14 +728,14 @@ object FirebaseStorageEOfficeUploader {
         return try {
             FileOutputStream(tempIn).use { it.write(rawBytes) }
 
-            // Pass 1: Kualitas seimbang (lebar 920px, JPEG 62) — tajam untuk arsip surat
-            val pass1 = renderCompressedPdfFromFile(tempIn, maxRenderWidth = 920, jpegQuality = 62)
+            // Pass 1: Kualitas seimbang ~150 DPI (lebar 1240px untuk A4, JPEG 65) — tajam untuk arsip surat
+            val pass1 = renderCompressedPdfFromFile(tempIn, maxRenderWidth = 1240, jpegQuality = 65)
             if (pass1 != null && pass1.size <= MAX_UPLOAD_BYTES) {
                 return pass1
             }
 
-            // Pass 2: Kompresi agresif untuk PDF banyak halaman (lebar 740px, JPEG 44)
-            val pass2 = renderCompressedPdfFromFile(tempIn, maxRenderWidth = 740, jpegQuality = 44)
+            // Pass 2: Kompresi agresif untuk PDF banyak halaman (lebar 860px, JPEG 46)
+            val pass2 = renderCompressedPdfFromFile(tempIn, maxRenderWidth = 860, jpegQuality = 46)
             if (pass2 != null && (pass1 == null || pass2.size < pass1.size)) {
                 pass2
             } else {
@@ -760,7 +760,7 @@ object FirebaseStorageEOfficeUploader {
                 PdfRenderer(pfd).use { renderer ->
                     val count = renderer.pageCount
                     if (count <= 0) return null
-                    // Sesuaikan resolusi untuk dokumen banyak halaman agar tetap <= 2 MB
+                    // Sesuaikan resolusi untuk dokumen banyak halaman agar tetap <= 5 MB
                     val effectiveWidth = when {
                         count >= 12 -> (maxRenderWidth * 0.65f).toInt().coerceAtLeast(480)
                         count >= 6 -> (maxRenderWidth * 0.80f).toInt().coerceAtLeast(580)

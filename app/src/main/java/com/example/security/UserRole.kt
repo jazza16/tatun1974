@@ -154,6 +154,16 @@ enum class UserRole(
         }
 
         /**
+         * Pengecekan spesifik untuk jabatan Supervisor Pusdalops-PB / Supervisor BPBD.
+         */
+        fun isSupervisor(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank() || isManajer(clean) || isKoordAdministrasi(clean)) return false
+            return clean.equals("Supervisor", ignoreCase = true) ||
+                clean.contains("Supervisor", ignoreCase = true)
+        }
+
+        /**
          * Pengecekan sederhana Tier 2: Pengawas, Sekretaris, Kabid KL, Kabid RR, Supervisor, atau Koord. Administrasi.
          */
         fun isPengawasOrKoordinator(role: String?): Boolean {
@@ -380,6 +390,50 @@ enum class UserRole(
          * menjadi `target_signatory` pada dokumen terkait. Relawan dan Warga tidak berhak menandatangani TTE.
          */
         fun canSignTte(role: String?): Boolean = canAccessEOffice(role)
+
+        /**
+         * Hak mengajukan permohonan Tanda Tangan Elektronik (QR TTE) ke Pejabat Penandatangan:
+         * Sesuai arahan pimpinan untuk tertib administrasi Pusdalops, tombol & fungsi pengajuan QR TTE
+         * HANYA dapat diakses oleh **Operator** (`Operator Pusdalops`, `Operator Pusdalops-PB`,
+         * `operator_pusdalops`, atau `Operator`).
+         *
+         * Manajer, Pengawas/Kalaksa, Sekretaris, Kabid, Supervisor, Koord. Administrasi,
+         * Admin/SuperAdmin, Staf Logistik/TRC, Petugas Posko/DaLA, Relawan, dan Warga
+         * TIDAK diizinkan mengajukan permohonan QR TTE.
+         */
+        fun canRequestTte(role: String?): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.isBlank()) return false
+            if (clean.contains("warga", ignoreCase = true) ||
+                clean.contains("tamu", ignoreCase = true) ||
+                clean.contains("masyarakat", ignoreCase = true) ||
+                clean.contains("relawan", ignoreCase = true) ||
+                clean.contains("volunteer", ignoreCase = true)
+            ) {
+                return false
+            }
+            if (isManajer(clean) || isPengawasOrKoordinator(clean)) {
+                return false
+            }
+            if (clean.contains("superadmin", ignoreCase = true) ||
+                clean.contains("admin", ignoreCase = true) ||
+                clean.contains("trc", ignoreCase = true) ||
+                clean.contains("logistik", ignoreCase = true) ||
+                clean.contains("gudang", ignoreCase = true) ||
+                clean.contains("posko", ignoreCase = true) ||
+                clean.contains("dala", ignoreCase = true) ||
+                clean.contains("kaji cepat", ignoreCase = true)
+            ) {
+                return false
+            }
+            val compact = clean.lowercase()
+                .replace(".", "")
+                .replace("-", "")
+                .replace("_", "")
+                .replace(" ", "")
+            return clean.contains("operator", ignoreCase = true) ||
+                compact.startsWith("operator")
+        }
 
         /**
          * Hak membatalkan/menarik dokumen resmi bertanda tangan QR TTE (status `digital_signatures` -> `REVOKED`):

@@ -556,7 +556,10 @@ object ReportExporter {
             )
         }
         val sigRoleText = if (approvedTte != null) {
-            approvedTte.targetSignatoryJabatan.ifBlank {
+            val cleanJab = approvedTte.targetSignatoryJabatan
+                .replace(Regex("^\\[SLOT:[A-Za-z0-9_]+]\\s*", RegexOption.IGNORE_CASE), "")
+                .trim()
+            cleanJab.ifBlank {
                 approvedTte.targetSignatoryRole.ifBlank { defaultRoleTitle }
             }
         } else {
@@ -2522,7 +2525,10 @@ object ReportExporter {
         documentSettings: DocumentSettings? = null,
         isHistoricalBaselineIncluded: Boolean = false,
         pageIndex: Int = 0,
-        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
+        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null,
+        embeddedApprovedTte: com.example.model.SignatureRequestRecord? = null,
+        defaultSignatoryRoleTitle: String? = null,
+        signatoryOfficerOverride: com.example.data.repository.ResolvedDocumentOfficer? = null
     ) {
         val nowCal = Calendar.getInstance()
         val currentYear = nowCal.get(Calendar.YEAR)
@@ -2544,6 +2550,7 @@ object ReportExporter {
             context = context,
             settings = settings
         )
+        val resolvedBoxSignatory = signatoryOfficerOverride ?: resolvedOfficer
         val rawOfficerName = "${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})"
 
         val pageWidth = A4_PAGE_WIDTH
@@ -3185,7 +3192,7 @@ object ReportExporter {
         y = tableBottomY + 14f
 
         // 6. Catatan Evaluasi Musiman & Tanda Tangan Pengesahan Pejabat (beserta QR TTE jika telah disetujui)
-        val approvedAnalyticsTte = try {
+        val approvedAnalyticsTte = embeddedApprovedTte ?: try {
             val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
             val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
                 com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
@@ -3265,8 +3272,9 @@ object ReportExporter {
 
         val analyticsSigState = resolveDocumentSignatureBoxState(
             context = context,
-            defaultRoleTitle = "Manajer Pusdalops-PB BPBD Mukomuko",
-            resolvedOfficer = resolvedOfficer,
+            defaultRoleTitle = defaultSignatoryRoleTitle?.takeIf { it.isNotBlank() }
+                ?: "Manajer Pusdalops-PB BPBD Mukomuko",
+            resolvedOfficer = resolvedBoxSignatory,
             approvedTte = approvedAnalyticsTte
         )
 
@@ -3498,7 +3506,10 @@ object ReportExporter {
         allDistrictsSummary: List<WeatherFullReport>,
         documentSettings: DocumentSettings? = null,
         pageIndex: Int = 0,
-        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null
+        onSlotAnchors: ((List<TteSignaturePlacementStandard.StandardSignatureSlotAnchor>) -> Unit)? = null,
+        embeddedApprovedTte: com.example.model.SignatureRequestRecord? = null,
+        defaultSignatoryRoleTitle: String? = null,
+        signatoryOfficerOverride: com.example.data.repository.ResolvedDocumentOfficer? = null
     ) {
         val margin = STANDARD_MARGIN
         val tableLeft = margin
@@ -3511,6 +3522,7 @@ object ReportExporter {
             context = context,
             settings = settings
         )
+        val resolvedBoxSignatory = signatoryOfficerOverride ?: resolvedOfficer
         val rawOfficerName = "${resolvedOfficer.formattedName} (${resolvedOfficer.nipLine})"
 
         var y = drawKopSuratResmi(context, canvas, pageWidth, margin, documentSettings = settings)
@@ -3790,7 +3802,7 @@ object ReportExporter {
         y += 12f
 
         // Kotak Catatan Kesiapsiagaan Hidrometeorologi BMKG & Blok Pengesahan Pejabat / Petugas (beserta QR TTE di tengah apabila disetujui)
-        val approvedBmkgTte = try {
+        val approvedBmkgTte = embeddedApprovedTte ?: try {
             val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
             val canonicalKey = com.example.model.TteDocumentCategory.buildStableKey(
                 com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG,
@@ -3863,8 +3875,9 @@ object ReportExporter {
         val sigInnerMaxW = (rightSigW - 10f).coerceAtLeast(80f)
         val bmkgSigState = resolveDocumentSignatureBoxState(
             context = context,
-            defaultRoleTitle = "Petugas / Manajer Pusdalops-PB",
-            resolvedOfficer = resolvedOfficer,
+            defaultRoleTitle = defaultSignatoryRoleTitle?.takeIf { it.isNotBlank() }
+                ?: "Petugas / Manajer Pusdalops-PB",
+            resolvedOfficer = resolvedBoxSignatory,
             approvedTte = approvedBmkgTte
         )
 

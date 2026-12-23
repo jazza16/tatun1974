@@ -1066,7 +1066,7 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     })
   );
 
-  // Authorized role (Manajer / SKPDB) can attach an official SK Setda PDF (<= 2 MB, HTTPS)
+  // Authorized role (Manajer / SKPDB) can attach an official SK Setda PDF (<= 5 MB, HTTPS)
   const withSetdaSk = {
     ...validCommandByManajer,
     skSkpdbSource: "SETDA",
@@ -1104,7 +1104,7 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
     })
   );
 
-  // Non-HTTPS URL or oversized (> 2 MB) or invalid MIME type for uploaded SK Setda is rejected
+  // Non-HTTPS URL or oversized (> 5 MB) or invalid MIME type for uploaded SK Setda is rejected
   await assertFails(
     alice.collection("incident_commands").doc("ics_active_mukomuko").set({
       ...validCommandByManajer,
@@ -1123,7 +1123,7 @@ test("Incident commands enforce schema and restrict IC & Nomor SK editing to Man
       uploadedSkSetdaUrl: "https://example.com/sk.pdf",
       uploadedSkSetdaFileName: "huge.pdf",
       uploadedSkSetdaMimeType: "application/pdf",
-      uploadedSkSetdaSizeBytes: 3000000,
+      uploadedSkSetdaSizeBytes: 6000000,
       updatedAt: Date.now(),
     })
   );

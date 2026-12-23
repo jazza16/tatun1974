@@ -178,6 +178,11 @@ fun FormLaporanHarianScreen(
         isOfficerSessionActive &&
             com.example.security.UserRole.canAccessOfficialReleaseAndLeadershipReport(activeOfficerRole)
     }
+    val canRequestTte = remember(isOfficerSessionActive, activeOfficerRole) {
+        isOfficerSessionActive &&
+            com.example.security.UserRole.canRequestTte(activeOfficerRole) &&
+            !guardOfficerAuth.isAdminLoggedIn()
+    }
     val scope = rememberCoroutineScope()
     var showMonthlyArchiveDialog by remember { mutableStateOf(false) }
     var activeWorkspaceMode by remember { mutableIntStateOf(0) } // 0 = Laporan Harian (4 Tahap), 1 = Rilis & Laporan Pimpinan
@@ -800,8 +805,8 @@ fun FormLaporanHarianScreen(
                                         id
                                     }
 
-                                    // Otomatis ajukan TTE 4 Kolom Pejabat sekaligus saat laporan harian disimpan (jika bukan mode latihan)
-                                    if (!com.example.training.SandboxTrainingManager.isSandboxModeActive()) {
+                                    // Otomatis ajukan TTE 4 Kolom Pejabat sekaligus saat laporan harian disimpan oleh Operator (jika bukan mode latihan)
+                                    if (!com.example.training.SandboxTrainingManager.isSandboxModeActive() && canRequestTte) {
                                         runCatching {
                                             val autoSpec = PdfGenerator.buildLaporanTteDraftSpec(
                                                 context = context,
@@ -834,7 +839,11 @@ fun FormLaporanHarianScreen(
                     ) {
                         Text(
                             text = if (currentStep == 3) {
-                                if (isSandboxModeActive) "Simpan (Latihan)" else "Simpan & Ajukan TTE"
+                                when {
+                                    isSandboxModeActive -> "Simpan (Latihan)"
+                                    canRequestTte -> "Simpan & Ajukan TTE"
+                                    else -> "Simpan Laporan"
+                                }
                             } else {
                                 "Selanjutnya"
                             },
@@ -1361,15 +1370,17 @@ fun FormLaporanHarianScreen(
                         onDeleteLogistik = { logistikList.remove(it) },
                         onCetakPdfClick = {
                             val currentLaporan = buildCurrentLaporan()
-                            val spec = PdfGenerator.buildLaporanTteDraftSpec(
-                                context = context,
-                                laporan = currentLaporan,
-                                listLog = logsList.toList(),
-                                listLogistik = logistikList.toList(),
-                                explicitDistrict = selectedKecamatan
-                            )
-                            scope.launch(Dispatchers.IO) {
-                                com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
+                            if (canRequestTte) {
+                                val spec = PdfGenerator.buildLaporanTteDraftSpec(
+                                    context = context,
+                                    laporan = currentLaporan,
+                                    listLog = logsList.toList(),
+                                    listLogistik = logistikList.toList(),
+                                    explicitDistrict = selectedKecamatan
+                                )
+                                scope.launch(Dispatchers.IO) {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
+                                }
                             }
                             PdfGenerator.cetakLaporanKePdf(
                                 context = context,
@@ -1379,19 +1390,22 @@ fun FormLaporanHarianScreen(
                             )
                         },
                         onSimpanPdfClick = {
-                            val currentLaporan = buildCurrentLaporan()
-                            val spec = PdfGenerator.buildLaporanTteDraftSpec(
-                                context = context,
-                                laporan = currentLaporan,
-                                listLog = logsList.toList(),
-                                listLogistik = logistikList.toList(),
-                                explicitDistrict = selectedKecamatan
-                            )
-                            scope.launch(Dispatchers.IO) {
-                                com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
+                            if (canRequestTte) {
+                                val currentLaporan = buildCurrentLaporan()
+                                val spec = PdfGenerator.buildLaporanTteDraftSpec(
+                                    context = context,
+                                    laporan = currentLaporan,
+                                    listLog = logsList.toList(),
+                                    listLogistik = logistikList.toList(),
+                                    explicitDistrict = selectedKecamatan
+                                )
+                                scope.launch(Dispatchers.IO) {
+                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
+                                }
                             }
                             savePdfToDevice()
                         },
+                        canRequestTte = canRequestTte,
                         laporanTteSpec = PdfGenerator.buildLaporanTteDraftSpec(
                             context = context,
                             laporan = buildCurrentLaporan(),
@@ -2774,6 +2788,7 @@ private fun Step4AdministrasiDanKomunikasi(
     onDeleteLogistik: (DistribusiLogistikEntity) -> Unit = {},
     onCetakPdfClick: () -> Unit = {},
     onSimpanPdfClick: () -> Unit = {},
+    canRequestTte: Boolean = false,
     laporanTteSpec: com.example.model.TteDocumentDraftSpec? = null
 ) {
     val keyboardActions = rememberFormKeyboardActions()
@@ -3157,7 +3172,7 @@ private fun Step4AdministrasiDanKomunikasi(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Cetak PDF + TTE",
+                            text = if (canRequestTte) "Cetak PDF + TTE" else "Cetak PDF",
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             fontSize = 12.sp
@@ -3179,7 +3194,7 @@ private fun Step4AdministrasiDanKomunikasi(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Simpan PDF + TTE",
+                            text = if (canRequestTte) "Simpan PDF + TTE" else "Simpan PDF",
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             fontSize = 12.sp

@@ -1033,7 +1033,7 @@ service cloud.firestore {
           && (!('uploadedSkSetdaUrl' in data) || (data.uploadedSkSetdaUrl is string && data.uploadedSkSetdaUrl.size() <= 2048 && (data.uploadedSkSetdaUrl == '' || data.uploadedSkSetdaUrl.matches('^https://.*'))))
           && (!('uploadedSkSetdaFileName' in data) || (data.uploadedSkSetdaFileName is string && data.uploadedSkSetdaFileName.size() <= 160))
           && (!('uploadedSkSetdaMimeType' in data) || (data.uploadedSkSetdaMimeType is string && data.uploadedSkSetdaMimeType in ['', 'application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp']))
-          && (!('uploadedSkSetdaSizeBytes' in data) || (data.uploadedSkSetdaSizeBytes is int && data.uploadedSkSetdaSizeBytes >= 0 && data.uploadedSkSetdaSizeBytes <= 2097152))
+          && (!('uploadedSkSetdaSizeBytes' in data) || (data.uploadedSkSetdaSizeBytes is int && data.uploadedSkSetdaSizeBytes >= 0 && data.uploadedSkSetdaSizeBytes <= 5242880))
           && (!('uploadedSkSetdaUploadedBy' in data) || (data.uploadedSkSetdaUploadedBy is string && data.uploadedSkSetdaUploadedBy.size() <= 150))
           && (!('uploadedSkSetdaUploadedAt' in data) || (data.uploadedSkSetdaUploadedAt is int && data.uploadedSkSetdaUploadedAt >= 0))
           && (
@@ -2673,9 +2673,20 @@ service cloud.firestore {
                             && isValidId(archiveId)
                             && incoming().archiveId == archiveId
                             && incoming().status in ['BARU', 'DIVERIFIKASI', 'ARSIP_FINAL']
-                            && incoming().fileSize is int && incoming().fileSize >= 0 && incoming().fileSize <= 2097152
+                            && incoming().fileSize is int && incoming().fileSize >= 0 && incoming().fileSize <= 5242880
                             && isEofficeArchiveWriterRole();
       allow delete: if isEofficeArchiveAdminRole();
+    }
+
+    // 40. Modul Mesh Chat TRC (MVP 1 Channel GENERAL)
+    match /mesh_chat_messages/{messageId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+                            && isValidId(messageId)
+                            && incoming().senderId is string
+                            && incoming().content is string
+                            && incoming().timestamp is number;
+      allow delete: if false;
     }
   }
 }

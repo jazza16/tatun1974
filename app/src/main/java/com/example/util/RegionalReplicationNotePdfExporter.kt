@@ -170,7 +170,7 @@ object RegionalReplicationNotePdfExporter {
                         "• Modul Simulasi & Kuis Kesiapsiagaan Interaktif Masyarakat (100% Offline) untuk 3 jalur peran (Masyarakat Umum, Pelajar/SPAB, Perangkat Desa/Destana), 36 Notifikasi Edukasi Kesiapsiagaan Acak (prinsip 'Early Warning harus menghasilkan Early Action') plus Panel Cloud Pusdalops, pengaturan Anti-Spam Triase Kuning & Oranye (kondisional jeda 2 jam fokus Nowcasting BMKG & Anomali Hidrometeorologi), serta Synthesizer Audio Sirine Darurat Autentik (Wail/Yelp + pengumuman suara Bahasa Indonesia offline).",
                         "• Manajemen Posko & Logistik FEFO ber-Scan Cepat e-KTP/NIK Terkunci Anti-Kecurangan (Wajib Scan — Non-Manual, ML Kit Play Services OCR ringan tanpa menyimpan foto KTP sesuai UU PDP No. 27/2022, jalur siap-API PKS Disdukcapil, Pengaman KTP Luar Daerah UU 24/2007, stempel audit Stock Opname), modul DaLA/JITUPASNA, Relawan Device Binding, serta arsitektur siap-API prediksi AI GEOMIMO BRIN untuk Karhutla.",
                         "• Skema Khusus SKPDB (Perka BNPB No. 3/2016) — Panel 2B Posko Utama & Staf Komando, generator PDF Keputusan Kepala Daerah Aktivasi SKPDB ber-Kop Lambang Negara Garuda Pancasila (Permendagri No. 1/2023) plus Upload SK Resmi Setda tersinkron Cloud, Sirene Peringatan Dini Four-Eyes Principle, E-Office tata naskah dinas, TTE Internal QR (Slide ON/OFF Kolom Kiri & verifikasi publik bermasking NIP), Bagikan WA (JPG Resolusi Tinggi), Rollover Arsip Bulanan + Cover Audit, serta Akun Demo Bersama BPBD (Sandbox Terisolasi).",
-                        "• Ekosistem Komando TRC Lengkap (6 Klaster Induk, Tab 0–22 & Tab 5 Posko • Room v31): Komunikasi Mesh Offline TRC via Google Nearby Connections (Fix Error 8032 & auto-relay Firestore), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Publik Non-PII (UU PDP), Telemetri EWS IoT, Overlay GeoJSON KRB, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis.",
+                        "• Ekosistem Komando TRC Lengkap (6 Klaster Induk, Tab 0–22+ & Tab 5 Posko • Room v43): Komunikasi Mesh Offline TRC via Google Nearby Connections (Fix Error 8032 & auto-relay Firestore) lengkap dengan Mesh Chat TRC MVP (tab Chat channel GENERAL, multi-hop maks 5 hop, balas/salin, badge unread, audit log & retensi 30 hari), Inventaris Aset TRC ber-QR/GPS, Surveilans Kesehatan & Psikososial Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter Real-Time, Koordinasi Klaster OPD RBAC, Rehabilitasi & Stimulan Rumah Pasca-DALA, Manajemen Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Publik Non-PII (UU PDP), Telemetri EWS IoT, Overlay GeoJSON KRB, Pemeliharaan Alat Berat BPBD, & Routing Evakuasi Dinamis.",
                         "• Modul Operasional Darurat & Ketangguhan (v2.1.1–v2.1.2): Dapur Umum & WASH Posko Standar Sphere/Perka BNPB (Tab 16 • guard Demo/Sandbox & input porsi cepat), Cetak PDF/TTE QR Form Kaji Cepat Ketua TRC, Siklus Waktu Resmi Status Keadaan Darurat (Room v25 di Tab 0 SKPDB), RFL/PHK & Antemortem DVI aman UU PDP (Tab 17), Realisasi Anggaran BTT & DSP dengan pemisahan SPJ (Tab 18 • dikecualikan dari Laporan Harian), Huntara & Perlindungan Rentan GEDSI/Disabilitas/GBV/CFS anonim (Tab 19), Evakuasi Ternak & Aset Mata Pencaharian (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22 • Room v31), Koneksi Otomatis Lintas Modul ke Laporan Harian Pusdalops (CrossModuleOpsAggregator), serta aturan keamanan Firestore produksi yang telah diterapkan (deploy).",
                         "• Literasi regulasi nasional (UU 24/2007, UU PDP No. 27/2022, UU 43/2009 Kearsipan, UU ITE & PP 71/2019, Perpres 95/2018 SPBE, Perka BNPB No. 3/2016 SKPDB, Peraturan ANRI No. 4 & 5/2021, Permendagri No. 1/2023, Permendagri No. 83/2022 & Peraturan BNPB No. 7/2020)."
                     )
@@ -1131,6 +1131,13 @@ object RegionalReplicationNotePdfExporter {
                     HorizontalDivider(color = ComposeColor(0xFF334155))
 
                     val propScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val propCanRequestTte = androidx.compose.runtime.remember(context) {
+                        val authMgr = com.example.data.local.OfficerAuthManager(context)
+                        val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
+                        authMgr.isOfficerLoggedIn() &&
+                            com.example.security.UserRole.canRequestTte(rawRole) &&
+                            !authMgr.isAdminLoggedIn()
+                    }
                     val propDialogTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = com.example.model.TteDocumentCategory.buildStableKey(
                             com.example.model.TteDocumentCategory.PROPOSAL_KERJASAMA_DEV,
@@ -1185,8 +1192,10 @@ object RegionalReplicationNotePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
-                                propScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, propDialogTteSpec)
+                                if (propCanRequestTte) {
+                                    propScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, propDialogTteSpec)
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFF0F766E)),
@@ -1205,7 +1214,7 @@ object RegionalReplicationNotePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF Proposal + TTE",
+                                text = if (propCanRequestTte) "Unduh PDF Proposal + TTE" else "Unduh PDF Proposal",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,
@@ -1222,8 +1231,10 @@ object RegionalReplicationNotePdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
-                                propScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, propDialogTteSpec)
+                                if (propCanRequestTte) {
+                                    propScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, propDialogTteSpec)
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -1239,7 +1250,7 @@ object RegionalReplicationNotePdfExporter {
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Bagikan + TTE",
+                                text = if (propCanRequestTte) "Bagikan + TTE" else "Bagikan PDF",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ComposeColor(0xFFCCFBF1)

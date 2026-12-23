@@ -240,7 +240,7 @@ object SopOperasionalSipagarPdfExporter {
                     title = "SOP Penggunaan Modul Lintas Sektor & Komando TRC (Tab 5–15)",
                     summary = "Tujuan: Memastikan petugas TRC, Posko, dan Pusdalops mengoperasikan integrasi lintas modul pada 6 Klaster Komando TRC (Tab 5 sampai Tab 15 serta Tab 5 Manajemen Posko) secara tertib dan patuh RBAC.",
                     details = listOf(
-                        "1. Tab 5 (Mesh Offline TRC): Aktifkan Bluetooth, Wi-Fi, dan Lokasi saat berada di area blank spot seluler, pilih aksi cepat taktis ('Broadcast Koordinat', 'Butuh Evakuasi', 'Jalur Putus', 'Aman'), dan sistem otomatis mengantrekan pesan pada Room PENDING_RELAY serta merelay ke Firestore trc_mesh_messages saat sinyal kembali.",
+                        "1. Tab 5 (Mesh Offline TRC & Mesh Chat TRC): Aktifkan Bluetooth, Wi-Fi, dan Lokasi saat berada di area blank spot seluler. Gunakan tab 'Mesh HUD' untuk aksi cepat taktis ('Broadcast Koordinat', 'Butuh Evakuasi', 'Jalur Putus', 'Aman') atau tab 'Chat' (Mesh Chat TRC • Room v43) untuk obrolan teks channel GENERAL bergaya WA (multi-hop maks 5 hop, balas/salin via tekan lama, badge unread, audit log otomatis, dan pembersihan pesan >30 hari). Seluruh antrean PENDING_RELAY otomatis disinkronkan ke Firestore saat sinyal kembali.",
                         "2. Tab 6 (Aset & Alat TRC) & Tab 14 (Alat Berat & Rute): Pindai QR Label aset (SIPAGAR-ASSET:<id>) saat serah terima/checkout dengan penguncian koordinat GPS otomatis, perbarui status kesiapan alat berat (Siaga/Operasi/Servis), serta aktifkan tanda jalan terhalang/longsor untuk menghitung Routing Jalur Evakuasi Dinamis.",
                         "3. Tab 7 (Kesehatan Posko — juga tersedia di Tab 5 Posko): Catat surveilans harian pengungsi dan pantau indikator WASPADA_KLB otomatis, cek peringatan stok obat P3K <= 7 hari/kritis, ajukan rujukan IGD instan via WhatsApp/Telepon beserta titik GPS posko, serta catat layanan psikososial.",
                         "4. Tab 8–12 & 15 (Operasional Posko, Donasi TTE & Pemulihan): Pantau okupansi Kapasitas Shelter Real-Time (Tab 8), distribusikan tugas lintas Klaster OPD sesuai RBAC (Tab 9), tindak lanjuti Rehabilitasi & Stimulan Rumah RB/RS/RR pasca-DALA (Tab 10), catat donasi CSR beserta Kwitansi Tanda Terima Digital Ber-TTE QR Petugas Sesi Login (Tab 11), kelola distribusi (Tab 15), dan verifikasi pratinjau Portal Transparansi Publik Non-PII bebas data pribadi UU PDP (Tab 12).",
@@ -356,7 +356,7 @@ object SopOperasionalSipagarPdfExporter {
                     summary = "Gejala: Pemindaian atau siaran peer-to-peer pada Tab 6 Komando TRC gagal dimulai atau memunculkan kode Status Error 8032.",
                     details = listOf(
                         "• Kemungkinan Penyebab: Bluetooth/Wi-Fi atau Lokasi perangkat belum diaktifkan, izin perangkat sekitar Android 12+ (BLUETOOTH_SCAN/CONNECT, NEARBY_WIFI_DEVICES) ditolak, atau manifest kekurangan ACCESS_WIFI_STATE/CHANGE_WIFI_STATE.",
-                        "• Langkah Penanganan Petugas: (1) Nyalakan Bluetooth, Wi-Fi, dan GPS sebelum menekan tombol mulai Mesh Offline. (2) Pesan taktis tetap aman tersimpan di antrean lokal Room (PENDING_RELAY) dan otomatis tersinkron ke server trc_mesh_messages saat internet pulih.",
+                        "• Langkah Penanganan Petugas: (1) Nyalakan Bluetooth, Wi-Fi, dan GPS sebelum menekan tombol mulai Mesh Offline. (2) Pesan taktis maupun obrolan Mesh Chat TRC (tab Chat) tetap aman tersimpan di antrean lokal Room (PENDING_RELAY) dan otomatis tersinkron ke server (trc_mesh_messages / mesh_chat_messages) saat internet pulih.",
                         "• Catatan Teknis v2.1.0–v2.1.2: Izin ACCESS_WIFI_STATE dan CHANGE_WIFI_STATE telah ditambahkan untuk Nearby Connections; pada v2.1.2 modul Dapur Umum & WASH (Tab 16) telah diperkuat memakai database bernama resmi (FirestoreHelper), guard otomatis Demo/Sandbox agar data latihan tidak terunggah ke produksi, serta fungsi scroll penuh pada Tab 17 (RFL/DVI) dan Tab 18 (BTT/DSP) telah diperbaiki."
                     )
                 )
@@ -1287,6 +1287,13 @@ object SopOperasionalSipagarPdfExporter {
                     HorizontalDivider(color = ComposeColor(0xFF334155))
 
                     val sopScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val sopCanRequestTte = androidx.compose.runtime.remember(context) {
+                        val authMgr = com.example.data.local.OfficerAuthManager(context)
+                        val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
+                        authMgr.isOfficerLoggedIn() &&
+                            com.example.security.UserRole.canRequestTte(rawRole) &&
+                            !authMgr.isAdminLoggedIn()
+                    }
                     val sopDialogTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = com.example.model.TteDocumentCategory.buildStableKey(
                             com.example.model.TteDocumentCategory.SOP_OPERASIONAL,
@@ -1343,8 +1350,10 @@ object SopOperasionalSipagarPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
-                                sopScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, sopDialogTteSpec)
+                                if (sopCanRequestTte) {
+                                    sopScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, sopDialogTteSpec)
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFFD97706)),
@@ -1363,7 +1372,7 @@ object SopOperasionalSipagarPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF SOP + Ajukan TTE",
+                                text = if (sopCanRequestTte) "Unduh PDF SOP + Ajukan TTE" else "Unduh PDF SOP",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,
@@ -1380,8 +1389,10 @@ object SopOperasionalSipagarPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
-                                sopScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, sopDialogTteSpec)
+                                if (sopCanRequestTte) {
+                                    sopScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, sopDialogTteSpec)
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -1397,7 +1408,7 @@ object SopOperasionalSipagarPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Bagikan + TTE",
+                                text = if (sopCanRequestTte) "Bagikan + TTE" else "Bagikan PDF",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ComposeColor(0xFFFDE68A)

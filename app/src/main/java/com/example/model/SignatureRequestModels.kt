@@ -139,16 +139,18 @@ data class SignatureRequestRecord(
         val slotTag = Regex("\\[SLOT:([A-Z0-9_]+)]").find(jabatanUpper)?.groupValues?.getOrNull(1).orEmpty()
 
         val isActiveManajer = com.example.security.UserRole.isManajer(cleanActiveRole)
+        val isActiveSupervisor = com.example.security.UserRole.isSupervisor(cleanActiveRole)
         val isActivePengawas = com.example.security.UserRole.isPengawas(cleanActiveRole)
         val isActiveKoordAdmin = com.example.security.UserRole.isKoordAdministrasi(cleanActiveRole)
 
         if (slotTag.isNotBlank()) {
             return when (slotTag) {
                 "MANAJER_PUSDALOPS" -> isActiveManajer
+                "SUPERVISOR_PUSDALOPS", "SUPERVISOR" -> isActiveSupervisor
                 "OTORITAS_GUDANG" -> isActiveManajer || isActivePengawas
-                "PENGAWAS" -> isActivePengawas
+                "PENGAWAS" -> isActivePengawas && !isActiveSupervisor
                 "KOORD_ADMIN" -> isActiveKoordAdmin
-                "OPERATOR" -> !isActiveManajer && !isActivePengawas && !isActiveKoordAdmin
+                "OPERATOR", "OPERATOR_PUSDALOPS" -> !isActiveManajer && !isActivePengawas && !isActiveKoordAdmin
                 "PETUGAS_OPNAME" -> !isActiveManajer && !isActivePengawas
                 "KURIR_TRC", "KOORDINATOR_POSKO" -> !isActiveManajer && !isActivePengawas && !isActiveKoordAdmin
                 else -> true

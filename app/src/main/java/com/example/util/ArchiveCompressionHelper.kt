@@ -32,12 +32,12 @@ object ArchiveCompressionHelper {
     private const val TAG = "ArchiveCompression"
     const val MAX_IMAGE_DIMENSION_PX = 1600
     const val IMAGE_JPEG_QUALITY = 75
-    const val PDF_DIRECT_THRESHOLD_BYTES: Long = 3L * 1024L * 1024L // 3 MB
-    const val PDF_PAGE_MAX_PX = 1400
+    const val PDF_DIRECT_THRESHOLD_BYTES: Long = 5L * 1024L * 1024L // 5 MB (5_242_880 bytes)
+    const val PDF_PAGE_MAX_PX = 1754 // ~150 DPI untuk halaman A4 (297 mm)
     const val PDF_PAGE_JPEG_QUALITY = 72
     const val THUMBNAIL_SIZE_PX = 200
     const val THUMBNAIL_JPEG_QUALITY = 60
-    const val MAX_ARCHIVE_UPLOAD_BYTES: Long = 2L * 1024L * 1024L // Storage rule cap: < 2 MB
+    const val MAX_ARCHIVE_UPLOAD_BYTES: Long = 5L * 1024L * 1024L // Storage rule cap: < 5 MB (5_242_880 bytes)
     private const val TEMP_DIR_NAME = "archive_temp"
 
     data class CompressedFileResult(
@@ -125,14 +125,14 @@ object ArchiveCompressionHelper {
 
     /**
      * Kompres PDF:
-     * - Jika ukuran <= 3 MB, file dibiarkan asli (teks vektor tetap tajam).
-     * - Jika ukuran > 3 MB, halaman dirender ulang via [PdfRenderer] dan dikemas ulang
-     *   ke [PdfDocument] dengan gambar JPEG terkompresi (tanpa menambah dependency PdfBox/iText).
+     * - Jika ukuran <= 5 MB, file dibiarkan asli (teks vektor tetap tajam & searchable, tanpa rasterisasi).
+     * - Jika ukuran > 5 MB, halaman dirender ulang via [PdfRenderer] dan dikemas ulang
+     *   ke [PdfDocument] dengan gambar JPEG ~150 DPI terkompresi (tanpa menambah dependency PdfBox/iText).
      */
     suspend fun compressPdf(context: Context, uri: Uri): CompressedFileResult? = withContext(Dispatchers.IO) {
         val sourceTemp = copyUriToTempFile(context, uri, "pdf") ?: return@withContext null
         val originalSize = sourceTemp.length()
-        if (originalSize <= PDF_DIRECT_THRESHOLD_BYTES && originalSize < MAX_ARCHIVE_UPLOAD_BYTES) {
+        if (originalSize <= PDF_DIRECT_THRESHOLD_BYTES) {
             return@withContext CompressedFileResult(
                 file = sourceTemp,
                 originalSize = originalSize,
@@ -160,7 +160,7 @@ object ArchiveCompressionHelper {
                 )
             }
 
-            // Turunkan skala sedikit jika dokumen sangat panjang agar total < 2 MB
+            // Turunkan skala sedikit jika dokumen sangat panjang agar total <= 5 MB
             val maxDim = when {
                 pageCount > 12 -> 1000
                 pageCount > 6 -> 1200

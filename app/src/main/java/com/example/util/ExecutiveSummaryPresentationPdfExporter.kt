@@ -211,7 +211,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                 ),
                 ExecutivePoint(
                     label = "Integrasi Lintas Modul Komando TRC (6 Klaster Induk, Tab 0–22) & Koneksi Otomatis Laporan Harian",
-                    description = "Menyatukan Mesh Offline TRC (Nearby Connections + Fix 8032), Aset & Alat Berat ber-QR/GPS, Surveilans Kesehatan Posko (WASPADA_KLB & rujukan IGD), Shelter, Klaster OPD, Rehab Rumah, Donasi CSR ber-Kwitansi TTE, Portal Non-PII, EWS IoT, GeoJSON KRB, & Routing Evakuasi Dinamis bersama modul darurat v2.1.1–v2.1.2: Dapur Umum & WASH Sphere (Tab 16 • guard Demo/Sandbox & input porsi cepat), Cetak PDF/TTE QR Form Kaji Cepat Ketua TRC, Siklus Waktu Status SK (Room v25), RFL/PHK & DVI (Tab 17), Realisasi Anggaran BTT & DSP (Tab 18), Huntara & GEDSI/Disabilitas/GBV/CFS (Tab 19), Evakuasi Ternak & Aset (Tab 20), Destana 20 Indikator, KSB & SPAB (Tab 21), serta Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP (Tab 22 • Room v31). Seluruh aktivitas operasional aktif (RFL/GBV/Rentan hanya agregat anonim; BTT & DSP dikecualikan) otomatis dikonsolidasikan oleh CrossModuleOpsAggregator ke Laporan Harian Pusdalops & PDF Pimpinan."
+                    description = "Menyatukan Mesh Offline TRC (Nearby Connections + Fix 8032) & Mesh Chat TRC MVP (tab Chat channel GENERAL, multi-hop maks 5 hop, balas/salin, badge unread, audit log, & retensi 30 hari • Room v43), Aset & Alat Berat ber-QR/GPS, Surveilans Kesehatan Posko (WASPADA_KLB & rujukan IGD), Shelter, Klaster OPD, Rehab Rumah, Donasi CSR ber-Kwitansi TTE, Portal Non-PII, EWS IoT, GeoJSON KRB, & Routing Evakuasi Dinamis bersama modul darurat v2.1.1–v2.1.2: Dapur Umum & WASH Sphere (Tab 16 • guard Demo/Sandbox & input porsi cepat), Cetak PDF/TTE QR Form Kaji Cepat Ketua TRC, Siklus Waktu Status SK (Room v25), RFL/PHK & DVI (Tab 17), Realisasi Anggaran BTT & DSP (Tab 18), Huntara & GEDSI/Disabilitas/GBV/CFS (Tab 19), Evakuasi Ternak & Aset (Tab 20), Destana 20 Indikator, KSB & SPAB (Tab 21), serta Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP (Tab 22 • Room v31). Seluruh aktivitas operasional aktif (RFL/GBV/Rentan hanya agregat anonim; BTT & DSP dikecualikan) otomatis dikonsolidasikan oleh CrossModuleOpsAggregator ke Laporan Harian Pusdalops & PDF Pimpinan."
                 )
             )
         ),
@@ -1064,6 +1064,13 @@ object ExecutiveSummaryPresentationPdfExporter {
                     HorizontalDivider(color = ComposeColor(0xFF334155))
 
                     val presScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val presCanRequestTte = androidx.compose.runtime.remember(context) {
+                        val authMgr = com.example.data.local.OfficerAuthManager(context)
+                        val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
+                        authMgr.isOfficerLoggedIn() &&
+                            com.example.security.UserRole.canRequestTte(rawRole) &&
+                            !authMgr.isAdminLoggedIn()
+                    }
                     val presDialogTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = com.example.model.TteDocumentCategory.buildStableKey(
                             com.example.model.TteDocumentCategory.NASKAH_PRESENTASI_DEV,
@@ -1118,8 +1125,10 @@ object ExecutiveSummaryPresentationPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = true
                                 )
-                                presScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, presDialogTteSpec)
+                                if (presCanRequestTte) {
+                                    presScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, presDialogTteSpec)
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ComposeColor(0xFF6D28D9)),
@@ -1138,7 +1147,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Unduh PDF + Ajukan TTE",
+                                text = if (presCanRequestTte) "Unduh PDF + Ajukan TTE" else "Unduh PDF",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = ComposeColor.White,
@@ -1155,8 +1164,10 @@ object ExecutiveSummaryPresentationPdfExporter {
                                     officerNip = officerNip,
                                     preferDirectView = false
                                 )
-                                presScope.launch {
-                                    com.example.ui.components.autoSubmitTteSpecIfNeeded(context, presDialogTteSpec)
+                                if (presCanRequestTte) {
+                                    presScope.launch {
+                                        com.example.ui.components.autoSubmitTteSpecIfNeeded(context, presDialogTteSpec)
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -1174,7 +1185,7 @@ object ExecutiveSummaryPresentationPdfExporter {
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Bagikan + TTE",
+                                text = if (presCanRequestTte) "Bagikan + TTE" else "Bagikan PDF",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ComposeColor(0xFFEDE9FE)
