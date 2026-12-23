@@ -96,7 +96,9 @@ private val ReplyBoxBg = Color(0xFF09111E)
 fun MeshChatPanel(
     officerNip: String,
     officerName: String,
-    officerRole: String
+    officerRole: String,
+    applySystemInsets: Boolean = false,
+    isCompactImeMode: Boolean = false
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -134,7 +136,7 @@ fun MeshChatPanel(
     var replyTo by remember { mutableStateOf<MeshChatMessageEntity?>(null) }
     var isSending by remember { mutableStateOf(false) }
 
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.size, isCompactImeMode) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(0)
         }
@@ -175,7 +177,7 @@ fun MeshChatPanel(
         modifier = Modifier
             .fillMaxSize()
             .background(ChatVoid)
-            .imePadding()
+            .let { mod -> if (applySystemInsets) mod.imePadding() else mod }
             .testTag("mesh_chat_panel")
     ) {
         // 1. HEADER
@@ -187,7 +189,7 @@ fun MeshChatPanel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = if (isCompactImeMode) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -380,7 +382,7 @@ fun MeshChatPanel(
             border = BorderStroke(1.dp, ChatBorder),
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .let { mod -> if (applySystemInsets) mod.navigationBarsPadding() else mod }
         ) {
             Row(
                 modifier = Modifier
@@ -399,7 +401,7 @@ fun MeshChatPanel(
                             color = ChatSlate
                         )
                     },
-                    maxLines = 4,
+                    maxLines = if (isCompactImeMode) 3 else 4,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,

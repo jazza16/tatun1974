@@ -119,7 +119,8 @@ fun TacticalMeshPanel(
     officerName: String,
     officerNip: String,
     officerRole: String,
-    districtName: String
+    districtName: String,
+    isCompactImeMode: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -310,7 +311,9 @@ fun TacticalMeshPanel(
             MeshChatPanel(
                 officerNip = officerNip,
                 officerName = officerName,
-                officerRole = officerRole
+                officerRole = officerRole,
+                applySystemInsets = false,
+                isCompactImeMode = isCompactImeMode
             )
         } else {
     LazyColumn(

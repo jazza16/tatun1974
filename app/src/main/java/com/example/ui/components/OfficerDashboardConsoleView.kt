@@ -6395,6 +6395,39 @@ fun OfficerDashboardConsoleView(
                 decorFitsSystemWindows = false
             )
         ) {
+            val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            androidx.compose.runtime.SideEffect {
+                dialogWindow?.let { win ->
+                    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, false)
+                    win.setLayout(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                        win.attributes = win.attributes.apply {
+                            layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                            } else {
+                                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            }
+                        }
+                    }
+                    @Suppress("DEPRECATION")
+                    win.setSoftInputMode(
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                        } else {
+                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                        }
+                    )
+                    @Suppress("DEPRECATION")
+                    run {
+                        win.statusBarColor = android.graphics.Color.TRANSPARENT
+                        win.navigationBarColor = android.graphics.Color.TRANSPARENT
+                    }
+                    win.setDimAmount(0f)
+                }
+            }
             TrcCommandAndRapidAssessmentScreen(
                 officerName = officerName,
                 officerNip = officerBadgeId,

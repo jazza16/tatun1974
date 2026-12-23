@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -300,6 +302,7 @@ fun TrcCommandAndRapidAssessmentScreen(
         }
     }
     val adaptiveInsets = rememberAdaptiveSystemBarInsets()
+    val isImeVisible = adaptiveInsets.imeBottomInset > 40.dp
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -400,14 +403,16 @@ fun TrcCommandAndRapidAssessmentScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
-            // RINGKASAN KOMANDO INSIDEN & STATUS SIAGA HIDROMETEOROLOGI
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            // RINGKASAN KOMANDO INSIDEN & STATUS SIAGA HIDROMETEOROLOGI (otomatis terlipat saat keyboard aktif)
+            AnimatedVisibility(visible = !isImeVisible) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = CmdCard,
@@ -455,19 +460,24 @@ fun TrcCommandAndRapidAssessmentScreen(
                     }
                 }
             }
+            }
 
             // =========================================================================
             // 1. BARIS KLASTER INDUK (6 KLASTER HORIZONTAL TACTICAL DARK HUD)
+            // 2. BARIS SUB-TAB INTERNAL KLASTER TERPILIH
+            // Otomatis terlipat saat keyboard aktif di tab Mesh Chat agar kolom chat luas
             // =========================================================================
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF070B12))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            AnimatedVisibility(visible = !(isImeVisible && selectedTab == 5)) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF070B12))
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                 KomandoCluster.entries.forEach { cluster ->
                     val isClusterSelected = selectedCluster == cluster
                     val clusterAccent = when (cluster) {
@@ -570,6 +580,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                     )
                 }
             }
+            }
+            }
 
             // =========================================================================
             // 3. SUB-MODE TOGGLE KHUSUS KAJI CEPAT INSIDEN (IC VS FORM RAPID)
@@ -618,7 +630,7 @@ fun TrcCommandAndRapidAssessmentScreen(
                 }
             }
 
-            if (selectedTab != 18) {
+            AnimatedVisibility(visible = !isImeVisible && selectedTab != 18) {
                 CrossModuleCoordinationStrip(
                     snapshot = crossOpsSnapshot,
                     selectedTabIndex = selectedTab,
@@ -688,7 +700,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                     officerName = officerName,
                     officerNip = officerNip,
                     officerRole = officerRole,
-                    districtName = assessment.district
+                    districtName = assessment.district,
+                    isCompactImeMode = isImeVisible
                 )
                 6 -> if (isOfficerSessionActive) {
                     TrcAssetPanel(
