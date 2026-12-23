@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
  * - Memastikan penghapusan berkas mengembalikan mode aktif ke `SISTEM`.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [36])
 class SkpdbSetdaUploadTest {
 
     private lateinit var context: Context

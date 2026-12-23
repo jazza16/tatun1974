@@ -29,7 +29,7 @@ import java.util.Calendar
 import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class MonthlyDailyReportArchiveTest {
 
     private lateinit var context: Context

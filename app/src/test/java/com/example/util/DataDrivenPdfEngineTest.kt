@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import retrofit2.Response
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class DataDrivenPdfEngineTest {
 
     private lateinit var context: Context
