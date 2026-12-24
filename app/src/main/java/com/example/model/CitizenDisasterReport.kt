@@ -130,9 +130,25 @@ object CitizenReporterTypes {
         LAINNYA
     )
 
+    val SLA_EXEMPT_TYPES: Set<String> = setOf(
+        PEMDES,
+        KELURAHAN,
+        KECAMATAN
+    )
+
     fun isInstitutional(raw: String?): Boolean {
         val norm = raw?.trim()?.uppercase().orEmpty()
         return norm.isNotBlank() && norm != WARGA
+    }
+
+    /**
+     * Laporan resmi dari Pemdes, Lurah (Kelurahan), dan Camat (Kecamatan)
+     * dikecualikan dari batas waktu SLA 25 menit, dan dokumennya otomatis
+     * menjadi lampiran Laporan Harian pada hari disampaikan.
+     */
+    fun isSlaExempt(raw: String?): Boolean {
+        val norm = raw?.trim()?.uppercase().orEmpty()
+        return norm in SLA_EXEMPT_TYPES
     }
 
     fun normalize(raw: String?): String {
@@ -150,4 +166,8 @@ object CitizenReporterTypes {
         else -> "Warga / Individu"
     }
 }
+
+fun CitizenDisasterReport.isSlaExempt(): Boolean =
+    CitizenReporterTypes.isSlaExempt(jenisPelapor)
+
 

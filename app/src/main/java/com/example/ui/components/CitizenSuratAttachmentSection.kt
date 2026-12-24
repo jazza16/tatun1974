@@ -277,6 +277,27 @@ fun CitizenSuratFormSection(
                 }
             }
 
+            // Informasi kebijakan khusus untuk Pemdes, Lurah (Kelurahan), dan Camat (Kecamatan)
+            AnimatedVisibility(visible = CitizenReporterTypes.isSlaExempt(jenisPelapor)) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFECFEFF),
+                    border = BorderStroke(1.dp, Color(0xFF06B6D4)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("banner_sla_exempt_auto_daily_report")
+                ) {
+                    Text(
+                        text = "Ketentuan Khusus Pemdes / Lurah / Camat: Fitur SLA 25 menit dikecualikan dan dokumen yang dilampirkan otomatis menjadi Lampiran Laporan Harian pada hari disampaikan.",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF155E75),
+                        lineHeight = 14.5.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             // Field Institusional (tampil bila bukan WARGA)
             AnimatedVisibility(visible = CitizenReporterTypes.isInstitutional(jenisPelapor)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -704,6 +725,23 @@ fun OfficerSuratAttachmentSection(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+
+            if (CitizenReporterTypes.isSlaExempt(report.jenisPelapor)) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFF083344),
+                    border = BorderStroke(0.8.dp, Color(0xFF22D3EE)),
+                    modifier = Modifier.testTag("badge_officer_sla_exempt_${report.id}")
+                ) {
+                    Text(
+                        text = "Bebas SLA 25 Menit • Otomatis Lampiran Laporan Harian",
+                        fontSize = 9.8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFA5F3FC),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
                 }
             }
 

@@ -661,10 +661,12 @@ object PdfGenerator {
         } else {
             emptyList()
         }
+        val sameDayAttachments = InstitutionalDailyReportAttachmentHelper
+            .loadSameDayInstitutionalSuratForLaporan(context, laporan)
 
         // 1. Remote Template PDF: minta PDF siap cetak dari Backend lebih dulu
-        // (kecuali saat Mode Latihan Sandbox atau saat TTE QR resmi sudah disetujui agar QR TTE tertempel akurat)
-        if (!isSandbox && approvedTteRecords.isEmpty()) {
+        // (kecuali saat Mode Latihan Sandbox, TTE QR resmi sudah disetujui, atau ada lampiran surat Pemdes/Lurah/Camat hari yang sama)
+        if (!isSandbox && approvedTteRecords.isEmpty() && sameDayAttachments.isEmpty()) {
             val remoteResult = DocumentSettingsRepository.fetchRemotePdfIfAvailable(
                 context = context,
                 laporan = laporan,
@@ -690,27 +692,46 @@ object PdfGenerator {
             )
         val evidencePhotoBitmap = resolveCitizenReportPhotoForPdf(context, laporan)
         val trcProofPhotoBitmap = resolveTrcProofPhotoForPdf(context, laporan)
+        val renderedInstitutionalAttachments = if (sameDayAttachments.isNotEmpty()) {
+            InstitutionalDailyReportAttachmentHelper.resolveRenderableAttachmentsForPdf(
+                context = context,
+                items = sameDayAttachments
+            )
+        } else {
+            emptyList()
+        }
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         val (monthlyData, pieSlices) = ReportExporter.buildDefaultMonthlyAnalyticsForAttachment(
             context = context,
             selectedYear = currentYear
         )
         val allDistrictsSummary = ReportExporter.buildDefaultDistrictsForecastForAttachment(context)
-        buildTwoPagePdfBytes(
-            context = context,
-            laporan = laporan,
-            listLog = listLog,
-            listLogistik = listLogistik,
-            mapBitmap = mapBitmap,
-            evidencePhotoBitmap = evidencePhotoBitmap,
-            trcProofPhotoBitmap = trcProofPhotoBitmap,
-            monthlyData = monthlyData,
-            pieSlices = pieSlices,
-            selectedYear = currentYear,
-            allDistrictsSummary = allDistrictsSummary,
-            settings = settings,
-            approvedTteRecords = approvedTteRecords
-        )
+        try {
+            buildTwoPagePdfBytes(
+                context = context,
+                laporan = laporan,
+                listLog = listLog,
+                listLogistik = listLogistik,
+                mapBitmap = mapBitmap,
+                evidencePhotoBitmap = evidencePhotoBitmap,
+                trcProofPhotoBitmap = trcProofPhotoBitmap,
+                monthlyData = monthlyData,
+                pieSlices = pieSlices,
+                selectedYear = currentYear,
+                allDistrictsSummary = allDistrictsSummary,
+                settings = settings,
+                approvedTteRecords = approvedTteRecords,
+                institutionalAttachments = renderedInstitutionalAttachments
+            )
+        } finally {
+            renderedInstitutionalAttachments.forEach { resolved ->
+                resolved.pageBitmaps.forEach { bmp ->
+                    runCatching {
+                        if (!bmp.isRecycled) bmp.recycle()
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun resolveCitizenReportPhotoForPdf(
@@ -1168,7 +1189,8 @@ object PdfGenerator {
         selectedYear: Int = Calendar.getInstance().get(Calendar.YEAR),
         allDistrictsSummary: List<WeatherFullReport> = emptyList(),
         settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context),
-        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList()
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList(),
+        institutionalAttachments: List<InstitutionalDailyReportAttachmentHelper.ResolvedAttachmentRenderPages> = emptyList()
     ): ByteArray {
         return try {
             val pdfDocument = PdfDocument()
@@ -1305,7 +1327,7 @@ object PdfGenerator {
                 }
 
                 // ==================== HALAMAN 4 (LAMPIRAN PRAKIRAAN CUACA BMKG 15 KECAMATAN) ====================
-                val page4Info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create()
+                val page4Info = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
                 val page4 = pdfDocument.startPage(page4Info)
                 activePage = page4
                 ReportExporter.drawBmkgForecastPageToCanvas(
@@ -1315,7 +1337,7 @@ object PdfGenerator {
                     pageHeight = PAGE_HEIGHT,
                     allDistrictsSummary = allDistrictsSummary,
                     documentSettings = settings,
-                    pageIndex = pageNum - 1,
+                    pageIndex = pageNum - 2,
                     onSlotAnchors = { allAnchors.addAll(it) },
                     embeddedApprovedTte = approvedSupervisorTte,
                     defaultSignatoryRoleTitle = supervisorAttachmentRoleTitle,
@@ -1323,6 +1345,18 @@ object PdfGenerator {
                 )
                 pdfDocument.finishPage(page4)
                 activePage = null
+
+                // ==================== HALAMAN 5+ (LAMPIRAN OTOMATIS DOKUMEN PEMDES / LURAH / CAMAT) ====================
+                if (institutionalAttachments.isNotEmpty()) {
+                    pageNum = drawInstitutionalSuratAppendixPages(
+                        pdfDocument = pdfDocument,
+                        startPageNum = pageNum,
+                        laporan = laporan,
+                        attachments = institutionalAttachments,
+                        settings = settings,
+                        setActivePage = { activePage = it }
+                    )
+                }
 
                 val outputStream = ByteArrayOutputStream()
                 pdfDocument.writeTo(outputStream)
@@ -1343,6 +1377,340 @@ object PdfGenerator {
         } catch (_: Throwable) {
             buildMinimalValidPdfFallback(laporan)
         }
+    }
+
+    private fun drawInstitutionalSuratAppendixPages(
+        pdfDocument: PdfDocument,
+        startPageNum: Int,
+        laporan: LaporanHarianEntity,
+        attachments: List<InstitutionalDailyReportAttachmentHelper.ResolvedAttachmentRenderPages>,
+        settings: DocumentSettings,
+        setActivePage: (PdfDocument.Page?) -> Unit
+    ): Int {
+        var pageNum = startPageNum
+        val margin = PAGE_MARGIN
+        val contentWidth = PAGE_WIDTH - (margin * 2f)
+        val reportDateLabel = laporan.tanggalLaporan.trim()
+            .ifBlank { laporan.tanggalKejadian.trim() }
+            .ifBlank { laporan.tanggalSurat.trim() }
+            .ifBlank { "-" }
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(148, 163, 184)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f
+        }
+        val headerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 118, 110)
+            style = Paint.Style.FILL
+        }
+        val tableHeaderBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(204, 251, 241)
+            style = Paint.Style.FILL
+        }
+        val rowAltBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(248, 250, 252)
+            style = Paint.Style.FILL
+        }
+        val whiteFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        val titlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textSize = 11.2f
+            }
+        )
+        val subtitleWhitePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(226, 232, 240)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textSize = 8.4f
+            }
+        )
+        val infoNotePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textSize = 8.2f
+            }
+        )
+        val colHeaderPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(19, 78, 74)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textSize = 7.8f
+            }
+        )
+        val cellTextPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 7.5f
+            },
+            letterSpacingEm = 0.01f
+        )
+
+        // 1. Halaman Rekap Daftar Lampiran Otomatis
+        val colNoW = 24f
+        val colSenderW = contentWidth * 0.25f
+        val colNomorW = contentWidth * 0.21f
+        val colPerihalW = contentWidth * 0.27f
+        val colDocW = contentWidth - colNoW - colSenderW - colNomorW - colPerihalW
+
+        fun startIndexPage(canvas: Canvas, isContinuation: Boolean): Float {
+            var y = margin
+            val bannerH = 44f
+            canvas.drawRect(margin, y, margin + contentWidth, y + bannerH, headerBgPaint)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = if (isContinuation) {
+                    "LAMPIRAN OTOMATIS DOKUMEN PEMDES / LURAH / CAMAT (LANJUTAN)"
+                } else {
+                    "LAMPIRAN OTOMATIS DOKUMEN RESMI PEMDES / LURAH / CAMAT"
+                },
+                x = margin + 10f,
+                y = y + 18f,
+                maxWidth = contentWidth - 20f,
+                basePaint = titlePaint,
+                initialFontSize = 11.2f,
+                minFontSize = 8.2f
+            )
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas = canvas,
+                text = "Lampiran Laporan Harian Tanggal $reportDateLabel • Total ${attachments.size} Dokumen Masuk Hari yang Sama (Bebas SLA 25 Menit)",
+                x = margin + 10f,
+                y = y + 33f,
+                maxWidth = contentWidth - 20f,
+                basePaint = subtitleWhitePaint,
+                initialFontSize = 8.4f,
+                minFontSize = 6.8f
+            )
+            y += bannerH + 10f
+
+            if (!isContinuation) {
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Sesuai arahan pimpinan, dokumen resmi dari Pemerintah Desa, Kelurahan (Lurah), dan Kecamatan (Camat) otomatis dilampirkan pada hari disampaikan.",
+                    x = margin,
+                    y = y + 9f,
+                    maxWidth = contentWidth,
+                    basePaint = infoNotePaint,
+                    initialFontSize = 8.2f,
+                    minFontSize = 6.8f
+                )
+                y += 18f
+            }
+
+            val thH = 20f
+            canvas.drawRect(margin, y, margin + contentWidth, y + thH, tableHeaderBgPaint)
+            canvas.drawRect(margin, y, margin + contentWidth, y + thH, borderPaint)
+            var cx = margin
+            val headers = listOf(
+                "NO" to colNoW,
+                "PENGIRIM / INSTANSI" to colSenderW,
+                "NO. & TGL SURAT" to colNomorW,
+                "PERIHAL / KEJADIAN" to colPerihalW,
+                "BERKAS & WAKTU MASUK" to colDocW
+            )
+            headers.forEachIndexed { idx, (label, w) ->
+                if (idx > 0) canvas.drawLine(cx, y, cx, y + thH, borderPaint)
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = label,
+                    x = cx + 4f,
+                    y = y + 13f,
+                    maxWidth = w - 8f,
+                    basePaint = colHeaderPaint,
+                    initialFontSize = 7.6f,
+                    minFontSize = 6.0f
+                )
+                cx += w
+            }
+            return y + thH
+        }
+
+        var indexPage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create())
+        setActivePage(indexPage)
+        var y = startIndexPage(indexPage.canvas, isContinuation = false)
+        val maxBodyY = PAGE_HEIGHT - 44f
+
+        attachments.forEachIndexed { idx, resolved ->
+            val item = resolved.item
+            val noText = "${idx + 1}"
+            val senderText = "${item.senderSummary}\n(${item.jenisPelaporLabel})"
+            val nomorText = "No: ${item.nomorSurat}\nTgl: ${item.tanggalSuratLabel}"
+            val perihalText = item.perihalSurat
+            val renderStatus = if (resolved.pageBitmaps.isNotEmpty()) {
+                "Dilampirkan (${resolved.pageBitmaps.size} hal.)"
+            } else {
+                "Tautan / Menunggu sinkron"
+            }
+            val docText = "${item.fileName}\n${item.submittedDateFormatted}\n$renderStatus"
+
+            fun buildCellLayout(text: String, colW: Float): StaticLayout {
+                val safeW = (colW - 8f).toInt().coerceAtLeast(24)
+                val normalized = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(text)
+                return StaticLayout.Builder
+                    .obtain(normalized, 0, normalized.length, cellTextPaint, safeW)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(1.2f, 1.05f)
+                    .setIncludePad(false)
+                    .setMaxLines(4)
+                    .setEllipsize(TextUtils.TruncateAt.END)
+                    .build()
+            }
+
+            val lNo = buildCellLayout(noText, colNoW)
+            val lSender = buildCellLayout(senderText, colSenderW)
+            val lNomor = buildCellLayout(nomorText, colNomorW)
+            val lPerihal = buildCellLayout(perihalText, colPerihalW)
+            val lDoc = buildCellLayout(docText, colDocW)
+            val rowH = maxOf(lNo.height, lSender.height, lNomor.height, lPerihal.height, lDoc.height).toFloat() + 10f
+
+            if (y + rowH > maxBodyY) {
+                drawPageFooter(indexPage.canvas, settings)
+                pdfDocument.finishPage(indexPage)
+                setActivePage(null)
+
+                indexPage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create())
+                setActivePage(indexPage)
+                y = startIndexPage(indexPage.canvas, isContinuation = true)
+            }
+
+            val rowBg = if (idx % 2 == 1) rowAltBgPaint else whiteFillPaint
+            indexPage.canvas.drawRect(margin, y, margin + contentWidth, y + rowH, rowBg)
+            indexPage.canvas.drawRect(margin, y, margin + contentWidth, y + rowH, borderPaint)
+
+            val cols = listOf(
+                lNo to colNoW,
+                lSender to colSenderW,
+                lNomor to colNomorW,
+                lPerihal to colPerihalW,
+                lDoc to colDocW
+            )
+            var cx = margin
+            cols.forEachIndexed { colIdx, (layout, w) ->
+                if (colIdx > 0) indexPage.canvas.drawLine(cx, y, cx, y + rowH, borderPaint)
+                indexPage.canvas.save()
+                indexPage.canvas.translate(cx + 4f, y + 5f)
+                layout.draw(indexPage.canvas)
+                indexPage.canvas.restore()
+                cx += w
+            }
+            y += rowH
+        }
+
+        drawPageFooter(indexPage.canvas, settings)
+        pdfDocument.finishPage(indexPage)
+        setActivePage(null)
+
+        // 2. Halaman Konten Asli Setiap Dokumen (Foto JPG/PNG & Halaman PDF)
+        val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            isDither = true
+        }
+        val whiteMattePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        val metaCardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(240, 253, 250)
+            style = Paint.Style.FILL
+        }
+        val metaTitlePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 118, 110)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textSize = 9.5f
+            }
+        )
+        val metaLinePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textSize = 8.0f
+            }
+        )
+
+        attachments.forEachIndexed { docIdx, resolved ->
+            val item = resolved.item
+            val totalDocPages = resolved.pageBitmaps.size
+            resolved.pageBitmaps.forEachIndexed { bmpIdx, bmp ->
+                if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return@forEachIndexed
+                val attPage = pdfDocument.startPage(
+                    PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum++).create()
+                )
+                setActivePage(attPage)
+                val canvas = attPage.canvas
+
+                val metaTop = margin
+                val metaH = 54f
+                canvas.drawRect(margin, metaTop, margin + contentWidth, metaTop + metaH, metaCardBgPaint)
+                canvas.drawRect(margin, metaTop, margin + contentWidth, metaTop + metaH, borderPaint)
+
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "LAMPIRAN DOKUMEN #${docIdx + 1} (${bmpIdx + 1}/$totalDocPages) — ${item.senderSummary}",
+                    x = margin + 8f,
+                    y = metaTop + 15f,
+                    maxWidth = contentWidth - 16f,
+                    basePaint = metaTitlePaint,
+                    initialFontSize = 9.5f,
+                    minFontSize = 7.4f
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "No. Surat: ${item.nomorSurat} • Tgl Surat: ${item.tanggalSuratLabel} • Perihal: ${item.perihalSurat}",
+                    x = margin + 8f,
+                    y = metaTop + 30f,
+                    maxWidth = contentWidth - 16f,
+                    basePaint = metaLinePaint,
+                    initialFontSize = 8.0f,
+                    minFontSize = 6.5f
+                )
+                PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                    canvas = canvas,
+                    text = "Berkas: ${item.fileName} • Disampaikan: ${item.submittedDateFormatted} (Tanggal Laporan: $reportDateLabel)",
+                    x = margin + 8f,
+                    y = metaTop + 44f,
+                    maxWidth = contentWidth - 16f,
+                    basePaint = metaLinePaint,
+                    initialFontSize = 7.8f,
+                    minFontSize = 6.4f
+                )
+
+                val docRect = RectF(
+                    margin,
+                    metaTop + metaH + 8f,
+                    margin + contentWidth,
+                    PAGE_HEIGHT - 38f
+                )
+                canvas.drawRect(docRect, whiteMattePaint)
+                val innerRect = RectF(
+                    docRect.left + 4f,
+                    docRect.top + 4f,
+                    docRect.right - 4f,
+                    docRect.bottom - 4f
+                )
+                val srcW = bmp.width.toFloat().coerceAtLeast(1f)
+                val srcH = bmp.height.toFloat().coerceAtLeast(1f)
+                val dstW = innerRect.width().coerceAtLeast(1f)
+                val dstH = innerRect.height().coerceAtLeast(1f)
+                val scale = minOf(dstW / srcW, dstH / srcH)
+                val drawW = srcW * scale
+                val drawH = srcH * scale
+                val left = innerRect.left + (dstW - drawW) / 2f
+                val top = innerRect.top + (dstH - drawH) / 2f
+                canvas.drawBitmap(bmp, null, RectF(left, top, left + drawW, top + drawH), bitmapPaint)
+                canvas.drawRect(docRect, borderPaint)
+
+                drawPageFooter(canvas, settings)
+                pdfDocument.finishPage(attPage)
+                setActivePage(null)
+            }
+        }
+        return pageNum
     }
 
     private fun buildMinimalValidPdfFallback(laporan: LaporanHarianEntity): ByteArray {

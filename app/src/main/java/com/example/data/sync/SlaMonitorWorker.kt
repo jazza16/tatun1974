@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.local.AppDatabase
 import com.example.data.local.FirestoreHelper
+import com.example.model.CitizenReporterTypes
 import com.example.training.SandboxTrainingManager
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class SlaMonitorWorker(
             }
             val threshold = now - SLA_MS
             val overdue = dao.getOverdueSlaReports(threshold)
+                .filterNot { CitizenReporterTypes.isSlaExempt(it.jenisPelapor) }
             if (overdue.isEmpty()) return@withContext Result.success()
 
             val db = FirestoreHelper.getFirestoreOrThrow().getOrNull()
@@ -86,7 +88,8 @@ object SlaMonitorScheduler {
         )
     }
 
-    fun scheduleOneTimeCheck(context: Context, reportId: String) {
+    fun scheduleOneTimeCheck(context: Context, reportId: String, jenisPelapor: String? = null) {
+        if (CitizenReporterTypes.isSlaExempt(jenisPelapor)) return
         val uniqueName = "SLA_ONETIME_$reportId"
         val request = OneTimeWorkRequestBuilder<SlaMonitorWorker>()
             .setInitialDelay(25, TimeUnit.MINUTES)

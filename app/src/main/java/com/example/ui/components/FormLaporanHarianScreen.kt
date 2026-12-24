@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPhone
@@ -46,7 +47,9 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -117,7 +120,9 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.activity.result.PickVisualMediaRequest
 import com.example.R
+import com.example.data.api.CitizenSuratStorageHelper
 import com.example.ui.form.CitizenReportPhotoThumbnail
+import com.example.util.InstitutionalDailyReportAttachmentHelper
 import com.example.util.OfficialDailyTelemetryFormatter
 import com.example.util.PdfGenerator
 import com.example.util.SessionManager
@@ -455,6 +460,9 @@ fun FormLaporanHarianScreen(
     val unreadCitizenCount = remember(incomingCitizenReports) {
         incomingCitizenReports.count { it.isUnreadOrUnprocessed }
     }
+    var sameDayInstitutionalDocs by remember {
+        mutableStateOf<List<InstitutionalDailyReportAttachmentHelper.SameDayInstitutionalSurat>>(emptyList())
+    }
 
     val crossModuleSnapshot by remember(context) {
         CrossModuleOpsAggregator.observeSnapshot(context)
@@ -477,6 +485,14 @@ fun FormLaporanHarianScreen(
             database = database
         )
         isLoadingCitizenReports = false
+    }
+
+    LaunchedEffect(tanggalLaporan, isSandboxModeActive, sandboxReportsSnapshot) {
+        sameDayInstitutionalDocs = InstitutionalDailyReportAttachmentHelper
+            .loadSameDayInstitutionalSuratForDate(
+                context = context,
+                tanggalLaporan
+            )
     }
 
     val savePdfLauncher = rememberLauncherForActivityResult(
@@ -1057,6 +1073,13 @@ fun FormLaporanHarianScreen(
                         officerName = "${operatorName.ifBlank { "HITATUN ARAZAK" }} (NIP. ${operatorNip.ifBlank { "197401282006041006" }})",
                         unreadCitizenCount = unreadCitizenCount,
                         attachedCitizenReport = attachedCitizenReport,
+                        sameDayInstitutionalDocs = sameDayInstitutionalDocs,
+                        onRefreshSameDayInstitutionalDocs = {
+                            scope.launch {
+                                sameDayInstitutionalDocs = InstitutionalDailyReportAttachmentHelper
+                                    .loadSameDayInstitutionalSuratForDate(context, tanggalLaporan)
+                            }
+                        },
                         onClearAttachedCitizenReport = {
                             if (attachedCitizenReport?.proofPhotoUrl == fotoBuktiTrcUri) {
                                 fotoBuktiTrcUri = ""
@@ -1412,7 +1435,15 @@ fun FormLaporanHarianScreen(
                             listLog = logsList.toList(),
                             listLogistik = logistikList.toList(),
                             explicitDistrict = selectedKecamatan
-                        )
+                        ),
+                        tanggalLaporan = tanggalLaporan,
+                        sameDayInstitutionalDocs = sameDayInstitutionalDocs,
+                        onRefreshSameDayInstitutionalDocs = {
+                            scope.launch {
+                                sameDayInstitutionalDocs = InstitutionalDailyReportAttachmentHelper
+                                    .loadSameDayInstitutionalSuratForDate(context, tanggalLaporan)
+                            }
+                        }
                     )
                 }
                 }
@@ -1599,6 +1630,8 @@ private fun Step1DataKejadian(
     officerName: String,
     unreadCitizenCount: Int,
     attachedCitizenReport: IncomingCitizenReportItem?,
+    sameDayInstitutionalDocs: List<InstitutionalDailyReportAttachmentHelper.SameDayInstitutionalSurat> = emptyList(),
+    onRefreshSameDayInstitutionalDocs: () -> Unit = {},
     onClearAttachedCitizenReport: () -> Unit,
     onOpenDariWargaModal: () -> Unit,
     onTarikLaporanKemarin: () -> Unit,
@@ -1652,6 +1685,14 @@ private fun Step1DataKejadian(
             onUpdateKejadianKemarin = onTarikLaporanKemarin,
             onClearAttachedCitizenReport = onClearAttachedCitizenReport
         )
+
+        if (sameDayInstitutionalDocs.isNotEmpty()) {
+            SameDayInstitutionalSuratAttachmentCard(
+                docs = sameDayInstitutionalDocs,
+                tanggalLaporan = tanggalLaporan,
+                onRefresh = onRefreshSameDayInstitutionalDocs
+            )
+        }
 
         // KARTU 2: SLIDE PENGALIH KEADAAN LAPORAN HARIAN (KEJADIAN BENCANA / KONDUSIF NIHIL)
         Card(
@@ -2789,7 +2830,10 @@ private fun Step4AdministrasiDanKomunikasi(
     onCetakPdfClick: () -> Unit = {},
     onSimpanPdfClick: () -> Unit = {},
     canRequestTte: Boolean = false,
-    laporanTteSpec: com.example.model.TteDocumentDraftSpec? = null
+    laporanTteSpec: com.example.model.TteDocumentDraftSpec? = null,
+    tanggalLaporan: String = "",
+    sameDayInstitutionalDocs: List<InstitutionalDailyReportAttachmentHelper.SameDayInstitutionalSurat> = emptyList(),
+    onRefreshSameDayInstitutionalDocs: () -> Unit = {}
 ) {
     val keyboardActions = rememberFormKeyboardActions()
     var namaBarangInput by remember { mutableStateOf("") }
@@ -3176,6 +3220,14 @@ private fun Step4AdministrasiDanKomunikasi(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                SameDayInstitutionalSuratAttachmentCard(
+                    docs = sameDayInstitutionalDocs,
+                    tanggalLaporan = tanggalLaporan,
+                    onRefresh = onRefreshSameDayInstitutionalDocs
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -3226,6 +3278,182 @@ private fun Step4AdministrasiDanKomunikasi(
                         darkSurface = false,
                         compact = true
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SameDayInstitutionalSuratAttachmentCard(
+    docs: List<InstitutionalDailyReportAttachmentHelper.SameDayInstitutionalSurat>,
+    tanggalLaporan: String,
+    onRefresh: () -> Unit
+) {
+    val context = LocalContext.current
+    val dateHint = tanggalLaporan.trim().ifBlank { "hari ini" }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDFA)),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFF5EEAD4)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_same_day_institutional_surat")
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AttachFile,
+                        contentDescription = null,
+                        tint = Color(0xFF0F766E),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Lampiran Otomatis Pemdes / Lurah / Camat",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F766E)
+                    )
+                }
+                Surface(
+                    color = if (docs.isNotEmpty()) Color(0xFF0F766E) else Color(0xFF64748B),
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Text(
+                        text = "${docs.size} Dokumen",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.testTag("btn_refresh_same_day_surat")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Muat Ulang Lampiran Pemdes Lurah Camat",
+                        tint = Color(0xFF0F766E),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = "Laporan dari Pemdes, Kelurahan (Lurah), dan Kecamatan (Camat) dikecualikan dari batas SLA 25 menit dan dokumennya yang masuk pada $dateHint otomatis dilampirkan ke Laporan Harian & PDF.",
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = Color(0xFF134E4A)
+            )
+
+            if (docs.isEmpty()) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, Color(0xFFCCFBF1)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Belum ada dokumen surat dari Pemdes, Lurah, atau Camat yang masuk pada tanggal $dateHint.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF475569),
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            } else {
+                docs.forEach { doc ->
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("item_same_day_surat_${doc.reportId}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = doc.senderSummary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F172A),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "No: ${doc.nomorSurat} • ${doc.perihalSurat}",
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF334155),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val sizeText = doc.fileSizeBytes?.takeIf { it > 0L }?.let { bytes ->
+                                    val kb = (bytes / 1024L).coerceAtLeast(1L)
+                                    " ($kb KB)"
+                                }.orEmpty()
+                                Text(
+                                    text = "${doc.fileName}$sizeText • ${doc.submittedDateFormatted}",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF0F766E),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    CitizenSuratStorageHelper.openAttachment(
+                                        context = context,
+                                        reportId = doc.reportId,
+                                        url = doc.remoteUrl,
+                                        fileName = doc.fileName,
+                                        mimeType = doc.mimeType
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_same_day_surat_${doc.reportId}"),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color(0xFF0F766E))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.OpenInNew,
+                                    contentDescription = "Buka Dokumen",
+                                    tint = Color(0xFF0F766E),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Buka",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF0F766E)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

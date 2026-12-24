@@ -327,23 +327,30 @@ fun OfficerDashboardConsoleView(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val overdueSlaReports = remember(isSandboxModeActive, sandboxReportsList, overdueSlaEntities) {
         if (isSandboxModeActive) {
-            sandboxReportsList.filter { it.slaExceededAt != null && it.kalaksaReason.isNullOrBlank() }
-        } else {
-            overdueSlaEntities.map { e ->
-                CitizenDisasterReport(
-                    id = e.id,
-                    disasterType = e.disasterType,
-                    incidentTime = e.incidentTime,
-                    incidentLocation = e.incidentLocation,
-                    district = e.district,
-                    village = e.village,
-                    latitude = e.latitude,
-                    longitude = e.longitude,
-                    status = e.status,
-                    slaExceededAt = e.slaExceededAt,
-                    kalaksaReason = e.kalaksaReason
-                )
+            sandboxReportsList.filter {
+                it.slaExceededAt != null &&
+                    it.kalaksaReason.isNullOrBlank() &&
+                    !com.example.model.CitizenReporterTypes.isSlaExempt(it.jenisPelapor)
             }
+        } else {
+            overdueSlaEntities
+                .filterNot { com.example.model.CitizenReporterTypes.isSlaExempt(it.jenisPelapor) }
+                .map { e ->
+                    CitizenDisasterReport(
+                        id = e.id,
+                        disasterType = e.disasterType,
+                        incidentTime = e.incidentTime,
+                        incidentLocation = e.incidentLocation,
+                        district = e.district,
+                        village = e.village,
+                        latitude = e.latitude,
+                        longitude = e.longitude,
+                        status = e.status,
+                        slaExceededAt = e.slaExceededAt,
+                        kalaksaReason = e.kalaksaReason,
+                        jenisPelapor = e.jenisPelapor
+                    )
+                }
         }
     }
     var selectedSlaReportId by remember { mutableStateOf<String?>(null) }

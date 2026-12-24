@@ -152,7 +152,8 @@ interface WeatherDao {
             "WHERE receivedByOfficerAt IS NOT NULL " +
             "AND sptIssuedAt IS NULL " +
             "AND slaExceededAt IS NULL " +
-            "AND receivedByOfficerAt < :threshold"
+            "AND receivedByOfficerAt < :threshold " +
+            "AND UPPER(TRIM(COALESCE(jenisPelapor, ''))) NOT IN ('PEMDES', 'KELURAHAN', 'KECAMATAN')"
     )
     suspend fun getOverdueSlaReports(threshold: Long): List<CitizenDisasterReportEntity>
 
@@ -163,6 +164,7 @@ interface WeatherDao {
         "SELECT * FROM citizen_disaster_reports " +
             "WHERE slaExceededAt IS NOT NULL " +
             "AND (kalaksaReason IS NULL OR TRIM(kalaksaReason) = '') " +
+            "AND UPPER(TRIM(COALESCE(jenisPelapor, ''))) NOT IN ('PEMDES', 'KELURAHAN', 'KECAMATAN') " +
             "ORDER BY slaExceededAt ASC"
     )
     fun observeOverdueSlaReports(): Flow<List<CitizenDisasterReportEntity>>
@@ -186,7 +188,8 @@ interface WeatherDao {
     @Query(
         "UPDATE citizen_disaster_reports " +
             "SET receivedByOfficerAt = :now, updatedAt = :now, isSyncedToCloud = 0 " +
-            "WHERE id = :reportId AND receivedByOfficerAt IS NULL"
+            "WHERE id = :reportId AND receivedByOfficerAt IS NULL " +
+            "AND UPPER(TRIM(COALESCE(jenisPelapor, ''))) NOT IN ('PEMDES', 'KELURAHAN', 'KECAMATAN')"
     )
     suspend fun updateReceivedByOfficerAt(reportId: String, now: Long): Int
 

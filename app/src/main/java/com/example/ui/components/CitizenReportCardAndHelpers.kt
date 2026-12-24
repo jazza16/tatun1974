@@ -811,7 +811,9 @@ internal fun CitizenReportItemCard(
                 }
             }
 
-            if (!report.kalaksaReason.isNullOrBlank()) {
+            if (!report.kalaksaReason.isNullOrBlank() &&
+                !com.example.model.CitizenReporterTypes.isSlaExempt(report.jenisPelapor)
+            ) {
                 val context = LocalContext.current
                 val formattedDate = remember(report.kalaksaReasonAt) {
                     report.kalaksaReasonAt?.let {
