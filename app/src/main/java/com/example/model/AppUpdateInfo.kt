@@ -27,22 +27,35 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.1.4",
-    releaseDate = "22 Desember 2026",
+    version = "2.1.5",
+    releaseDate = "24 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.1.4: SOP In-App Terpusat (18 SOP, SopGate & Audit Log), Glosarium SIPAGAR KITA Offline (69 Istilah) & Perbaikan Build KSP 2.3.14",
+    releaseName = "Rilis Stabil v2.1.5: Modul JITUPASNA 5 Sektor (Perka BNPB 15/2011 • Room v44), Standarisasi Footer Logo BPBD PDF & Perbaikan Sync Karhutla",
     highlights = listOf(
-        "Sistem SOP In-App Terpusat Offline-First: Penambahan registri lokal SopRegistry (18 SOP terstruktur dan berversi), SopBottomSheet, SopInfoIcon, SopAuditLogger (flag ACK di sipagar_sop_prefs, pencatatan ke audit_logs Room/Firestore serta antrean pending offline), dan SopGate wajib ACK non-dismissible bergaya Tactical Dark HUD.",
-        "Kontak Rujukan SOP Siap Telepon & SOP Kanal Aman TPKS/GBV: Tampilan kartu Tactical Dark HUD dengan normalisasi nomor telepon, ketuk untuk menelepon (ACTION_DIAL), tahan atau tombol salin ke clipboard dengan Snackbar, serta data SOP TPKS/GBV offline.",
-        "Glosarium SIPAGAR KITA Offline-First (69 Istilah): Registri 69 istilah lengkap lintas 6 kategori (Teknis Aplikasi, Kebencanaan, Instansi, Kemanusiaan, Data, Hukum) tanpa ketergantungan internet, GlossaryScreen berfitur pencarian real-time, filter kategori & audiens, sticky header per kategori, GlossaryBottomSheet lengkap dengan quote contoh, acuan regulasi & tautan \"Lihat Juga\" tervalidasi tanpa dead link, serta helper GlossaryIcon.",
-        "Integrasi Titik Akses Glosarium Lintas Aplikasi: Penambahan tombol \"Glosarium SIPAGAR KITA\" pada layar Info Aplikasi, tombol footer \"Istilah bingung? Buka Glosarium\" pada SopBottomSheet, serta tautan ketuk inline otomatis untuk 5 istilah populer (ACK, SLA, Delegasi Mandat, Triase 4 Warna, GBV) di dalam langkah/aturan SOP.",
-        "Stabilitas Kompilasi & Pembaruan Build 33: Pembaruan KSP dari 2.3.5 ke 2.3.14 untuk menghilangkan NullPointerException AWT-EventQueue-0 (BinaryFileTypeDecompilers) saat build, serta Pembaruan In-Place Build 33 (versionCode 33 / versionName 2.1.4)."
+        "Modul JITUPASNA 5 Sektor — Damage vs Loss (Perka BNPB No. 15/2011 • Room v44 • Tab 29): Fondasi data lokal offline-first, sinkronisasi relay Firestore (jitupasna_damage & jitupasna_loss) beserta aturan keamanan Firestore, antarmuka Tactical Dark HUD (JitupasnaPanel) dengan ringkasan grand total & per sektor, penarikan data read-only dari DALA, serta ekspor laporan PDF standar BNPB dan CSV (JitupasnaExporter) lengkap dengan pencatatan audit log.",
+        "Standarisasi Footer Logo BPBD Mukomuko di Seluruh Generator PDF: Audit 24 file generator PDF dan penambahan helper terpusat (ReportExporter.drawFooterBpbdLogoOnly & pre-warm cache bitmap) sehingga seluruh dokumen laporan standar, DALA, JITUPASNA, SOP, TRC, Relawan, E-Office, dan Arsip menampilkan Logo BPBD (±10 mm, proporsional, rata kiri) tanpa mengubah kop, header, isi, tabel, maupun grafik.",
+        "Perbaikan Stabilitas Sync Hotspot Karhutla: Penanganan eksplisit CancellationException sebelum blok catch umum pada FirmsHotspotSyncWorker, BmkgHotspotSyncWorker, dan KarhutlaCrossMatchWorker agar pembatalan job WorkManager tidak tercatat sebagai error palsu.",
+        "Pembaruan In-Place Build 34: Sinkronisasi versionCode 34 / versionName 2.1.5 serta DEFAULT_LATEST_VERSION untuk kompatibilitas pembaruan OTA via GitHub Releases."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.1.4",
+        releaseDate = "22 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Stabil v2.1.4: SOP In-App Terpusat (18 SOP, SopGate & Audit Log), Glosarium SIPAGAR KITA Offline (69 Istilah) & Perbaikan Build KSP 2.3.14",
+        highlights = listOf(
+            "Sistem SOP In-App Terpusat Offline-First: Penambahan registri lokal SopRegistry (18 SOP terstruktur dan berversi), SopBottomSheet, SopInfoIcon, SopAuditLogger (flag ACK di sipagar_sop_prefs, pencatatan ke audit_logs Room/Firestore serta antrean pending offline), dan SopGate wajib ACK non-dismissible bergaya Tactical Dark HUD.",
+            "Kontak Rujukan SOP Siap Telepon & SOP Kanal Aman TPKS/GBV: Tampilan kartu Tactical Dark HUD dengan normalisasi nomor telepon, ketuk untuk menelepon (ACTION_DIAL), tahan atau tombol salin ke clipboard dengan Snackbar, serta data SOP TPKS/GBV offline.",
+            "Glosarium SIPAGAR KITA Offline-First (69 Istilah): Registri 69 istilah lengkap lintas 6 kategori (Teknis Aplikasi, Kebencanaan, Instansi, Kemanusiaan, Data, Hukum) tanpa ketergantungan internet, GlossaryScreen berfitur pencarian real-time, filter kategori & audiens, sticky header per kategori, GlossaryBottomSheet lengkap dengan quote contoh, acuan regulasi & tautan \"Lihat Juga\" tervalidasi tanpa dead link, serta helper GlossaryIcon.",
+            "Integrasi Titik Akses Glosarium Lintas Aplikasi: Penambahan tombol \"Glosarium SIPAGAR KITA\" pada layar Info Aplikasi, tombol footer \"Istilah bingung? Buka Glosarium\" pada SopBottomSheet, serta tautan ketuk inline otomatis untuk 5 istilah populer (ACK, SLA, Delegasi Mandat, Triase 4 Warna, GBV) di dalam langkah/aturan SOP.",
+            "Stabilitas Kompilasi & Pembaruan Build 33: Pembaruan KSP dari 2.3.5 ke 2.3.14 untuk menghilangkan NullPointerException AWT-EventQueue-0 (BinaryFileTypeDecompilers) saat build, serta Pembaruan In-Place Build 33 (versionCode 33 / versionName 2.1.4)."
+        )
+    ),
     VersionChangelog(
         version = "2.1.3",
         releaseDate = "20 Desember 2026",
@@ -439,8 +452,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.1.4",
-    val latestVersion: String = "2.1.4",
+    val currentVersion: String = "2.1.5",
+    val latestVersion: String = "2.1.5",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -452,9 +465,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.1.4",
+    val lastCheckedVersion: String = "2.1.5",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.4 \"SOP In-App Terpusat (18 SOP, SopGate & Audit Log), Glosarium SIPAGAR KITA Offline (69 Istilah) & Perbaikan Build KSP 2.3.14\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.5 \"Modul JITUPASNA 5 Sektor (Perka BNPB 15/2011 • Room v44), Standarisasi Footer Logo BPBD PDF & Perbaikan Sync Karhutla\" terbaru secara permanen.",
     val packageSizeMb: Float = 21.2f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,
