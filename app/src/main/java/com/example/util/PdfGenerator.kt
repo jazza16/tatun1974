@@ -663,10 +663,12 @@ object PdfGenerator {
         }
         val sameDayAttachments = InstitutionalDailyReportAttachmentHelper
             .loadSameDayInstitutionalSuratForLaporan(context, laporan)
+        val fieldDocAttachments = com.example.data.fielddoc.FieldDocPdfAppendixHelper
+            .loadAttachedDocs(context, laporan)
 
         // 1. Remote Template PDF: minta PDF siap cetak dari Backend lebih dulu
         // (kecuali saat Mode Latihan Sandbox, TTE QR resmi sudah disetujui, atau ada lampiran surat Pemdes/Lurah/Camat hari yang sama)
-        if (!isSandbox && approvedTteRecords.isEmpty() && sameDayAttachments.isEmpty()) {
+        if (!isSandbox && approvedTteRecords.isEmpty() && sameDayAttachments.isEmpty() && fieldDocAttachments.isEmpty()) {
             val remoteResult = DocumentSettingsRepository.fetchRemotePdfIfAvailable(
                 context = context,
                 laporan = laporan,
@@ -721,7 +723,8 @@ object PdfGenerator {
                 allDistrictsSummary = allDistrictsSummary,
                 settings = settings,
                 approvedTteRecords = approvedTteRecords,
-                institutionalAttachments = renderedInstitutionalAttachments
+                institutionalAttachments = renderedInstitutionalAttachments,
+                fieldDocAttachments = fieldDocAttachments
             )
         } finally {
             renderedInstitutionalAttachments.forEach { resolved ->
@@ -1190,7 +1193,8 @@ object PdfGenerator {
         allDistrictsSummary: List<WeatherFullReport> = emptyList(),
         settings: DocumentSettings = DocumentSettingsRepository.getCachedOrDefaultSettings(context),
         approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList(),
-        institutionalAttachments: List<InstitutionalDailyReportAttachmentHelper.ResolvedAttachmentRenderPages> = emptyList()
+        institutionalAttachments: List<InstitutionalDailyReportAttachmentHelper.ResolvedAttachmentRenderPages> = emptyList(),
+        fieldDocAttachments: List<com.example.data.fielddoc.FieldDocumentationEntity> = emptyList()
     ): ByteArray {
         return try {
             val pdfDocument = PdfDocument()
@@ -1353,6 +1357,18 @@ object PdfGenerator {
                         startPageNum = pageNum,
                         laporan = laporan,
                         attachments = institutionalAttachments,
+                        settings = settings,
+                        setActivePage = { activePage = it }
+                    )
+                }
+
+                // ==================== HALAMAN LAMPIRAN DOKUMENTASI LAPANGAN (WATERMARK + SHA-256) ====================
+                if (fieldDocAttachments.isNotEmpty()) {
+                    pageNum = com.example.data.fielddoc.FieldDocPdfAppendixHelper.drawAppendixPages(
+                        pdfDocument = pdfDocument,
+                        context = context,
+                        startPageNum = pageNum,
+                        docs = fieldDocAttachments,
                         settings = settings,
                         setActivePage = { activePage = it }
                     )

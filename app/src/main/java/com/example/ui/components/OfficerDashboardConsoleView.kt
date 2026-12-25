@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -541,6 +543,7 @@ fun OfficerDashboardConsoleView(
     var showDatabaseExplorer by remember { mutableStateOf(false) }
     var showFormLaporanHarian by remember { mutableStateOf(false) }
     var showDalaModule by remember { mutableStateOf(false) }
+    var showFieldDocModule by remember { mutableStateOf(false) }
     var showVolunteerModule by remember { mutableStateOf(false) }
     var showTrcCommandModule by remember { mutableStateOf(false) }
     var pendingTrcSubTab by remember { mutableStateOf(0) }
@@ -2195,6 +2198,38 @@ fun OfficerDashboardConsoleView(
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = "Pasca Bencana / DALA",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFFE2E8F0),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = { showFieldDocModule = true },
+                                    shape = RoundedCornerShape(9.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color(0xFF181C20),
+                                        contentColor = Color(0xFFE2E8F0)
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.75f)),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                        .testTag("btn_open_field_doc_module")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PhotoCamera,
+                                        contentDescription = "Buka Dokumentasi Lapangan",
+                                        tint = Color(0xFFFB923C),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Dokumentasi",
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFFE2E8F0),
@@ -6355,6 +6390,59 @@ fun OfficerDashboardConsoleView(
                 officerNip = officerBadgeId,
                 onClose = { showDalaModule = false }
             )
+        }
+    }
+
+    // FULL SCREEN DIALOG MODUL DOKUMENTASI LAPANGAN REAL-TIME
+    if (hasVerifiedOfficerSession && showFieldDocModule) {
+        Dialog(
+            onDismissRequest = { showFieldDocModule = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B1220))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF111C2E))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Dokumentasi Lapangan BPBD",
+                        color = Color(0xFFF1F5F9),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                    IconButton(
+                        onClick = { showFieldDocModule = false },
+                        modifier = Modifier.testTag("btn_close_field_doc_module")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup Dokumentasi Lapangan",
+                            tint = Color(0xFFF1F5F9)
+                        )
+                    }
+                }
+                com.example.ui.fielddoc.FieldDocPanel(
+                    officerNip = officerBadgeId,
+                    officerName = officerName,
+                    officerRole = officerRole,
+                    incidentId = "INCIDENT_AKTIF",
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 

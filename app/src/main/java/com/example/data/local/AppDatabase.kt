@@ -9,8 +9,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.jitupasna.JitupasnaDamageEntity as JitupasnaFiveSectorDamageEntity
 import com.example.data.jitupasna.JitupasnaDao as JitupasnaFiveSectorDao
 import com.example.data.jitupasna.JitupasnaLossEntity as JitupasnaFiveSectorLossEntity
+import com.example.data.fielddoc.FieldDocDailyReportLinkEntity
+import com.example.data.fielddoc.FieldDocDao
+import com.example.data.fielddoc.FieldDocumentationEntity
 import com.example.data.meshchat.MeshChatDao
 import com.example.data.meshchat.MeshChatMessageEntity
+import com.example.data.shift.PUSShiftsEntity
+import com.example.data.shift.ShiftChecklistEntity
+import com.example.data.shift.ShiftDao
 
 @Database(
     entities = [
@@ -80,9 +86,13 @@ import com.example.data.meshchat.MeshChatMessageEntity
         EofficeArchiveEntity::class,
         MeshChatMessageEntity::class,
         JitupasnaFiveSectorDamageEntity::class,
-        JitupasnaFiveSectorLossEntity::class
+        JitupasnaFiveSectorLossEntity::class,
+        FieldDocumentationEntity::class,
+        FieldDocDailyReportLinkEntity::class,
+        PUSShiftsEntity::class,
+        ShiftChecklistEntity::class
     ],
-    version = 44,
+    version = 46,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -123,6 +133,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun eofficeArchiveDao(): EofficeArchiveDao
     abstract fun meshChatDao(): MeshChatDao
     abstract fun jitupasnaFiveSectorDao(): JitupasnaFiveSectorDao
+    abstract fun fieldDocDao(): FieldDocDao
+    abstract fun shiftDao(): ShiftDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1368,6 +1380,112 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_44_45 = object : Migration(44, 45) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `field_documentations` (
+                        `docId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `poskoId` TEXT,
+                        `kegiatan` TEXT NOT NULL,
+                        `judul` TEXT NOT NULL,
+                        `deskripsi` TEXT,
+                        `fotoPath` TEXT NOT NULL,
+                        `fotoUri` TEXT,
+                        `fotoHash` TEXT NOT NULL,
+                        `fotoSize` INTEGER NOT NULL,
+                        `latitude` REAL,
+                        `longitude` REAL,
+                        `akurasiGps` REAL,
+                        `watermarkText` TEXT,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `petugasRole` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `deviceId` TEXT,
+                        `syncStatus` TEXT NOT NULL,
+                        `attachedToReportId` TEXT,
+                        PRIMARY KEY(`docId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `field_doc_report_links` (
+                        `linkId` TEXT NOT NULL,
+                        `docId` TEXT NOT NULL,
+                        `reportId` TEXT NOT NULL,
+                        `linkedAt` INTEGER NOT NULL,
+                        `linkedByNip` TEXT NOT NULL,
+                        PRIMARY KEY(`linkId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_45_46 = object : Migration(45, 46) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pusdalops_shifts` (
+                        `shiftId` TEXT NOT NULL,
+                        `shiftType` TEXT NOT NULL,
+                        `tanggal` INTEGER NOT NULL,
+                        `jamMulai` INTEGER NOT NULL,
+                        `jamSelesai` INTEGER NOT NULL,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `petugasRole` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `catatanShift` TEXT,
+                        `jumlahLaporanDitangani` INTEGER NOT NULL,
+                        `jumlahSOSDitangani` INTEGER NOT NULL,
+                        `isSerahTerimaDone` INTEGER NOT NULL,
+                        `serahTerimaKeNip` TEXT,
+                        `serahTerimaKeName` TEXT,
+                        `serahTerimaAt` INTEGER,
+                        `catatanSerahTerima` TEXT,
+                        `petugasMasukBerikutnya` TEXT,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`shiftId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `shift_checklists` (
+                        `checklistId` TEXT NOT NULL,
+                        `shiftId` TEXT NOT NULL,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `tanggal` INTEGER NOT NULL,
+                        `checklistType` TEXT NOT NULL,
+                        `htBerfungsi` INTEGER,
+                        `htBateraiPersen` INTEGER,
+                        `kendaraanSiap` INTEGER,
+                        `kendaraanBbmPersen` INTEGER,
+                        `sirineBerfungsi` INTEGER,
+                        `p3kLengkap` INTEGER,
+                        `logistikStokKritis` INTEGER,
+                        `laptopBerfungsi` INTEGER,
+                        `gensetBerfungsi` INTEGER,
+                        `pompaAirBerfungsi` INTEGER,
+                        `perahuKaretSiap` INTEGER,
+                        `catatan` TEXT,
+                        `allChecksPassed` INTEGER NOT NULL,
+                        `warningList` TEXT,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`checklistId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1403,7 +1521,9 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_40_41,
                     MIGRATION_41_42,
                     MIGRATION_42_43,
-                    MIGRATION_43_44
+                    MIGRATION_43_44,
+                    MIGRATION_44_45,
+                    MIGRATION_45_46
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

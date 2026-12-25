@@ -1443,7 +1443,12 @@ fun FormLaporanHarianScreen(
                                 sameDayInstitutionalDocs = InstitutionalDailyReportAttachmentHelper
                                     .loadSameDayInstitutionalSuratForDate(context, tanggalLaporan)
                             }
-                        }
+                        },
+                        fieldDocReportId = com.example.data.fielddoc.FieldDocPdfAppendixHelper
+                            .resolveReportKey(savedId, tanggalLaporan),
+                        fieldDocIncidentId = jenisBencana.ifBlank { selectedKecamatan }.ifBlank { "INCIDENT_AKTIF" },
+                        officerNip = operatorNip,
+                        officerRole = activeOfficerRole
                     )
                 }
                 }
@@ -2833,7 +2838,11 @@ private fun Step4AdministrasiDanKomunikasi(
     laporanTteSpec: com.example.model.TteDocumentDraftSpec? = null,
     tanggalLaporan: String = "",
     sameDayInstitutionalDocs: List<InstitutionalDailyReportAttachmentHelper.SameDayInstitutionalSurat> = emptyList(),
-    onRefreshSameDayInstitutionalDocs: () -> Unit = {}
+    onRefreshSameDayInstitutionalDocs: () -> Unit = {},
+    fieldDocReportId: String = "",
+    fieldDocIncidentId: String = "INCIDENT_AKTIF",
+    officerNip: String = "",
+    officerRole: String = "Operator"
 ) {
     val keyboardActions = rememberFormKeyboardActions()
     var namaBarangInput by remember { mutableStateOf("") }
@@ -3225,6 +3234,17 @@ private fun Step4AdministrasiDanKomunikasi(
                     tanggalLaporan = tanggalLaporan,
                     onRefresh = onRefreshSameDayInstitutionalDocs
                 )
+
+                if (fieldDocReportId.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    com.example.ui.fielddoc.FieldDocDailyReportAttachmentSection(
+                        reportId = fieldDocReportId,
+                        incidentId = fieldDocIncidentId,
+                        officerNip = officerNip,
+                        officerName = operatorName,
+                        officerRole = officerRole
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 

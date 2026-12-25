@@ -2708,6 +2708,33 @@ service cloud.firestore {
       allow delete: if request.auth != null
           && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer','Kalaksa','Operator'];
     }
+
+    // 42. Modul Dokumentasi Lapangan Real-Time (Foto + GPS + Watermark SHA-256)
+    match /field_documentations/{docId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+          && request.resource.data.incidentId is string
+          && request.resource.data.petugasNip is string
+          && request.resource.data.timestamp is number
+          && request.resource.data.fotoHash is string;
+      allow delete: if request.auth != null
+          && (resource.data.petugasNip == request.auth.uid
+              || get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa']);
+    }
+
+    match /field_doc_report_links/{linkId} {
+      allow read: if request.auth != null;
+      allow create, delete: if request.auth != null;
+    }
+
+    match /field_doc_audit_logs/{logId} {
+      allow read: if request.auth != null
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator'];
+      allow create: if request.auth != null
+          && request.resource.data.action in ['FIELD_DOC_CREATE', 'FIELD_DOC_LINK_REPORT', 'FIELD_DOC_DELETE']
+          && request.resource.data.timestamp is number;
+      allow update, delete: if false;
+    }
   }
 }
 

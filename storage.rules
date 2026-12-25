@@ -29,6 +29,13 @@ service firebase.storage {
         && request.resource.contentType in ['image/jpeg','image/jpg'];
     }
 
+    match /field_docs/{incidentId}/{docId}.jpg {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
