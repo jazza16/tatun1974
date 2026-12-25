@@ -572,3 +572,7 @@ exports.triggerScheduledFirestoreBackup = functions
     });
   });
 
+// Ekspor Cloud Functions FCM (SOS, Laporan Warga, SLA, Delegasi Mandat, Peringatan Dini, GBV, Checklist)
+Object.assign(exports, require("./fcm_notifications"));
+
+

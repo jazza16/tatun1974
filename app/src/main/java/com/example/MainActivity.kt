@@ -262,6 +262,7 @@ class MainActivity : FragmentActivity() {
             configureAppCheck(this, intent)
         }
         notificationIntentFlow.value = intent
+        com.example.data.fcm.FcmDeepLinkRouter.handleIntent(intent)
 
         // STEP 1b: Seed 34 data ASN BPBD Kabupaten Mukomuko (sudah berjalan di Dispatchers.IO)
         try {
@@ -336,6 +337,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         notificationIntentFlow.value = intent
+        com.example.data.fcm.FcmDeepLinkRouter.handleIntent(intent)
     }
 }
 

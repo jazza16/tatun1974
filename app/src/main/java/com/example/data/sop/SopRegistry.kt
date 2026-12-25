@@ -1399,6 +1399,167 @@ object SopEws {
     )
 }
 
+object SopSerahTerimaShift {
+    val data = SopContent(
+        id = "SOP_SERAH_TERIMA_SHIFT",
+        modul = "Manajemen Shift",
+        judul = "SOP Serah Terima Shift",
+        subtitle = "Tidak Ada Tugas yang Hilang Antar Shift",
+        acuan = listOf("Perka BNPB 3/2016", "Perbup Mukomuko 16/2024"),
+        langkah = listOf(
+            SopStep(
+                nomor = 1,
+                judul = "Cek Status Shift Aktif",
+                poin = listOf(
+                    "Pastikan status shift yang sedang berjalan masih AKTIF sebelum memulai proses serah terima.",
+                    "Verifikasi seluruh laporan darurat dan sinyal SOS yang masuk selama jam jaga."
+                )
+            ),
+            SopStep(
+                nomor = 2,
+                judul = "Isi Checklist AKHIR_SHIFT",
+                poin = listOf(
+                    "Lengkapi checklist AKHIR_SHIFT untuk memverifikasi kondisi aset, HT, kendaraan, sirine, dan peralatan posko.",
+                    "Catat seluruh kerusakan atau kekurangan stok yang ditemukan saat akhir tugas."
+                )
+            ),
+            SopStep(
+                nomor = 3,
+                judul = "Pilih Petugas Shift Berikutnya",
+                poin = listOf(
+                    "Pilih nama dan NIP petugas penerima shift dari daftar personel resmi Pusdalops.",
+                    "Pastikan petugas pengganti hadir dan siap menerima tanggung jawab komando."
+                )
+            ),
+            SopStep(
+                nomor = 4,
+                judul = "Tulis Catatan Serah Terima",
+                poin = listOf(
+                    "Cantumkan daftar laporan warga atau insiden yang belum selesai ditangani.",
+                    "Rinci aset operasional yang sedang dipegang atau dipinjam tim lapangan.",
+                    "Dokumentasikan kejadian penting, peringatan cuaca, atau instruksi khusus pimpinan."
+                )
+            ),
+            SopStep(
+                nomor = 5,
+                judul = "Konfirmasi Serah Terima",
+                poin = listOf(
+                    "Tekan tombol konfirmasi serah terima setelah catatan (minimal 10 karakter) diverifikasi kedua pihak.",
+                    "Status shift otomatis berubah menjadi SELESAI sehingga shift baru dapat dimulai."
+                )
+            ),
+            SopStep(
+                nomor = 6,
+                judul = "Tercatat pada Audit Trail",
+                poin = listOf(
+                    "Seluruh waktu, pengirim, penerima, dan catatan serah terima tercatat permanen di audit log lokal dan cloud.",
+                    "Data riwayat tidak dapat dihapus untuk menjaga akuntabilitas operasional Pusdalops."
+                )
+            )
+        ),
+        larangan = listOf(
+            "DILARANG meninggalkan posko sebelum serah terima dikonfirmasi oleh petugas pengganti.",
+            "DILARANG mengosongkan atau menulis catatan serah terima asal-asalan tanpa status tugas aktif.",
+            "DILARANG menghapus atau memanipulasi riwayat shift yang sudah selesai."
+        ),
+        kewajiban = listOf(
+            "WAJIB mengisi checklist AKHIR_SHIFT sebelum mengakhiri masa jaga.",
+            "WAJIB menyebutkan secara eksplisit setiap laporan darurat atau SOS yang masih tertunda.",
+            "WAJIB melapor kepada Manajer/Kalaksa bila petugas pengganti berhalangan hadir."
+        ),
+        kontakRujukan = listOf(
+            "Pusdalops PB BPBD Kab. Mukomuko" to "Siaga 24 Jam",
+            "Kalaksa / Manajer Pusdalops" to "Eskalasi Operasional"
+        ),
+        versi = "v1.0-2026",
+        wajibAck = true
+    )
+}
+
+object SopChecklistKesiapan {
+    val data = SopContent(
+        id = "SOP_CHECKLIST_KESIAPAN",
+        modul = "Manajemen Shift",
+        judul = "SOP Checklist Kesiapan Harian",
+        subtitle = "Siap Sebelum Bertugas — Cek Semua Sebelum Bencana Datang",
+        acuan = listOf("Perka BNPB 3/2016"),
+        langkah = listOf(
+            SopStep(
+                nomor = 1,
+                judul = "Buka Checklist AWAL_SHIFT",
+                poin = listOf(
+                    "Segera buka form checklist AWAL_SHIFT maksimal 5 menit setelah shift dimulai.",
+                    "Pastikan nama petugas, NIP, dan jenis shift (PAGI/SIANG/MALAM) sudah sesuai."
+                )
+            ),
+            SopStep(
+                nomor = 2,
+                judul = "Cek Perangkat Komunikasi (HT)",
+                poin = listOf(
+                    "Uji fungsi transmit/receive HT pada kanal operasional BPBD Mukomuko.",
+                    "Pastikan kapasitas baterai HT minimal 20% dan sediakan baterai cadangan."
+                )
+            ),
+            SopStep(
+                nomor = 3,
+                judul = "Cek Kendaraan Operasional",
+                poin = listOf(
+                    "Periksa kesiapan mesin, rem, lampu rotator, dan kebersihan kendaraan operasional.",
+                    "Pastikan indikator bahan bakar (BBM) minimal 25% sebelum siaga."
+                )
+            ),
+            SopStep(
+                nomor = 4,
+                judul = "Cek Peralatan Darurat & Evakuasi",
+                poin = listOf(
+                    "Uji kesiapan sirine peringatan dini, kelengkapan kotak P3K, dan laptop operasional.",
+                    "Periksa kesiapan genset, pompa air, serta kondisi perahu karet beserta dayung/pelampung."
+                )
+            ),
+            SopStep(
+                nomor = 5,
+                judul = "Catat Stok Logistik Kritis",
+                poin = listOf(
+                    "Hitung dan catat jumlah item logistik darurat yang berada pada level stok kritis.",
+                    "Masukkan nilai 0 hanya jika seluruh stok logistik utama dalam kondisi aman."
+                )
+            ),
+            SopStep(
+                nomor = 6,
+                judul = "Simpan & Flag Temuan Otomatis",
+                poin = listOf(
+                    "Simpan checklist; sistem secara otomatis menandai seluruh item gagal ke dalam daftar peringatan.",
+                    "Pastikan status kelulusan kesiapan (allChecksPassed) tercatat pada basis data shift."
+                )
+            ),
+            SopStep(
+                nomor = 7,
+                judul = "Laporkan Temuan ke Manajer",
+                poin = listOf(
+                    "Jika terdapat minimal 1 item gagal, segera laporkan ke Manajer/Kalaksa sebelum beroperasi penuh.",
+                    "Koordinasikan tindak lanjut perbaikan atau pengisian ulang aset sebelum bencana terjadi."
+                )
+            )
+        ),
+        larangan = listOf(
+            "DILARANG mencentang kondisi 'Siap/Berfungsi' tanpa melakukan pemeriksaan fisik secara langsung.",
+            "DILARANG menunda pengisian checklist AWAL_SHIFT melewati batas waktu awal bertugas.",
+            "DILARANG menyembunyikan temuan kerusakan peralatan kritis atau BBM/baterai rendah."
+        ),
+        kewajiban = listOf(
+            "WAJIB menyelesaikan checklist AWAL_SHIFT di awal setiap pergantian jaga.",
+            "WAJIB mencatat jumlah item logistik stok kritis secara akurat dan jujur.",
+            "WAJIB segera mengeskalasi setiap temuan gagal kepada Manajer/Kalaksa."
+        ),
+        kontakRujukan = listOf(
+            "Pusdalops PB BPBD Kab. Mukomuko" to "Siaga 24 Jam",
+            "Bidang Kedaruratan & Logistik" to "Tindak Lanjut Aset & Stok"
+        ),
+        versi = "v1.0-2026",
+        wajibAck = true
+    )
+}
+
 // =============================================================================
 // REGISTRY & PROVIDER TERPUSAT
 // =============================================================================
@@ -1422,7 +1583,9 @@ object SopRegistry {
         "SOP_REHAB" to SopRehab.data,
         "SOP_DONASI" to SopDonasi.data,
         "SOP_TRANSPARANSI" to SopTransparansi.data,
-        "SOP_EWS" to SopEws.data
+        "SOP_EWS" to SopEws.data,
+        "SOP_SERAH_TERIMA_SHIFT" to SopSerahTerimaShift.data,
+        "SOP_CHECKLIST_KESIAPAN" to SopChecklistKesiapan.data
     )
 }
 

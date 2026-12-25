@@ -75,6 +75,17 @@ class ShiftManager(
             )
 
             dao.upsertShift(entity)
+            ShiftAuditLogger.logStart(
+                context = safeAppContext,
+                nip = entity.petugasNip,
+                name = entity.petugasName,
+                role = entity.petugasRole,
+                shiftId = entity.shiftId,
+                shiftType = entity.shiftType,
+                timestamp = entity.timestamp
+            )
+            ShiftNotificationHelper.scheduleShiftReminders(safeAppContext, entity)
+            com.example.data.fcm.FcmTokenManager.subscribeShiftTopic(entity.shiftType)
             entity
         }
     }
@@ -117,6 +128,30 @@ class ShiftManager(
                 )
 
                 dao.upsertChecklist(finalEntity)
+                ShiftAuditLogger.logChecklistSave(
+                    context = safeAppContext,
+                    nip = shift.petugasNip,
+                    name = shift.petugasName,
+                    role = shift.petugasRole,
+                    checklistId = finalEntity.checklistId,
+                    shiftId = shift.shiftId,
+                    checklistType = finalEntity.checklistType,
+                    allChecksPassed = finalEntity.allChecksPassed,
+                    timestamp = finalEntity.timestamp
+                )
+                if (!finalEntity.allChecksPassed) {
+                    ShiftNotificationHelper.notifyChecklistFailed(
+                        context = safeAppContext,
+                        shift = shift,
+                        warnings = warnings
+                    )
+                    com.example.data.fcm.FcmEventDispatcher.queueChecklistFailedAlert(
+                        context = safeAppContext,
+                        shift = shift,
+                        failedCount = warnings.size,
+                        warnings = warnings
+                    )
+                }
                 finalEntity
             }
         }
@@ -164,6 +199,18 @@ class ShiftManager(
             )
 
             dao.upsertShift(updated)
+            ShiftAuditLogger.logSerahTerima(
+                context = safeAppContext,
+                nip = shift.petugasNip,
+                name = shift.petugasName,
+                role = shift.petugasRole,
+                shiftId = shift.shiftId,
+                keNip = cleanKeNip,
+                keName = cleanKeName,
+                timestamp = now
+            )
+            ShiftNotificationHelper.cancelShiftReminders(safeAppContext, shift.shiftId)
+            com.example.data.fcm.FcmTokenManager.unsubscribeShiftTopic(shift.shiftType)
             updated
         }
     }
@@ -232,6 +279,23 @@ class ShiftManager(
                 syncStatus = SYNC_PENDING_RELAY
             )
             dao.upsertShift(updated)
+            val callerNip = runCatching {
+                OfficerAuthManager(safeAppContext).getOfficerBadgeId()
+            }.getOrDefault("").ifBlank { shift.petugasNip }
+            val callerName = runCatching {
+                OfficerAuthManager(safeAppContext).getOfficerName()
+            }.getOrDefault("").ifBlank { effectiveRole }
+            ShiftAuditLogger.logReset(
+                context = safeAppContext,
+                nip = callerNip,
+                name = callerName,
+                role = effectiveRole,
+                shiftId = shift.shiftId,
+                alasan = alasan.trim(),
+                timestamp = now
+            )
+            ShiftNotificationHelper.cancelShiftReminders(safeAppContext, shift.shiftId)
+            com.example.data.fcm.FcmTokenManager.unsubscribeShiftTopic(shift.shiftType)
         }
     }
 

@@ -93,6 +93,12 @@ class SessionManager(private val context: Context) {
         scope.launch {
             savePetugasToDataStore(syncedNama, syncedNip, syncedJabatan)
         }
+        com.example.data.fcm.FcmTokenManager.registerCurrentTokenAsync(
+            context = appContext,
+            officerNip = syncedNip,
+            officerName = syncedNama,
+            officerRole = syncedJabatan
+        )
     }
 
     /**
@@ -203,6 +209,14 @@ class SessionManager(private val context: Context) {
     }
 
     fun clearSession() {
+        val currentNip = runCatching {
+            SecureStorageHelper.getDecrypted(prefs, "NIP_PETUGAS")
+                ?.takeIf { it.isNotBlank() }
+                ?: com.example.data.local.OfficerAuthManager(appContext).getOfficerBadgeId()
+        }.getOrDefault("")
+        if (currentNip.isNotBlank()) {
+            com.example.data.fcm.FcmTokenManager.deactivateTokensForLogoutAsync(appContext, currentNip)
+        }
         prefs.edit().clear().apply()
         scope.launch {
             appContext.dataStore.edit { it.clear() }

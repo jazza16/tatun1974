@@ -544,6 +544,7 @@ fun OfficerDashboardConsoleView(
     var showFormLaporanHarian by remember { mutableStateOf(false) }
     var showDalaModule by remember { mutableStateOf(false) }
     var showFieldDocModule by remember { mutableStateOf(false) }
+    var showShiftModule by remember { mutableStateOf(false) }
     var showVolunteerModule by remember { mutableStateOf(false) }
     var showTrcCommandModule by remember { mutableStateOf(false) }
     var pendingTrcSubTab by remember { mutableStateOf(0) }
@@ -1787,6 +1788,17 @@ fun OfficerDashboardConsoleView(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("text_officer_perka15_authority")
                                     )
+                                    val isFcmAktif = remember(hasVerifiedOfficerSession, officerBadgeId) {
+                                        com.example.data.fcm.FcmTokenManager.isFcmActive(context)
+                                    }
+                                    Text(
+                                        text = if (isFcmAktif) "FCM: Aktif" else "FCM: Nonaktif",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isFcmAktif) Color(0xFF4ADE80) else Color(0xFFF59E0B),
+                                        maxLines = 1,
+                                        modifier = Modifier.testTag("badge_fcm_status")
+                                    )
                                 }
                             }
                         }
@@ -2340,6 +2352,39 @@ fun OfficerDashboardConsoleView(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+
+                            // AKSES ADDITIVE: Manajemen Shift Petugas Pusdalops & Checklist Kesiapan
+                            OutlinedButton(
+                                onClick = { showShiftModule = true },
+                                shape = RoundedCornerShape(9.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0xFF111C2E),
+                                    contentColor = Color(0xFFF1F5F9)
+                                ),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_open_shift_module")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = "Buka Modul Shift Petugas Pusdalops",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Shift Petugas & Checklist Kesiapan",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFF1F5F9),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             // BAR LOGISTIK KRITIS: Satu Baris Penuh (Full-Width). Jika ada teks "Stok Kritis", warna latar Merah Menyala.
@@ -6440,6 +6485,58 @@ fun OfficerDashboardConsoleView(
                     officerName = officerName,
                     officerRole = officerRole,
                     incidentId = "INCIDENT_AKTIF",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+
+    // FULL SCREEN DIALOG MODUL MANAJEMEN SHIFT PETUGAS PUSDALOPS
+    if (hasVerifiedOfficerSession && showShiftModule) {
+        Dialog(
+            onDismissRequest = { showShiftModule = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B1220))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF111C2E))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Shift Petugas Pusdalops",
+                        color = Color(0xFFF1F5F9),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                    IconButton(
+                        onClick = { showShiftModule = false },
+                        modifier = Modifier.testTag("btn_close_shift_module")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup Manajemen Shift Petugas",
+                            tint = Color(0xFFF1F5F9)
+                        )
+                    }
+                }
+                com.example.ui.shift.ShiftPanel(
+                    officerNip = officerBadgeId,
+                    officerName = officerName,
+                    officerRole = officerRole,
                     modifier = Modifier.weight(1f)
                 )
             }

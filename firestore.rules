@@ -2735,6 +2735,62 @@ service cloud.firestore {
           && request.resource.data.timestamp is number;
       allow update, delete: if false;
     }
+
+    // 43. Modul Manajemen Shift Petugas Pusdalops & Checklist Kesiapan Harian
+    match /pusdalops_shifts/{shiftId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+          && request.resource.data.shiftType in ['PAGI', 'SIANG', 'MALAM']
+          && request.resource.data.petugasNip is string
+          && request.resource.data.jamMulai is number
+          && request.resource.data.jamSelesai is number;
+      allow delete: if false;
+    }
+
+    match /shift_checklists/{checklistId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+          && request.resource.data.shiftId is string
+          && request.resource.data.checklistType in ['AWAL_SHIFT', 'AKHIR_SHIFT'];
+      allow delete: if false;
+    }
+
+    match /shift_audit_logs/{logId} {
+      allow read: if request.auth != null
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator'];
+      allow create: if request.auth != null
+          && request.resource.data.action in ['SHIFT_START', 'SHIFT_CHECKLIST_SAVE', 'SHIFT_SERAH_TERIMA', 'SHIFT_RESET']
+          && request.resource.data.timestamp is number;
+      allow update, delete: if false;
+    }
+
+    // 44. Modul FCM Token Registry (Registrasi & Sinkronisasi Token Petugas)
+    match /fcm_tokens/{tokenId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+          && request.resource.data.officerNip is string
+          && request.resource.data.officerRole is string
+          && request.resource.data.fcmToken is string;
+      allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa'];
+    }
+
+    match /fcm_audit_logs/{logId} {
+      allow read: if request.auth != null
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator'];
+      allow create: if request.auth != null
+          && request.resource.data.action in ['FCM_TOKEN_REGISTER', 'FCM_TOKEN_DEACTIVATE', 'FCM_MESSAGE_RECEIVED']
+          && request.resource.data.timestamp is number;
+      allow update, delete: if false;
+    }
+
+    match /fcm_notification_requests/{reqId} {
+      allow read, update, delete: if false;
+      allow create: if request.auth != null
+          && request.resource.data.type in ['CHECKLIST_FAILED', 'SHIFT_REMINDER']
+          && request.resource.data.status == 'PENDING'
+          && request.resource.data.createdAt is number;
+    }
   }
 }
 

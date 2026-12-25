@@ -124,6 +124,15 @@
                     android:scheme="sipagarkita"
                     android:host="verify" />
             </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="sipagar" />
+            </intent-filter>
         </activity>
 
         <activity
@@ -159,6 +168,14 @@
 
         <service
             android:name=".data.sync.OfficerFcmMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".data.fcm.SipagarFcmService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

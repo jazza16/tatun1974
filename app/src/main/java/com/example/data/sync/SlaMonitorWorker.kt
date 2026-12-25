@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.local.AppDatabase
 import com.example.data.local.FirestoreHelper
+import com.example.data.shift.ShiftNotificationHelper
 import com.example.model.CitizenReporterTypes
 import com.example.training.SandboxTrainingManager
 import com.google.firebase.firestore.SetOptions
@@ -42,6 +43,11 @@ class SlaMonitorWorker(
                 .filterNot { CitizenReporterTypes.isSlaExempt(it.jenisPelapor) }
             if (overdue.isEmpty()) return@withContext Result.success()
 
+            val activeShift = runCatching { appDb.shiftDao().getActiveShift() }.getOrNull()
+            val assignedNip = activeShift?.petugasNip ?: "FALLBACK_MANAJER_KALAKSA"
+            val assignedName = activeShift?.petugasName ?: "Manajer/Kalaksa"
+            val assignedShiftId = activeShift?.shiftId ?: "FALLBACK_MANAJER_KALAKSA"
+
             val db = FirestoreHelper.getFirestoreOrThrow().getOrNull()
             for (report in overdue) {
                 try {
@@ -49,10 +55,21 @@ class SlaMonitorWorker(
                     db?.collection(COLLECTION_CITIZEN_REPORTS)
                         ?.document(report.id)
                         ?.set(
-                            mapOf("slaExceededAt" to now, "updatedAt" to now),
+                            mapOf(
+                                "slaExceededAt" to now,
+                                "updatedAt" to now,
+                                "slaAssignedToNip" to assignedNip,
+                                "slaAssignedToName" to assignedName,
+                                "slaAssignedShiftId" to assignedShiftId
+                            ),
                             SetOptions.merge()
                         )
                         ?.await()
+                    ShiftNotificationHelper.notifySlaEscalation(
+                        context = appContext,
+                        reportId = report.id,
+                        activeShift = activeShift
+                    )
                 } catch (e: Exception) {
                     Log.w(TAG, "Gagal relay slaExceededAt untuk ${report.id}: ${e.message}")
                 }

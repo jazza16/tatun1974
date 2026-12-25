@@ -51,6 +51,8 @@ class SipagarApplication : Application() {
                 IcCommandNotificationHelper.initNotificationChannel(this@SipagarApplication)
                 PreparednessEducationNotificationHelper.initNotificationChannel(this@SipagarApplication)
                 OfficerPushNotificationHelper.syncOfficerTopicSubscription(this@SipagarApplication)
+                com.example.data.fcm.FcmNotificationChannels.initAllChannels(this@SipagarApplication)
+                com.example.data.fcm.FcmSyncManager.observeConnectivityAndSync(this@SipagarApplication)
                 com.example.util.ReportExporter.warmUpBpbdFooterLogo(this@SipagarApplication)
             } catch (t: Throwable) {
                 Log.w(TAG, "Inisialisasi kanal notifikasi/FCM di Application dilewati: ${t.message}")

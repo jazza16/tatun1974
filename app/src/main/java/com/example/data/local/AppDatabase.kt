@@ -17,6 +17,8 @@ import com.example.data.meshchat.MeshChatMessageEntity
 import com.example.data.shift.PUSShiftsEntity
 import com.example.data.shift.ShiftChecklistEntity
 import com.example.data.shift.ShiftDao
+import com.example.data.fcm.FcmTokenDao
+import com.example.data.fcm.FcmTokenEntity
 
 @Database(
     entities = [
@@ -90,9 +92,10 @@ import com.example.data.shift.ShiftDao
         FieldDocumentationEntity::class,
         FieldDocDailyReportLinkEntity::class,
         PUSShiftsEntity::class,
-        ShiftChecklistEntity::class
+        ShiftChecklistEntity::class,
+        FcmTokenEntity::class
     ],
-    version = 46,
+    version = 47,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -135,6 +138,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun jitupasnaFiveSectorDao(): JitupasnaFiveSectorDao
     abstract fun fieldDocDao(): FieldDocDao
     abstract fun shiftDao(): ShiftDao
+    abstract fun fcmTokenDao(): FcmTokenDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1486,6 +1490,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_46_47 = object : Migration(46, 47) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `fcm_tokens` (
+                        `tokenId` TEXT NOT NULL,
+                        `officerNip` TEXT NOT NULL,
+                        `officerName` TEXT NOT NULL,
+                        `officerRole` TEXT NOT NULL,
+                        `fcmToken` TEXT NOT NULL,
+                        `deviceId` TEXT NOT NULL,
+                        `deviceModel` TEXT NOT NULL,
+                        `osVersion` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `lastSeenAt` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`tokenId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1523,7 +1551,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_42_43,
                     MIGRATION_43_44,
                     MIGRATION_44_45,
-                    MIGRATION_45_46
+                    MIGRATION_45_46,
+                    MIGRATION_46_47
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {
