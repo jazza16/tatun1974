@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -264,15 +265,17 @@ fun FourEyesSirenControlScreen(
                                 )
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FourEyesStagePill("1. DRAFT", Color(0xFF475569), Modifier.weight(1f))
+                                FourEyesStagePill("1. DRAFT", Color(0xFF475569), Modifier.weight(1f).fillMaxHeight())
                                 Text("→", color = Color.White, fontWeight = FontWeight.Bold)
-                                FourEyesStagePill("2. MENUNGGU ($pendingApprovalCount)", Color(0xFFD97706), Modifier.weight(1.3f))
+                                FourEyesStagePill("2. MENUNGGU ($pendingApprovalCount)", Color(0xFFD97706), Modifier.weight(1f).fillMaxHeight())
                                 Text("→", color = Color.White, fontWeight = FontWeight.Bold)
-                                FourEyesStagePill("3. AKTIF ($activeSirenCount)", Color(0xFFDC2626), Modifier.weight(1.1f))
+                                FourEyesStagePill("3. AKTIF ($activeSirenCount)", Color(0xFFDC2626), Modifier.weight(1f).fillMaxHeight())
                             }
                             Text(
                                 text = "Pembuat draf (Operator Pusdalops) tidak dapat menyetujui drafnya sendiri. Persetujuan & aktivasi sirene wajib dilakukan pejabat berbeda (Kepala Pusdalops / Manajer / Kalaksa / Pengawas).",
@@ -673,8 +676,12 @@ private fun FourEyesStagePill(
             Text(
                 text = text,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

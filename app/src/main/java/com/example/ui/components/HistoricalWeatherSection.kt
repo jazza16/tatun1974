@@ -6,7 +6,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -308,7 +310,9 @@ fun HistoricalWeatherSection(
 
                     // 4 Main metrics grid
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         HistoricalMetricBox(
@@ -317,7 +321,7 @@ fun HistoricalWeatherSection(
                             value = "${String.format(Locale.US, "%.1f", record.tempMean)}°C",
                             subText = "Rentang: ${record.tempMin.toInt()}° - ${record.tempMax.toInt()}°C",
                             accentColor = OrangePrimary,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
 
                         HistoricalMetricBox(
@@ -326,14 +330,16 @@ fun HistoricalWeatherSection(
                             value = "${String.format(Locale.US, "%.1f", record.precipitationSum)} mm",
                             subText = if (record.precipitationSum > 10.0) "Hujan Cukup Lebat" else "Presipitasi Rendah",
                             accentColor = WeatherRainBlue,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         HistoricalMetricBox(
@@ -342,7 +348,7 @@ fun HistoricalWeatherSection(
                             value = "${record.windSpeedMax.toInt()} km/j",
                             subText = "Kecepatan hembusan puncak",
                             accentColor = OrangeSecondary,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
 
                         HistoricalMetricBox(
@@ -351,7 +357,7 @@ fun HistoricalWeatherSection(
                             value = weatherInfo.conditionText,
                             subText = "Kategori cuaca harian",
                             accentColor = WeatherSunGold,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
 

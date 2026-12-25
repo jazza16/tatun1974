@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -208,37 +211,47 @@ fun R3pHuntapPanel(
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         RhMetricBox(
                             label = "Pagu R3P (${summary.totalPrograms} Prog)",
                             value = JitupasnaEvaluator.formatRupiah(summary.totalPaguRupiah),
                             sub = "Selesai: ${summary.completedPrograms} kegiatan",
                             accent = RpTeal,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         RhMetricBox(
                             label = "Realisasi (${summary.financialAbsorptionPercent}%)",
                             value = JitupasnaEvaluator.formatRupiah(summary.totalRealizationRupiah),
                             sub = "Rerata fisik: ${summary.avgPhysicalProgressPercent}%",
                             accent = RpAmber,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         RhMetricBox(
                             label = "Unit Huntap Relokasi",
                             value = "${summary.totalHuntapCompletedUnits}/${summary.totalHuntapTargetUnits} Unit",
                             sub = "${summary.totalHuntapSites} tapak (${summary.avgHuntapProgressPercent}%)",
                             accent = RpCyan,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         RhMetricBox(
                             label = "Verifikasi Bebas KRB",
                             value = "${summary.krbSafeRelocationSites}/${summary.totalHuntapSites} Tapak",
                             sub = "Sesuai RTRW 12/2025",
                             accent = RpGreen,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
 

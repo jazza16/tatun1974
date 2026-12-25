@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -512,7 +515,12 @@ fun PoskoHealthPanel(
         // 2. KARTU RINGKASAN (4 METRIK)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PoskoHealthMetricCard(
                         title = "Total Pengungsi",
                         value = "$displayPengungsi",
@@ -520,6 +528,7 @@ fun PoskoHealthPanel(
                         accent = HealthHudColors.Cyan,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("card_health_total_pengungsi")
                     )
                     PoskoHealthMetricCard(
@@ -529,10 +538,16 @@ fun PoskoHealthPanel(
                         accent = if (displayKasusAktif > 0) HealthHudColors.Orange else HealthHudColors.Green,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("card_health_active_cases")
                     )
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PoskoHealthMetricCard(
                         title = "Status KLB",
                         value = klbLabel,
@@ -540,6 +555,7 @@ fun PoskoHealthPanel(
                         accent = klbColor,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("card_health_klb_status")
                     )
                     PoskoHealthMetricCard(
@@ -549,6 +565,7 @@ fun PoskoHealthPanel(
                         accent = if (criticalMedicineCount > 0) HealthHudColors.Red else HealthHudColors.Green,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("card_health_critical_medicine")
                     )
                 }

@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -226,7 +228,9 @@ fun ShelterFacilityPanel(
         // SUMMARY METRICS
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HudMetricCard(
@@ -234,21 +238,21 @@ fun ShelterFacilityPanel(
                     value = "$totalShelters",
                     subtext = "Shelter Aktif",
                     accent = HudCyan,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 HudMetricCard(
                     label = "OVERCAPACITY",
                     value = "$overcapacityCount",
                     subtext = if (overcapacityCount > 0) "Perhatian Khusus" else "Aman",
                     accent = if (overcapacityCount > 0) HudRed else HudGreen,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 HudMetricCard(
                     label = "AIR BERSIH KRITIS",
                     value = "$waterCriticalCount",
                     subtext = "Perlu Suplai",
                     accent = if (waterCriticalCount > 0) HudOrange else HudGreen,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

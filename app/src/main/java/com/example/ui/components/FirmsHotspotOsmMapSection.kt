@@ -21,8 +21,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,6 +93,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -666,7 +669,9 @@ fun FirmsHotspotOsmMapSection(
 
             // 4. SUMMARY METRICS BAR (Total, Terkonfirmasi FIRMS+BMKG, High, Sumber BMKG)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OsmHotspotStatChip(
@@ -676,7 +681,9 @@ fun FirmsHotspotOsmMapSection(
                     isSelected = selectedFilterCategory == HotspotFilterCategory.ALL,
                     onClick = { selectedFilterCategory = HotspotFilterCategory.ALL },
                     primaryText = primaryText,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 OsmHotspotStatChip(
                     title = "FIRMS+BMKG",
@@ -689,7 +696,9 @@ fun FirmsHotspotOsmMapSection(
                             else HotspotFilterCategory.VERIFIED_MATCH
                     },
                     primaryText = primaryText,
-                    modifier = Modifier.weight(1.1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 OsmHotspotStatChip(
                     title = "Tinggi (High)",
@@ -702,7 +711,9 @@ fun FirmsHotspotOsmMapSection(
                             else HotspotFilterCategory.HIGH
                     },
                     primaryText = primaryText,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 OsmHotspotStatChip(
                     title = "Sumber BMKG",
@@ -715,7 +726,9 @@ fun FirmsHotspotOsmMapSection(
                             else HotspotFilterCategory.BMKG
                     },
                     primaryText = primaryText,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
 
@@ -2603,23 +2616,33 @@ private fun OsmHotspotStatChip(
         color = if (isSelected) badgeColor else badgeColor.copy(alpha = 0.10f),
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, if (isSelected) badgeColor else badgeColor.copy(alpha = 0.35f)),
-        modifier = modifier.clickable { onClick() }
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .clickable { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = count.toString(),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isSelected) Color.White else badgeColor
+                color = if (isSelected) Color.White else badgeColor,
+                maxLines = 1,
+                textAlign = TextAlign.Center
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = title,
                 fontSize = 9.5.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isSelected) Color.White else primaryText
+                color = if (isSelected) Color.White else primaryText,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

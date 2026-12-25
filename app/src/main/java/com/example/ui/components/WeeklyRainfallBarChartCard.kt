@@ -12,7 +12,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -573,12 +575,14 @@ fun WeeklyRainfallBarChartCard(
 
             // Key Metrics Summary Cards
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Metric 1: Total Akumulasi
                 RainfallStatCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     title = if (selectedModeIndex == 0) "Total 7 Hari" else "Total Rata-rata",
                     value = String.format(Locale.US, "%.1f mm", totalPrecipitation),
                     subtext = "Akumulasi",
@@ -588,7 +592,7 @@ fun WeeklyRainfallBarChartCard(
 
                 // Metric 2: Rata-rata Harian
                 RainfallStatCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     title = "Rata-rata",
                     value = String.format(Locale.US, "%.1f mm", averagePrecipitation),
                     subtext = if (selectedModeIndex == 0) "Per Hari" else "Per Kecamatan",
@@ -598,7 +602,7 @@ fun WeeklyRainfallBarChartCard(
 
                 // Metric 3: Puncak Hujan
                 RainfallStatCard(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     title = "Tertinggi",
                     value = String.format(Locale.US, "%.1f mm", maxPrecipItem.precipitationMm),
                     subtext = maxPrecipItem.label,
@@ -655,7 +659,10 @@ private fun RainfallStatCard(
                     text = title,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Icon(
                     imageVector = icon,

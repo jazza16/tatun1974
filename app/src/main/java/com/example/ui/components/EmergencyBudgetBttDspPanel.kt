@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -334,13 +336,23 @@ fun EmergencyBudgetBttDspPanel(
         }
 
         // KPI STRIP (Monospace Rupiah)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BudgetKpiBox("TOTAL PAGU", EmergencyBudgetEvaluator.formatRupiah(summary.totalPaguRupiah), BudCyan, Modifier.weight(1f))
-            BudgetKpiBox("REALISASI", EmergencyBudgetEvaluator.formatRupiah(summary.totalRealisasiRupiah), BudGold, Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BudgetKpiBox("TOTAL PAGU", EmergencyBudgetEvaluator.formatRupiah(summary.totalPaguRupiah), BudCyan, Modifier.weight(1f).fillMaxHeight())
+            BudgetKpiBox("REALISASI", EmergencyBudgetEvaluator.formatRupiah(summary.totalRealisasiRupiah), BudGold, Modifier.weight(1f).fillMaxHeight())
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BudgetKpiBox("SISA DANA", EmergencyBudgetEvaluator.formatRupiah(summary.remainingRupiah), if (summary.remainingRupiah < 0) BudRed else BudGreen, Modifier.weight(1f))
-            BudgetKpiBox("SPJ SAH", "${EmergencyBudgetEvaluator.formatRupiah(summary.totalSpjVerifiedRupiah)} (${summary.spjVerifiedPercent}%)", BudGreen, Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BudgetKpiBox("SISA DANA", EmergencyBudgetEvaluator.formatRupiah(summary.remainingRupiah), if (summary.remainingRupiah < 0) BudRed else BudGreen, Modifier.weight(1f).fillMaxHeight())
+            BudgetKpiBox("SPJ SAH", "${EmergencyBudgetEvaluator.formatRupiah(summary.totalSpjVerifiedRupiah)} (${summary.spjVerifiedPercent}%)", BudGreen, Modifier.weight(1f).fillMaxHeight())
         }
 
         // SUB-TABS

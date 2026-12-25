@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -349,7 +350,9 @@ fun BmkgOfficialHotspotReleaseCard(
 
                 // 3. COMPACT CUMULATIVE SUMMARY METRICS (2025 - PRESENT)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     BmkgReleaseMetricBox(
@@ -358,7 +361,7 @@ fun BmkgOfficialHotspotReleaseCard(
                         subtitle = "Akumulasi Titik",
                         accentColor = BmkgOceanBlue,
                         isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     BmkgReleaseMetricBox(
                         title = "Rilis Thn 2025",
@@ -366,7 +369,7 @@ fun BmkgOfficialHotspotReleaseCard(
                         subtitle = "Jan–Des 2025",
                         accentColor = BmkgEmeraldGreen,
                         isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     BmkgReleaseMetricBox(
                         title = "Thn 2026–Kini",
@@ -374,7 +377,7 @@ fun BmkgOfficialHotspotReleaseCard(
                         subtitle = "Rilis Berjalan",
                         accentColor = OrangePrimary,
                         isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     BmkgReleaseMetricBox(
                         title = "Kategori Tinggi",
@@ -382,7 +385,7 @@ fun BmkgOfficialHotspotReleaseCard(
                         subtitle = "High Conf.",
                         accentColor = Color(0xFFDC2626),
                         isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
 
@@ -1084,29 +1087,37 @@ private fun BmkgReleaseMetricBox(
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = title,
                 fontSize = 8.5.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = accentColor,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
             Text(
                 text = subtitle,
                 fontSize = 8.sp,
+                lineHeight = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

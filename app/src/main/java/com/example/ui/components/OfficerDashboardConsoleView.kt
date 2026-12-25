@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -2122,7 +2124,7 @@ fun OfficerDashboardConsoleView(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .wrapContentHeight(),
+                                        .height(IntrinsicSize.Max),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     KpiMetricCard(
@@ -2132,7 +2134,7 @@ fun OfficerDashboardConsoleView(
                                         bgColor = Color(0xFF1E1E1E),
                                         borderColor = Color(0xFFFF5252),
                                         subtitle = "Butuh Validasi",
-                                        modifier = Modifier.weight(1f).wrapContentHeight()
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
                                     )
                                     KpiMetricCard(
                                         title = "Divalidasi",
@@ -2141,7 +2143,7 @@ fun OfficerDashboardConsoleView(
                                         bgColor = Color(0xFF1E1E1E),
                                         borderColor = Color(0xFFFFB300),
                                         subtitle = "TRC Meluncur",
-                                        modifier = Modifier.weight(1f).wrapContentHeight()
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
                                     )
                                     KpiMetricCard(
                                         title = "Selesai",
@@ -2150,7 +2152,7 @@ fun OfficerDashboardConsoleView(
                                         bgColor = Color(0xFF1E1E1E),
                                         borderColor = Color(0xFF00E676),
                                         subtitle = "Tuntas / Arsip",
-                                        modifier = Modifier.weight(1f).wrapContentHeight()
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
                                     )
                                 }
                             }

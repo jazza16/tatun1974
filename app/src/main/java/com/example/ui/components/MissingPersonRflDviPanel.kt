@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -333,13 +335,15 @@ fun MissingPersonRflDviPanel(
 
         // KPI STRIP (Monospace)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            RflKpiBox("HILANG AKTIF", activeMissingCount.toString(), RflRed, Modifier.weight(1f))
-            RflKpiBox("ANAK <18 TH", separatedChildrenCount.toString(), RflAmber, Modifier.weight(1f))
-            RflKpiBox("SIAP AM-DVI", antemortemReadyCount.toString(), RflPink, Modifier.weight(1f))
-            RflKpiBox("REUNI", reunitedCount.toString(), RflGreen, Modifier.weight(1f))
+            RflKpiBox("HILANG AKTIF", activeMissingCount.toString(), RflRed, Modifier.weight(1f).fillMaxHeight())
+            RflKpiBox("ANAK <18 TH", separatedChildrenCount.toString(), RflAmber, Modifier.weight(1f).fillMaxHeight())
+            RflKpiBox("SIAP AM-DVI", antemortemReadyCount.toString(), RflPink, Modifier.weight(1f).fillMaxHeight())
+            RflKpiBox("REUNI", reunitedCount.toString(), RflGreen, Modifier.weight(1f).fillMaxHeight())
         }
 
         // SUB-TAB CHIPS (Min 48.dp touch target)

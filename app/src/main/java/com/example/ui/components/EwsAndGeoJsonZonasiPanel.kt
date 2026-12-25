@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -261,26 +264,28 @@ fun EwsAndGeoJsonZonasiPanel(
         // KPI ROW
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EwsHudMetricCard(
                     label = "WASPADA/SIAGA/AWAS",
                     value = "${summary.activeAlertSensors}/${summary.totalSensors}",
                     accent = if (summary.activeAlertSensors > 0) EwsAmber else EwsGreen,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 EwsHudMetricCard(
                     label = "TERPAPAR KRB TOTAL",
                     value = "${summary.totalRiskExposedPopulation}",
                     accent = EwsOrange,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 EwsHudMetricCard(
                     label = "RADIUS SIAGA (JIWA)",
                     value = "${summary.alertedExposedPopulation}",
                     accent = if (summary.alertedExposedPopulation > 0) EwsRed else EwsCyan,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

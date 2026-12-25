@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -166,7 +168,9 @@ internal fun VolunteerDashboardTabContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     VolunteerStatKpiCard(
@@ -176,7 +180,7 @@ internal fun VolunteerDashboardTabContent(
                         accentColor = Color(0xFF0284C7),
                         bgColor = Color(0xFFE0F2FE),
                         testTag = "kpi_total_terdaftar",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     VolunteerStatKpiCard(
                         title = "Terverifikasi",
@@ -185,11 +189,13 @@ internal fun VolunteerDashboardTabContent(
                         accentColor = Color(0xFF15803D),
                         bgColor = Color(0xFFDCFCE7),
                         testTag = "kpi_terverifikasi",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     VolunteerStatKpiCard(
@@ -199,7 +205,7 @@ internal fun VolunteerDashboardTabContent(
                         accentColor = Color(0xFFEA580C),
                         bgColor = Color(0xFFFFEDD5),
                         testTag = "kpi_sedang_bertugas",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     VolunteerStatKpiCard(
                         title = "Butuh Bantuan",
@@ -208,7 +214,7 @@ internal fun VolunteerDashboardTabContent(
                         accentColor = Color(0xFFDC2626),
                         bgColor = Color(0xFFFEE2E2),
                         testTag = "kpi_butuh_bantuan",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
             }

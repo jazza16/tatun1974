@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -203,7 +205,9 @@ fun DalaSummaryTab(
                     fontWeight = FontWeight.Bold
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ReadOnlyStatCard(
@@ -211,19 +215,21 @@ fun DalaSummaryTab(
                         value = "${state.casualties.totalCasualties}",
                         subtitle = "MD ${state.casualties.dead} • Hilang ${state.casualties.missing} • LB ${state.casualties.heavyInjured} • LR ${state.casualties.lightInjured}",
                         accentColor = SummaryRed,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     ReadOnlyStatCard(
                         title = "Pengungsi",
                         value = "${state.casualties.totalEvacuees}",
                         subtitle = "${state.casualties.evacuationSites.size} Titik • ${state.casualties.totalVulnerable} Rentan",
                         accentColor = SummaryOrange,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ReadOnlyStatCard(
@@ -231,14 +237,14 @@ fun DalaSummaryTab(
                         value = "${state.damages.totalHousesDamaged} Unit",
                         subtitle = "Fasum ${state.damages.totalPublicFacilitiesDamaged} Unit • Jalan ${state.damages.roadMeters} m",
                         accentColor = SummaryAmber,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     ReadOnlyStatCard(
                         title = "Kebutuhan",
                         value = "${state.urgentNeeds.size} Item",
                         subtitle = "${state.urgentNeedsPendingCount} Mendesak • ${state.urgentNeeds.size - state.urgentNeedsPendingCount} Tersedia",
                         accentColor = SummaryGreen,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
 

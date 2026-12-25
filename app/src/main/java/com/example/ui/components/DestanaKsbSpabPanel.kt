@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -207,11 +209,16 @@ fun DestanaKsbSpabPanel(
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DksMetricTile("DESTANA", "${destanaList.size} Desa", "U:$utamaCount M:$madyaCount P:$pratamaCount", DksTeal, Modifier.weight(1f))
-                        DksMetricTile("KSB", "${ksbUnits.size} Unit", "Lumbung: $ksbBarnCount", DksOrange, Modifier.weight(1f))
-                        DksMetricTile("SPAB", "${spabUnits.size} Sekolah", "3 Pilar: $spabFullCount", DksCyan, Modifier.weight(1f))
-                        DksMetricTile("GLADI", "$drillDoneCount BA", "Jadwal: $drillSchedCount", DksGreen, Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DksMetricTile("DESTANA", "${destanaList.size} Desa", "U:$utamaCount M:$madyaCount P:$pratamaCount", DksTeal, Modifier.weight(1f).fillMaxHeight())
+                        DksMetricTile("KSB", "${ksbUnits.size} Unit", "Lumbung: $ksbBarnCount", DksOrange, Modifier.weight(1f).fillMaxHeight())
+                        DksMetricTile("SPAB", "${spabUnits.size} Sekolah", "3 Pilar: $spabFullCount", DksCyan, Modifier.weight(1f).fillMaxHeight())
+                        DksMetricTile("GLADI", "$drillDoneCount BA", "Jadwal: $drillSchedCount", DksGreen, Modifier.weight(1f).fillMaxHeight())
                     }
 
                     Row(

@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -159,10 +162,15 @@ fun ExternalClusterPortalPanel(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        ExtMetricBox("AKUN AKTIF", "$approvedAccounts", ExtGreen, Modifier.weight(1f))
-                        ExtMetricBox("DISPOSISI", "$activeTasks/$completedTasks", ExtAmber, Modifier.weight(1f))
-                        ExtMetricBox("BKO AKTIF", "$activeBkoPersonnel Jiwa", ExtCyan, Modifier.weight(1f))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max)
+                    ) {
+                        ExtMetricBox("AKUN AKTIF", "$approvedAccounts", ExtGreen, Modifier.weight(1f).fillMaxHeight())
+                        ExtMetricBox("DISPOSISI", "$activeTasks/$completedTasks", ExtAmber, Modifier.weight(1f).fillMaxHeight())
+                        ExtMetricBox("BKO AKTIF", "$activeBkoPersonnel Jiwa", ExtCyan, Modifier.weight(1f).fillMaxHeight())
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

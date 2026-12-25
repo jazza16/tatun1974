@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -471,7 +473,9 @@ fun TacticalMeshPanel(
         // 2. PANEL TELEMETRI HUD: NODE TERDETEKSI, ANTREAN PAKET & GATEWAY RELAY
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HudMetricCard(
@@ -480,7 +484,7 @@ fun TacticalMeshPanel(
                     subtext = "Terhubung: ${meshState.connectedNodeCount}",
                     accent = HudCyan,
                     icon = Icons.Default.BluetoothConnected,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 HudMetricCard(
                     label = "ANTREAN PAKET",
@@ -488,7 +492,7 @@ fun TacticalMeshPanel(
                     subtext = if (pendingCount == 0) "Semua tersinkron" else "PENDING_RELAY",
                     accent = if (pendingCount > 0) HudAmber else HudGreen,
                     icon = Icons.Default.CloudUpload,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 HudMetricCard(
                     label = "AUTO-RELAY",
@@ -496,7 +500,7 @@ fun TacticalMeshPanel(
                     subtext = if (meshState.isRelaying) "Mengunggah..." else "Gateway Siaga",
                     accent = if (meshState.isOnline) HudGreen else HudOrange,
                     icon = if (meshState.isOnline) Icons.Default.CloudDone else Icons.Default.CloudOff,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

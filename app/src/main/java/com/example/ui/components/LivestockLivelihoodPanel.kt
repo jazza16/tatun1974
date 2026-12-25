@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -244,11 +247,16 @@ fun LivestockLivelihoodPanel(
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LvkKpiBox("KANDANG LAYAK", "$compliantShelters/${shelters.size}", LvkLime, Modifier.weight(1f))
-                        LvkKpiBox("TERNAK HIDUP", "$totalAlive", LvkCyan, Modifier.weight(1f))
-                        LvkKpiBox("ASET/PERAHU", "$totalAssetUnits", LvkAmber, Modifier.weight(1f))
-                        LvkKpiBox("LOG PAKAN", "${feeds.size}", LvkGreen, Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LvkKpiBox("KANDANG LAYAK", "$compliantShelters/${shelters.size}", LvkLime, Modifier.weight(1f).fillMaxHeight())
+                        LvkKpiBox("TERNAK HIDUP", "$totalAlive", LvkCyan, Modifier.weight(1f).fillMaxHeight())
+                        LvkKpiBox("ASET/PERAHU", "$totalAssetUnits", LvkAmber, Modifier.weight(1f).fillMaxHeight())
+                        LvkKpiBox("LOG PAKAN", "${feeds.size}", LvkGreen, Modifier.weight(1f).fillMaxHeight())
                     }
                 }
             }

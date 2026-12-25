@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -612,7 +615,9 @@ fun DonationPanel(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DonationSummaryMetricCard(
@@ -620,7 +625,7 @@ fun DonationPanel(
                         value = "${summary.totalDonations} Donasi",
                         subtext = "${summary.distinctOrgCount} Donatur/Mitra",
                         accent = DonHudCyan,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     DonationSummaryMetricCard(
                         label = "DANA TUNAI (UANG)",
@@ -631,11 +636,13 @@ fun DonationPanel(
                         ),
                         subtext = "Akumulasi IDR",
                         accent = DonHudGreen,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val goodsText = if (summary.totalGoodsQty % 1.0 == 0.0) {
@@ -653,14 +660,14 @@ fun DonationPanel(
                         value = "$goodsText • $serviceText",
                         subtext = "${summary.unitBreakdown.size} variasi satuan",
                         accent = DonHudAmber,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     DonationSummaryMetricCard(
                         label = "STATUS SINKRON",
                         value = "${summary.sentCloudCount} Cloud",
                         subtext = "${summary.pendingRelayCount} Pending Relay",
                         accent = if (summary.pendingRelayCount > 0) DonHudAmber else DonHudGreen,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
             }

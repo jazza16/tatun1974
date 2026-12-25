@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -308,13 +311,15 @@ fun HuntaraGedsiProtectionPanel(
 
                     // 4 KPI MONOSPACE BOXES
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        HntKpiBox("BILIK HUNTARA", "${units.size}", HntCyan, Modifier.weight(1f))
-                        HntKpiBox("LAYAK ≥3,5m²", "$compliantUnits/${units.size}", if (units.isNotEmpty() && compliantUnits == units.size) HntGreen else HntAmber, Modifier.weight(1f))
-                        HntKpiBox("ALAT BANTU", "$aidsFulfilled/${aidsFulfilled + aidsNeeded}", HntPurple, Modifier.weight(1f))
-                        HntKpiBox("CFS & RAMP", "$cfsUnits/$rampUnits", HntGreen, Modifier.weight(1f))
+                        HntKpiBox("BILIK HUNTARA", "${units.size}", HntCyan, Modifier.weight(1f).fillMaxHeight())
+                        HntKpiBox("LAYAK ≥3,5m²", "$compliantUnits/${units.size}", if (units.isNotEmpty() && compliantUnits == units.size) HntGreen else HntAmber, Modifier.weight(1f).fillMaxHeight())
+                        HntKpiBox("ALAT BANTU", "$aidsFulfilled/${aidsFulfilled + aidsNeeded}", HntPurple, Modifier.weight(1f).fillMaxHeight())
+                        HntKpiBox("CFS & RAMP", "$cfsUnits/$rampUnits", HntGreen, Modifier.weight(1f).fillMaxHeight())
                     }
                 }
             }

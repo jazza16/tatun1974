@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -198,37 +201,47 @@ fun JitupasnaFiveSectorPanel(
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         JtpMetricBox(
                             label = "Kerusakan (Damage)",
                             value = JitupasnaEvaluator.formatRupiah(summary.totalDamageRupiah),
                             sub = "${summary.totalDamageItems} objek fisik",
                             accent = JtpRose,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         JtpMetricBox(
                             label = "Kerugian (Loss)",
                             value = JitupasnaEvaluator.formatRupiah(summary.totalLossRupiah),
                             sub = "${summary.totalLossItems} arus ekonomi",
                             accent = JtpAmber,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         JtpMetricBox(
                             label = "Total Akibat (D + L)",
                             value = JitupasnaEvaluator.formatRupiah(summary.grandTotalRupiah),
                             sub = "Pemulihan: ${JitupasnaEvaluator.formatRupiah(summary.totalRecoveryNeedRupiah)}",
                             accent = JtpIndigo,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         JtpMetricBox(
                             label = "Verif DALA → R3P",
                             value = "${summary.verifiedPercent}%",
                             sub = "${summary.verifiedItemsCount}/${summary.totalDamageItems + summary.totalLossItems} item",
                             accent = JtpGreen,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
 
@@ -628,20 +641,25 @@ private fun JitupasnaSectorOverviewCard(
                     )
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 JtpMetricBox(
                     label = "Damage (${sectorSummary.damageCount})",
                     value = JitupasnaEvaluator.formatRupiah(sectorSummary.damageTotalRupiah),
                     sub = "Terverif: ${sectorSummary.verifiedCount}",
                     accent = JtpRose,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 JtpMetricBox(
                     label = "Loss (${sectorSummary.lossCount})",
                     value = JitupasnaEvaluator.formatRupiah(sectorSummary.lossTotalRupiah),
                     sub = "Arus ekonomi",
                     accent = JtpAmber,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

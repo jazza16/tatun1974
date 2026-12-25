@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -702,7 +704,9 @@ fun MonthlyDisasterAnalyticsSection(
 
         // 2. KARTU RINGKASAN EKSEKUTIF (4 KPI UTAMA)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ExecutiveKpiCard(
@@ -712,7 +716,7 @@ fun MonthlyDisasterAnalyticsSection(
                 accentColor = Color(0xFF2563EB),
                 icon = Icons.Default.Assessment,
                 isDark = isDark,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             ExecutiveKpiCard(
                 title = "Puncak Bulanan",
@@ -721,12 +725,14 @@ fun MonthlyDisasterAnalyticsSection(
                 accentColor = Color(0xFFEA580C),
                 icon = Icons.Default.TrendingUp,
                 isDark = isDark,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             val domLabel = if (dominantCategory != null) dominantCategory.key.shortLabel else "Nihil"
@@ -739,7 +745,7 @@ fun MonthlyDisasterAnalyticsSection(
                 accentColor = dominantCategory?.key?.color ?: Color(0xFF64748B),
                 icon = Icons.Default.Warning,
                 isDark = isDark,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             val resolvedPct = if (totalAnnualIncidents > 0) ((totalResolved * 100f) / totalAnnualIncidents).roundToInt().coerceIn(0, 100) else 0
             ExecutiveKpiCard(
@@ -749,7 +755,7 @@ fun MonthlyDisasterAnalyticsSection(
                 accentColor = Color(0xFF16A34A),
                 icon = Icons.Default.CheckCircle,
                 isDark = isDark,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
 

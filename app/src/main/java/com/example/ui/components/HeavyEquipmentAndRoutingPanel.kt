@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -282,12 +284,14 @@ fun HeavyEquipmentAndRoutingPanel(
         // METRIC ROW
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HeHudMetricCard("BLOKADE AKTIF", "$activeBlockedCount / ${roadBlocks.size}", if (activeBlockedCount > 0) HeRed else HeGreen, Modifier.weight(1f))
-                HeHudMetricCard("GRID SAR AKTIF", "$activeSarGrids / ${sarGrids.size}", HeAmber, Modifier.weight(1f))
-                HeHudMetricCard("ALAT SIAP", "$readyAssetsCount / ${assets.size}", HeCyan, Modifier.weight(1f))
+                HeHudMetricCard("BLOKADE AKTIF", "$activeBlockedCount / ${roadBlocks.size}", if (activeBlockedCount > 0) HeRed else HeGreen, Modifier.weight(1f).fillMaxHeight())
+                HeHudMetricCard("GRID SAR AKTIF", "$activeSarGrids / ${sarGrids.size}", HeAmber, Modifier.weight(1f).fillMaxHeight())
+                HeHudMetricCard("ALAT SIAP", "$readyAssetsCount / ${assets.size}", HeCyan, Modifier.weight(1f).fillMaxHeight())
             }
         }
 

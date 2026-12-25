@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -238,13 +240,23 @@ fun VulnerableEvacPriorityPanel(
                     }
 
                     // Metrik ringkas 2x2
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VepMetricTile("P1 KRITIS (MERAH)", "$p1Count jiwa", VepRed, Modifier.weight(1f))
-                        VepMetricTile("P2 TINGGI (ORANYE)", "$p2Count jiwa", VepOrange, Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        VepMetricTile("P1 KRITIS (MERAH)", "$p1Count jiwa", VepRed, Modifier.weight(1f).fillMaxHeight())
+                        VepMetricTile("P2 TINGGI (ORANYE)", "$p2Count jiwa", VepOrange, Modifier.weight(1f).fillMaxHeight())
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VepMetricTile("ALAT MEDIS / O2", "$medicalDeviceCount jiwa", VepCyan, Modifier.weight(1f))
-                        VepMetricTile("TEREVAKUASI AMAN", "$evacuatedSafeCount / ${records.size}", VepGreen, Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        VepMetricTile("ALAT MEDIS / O2", "$medicalDeviceCount jiwa", VepCyan, Modifier.weight(1f).fillMaxHeight())
+                        VepMetricTile("TEREVAKUASI AMAN", "$evacuatedSafeCount / ${records.size}", VepGreen, Modifier.weight(1f).fillMaxHeight())
                     }
 
                     // Bar Aksi Masking PDP & Share Non-PII

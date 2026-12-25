@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -291,7 +294,9 @@ fun PublicTransparencyPortalPanel(
         // SUMMARY METRICS
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TransparencyHudMetricCard(
@@ -299,21 +304,21 @@ fun PublicTransparencyPortalPanel(
                     value = "$totalRefugees Jiwa",
                     subtext = "Agregat Wilayah",
                     accent = HudCyan,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 TransparencyHudMetricCard(
                     label = "RUMAH RUSAK",
                     value = "$totalHousesDamaged Unit",
                     subtext = "RB + RS + RR",
                     accent = HudOrange,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 TransparencyHudMetricCard(
                     label = "LOGISTIK SALUR",
                     value = "$totalLogistic Paket",
                     subtext = "Distribusi Tepat Sasaran",
                     accent = HudGreen,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

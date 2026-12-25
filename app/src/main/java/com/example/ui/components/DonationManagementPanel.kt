@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -191,7 +194,9 @@ fun DonationManagementPanel(
         // SUMMARY METRICS
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 DonationHudMetricCard(
@@ -199,21 +204,21 @@ fun DonationManagementPanel(
                     value = "$totalDonations",
                     subtext = "Entri Tercatat",
                     accent = HudCyan,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 DonationHudMetricCard(
                     label = "CSR PERUSAHAAN",
                     value = "$totalCsr",
                     subtext = "Mitra Swasta",
                     accent = HudGreen,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 DonationHudMetricCard(
                     label = "STATUS AUDIT",
                     value = "VERIFIED",
                     subtext = "Transparan BPBD",
                     accent = HudAmber,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

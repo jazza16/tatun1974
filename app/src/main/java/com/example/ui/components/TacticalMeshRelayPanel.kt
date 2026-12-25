@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -165,10 +168,15 @@ fun TacticalMeshRelayPanel(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        MeshStatChip("SOS RELAY", "$sosCount", MeshRed, Modifier.weight(1f))
-                        MeshStatChip("PENDING", "$pendingRelayCount", MeshAmber, Modifier.weight(1f))
-                        MeshStatChip("MESH INTI", "${frozenMeshPackets.size}", MeshCyan, Modifier.weight(1f))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max)
+                    ) {
+                        MeshStatChip("SOS RELAY", "$sosCount", MeshRed, Modifier.weight(1f).fillMaxHeight())
+                        MeshStatChip("PENDING", "$pendingRelayCount", MeshAmber, Modifier.weight(1f).fillMaxHeight())
+                        MeshStatChip("MESH INTI", "${frozenMeshPackets.size}", MeshCyan, Modifier.weight(1f).fillMaxHeight())
                     }
 
                     Surface(
