@@ -483,8 +483,45 @@ object ReportExporter {
         canvas.restore()
     }
 
+    const val STANDARD_FOOTER_LOGO_PT = 28.5f // ≈ 10 mm
+
+    fun warmUpBpbdFooterLogo(context: Context) {
+        getCleanTransparentLogo(context.applicationContext, isMukomukoShield = false)
+    }
+
+    fun getCachedBpbdFooterLogo(): Bitmap? = cachedBpbdLogo
+
+    /**
+     * Menggambar Logo BPBD Mukomuko (±10 mm, proporsional) di kiri bawah area footer.
+     * Mengembalikan lebar gambar yang terpakai (0f jika bitmap belum tersedia) agar teks
+     * dan garis pembatas footer dapat digeser rapi tanpa saling menutupi.
+     */
+    fun drawFooterBpbdLogoOnly(
+        canvas: Canvas,
+        pageHeight: Int,
+        margin: Float,
+        logoBitmap: Bitmap? = cachedBpbdLogo,
+        maxLogoPt: Float = STANDARD_FOOTER_LOGO_PT,
+        bottomPaddingPt: Float = 3f
+    ): Float {
+        val bmp = logoBitmap ?: return 0f
+        val ratio = if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else 1f
+        val (logoW, logoH) = if (ratio >= 1f) {
+            maxLogoPt to (maxLogoPt / ratio)
+        } else {
+            (maxLogoPt * ratio) to maxLogoPt
+        }
+        val logoBottom = pageHeight - bottomPaddingPt
+        val logoTop = logoBottom - logoH
+        val logoRect = RectF(margin, logoTop, margin + logoW, logoBottom)
+        canvas.drawBitmap(bmp, null, logoRect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return logoW
+    }
+
     /**
      * Menggambar atribusi footer resmi di bagian paling bawah setiap halaman PDF (Data-Driven).
+     * Secara otomatis menampilkan Logo BPBD Mukomuko (±10 mm) di sisi kiri bila tersedia
+     * tanpa mengubah kop, header, isi, maupun menutupi teks footer lama.
      */
     fun drawFooterAtribusiResmi(
         canvas: Canvas,
@@ -492,20 +529,35 @@ object ReportExporter {
         pageHeight: Int,
         margin: Float = STANDARD_MARGIN,
         documentSettings: DocumentSettings? = null,
-        textColor: Int? = null
+        textColor: Int? = null,
+        context: Context? = null
     ) {
-        val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(null)).clamped()
+        val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(context)).clamped()
         val footerLineY = pageHeight - 28f
         val footerTextY = pageHeight - 16f
 
+        val logoBmp = if (context != null) {
+            getCleanTransparentLogo(context, isMukomukoShield = false)
+        } else {
+            cachedBpbdLogo
+        }
+        val logoW = drawFooterBpbdLogoOnly(
+            canvas = canvas,
+            pageHeight = pageHeight,
+            margin = margin,
+            logoBitmap = logoBmp
+        )
+        val lineStartX = if (logoW > 0f) margin + logoW + 8f else margin
+        val lineEndX = pageWidth - margin
+
         val linePaint = Paint().apply {
             color = Color.rgb(203, 213, 225)
-            strokeWidth = 0.6f
+            strokeWidth = 0.5f
             isAntiAlias = true
         }
         val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
         val footerPaint = Paint().apply {
-            color = textColor ?: Color.BLACK
+            color = textColor ?: Color.rgb(51, 65, 85)
             textSize = 7.2f
             isFakeBoldText = isSandbox
             isAntiAlias = true
@@ -518,13 +570,13 @@ object ReportExporter {
             settings.footerText
         }
 
-        canvas.drawLine(margin, footerLineY, pageWidth - margin, footerLineY, linePaint)
+        canvas.drawLine(lineStartX, footerLineY, lineEndX, footerLineY, linePaint)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = effectiveFooterText,
-            x = pageWidth / 2f,
+            x = (lineStartX + lineEndX) / 2f,
             y = footerTextY,
-            maxWidth = pageWidth - (margin * 2f),
+            maxWidth = (lineEndX - lineStartX).coerceAtLeast(80f),
             basePaint = footerPaint,
             initialFontSize = 7.2f,
             minFontSize = settings.minFontSize
@@ -3343,7 +3395,83 @@ object ReportExporter {
 
         y += targetBottomSectionH + 6f
 
-        drawFooterAtribusiResmi(canvas, pageWidth, pageHeight, margin, documentSettings = settings)
+        drawMonthlyFooterWithBpbdLogo(
+            context = context,
+            canvas = canvas,
+            pageWidth = pageWidth,
+            pageHeight = pageHeight,
+            margin = margin,
+            documentSettings = settings
+        )
+    }
+
+    /**
+     * Footer khusus PDF Statistik Bencana Bulanan: menambahkan Logo BPBD Mukomuko
+     * (±10 mm, proporsional) di kiri bawah area footer tanpa mengubah kop, header, isi,
+     * grafik, tabel, teks footer, maupun generator PDF lainnya.
+     */
+    private fun drawMonthlyFooterWithBpbdLogo(
+        context: Context,
+        canvas: Canvas,
+        pageWidth: Int,
+        pageHeight: Int,
+        margin: Float,
+        documentSettings: DocumentSettings
+    ) {
+        val bpbdLogo = getCleanTransparentLogo(context, isMukomukoShield = false)
+        if (bpbdLogo == null) {
+            drawFooterAtribusiResmi(canvas, pageWidth, pageHeight, margin, documentSettings = documentSettings)
+            return
+        }
+
+        val maxLogoPt = 28.5f // ≈ 10 mm
+        val ratio = if (bpbdLogo.height > 0) bpbdLogo.width.toFloat() / bpbdLogo.height.toFloat() else 1f
+        val (logoW, logoH) = if (ratio >= 1f) {
+            maxLogoPt to (maxLogoPt / ratio)
+        } else {
+            (maxLogoPt * ratio) to maxLogoPt
+        }
+        val logoBottom = pageHeight - 3f
+        val logoTop = logoBottom - logoH
+        val logoRect = RectF(margin, logoTop, margin + logoW, logoBottom)
+        canvas.drawBitmap(bpbdLogo, null, logoRect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+
+        val lineStartX = margin + logoW + 8f
+        val lineEndX = pageWidth - margin
+        val footerLineY = pageHeight - 28f
+        val footerTextY = pageHeight - 16f
+
+        val linePaint = Paint().apply {
+            color = Color.rgb(203, 213, 225)
+            strokeWidth = 0.6f
+            isAntiAlias = true
+        }
+        val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
+        val footerPaint = Paint().apply {
+            color = Color.BLACK
+            textSize = 7.2f
+            isFakeBoldText = isSandbox
+            isAntiAlias = true
+            textAlign = Paint.Align.CENTER
+        }
+        val settings = documentSettings.clamped()
+        val effectiveFooterText = if (isSandbox) {
+            "${com.example.training.SandboxTrainingManager.WATERMARK_SHORT_BADGE} • ${settings.footerText}"
+        } else {
+            settings.footerText
+        }
+
+        canvas.drawLine(lineStartX, footerLineY, lineEndX, footerLineY, linePaint)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(
+            canvas = canvas,
+            text = effectiveFooterText,
+            x = (lineStartX + lineEndX) / 2f,
+            y = footerTextY,
+            maxWidth = (lineEndX - lineStartX).coerceAtLeast(80f),
+            basePaint = footerPaint,
+            initialFontSize = 7.2f,
+            minFontSize = settings.minFontSize
+        )
     }
 
     /**

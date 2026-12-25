@@ -189,9 +189,16 @@ object IadiWorkingPaperPdfExporter {
         private fun drawRunningFooter() {
             val c = canvas ?: return
             val fy = PAGE_HEIGHT - 22f
-            c.drawLine(MARGIN_LEFT, fy - 12f, PAGE_WIDTH - MARGIN_RIGHT, fy - 12f, rulePaint)
+            val logoW = ReportExporter.drawFooterBpbdLogoOnly(
+                canvas = c,
+                pageHeight = PAGE_HEIGHT,
+                margin = MARGIN_LEFT
+            )
+            val textStartX = if (logoW > 0f) MARGIN_LEFT + logoW + 8f else MARGIN_LEFT
+            rulePaint.strokeWidth = 0.5f
+            c.drawLine(textStartX, fy - 12f, PAGE_WIDTH - MARGIN_RIGHT, fy - 12f, rulePaint)
             val leftText = "Draft untuk Konsultasi Terbatas  •  Pusdalops-PB BPBD Kab. Mukomuko"
-            c.drawText(leftText, MARGIN_LEFT, fy, footerPaint)
+            c.drawText(leftText, textStartX, fy, footerPaint)
             val pageText = if (totalPages > 0) "Halaman $pageNumber dari $totalPages" else "Halaman $pageNumber"
             val pw = footerPaint.measureText(pageText)
             c.drawText(pageText, PAGE_WIDTH - MARGIN_RIGHT - pw, fy, footerPaint)

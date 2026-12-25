@@ -915,12 +915,18 @@ object SopOperasionalSipagarPdfExporter {
         pageNumber: Int,
         footerPaint: Paint
     ) {
+        val logoW = ReportExporter.drawFooterBpbdLogoOnly(
+            canvas = canvas,
+            pageHeight = pageHeight,
+            margin = marginH
+        )
+        val textStartX = if (logoW > 0f) marginH + logoW + 8f else marginH
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(203, 213, 225)
-            strokeWidth = 0.7f
+            strokeWidth = 0.5f
         }
         val footerY = pageHeight - 24f
-        canvas.drawLine(marginH, footerY - 10f, pageWidth - marginH, footerY - 10f, linePaint)
+        canvas.drawLine(textStartX, footerY - 10f, pageWidth - marginH, footerY - 10f, linePaint)
         val rightLabel = "Halaman $pageNumber"
         val rightPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
             Paint(footerPaint).apply {
@@ -928,11 +934,11 @@ object SopOperasionalSipagarPdfExporter {
             }
         )
         val rightWidth = rightPaint.measureText(PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rightLabel))
-        val leftMaxW = (pageWidth - (marginH * 2f) - rightWidth - 14f).coerceAtLeast(120f)
+        val leftMaxW = (pageWidth - marginH - textStartX - rightWidth - 14f).coerceAtLeast(120f)
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = "Referensi SOP SIPAGAR KITA ($DOCUMENT_NUMBER) — Dokumen Pribadi Developer (ARSITEK SISTEM)",
-            x = marginH,
+            x = textStartX,
             y = footerY,
             maxWidth = leftMaxW,
             basePaint = footerPaint,

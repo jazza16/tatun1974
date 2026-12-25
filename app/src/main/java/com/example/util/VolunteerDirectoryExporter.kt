@@ -994,13 +994,19 @@ object VolunteerDirectoryExporter {
     ) {
         val footerY = A4_HEIGHT - 16f
         val lineY = A4_HEIGHT - 28f
+        val logoW = ReportExporter.drawFooterBpbdLogoOnly(
+            canvas = canvas,
+            pageHeight = A4_HEIGHT,
+            margin = MARGIN
+        )
+        val textStartX = if (logoW > 0f) MARGIN + logoW + 8f else MARGIN
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(203, 213, 225)
-            strokeWidth = 0.6f
+            strokeWidth = 0.5f
         }
-        canvas.drawLine(MARGIN, lineY, A4_WIDTH - MARGIN, lineY, linePaint)
+        canvas.drawLine(textStartX, lineY, A4_WIDTH - MARGIN, lineY, linePaint)
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
+            color = Color.rgb(51, 65, 85)
             textSize = 7.2f
         }
         val baseFooter = settings?.footerText?.takeIf { it.isNotBlank() }
@@ -1008,9 +1014,9 @@ object VolunteerDirectoryExporter {
         PdfTextAutoShrinkHelper.drawAutoShrinkText(
             canvas = canvas,
             text = "$baseFooter • Dicetak: $printedAtWib",
-            x = MARGIN,
+            x = textStartX,
             y = footerY,
-            maxWidth = A4_WIDTH - (MARGIN * 2f) - 70f,
+            maxWidth = (A4_WIDTH - MARGIN - textStartX - 70f).coerceAtLeast(100f),
             basePaint = footerPaint,
             initialFontSize = 7.2f,
             minFontSize = 5.8f

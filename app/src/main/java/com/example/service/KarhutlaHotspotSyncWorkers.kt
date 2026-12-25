@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.api.FirmsSensorSource
 import com.example.data.repository.KarhutlaHotspotRepository
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -36,6 +37,8 @@ class FirmsHotspotSyncWorker(
             repo.evaluateAndNotifyKarhutlaTriage(dayRange = 2)
             Log.d(TAG, "FIRMS periodic sync completed. Cross-matched pairs: $matched")
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "FIRMS periodic sync error: ${e.message}")
             Result.retry()
@@ -68,6 +71,8 @@ class BmkgHotspotSyncWorker(
             repo.evaluateAndNotifyKarhutlaTriage(dayRange = 2)
             Log.d(TAG, "BMKG periodic sync completed. Cross-matched pairs: $matched")
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "BMKG periodic sync error: ${e.message}")
             Result.retry()
@@ -95,6 +100,8 @@ class KarhutlaCrossMatchWorker(
             val matched = repo.runCrossSourceMatchingAndRetentionOnly(dayRange = 2)
             Log.d(TAG, "Chained @Transaction matching & retention completed. Matched pairs: $matched")
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Chained matching error: ${e.message}")
             Result.retry()

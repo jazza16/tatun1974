@@ -2688,6 +2688,26 @@ service cloud.firestore {
                             && incoming().timestamp is number;
       allow delete: if false;
     }
+
+    // 41. Modul JITUPASNA 5 Sektor (Damage vs Loss) — Perka BNPB No. 15/2011
+    match /jitupasna_damage/{damageId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+          && request.resource.data.sektor in ['PERMUKIMAN','INFRASTRUKTUR','EKONOMI_PRODUKTIF','SOSIAL','LINTAS_SEKTOR']
+          && request.resource.data.volume is number
+          && request.resource.data.nilaiKerusakan is number;
+      allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer','Kalaksa','Operator'];
+    }
+    match /jitupasna_loss/{lossId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+          && request.resource.data.sektor in ['PERMUKIMAN','INFRASTRUKTUR','EKONOMI_PRODUKTIF','SOSIAL','LINTAS_SEKTOR']
+          && request.resource.data.jumlahTerdampak is number
+          && request.resource.data.nilaiKerugianTotal is number;
+      allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer','Kalaksa','Operator'];
+    }
   }
 }
 

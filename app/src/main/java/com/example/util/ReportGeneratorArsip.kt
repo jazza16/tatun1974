@@ -537,9 +537,16 @@ object ReportGeneratorArsip {
         printedByRole: String
     ) {
         val nowStr = SimpleDateFormat("dd MMM yyyy HH:mm 'WIB'", Locale.forLanguageTag("id-ID")).format(Date())
-        val linePaint = Paint().apply { color = Color.parseColor("#CBD5E1"); strokeWidth = 0.8f }
+        val linePaint = Paint().apply { color = Color.parseColor("#CBD5E1"); strokeWidth = 0.5f }
         val footY = PAGE_HEIGHT - 84f
         canvas.drawLine(MARGIN, footY, PAGE_WIDTH - MARGIN, footY, linePaint)
+
+        val logoW = ReportExporter.drawFooterBpbdLogoOnly(
+            canvas = canvas,
+            pageHeight = (footY + 42f).toInt(),
+            margin = MARGIN
+        )
+        val textStartX = if (logoW > 0f) MARGIN + logoW + 8f else MARGIN
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#334155")
@@ -551,9 +558,9 @@ object ReportGeneratorArsip {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
 
-        canvas.drawText("Dicetak dari SIPAGAR KITA — Modul Arsip E-Office BPBD Kab. Mukomuko", MARGIN, footY + 14f, boldPaint)
-        canvas.drawText("Pencetak: $printedByName ($printedByRole) • NIP: ${printedByNip.ifBlank { "-" }}", MARGIN, footY + 26f, paint)
-        canvas.drawText("Waktu Cetak: $nowStr • Halaman $pageNumber", MARGIN, footY + 38f, paint)
+        canvas.drawText("Dicetak dari SIPAGAR KITA — Modul Arsip E-Office BPBD Kab. Mukomuko", textStartX, footY + 14f, boldPaint)
+        canvas.drawText("Pencetak: $printedByName ($printedByRole) • NIP: ${printedByNip.ifBlank { "-" }}", textStartX, footY + 26f, paint)
+        canvas.drawText("Waktu Cetak: $nowStr • Halaman $pageNumber", textStartX, footY + 38f, paint)
 
         // Kolom TTE Internal di kanan
         val tteX = PAGE_WIDTH - MARGIN - 165f

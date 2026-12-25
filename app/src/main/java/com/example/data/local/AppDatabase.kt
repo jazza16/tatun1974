@@ -6,6 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.jitupasna.JitupasnaDamageEntity as JitupasnaFiveSectorDamageEntity
+import com.example.data.jitupasna.JitupasnaDao as JitupasnaFiveSectorDao
+import com.example.data.jitupasna.JitupasnaLossEntity as JitupasnaFiveSectorLossEntity
 import com.example.data.meshchat.MeshChatDao
 import com.example.data.meshchat.MeshChatMessageEntity
 
@@ -75,9 +78,11 @@ import com.example.data.meshchat.MeshChatMessageEntity
         SlaDelegationMandateEntity::class,
         SlaDelegationStandbyEntity::class,
         EofficeArchiveEntity::class,
-        MeshChatMessageEntity::class
+        MeshChatMessageEntity::class,
+        JitupasnaFiveSectorDamageEntity::class,
+        JitupasnaFiveSectorLossEntity::class
     ],
-    version = 43,
+    version = 44,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -117,6 +122,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun slaDelegationDao(): SlaDelegationDao
     abstract fun eofficeArchiveDao(): EofficeArchiveDao
     abstract fun meshChatDao(): MeshChatDao
+    abstract fun jitupasnaFiveSectorDao(): JitupasnaFiveSectorDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1310,6 +1316,58 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_43_44 = object : Migration(43, 44) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `jitupasna_damage` (
+                        `damageId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sektor` TEXT NOT NULL,
+                        `subSektor` TEXT NOT NULL,
+                        `lokasi` TEXT NOT NULL,
+                        `latitude` REAL,
+                        `longitude` REAL,
+                        `volume` REAL NOT NULL,
+                        `satuan` TEXT NOT NULL,
+                        `nilaiKerusakan` INTEGER NOT NULL,
+                        `sumberData` TEXT NOT NULL,
+                        `dalaRefId` TEXT,
+                        `fotoUri` TEXT,
+                        `catatan` TEXT,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`damageId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `jitupasna_loss` (
+                        `lossId` TEXT NOT NULL,
+                        `incidentId` TEXT NOT NULL,
+                        `sektor` TEXT NOT NULL,
+                        `jenisKerugian` TEXT NOT NULL,
+                        `subjekTerdampak` TEXT NOT NULL,
+                        `jumlahTerdampak` INTEGER NOT NULL,
+                        `durasiHari` INTEGER NOT NULL,
+                        `nilaiKerugianPerHari` INTEGER NOT NULL,
+                        `nilaiKerugianTotal` INTEGER NOT NULL,
+                        `lokasi` TEXT NOT NULL,
+                        `catatan` TEXT,
+                        `petugasNip` TEXT NOT NULL,
+                        `petugasName` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `syncStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`lossId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1344,7 +1402,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_39_40,
                     MIGRATION_40_41,
                     MIGRATION_41_42,
-                    MIGRATION_42_43
+                    MIGRATION_42_43,
+                    MIGRATION_43_44
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

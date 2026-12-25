@@ -363,22 +363,30 @@ object ExecutiveSummaryPresentationPdfExporter {
             var cursorY = if (isSandbox) 44f else marginTop + 6f
 
             fun drawPageFooter(pageNo: Int) {
+                val bpbdLogo = ReportExporter.getCleanTransparentLogo(context, isMukomukoShield = false)
+                val logoW = ReportExporter.drawFooterBpbdLogoOnly(
+                    canvas = canvas,
+                    pageHeight = pageHeight,
+                    margin = marginH,
+                    logoBitmap = bpbdLogo
+                )
+                val textStartX = if (logoW > 0f) marginH + logoW + 8f else marginH
                 val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.rgb(203, 213, 225)
-                    strokeWidth = 0.7f
+                    strokeWidth = 0.5f
                 }
                 val footerY = pageHeight - 24f
-                canvas.drawLine(marginH, footerY - 10f, pageWidth - marginH, footerY - 10f, linePaint)
+                canvas.drawLine(textStartX, footerY - 10f, pageWidth - marginH, footerY - 10f, linePaint)
                 val rightLabel = "Halaman $pageNo"
                 val rightPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
                     Paint(footerPaint).apply { textAlign = Paint.Align.RIGHT }
                 )
                 val rightWidth = rightPaint.measureText(PdfTextAutoShrinkHelper.normalizePdfWordSpacing(rightLabel))
-                val leftMaxW = (pageWidth - (marginH * 2f) - rightWidth - 14f).coerceAtLeast(120f)
+                val leftMaxW = (pageWidth - marginH - textStartX - rightWidth - 14f).coerceAtLeast(120f)
                 PdfTextAutoShrinkHelper.drawAutoShrinkText(
                     canvas = canvas,
                     text = "Naskah Ringkas Presentasi Pimpinan ($DOCUMENT_NUMBER) • Pribadi Developer (${com.example.model.TteDocumentCategory.DEVELOPER_ROLE_TITLE})",
-                    x = marginH,
+                    x = textStartX,
                     y = footerY,
                     maxWidth = leftMaxW,
                     basePaint = footerPaint,

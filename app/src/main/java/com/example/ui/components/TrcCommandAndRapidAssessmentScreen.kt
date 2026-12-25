@@ -98,6 +98,7 @@ import com.example.data.local.OfficerAuthManager
 import com.example.data.repository.CrossModuleOpsAggregator
 import com.example.data.repository.IncidentCommandRecord
 import com.example.data.repository.IncidentCommandRepository
+import com.example.ui.jitupasna.JitupasnaPanel
 import com.example.model.CrossModuleOpsSnapshot
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.IncidentSummaryRepository
@@ -188,13 +189,14 @@ enum class KomandoCluster(
         title = "PASCA-BENCANA",
         testTag = "cluster_pasca_bencana",
         defaultTabIndex = 23,
-        allTabIndices = setOf(23, 24, 25, 10, 28),
+        allTabIndices = setOf(23, 24, 25, 10, 28, 29),
         subTabs = listOf(
             KomandoSubTab("Ringkasan & Pintu DALA", 23, "tab_pasca_dala_overview"),
             KomandoSubTab("JITUPASNA 5 Sektor", 24, "tab_jitupasna_five_sector"),
             KomandoSubTab("R3P & Huntap", 25, "tab_r3p_huntap_tracker"),
             KomandoSubTab("Rehabilitasi Rumah", 10, "tab_rehabilitation_progress"),
-            KomandoSubTab("Ekspor DIBI", 28, "tab_dibi_satudata_export")
+            KomandoSubTab("Ekspor DIBI", 28, "tab_dibi_satudata_export"),
+            KomandoSubTab("JITUPASNA HUD", 29, "tab_jitupasna_hud")
         )
     ),
     MITIGASI_EWS(
@@ -227,7 +229,7 @@ enum class KomandoCluster(
                 0, 1, 3, 7, 8, 16, 17, 19, 20 -> KAJI_POSKO
                 4, 5, 6, 27 -> OPERASI_TRC
                 2, 11, 15, 18 -> LOGISTIK_DONASI
-                10, 23, 24, 25, 28 -> PASCA_BENCANA
+                10, 23, 24, 25, 28, 29 -> PASCA_BENCANA
                 13, 14, 21, 22 -> MITIGASI_EWS
                 9, 12, 26 -> KOMANDO_PUBLIK
                 else -> KAJI_POSKO
@@ -292,12 +294,12 @@ fun TrcCommandAndRapidAssessmentScreen(
     }
 
     var selectedCluster by rememberSaveable {
-        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 28)))
+        mutableStateOf(KomandoCluster.fromTabIndex(initialSubTab.coerceIn(0, 29)))
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 28)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialSubTab.coerceIn(0, 29)) }
     LaunchedEffect(initialSubTab, highlightIcInstructionId) {
-        if (highlightIcInstructionId != null || initialSubTab in 0..28) {
-            val target = initialSubTab.coerceIn(0, 28)
+        if (highlightIcInstructionId != null || initialSubTab in 0..29) {
+            val target = initialSubTab.coerceIn(0, 29)
             selectedTab = target
             selectedCluster = KomandoCluster.fromTabIndex(target)
         }
@@ -947,6 +949,17 @@ fun TrcCommandAndRapidAssessmentScreen(
                         officerNip = officerNip,
                         officerRole = officerRole,
                         incidentId = commandRecord.id
+                    )
+                }
+                29 -> if (isOfficerSessionActive) {
+                    JitupasnaPanel(
+                        officerNip = officerNip,
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        incidentId = commandRecord.id,
+                        incidentName = commandRecord.incidentName,
+                        incidentLocation = commandRecord.location,
+                        skNumber = commandRecord.skNumber
                     )
                 }
             }
