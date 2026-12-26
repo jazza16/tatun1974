@@ -543,7 +543,7 @@ fun OfficerDashboardConsoleView(
     var showDatabaseExplorer by remember { mutableStateOf(false) }
     var showFormLaporanHarian by remember { mutableStateOf(false) }
     var showDalaModule by remember { mutableStateOf(false) }
-    var showFieldDocModule by remember { mutableStateOf(false) }
+    var showFieldDocModule by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showShiftModule by remember { mutableStateOf(false) }
     var showVolunteerModule by remember { mutableStateOf(false) }
     var showTrcCommandModule by remember { mutableStateOf(false) }

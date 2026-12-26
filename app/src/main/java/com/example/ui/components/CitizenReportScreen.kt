@@ -4188,7 +4188,8 @@ fun CitizenReportScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .testTag("officer_login_scroll_container"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     // 1. Logo

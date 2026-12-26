@@ -95,7 +95,7 @@ import com.example.data.fcm.FcmTokenEntity
         ShiftChecklistEntity::class,
         FcmTokenEntity::class
     ],
-    version = 47,
+    version = 48,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -197,7 +197,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `proofPhotoUri` TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "proofPhotoUri", "TEXT")
             }
         }
 
@@ -242,6 +242,12 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
+            }
+        }
+
+        val MIGRATION_16_22 = object : Migration(16, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                ensureCitizenDisasterReportsSchema(db)
             }
         }
 
@@ -1189,12 +1195,12 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATION_38_39 = object : Migration(38, 39) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN receivedByOfficerAt INTEGER")
-                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN sptIssuedAt INTEGER")
-                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN slaExceededAt INTEGER")
-                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN kalaksaReason TEXT")
-                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN kalaksaReasonAt INTEGER")
-                db.execSQL("ALTER TABLE citizen_disaster_reports ADD COLUMN kalaksaNip TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "receivedByOfficerAt", "INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "sptIssuedAt", "INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "slaExceededAt", "INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "kalaksaReason", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "kalaksaReasonAt", "INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "kalaksaNip", "TEXT")
             }
         }
 
@@ -1244,22 +1250,22 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `slaActedByNip` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `slaDelegationId` TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "slaActedByNip", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "slaDelegationId", "TEXT")
             }
         }
 
         val MIGRATION_40_41 = object : Migration(40, 41) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `jenisPelapor` TEXT NOT NULL DEFAULT 'WARGA'")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `asalInstansi` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `nomorSurat` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `tanggalSurat` INTEGER")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `perihalSurat` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratUrl` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratNama` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratSize` INTEGER")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `dokumenSuratMime` TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "jenisPelapor", "TEXT NOT NULL DEFAULT 'WARGA'")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "asalInstansi", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "nomorSurat", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "tanggalSurat", "INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "perihalSurat", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "dokumenSuratUrl", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "dokumenSuratNama", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "dokumenSuratSize", "INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "dokumenSuratMime", "TEXT")
             }
         }
 
@@ -1299,8 +1305,8 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_kategoriArsip` ON `eoffice_archives` (`kategoriArsip`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_status` ON `eoffice_archives` (`status`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_eoffice_archives_syncStatus` ON `eoffice_archives` (`syncStatus`)")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `archiveId` TEXT")
-                db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `archivedAt` INTEGER")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "archiveId", "TEXT")
+                addColumnIfNotExists(db, "citizen_disaster_reports", "archivedAt", "INTEGER")
             }
         }
 
@@ -1490,7 +1496,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_46_47 = object : Migration(46, 47) {
+        val MIGRATION_46_47 = object : Migration(46, 47) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -1514,6 +1520,201 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_47_48 = object : Migration(47, 48) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                ensureCitizenDisasterReportsSchema(db)
+            }
+        }
+
+        private fun addColumnIfNotExists(
+            db: SupportSQLiteDatabase,
+            tableName: String,
+            columnName: String,
+            columnDefSql: String
+        ) {
+            val existingCols = readExistingTableColumns(db, tableName)
+            if (existingCols.isEmpty()) return
+            if (!existingCols.containsKey(columnName)) {
+                db.execSQL("ALTER TABLE `$tableName` ADD COLUMN `$columnName` $columnDefSql")
+            }
+        }
+
+        private data class SqliteColumnSpec(
+            val name: String,
+            val type: String,
+            val notNull: Boolean,
+            val defaultSql: String? = null,
+            val primaryKey: Boolean = false
+        )
+
+        private data class ExistingColumnInfo(
+            val type: String,
+            val notNull: Boolean,
+            val pk: Int
+        )
+
+        private fun readExistingTableColumns(
+            db: SupportSQLiteDatabase,
+            tableName: String
+        ): Map<String, ExistingColumnInfo> {
+            val result = linkedMapOf<String, ExistingColumnInfo>()
+            db.query("PRAGMA table_info(`$tableName`)").use { cursor ->
+                val nameIdx = cursor.getColumnIndex("name")
+                val typeIdx = cursor.getColumnIndex("type")
+                val notNullIdx = cursor.getColumnIndex("notnull")
+                val pkIdx = cursor.getColumnIndex("pk")
+                while (cursor.moveToNext()) {
+                    val colName = cursor.getString(nameIdx)
+                    val colType = cursor.getString(typeIdx) ?: ""
+                    val colNotNull = cursor.getInt(notNullIdx) == 1
+                    val colPk = cursor.getInt(pkIdx)
+                    result[colName] = ExistingColumnInfo(colType, colNotNull, colPk)
+                }
+            }
+            return result
+        }
+
+        internal fun ensureCitizenDisasterReportsSchema(db: SupportSQLiteDatabase) {
+            val expectedColumns = listOf(
+                SqliteColumnSpec("id", "TEXT", true, null, primaryKey = true),
+                SqliteColumnSpec("disasterType", "TEXT", true, "''"),
+                SqliteColumnSpec("incidentTime", "TEXT", true, "''"),
+                SqliteColumnSpec("incidentLocation", "TEXT", true, "''"),
+                SqliteColumnSpec("district", "TEXT", true, "''"),
+                SqliteColumnSpec("village", "TEXT", true, "''"),
+                SqliteColumnSpec("latitude", "REAL", true, "0.0"),
+                SqliteColumnSpec("longitude", "REAL", true, "0.0"),
+                SqliteColumnSpec("gpsAccuracyMeters", "REAL", false),
+                SqliteColumnSpec("isGpsVerified", "INTEGER", true, "0"),
+                SqliteColumnSpec("casualtiesDead", "INTEGER", true, "0"),
+                SqliteColumnSpec("casualtiesInjured", "INTEGER", true, "0"),
+                SqliteColumnSpec("casualtiesMissing", "INTEGER", true, "0"),
+                SqliteColumnSpec("photoUri", "TEXT", false),
+                SqliteColumnSpec("proofPhotoUri", "TEXT", false),
+                SqliteColumnSpec("reporterName", "TEXT", true, "''"),
+                SqliteColumnSpec("reporterPhone", "TEXT", true, "''"),
+                SqliteColumnSpec("additionalNotes", "TEXT", true, "''"),
+                SqliteColumnSpec("timestamp", "INTEGER", true, "0"),
+                SqliteColumnSpec("status", "TEXT", true, "''"),
+                SqliteColumnSpec("updatedAt", "INTEGER", true, "0"),
+                SqliteColumnSpec("handledByOfficerName", "TEXT", true, "''"),
+                SqliteColumnSpec("handledByOfficerNip", "TEXT", true, "''"),
+                SqliteColumnSpec("handledByOfficerRole", "TEXT", true, "''"),
+                SqliteColumnSpec("isSyncedToCloud", "INTEGER", true, "1"),
+                SqliteColumnSpec("receivedByOfficerAt", "INTEGER", false),
+                SqliteColumnSpec("sptIssuedAt", "INTEGER", false),
+                SqliteColumnSpec("slaExceededAt", "INTEGER", false),
+                SqliteColumnSpec("kalaksaReason", "TEXT", false),
+                SqliteColumnSpec("kalaksaReasonAt", "INTEGER", false),
+                SqliteColumnSpec("kalaksaNip", "TEXT", false),
+                SqliteColumnSpec("slaActedByNip", "TEXT", false),
+                SqliteColumnSpec("slaDelegationId", "TEXT", false),
+                SqliteColumnSpec("jenisPelapor", "TEXT", true, "'WARGA'"),
+                SqliteColumnSpec("asalInstansi", "TEXT", false),
+                SqliteColumnSpec("nomorSurat", "TEXT", false),
+                SqliteColumnSpec("tanggalSurat", "INTEGER", false),
+                SqliteColumnSpec("perihalSurat", "TEXT", false),
+                SqliteColumnSpec("dokumenSuratUrl", "TEXT", false),
+                SqliteColumnSpec("dokumenSuratNama", "TEXT", false),
+                SqliteColumnSpec("dokumenSuratSize", "INTEGER", false),
+                SqliteColumnSpec("dokumenSuratMime", "TEXT", false),
+                SqliteColumnSpec("archiveId", "TEXT", false),
+                SqliteColumnSpec("archivedAt", "INTEGER", false)
+            )
+
+            val existing = readExistingTableColumns(db, "citizen_disaster_reports")
+            if (existing.isEmpty()) {
+                db.execSQL(createCitizenDisasterReportsTableSql("citizen_disaster_reports", expectedColumns))
+                createCitizenDisasterReportsIndices(db)
+                return
+            }
+
+            val expectedMap = expectedColumns.associateBy { it.name }
+            val hasExtraColumns = existing.keys.any { it !in expectedMap }
+            val hasIncompatibleColumn = existing.any { (name, info) ->
+                val spec = expectedMap[name] ?: return@any true
+                !info.type.equals(spec.type, ignoreCase = true) ||
+                    info.notNull != spec.notNull ||
+                    (spec.primaryKey && info.pk != 1) ||
+                    (!spec.primaryKey && info.pk != 0)
+            }
+
+            if (hasExtraColumns || hasIncompatibleColumn) {
+                val tempTable = "citizen_disaster_reports_new"
+                db.execSQL("DROP TABLE IF EXISTS `$tempTable`")
+                db.execSQL(createCitizenDisasterReportsTableSql(tempTable, expectedColumns))
+
+                val selectExprs = expectedColumns.joinToString(", ") { spec ->
+                    if (existing.containsKey(spec.name)) {
+                        if (spec.notNull && spec.defaultSql != null) {
+                            "COALESCE(`${spec.name}`, ${spec.defaultSql}) AS `${spec.name}`"
+                        } else {
+                            "`${spec.name}`"
+                        }
+                    } else {
+                        val fallbackExpr = when {
+                            spec.name == "updatedAt" && existing.containsKey("timestamp") ->
+                                "COALESCE(`timestamp`, 0)"
+                            spec.defaultSql != null -> spec.defaultSql
+                            else -> "NULL"
+                        }
+                        "$fallbackExpr AS `${spec.name}`"
+                    }
+                }
+                val colNames = expectedColumns.joinToString(", ") { "`${it.name}`" }
+                db.execSQL(
+                    "INSERT INTO `$tempTable` ($colNames) SELECT $selectExprs FROM `citizen_disaster_reports`"
+                )
+                db.execSQL("DROP TABLE `citizen_disaster_reports`")
+                db.execSQL("ALTER TABLE `$tempTable` RENAME TO `citizen_disaster_reports`")
+            } else {
+                val hadUpdatedAt = existing.containsKey("updatedAt")
+                for (spec in expectedColumns) {
+                    if (!existing.containsKey(spec.name)) {
+                        val defClause = buildString {
+                            append(spec.type)
+                            if (spec.notNull) {
+                                append(" NOT NULL DEFAULT ")
+                                append(spec.defaultSql ?: "''")
+                            }
+                        }
+                        db.execSQL("ALTER TABLE `citizen_disaster_reports` ADD COLUMN `${spec.name}` $defClause")
+                    }
+                }
+                if (!hadUpdatedAt) {
+                    db.execSQL("UPDATE `citizen_disaster_reports` SET `updatedAt` = `timestamp` WHERE `updatedAt` = 0")
+                }
+            }
+
+            createCitizenDisasterReportsIndices(db)
+        }
+
+        private fun createCitizenDisasterReportsTableSql(
+            tableName: String,
+            columns: List<SqliteColumnSpec>
+        ): String {
+            val colsSql = columns.joinToString(",\n                        ") { spec ->
+                val nullSql = if (spec.notNull) " NOT NULL" else ""
+                "`${spec.name}` ${spec.type}$nullSql"
+            }
+            return """
+                CREATE TABLE IF NOT EXISTS `$tableName` (
+                        $colsSql,
+                        PRIMARY KEY(`id`)
+                )
+            """.trimIndent()
+        }
+
+        private fun createCitizenDisasterReportsIndices(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_timestamp` ON `citizen_disaster_reports` (`timestamp`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_status` ON `citizen_disaster_reports` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_district` ON `citizen_disaster_reports` (`district`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_disasterType` ON `citizen_disaster_reports` (`disasterType`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_status_timestamp` ON `citizen_disaster_reports` (`status`, `timestamp`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_district_timestamp` ON `citizen_disaster_reports` (`district`, `timestamp`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_citizen_disaster_reports_district_status` ON `citizen_disaster_reports` (`district`, `status`)")
+        }
+
         private fun buildRoomInstance(appContext: Context): AppDatabase {
             return Room.databaseBuilder(
                 appContext,
@@ -1528,6 +1729,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
+                    MIGRATION_16_22,
                     MIGRATION_22_23,
                     MIGRATION_23_24,
                     MIGRATION_24_25,
@@ -1552,7 +1754,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_43_44,
                     MIGRATION_44_45,
                     MIGRATION_45_46,
-                    MIGRATION_46_47
+                    MIGRATION_46_47,
+                    MIGRATION_47_48
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

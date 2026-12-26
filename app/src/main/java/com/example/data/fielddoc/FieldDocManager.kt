@@ -100,7 +100,7 @@ class FieldDocManager(
             timestampText = formattedTime
         )
 
-        val docsDir = File(safeAppContext.cacheDir, CACHE_SUBDIR).apply {
+        val docsDir = File(safeAppContext.filesDir, CACHE_SUBDIR).apply {
             if (!exists()) mkdirs()
         }
         val outputFile = File(docsDir, "$docId.jpg")
@@ -388,18 +388,32 @@ class FieldDocManager(
     }
 
     private fun ensureMutableArgb8888(source: Bitmap): Bitmap {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            source.config == Bitmap.Config.HARDWARE
-        ) {
-            source.copy(Bitmap.Config.ARGB_8888, true)
-                ?: throw IllegalStateException("Gagal menyalin bitmap hardware untuk watermark.")
-        } else if (source.config == Bitmap.Config.ARGB_8888 && source.isMutable) {
-            source.copy(Bitmap.Config.ARGB_8888, true)
-        } else {
-            source.copy(Bitmap.Config.ARGB_8888, true)
-                ?: Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).also {
-                    Canvas(it).drawBitmap(source, 0f, 0f, null)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                source.config == Bitmap.Config.HARDWARE
+            ) {
+                source.copy(Bitmap.Config.ARGB_8888, true)
+                    ?: throw IllegalStateException("Gagal menyalin bitmap hardware untuk watermark.")
+            } else {
+                source.copy(Bitmap.Config.ARGB_8888, true)
+                    ?: Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).also {
+                        Canvas(it).drawBitmap(source, 0f, 0f, null)
+                    }
+            }
+        } catch (_: OutOfMemoryError) {
+            System.gc()
+            val scale = min(1f, 1024f / max(source.width, source.height).coerceAtLeast(1))
+            val targetW = max(1, (source.width * scale).roundToInt())
+            val targetH = max(1, (source.height * scale).roundToInt())
+            val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
+            val copy = scaled.copy(Bitmap.Config.ARGB_8888, true)
+                ?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.RGB_565).also {
+                    Canvas(it).drawBitmap(scaled, 0f, 0f, null)
                 }
+            if (scaled !== source && scaled !== copy && !scaled.isRecycled) {
+                scaled.recycle()
+            }
+            copy
         }
     }
 

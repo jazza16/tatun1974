@@ -2,6 +2,8 @@
 <paths>
     <cache-path name="exported_reports" path="exported_reports/" />
     <cache-path name="cache" path="." />
+    <files-path name="field_docs_temp" path="field_docs_temp/" />
+    <files-path name="field_docs" path="field_docs/" />
     <files-path name="files" path="." />
     <external-files-path name="external_files" path="." />
     <external-cache-path name="external_cache" path="." />

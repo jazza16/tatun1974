@@ -442,9 +442,9 @@ object ImageUtils {
     }
 
     /**
-     * Decodes a captured photo file safely with subsampling (preventing OOM on high-MP sensors),
-     * validates encoded byte completeness to prevent truncated glitch renders,
-     * and applies EXIF orientation correction so portrait/landscape photos appear upright.
+     * Decodes a captured photo file safely using streaming `BitmapFactory.decodeFile` with subsampling
+     * (avoiding loading multi-MB camera JPEGs into heap via `readBytes()`), checks header completeness,
+     * handles `OutOfMemoryError` with progressive downsampling fallback, and applies EXIF rotation.
      */
     fun decodeCapturedFileSafely(
         filePath: String,
@@ -452,33 +452,82 @@ object ImageUtils {
     ): Bitmap? {
         val file = File(filePath)
         if (!file.exists() || file.length() < 32L) return null
+        if (!hasValidImageFileHeader(file)) return null
 
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsOk = try {
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            bounds.outWidth >= 16 && bounds.outHeight >= 16
+        } catch (_: Throwable) {
+            false
+        }
+        if (!boundsOk) return null
+
+        val srcW = bounds.outWidth
+        val srcH = bounds.outHeight
+        val attempts = listOf(
+            maxDimension to Bitmap.Config.ARGB_8888,
+            1024 to Bitmap.Config.ARGB_8888,
+            768 to Bitmap.Config.RGB_565
+        )
+
+        for ((targetDim, config) in attempts) {
+            var decoded: Bitmap? = null
+            var rotated: Bitmap? = null
+            try {
+                var sampleSize = 1
+                val target = targetDim * 2
+                while ((srcW / sampleSize) > target || (srcH / sampleSize) > target) {
+                    sampleSize *= 2
+                }
+
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = config
+                }
+                decoded = BitmapFactory.decodeFile(file.absolutePath, decodeOpts) ?: return null
+                if (decoded.width < 16 || decoded.height < 16) return null
+
+                rotated = applyExifRotationIfNeeded(file.absolutePath, decoded)
+                if (rotated !== decoded && !decoded.isRecycled) {
+                    decoded.recycle()
+                }
+                val optimized = optimizeReportBitmap(rotated, targetDim)
+                if (optimized !== rotated && !rotated.isRecycled) {
+                    rotated.recycle()
+                }
+                return optimized
+            } catch (_: OutOfMemoryError) {
+                if (rotated != null && !rotated.isRecycled) rotated.recycle()
+                if (decoded != null && !decoded.isRecycled) decoded.recycle()
+                System.gc()
+            } catch (_: Throwable) {
+                if (rotated != null && !rotated.isRecycled) rotated.recycle()
+                if (decoded != null && !decoded.isRecycled) decoded.recycle()
+                return null
+            }
+        }
+        return null
+    }
+
+    private fun hasValidImageFileHeader(file: File): Boolean {
         return try {
-            val fileBytes = file.readBytes()
-            if (!isValidEncodedImageBytes(fileBytes)) return null
-
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(fileBytes, 0, fileBytes.size, bounds)
-            val srcW = bounds.outWidth
-            val srcH = bounds.outHeight
-            if (srcW < 16 || srcH < 16) return null
-
-            var sampleSize = 1
-            val target = maxDimension * 2
-            while ((srcW / sampleSize) > target || (srcH / sampleSize) > target) {
-                sampleSize *= 2
-            }
-
-            val decodeOpts = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val decoded = BitmapFactory.decodeByteArray(fileBytes, 0, fileBytes.size, decodeOpts) ?: return null
-            if (decoded.width < 16 || decoded.height < 16) return null
-            val rotated = applyExifRotationIfNeeded(file.absolutePath, decoded)
-            optimizeReportBitmap(rotated, maxDimension)
-        } catch (_: Exception) {
-            null
+            val header = ByteArray(16)
+            val readCount = java.io.FileInputStream(file).use { it.read(header) }
+            if (readCount < 12) return false
+            val b0 = header[0].toInt() and 0xFF
+            val b1 = header[1].toInt() and 0xFF
+            val isJpeg = b0 == 0xFF && b1 == 0xD8
+            val isPng = b0 == 0x89 && b1 == 0x50 &&
+                (header[2].toInt() and 0xFF) == 0x4E &&
+                (header[3].toInt() and 0xFF) == 0x47
+            val isWebp = header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte() &&
+                header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte() &&
+                header[8] == 'W'.code.toByte() && header[9] == 'E'.code.toByte() &&
+                header[10] == 'B'.code.toByte() && header[11] == 'P'.code.toByte()
+            isJpeg || isPng || isWebp
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -501,7 +550,7 @@ object ImageUtils {
                 val matrix = Matrix().apply { postRotate(degrees) }
                 Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             bitmap
         }
     }

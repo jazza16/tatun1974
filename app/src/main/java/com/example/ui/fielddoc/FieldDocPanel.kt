@@ -1,15 +1,10 @@
 package com.example.ui.fielddoc
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -95,6 +90,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,31 +111,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.data.fielddoc.FieldDocKegiatan
-import com.example.data.fielddoc.FieldDocManager
 import com.example.data.fielddoc.FieldDocSyncManager
 import com.example.data.fielddoc.FieldDocumentationEntity
-import com.example.data.local.AppDatabase
 import com.example.data.local.LaporanHarian
-import com.example.util.ReportExporter
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 // Palet Tactical Dark HUD (konsisten dengan modul Komando TRC & JITUPASNA)
@@ -155,7 +139,6 @@ private val HudSlate = Color(0xFF475569)
 private val HudTextPrimary = Color(0xFFF1F5F9)
 private val HudTextSecondary = Color(0xFF94A3B8)
 
-private const val MAX_PREVIEW_SIDE_PX = 1600
 private const val TWENTY_FOUR_HOURS_MS = 24L * 60L * 60L * 1000L
 
 private val KEGIATAN_OPTIONS = listOf(
@@ -219,7 +202,8 @@ fun FieldDocPanel(
     officerRole: String,
     incidentId: String,
     poskoId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: FieldDocViewModel = viewModel()
 ) {
     if (isCitizenOrGuestRole(officerRole)) {
         FieldDocAccessDeniedCard(modifier = modifier)
@@ -231,240 +215,160 @@ fun FieldDocPanel(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val selectedIncidentId = remember(incidentId) { incidentId.trim().ifEmpty { "INCIDENT_AKTIF" } }
-
-    // Dependensi lokal & cloud
-    val db = remember(context) { AppDatabase.getDatabase(context) }
-    val fieldDocDao = remember(db) { db.fieldDocDao() }
-    val laporanHarianDao = remember(db) { db.laporanHarianDao() }
-    val firestore = remember { FirebaseFirestore.getInstance() }
-    val storage = remember { FirebaseStorage.getInstance() }
-
-    val manager = remember(fieldDocDao, firestore, storage, context) {
-        FieldDocManager(
-            dao = fieldDocDao,
-            firestore = firestore,
-            storage = storage,
-            appContext = context.applicationContext ?: context
-        )
+    LaunchedEffect(selectedIncidentId) {
+        viewModel.setIncidentId(selectedIncidentId)
     }
-    val syncManager = remember(fieldDocDao, firestore, storage, context) {
-        FieldDocSyncManager(
-            dao = fieldDocDao,
-            firestore = firestore,
-            storage = storage,
-            context = context.applicationContext ?: context
-        )
+
+    // Event snackbar & toast dari ViewModel
+    LaunchedEffect(viewModel) {
+        viewModel.snackbarEvents.collect { msg ->
+            snackbarHostState.showSnackbar(
+                message = msg,
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+    LaunchedEffect(viewModel, context) {
+        viewModel.toastEvents.collect { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
     }
 
     // Pantau jaringan & auto-sync saat online
-    DisposableEffect(syncManager, context) {
-        syncManager.observeConnectivityAndSync(context, scope)
-        onDispose { syncManager.unregisterConnectivityObserver(context) }
+    DisposableEffect(viewModel.syncManager, context) {
+        viewModel.syncManager.observeConnectivityAndSync(context, scope)
+        onDispose { viewModel.syncManager.unregisterConnectivityObserver(context) }
     }
 
-    val docs by remember(manager, selectedIncidentId) {
-        manager.getDocsByIncidentFlow(selectedIncidentId)
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val docs by viewModel.docs.collectAsStateWithLifecycle()
+    val dailyReports by viewModel.dailyReports.collectAsStateWithLifecycle()
+    val vmPhotoUri by viewModel.photoUri.collectAsStateWithLifecycle()
+    val capturedBitmap by viewModel.capturedBitmap.collectAsStateWithLifecycle()
+    val bpbdLogoBitmap by viewModel.bpbdLogo.collectAsStateWithLifecycle()
+    val selectedKegiatan by viewModel.selectedKegiatan.collectAsStateWithLifecycle()
+    val judul by viewModel.judul.collectAsStateWithLifecycle()
+    val deskripsi by viewModel.deskripsi.collectAsStateWithLifecycle()
+    val judulError by viewModel.judulError.collectAsStateWithLifecycle()
+    val gpsLat by viewModel.gpsLat.collectAsStateWithLifecycle()
+    val gpsLon by viewModel.gpsLon.collectAsStateWithLifecycle()
+    val gpsAccuracy by viewModel.gpsAccuracy.collectAsStateWithLifecycle()
+    val isFetchingGps by viewModel.isFetchingGps.collectAsStateWithLifecycle()
+    val isDecodingImage by viewModel.isDecodingImage.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
 
-    val dailyReports by remember(laporanHarianDao) {
-        laporanHarianDao.getAllLaporanHarian()
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Sinkronkan photoUri antara ViewModel (SavedStateHandle) dan rememberSaveable
+    var saveablePhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(vmPhotoUri) {
+        if (vmPhotoUri != saveablePhotoUri) {
+            saveablePhotoUri = vmPhotoUri
+        }
+    }
+    LaunchedEffect(saveablePhotoUri) {
+        if (!saveablePhotoUri.isNullOrBlank() && vmPhotoUri.isNullOrBlank()) {
+            viewModel.restorePhotoUriFromSaveable(saveablePhotoUri)
+        }
+    }
 
     val pendingCount = remember(docs) { docs.count { it.syncStatus != FieldDocSyncManager.SYNC_SENT_CLOUD } }
     val syncedCount = remember(docs) { docs.count { it.syncStatus == FieldDocSyncManager.SYNC_SENT_CLOUD } }
 
-    // State form input & media
-    var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var capturedUri by remember { mutableStateOf<Uri?>(null) }
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedKegiatan by remember { mutableStateOf(FieldDocKegiatan.EVAKUASI) }
     var kegiatanDropdownExpanded by remember { mutableStateOf(false) }
-    var judul by remember { mutableStateOf("") }
-    var deskripsi by remember { mutableStateOf("") }
-    var judulError by remember { mutableStateOf<String?>(null) }
-
-    // State GPS
-    var gpsLat by remember { mutableStateOf<Double?>(null) }
-    var gpsLon by remember { mutableStateOf<Double?>(null) }
-    var gpsAccuracy by remember { mutableStateOf<Float?>(null) }
-    var isFetchingGps by remember { mutableStateOf(false) }
-
-    // State operasi & dialog
-    var saving by remember { mutableStateOf(false) }
-    var isSyncing by remember { mutableStateOf(false) }
     var detailDoc by remember { mutableStateOf<FieldDocumentationEntity?>(null) }
     var linkTargetDoc by remember { mutableStateOf<FieldDocumentationEntity?>(null) }
     var deleteTargetDoc by remember { mutableStateOf<FieldDocumentationEntity?>(null) }
 
-    val bpbdLogoBitmap = remember(context) {
-        runCatching { ReportExporter.getCleanTransparentLogo(context, isMukomukoShield = false) }.getOrNull()
-    }
-
-    fun clearCapturedForm() {
-        capturedBitmap = null
-        capturedUri = null
-        judul = ""
-        deskripsi = ""
-        judulError = null
-        selectedKegiatan = FieldDocKegiatan.EVAKUASI
-        kegiatanDropdownExpanded = false
-    }
-
-    fun triggerGpsFetch() {
-        isFetchingGps = true
-        fetchCurrentLocationWithAccuracy(
-            context = context,
-            onResult = { lat, lon, acc ->
-                gpsLat = lat
-                gpsLon = lon
-                gpsAccuracy = acc
-                isFetchingGps = false
-            },
-            onError = { message ->
-                isFetchingGps = false
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
-
-    fun loadBitmapFromUri(uri: Uri) {
-        scope.launch {
-            val decoded = withContext(Dispatchers.IO) {
-                decodeSampledAndRotatedBitmap(context, uri, MAX_PREVIEW_SIDE_PX)
-            }
-            if (decoded != null) {
-                capturedUri = uri
-                capturedBitmap = decoded
-                judulError = null
-            } else {
-                snackbarHostState.showSnackbar(
-                    message = "Gagal memuat foto. Silakan coba ambil ulang.",
-                    duration = SnackbarDuration.Short
-                )
-            }
-        }
-    }
-
-    // Launcher izin lokasi
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
+    // Callback terbaru dibungkus rememberUpdatedState agar ActivityResultLauncher aman terhadap recomposition
+    val currentContext by rememberUpdatedState(context)
+    val onLocationGrantResult by rememberUpdatedState<(Map<String, Boolean>) -> Unit> { grants ->
         val fineGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
         val coarseGranted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (fineGranted || coarseGranted) {
-            triggerGpsFetch()
+            viewModel.triggerGpsFetch()
         } else {
-            isFetchingGps = false
             Toast.makeText(
-                context,
+                currentContext,
                 "Izin lokasi diperlukan untuk watermark GPS otomatis.",
                 Toast.LENGTH_SHORT
             ).show()
         }
     }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+        onResult = { grants -> onLocationGrantResult(grants) }
+    )
 
-    fun requestOrFetchGps() {
-        if (hasLocationPermission(context)) {
-            triggerGpsFetch()
+    val requestOrFetchGps by rememberUpdatedState {
+        if (hasLocationPermission(currentContext)) {
+            viewModel.triggerGpsFetch()
         } else {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+            runCatching {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
                 )
-            )
+            }
         }
     }
 
     // Ambil GPS otomatis saat panel dibuka
     LaunchedEffect(Unit) {
-        if (hasLocationPermission(context)) {
-            triggerGpsFetch()
+        if (gpsLat == null && hasLocationPermission(context)) {
+            viewModel.triggerGpsFetch()
         }
     }
 
-    // Launcher kamera (TakePicture)
+    // Launcher kamera (TakePicture) aman recomposition & delegate ke ViewModel (Dispatchers.IO)
+    val onTakePictureResult by rememberUpdatedState<(Boolean) -> Unit> { success ->
+        viewModel.onCameraCaptureResult(
+            success = success,
+            hasLocationPerm = hasLocationPermission(currentContext)
+        )
+    }
     val takePictureLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        val uri = pendingCameraUri
-        pendingCameraUri = null
-        if (success && uri != null) {
-            loadBitmapFromUri(uri)
-            if (gpsLat == null && hasLocationPermission(context)) {
-                triggerGpsFetch()
+        contract = ActivityResultContracts.TakePicture(),
+        onResult = { success -> onTakePictureResult(success) }
+    )
+
+    val launchCameraCapture by rememberUpdatedState {
+        viewModel.prepareAndLaunchCamera { uri ->
+            runCatching {
+                takePictureLauncher.launch(uri)
+            }.onFailure { e ->
+                viewModel.onCameraLaunchFailed(e)
             }
         }
     }
 
-    fun launchCameraCapture() {
-        val uri = createCameraTempUri(context)
-        if (uri == null) {
-            Toast.makeText(context, "Gagal menyiapkan berkas kamera sementara.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        pendingCameraUri = uri
-        runCatching {
-            takePictureLauncher.launch(uri)
-        }.onFailure { e ->
-            pendingCameraUri = null
-            Toast.makeText(context, "Tidak dapat membuka kamera: ${e.message}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // Launcher izin kamera
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
+    val onCameraPermissionResult by rememberUpdatedState<(Boolean) -> Unit> { granted ->
         if (granted) {
             launchCameraCapture()
         } else {
             Toast.makeText(
-                context,
+                currentContext,
                 "Izin kamera diperlukan untuk mengambil foto dokumentasi.",
                 Toast.LENGTH_SHORT
             ).show()
         }
     }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted -> onCameraPermissionResult(granted) }
+    )
 
     // Launcher galeri berbasis Android Photo Picker (tanpa izin penyimpanan luas / patuh Play Policy)
+    val onPickGalleryResult by rememberUpdatedState<(Uri?) -> Unit> { uri ->
+        viewModel.onGalleryImageSelected(
+            uri = uri,
+            hasLocationPerm = hasLocationPermission(currentContext)
+        )
+    }
     val pickGalleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            loadBitmapFromUri(uri)
-            if (gpsLat == null && hasLocationPermission(context)) {
-                triggerGpsFetch()
-            }
-        }
-    }
-
-    fun triggerManualSync() {
-        if (isSyncing) return
-        val hadPending = pendingCount > 0
-        scope.launch {
-            isSyncing = true
-            try {
-                val okDocs = syncManager.syncPendingToFirestore()
-                val okLinks = syncManager.syncLinksToFirestore()
-                if (hadPending && okDocs && okLinks) {
-                    snackbarHostState.showSnackbar(
-                        message = "Dokumentasi berhasil disinkronkan",
-                        duration = SnackbarDuration.Short
-                    )
-                } else if (!okDocs) {
-                    snackbarHostState.showSnackbar(
-                        message = "Sinkronisasi tertunda — perangkat sedang offline atau server sibuk",
-                        duration = SnackbarDuration.Short
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } finally {
-                isSyncing = false
-            }
-        }
-    }
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri -> onPickGalleryResult(uri) }
+    )
 
     Box(
         modifier = modifier
@@ -486,7 +390,7 @@ fun FieldDocPanel(
                     syncedCount = syncedCount,
                     pendingCount = pendingCount,
                     isSyncing = isSyncing,
-                    onSyncClick = { triggerManualSync() }
+                    onSyncClick = { viewModel.triggerManualSync(hasPending = pendingCount > 0) }
                 )
             }
 
@@ -500,10 +404,18 @@ fun FieldDocPanel(
                             ) {
                                 launchCameraCapture()
                             } else {
-                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                runCatching {
+                                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                }.onFailure { e ->
+                                    Toast.makeText(
+                                        context,
+                                        "Gagal meminta izin kamera: ${e.message}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                         },
-                        enabled = !saving,
+                        enabled = !saving && !isDecodingImage,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
@@ -530,11 +442,19 @@ fun FieldDocPanel(
 
                     OutlinedButton(
                         onClick = {
-                            pickGalleryLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
+                            runCatching {
+                                pickGalleryLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }.onFailure { e ->
+                                Toast.makeText(
+                                    context,
+                                    "Tidak dapat membuka galeri foto: ${e.message}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         },
-                        enabled = !saving,
+                        enabled = !saving && !isDecodingImage,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -550,7 +470,7 @@ fun FieldDocPanel(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pilih dari Galeri",
+                            text = if (isDecodingImage) "Memuat foto..." else "Pilih dari Galeri",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -560,15 +480,15 @@ fun FieldDocPanel(
 
             // 3. FORM INPUT (Muncul setelah foto diambil/dipilih)
             item(key = "input_form") {
+                val activeBitmap = capturedBitmap?.takeIf { !it.isRecycled }
                 AnimatedVisibility(
-                    visible = capturedBitmap != null,
+                    visible = activeBitmap != null,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically()
                 ) {
-                    val bmp = capturedBitmap
-                    if (bmp != null) {
+                    if (activeBitmap != null) {
                         FieldDocInputFormCard(
-                            bitmap = bmp,
+                            bitmap = activeBitmap,
                             bpbdLogo = bpbdLogoBitmap,
                             officerName = officerName,
                             officerNip = officerNip,
@@ -576,81 +496,33 @@ fun FieldDocPanel(
                             dropdownExpanded = kegiatanDropdownExpanded,
                             onDropdownExpandedChange = { kegiatanDropdownExpanded = it },
                             onKegiatanSelected = {
-                                selectedKegiatan = it
+                                viewModel.setSelectedKegiatan(it)
                                 kegiatanDropdownExpanded = false
                             },
                             judul = judul,
-                            onJudulChange = {
-                                judul = it
-                                if (judulError != null && it.isNotBlank()) judulError = null
-                            },
+                            onJudulChange = { viewModel.setJudul(it) },
                             judulError = judulError,
                             deskripsi = deskripsi,
-                            onDeskripsiChange = { deskripsi = it },
+                            onDeskripsiChange = { viewModel.setDeskripsi(it) },
                             gpsLat = gpsLat,
                             gpsLon = gpsLon,
                             gpsAccuracy = gpsAccuracy,
                             isFetchingGps = isFetchingGps,
                             onRefreshGps = { requestOrFetchGps() },
                             saving = saving,
-                            onCancel = { clearCapturedForm() },
+                            onCancel = {
+                                kegiatanDropdownExpanded = false
+                                saveablePhotoUri = null
+                                viewModel.clearCapturedForm()
+                            },
                             onSave = {
-                                val cleanJudul = judul.trim()
-                                if (cleanJudul.isEmpty()) {
-                                    judulError = "Judul dokumentasi wajib diisi."
-                                    return@FieldDocInputFormCard
-                                }
-                                if (saving) return@FieldDocInputFormCard
-
-                                scope.launch {
-                                    saving = true
-                                    try {
-                                        manager.buatDokumentasi(
-                                            incidentId = selectedIncidentId,
-                                            poskoId = poskoId,
-                                            kegiatan = selectedKegiatan,
-                                            judul = cleanJudul,
-                                            deskripsi = deskripsi.takeIf { it.isNotBlank() },
-                                            bitmap = bmp,
-                                            latitude = gpsLat,
-                                            longitude = gpsLon,
-                                            akurasiGps = gpsAccuracy,
-                                            petugasNip = officerNip,
-                                            petugasName = officerName.ifBlank { "Petugas Lapangan" },
-                                            petugasRole = officerRole
-                                        )
-                                        clearCapturedForm()
-                                        snackbarHostState.showSnackbar(
-                                            message = "Dokumentasi tersimpan, akan di-sync saat online",
-                                            duration = SnackbarDuration.Short
-                                        )
-
-                                        // Coba relay ke Cloud di background
-                                        isSyncing = true
-                                        try {
-                                            val synced = syncManager.syncPendingToFirestore()
-                                            if (synced) {
-                                                snackbarHostState.showSnackbar(
-                                                    message = "Dokumentasi berhasil disinkronkan",
-                                                    duration = SnackbarDuration.Short
-                                                )
-                                            }
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } finally {
-                                            isSyncing = false
-                                        }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        snackbarHostState.showSnackbar(
-                                            message = "Gagal menyimpan dokumentasi: ${e.message}",
-                                            duration = SnackbarDuration.Long
-                                        )
-                                    } finally {
-                                        saving = false
-                                    }
-                                }
+                                viewModel.saveDocumentation(
+                                    incidentId = selectedIncidentId,
+                                    poskoId = poskoId,
+                                    officerNip = officerNip,
+                                    officerName = officerName,
+                                    officerRole = officerRole
+                                )
                             }
                         )
                     }
@@ -749,27 +621,11 @@ fun FieldDocPanel(
             onSelectReport = { laporan ->
                 linkTargetDoc = null
                 val reportKey = "LH-${laporan.id}"
-                scope.launch {
-                    try {
-                        manager.linkToDailyReport(
-                            docId = doc.docId,
-                            reportId = reportKey,
-                            linkedByNip = officerNip
-                        )
-                        snackbarHostState.showSnackbar(
-                            message = "Ditautkan ke Laporan Harian #$reportKey",
-                            duration = SnackbarDuration.Short
-                        )
-                        syncManager.syncLinksToFirestore()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        snackbarHostState.showSnackbar(
-                            message = "Gagal menautkan laporan: ${e.message}",
-                            duration = SnackbarDuration.Short
-                        )
-                    }
-                }
+                viewModel.linkToDailyReport(
+                    docId = doc.docId,
+                    reportKey = reportKey,
+                    officerNip = officerNip
+                )
             }
         )
     }
@@ -798,22 +654,7 @@ fun FieldDocPanel(
                 Button(
                     onClick = {
                         deleteTargetDoc = null
-                        scope.launch {
-                            try {
-                                manager.hapusDokumentasi(doc.docId)
-                                snackbarHostState.showSnackbar(
-                                    message = "Dokumentasi berhasil dihapus",
-                                    duration = SnackbarDuration.Short
-                                )
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                snackbarHostState.showSnackbar(
-                                    message = "Gagal menghapus: ${e.message}",
-                                    duration = SnackbarDuration.Short
-                                )
-                            }
-                        }
+                        viewModel.deleteDocumentation(doc.docId)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HudRed,
@@ -1937,70 +1778,7 @@ private fun hudTextFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedContainerColor = HudBg
 )
 
-// ==================== HELPER KAMERA & BITMAP ====================
-
-private fun createCameraTempUri(context: Context): Uri? = runCatching {
-    val dir = File(context.cacheDir, "field_docs_temp").apply { if (!exists()) mkdirs() }
-    val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
-    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-}.getOrNull()
-
-private fun decodeSampledAndRotatedBitmap(
-    context: Context,
-    uri: Uri,
-    maxSidePx: Int
-): Bitmap? = runCatching {
-    val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream, null, boundsOpts)
-    }
-
-    val rawW = boundsOpts.outWidth
-    val rawH = boundsOpts.outHeight
-    if (rawW <= 0 || rawH <= 0) return null
-
-    var sampleSize = 1
-    val longest = max(rawW, rawH)
-    while (longest / sampleSize > maxSidePx) {
-        sampleSize *= 2
-    }
-
-    val decodeOpts = BitmapFactory.Options().apply {
-        inSampleSize = sampleSize
-        inPreferredConfig = Bitmap.Config.ARGB_8888
-    }
-    val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream, null, decodeOpts)
-    } ?: return null
-
-    val rotationDegrees = readExifRotationDegrees(context, uri)
-    if (rotationDegrees == 0f) return decoded
-
-    val matrix = Matrix().apply { postRotate(rotationDegrees) }
-    val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-    if (rotated !== decoded && !decoded.isRecycled) {
-        decoded.recycle()
-    }
-    rotated
-}.getOrNull()
-
-private fun readExifRotationDegrees(context: Context, uri: Uri): Float = runCatching {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            val exif = ExifInterface(stream)
-            when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                else -> 0f
-            }
-        } ?: 0f
-    } else {
-        0f
-    }
-}.getOrDefault(0f)
-
-// ==================== HELPER GPS FETCH ====================
+// ==================== HELPER GPS PERMISSION ====================
 
 private fun hasLocationPermission(context: Context): Boolean {
     val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -2008,47 +1786,4 @@ private fun hasLocationPermission(context: Context): Boolean {
     val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
     return fine || coarse
-}
-
-@SuppressLint("MissingPermission")
-private fun fetchCurrentLocationWithAccuracy(
-    context: Context,
-    onResult: (lat: Double, lon: Double, accuracy: Float?) -> Unit,
-    onError: (String) -> Unit
-) {
-    if (!hasLocationPermission(context)) {
-        onError("Izin lokasi belum diberikan.")
-        return
-    }
-    val client = LocationServices.getFusedLocationProviderClient(context)
-    val cancellationToken = CancellationTokenSource()
-    client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancellationToken.token)
-        .addOnSuccessListener { location ->
-            if (location != null) {
-                onResult(
-                    location.latitude,
-                    location.longitude,
-                    if (location.hasAccuracy()) location.accuracy else null
-                )
-            } else {
-                client.lastLocation
-                    .addOnSuccessListener { fallback ->
-                        if (fallback != null) {
-                            onResult(
-                                fallback.latitude,
-                                fallback.longitude,
-                                if (fallback.hasAccuracy()) fallback.accuracy else null
-                            )
-                        } else {
-                            onError("Sinyal GPS belum tersedia.")
-                        }
-                    }
-                    .addOnFailureListener { e ->
-                        onError("Gagal membaca GPS: ${e.message}")
-                    }
-            }
-        }
-        .addOnFailureListener { e ->
-            onError("Gagal membaca GPS: ${e.message}")
-        }
 }
