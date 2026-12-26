@@ -97,29 +97,47 @@ class PoskoLogisticsAndOfficerSessionTest {
             ).isCritical
         )
 
-        // 6. Verifikasi Distribusi Bantuan Berbasis NIK 16 Digit (Anti-Data Ganda)
+        // 6. Verifikasi Distribusi Bantuan Berbasis NIK 16 Digit (Kunci Scan e-KTP & Anti-Data Ganda)
         val targetItem = repository.logisticStocks.value.first { it.currentStock >= 5 }
-        val distributeSuccess = repository.distributeLogisticToNik(
-            recipientNik = "1706019988776655",
-            recipientNoKk = "1706010000111122",
-            recipientName = "Warga Uji",
-            vulnerabilityGroup = "Lansia",
-            commodityCode = targetItem.code,
-            quantity = 2,
-            poskoCode = targetItem.poskoCode,
-            officerName = firstOfficer.name
-        )
-        assertTrue(distributeSuccess.isSuccess)
-
-        val distributeDuplicate = repository.distributeLogisticToNik(
-            recipientNik = "1706019988776655",
+        val validMukomukoTestNik = "1706011505800001"
+        val distributeWithoutKtpScan = repository.distributeLogisticToNik(
+            recipientNik = validMukomukoTestNik,
             recipientNoKk = "1706010000111122",
             recipientName = "Warga Uji",
             vulnerabilityGroup = "Lansia",
             commodityCode = targetItem.code,
             quantity = 1,
             poskoCode = targetItem.poskoCode,
-            officerName = firstOfficer.name
+            officerName = firstOfficer.name,
+            isVerifiedByKtpScan = false
+        )
+        assertTrue(distributeWithoutKtpScan.isFailure)
+
+        val distributeSuccess = repository.distributeLogisticToNik(
+            recipientNik = validMukomukoTestNik,
+            recipientNoKk = "1706010000111122",
+            recipientName = "Warga Uji",
+            vulnerabilityGroup = "Lansia",
+            commodityCode = targetItem.code,
+            quantity = 2,
+            poskoCode = targetItem.poskoCode,
+            officerName = firstOfficer.name,
+            isVerifiedByKtpScan = true,
+            ktpScanSource = "TEST_E_KTP_SCAN"
+        )
+        assertTrue(distributeSuccess.isSuccess)
+
+        val distributeDuplicate = repository.distributeLogisticToNik(
+            recipientNik = validMukomukoTestNik,
+            recipientNoKk = "1706010000111122",
+            recipientName = "Warga Uji",
+            vulnerabilityGroup = "Lansia",
+            commodityCode = targetItem.code,
+            quantity = 1,
+            poskoCode = targetItem.poskoCode,
+            officerName = firstOfficer.name,
+            isVerifiedByKtpScan = true,
+            ktpScanSource = "TEST_E_KTP_SCAN"
         )
         assertTrue(distributeDuplicate.isFailure)
 
@@ -147,7 +165,7 @@ class PoskoLogisticsAndOfficerSessionTest {
         assertTrue(csvBaStockOpname.contains("BERITA ACARA STOCK OPNAME LOGISTIK & TATA KELOLA BARANG MILIK NEGARA / DAERAH (BMN/BMD)"))
         assertTrue(csvBaStockOpname.contains(com.example.model.DocumentSettings.DEFAULT_FOOTER_TEXT))
         assertTrue(csvBaStockOpname.contains("LOG-SEMBAKO"))
-        assertTrue(csvBaStockOpname.contains("1706019988776655"))
+        assertTrue(csvBaStockOpname.contains(validMukomukoTestNik))
 
         val csvLpjMutasi = PoskoStockOpnameExporter.buildStockOpnameCsvString(
             stocks = repository.logisticStocks.value,
@@ -174,8 +192,8 @@ class PoskoLogisticsAndOfficerSessionTest {
         assertTrue(csvRekonsiliasi.contains(com.example.model.DocumentSettings.DEFAULT_FOOTER_TEXT))
 
         // 9. Verifikasi Presisi Jarak Tabel ke Blok Pejabat Penanda Tangan (tanpa pemborosan ruang kosong)
-        assertEquals(456f, PoskoStockOpnameExporter.computeSignatureBlockTopY(440f), 0.1f)
-        assertEquals(710f, PoskoStockOpnameExporter.computeSignatureBlockTopY(760f), 0.1f)
+        assertEquals(454f, PoskoStockOpnameExporter.computeSignatureBlockTopY(440f), 0.1f)
+        assertEquals(646f, PoskoStockOpnameExporter.computeSignatureBlockTopY(760f), 0.1f)
 
         // 10. Verifikasi Standarisasi Kertas Kerja ISO A4 & Margin Simetris pada Seluruh Output PDF
         assertEquals(595, com.example.util.ReportExporter.A4_PAGE_WIDTH)

@@ -140,3 +140,12 @@
 -keep class com.example.util.QrCodeGenerator { *; }
 -keep class com.example.util.QrMatrix { *; }
 
+# 13. Workaround R8 full mode + Jetpack Compose VerifyError pada Release APK
+-keep class com.example.ui.components.OfficerDashboardConsoleViewKt { *; }
+-keep class com.example.ui.components.** { *; }
+-keep class androidx.compose.** { *; }
+-keepclassmembers class * {
+    @androidx.compose.runtime.Composable <methods>;
+}
+# Workaround sementara sampai refactor composable terverifikasi penuh di release build
+-dontoptimize

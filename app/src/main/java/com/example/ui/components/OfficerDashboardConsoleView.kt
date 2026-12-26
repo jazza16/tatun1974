@@ -109,49 +109,69 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
+ * Bundle state UI dan parameter data untuk [OfficerDashboardConsoleView].
+ * Mengelompokkan parameter agar signature @Composable tetap ringkas dan aman terhadap R8.
+ */
+data class OfficerDashboardUiState(
+    val reports: List<CitizenDisasterReport>,
+    val currentDistrict: District,
+    val isOfficerLoggedIn: Boolean,
+    val officerName: String,
+    val officerBadgeId: String,
+    val officerShift: String,
+    val officerRole: String = OfficerRoles.PETUGAS_JAGA,
+    val openTteInboxRequestId: Int = 0,
+    val initialTteRequestId: String? = null,
+    val openTrcCommandRequestId: Int = 0,
+    val initialTrcSubTab: Int = 0,
+    val initialIcInstructionId: String? = null,
+    val openPoskoLogisticsRequestId: Int = 0,
+    val capSyncResult: BmkgNowcastingCapSyncResult? = null,
+    val hydroAnomalySnapshot: HydrometeorologyAnomalySnapshot? = null,
+    val tmaObservations: List<TmaObservationRecord> = emptyList(),
+    val latestEarthquake: BmkgEarthquake? = null
+)
+
+/**
+ * Bundle seluruh callback aksi dan navigasi untuk [OfficerDashboardConsoleView].
+ */
+data class OfficerDashboardCallbacks(
+    val onLoginClick: () -> Unit,
+    val onLogoutClick: () -> Unit,
+    val onUpdateReportStatus: (String, String) -> Unit,
+    val onUpdateReportStatusAndNotes: ((String, String, String) -> Unit)? = null,
+    val onDeleteReport: ((String) -> Unit)? = null,
+    val onViewPhoto: (String, CitizenDisasterReport) -> Unit,
+    val onSyncReports: (((Int) -> Unit) -> Unit)? = null,
+    val onOpenKrbRtrwTab: (() -> Unit)? = null,
+    val onTteInboxRouteConsumed: (() -> Unit)? = null,
+    val onTrcCommandRouteConsumed: (() -> Unit)? = null,
+    val onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
+    val onLoadMoreReports: (() -> Unit)? = null
+)
+
+/**
  * Modul Petugas Dashboard Aman (Khusus Staf Pusdalops BPBD & Tim Reaksi Cepat TRC).
- * Modularized across OfficerDashboardState.kt, OfficerCommandBarSection.kt,
- * OfficerPersonnelRosterDialog.kt, and OfficerDashboardDialogs.kt so every compiled
- * method stays well below ART DexVerifier limits.
+ * Signature utama memakai bundle [OfficerDashboardUiState] + [OfficerDashboardCallbacks]
+ * dan state holder non-composable [OfficerDashboardState] untuk mencegah VerifyError
+ * pada R8 full mode + Jetpack Compose.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OfficerDashboardConsoleView(
-    reports: List<CitizenDisasterReport>,
-    currentDistrict: District,
-    isOfficerLoggedIn: Boolean,
-    officerName: String,
-    officerBadgeId: String,
-    officerShift: String,
-    officerRole: String = OfficerRoles.PETUGAS_JAGA,
-    onLoginClick: () -> Unit,
-    onLogoutClick: () -> Unit,
-    onUpdateReportStatus: (String, String) -> Unit,
-    onUpdateReportStatusAndNotes: ((String, String, String) -> Unit)? = null,
-    onDeleteReport: ((String) -> Unit)? = null,
-    onViewPhoto: (String, CitizenDisasterReport) -> Unit,
-    onSyncReports: (((Int) -> Unit) -> Unit)? = null,
-    onOpenKrbRtrwTab: (() -> Unit)? = null,
-    openTteInboxRequestId: Int = 0,
-    initialTteRequestId: String? = null,
-    onTteInboxRouteConsumed: (() -> Unit)? = null,
-    openTrcCommandRequestId: Int = 0,
-    initialTrcSubTab: Int = 0,
-    initialIcInstructionId: String? = null,
-    onTrcCommandRouteConsumed: (() -> Unit)? = null,
-    openPoskoLogisticsRequestId: Int = 0,
-    onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
-    capSyncResult: BmkgNowcastingCapSyncResult? = null,
-    hydroAnomalySnapshot: HydrometeorologyAnomalySnapshot? = null,
-    tmaObservations: List<TmaObservationRecord> = emptyList(),
-    latestEarthquake: BmkgEarthquake? = null,
-    onLoadMoreReports: (() -> Unit)? = null,
+    uiState: OfficerDashboardUiState,
+    callbacks: OfficerDashboardCallbacks,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val state = remember(context) { OfficerDashboardState(context) }
     val coroutineScope = rememberCoroutineScope()
     var showFieldDocModule by rememberSaveable { mutableStateOf(false) }
+
+    val officerRole = uiState.officerRole
+    val officerName = uiState.officerName
+    val officerBadgeId = uiState.officerBadgeId
+    val isOfficerLoggedIn = uiState.isOfficerLoggedIn
 
     val hasVerifiedOfficerSession = isOfficerLoggedIn && state.officerAuthManager.isOfficerLoggedIn()
     val isDemoSessionActive = hasVerifiedOfficerSession && state.officerAuthManager.isDemoSession()
@@ -185,11 +205,15 @@ fun OfficerDashboardConsoleView(
         hasVerifiedOfficerSession && SlaDelegationManager.isKalaksaRole(officerRole)
     }
     val isActiveSlaDelegate = remember(hasVerifiedOfficerSession, officerBadgeId, activeSlaMandate) {
-        val m = activeSlaMandate ?: return@remember false
-        hasVerifiedOfficerSession &&
-            officerBadgeId.trim().isNotBlank() &&
-            officerBadgeId.trim().equals(m.delegateNip.trim(), ignoreCase = true) &&
-            m.scope.contains("SLA_REASON", ignoreCase = true)
+        val mandate = activeSlaMandate
+        if (mandate == null) {
+            false
+        } else {
+            hasVerifiedOfficerSession &&
+                officerBadgeId.trim().isNotBlank() &&
+                officerBadgeId.trim().equals(mandate.delegateNip.trim(), ignoreCase = true) &&
+                mandate.scope.contains("SLA_REASON", ignoreCase = true)
+        }
     }
     val slaDialogMode = when {
         isKalaksaOrManajer -> "DIRECT"
@@ -199,39 +223,19 @@ fun OfficerDashboardConsoleView(
     val isAdminSessionForTteNotification = hasVerifiedOfficerSession &&
         state.officerAuthManager.isAdminTteNotificationExcludedSession()
 
-    val liveReports = remember(reports, state.realtimeCloudReports, isSandboxModeActive, sandboxReportsList) {
-        mergeLiveReports(reports, state.realtimeCloudReports, isSandboxModeActive, sandboxReportsList)
+    val liveReports = remember(uiState.reports, state.realtimeCloudReports, isSandboxModeActive, sandboxReportsList) {
+        mergeLiveReports(uiState.reports, state.realtimeCloudReports, isSandboxModeActive, sandboxReportsList)
     }
     val overdueSlaReports = remember(isSandboxModeActive, sandboxReportsList, overdueSlaEntities) {
-        if (isSandboxModeActive) {
-            sandboxReportsList.filter {
-                it.slaExceededAt != null &&
-                    it.kalaksaReason.isNullOrBlank() &&
-                    !CitizenReporterTypes.isSlaExempt(it.jenisPelapor)
-            }
-        } else {
-            overdueSlaEntities
-                .filterNot { CitizenReporterTypes.isSlaExempt(it.jenisPelapor) }
-                .map { e ->
-                    CitizenDisasterReport(
-                        id = e.id,
-                        disasterType = e.disasterType,
-                        incidentTime = e.incidentTime,
-                        incidentLocation = e.incidentLocation,
-                        district = e.district,
-                        village = e.village,
-                        latitude = e.latitude,
-                        longitude = e.longitude,
-                        status = e.status,
-                        slaExceededAt = e.slaExceededAt,
-                        kalaksaReason = e.kalaksaReason,
-                        jenisPelapor = e.jenisPelapor
-                    )
-                }
-        }
+        buildOverdueSlaReports(isSandboxModeActive, sandboxReportsList, overdueSlaEntities)
     }
     val activeSlaReport = remember(overdueSlaReports, state.selectedSlaReportId) {
-        overdueSlaReports.firstOrNull { it.id == state.selectedSlaReportId } ?: overdueSlaReports.firstOrNull()
+        val matched = overdueSlaReports.firstOrNull { it.id == state.selectedSlaReportId }
+        if (matched != null) {
+            matched
+        } else {
+            overdueSlaReports.firstOrNull()
+        }
     }
     val activeRosterList = remember(dbPersonnelList) {
         dbPersonnelList.map { p ->
@@ -239,7 +243,7 @@ fun OfficerDashboardConsoleView(
             OfficerProfile(
                 id = "officer_$cleanNip",
                 fullName = p.name,
-                nip = cleanNip.ifBlank { p.nip.trim() },
+                nip = if (cleanNip.isNotBlank()) cleanNip else p.nip.trim(),
                 role = p.role,
                 unit = p.unit,
                 shift = p.shift,
@@ -263,24 +267,24 @@ fun OfficerDashboardConsoleView(
         liveReports = liveReports,
         activeDevices = activeDevices,
         activeRosterList = activeRosterList,
-        openTteInboxRequestId = openTteInboxRequestId,
-        initialTteRequestId = initialTteRequestId,
-        onTteInboxRouteConsumed = onTteInboxRouteConsumed,
-        openTrcCommandRequestId = openTrcCommandRequestId,
-        initialTrcSubTab = initialTrcSubTab,
-        initialIcInstructionId = initialIcInstructionId,
-        onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
-        openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
-        onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
-        onSyncReports = onSyncReports,
-        onLogoutClick = onLogoutClick
+        openTteInboxRequestId = uiState.openTteInboxRequestId,
+        initialTteRequestId = uiState.initialTteRequestId,
+        onTteInboxRouteConsumed = callbacks.onTteInboxRouteConsumed,
+        openTrcCommandRequestId = uiState.openTrcCommandRequestId,
+        initialTrcSubTab = uiState.initialTrcSubTab,
+        initialIcInstructionId = uiState.initialIcInstructionId,
+        onTrcCommandRouteConsumed = callbacks.onTrcCommandRouteConsumed,
+        openPoskoLogisticsRequestId = uiState.openPoskoLogisticsRequestId,
+        onPoskoLogisticsRouteConsumed = callbacks.onPoskoLogisticsRouteConsumed,
+        onSyncReports = callbacks.onSyncReports,
+        onLogoutClick = callbacks.onLogoutClick
     )
 
     if (!hasVerifiedOfficerSession) {
         InternalModuleLockedScreen(
             moduleTitle = "Ruang Kerja Konsol Pusdalops",
             testTag = "officer_dashboard_locked",
-            onClose = onLoginClick,
+            onClose = callbacks.onLoginClick,
             modifier = modifier
         )
         return
@@ -290,16 +294,16 @@ fun OfficerDashboardConsoleView(
         context = context,
         state = state,
         coroutineScope = coroutineScope,
-        reports = reports,
+        reports = uiState.reports,
         liveReports = liveReports,
-        currentDistrict = currentDistrict,
+        currentDistrict = uiState.currentDistrict,
         isOfficerLoggedIn = isOfficerLoggedIn,
         hasVerifiedOfficerSession = hasVerifiedOfficerSession,
         isDemoSessionActive = isDemoSessionActive,
         isSandboxModeActive = isSandboxModeActive,
         officerName = officerName,
         officerBadgeId = officerBadgeId,
-        officerShift = officerShift,
+        officerShift = uiState.officerShift,
         officerRole = officerRole,
         currentUserRole = currentUserRole,
         isManajerRole = isManajerRole,
@@ -314,12 +318,12 @@ fun OfficerDashboardConsoleView(
         isSlowNetwork = isSlowNetwork,
         activeDevices = activeDevices,
         conflictLogs = conflictLogs,
-        onLoginClick = onLoginClick,
-        onLogoutClick = onLogoutClick,
-        onUpdateReportStatus = onUpdateReportStatus,
-        onDeleteReport = onDeleteReport,
-        onViewPhoto = onViewPhoto,
-        onLoadMoreReports = onLoadMoreReports,
+        onLoginClick = callbacks.onLoginClick,
+        onLogoutClick = callbacks.onLogoutClick,
+        onUpdateReportStatus = callbacks.onUpdateReportStatus,
+        onDeleteReport = callbacks.onDeleteReport,
+        onViewPhoto = callbacks.onViewPhoto,
+        onLoadMoreReports = callbacks.onLoadMoreReports,
         onOpenFieldDoc = { showFieldDocModule = true },
         modifier = modifier
     )
@@ -336,7 +340,7 @@ fun OfficerDashboardConsoleView(
         canValidateReports = canValidateReports,
         canDeleteReports = canDeleteReports,
         isAdminSessionForTteNotification = isAdminSessionForTteNotification,
-        currentDistrict = currentDistrict,
+        currentDistrict = uiState.currentDistrict,
         officerName = officerName,
         officerBadgeId = officerBadgeId,
         officerRole = officerRole,
@@ -345,19 +349,128 @@ fun OfficerDashboardConsoleView(
         pendingTteRequests = pendingTteRequests,
         showFieldDocModule = showFieldDocModule,
         onCloseFieldDoc = { showFieldDocModule = false },
-        capSyncResult = capSyncResult,
-        hydroAnomalySnapshot = hydroAnomalySnapshot,
-        tmaObservations = tmaObservations,
-        latestEarthquake = latestEarthquake,
+        capSyncResult = uiState.capSyncResult,
+        hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
+        tmaObservations = uiState.tmaObservations,
+        latestEarthquake = uiState.latestEarthquake,
         slaDialogMode = slaDialogMode,
         activeSlaMandate = activeSlaMandate,
         overdueSlaReports = overdueSlaReports,
         activeSlaReport = activeSlaReport,
-        onOpenKrbRtrwTab = onOpenKrbRtrwTab,
-        onDeleteReport = onDeleteReport,
-        onUpdateReportStatus = onUpdateReportStatus,
-        onUpdateReportStatusAndNotes = onUpdateReportStatusAndNotes
+        onOpenKrbRtrwTab = callbacks.onOpenKrbRtrwTab,
+        onDeleteReport = callbacks.onDeleteReport,
+        onUpdateReportStatus = callbacks.onUpdateReportStatus,
+        onUpdateReportStatusAndNotes = callbacks.onUpdateReportStatusAndNotes
     )
+}
+
+/**
+ * Overload kompatibilitas tipis (tanpa percabangan/elvis bertumpuk) agar pemanggil lama
+ * tetap terkompilasi tanpa memindahkan atau menghapus parameter apa pun.
+ */
+@Composable
+fun OfficerDashboardConsoleView(
+    reports: List<CitizenDisasterReport>,
+    currentDistrict: District,
+    isOfficerLoggedIn: Boolean,
+    officerName: String,
+    officerBadgeId: String,
+    officerShift: String,
+    officerRole: String = OfficerRoles.PETUGAS_JAGA,
+    onLoginClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onUpdateReportStatus: (String, String) -> Unit,
+    onUpdateReportStatusAndNotes: ((String, String, String) -> Unit)? = null,
+    onDeleteReport: ((String) -> Unit)? = null,
+    onViewPhoto: (String, CitizenDisasterReport) -> Unit,
+    onSyncReports: (((Int) -> Unit) -> Unit)? = null,
+    onOpenKrbRtrwTab: (() -> Unit)? = null,
+    openTteInboxRequestId: Int = 0,
+    initialTteRequestId: String? = null,
+    onTteInboxRouteConsumed: (() -> Unit)? = null,
+    openTrcCommandRequestId: Int = 0,
+    initialTrcSubTab: Int = 0,
+    initialIcInstructionId: String? = null,
+    onTrcCommandRouteConsumed: (() -> Unit)? = null,
+    openPoskoLogisticsRequestId: Int = 0,
+    onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
+    capSyncResult: BmkgNowcastingCapSyncResult? = null,
+    hydroAnomalySnapshot: HydrometeorologyAnomalySnapshot? = null,
+    tmaObservations: List<TmaObservationRecord> = emptyList(),
+    latestEarthquake: BmkgEarthquake? = null,
+    onLoadMoreReports: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val uiState = OfficerDashboardUiState(
+        reports = reports,
+        currentDistrict = currentDistrict,
+        isOfficerLoggedIn = isOfficerLoggedIn,
+        officerName = officerName,
+        officerBadgeId = officerBadgeId,
+        officerShift = officerShift,
+        officerRole = officerRole,
+        openTteInboxRequestId = openTteInboxRequestId,
+        initialTteRequestId = initialTteRequestId,
+        openTrcCommandRequestId = openTrcCommandRequestId,
+        initialTrcSubTab = initialTrcSubTab,
+        initialIcInstructionId = initialIcInstructionId,
+        openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
+        capSyncResult = capSyncResult,
+        hydroAnomalySnapshot = hydroAnomalySnapshot,
+        tmaObservations = tmaObservations,
+        latestEarthquake = latestEarthquake
+    )
+    val callbacks = OfficerDashboardCallbacks(
+        onLoginClick = onLoginClick,
+        onLogoutClick = onLogoutClick,
+        onUpdateReportStatus = onUpdateReportStatus,
+        onUpdateReportStatusAndNotes = onUpdateReportStatusAndNotes,
+        onDeleteReport = onDeleteReport,
+        onViewPhoto = onViewPhoto,
+        onSyncReports = onSyncReports,
+        onOpenKrbRtrwTab = onOpenKrbRtrwTab,
+        onTteInboxRouteConsumed = onTteInboxRouteConsumed,
+        onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
+        onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
+        onLoadMoreReports = onLoadMoreReports
+    )
+    OfficerDashboardConsoleView(
+        uiState = uiState,
+        callbacks = callbacks,
+        modifier = modifier
+    )
+}
+
+private fun buildOverdueSlaReports(
+    isSandboxModeActive: Boolean,
+    sandboxReportsList: List<CitizenDisasterReport>,
+    overdueSlaEntities: List<com.example.data.local.CitizenDisasterReportEntity>
+): List<CitizenDisasterReport> {
+    if (isSandboxModeActive) {
+        return sandboxReportsList.filter { report ->
+            report.slaExceededAt != null &&
+                report.kalaksaReason.isNullOrBlank() &&
+                !CitizenReporterTypes.isSlaExempt(report.jenisPelapor)
+        }
+    }
+    return overdueSlaEntities
+        .filterNot { entity -> CitizenReporterTypes.isSlaExempt(entity.jenisPelapor) }
+        .map { entity ->
+            CitizenDisasterReport(
+                id = entity.id,
+                disasterType = entity.disasterType,
+                incidentTime = entity.incidentTime,
+                incidentLocation = entity.incidentLocation,
+                district = entity.district,
+                village = entity.village,
+                latitude = entity.latitude,
+                longitude = entity.longitude,
+                status = entity.status,
+                slaExceededAt = entity.slaExceededAt,
+                kalaksaReason = entity.kalaksaReason,
+                jenisPelapor = entity.jenisPelapor
+            )
+        }
 }
 
 private fun mergeLiveReports(
@@ -439,6 +552,314 @@ private fun filterOfficerReports(
 }
 
 @Composable
+private fun OfficerDashboardHeader(
+    context: Context,
+    state: OfficerDashboardState,
+    isOfficerLoggedIn: Boolean,
+    hasVerifiedOfficerSession: Boolean,
+    isDemoSessionActive: Boolean,
+    isSandboxModeActive: Boolean,
+    officerName: String,
+    officerBadgeId: String,
+    officerShift: String,
+    officerRole: String,
+    currentUserRole: UserRole,
+    isManajerRole: Boolean,
+    canAccessSystemSettings: Boolean,
+    isAdminSessionForTteNotification: Boolean,
+    pendingTteRequests: List<SignatureRequestRecord>,
+    liveReports: List<CitizenDisasterReport>,
+    totalCount: Int,
+    pendingCount: Int,
+    validatedCount: Int,
+    resolvedCount: Int,
+    onLoginClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onOpenFieldDoc: () -> Unit,
+    onRequestProtected: (String, () -> Unit) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isDemoSessionActive) {
+            DemoSandboxModeBanner(onLogoutClick = onLogoutClick)
+        }
+
+        val alertReport = state.activeRealtimeAlertReport
+        if (alertReport != null) {
+            OfficerRealtimeRedAlertBanner(
+                alertReport = alertReport,
+                unacknowledgedCount = state.unacknowledgedAlertQueue.size.coerceAtLeast(1),
+                onInspectAndAcknowledge = { targetReport ->
+                    state.realtimeNewReportDetector.markReportAsRead(targetReport.id)
+                    state.pinnedReportForMap = targetReport
+                    state.dashboardSubTab = 0
+                    state.selectedStatusFilter = "Semua"
+                    state.selectedCategoryFilter = "Semua Kategori"
+                    state.selectedDistrictFilter = "Semua Kecamatan"
+                    state.onlyWithCasualties = false
+                    val remaining = state.unacknowledgedAlertQueue.filterNot { it.id == targetReport.id }
+                    state.unacknowledgedAlertQueue = remaining
+                    state.activeRealtimeAlertReport = remaining.firstOrNull()
+                    Toast.makeText(
+                        context,
+                        "Membuka & memfokuskan laporan baru ${targetReport.id} di Peta & Antrean Aktif.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onDismissAlarm = { targetReport ->
+                    state.realtimeNewReportDetector.markReportAsRead(targetReport.id)
+                    val remaining = state.unacknowledgedAlertQueue.filterNot { it.id == targetReport.id }
+                    state.unacknowledgedAlertQueue = remaining
+                    state.activeRealtimeAlertReport = remaining.firstOrNull()
+                }
+            )
+        }
+
+        if (!isAdminSessionForTteNotification && pendingTteRequests.isNotEmpty()) {
+            val firstRequest = pendingTteRequests.first()
+            PendingTteSignatoryBanner(
+                pendingCount = pendingTteRequests.size,
+                latestTitle = firstRequest.docTitle,
+                latestRequester = firstRequest.requestedByName,
+                onClick = { state.showTteInboxModule = true }
+            )
+        }
+
+        OfficerCommandBarSection(
+            isOfficerLoggedIn = isOfficerLoggedIn,
+            hasVerifiedOfficerSession = hasVerifiedOfficerSession,
+            isDemoSessionActive = isDemoSessionActive,
+            isSandboxModeActive = isSandboxModeActive,
+            officerName = officerName,
+            officerBadgeId = officerBadgeId,
+            officerRole = officerRole,
+            officerShift = officerShift,
+            currentUserRole = currentUserRole,
+            isManajerRole = isManajerRole,
+            canAccessSystemSettings = canAccessSystemSettings,
+            officerAuthManager = state.officerAuthManager,
+            liveReports = liveReports,
+            totalCount = totalCount,
+            pendingCount = pendingCount,
+            validatedCount = validatedCount,
+            resolvedCount = resolvedCount,
+            isAdminSessionForTteNotification = isAdminSessionForTteNotification,
+            pendingTteRequests = pendingTteRequests,
+            monthlyArchiveSnapshot = state.monthlyArchiveSnapshot,
+            onLoginClick = onLoginClick,
+            onLogoutClick = onLogoutClick,
+            onToggleSandboxPanel = { state.showSandboxPanel = !state.showSandboxPanel },
+            onShowChangePinDialog = { state.showChangePinDialog = true },
+            onShowShareJpgDialog = { state.showShareJpgDialog = true },
+            onShowDalaModule = { state.showDalaModule = true },
+            onShowFieldDocModule = onOpenFieldDoc,
+            onShowFormLaporanHarian = { state.showFormLaporanHarian = true },
+            onShowVolunteerModule = { state.showVolunteerModule = true },
+            onShowDownloadVolunteerArchiveDialog = { state.showDownloadVolunteerArchiveDialog = true },
+            onShowShiftModule = { state.showShiftModule = true },
+            onShowPoskoLogisticsModule = { state.showPoskoLogisticsModule = true },
+            onShowEOfficeModule = { state.showEOfficeModule = true },
+            onShowTteInboxModule = { state.showTteInboxModule = true },
+            onShowMonthlyDailyArchiveDialog = { state.showMonthlyDailyArchiveDialog = true },
+            onShowFourEyesSirenModule = { state.showFourEyesSirenModule = true },
+            onOpenTrcCommand = { subTab, instructionId ->
+                state.pendingTrcSubTab = subTab
+                state.pendingIcInstructionId = instructionId
+                state.showTrcCommandModule = true
+            },
+            onOpenKelolaPersonil = {
+                onRequestProtected("Kelola Direktori Personil BPBD") {
+                    state.rosterList = state.officerAuthManager.getOfficerRoster()
+                    state.showRosterDialog = true
+                }
+            },
+            onOpenPengaturanSistem = {
+                onRequestProtected("Pengaturan Sistem & Keamanan Perangkat") {
+                    state.dashboardSubTab = 3
+                }
+            }
+        )
+
+        if (isOfficerLoggedIn && (isSandboxModeActive || state.showSandboxPanel)) {
+            SandboxTrainingControlCard(
+                onOpenDailyReportForm = { state.showFormLaporanHarian = true },
+                onScenarioInjected = { _ -> state.dashboardSubTab = 0 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfficerDashboardStatusCard(
+    context: Context,
+    state: OfficerDashboardState,
+    coroutineScope: CoroutineScope,
+    reports: List<CitizenDisasterReport>,
+    currentDistrict: District,
+    isOfficerLoggedIn: Boolean,
+    hasVerifiedOfficerSession: Boolean,
+    isDemoSessionActive: Boolean,
+    isSandboxModeActive: Boolean,
+    officerName: String,
+    officerBadgeId: String,
+    officerRole: String,
+    pendingCount: Int,
+    validatedCount: Int,
+    resolvedCount: Int,
+    canViewStatistics: Boolean,
+    canAccessSystemSettings: Boolean,
+    isStrictKalaksa: Boolean,
+    isActiveSlaDelegate: Boolean,
+    latencyMs: Long,
+    isSlowNetwork: Boolean,
+    activeDevices: List<DeviceHeartbeat>,
+    conflictLogs: List<SyncConflictLogEntity>,
+    onLogoutClick: () -> Unit,
+    onRequestProtected: (String, () -> Unit) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isSlowNetwork) {
+            SlowNetworkWarningBanner(latencyMs = latencyMs)
+        }
+
+        OfficerSubTabBar(
+            dashboardSubTab = state.dashboardSubTab,
+            pendingCount = pendingCount,
+            validatedCount = validatedCount,
+            resolvedCount = resolvedCount,
+            activeDevicesCount = activeDevices.size,
+            canViewStatistics = canViewStatistics,
+            canAccessSystemSettings = canAccessSystemSettings,
+            isStrictKalaksa = isStrictKalaksa,
+            isActiveSlaDelegate = isActiveSlaDelegate,
+            onSelectTab = { idx ->
+                if (idx == 3) {
+                    if (canAccessSystemSettings && state.dashboardSubTab != 3) {
+                        onRequestProtected("Pengaturan Sistem & Sync Multi-Perangkat") {
+                            state.dashboardSubTab = 3
+                        }
+                    }
+                } else {
+                    state.dashboardSubTab = idx
+                }
+            }
+        )
+
+        if (state.dashboardSubTab == 2 && canViewStatistics) {
+            DisasterMonthlyBarChartCard(reports = reports)
+        }
+
+        if (state.dashboardSubTab == 5 && (isStrictKalaksa || isActiveSlaDelegate)) {
+            SlaDelegationScreen(
+                actingNip = officerBadgeId,
+                actingName = officerName,
+                actingRole = officerRole,
+                isDemoOrSandbox = isDemoSessionActive || isSandboxModeActive,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (state.dashboardSubTab == 4) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF14181F)),
+                border = BorderStroke(1.dp, Color(0xFF2D3748)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(680.dp)
+                    .testTag("card_pusdalops_notes_container")
+            ) {
+                val formattedOfficer = if (officerBadgeId.isNotBlank()) {
+                    "$officerName (NIP. $officerBadgeId)"
+                } else {
+                    officerName
+                }
+                PusdalopsNotesSection(
+                    officerName = formattedOfficer,
+                    officerRole = officerRole,
+                    currentDistrict = currentDistrict.name,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        if (hasVerifiedOfficerSession && state.dashboardSubTab == 3 && canAccessSystemSettings) {
+            OfficerSyncDiagnosticsCard(
+                context = context,
+                state = state,
+                coroutineScope = coroutineScope,
+                hasVerifiedOfficerSession = hasVerifiedOfficerSession,
+                isDemoSessionActive = isDemoSessionActive,
+                isOfficerLoggedIn = isOfficerLoggedIn,
+                officerName = officerName,
+                officerBadgeId = officerBadgeId,
+                officerRole = officerRole,
+                latencyMs = latencyMs,
+                isSlowNetwork = isSlowNetwork,
+                activeDevices = activeDevices,
+                conflictLogs = conflictLogs,
+                onLogoutClick = onLogoutClick,
+                onRequestProtectedAction = onRequestProtected
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfficerDashboardWeatherSection(
+    state: OfficerDashboardState
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val pinnedReport = state.pinnedReportForMap
+        if (pinnedReport != null) {
+            OfficerAutoPinMiniMapCard(rep = pinnedReport)
+        }
+
+        OfficerSearchFilterCard(
+            searchQuery = state.searchQuery,
+            selectedCategoryFilter = state.selectedCategoryFilter,
+            selectedDistrictFilter = state.selectedDistrictFilter,
+            isDistrictDropdownExpanded = state.isDistrictDropdownExpanded,
+            onlyWithCasualties = state.onlyWithCasualties,
+            categoryOptions = state.categoryOptions,
+            districtOptions = state.districtOptions,
+            onSearchQueryChange = { state.searchQuery = it },
+            onCategorySelect = { state.selectedCategoryFilter = it },
+            onToggleDistrictDropdown = { state.isDistrictDropdownExpanded = !state.isDistrictDropdownExpanded },
+            onDistrictSelect = {
+                state.selectedDistrictFilter = it
+                state.isDistrictDropdownExpanded = false
+            },
+            onToggleCasualties = { state.onlyWithCasualties = !state.onlyWithCasualties }
+        )
+    }
+}
+
+@Composable
+private fun OfficerDashboardReportsSection(
+    state: OfficerDashboardState,
+    hasVerifiedOfficerSession: Boolean,
+    isOfficerLoggedIn: Boolean,
+    officerName: String,
+    officerBadgeId: String,
+    officerRole: String,
+    reports: List<CitizenDisasterReport>,
+    filteredCount: Int
+) {
+    OfficerReportsHeaderSection(
+        dashboardSubTab = state.dashboardSubTab,
+        hasVerifiedOfficerSession = hasVerifiedOfficerSession,
+        isOfficerLoggedIn = isOfficerLoggedIn,
+        officerName = officerName,
+        officerBadgeId = officerBadgeId,
+        officerRole = officerRole,
+        reports = reports,
+        filteredCount = filteredCount,
+        onOpenMonthlyArchive = { state.showMonthlyDailyArchiveDialog = true },
+        onOpenShareJpg = { state.showShareJpgDialog = true }
+    )
+}
+
+@Composable
 private fun OfficerDashboardLazyContent(
     context: Context,
     state: OfficerDashboardState,
@@ -517,13 +938,15 @@ private fun OfficerDashboardLazyContent(
 
     val officerListState = rememberLazyListState()
     LaunchedEffect(officerListState, filteredReports.size, onLoadMoreReports) {
-        if (onLoadMoreReports == null || filteredReports.size < 18) return@LaunchedEffect
+        val loader = onLoadMoreReports
+        if (loader == null || filteredReports.size < 18) return@LaunchedEffect
         snapshotFlow {
-            officerListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val lastItem = officerListState.layoutInfo.visibleItemsInfo.lastOrNull()
+            if (lastItem != null) lastItem.index else -1
         }.collect { lastVisible ->
             val totalItems = officerListState.layoutInfo.totalItemsCount
             if (totalItems > 0 && lastVisible >= (totalItems - 3).coerceAtLeast(17)) {
-                onLoadMoreReports.invoke()
+                loader.invoke()
             }
         }
     }
@@ -536,57 +959,42 @@ private fun OfficerDashboardLazyContent(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (isDemoSessionActive) {
-            item(key = "demo_sandbox_mode_banner") {
-                DemoSandboxModeBanner(onLogoutClick = onLogoutClick)
-            }
+        item(key = "officer_dashboard_header_section") {
+            OfficerDashboardHeader(
+                context = context,
+                state = state,
+                isOfficerLoggedIn = isOfficerLoggedIn,
+                hasVerifiedOfficerSession = hasVerifiedOfficerSession,
+                isDemoSessionActive = isDemoSessionActive,
+                isSandboxModeActive = isSandboxModeActive,
+                officerName = officerName,
+                officerBadgeId = officerBadgeId,
+                officerShift = officerShift,
+                officerRole = officerRole,
+                currentUserRole = currentUserRole,
+                isManajerRole = isManajerRole,
+                canAccessSystemSettings = canAccessSystemSettings,
+                isAdminSessionForTteNotification = isAdminSessionForTteNotification,
+                pendingTteRequests = pendingTteRequests,
+                liveReports = liveReports,
+                totalCount = totalCount,
+                pendingCount = pendingCount,
+                validatedCount = validatedCount,
+                resolvedCount = resolvedCount,
+                onLoginClick = onLoginClick,
+                onLogoutClick = onLogoutClick,
+                onOpenFieldDoc = onOpenFieldDoc,
+                onRequestProtected = requestProtected
+            )
         }
 
-        state.activeRealtimeAlertReport?.let { alertReport ->
-            item(key = "realtime_red_alert_${alertReport.id}") {
-                OfficerRealtimeRedAlertBanner(
-                    alertReport = alertReport,
-                    unacknowledgedCount = state.unacknowledgedAlertQueue.size.coerceAtLeast(1),
-                    onInspectAndAcknowledge = { targetReport ->
-                        state.realtimeNewReportDetector.markReportAsRead(targetReport.id)
-                        state.pinnedReportForMap = targetReport
-                        state.dashboardSubTab = 0
-                        state.selectedStatusFilter = "Semua"
-                        state.selectedCategoryFilter = "Semua Kategori"
-                        state.selectedDistrictFilter = "Semua Kecamatan"
-                        state.onlyWithCasualties = false
-                        val remaining = state.unacknowledgedAlertQueue.filterNot { it.id == targetReport.id }
-                        state.unacknowledgedAlertQueue = remaining
-                        state.activeRealtimeAlertReport = remaining.firstOrNull()
-                        Toast.makeText(
-                            context,
-                            "Membuka & memfokuskan laporan baru ${targetReport.id} di Peta & Antrean Aktif.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    onDismissAlarm = { targetReport ->
-                        state.realtimeNewReportDetector.markReportAsRead(targetReport.id)
-                        val remaining = state.unacknowledgedAlertQueue.filterNot { it.id == targetReport.id }
-                        state.unacknowledgedAlertQueue = remaining
-                        state.activeRealtimeAlertReport = remaining.firstOrNull()
-                    }
-                )
-            }
-        }
-
-        if (!isAdminSessionForTteNotification && pendingTteRequests.isNotEmpty()) {
-            item(key = "pending_tte_signatory_banner") {
-                PendingTteSignatoryBanner(
-                    pendingCount = pendingTteRequests.size,
-                    latestTitle = pendingTteRequests.first().docTitle,
-                    latestRequester = pendingTteRequests.first().requestedByName,
-                    onClick = { state.showTteInboxModule = true }
-                )
-            }
-        }
-
-        item {
-            OfficerCommandBarSection(
+        item(key = "officer_dashboard_status_card_section") {
+            OfficerDashboardStatusCard(
+                context = context,
+                state = state,
+                coroutineScope = coroutineScope,
+                reports = reports,
+                currentDistrict = currentDistrict,
                 isOfficerLoggedIn = isOfficerLoggedIn,
                 hasVerifiedOfficerSession = hasVerifiedOfficerSession,
                 isDemoSessionActive = isDemoSessionActive,
@@ -594,187 +1002,36 @@ private fun OfficerDashboardLazyContent(
                 officerName = officerName,
                 officerBadgeId = officerBadgeId,
                 officerRole = officerRole,
-                officerShift = officerShift,
-                currentUserRole = currentUserRole,
-                isManajerRole = isManajerRole,
-                canAccessSystemSettings = canAccessSystemSettings,
-                officerAuthManager = state.officerAuthManager,
-                liveReports = liveReports,
-                totalCount = totalCount,
                 pendingCount = pendingCount,
                 validatedCount = validatedCount,
                 resolvedCount = resolvedCount,
-                isAdminSessionForTteNotification = isAdminSessionForTteNotification,
-                pendingTteRequests = pendingTteRequests,
-                monthlyArchiveSnapshot = state.monthlyArchiveSnapshot,
-                onLoginClick = onLoginClick,
-                onLogoutClick = onLogoutClick,
-                onToggleSandboxPanel = { state.showSandboxPanel = !state.showSandboxPanel },
-                onShowChangePinDialog = { state.showChangePinDialog = true },
-                onShowShareJpgDialog = { state.showShareJpgDialog = true },
-                onShowDalaModule = { state.showDalaModule = true },
-                onShowFieldDocModule = onOpenFieldDoc,
-                onShowFormLaporanHarian = { state.showFormLaporanHarian = true },
-                onShowVolunteerModule = { state.showVolunteerModule = true },
-                onShowDownloadVolunteerArchiveDialog = { state.showDownloadVolunteerArchiveDialog = true },
-                onShowShiftModule = { state.showShiftModule = true },
-                onShowPoskoLogisticsModule = { state.showPoskoLogisticsModule = true },
-                onShowEOfficeModule = { state.showEOfficeModule = true },
-                onShowTteInboxModule = { state.showTteInboxModule = true },
-                onShowMonthlyDailyArchiveDialog = { state.showMonthlyDailyArchiveDialog = true },
-                onShowFourEyesSirenModule = { state.showFourEyesSirenModule = true },
-                onOpenTrcCommand = { subTab, instructionId ->
-                    state.pendingTrcSubTab = subTab
-                    state.pendingIcInstructionId = instructionId
-                    state.showTrcCommandModule = true
-                },
-                onOpenKelolaPersonil = {
-                    requestProtected("Kelola Direktori Personil BPBD") {
-                        state.rosterList = state.officerAuthManager.getOfficerRoster()
-                        state.showRosterDialog = true
-                    }
-                },
-                onOpenPengaturanSistem = {
-                    requestProtected("Pengaturan Sistem & Keamanan Perangkat") {
-                        state.dashboardSubTab = 3
-                    }
-                }
-            )
-        }
-
-        if (isOfficerLoggedIn && (isSandboxModeActive || state.showSandboxPanel)) {
-            item {
-                SandboxTrainingControlCard(
-                    onOpenDailyReportForm = { state.showFormLaporanHarian = true },
-                    onScenarioInjected = { _ -> state.dashboardSubTab = 0 }
-                )
-            }
-        }
-
-        if (isSlowNetwork) {
-            item { SlowNetworkWarningBanner(latencyMs = latencyMs) }
-        }
-
-        item {
-            OfficerSubTabBar(
-                dashboardSubTab = state.dashboardSubTab,
-                pendingCount = pendingCount,
-                validatedCount = validatedCount,
-                resolvedCount = resolvedCount,
-                activeDevicesCount = activeDevices.size,
                 canViewStatistics = canViewStatistics,
                 canAccessSystemSettings = canAccessSystemSettings,
                 isStrictKalaksa = isStrictKalaksa,
                 isActiveSlaDelegate = isActiveSlaDelegate,
-                onSelectTab = { idx ->
-                    if (idx == 3) {
-                        if (canAccessSystemSettings && state.dashboardSubTab != 3) {
-                            requestProtected("Pengaturan Sistem & Sync Multi-Perangkat") {
-                                state.dashboardSubTab = 3
-                            }
-                        }
-                    } else {
-                        state.dashboardSubTab = idx
-                    }
-                }
+                latencyMs = latencyMs,
+                isSlowNetwork = isSlowNetwork,
+                activeDevices = activeDevices,
+                conflictLogs = conflictLogs,
+                onLogoutClick = onLogoutClick,
+                onRequestProtected = requestProtected
             )
         }
 
-        if (state.dashboardSubTab == 2 && canViewStatistics) {
-            item { DisasterMonthlyBarChartCard(reports = reports) }
+        item(key = "officer_dashboard_weather_filter_section") {
+            OfficerDashboardWeatherSection(state = state)
         }
 
-        if (state.dashboardSubTab == 5 && (isStrictKalaksa || isActiveSlaDelegate)) {
-            item {
-                SlaDelegationScreen(
-                    actingNip = officerBadgeId,
-                    actingName = officerName,
-                    actingRole = officerRole,
-                    isDemoOrSandbox = isDemoSessionActive || isSandboxModeActive,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        if (state.dashboardSubTab == 4) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF14181F)),
-                    border = BorderStroke(1.dp, Color(0xFF2D3748)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(680.dp)
-                        .testTag("card_pusdalops_notes_container")
-                ) {
-                    PusdalopsNotesSection(
-                        officerName = if (officerBadgeId.isNotBlank()) "$officerName (NIP. $officerBadgeId)" else officerName,
-                        officerRole = officerRole,
-                        currentDistrict = currentDistrict.name,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-
-        if (hasVerifiedOfficerSession && state.dashboardSubTab == 3 && canAccessSystemSettings) {
-            item {
-                OfficerSyncDiagnosticsCard(
-                    context = context,
-                    state = state,
-                    coroutineScope = coroutineScope,
-                    hasVerifiedOfficerSession = hasVerifiedOfficerSession,
-                    isDemoSessionActive = isDemoSessionActive,
-                    isOfficerLoggedIn = isOfficerLoggedIn,
-                    officerName = officerName,
-                    officerBadgeId = officerBadgeId,
-                    officerRole = officerRole,
-                    latencyMs = latencyMs,
-                    isSlowNetwork = isSlowNetwork,
-                    activeDevices = activeDevices,
-                    conflictLogs = conflictLogs,
-                    onLogoutClick = onLogoutClick,
-                    onRequestProtectedAction = requestProtected
-                )
-            }
-        }
-
-        state.pinnedReportForMap?.let { rep ->
-            item { OfficerAutoPinMiniMapCard(rep = rep) }
-        }
-
-        item {
-            OfficerSearchFilterCard(
-                searchQuery = state.searchQuery,
-                selectedCategoryFilter = state.selectedCategoryFilter,
-                selectedDistrictFilter = state.selectedDistrictFilter,
-                isDistrictDropdownExpanded = state.isDistrictDropdownExpanded,
-                onlyWithCasualties = state.onlyWithCasualties,
-                categoryOptions = state.categoryOptions,
-                districtOptions = state.districtOptions,
-                onSearchQueryChange = { state.searchQuery = it },
-                onCategorySelect = { state.selectedCategoryFilter = it },
-                onToggleDistrictDropdown = { state.isDistrictDropdownExpanded = !state.isDistrictDropdownExpanded },
-                onDistrictSelect = {
-                    state.selectedDistrictFilter = it
-                    state.isDistrictDropdownExpanded = false
-                },
-                onToggleCasualties = { state.onlyWithCasualties = !state.onlyWithCasualties }
-            )
-        }
-
-        item {
-            OfficerReportsHeaderSection(
-                dashboardSubTab = state.dashboardSubTab,
+        item(key = "officer_dashboard_reports_header_section") {
+            OfficerDashboardReportsSection(
+                state = state,
                 hasVerifiedOfficerSession = hasVerifiedOfficerSession,
                 isOfficerLoggedIn = isOfficerLoggedIn,
                 officerName = officerName,
                 officerBadgeId = officerBadgeId,
                 officerRole = officerRole,
                 reports = reports,
-                filteredCount = filteredReports.size,
-                onOpenMonthlyArchive = { state.showMonthlyDailyArchiveDialog = true },
-                onOpenShareJpg = { state.showShareJpgDialog = true }
+                filteredCount = filteredReports.size
             )
         }
 
@@ -782,6 +1039,11 @@ private fun OfficerDashboardLazyContent(
             item { OfficerEmptyReportsCard(isArchiveTab = state.dashboardSubTab == 1) }
         } else {
             items(filteredReports, key = { it.id }) { report ->
+                val deleteAction: (() -> Unit)? = if (canDeleteReports && onDeleteReport != null) {
+                    { state.reportPendingDeletion = report }
+                } else {
+                    null
+                }
                 OfficerIncidentReportCard(
                     report = report,
                     isOfficerLoggedIn = isOfficerLoggedIn,
@@ -789,7 +1051,11 @@ private fun OfficerDashboardLazyContent(
                     officerRole = officerRole,
                     onInspectMapPin = {
                         state.pinnedReportForMap = report
-                        Toast.makeText(context, "Pin peta dipusatkan ke #${report.id.takeLast(7)} (${report.village})", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            "Pin peta dipusatkan ke #${report.id.takeLast(7)} (${report.village})",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     },
                     onUpdateStatus = { targetStatus ->
                         handleOfficerStatusUpdate(
@@ -803,9 +1069,7 @@ private fun OfficerDashboardLazyContent(
                             onLoginClick = onLoginClick
                         )
                     },
-                    onDeleteReport = if (canDeleteReports && onDeleteReport != null) {
-                        { state.reportPendingDeletion = report }
-                    } else null,
+                    onDeleteReport = deleteAction,
                     onOpenNoteEditor = {
                         if (isOfficerLoggedIn) {
                             state.noteEditingReport = report

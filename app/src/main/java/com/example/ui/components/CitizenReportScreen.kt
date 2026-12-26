@@ -3393,43 +3393,47 @@ fun CitizenReportScreen(
                             }
                         } else {
                             OfficerDashboardConsoleView(
-                                reports = reports,
-                                currentDistrict = currentDistrict,
-                                isOfficerLoggedIn = true,
-                                officerName = officerName.ifBlank { authManager.getDisplayName() },
-                                officerBadgeId = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
-                                officerShift = officerShift,
-                                officerRole = officerRole,
-                                onLoginClick = { showOfficerLoginDialog = true },
-                                onLogoutClick = {
-                                    performFullOfficerLogout(
-                                        true,
-                                        "Sesi Petugas Ruang Kerja diakhiri"
-                                    )
-                                },
-                                onUpdateReportStatus = onUpdateReportStatus,
-                                onUpdateReportStatusAndNotes = onUpdateReportStatusAndNotes,
-                                onViewPhoto = { photoUri, rep ->
-                                    previewPhotoUri = photoUri
-                                    previewPhotoReport = rep
-                                },
-                                onSyncReports = onSyncReports,
-                                onDeleteReport = onDeleteReport,
-                                onOpenKrbRtrwTab = onOpenKrbRtrwTab,
-                                openTteInboxRequestId = openTteInboxRequestId,
-                                initialTteRequestId = initialTteRequestId,
-                                onTteInboxRouteConsumed = onTteInboxRouteConsumed,
-                                openTrcCommandRequestId = openTrcCommandRequestId,
-                                initialTrcSubTab = initialTrcSubTab,
-                                initialIcInstructionId = initialIcInstructionId,
-                                onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
-                                openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
-                                onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
-                                capSyncResult = capSyncResult,
-                                hydroAnomalySnapshot = hydroAnomalySnapshot,
-                                tmaObservations = tmaObservations,
-                                latestEarthquake = latestEarthquake,
-                                onLoadMoreReports = onLoadMoreReports
+                                uiState = OfficerDashboardUiState(
+                                    reports = reports,
+                                    currentDistrict = currentDistrict,
+                                    isOfficerLoggedIn = true,
+                                    officerName = officerName.ifBlank { authManager.getDisplayName() },
+                                    officerBadgeId = officerBadgeId.ifBlank { authManager.getBadgeOrUid() },
+                                    officerShift = officerShift,
+                                    officerRole = officerRole,
+                                    openTteInboxRequestId = openTteInboxRequestId,
+                                    initialTteRequestId = initialTteRequestId,
+                                    openTrcCommandRequestId = openTrcCommandRequestId,
+                                    initialTrcSubTab = initialTrcSubTab,
+                                    initialIcInstructionId = initialIcInstructionId,
+                                    openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
+                                    capSyncResult = capSyncResult,
+                                    hydroAnomalySnapshot = hydroAnomalySnapshot,
+                                    tmaObservations = tmaObservations,
+                                    latestEarthquake = latestEarthquake
+                                ),
+                                callbacks = OfficerDashboardCallbacks(
+                                    onLoginClick = { showOfficerLoginDialog = true },
+                                    onLogoutClick = {
+                                        performFullOfficerLogout(
+                                            true,
+                                            "Sesi Petugas Ruang Kerja diakhiri"
+                                        )
+                                    },
+                                    onUpdateReportStatus = onUpdateReportStatus,
+                                    onUpdateReportStatusAndNotes = onUpdateReportStatusAndNotes,
+                                    onDeleteReport = onDeleteReport,
+                                    onViewPhoto = { photoUri, rep ->
+                                        previewPhotoUri = photoUri
+                                        previewPhotoReport = rep
+                                    },
+                                    onSyncReports = onSyncReports,
+                                    onOpenKrbRtrwTab = onOpenKrbRtrwTab,
+                                    onTteInboxRouteConsumed = onTteInboxRouteConsumed,
+                                    onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
+                                    onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
+                                    onLoadMoreReports = onLoadMoreReports
+                                )
                             )
                         }
                     } else {
