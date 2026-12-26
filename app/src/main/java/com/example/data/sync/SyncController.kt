@@ -28,6 +28,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -98,7 +100,10 @@ class SyncController(
         }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.w(TAG, "Unhandled sync coroutine error: ${throwable.message}")
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
     private val firestore: FirebaseFirestore? by lazy {
         try {
             val dbId = try {
@@ -308,9 +313,15 @@ class SyncController(
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             while (true) {
-                if (_isOnline.value) {
-                    sendHeartbeat()
-                    measureLatency()
+                try {
+                    if (_isOnline.value) {
+                        sendHeartbeat()
+                        measureLatency()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Heartbeat loop warning: ${t.message}")
                 }
                 delay(60_000L) // every 60 seconds for battery efficiency
             }
@@ -322,16 +333,22 @@ class SyncController(
      */
     fun sendHeartbeatNow() {
         scope.launch {
-            val officerAuth = OfficerAuthManager(context)
-            if (officerAuth.isOfficerLoggedIn() && !officerAuth.isDemoSession()) {
-                if (heartbeatsListener == null) {
-                    attachRealtimeHeartbeatsListener()
+            try {
+                val officerAuth = OfficerAuthManager(context)
+                if (officerAuth.isOfficerLoggedIn() && !officerAuth.isDemoSession()) {
+                    if (heartbeatsListener == null) {
+                        attachRealtimeHeartbeatsListener()
+                    }
+                    sendHeartbeat()
+                } else {
+                    heartbeatsListener?.remove()
+                    heartbeatsListener = null
+                    _activeDevices.value = emptyList()
                 }
-                sendHeartbeat()
-            } else {
-                heartbeatsListener?.remove()
-                heartbeatsListener = null
-                _activeDevices.value = emptyList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "Immediate heartbeat warning: ${t.message}")
             }
         }
     }

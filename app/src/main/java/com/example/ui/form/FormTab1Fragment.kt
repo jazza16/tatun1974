@@ -469,63 +469,123 @@ class FormTab1Fragment : Fragment() {
         dropdownKecamatan.isFocusable = false
         dropdownKecamatan.setOnClickListener {
             if (!isAdded) return@setOnClickListener
+            val currentText = dropdownKecamatan.text?.toString().orEmpty()
+            val checkedItems = BooleanArray(listKecamatan.size) { index ->
+                val name = listKecamatan[index]
+                currentText.split(",")
+                    .map { it.trim() }
+                    .any { it.equals(name, ignoreCase = true) }
+            }
             android.app.AlertDialog.Builder(requireContext())
-                .setTitle("Pilih Kecamatan (15 Kecamatan)")
-                .setItems(listKecamatan) { dialog, which ->
-                    val namaKecamatan = listKecamatan[which]
-                    dropdownKecamatan.setText(namaKecamatan, false)
-                    muatCuacaKecamatanOtomatis(namaKecamatan, updateLokasiDanKoordinat = true)
+                .setTitle("Pilih Kecamatan (Multi-Pilihan • 15 Kec.)")
+                .setMultiChoiceItems(listKecamatan, checkedItems) { _, which, isChecked ->
+                    checkedItems[which] = isChecked
+                }
+                .setPositiveButton("Terapkan") { dialog, _ ->
+                    val selectedNames = listKecamatan.indices
+                        .filter { checkedItems[it] }
+                        .map { listKecamatan[it] }
+                    if (selectedNames.isEmpty()) {
+                        Toast.makeText(
+                            requireContext(),
+                            "Minimal 1 kecamatan harus dipilih.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        val joined = selectedNames.joinToString(", ")
+                        dropdownKecamatan.setText(joined, false)
+                        muatCuacaKecamatanOtomatis(joined, updateLokasiDanKoordinat = true)
+                    }
                     dialog.dismiss()
                 }
+                .setNegativeButton("Batal") { dialog, _ -> dialog.dismiss() }
                 .show()
         }
     }
 
     /**
-     * Mengambil data cuaca terkini untuk kecamatan yang dipilih dari modul cuaca yang sudah ada
+     * Mengambil data cuaca terkini untuk satu atau beberapa kecamatan yang dipilih dari modul cuaca
      * (Room cache `weather_cache` / `WeatherRepository`) dan menyimpannya secara read-only.
      */
     private fun muatCuacaKecamatanOtomatis(
         namaKecamatan: String,
         updateLokasiDanKoordinat: Boolean = true
     ) {
-        val district = MukomukoDistricts.list.firstOrNull {
-            it.name.equals(namaKecamatan.trim(), ignoreCase = true) ||
-                namaKecamatan.contains(it.name, ignoreCase = true)
-        }
+        val selectedDistricts = MukomukoDistricts.extractMatchingDistricts(namaKecamatan)
 
-        if (district == null) {
+        if (selectedDistricts.isEmpty()) {
             setCuacaReadOnly("Data cuaca tidak tersedia")
             return
         }
 
         if (updateLokasiDanKoordinat) {
+            val districtNamesText = selectedDistricts.joinToString(", ") { it.name }
+            val formattedLokasi = if (selectedDistricts.size == 1) {
+                "Kec. ${selectedDistricts.first().name}"
+            } else {
+                "Kecamatan $districtNamesText"
+            }
             val currentLokasi = etLokasiBencana.text?.toString()?.trim().orEmpty()
-            if (currentLokasi.isBlank()) {
-                etLokasiBencana.setText("Kec. ${district.name}")
-            } else if (!currentLokasi.contains(district.name, ignoreCase = true)) {
-                etLokasiBencana.setText("$currentLokasi, Kec. ${district.name}")
+            if (currentLokasi.isBlank() ||
+                currentLokasi.startsWith("Kec.", ignoreCase = true) ||
+                currentLokasi.startsWith("Kecamatan ", ignoreCase = true)
+            ) {
+                etLokasiBencana.setText(formattedLokasi)
+            } else {
+                val existingMatches = MukomukoDistricts.extractMatchingDistricts(currentLokasi)
+                    .map { it.id }
+                    .toSet()
+                val missingNames = selectedDistricts
+                    .filterNot { it.id in existingMatches }
+                    .joinToString(", ") { it.name }
+                if (missingNames.isNotBlank()) {
+                    etLokasiBencana.setText("$currentLokasi, Kec. $missingNames")
+                }
             }
             if (etKoordinat.text?.toString()?.isBlank() != false) {
-                etKoordinat.setText("${district.latitude}, ${district.longitude}")
+                val primary = selectedDistricts.first()
+                etKoordinat.setText("${primary.latitude}, ${primary.longitude}")
             }
         }
 
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            val formattedWeather = try {
-                val cached = database.weatherDao().getCachedWeather(district.id)
-                if (cached != null) {
-                    val tempInt = cached.temperature.roundToInt()
-                    val condition = WeatherCodeHelper.getWeatherInfo(cached.weatherCode).conditionText
-                    "${tempInt}°C, $condition"
-                } else {
-                    val report = weatherRepository.fetchWeatherReport(district)
-                    val tempInt = report.current.temperature.roundToInt()
-                    val condition = WeatherCodeHelper.getWeatherInfo(report.current.weatherCode).conditionText
+            val fetched = selectedDistricts.mapNotNull { district ->
+                try {
+                    val cached = database.weatherDao().getCachedWeather(district.id)
+                    if (cached != null) {
+                        cached.temperature.roundToInt() to
+                            WeatherCodeHelper.getWeatherInfo(cached.weatherCode).conditionText
+                    } else {
+                        val report = weatherRepository.fetchWeatherReport(district)
+                        report.current.temperature.roundToInt() to
+                            WeatherCodeHelper.getWeatherInfo(report.current.weatherCode).conditionText
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            val formattedWeather = when {
+                fetched.isEmpty() -> "Data cuaca tidak tersedia"
+                fetched.size == 1 -> {
+                    val (tempInt, condition) = fetched.first()
                     "${tempInt}°C, $condition"
                 }
-            } catch (_: Exception) {
-                "Data cuaca tidak tersedia"
+                else -> {
+                    val minTemp = fetched.minOf { it.first }
+                    val maxTemp = fetched.maxOf { it.first }
+                    val dominantCondition = fetched
+                        .groupingBy { it.second }
+                        .eachCount()
+                        .maxByOrNull { it.value }
+                        ?.key
+                        ?: fetched.first().second
+                    val tempLabel = if (minTemp == maxTemp) {
+                        "${minTemp}°C"
+                    } else {
+                        "${minTemp}°C–${maxTemp}°C"
+                    }
+                    "$tempLabel, $dominantCondition (${fetched.size} Kec.)"
+                }
             }
 
             withContext(Dispatchers.Main) {

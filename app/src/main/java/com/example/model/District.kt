@@ -181,4 +181,20 @@ object MukomukoDistricts {
                 (it.id.equals(q, ignoreCase = true) || it.name.equals(q, ignoreCase = true))
         }
     }
+
+    /**
+     * Mengekstrak daftar kecamatan Mukomuko yang disebut pada teks (menggunakan batas kata
+     * agar "XIV Koto" tidak keliru cocok dengan "V Koto"), terurut sesuai kemunculannya.
+     */
+    fun extractMatchingDistricts(text: String?): List<District> {
+        val clean = text?.trim().orEmpty()
+        if (clean.isBlank()) return emptyList()
+        return list.mapNotNull { dist ->
+            val match = Regex("""\b${Regex.escape(dist.name)}\b""", RegexOption.IGNORE_CASE)
+                .find(clean)
+            if (match != null) match.range.first to dist else null
+        }
+            .sortedBy { it.first }
+            .map { it.second }
+    }
 }

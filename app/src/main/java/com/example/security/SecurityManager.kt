@@ -13,6 +13,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -316,7 +317,10 @@ class SecurityManager private constructor(private val context: Context) {
             .build()
     }
 
-    private val listenerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val listenerExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.w(TAG, "Unhandled security listener coroutine error: ${throwable.message}")
+    }
+    private val listenerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + listenerExceptionHandler)
     private val recentLoginCoalesceMap = ConcurrentHashMap<String, Pair<Long, DeviceSecuritySession>>()
 
     private val firestore: FirebaseFirestore? by lazy {

@@ -241,54 +241,107 @@ fun FormLaporanHarianScreen(
     var kedalaman by remember(initialHotspotDraft?.requestId) {
         mutableStateOf(if (initialHotspotDraft != null) "" else "-")
     }
-    var selectedKecamatan by remember(initialHotspotDraft?.requestId) {
-        mutableStateOf(initialDistrictName)
+    val initialSelectedDistricts = remember(initialHotspotDraft?.requestId, initialDistrictName) {
+        val matchedFromDraft = MukomukoDistricts
+            .extractMatchingDistricts(initialHotspotDraft?.dominantSubDistrictsText)
+            .map { it.name }
+            .takeIf { it.isNotEmpty() }
+        matchedFromDraft ?: listOf(initialDistrictName)
+    }
+    var selectedKecamatans by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(initialSelectedDistricts)
+    }
+    val primarySelectedKecamatan = selectedKecamatans.firstOrNull().orEmpty().ifBlank { initialDistrictName }
+    val selectedKecamatanSummary = selectedKecamatans.joinToString(", ")
+
+    fun formatSelectedDistrictsLokasi(
+        districtNames: List<String>,
+        kondusifMode: Boolean
+    ): String {
+        val resolvedDistricts = districtNames.mapNotNull { name ->
+            MukomukoDistricts.list.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        }.distinctBy { it.id }
+        val targets = resolvedDistricts.ifEmpty { listOf(initialMatchedDistrict) }
+        return when {
+            kondusifMode && targets.size == 1 -> "Kab. Mukomuko (Kec. ${targets.first().name})"
+            kondusifMode -> "Kab. Mukomuko (Kec. ${targets.joinToString(", ") { it.name }})"
+            targets.size == 1 -> "Kecamatan ${targets.first().name}, ${targets.first().landmark}"
+            else -> "Kecamatan ${targets.joinToString(", ") { it.name }}"
+        }
+    }
+
+    val initialLokasiValue = if (initialHotspotDraft != null) {
+        "Kec. ${initialHotspotDraft.dominantSubDistrictsText}, Kab. Mukomuko"
+    } else {
+        formatSelectedDistrictsLokasi(initialSelectedDistricts, kondusifMode = true)
     }
     var lokasi by remember(initialHotspotDraft?.requestId) {
-        mutableStateOf(
-            if (initialHotspotDraft != null) {
-                "Kec. ${initialHotspotDraft.dominantSubDistrictsText}, Kab. Mukomuko"
-            } else {
-                "Kab. Mukomuko (Kec. $initialDistrictName)"
-            }
-        )
+        mutableStateOf(initialLokasiValue)
+    }
+    var lastAutoLokasi by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(initialLokasiValue)
+    }
+    val initialKoordinatValue = if (initialHotspotDraft != null) {
+        "${initialMatchedDistrict.latitude}, ${initialMatchedDistrict.longitude}"
+    } else {
+        "-"
     }
     var koordinat by remember(initialHotspotDraft?.requestId) {
-        mutableStateOf(
-            if (initialHotspotDraft != null) {
-                "${initialMatchedDistrict.latitude}, ${initialMatchedDistrict.longitude}"
-            } else {
-                "-"
-            }
-        )
+        mutableStateOf(initialKoordinatValue)
+    }
+    var lastAutoKoordinat by remember(initialHotspotDraft?.requestId) {
+        mutableStateOf(initialKoordinatValue)
     }
     var cuacaSaatKejadian by remember { mutableStateOf("Data cuaca tidak tersedia") }
     var kondisiCuaca by remember { mutableStateOf("Data cuaca tidak tersedia") }
 
-    // Ambil cuaca terkini otomatis saat Kecamatan dipilih dari modul cuaca 15 Kecamatan
+    // Ambil cuaca terkini otomatis saat satu atau beberapa Kecamatan dipilih dari modul cuaca 15 Kecamatan
     val weatherRepository = remember { WeatherRepository(database.weatherDao()) }
-    LaunchedEffect(selectedKecamatan) {
-        val district = MukomukoDistricts.list.firstOrNull {
-            it.name.equals(selectedKecamatan.trim(), ignoreCase = true)
-        }
-        val weatherText = if (district == null) {
+    LaunchedEffect(selectedKecamatans) {
+        val districts = selectedKecamatans.mapNotNull { name ->
+            MukomukoDistricts.list.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        }.distinctBy { it.id }
+        val weatherText = if (districts.isEmpty()) {
             "Data cuaca tidak tersedia"
         } else {
             withContext(Dispatchers.IO) {
-                try {
-                    val cached = database.weatherDao().getCachedWeather(district.id)
-                    if (cached != null) {
-                        val tempInt = cached.temperature.roundToInt()
-                        val condition = WeatherCodeHelper.getWeatherInfo(cached.weatherCode).conditionText
-                        "${tempInt}°C, $condition"
-                    } else {
-                        val report = weatherRepository.fetchWeatherReport(district)
-                        val tempInt = report.current.temperature.roundToInt()
-                        val condition = WeatherCodeHelper.getWeatherInfo(report.current.weatherCode).conditionText
+                val fetched = districts.mapNotNull { district ->
+                    try {
+                        val cached = database.weatherDao().getCachedWeather(district.id)
+                        if (cached != null) {
+                            cached.temperature.roundToInt() to
+                                WeatherCodeHelper.getWeatherInfo(cached.weatherCode).conditionText
+                        } else {
+                            val report = weatherRepository.fetchWeatherReport(district)
+                            report.current.temperature.roundToInt() to
+                                WeatherCodeHelper.getWeatherInfo(report.current.weatherCode).conditionText
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                when {
+                    fetched.isEmpty() -> "Data cuaca tidak tersedia"
+                    fetched.size == 1 -> {
+                        val (tempInt, condition) = fetched.first()
                         "${tempInt}°C, $condition"
                     }
-                } catch (_: Exception) {
-                    "Data cuaca tidak tersedia"
+                    else -> {
+                        val minTemp = fetched.minOf { it.first }
+                        val maxTemp = fetched.maxOf { it.first }
+                        val dominantCondition = fetched
+                            .groupingBy { it.second }
+                            .eachCount()
+                            .maxByOrNull { it.value }
+                            ?.key
+                            ?: fetched.first().second
+                        val tempLabel = if (minTemp == maxTemp) {
+                            "${minTemp}°C"
+                        } else {
+                            "${minTemp}°C–${maxTemp}°C"
+                        }
+                        "$tempLabel, $dominantCondition (${fetched.size} Kec.)"
+                    }
                 }
             }
         }
@@ -389,7 +442,7 @@ fun FormLaporanHarianScreen(
         )
     }
 
-    val initialTelemetryBundle = remember { buildOfficialTelemetryBundleFor(selectedKecamatan) }
+    val initialTelemetryBundle = remember { buildOfficialTelemetryBundleFor(primarySelectedKecamatan) }
     var referensiCapBmkg by remember { mutableStateOf(initialTelemetryBundle.referensiCapBmkg) }
     var ringkasanAnomali30Hari by remember { mutableStateOf(initialTelemetryBundle.ringkasanAnomali30Hari) }
     var ringkasanTmaSungai by remember { mutableStateOf(initialTelemetryBundle.ringkasanTmaSungai) }
@@ -398,9 +451,9 @@ fun FormLaporanHarianScreen(
     var waktuSinkronDataResmi by remember { mutableStateOf(initialTelemetryBundle.waktuSinkronDataResmi) }
     var hasUserEditedTelemetry by remember { mutableStateOf(false) }
 
-    LaunchedEffect(capSyncResult, hydroAnomalySnapshot, tmaObservations, latestEarthquake, selectedKecamatan) {
+    LaunchedEffect(capSyncResult, hydroAnomalySnapshot, tmaObservations, latestEarthquake, primarySelectedKecamatan) {
         if (!hasUserEditedTelemetry) {
-            val freshBundle = buildOfficialTelemetryBundleFor(selectedKecamatan)
+            val freshBundle = buildOfficialTelemetryBundleFor(primarySelectedKecamatan)
             referensiCapBmkg = freshBundle.referensiCapBmkg
             ringkasanAnomali30Hari = freshBundle.ringkasanAnomali30Hari
             ringkasanTmaSungai = freshBundle.ringkasanTmaSungai
@@ -829,7 +882,7 @@ fun FormLaporanHarianScreen(
                                                 laporan = newLaporan.copy(id = insertedLaporanId),
                                                 listLog = logsList.toList(),
                                                 listLogistik = logistikList.toList(),
-                                                explicitDistrict = selectedKecamatan
+                                                explicitDistrict = selectedKecamatanSummary
                                             )
                                             com.example.ui.components.autoSubmitTteSpecIfNeeded(context, autoSpec)
                                         }
@@ -984,9 +1037,9 @@ fun FormLaporanHarianScreen(
 
             if (activeWorkspaceMode == 1 && canAccessOfficialReleaseTab) {
                 // Mode 2: Form Kop Resmi BPBD (Rilis Resmi & Laporan Berjenjang Pimpinan) — 100% Data Nyata
-                val resolvedDistrict = remember(selectedKecamatan, currentDistrict) {
+                val resolvedDistrict = remember(primarySelectedKecamatan, currentDistrict) {
                     MukomukoDistricts.list.firstOrNull {
-                        it.name.equals(selectedKecamatan.trim(), ignoreCase = true)
+                        it.name.equals(primarySelectedKecamatan.trim(), ignoreCase = true)
                     } ?: currentDistrict
                 }
                 val resolvedCapSync = remember(capSyncResult) {
@@ -1149,11 +1202,13 @@ fun FormLaporanHarianScreen(
                                         if (laporanKemarin.waktuSinkronDataResmi.isNotBlank()) {
                                             waktuSinkronDataResmi = laporanKemarin.waktuSinkronDataResmi
                                         }
-                                        val matchedDist = MukomukoDistricts.list.firstOrNull {
-                                            laporanKemarin.lokasiBencana.contains(it.name, ignoreCase = true)
-                                        }
-                                        if (matchedDist != null) {
-                                            selectedKecamatan = matchedDist.name
+                                        val matchedDists = MukomukoDistricts
+                                            .extractMatchingDistricts(laporanKemarin.lokasiBencana)
+                                            .map { it.name }
+                                        if (matchedDists.isNotEmpty()) {
+                                            selectedKecamatans = matchedDists
+                                            lastAutoLokasi = laporanKemarin.lokasiBencana.ifBlank { lokasi }
+                                            lastAutoKoordinat = laporanKemarin.koordinat.ifBlank { koordinat }
                                         }
                                         Toast.makeText(
                                             context,
@@ -1182,11 +1237,14 @@ fun FormLaporanHarianScreen(
                                     lastNonKondusifDisasterType = jenisBencana
                                 }
                                 jenisBencana = "Tidak Ada Bencana (Kondusif)"
-                                selectedKecamatan = "Kota Mukomuko"
+                                selectedKecamatans = listOf("Kota Mukomuko")
                                 tanggalKejadian = "-"
                                 waktuKejadian = "-"
-                                lokasi = "Kab. Mukomuko (Kec. Kota Mukomuko)"
+                                val autoKondusifLokasi = "Kab. Mukomuko (Kec. Kota Mukomuko)"
+                                lokasi = autoKondusifLokasi
+                                lastAutoLokasi = autoKondusifLokasi
                                 koordinat = "-"
+                                lastAutoKoordinat = "-"
                                 kedalaman = "-"
                                 cakupanDampak = "Seluruh 15 Kecamatan Kabupaten Mukomuko dalam keadaan aman dan terkendali"
                                 korbanMeninggal = 0
@@ -1202,10 +1260,15 @@ fun FormLaporanHarianScreen(
                                 jenisBencana = lastNonKondusifDisasterType.ifBlank { "Banjir Luapan Sungai" }
                                 tanggalKejadian = todayFormatted
                                 waktuKejadian = timeFormatted
-                                val dist = MukomukoDistricts.list.firstOrNull { it.name == selectedKecamatan }
-                                    ?: MukomukoDistricts.list.first()
-                                lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
-                                koordinat = "${dist.latitude}, ${dist.longitude}"
+                                val dist = MukomukoDistricts.list.firstOrNull {
+                                    it.name.equals(primarySelectedKecamatan, ignoreCase = true)
+                                } ?: MukomukoDistricts.list.first()
+                                val autoLokasi = formatSelectedDistrictsLokasi(selectedKecamatans, kondusifMode = false)
+                                val autoCoord = "${dist.latitude}, ${dist.longitude}"
+                                lokasi = autoLokasi
+                                lastAutoLokasi = autoLokasi
+                                koordinat = autoCoord
+                                lastAutoKoordinat = autoCoord
                                 kedalaman = ""
                                 cakupanDampak = ""
                                 upayaDilakukan = ""
@@ -1213,7 +1276,7 @@ fun FormLaporanHarianScreen(
                                 kerusakan = ""
                                 penyebab = ""
                                 sumberInformasi = ""
-                                statusKalibrasiData = buildOfficialTelemetryBundleFor(selectedKecamatan).statusKalibrasiDefault
+                                statusKalibrasiData = buildOfficialTelemetryBundleFor(primarySelectedKecamatan).statusKalibrasiDefault
                                 Toast.makeText(context, "Mode Kejadian Bencana Aktif", Toast.LENGTH_SHORT).show()
                             }
                         },
@@ -1228,10 +1291,15 @@ fun FormLaporanHarianScreen(
                                 if (wasKondusif) {
                                     tanggalKejadian = todayFormatted
                                     waktuKejadian = timeFormatted
-                                    val dist = MukomukoDistricts.list.firstOrNull { it.name == selectedKecamatan }
-                                        ?: MukomukoDistricts.list.first()
-                                    koordinat = "${dist.latitude}, ${dist.longitude}"
-                                    lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
+                                    val dist = MukomukoDistricts.list.firstOrNull {
+                                        it.name.equals(primarySelectedKecamatan, ignoreCase = true)
+                                    } ?: MukomukoDistricts.list.first()
+                                    val autoLokasi = formatSelectedDistrictsLokasi(selectedKecamatans, kondusifMode = false)
+                                    val autoCoord = "${dist.latitude}, ${dist.longitude}"
+                                    koordinat = autoCoord
+                                    lastAutoKoordinat = autoCoord
+                                    lokasi = autoLokasi
+                                    lastAutoLokasi = autoLokasi
                                     kedalaman = ""
                                     cakupanDampak = ""
                                     upayaDilakukan = ""
@@ -1239,15 +1307,20 @@ fun FormLaporanHarianScreen(
                                     kerusakan = ""
                                     penyebab = ""
                                     sumberInformasi = ""
-                                    statusKalibrasiData = buildOfficialTelemetryBundleFor(selectedKecamatan).statusKalibrasiDefault
+                                    statusKalibrasiData = buildOfficialTelemetryBundleFor(primarySelectedKecamatan).statusKalibrasiDefault
                                 } else {
                                     if (tanggalKejadian == "-") tanggalKejadian = todayFormatted
                                     if (waktuKejadian == "-") waktuKejadian = timeFormatted
                                     if (koordinat == "-") {
-                                        val dist = MukomukoDistricts.list.firstOrNull { it.name == selectedKecamatan }
-                                            ?: MukomukoDistricts.list.first()
-                                        koordinat = "${dist.latitude}, ${dist.longitude}"
-                                        lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
+                                        val dist = MukomukoDistricts.list.firstOrNull {
+                                            it.name.equals(primarySelectedKecamatan, ignoreCase = true)
+                                        } ?: MukomukoDistricts.list.first()
+                                        val autoLokasi = formatSelectedDistrictsLokasi(selectedKecamatans, kondusifMode = false)
+                                        val autoCoord = "${dist.latitude}, ${dist.longitude}"
+                                        koordinat = autoCoord
+                                        lastAutoKoordinat = autoCoord
+                                        lokasi = autoLokasi
+                                        lastAutoLokasi = autoLokasi
                                     }
                                     if (kedalaman == "-") kedalaman = ""
                                 }
@@ -1260,16 +1333,60 @@ fun FormLaporanHarianScreen(
                         onWaktuKejadianChange = { waktuKejadian = it },
                         kedalaman = kedalaman,
                         onKedalamanChange = { kedalaman = it },
-                        selectedKecamatan = selectedKecamatan,
-                        onSelectedKecamatanChange = { kec ->
-                            selectedKecamatan = kec
-                            val dist = MukomukoDistricts.list.firstOrNull { it.name == kec }
-                            if (dist != null) {
-                                if (isKondusifMode) {
-                                    lokasi = "Kab. Mukomuko (Kec. ${dist.name})"
+                        selectedKecamatans = selectedKecamatans,
+                        onToggleKecamatan = { kec ->
+                            val matchedDist = MukomukoDistricts.list.firstOrNull {
+                                it.name.equals(kec.trim(), ignoreCase = true)
+                            }
+                            if (matchedDist != null) {
+                                val isAlreadySelected = selectedKecamatans.any {
+                                    it.equals(matchedDist.name, ignoreCase = true)
+                                }
+                                val updatedSelection = if (isAlreadySelected) {
+                                    if (selectedKecamatans.size > 1) {
+                                        selectedKecamatans.filterNot {
+                                            it.equals(matchedDist.name, ignoreCase = true)
+                                        }
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            "Minimal 1 kecamatan harus dipilih.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        selectedKecamatans
+                                    }
                                 } else {
-                                    lokasi = "Kecamatan ${dist.name}, ${dist.landmark}"
-                                    koordinat = "${dist.latitude}, ${dist.longitude}"
+                                    selectedKecamatans + matchedDist.name
+                                }
+                                if (updatedSelection != selectedKecamatans) {
+                                    selectedKecamatans = updatedSelection
+                                    val newAutoLokasi = formatSelectedDistrictsLokasi(
+                                        districtNames = updatedSelection,
+                                        kondusifMode = isKondusifMode
+                                    )
+                                    val existingInLokasi = MukomukoDistricts.extractMatchingDistricts(lokasi)
+                                        .any { it.id == matchedDist.id }
+                                    if (lokasi == lastAutoLokasi || lokasi.isBlank()) {
+                                        lokasi = newAutoLokasi
+                                        lastAutoLokasi = newAutoLokasi
+                                    } else if (!isAlreadySelected && !existingInLokasi) {
+                                        lokasi = "${lokasi.trimEnd(',', ' ')}, ${matchedDist.name}"
+                                        lastAutoLokasi = lokasi
+                                    } else {
+                                        lastAutoLokasi = newAutoLokasi
+                                    }
+                                    if (!isKondusifMode) {
+                                        val primaryDist = updatedSelection.firstNotNullOfOrNull { name ->
+                                            MukomukoDistricts.list.firstOrNull {
+                                                it.name.equals(name, ignoreCase = true)
+                                            }
+                                        } ?: matchedDist
+                                        val newAutoCoord = "${primaryDist.latitude}, ${primaryDist.longitude}"
+                                        if (koordinat.isBlank() || koordinat == "-" || koordinat == lastAutoKoordinat) {
+                                            koordinat = newAutoCoord
+                                            lastAutoKoordinat = newAutoCoord
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -1337,7 +1454,7 @@ fun FormLaporanHarianScreen(
                         },
                         waktuSinkronDataResmi = waktuSinkronDataResmi,
                         onPullLiveOfficialTelemetry = {
-                            val freshBundle = buildOfficialTelemetryBundleFor(selectedKecamatan)
+                            val freshBundle = buildOfficialTelemetryBundleFor(primarySelectedKecamatan)
                             referensiCapBmkg = freshBundle.referensiCapBmkg
                             ringkasanAnomali30Hari = freshBundle.ringkasanAnomali30Hari
                             ringkasanTmaSungai = freshBundle.ringkasanTmaSungai
@@ -1399,7 +1516,7 @@ fun FormLaporanHarianScreen(
                                     laporan = currentLaporan,
                                     listLog = logsList.toList(),
                                     listLogistik = logistikList.toList(),
-                                    explicitDistrict = selectedKecamatan
+                                    explicitDistrict = selectedKecamatanSummary
                                 )
                                 scope.launch(Dispatchers.IO) {
                                     com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
@@ -1420,7 +1537,7 @@ fun FormLaporanHarianScreen(
                                     laporan = currentLaporan,
                                     listLog = logsList.toList(),
                                     listLogistik = logistikList.toList(),
-                                    explicitDistrict = selectedKecamatan
+                                    explicitDistrict = selectedKecamatanSummary
                                 )
                                 scope.launch(Dispatchers.IO) {
                                     com.example.ui.components.autoSubmitTteSpecIfNeeded(context, spec)
@@ -1434,7 +1551,7 @@ fun FormLaporanHarianScreen(
                             laporan = buildCurrentLaporan(),
                             listLog = logsList.toList(),
                             listLogistik = logistikList.toList(),
-                            explicitDistrict = selectedKecamatan
+                            explicitDistrict = selectedKecamatanSummary
                         ),
                         tanggalLaporan = tanggalLaporan,
                         sameDayInstitutionalDocs = sameDayInstitutionalDocs,
@@ -1446,7 +1563,7 @@ fun FormLaporanHarianScreen(
                         },
                         fieldDocReportId = com.example.data.fielddoc.FieldDocPdfAppendixHelper
                             .resolveReportKey(savedId, tanggalLaporan),
-                        fieldDocIncidentId = jenisBencana.ifBlank { selectedKecamatan }.ifBlank { "INCIDENT_AKTIF" },
+                        fieldDocIncidentId = jenisBencana.ifBlank { selectedKecamatanSummary }.ifBlank { "INCIDENT_AKTIF" },
                         officerNip = operatorNip,
                         officerRole = activeOfficerRole
                     )
@@ -1506,16 +1623,18 @@ fun FormLaporanHarianScreen(
                 if (selectedItem.timeText.isNotBlank()) {
                     waktuKejadian = selectedItem.timeText
                 }
-                val matchedKecamatan = MukomukoDistricts.list.firstOrNull {
-                    it.name.equals(selectedItem.district.trim(), ignoreCase = true) ||
-                        selectedItem.locationDetail.contains(it.name, ignoreCase = true)
-                }?.name
-                if (!matchedKecamatan.isNullOrBlank()) {
-                    selectedKecamatan = matchedKecamatan
+                val matchedKecamatans = MukomukoDistricts.extractMatchingDistricts(
+                    "${selectedItem.district}, ${selectedItem.locationDetail}"
+                ).map { it.name }
+                if (matchedKecamatans.isNotEmpty()) {
+                    selectedKecamatans = matchedKecamatans
                 }
-                lokasi = selectedItem.fullFormattedLocation()
+                val citizenFormattedLokasi = selectedItem.fullFormattedLocation()
+                lokasi = citizenFormattedLokasi
+                lastAutoLokasi = citizenFormattedLokasi
                 if (selectedItem.coordinates.isNotBlank()) {
                     koordinat = selectedItem.coordinates
+                    lastAutoKoordinat = selectedItem.coordinates
                 }
                 cakupanDampak = com.example.util.CakupanDampakFormatter.formatStructured(
                     lokasiKejadian = selectedItem.fullFormattedLocation(),
@@ -1574,7 +1693,7 @@ fun FormLaporanHarianScreen(
                         laporan = buildCurrentLaporan(),
                         listLog = logsList.toList(),
                         listLogistik = logistikList.toList(),
-                        explicitDistrict = selectedKecamatan
+                        explicitDistrict = selectedKecamatanSummary
                     )
                     UniversalTteActionBar(
                         spec = savedLaporanSpec,
@@ -1653,8 +1772,8 @@ private fun Step1DataKejadian(
     onWaktuKejadianChange: (String) -> Unit,
     kedalaman: String,
     onKedalamanChange: (String) -> Unit,
-    selectedKecamatan: String,
-    onSelectedKecamatanChange: (String) -> Unit,
+    selectedKecamatans: List<String>,
+    onToggleKecamatan: (String) -> Unit,
     lokasi: String,
     onLokasiChange: (String) -> Unit,
     koordinat: String,
@@ -1858,7 +1977,53 @@ private fun Step1DataKejadian(
                     )
                 }
 
-                Text(text = "Pilih Kecamatan (15 Kecamatan Mukomuko):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF334155))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pilih Kecamatan (Multi-Pilihan • 15 Kec.):",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF334155),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    )
+                    Surface(
+                        color = if (selectedKecamatans.size > 1) Color(0xFFE0F2FE) else Color(0xFFF1F5F9),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selectedKecamatans.size > 1) Color(0xFF0284C7) else Color(0xFFCBD5E1)
+                        )
+                    ) {
+                        Text(
+                            text = "${selectedKecamatans.size} dipilih",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selectedKecamatans.size > 1) Color(0xFF0369A1) else Color(0xFF475569),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("badge_jumlah_kecamatan_dipilih")
+                        )
+                    }
+                }
+                if (selectedKecamatans.size > 1) {
+                    Text(
+                        text = "Wilayah terdampak (${selectedKecamatans.size} Kec.): ${selectedKecamatans.joinToString(", ")}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF0369A1),
+                        lineHeight = 15.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("summary_kecamatan_terpilih")
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1871,9 +2036,11 @@ private fun Step1DataKejadian(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             rowDistricts.forEach { dist ->
-                                val isSelected = selectedKecamatan == dist.name
+                                val isSelected = selectedKecamatans.any {
+                                    it.equals(dist.name, ignoreCase = true)
+                                }
                                 Surface(
-                                    onClick = { onSelectedKecamatanChange(dist.name) },
+                                    onClick = { onToggleKecamatan(dist.name) },
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (isSelected) Color(0xFF0284C7) else Color(0xFFF8FAFC),
                                     border = BorderStroke(
@@ -1882,13 +2049,23 @@ private fun Step1DataKejadian(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 42.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("chip_kecamatan_${dist.id}")
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
                                     ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Dipilih",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                        }
                                         Text(
                                             text = dist.name,
                                             fontSize = 11.sp,
@@ -1916,7 +2093,8 @@ private fun Step1DataKejadian(
                     keyboardActions = keyboardActions,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .formScrollPadding(),
+                        .formScrollPadding()
+                        .testTag("input_detail_lokasi_kejadian"),
                     leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFFDC2626)) }
                 )
 

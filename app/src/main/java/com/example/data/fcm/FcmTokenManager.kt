@@ -17,6 +17,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,7 +42,10 @@ object FcmTokenManager {
     const val SYNC_PENDING = "PENDING_RELAY"
     const val SYNC_SYNCED = "SENT_CLOUD"
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ioExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.w(TAG, "Unhandled FCM coroutine error: ${throwable.message}")
+    }
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + ioExceptionHandler)
     private val networkRetryRegistered = AtomicBoolean(false)
 
     fun isRegistrationFailed(context: Context): Boolean {
@@ -90,11 +94,17 @@ object FcmTokenManager {
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
                         ioScope.launch {
-                            if (isRegistrationFailed(appCtx)) {
-                                Log.d("FCM", "Koneksi kembali tersedia; mencoba ulang registrasi FCM.")
-                                bootstrapOnAppStart(appCtx)
-                            } else {
-                                syncPendingTokens(appCtx)
+                            try {
+                                if (isRegistrationFailed(appCtx)) {
+                                    Log.d("FCM", "Koneksi kembali tersedia; mencoba ulang registrasi FCM.")
+                                    bootstrapOnAppStart(appCtx)
+                                } else {
+                                    syncPendingTokens(appCtx)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (t: Throwable) {
+                                Log.w(TAG, "Retry registrasi FCM gagal: ${t.message}")
                             }
                         }
                     }
@@ -142,7 +152,13 @@ object FcmTokenManager {
         val appCtx = context.applicationContext ?: context
         if (officerNip.isBlank()) return
         ioScope.launch {
-            registerCurrentToken(appCtx, officerNip, officerName, officerRole)
+            try {
+                registerCurrentToken(appCtx, officerNip, officerName, officerRole)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "Registrasi token FCM asinkron gagal: ${t.message}")
+            }
         }
     }
 
@@ -150,7 +166,13 @@ object FcmTokenManager {
         val appCtx = context.applicationContext ?: context
         if (officerNip.isBlank()) return
         ioScope.launch {
-            deactivateTokensForLogout(appCtx, officerNip)
+            try {
+                deactivateTokensForLogout(appCtx, officerNip)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "Nonaktifkan token FCM saat logout gagal: ${t.message}")
+            }
         }
     }
 
@@ -158,7 +180,13 @@ object FcmTokenManager {
         val appCtx = context.applicationContext ?: context
         if (token.isBlank()) return
         ioScope.launch {
-            onNewTokenReceived(appCtx, token)
+            try {
+                onNewTokenReceived(appCtx, token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "Penanganan token FCM baru gagal: ${t.message}")
+            }
         }
     }
 

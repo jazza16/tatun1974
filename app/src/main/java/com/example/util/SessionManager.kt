@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.security.SecureStorageHelper
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,7 +36,10 @@ val JABATAN_PETUGAS = stringPreferencesKey("jabatan_petugas")
 class SessionManager(private val context: Context) {
     private val appContext: Context = context.applicationContext ?: context
     private val prefs: SharedPreferences = appContext.getSharedPreferences("PusdalopsSession", Context.MODE_PRIVATE)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.w("SessionManager", "Unhandled background coroutine error: ${throwable.message}")
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
 
     companion object {
         const val DEFAULT_NAMA_PETUGAS = "HITATUN ARAZAK"
@@ -91,7 +97,13 @@ class SessionManager(private val context: Context) {
         editor.apply()
 
         scope.launch {
-            savePetugasToDataStore(syncedNama, syncedNip, syncedJabatan)
+            try {
+                savePetugasToDataStore(syncedNama, syncedNip, syncedJabatan)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w("SessionManager", "Gagal menyimpan sesi ke DataStore: ${t.message}")
+            }
         }
         com.example.data.fcm.FcmTokenManager.registerCurrentTokenAsync(
             context = appContext,
@@ -219,7 +231,13 @@ class SessionManager(private val context: Context) {
         }
         prefs.edit().clear().apply()
         scope.launch {
-            appContext.dataStore.edit { it.clear() }
+            try {
+                appContext.dataStore.edit { it.clear() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w("SessionManager", "Gagal membersihkan DataStore: ${t.message}")
+            }
         }
     }
 

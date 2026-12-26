@@ -17,6 +17,8 @@ import com.example.util.VolunteerAssignmentPdfGenerator
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,7 +53,10 @@ class VolunteerRepository private constructor(
     private val appContext: Context,
     private val dao: VolunteerDao
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.w(TAG, "Unhandled volunteer coroutine error: ${throwable.message}")
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
 
     val allVolunteers: Flow<List<VolunteerEntity>> = dao.observeAllVolunteers()
 
@@ -616,8 +621,14 @@ class VolunteerRepository private constructor(
                     if (SandboxTrainingManager.isSandboxModeActive()) return@addSnapshotListener
                     if (!com.example.data.local.OfficerAuthManager(appContext).isOfficerLoggedIn()) return@addSnapshotListener
                     scope.launch {
-                        for (doc in snapshot.documents) {
-                            upsertVolunteerFromFirestoreDoc(doc)
+                        try {
+                            for (doc in snapshot.documents) {
+                                upsertVolunteerFromFirestoreDoc(doc)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Sinkronisasi snapshot relawan tertunda: ${t.message}")
                         }
                     }
                 }
@@ -645,8 +656,14 @@ class VolunteerRepository private constructor(
                 override fun onAvailable(network: Network) {
                     _isOnline.value = true
                     scope.launch {
-                        syncPendingOfflineVolunteersToFirestore()
-                        startRealtimeFirestoreListener()
+                        try {
+                            syncPendingOfflineVolunteersToFirestore()
+                            startRealtimeFirestoreListener()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Auto-sync relawan saat jaringan pulih gagal: ${t.message}")
+                        }
                     }
                 }
 
