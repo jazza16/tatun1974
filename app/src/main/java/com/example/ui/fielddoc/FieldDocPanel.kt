@@ -1,10 +1,13 @@
 package com.example.ui.fielddoc
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -320,7 +323,8 @@ fun FieldDocPanel(
         }
     }
 
-    // Launcher kamera (TakePicture) aman recomposition & delegate ke ViewModel (Dispatchers.IO)
+    // Launcher kamera (ExplicitGrantTakePictureContract) aman recomposition, patuh Android 18+
+    // dengan izin baca/tulis URI eksplisit + clipData, & delegate ke ViewModel (Dispatchers.IO)
     val onTakePictureResult by rememberUpdatedState<(Boolean) -> Unit> { success ->
         viewModel.onCameraCaptureResult(
             success = success,
@@ -328,7 +332,7 @@ fun FieldDocPanel(
         )
     }
     val takePictureLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture(),
+        contract = remember { ExplicitGrantTakePictureContract() },
         onResult = { success -> onTakePictureResult(success) }
     )
 
@@ -1786,4 +1790,25 @@ private fun hasLocationPermission(context: Context): Boolean {
     val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
     return fine || coarse
+}
+
+// ==================== HELPER KAMERA ANDROID 18+ ====================
+
+/**
+ * Kontrak kamera tunggal untuk Dokumentasi Lapangan yang menetapkan izin baca/tulis URI
+ * dan `clipData` secara eksplisit pada `Intent(MediaStore.ACTION_IMAGE_CAPTURE)`.
+ *
+ * Mencegah peringatan/kegagalan di Android 18 (API 38+) ketika pemberian izin implisit
+ * dari `Intent.migrateExtraStreamToClipData` untuk `EXTRA_OUTPUT` dihentikan.
+ * Kompatibel dengan minSdk 24 hingga targetSdk 36.
+ */
+internal class ExplicitGrantTakePictureContract : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri): Intent {
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intent.putExtra(MediaStore.EXTRA_OUTPUT, input)
+        intent.clipData = ClipData.newRawUri("", input)
+        return intent
+    }
 }

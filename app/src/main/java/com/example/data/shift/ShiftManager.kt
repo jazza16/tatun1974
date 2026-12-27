@@ -40,7 +40,8 @@ class ShiftManager(
         tanggal: Long,
         petugasNip: String,
         petugasName: String,
-        petugasRole: String
+        petugasRole: String,
+        catatanShift: String? = null
     ): Result<PUSShiftsEntity> = withContext(Dispatchers.IO) {
         runCatching {
             val active = dao.getActiveShift()
@@ -58,6 +59,7 @@ class ShiftManager(
             require(cleanNip.isNotEmpty() && cleanName.isNotEmpty()) {
                 "NIP dan nama petugas wajib diisi."
             }
+            val cleanCatatan = catatanShift?.trim()?.takeIf { it.isNotEmpty() }
 
             val (midnightTanggal, jamMulai, jamSelesai) = computeShiftWindow(normalizedType, tanggal)
             val entity = PUSShiftsEntity(
@@ -70,6 +72,7 @@ class ShiftManager(
                 petugasName = cleanName,
                 petugasRole = petugasRole.trim().ifEmpty { "Operator" },
                 status = ShiftStatus.AKTIF,
+                catatanShift = cleanCatatan,
                 timestamp = System.currentTimeMillis(),
                 syncStatus = SYNC_PENDING_RELAY
             )

@@ -13,6 +13,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,11 +40,14 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
@@ -51,6 +56,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,6 +107,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppDatabase
+import com.example.data.local.OfficerAuthManager
 import com.example.data.local.Personnel
 import com.example.data.shift.PUSShiftsEntity
 import com.example.data.shift.ShiftChecklistEntity
@@ -203,6 +211,94 @@ fun formatShiftCountdown(jamSelesaiMs: Long, nowMs: Long): String {
     val minutes = (totalSeconds % 3600L) / 60L
     val seconds = totalSeconds % 60L
     return String.format(Locale.ROOT, "%02dj %02dm %02dd", hours, minutes, seconds)
+}
+
+private data class ShiftOfficerOption(
+    val nip: String,
+    val name: String,
+    val role: String,
+    val unit: String = "",
+    val isCurrentUser: Boolean = false
+)
+
+private fun normalizeOfficerNip(nip: String): String =
+    nip.replace(Regex("[^A-Za-z0-9]"), "").uppercase(Locale.ROOT)
+
+private fun currentDefaultShiftTypeWib(): String {
+    val hour = Calendar.getInstance(WIB_ZONE).get(Calendar.HOUR_OF_DAY)
+    return when (hour) {
+        in 7..14 -> ShiftType.PAGI
+        in 15..22 -> ShiftType.SIANG
+        else -> ShiftType.MALAM
+    }
+}
+
+private fun formatTeamPicketNote(companions: List<ShiftOfficerOption>): String? {
+    if (companions.isEmpty()) return null
+    return "Tim Piket: " + companions.joinToString(", ") { "${it.name} (${it.nip})" }
+}
+
+private fun buildSelectableShiftOfficers(
+    personnelList: List<Personnel>,
+    officerAuthManager: OfficerAuthManager,
+    currentNip: String,
+    currentName: String,
+    currentRole: String
+): List<ShiftOfficerOption> {
+    val normCurrent = normalizeOfficerNip(currentNip)
+    val merged = LinkedHashMap<String, ShiftOfficerOption>()
+
+    fun putIfValid(nipRaw: String, nameRaw: String, roleRaw: String, unitRaw: String) {
+        val cleanNip = nipRaw.trim()
+        val cleanName = nameRaw.trim()
+        if (cleanNip.isEmpty() || cleanName.isEmpty()) return
+        val key = normalizeOfficerNip(cleanNip)
+        if (key.isEmpty()) return
+        val isCurrent = normCurrent.isNotEmpty() && key == normCurrent
+        if (!isCurrent && officerAuthManager.isNipDeleted(cleanNip)) return
+
+        val existing = merged[key]
+        if (existing == null) {
+            merged[key] = ShiftOfficerOption(
+                nip = cleanNip,
+                name = cleanName,
+                role = roleRaw.trim().ifEmpty { "Operator Pusdalops" },
+                unit = unitRaw.trim(),
+                isCurrentUser = isCurrent
+            )
+        } else {
+            merged[key] = existing.copy(
+                name = existing.name.ifBlank { cleanName },
+                role = if (existing.role.isBlank() || existing.role == "Operator Pusdalops") {
+                    roleRaw.trim().ifEmpty { existing.role }
+                } else existing.role,
+                unit = existing.unit.ifBlank { unitRaw.trim() },
+                isCurrentUser = existing.isCurrentUser || isCurrent
+            )
+        }
+    }
+
+    personnelList.forEach { p ->
+        putIfValid(p.nip, p.name, p.role, p.unit)
+    }
+    runCatching { officerAuthManager.getOfficerRoster() }
+        .getOrDefault(emptyList())
+        .forEach { profile ->
+            putIfValid(profile.nip, profile.fullName, profile.role, profile.unit)
+        }
+    if (currentNip.isNotBlank()) {
+        putIfValid(
+            currentNip,
+            currentName.ifBlank { "Petugas Pusdalops" },
+            currentRole.ifBlank { "Operator Pusdalops" },
+            "Pusdalops BPBD Kab. Mukomuko"
+        )
+    }
+
+    return merged.values.sortedWith(
+        compareByDescending<ShiftOfficerOption> { it.isCurrentUser }
+            .thenBy { it.name.lowercase(LOCALE_ID) }
+    )
 }
 
 // ==================== CHECKLIST FORM STATE & WARNING BUILDER ====================
@@ -335,6 +431,16 @@ fun ShiftPanel(
     val personnelList by remember(personnelDao) {
         personnelDao.getAllPersonnel()
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val officerAuthManager = remember(context) { OfficerAuthManager(context) }
+    val selectableOfficers = remember(personnelList, officerAuthManager, officerNip, officerName, officerRole) {
+        buildSelectableShiftOfficers(
+            personnelList = personnelList,
+            officerAuthManager = officerAuthManager,
+            currentNip = officerNip,
+            currentName = officerName,
+            currentRole = officerRole
+        )
+    }
 
     // Tick countdown setiap 1 detik saat ada shift aktif
     var nowEpochMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -349,12 +455,33 @@ fun ShiftPanel(
     var selectedTab by remember { mutableStateOf(TAB_SHIFT_HARI_INI) }
     var selectedMonthFilter by remember { mutableStateOf("SEMUA") }
     var showStartShiftDialog by remember { mutableStateOf(false) }
+    var pendingStartShiftType by remember { mutableStateOf(currentDefaultShiftTypeWib()) }
+    var selectedLeadOfficer by remember { mutableStateOf<ShiftOfficerOption?>(null) }
+    var hasManualOfficerSelection by remember { mutableStateOf(false) }
+    var selectedCompanionOfficers by remember { mutableStateOf<List<ShiftOfficerOption>>(emptyList()) }
+    var showOfficerPickerDialog by remember { mutableStateOf(false) }
     var showChecklistForm by remember { mutableStateOf(false) }
     var checklistForm by remember { mutableStateOf(ShiftChecklistFormState()) }
     var serahTerimaDialog by remember { mutableStateOf(false) }
     var detailShift by remember { mutableStateOf<PUSShiftsEntity?>(null) }
     var resetTargetShift by remember { mutableStateOf<PUSShiftsEntity?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectableOfficers, officerNip, hasManualOfficerSelection) {
+        if (!hasManualOfficerSelection || selectedLeadOfficer == null) {
+            selectedLeadOfficer = selectableOfficers.firstOrNull { it.isCurrentUser }
+                ?: selectableOfficers.firstOrNull()
+        }
+    }
+
+    val effectiveLeadOfficer = selectedLeadOfficer
+        ?: selectableOfficers.firstOrNull { it.isCurrentUser }
+        ?: ShiftOfficerOption(
+            nip = officerNip,
+            name = officerName.ifBlank { "Petugas Pusdalops" },
+            role = officerRole.ifBlank { "Operator Pusdalops" },
+            isCurrentUser = true
+        )
 
     val availableMonths = remember(myHistory) {
         listOf("SEMUA") + myHistory.map { formatMonthKeyWib(it.tanggal) }.distinct()
@@ -408,30 +535,42 @@ fun ShiftPanel(
                         onOpenSerahTerima = { serahTerimaDialog = true }
                     )
                 } else if (canOperate) {
-                    Button(
-                        onClick = { showStartShiftDialog = true },
-                        enabled = !isSaving,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = HudOrange,
-                            contentColor = Color(0xFF0F172A)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .testTag("btn_mulai_shift_baru")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Mulai shift baru",
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "MULAI SHIFT BARU",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = {
+                                pendingStartShiftType = currentDefaultShiftTypeWib()
+                                showStartShiftDialog = true
+                            },
+                            enabled = !isSaving,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = HudOrange,
+                                contentColor = Color(0xFF0F172A)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("btn_mulai_shift_baru")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Mulai shift baru",
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "MULAI SHIFT BARU",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
+
+                        ShiftPicketOfficerSelectorCard(
+                            leadOfficer = effectiveLeadOfficer,
+                            companionOfficers = selectedCompanionOfficers,
+                            totalAvailable = selectableOfficers.size,
+                            onSelectClick = { showOfficerPickerDialog = true }
                         )
                     }
                 }
@@ -588,7 +727,10 @@ fun ShiftPanel(
                         EmptyShiftSlotCard(
                             shiftType = slotType,
                             canStart = canOperate && activeShift == null,
-                            onStartClick = { showStartShiftDialog = true }
+                            onStartClick = {
+                                pendingStartShiftType = slotType
+                                showStartShiftDialog = true
+                            }
                         )
                     }
                 }
@@ -671,29 +813,38 @@ fun ShiftPanel(
         }
     }
 
-    // DIALOG PILIH JENIS SHIFT BARU
+    // DIALOG PILIH JENIS SHIFT BARU & KONFIRMASI PETUGAS PIKET
     if (showStartShiftDialog) {
         StartShiftDialog(
+            initialShiftType = pendingStartShiftType,
+            leadOfficer = effectiveLeadOfficer,
+            companionOfficers = selectedCompanionOfficers,
+            onChangeOfficersClick = { showOfficerPickerDialog = true },
             onDismiss = { showStartShiftDialog = false },
-            onSelectType = { type ->
+            onConfirmStart = { type ->
                 showStartShiftDialog = false
+                val lead = effectiveLeadOfficer
+                val teamNote = formatTeamPicketNote(selectedCompanionOfficers)
                 scope.launch {
                     isSaving = true
                     try {
                         val res = shiftManager.mulaiShift(
                             shiftType = type,
                             tanggal = System.currentTimeMillis(),
-                            petugasNip = officerNip,
-                            petugasName = officerName.ifBlank { "Petugas Pusdalops" },
-                            petugasRole = officerRole
+                            petugasNip = lead.nip,
+                            petugasName = lead.name.ifBlank { "Petugas Pusdalops" },
+                            petugasRole = lead.role.ifBlank { officerRole },
+                            catatanShift = teamNote
                         )
                         res.onSuccess {
                             checklistForm = ShiftChecklistFormState(checklistType = ShiftManager.CHECKLIST_AWAL)
                             showChecklistForm = true
-                            snackbarHostState.showSnackbar(
-                                "Shift $type dimulai. Silakan lengkapi Checklist Awal Shift.",
-                                duration = SnackbarDuration.Short
-                            )
+                            val msg = if (selectedCompanionOfficers.isNotEmpty()) {
+                                "Shift $type dimulai untuk ${lead.name} (+${selectedCompanionOfficers.size} tim)."
+                            } else {
+                                "Shift $type dimulai untuk ${lead.name}. Silakan lengkapi Checklist Awal Shift."
+                            }
+                            snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
                             syncManager.syncPendingToFirestore()
                         }.onFailure { err ->
                             snackbarHostState.showSnackbar(
@@ -707,6 +858,22 @@ fun ShiftPanel(
                         isSaving = false
                     }
                 }
+            }
+        )
+    }
+
+    // DIALOG PILIH PETUGAS PIKET UTAMA & TIM PIKET TAMBAHAN
+    if (showOfficerPickerDialog) {
+        SelectShiftOfficersDialog(
+            officers = selectableOfficers,
+            currentLead = effectiveLeadOfficer,
+            currentCompanions = selectedCompanionOfficers,
+            onDismiss = { showOfficerPickerDialog = false },
+            onSave = { newLead, newCompanions ->
+                selectedLeadOfficer = newLead
+                selectedCompanionOfficers = newCompanions
+                hasManualOfficerSelection = true
+                showOfficerPickerDialog = false
             }
         )
     }
@@ -938,6 +1105,34 @@ private fun ActiveShiftCard(
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
+                }
+            }
+
+            if (!shift.catatanShift.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = HudCyan.copy(alpha = 0.10f),
+                    border = BorderStroke(0.8.dp, HudCyan.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Groups,
+                            contentDescription = "Tim piket",
+                            tint = HudCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = shift.catatanShift,
+                            color = HudTextPrimary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
+                        )
+                    }
                 }
             }
 
@@ -1370,6 +1565,15 @@ private fun ShiftListItemCard(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
+                if (!shift.catatanShift.isNullOrBlank()) {
+                    Text(
+                        text = shift.catatanShift,
+                        color = HudCyan,
+                        fontSize = 10.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = "${formatDateWib(shift.tanggal)} • Laporan: ${shift.jumlahLaporanDitangani} • SOS: ${shift.jumlahSOSDitangani}",
                     color = HudTextSecondary,
@@ -1444,54 +1648,668 @@ private fun EmptyShiftSlotCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShiftPicketOfficerSelectorCard(
+    leadOfficer: ShiftOfficerOption,
+    companionOfficers: List<ShiftOfficerOption>,
+    totalAvailable: Int,
+    onSelectClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_pilih_petugas_shift"),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = HudCard),
+        border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Groups,
+                        contentDescription = "Petugas piket terpilih",
+                        tint = HudCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "PETUGAS PIKET TERPILIH",
+                            color = HudCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp
+                        )
+                        Text(
+                            text = "$totalAvailable petugas siap dijadwalkan",
+                            color = HudTextSecondary,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onSelectClick,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = HudCyan),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_pilih_petugas_shift")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Pilih Petugas",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = HudBg,
+                border = BorderStroke(1.dp, HudBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = leadOfficer.name,
+                            color = HudTextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = HudOrange.copy(alpha = 0.2f)
+                        ) {
+                            Text(
+                                text = "UTAMA",
+                                color = HudOrange,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (leadOfficer.isCurrentUser) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = HudGreen.copy(alpha = 0.2f)
+                            ) {
+                                Text(
+                                    text = "ANDA",
+                                    color = HudGreen,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = "NIP. ${leadOfficer.nip} • ${leadOfficer.role}",
+                        color = HudTextSecondary,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (companionOfficers.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Tim Piket Tambahan (${companionOfficers.size})",
+                        color = HudTextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        companionOfficers.forEach { companion ->
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = HudCyan.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, HudCyan.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = companion.name,
+                                    color = HudCyan,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun StartShiftDialog(
+    initialShiftType: String,
+    leadOfficer: ShiftOfficerOption,
+    companionOfficers: List<ShiftOfficerOption>,
+    onChangeOfficersClick: () -> Unit,
     onDismiss: () -> Unit,
-    onSelectType: (String) -> Unit
+    onConfirmStart: (String) -> Unit
 ) {
+    var selectedType by remember(initialShiftType) { mutableStateOf(initialShiftType) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = HudCard,
         titleContentColor = HudTextPrimary,
-        title = { Text("Pilih Jenis Shift", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        title = {
+            Text(
+                text = "Mulai Shift Pusdalops",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "1. Pilih Jenis Shift",
+                    color = HudCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 listOf(
                     ShiftType.PAGI to "07:00 - 15:00 WIB",
                     ShiftType.SIANG to "15:00 - 23:00 WIB",
                     ShiftType.MALAM to "23:00 - 07:00 WIB (lintas hari)"
                 ).forEach { (type, hours) ->
+                    val isSelected = selectedType == type
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectType(type) }
+                            .clickable { selectedType = type }
                             .testTag("select_shift_$type"),
                         shape = RoundedCornerShape(10.dp),
-                        color = HudBg,
-                        border = BorderStroke(1.dp, HudOrange.copy(alpha = 0.6f))
+                        color = if (isSelected) HudOrange.copy(alpha = 0.14f) else HudBg,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) HudOrange else HudBorder
+                        )
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("SHIFT $type", color = HudOrange, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    text = "SHIFT $type",
+                                    color = if (isSelected) HudOrange else HudTextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
                                 Text(hours, color = HudTextSecondary, fontSize = 11.sp)
                             }
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = HudCyan)
+                            Icon(
+                                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Schedule,
+                                contentDescription = if (isSelected) "Terpilih" else null,
+                                tint = if (isSelected) HudOrange else HudTextSecondary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "2. Petugas Pelaksana Piket",
+                    color = HudCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = HudBg,
+                    border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = leadOfficer.name,
+                            color = HudTextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "NIP. ${leadOfficer.nip} • ${leadOfficer.role}",
+                            color = HudTextSecondary,
+                            fontSize = 10.sp
+                        )
+                        if (companionOfficers.isNotEmpty()) {
+                            Text(
+                                text = "Tim (+${companionOfficers.size}): ${companionOfficers.joinToString(", ") { it.name }}",
+                                color = HudCyan,
+                                fontSize = 10.sp
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onChangeOfficersClick,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.7f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = HudCyan),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_ganti_petugas_di_dialog")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Groups,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Ganti / Pilih Petugas", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         },
-        confirmButton = {},
+        confirmButton = {
+            Button(
+                onClick = { onConfirmStart(selectedType) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = HudOrange,
+                    contentColor = Color(0xFF0F172A)
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_confirm_start_shift")
+            ) {
+                Text("MULAI SHIFT", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Batal", color = HudTextSecondary)
             }
         }
     )
+}
+
+@Composable
+private fun SelectShiftOfficersDialog(
+    officers: List<ShiftOfficerOption>,
+    currentLead: ShiftOfficerOption,
+    currentCompanions: List<ShiftOfficerOption>,
+    onDismiss: () -> Unit,
+    onSave: (lead: ShiftOfficerOption, companions: List<ShiftOfficerOption>) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var draftLeadNip by remember(currentLead.nip) { mutableStateOf(currentLead.nip) }
+    var draftCompanionNips by remember(currentCompanions) {
+        mutableStateOf(currentCompanions.map { normalizeOfficerNip(it.nip) }.toSet())
+    }
+
+    val currentUserOption = remember(officers) { officers.firstOrNull { it.isCurrentUser } }
+    val normDraftLead = normalizeOfficerNip(draftLeadNip)
+
+    val filteredOfficers = remember(officers, searchQuery) {
+        val q = searchQuery.trim().lowercase(LOCALE_ID)
+        if (q.isEmpty()) officers
+        else officers.filter {
+            it.name.lowercase(LOCALE_ID).contains(q) ||
+                it.nip.lowercase(LOCALE_ID).contains(q) ||
+                it.role.lowercase(LOCALE_ID).contains(q)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 24.dp)
+                .heightIn(max = 680.dp)
+                .testTag("dialog_pilih_petugas_shift"),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = HudCard),
+            border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.5f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Pilih Petugas Piket",
+                            color = HudTextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "Ketuk nama untuk petugas utama • centang Tim untuk piket bersama",
+                            color = HudTextSecondary,
+                            fontSize = 10.sp
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup pemilihan petugas",
+                            tint = HudTextPrimary
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Cari nama, NIP, atau jabatan") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = HudCyan
+                        )
+                    },
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Hapus pencarian",
+                                    tint = HudTextSecondary
+                                )
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    colors = hudTextFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("input_cari_petugas_shift")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${filteredOfficers.size} petugas • ${draftCompanionNips.size} tim tambahan",
+                        color = HudCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (currentUserOption != null) {
+                        TextButton(
+                            onClick = {
+                                draftLeadNip = currentUserOption.nip
+                                draftCompanionNips = draftCompanionNips - normalizeOfficerNip(currentUserOption.nip)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = "Reset ke Saya",
+                                color = HudOrange,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                if (filteredOfficers.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Petugas tidak ditemukan untuk \"$searchQuery\".",
+                            color = HudTextSecondary,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(items = filteredOfficers, key = { normalizeOfficerNip(it.nip) }) { officer ->
+                            val normKey = normalizeOfficerNip(officer.nip)
+                            val isLead = normKey == normDraftLead
+                            val isCompanion = !isLead && normKey in draftCompanionNips
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = when {
+                                    isLead -> HudOrange.copy(alpha = 0.14f)
+                                    isCompanion -> HudCyan.copy(alpha = 0.12f)
+                                    else -> HudBg
+                                },
+                                border = BorderStroke(
+                                    width = if (isLead || isCompanion) 1.2.dp else 1.dp,
+                                    color = when {
+                                        isLead -> HudOrange
+                                        isCompanion -> HudCyan.copy(alpha = 0.7f)
+                                        else -> HudBorder
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        draftLeadNip = officer.nip
+                                        draftCompanionNips = draftCompanionNips - normKey
+                                    }
+                                    .testTag("pick_officer_${normKey}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isLead) Icons.Default.CheckCircle else Icons.Default.Person,
+                                        contentDescription = if (isLead) "Petugas utama terpilih" else null,
+                                        tint = if (isLead) HudOrange else HudTextSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = officer.name,
+                                                color = HudTextPrimary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (officer.isCurrentUser) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    color = HudGreen.copy(alpha = 0.2f)
+                                                ) {
+                                                    Text(
+                                                        text = "ANDA",
+                                                        color = HudGreen,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = "NIP. ${officer.nip}",
+                                            color = HudTextSecondary,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        Text(
+                                            text = officer.role,
+                                            color = HudCyan.copy(alpha = 0.85f),
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    if (isLead) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = HudOrange.copy(alpha = 0.22f),
+                                            border = BorderStroke(0.8.dp, HudOrange),
+                                            modifier = Modifier.padding(end = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = "UTAMA",
+                                                color = HudOrange,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Checkbox(
+                                                checked = isCompanion,
+                                                onCheckedChange = { checked ->
+                                                    draftCompanionNips = if (checked) {
+                                                        draftCompanionNips + normKey
+                                                    } else {
+                                                        draftCompanionNips - normKey
+                                                    }
+                                                },
+                                                colors = CheckboxDefaults.colors(
+                                                    checkedColor = HudCyan,
+                                                    uncheckedColor = HudTextSecondary,
+                                                    checkmarkColor = Color(0xFF082F49)
+                                                ),
+                                                modifier = Modifier.testTag("cb_team_${normKey}")
+                                            )
+                                            Text(
+                                                text = "Tim",
+                                                color = if (isCompanion) HudCyan else HudTextSecondary,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, HudBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = HudTextSecondary),
+                        modifier = Modifier
+                            .weight(0.8f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("BATAL", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            val chosenLead = officers.firstOrNull {
+                                normalizeOfficerNip(it.nip) == normDraftLead
+                            } ?: currentLead
+                            val leadNorm = normalizeOfficerNip(chosenLead.nip)
+                            val chosenCompanions = officers.filter {
+                                val k = normalizeOfficerNip(it.nip)
+                                k != leadNorm && k in draftCompanionNips
+                            }
+                            onSave(chosenLead, chosenCompanions)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HudCyan,
+                            contentColor = Color(0xFF082F49)
+                        ),
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_simpan_pilihan_petugas")
+                    ) {
+                        Text("SIMPAN PILIHAN", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
