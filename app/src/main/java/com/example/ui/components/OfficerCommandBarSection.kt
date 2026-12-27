@@ -23,10 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderCopy
@@ -274,7 +274,7 @@ internal fun OfficerCommandBarSection(
                     onShowFieldDocModule = onShowFieldDocModule,
                     onShowFormLaporanHarian = onShowFormLaporanHarian,
                     onShowVolunteerModule = onShowVolunteerModule,
-                    onShowDownloadVolunteerArchiveDialog = onShowDownloadVolunteerArchiveDialog,
+                    onOpenFormRapidTrc = { onOpenTrcCommand(1, null) },
                     onShowShiftModule = onShowShiftModule,
                     onShowPoskoLogisticsModule = onShowPoskoLogisticsModule,
                     onShowEOfficeModule = onShowEOfficeModule,
@@ -1390,7 +1390,7 @@ private fun OfficerCommandBarActionsSection(
     onShowFieldDocModule: () -> Unit,
     onShowFormLaporanHarian: () -> Unit,
     onShowVolunteerModule: () -> Unit,
-    onShowDownloadVolunteerArchiveDialog: () -> Unit,
+    onOpenFormRapidTrc: () -> Unit,
     onShowShiftModule: () -> Unit,
     onShowPoskoLogisticsModule: () -> Unit,
     onShowEOfficeModule: () -> Unit,
@@ -1549,31 +1549,31 @@ private fun OfficerCommandBarActionsSection(
             }
 
             OutlinedButton(
-                onClick = onShowDownloadVolunteerArchiveDialog,
+                onClick = onOpenFormRapidTrc,
                 shape = RoundedCornerShape(9.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color(0xFF181C20),
-                    contentColor = Color(0xFFE2E8F0)
+                    containerColor = Color(0xFF1E1B10),
+                    contentColor = Color(0xFFFEF3C7)
                 ),
-                border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.78f)),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 42.dp)
-                    .testTag("btn_command_bar_download_all_volunteers")
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_command_bar_open_rapid_trc")
             ) {
                 Icon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = "Unduh Daftar Data Seluruh Relawan",
-                    tint = Color(0xFF4ADE80),
+                    imageVector = Icons.Default.Assessment,
+                    contentDescription = "Buka Form Kaji Cepat Bencana (Rapid TRC)",
+                    tint = Color(0xFFFBBF24),
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = "Unduh Data Relawan",
+                    text = "Form Kaji Cepat",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFE2E8F0),
+                    color = Color(0xFFFEF3C7),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
