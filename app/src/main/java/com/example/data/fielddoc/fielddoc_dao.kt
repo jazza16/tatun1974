@@ -17,6 +17,9 @@ interface FieldDocDao {
     @Query("SELECT * FROM field_documentations WHERE incidentId = :incidentId ORDER BY timestamp DESC")
     fun getByIncidentFlow(incidentId: String): Flow<List<FieldDocumentationEntity>>
 
+    @Query("SELECT * FROM field_documentations ORDER BY timestamp DESC LIMIT 100")
+    fun getAllDocsFlow(): Flow<List<FieldDocumentationEntity>>
+
     @Query("SELECT * FROM field_documentations WHERE petugasNip = :nip ORDER BY timestamp DESC LIMIT 50")
     fun getByPetugasFlow(nip: String): Flow<List<FieldDocumentationEntity>>
 

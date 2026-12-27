@@ -214,25 +214,27 @@ class FieldDocViewModel(
         if (_isLaunchingCamera.value || _saving.value) return
         _isLaunchingCamera.value = true
         viewModelScope.launch(exceptionHandler) {
-            val target = withContext(Dispatchers.IO) {
-                createCameraTempFileAndUri(appContext)
-            }
-            if (target == null) {
+            try {
+                val target = withContext(Dispatchers.IO) {
+                    createCameraTempFileAndUri(appContext)
+                }
+                if (target == null) {
+                    emitToast("Gagal menyiapkan berkas kamera sementara.")
+                    return@launch
+                }
+                val (file, uri) = target
+                savedStateHandle[KEY_PENDING_CAMERA_PATH] = file.absolutePath
+                savedStateHandle[KEY_PENDING_CAMERA_URI] = uri.toString()
+                withContext(Dispatchers.IO) {
+                    cameraPrefs.edit()
+                        .putString(KEY_PENDING_CAMERA_PATH, file.absolutePath)
+                        .putString(KEY_PENDING_CAMERA_URI, uri.toString())
+                        .commit()
+                }
+                onReady(uri)
+            } finally {
                 _isLaunchingCamera.value = false
-                emitToast("Gagal menyiapkan berkas kamera sementara.")
-                return@launch
             }
-            val (file, uri) = target
-            savedStateHandle[KEY_PENDING_CAMERA_PATH] = file.absolutePath
-            savedStateHandle[KEY_PENDING_CAMERA_URI] = uri.toString()
-            withContext(Dispatchers.IO) {
-                cameraPrefs.edit()
-                    .putString(KEY_PENDING_CAMERA_PATH, file.absolutePath)
-                    .putString(KEY_PENDING_CAMERA_URI, uri.toString())
-                    .commit()
-            }
-            _isLaunchingCamera.value = false
-            onReady(uri)
         }
     }
 
@@ -252,12 +254,18 @@ class FieldDocViewModel(
             clearPendingCameraStateAsync(deleteEmptyOrFailedPath = null)
 
             if (!success) {
-                if (!savedPath.isNullOrBlank()) {
-                    withContext(Dispatchers.IO) {
-                        runCatching { File(savedPath).takeIf { it.exists() && it.length() == 0L }?.delete() }
+                val recoveredValidFile = withContext(Dispatchers.IO) {
+                    val file = savedPath?.takeIf { it.isNotBlank() }?.let { File(it) }
+                    if (file != null && file.exists() && file.length() > 1024L && isValidImageFile(file)) {
+                        file
+                    } else {
+                        runCatching { file?.takeIf { it.exists() && it.length() == 0L }?.delete() }
+                        null
                     }
                 }
-                return@launch
+                if (recoveredValidFile == null) {
+                    return@launch
+                }
             }
 
             val resolvedUri = withContext(Dispatchers.IO) {
@@ -567,6 +575,12 @@ class FieldDocViewModel(
         }.onFailure { t ->
             Log.w(TAG, "Gagal menyalin URI galeri ke cache lokal: ${t.message}")
         }.getOrNull()
+
+        internal fun isValidImageFile(file: File): Boolean = runCatching {
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, boundsOpts)
+            boundsOpts.outWidth > 0 && boundsOpts.outHeight > 0
+        }.getOrDefault(false)
 
         internal fun calculateInSampleSize(rawWidth: Int, rawHeight: Int, maxSidePx: Int): Int {
             if (rawWidth <= 0 || rawHeight <= 0 || maxSidePx <= 0) return 1

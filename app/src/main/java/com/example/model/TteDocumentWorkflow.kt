@@ -202,7 +202,8 @@ object TteDocumentCategory {
         }
 
         return when (spec.category.trim().uppercase(Locale.ROOT)) {
-            LAPORAN_HARIAN -> listOf(
+            LAPORAN_HARIAN,
+            REKAP_LAPORAN_BENCANA -> listOf(
                 TteSignatoryTarget(
                     slotKey = DocumentSettings.SLOT_OPERATOR,
                     roleLabel = "Operator Pusdalops-PB",
@@ -220,8 +221,7 @@ object TteDocumentCategory {
                 )
             )
 
-            LAPORAN_DALA,
-            REKAP_LAPORAN_BENCANA -> listOf(
+            LAPORAN_DALA -> listOf(
                 toTarget(
                     slotKey = DocumentSettings.SLOT_KOORD_ADMIN,
                     defaultLabel = "Koord. Administrasi Pusdalops-PB",

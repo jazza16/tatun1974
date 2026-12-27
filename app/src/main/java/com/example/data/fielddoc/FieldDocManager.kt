@@ -233,6 +233,9 @@ class FieldDocManager(
     fun getDocsByIncidentFlow(incidentId: String): Flow<List<FieldDocumentationEntity>> =
         dao.getByIncidentFlow(incidentId)
 
+    fun getAllDocsFlow(): Flow<List<FieldDocumentationEntity>> =
+        dao.getAllDocsFlow()
+
     fun getDocsByReportFlow(reportId: String): Flow<List<FieldDocumentationEntity>> =
         dao.getDocsByReportFlow(reportId)
 

@@ -256,6 +256,7 @@ fun FieldDocPanel(
     val gpsLon by viewModel.gpsLon.collectAsStateWithLifecycle()
     val gpsAccuracy by viewModel.gpsAccuracy.collectAsStateWithLifecycle()
     val isFetchingGps by viewModel.isFetchingGps.collectAsStateWithLifecycle()
+    val isLaunchingCamera by viewModel.isLaunchingCamera.collectAsStateWithLifecycle()
     val isDecodingImage by viewModel.isDecodingImage.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
@@ -419,7 +420,7 @@ fun FieldDocPanel(
                                 }
                             }
                         },
-                        enabled = !saving && !isDecodingImage,
+                        enabled = !saving && !isDecodingImage && !isLaunchingCamera,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
@@ -437,7 +438,7 @@ fun FieldDocPanel(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "AMBIL FOTO DOKUMENTASI",
+                            text = if (isLaunchingCamera) "MENYIAPKAN KAMERA..." else "AMBIL FOTO DOKUMENTASI",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.6.sp
@@ -1809,6 +1810,17 @@ internal class ExplicitGrantTakePictureContract : ActivityResultContracts.TakePi
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         intent.putExtra(MediaStore.EXTRA_OUTPUT, input)
         intent.clipData = ClipData.newRawUri("", input)
+        runCatching {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val resolvedActivities = context.packageManager.queryIntentActivities(
+                intent,
+                PackageManager.MATCH_DEFAULT_ONLY
+            )
+            resolvedActivities.forEach { info ->
+                val pkg = info.activityInfo?.packageName ?: return@forEach
+                context.grantUriPermission(pkg, input, flags)
+            }
+        }
         return intent
     }
 }

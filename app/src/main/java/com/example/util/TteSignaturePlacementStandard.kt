@@ -227,6 +227,16 @@ object TteSignaturePlacementStandard {
                         return SLOT_PAGE1_OPERATOR
                 }
             }
+            if (typeNorm == "REKAP_LAPORAN" || typeNorm == "REKAP_LAPORAN_BENCANA" || typeNorm.contains("REKAP") || perihalNorm.contains("REKAPITULASI")) {
+                when {
+                    jabNorm.contains("[slot:operator_pusdalops]") || jabNorm.contains("[slot:operator]") ||
+                        targetCombined.contains("operator") || targetCombined.contains("petugas piket") || nameNorm.contains("yudha") ->
+                        return SLOT_LEFT
+                    jabNorm.contains("[slot:supervisor_pusdalops]") || jabNorm.contains("[slot:supervisor]") ||
+                        targetCombined.contains("supervisor") || nameNorm.contains("destri") ->
+                        return SLOT_RIGHT
+                }
+            }
             return when {
                 targetCombined.contains("supervisor") ||
                     nameNorm.contains("destri") -> SLOT_RIGHT
@@ -356,6 +366,25 @@ object TteSignaturePlacementStandard {
             startY = startY,
             margin = margin
         ).filter { it.slotTag == SLOT_RIGHT }
+    }
+
+    /**
+     * Menghitung 2 jangkar standar sejajar untuk dokumen Pusdalops sesuai Perka BNPB No. 15/2012:
+     * - Kolom KIRI ([SLOT_LEFT]): Operator Pusdalops-PB
+     * - Kolom KANAN ([SLOT_RIGHT]): Supervisor Pusdalops-PB BPBD Mukomuko
+     */
+    fun buildDualOperatorSupervisorAnchors(
+        pageIndex: Int,
+        pageWidth: Int = A4_WIDTH_PT,
+        startY: Float,
+        margin: Float
+    ): List<StandardSignatureSlotAnchor> {
+        return buildPyramidAnchors(
+            pageIndex = pageIndex,
+            pageWidth = pageWidth,
+            startY = startY,
+            margin = margin
+        ).filter { it.slotTag == SLOT_LEFT || it.slotTag == SLOT_RIGHT }
     }
 
     /**

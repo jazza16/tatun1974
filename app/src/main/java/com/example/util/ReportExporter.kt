@@ -879,6 +879,224 @@ object ReportExporter {
     }
 
     /**
+     * Menggambar blok tanda tangan 2 kolom sejajar sesuai Perka BNPB No. 15 Tahun 2012
+     * (Lampiran hal. 39–41 tentang Pedoman Pusdalops-PB):
+     * - Kolom Kiri  : Operator Pusdalops-PB
+     * - Kolom Kanan : Supervisor Pusdalops-PB BPBD Mukomuko
+     *
+     * @return Posisi Y akhir setelah blok tanda tangan.
+     */
+    fun drawBlokTandaTanganOperatorSupervisor(
+        canvas: Canvas,
+        pageWidth: Int,
+        startY: Float,
+        margin: Float = 36f,
+        context: Context? = null,
+        documentSettings: DocumentSettings? = null,
+        operatorName: String = "",
+        operatorNip: String = "",
+        approvedTteRecords: List<com.example.model.SignatureRequestRecord> = emptyList(),
+        documentCategory: String? = null,
+        documentKey: String? = null
+    ): Float {
+        val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(context)).clamped()
+        val isOfficialSession = DocumentSettingsRepository.isOfficialOfficerSessionActive(context)
+        val signatories = DocumentSettingsRepository.resolveSignatories(context, settings)
+        val koordSig = signatories[DocumentSettings.SLOT_KOORD_ADMIN]
+        val manajerSig = signatories[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+        val supervisorSig = signatories[DocumentSettings.SLOT_SUPERVISOR]
+        val pengawasSig = signatories[DocumentSettings.SLOT_PENGAWAS]
+
+        val defaultOperatorName = "YUDHA SOFRIANTO, S.A.P."
+        val defaultOperatorNip = "199807202025061002"
+        val manajerNip = com.example.model.SignatureRequestRecord.normalizeNip(manajerSig?.nipLine.orEmpty())
+            .ifBlank { "197401282006041006" }
+        val supervisorNip = com.example.model.SignatureRequestRecord.normalizeNip(supervisorSig?.nipLine.orEmpty())
+            .ifBlank { "198812242010102001" }
+        val koordNip = com.example.model.SignatureRequestRecord.normalizeNip(koordSig?.nipLine.orEmpty())
+            .ifBlank { "197903122006041007" }
+        val pengawasNip = com.example.model.SignatureRequestRecord.normalizeNip(pengawasSig?.nipLine.orEmpty())
+            .ifBlank { "197906072006041011" }
+
+        val officerAuth = context?.let { runCatching { com.example.data.local.OfficerAuthManager(it) }.getOrNull() }
+        val activeRole = officerAuth?.getOfficerRole()?.trim().orEmpty()
+        val isActiveNonOperatorTier = officerAuth != null && (
+            com.example.security.UserRole.isManajer(activeRole) ||
+                com.example.security.UserRole.isPengawas(activeRole) ||
+                com.example.security.UserRole.isKoordAdministrasi(activeRole) ||
+                officerAuth.isAdministratorSessionActive()
+            )
+        val rawOpCandidateName = operatorName.trim().takeIf { it.isNotBlank() && it != "-" }
+            ?: if (isActiveNonOperatorTier) defaultOperatorName
+            else officerAuth?.getOfficerName()?.trim().orEmpty().ifBlank { defaultOperatorName }
+        val rawOpCandidateNip = com.example.model.SignatureRequestRecord.normalizeNip(operatorNip)
+            .ifBlank {
+                if (isActiveNonOperatorTier) defaultOperatorNip
+                else com.example.model.SignatureRequestRecord.normalizeNip(officerAuth?.getOfficerBadgeId().orEmpty())
+            }
+        val isOpColliding = rawOpCandidateNip.isBlank() ||
+            rawOpCandidateNip.equals(manajerNip, ignoreCase = true) ||
+            rawOpCandidateNip.equals(supervisorNip, ignoreCase = true) ||
+            rawOpCandidateNip.equals(koordNip, ignoreCase = true) ||
+            rawOpCandidateNip.equals(pengawasNip, ignoreCase = true)
+        val resolvedOpNip = if (isOpColliding) defaultOperatorNip else rawOpCandidateNip
+        val resolvedOpName = if (isOpColliding) defaultOperatorName else rawOpCandidateName
+
+        val resolvedSupervisor = supervisorSig?.let { sig ->
+            val cleanName = sig.formattedName.trim()
+                .takeIf { it.isNotBlank() && it != "-" }
+                ?: "DESTRI GANDALIA, S.STP, M.A.P"
+            val cleanNip = com.example.model.SignatureRequestRecord.normalizeNip(sig.nipLine)
+                .ifBlank { "198812242010102001" }
+            sig.copy(
+                roleLine1 = sig.roleLine1.ifBlank { "Supervisor Pusdalops-PB" },
+                roleLine2 = sig.roleLine2.ifBlank { "BPBD Mukomuko" },
+                formattedName = cleanName,
+                nip = cleanNip,
+                nipLine = "NIP. $cleanNip"
+            )
+        } ?: com.example.model.ResolvedSignatory(
+            slotKey = DocumentSettings.SLOT_SUPERVISOR,
+            roleLine1 = "Supervisor Pusdalops-PB",
+            roleLine2 = "BPBD Mukomuko",
+            formattedName = "DESTRI GANDALIA, S.STP, M.A.P",
+            nip = "198812242010102001",
+            nipLine = "NIP. 198812242010102001"
+        )
+
+        val resolvedTteList = when {
+            !isOfficialSession -> emptyList()
+            approvedTteRecords.isNotEmpty() -> approvedTteRecords
+            context != null && (!documentKey.isNullOrBlank() || !documentCategory.isNullOrBlank()) -> {
+                runCatching {
+                    val repo = com.example.data.repository.TteApprovalRepository.getInstance(context)
+                    repo.allRequests.value.filter { rec ->
+                        rec.isApproved &&
+                            rec.docId.isNotBlank() &&
+                            ((!documentKey.isNullOrBlank() && rec.mailId.equals(documentKey, ignoreCase = true)) ||
+                                (!documentCategory.isNullOrBlank() && rec.mailType.equals(documentCategory, ignoreCase = true)))
+                    }
+                }.getOrDefault(emptyList())
+            }
+            else -> emptyList()
+        }
+
+        val approvedBySlot = HashMap<String, com.example.model.SignatureRequestRecord>()
+        if (isOfficialSession) {
+            resolvedTteList.forEach { rec ->
+                if (rec.isApproved && rec.docId.isNotBlank()) {
+                    val slot = PdfGenerator.resolveSignatorySlotForTte(
+                        record = rec,
+                        koordAdmin = koordSig,
+                        manajerPusdalops = manajerSig,
+                        pengawasKalaksa = pengawasSig,
+                        operatorNip = resolvedOpNip,
+                        supervisorPusdalops = resolvedSupervisor
+                    )
+                    approvedBySlot.putIfAbsent(slot, rec)
+                }
+            }
+        }
+
+        val usableWidth = pageWidth - (margin * 2f)
+        val colWidth = usableWidth / 3f
+        val sideBoxMaxW = (colWidth + 24f).coerceIn(180f, 214f)
+        val leftColCenterX = margin + (colWidth * 0.55f)
+        val rightColCenterX = pageWidth - margin - (colWidth * 0.55f)
+
+        val roleFontSize = 9.0f
+        val nameFontSize = 9.4f
+        val nipFontSize = 8.8f
+
+        val rolePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
+                textSize = roleFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val roleBoldPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+                textSize = roleFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val namePaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+                textSize = nameFontSize
+                isUnderlineText = true
+                textAlign = Paint.Align.CENTER
+            }
+        )
+        val nipPaint = PdfTextAutoShrinkHelper.configurePdfPaint(
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
+                textSize = nipFontSize
+                textAlign = Paint.Align.CENTER
+            }
+        )
+
+        fun drawQrInColumn(centerX: Float, topAfterRoleY: Float, maxW: Float, tte: com.example.model.SignatureRequestRecord?) {
+            if (tte == null || !tte.isApproved || tte.docId.isBlank()) return
+            val verifyUrl = QrCodeGenerator.buildVerifyUrl(tte.docId)
+            TteSignaturePlacementStandard.drawQrCenteredInBounds(
+                canvas = canvas,
+                centerXPt = centerX,
+                topPt = topAfterRoleY + 6f,
+                bottomPt = topAfterRoleY + TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT - 11f,
+                maxWidthPt = maxW,
+                verifyUrl = verifyUrl,
+                preferredQrSizePt = TteSignaturePlacementStandard.QR_SIZE_MULTI_COL_PT
+            )
+        }
+
+        // Baris tunggal 2 kolom sejajar: Kiri = Operator Pusdalops-PB, Kanan = Supervisor Pusdalops-PB
+        var yRow = startY
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "Operator Pusdalops-PB", leftColCenterX, yRow, sideBoxMaxW, roleBoldPaint, roleFontSize, 6.8f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, resolvedSupervisor.roleLine1, rightColCenterX, yRow, sideBoxMaxW, roleBoldPaint, roleFontSize, 6.8f)
+
+        yRow += 12.5f
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "BPBD Mukomuko", leftColCenterX, yRow, sideBoxMaxW, rolePaint, roleFontSize, 6.8f)
+        PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, resolvedSupervisor.roleLine2, rightColCenterX, yRow, sideBoxMaxW, rolePaint, roleFontSize, 6.8f)
+
+        val operatorTte = approvedBySlot[DocumentSettings.SLOT_OPERATOR]
+        val supervisorTte = approvedBySlot[DocumentSettings.SLOT_SUPERVISOR]
+            ?: approvedBySlot[DocumentSettings.SLOT_MANAJER_PUSDALOPS]
+        drawQrInColumn(leftColCenterX, yRow, sideBoxMaxW, operatorTte)
+        drawQrInColumn(rightColCenterX, yRow, sideBoxMaxW, supervisorTte)
+
+        yRow += TteSignaturePlacementStandard.STANDARD_MULTI_COL_GAP_PT
+        if (isOfficialSession) {
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, resolvedOpName, leftColCenterX, yRow, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, resolvedSupervisor.formattedName, rightColCenterX, yRow, sideBoxMaxW, namePaint, nameFontSize, 6.8f)
+
+            yRow += 12.5f
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, "NIP. $resolvedOpNip", leftColCenterX, yRow, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(canvas, resolvedSupervisor.nipLine, rightColCenterX, yRow, sideBoxMaxW, nipPaint, nipFontSize, 6.5f)
+        } else {
+            PdfTextAutoShrinkHelper.drawAutoShrinkText(
+                canvas,
+                "Dokumen Informasi Publik (Mode Warga)",
+                pageWidth / 2f,
+                yRow,
+                usableWidth * 0.7f,
+                nipPaint,
+                nipFontSize,
+                6.5f
+            )
+            yRow += 12.5f
+        }
+
+        return yRow + 8f
+    }
+
+    /**
      * Menggambar teks multi-baris secara otomatis (word-wrap) menggunakan StaticLayout
      * agar teks deskripsi/catatan yang panjang turun ke baris berikutnya dan tidak keluar batas.
      *
@@ -1386,8 +1604,8 @@ object ReportExporter {
                 }
             }
 
-            // Blok Tanda Tangan Pejabat & QR TTE Resmi (Piramida Terbalik) untuk Rekapitulasi Laporan Bencana Warga
-            val rekapReserveH = TteSignaturePlacementStandard.RESERVE_HEIGHT_PIRAMIDA_3_COL
+            // Blok Tanda Tangan 2 Pejabat & QR TTE Resmi (Operator & Supervisor sesuai Perka BNPB No. 15/2012)
+            val rekapReserveH = TteSignaturePlacementStandard.RESERVE_HEIGHT_DUAL_COL
             if (y + rekapReserveH > pageHeight - 36f) {
                 drawFooterAtribusiResmi(currentCanvas, pageWidth, pageHeight, margin = margin, documentSettings = settings)
                 finishPage()
@@ -1398,20 +1616,22 @@ object ReportExporter {
                 y += 14f
             }
 
-            val anchors = TteSignaturePlacementStandard.buildPyramidAnchors(
+            val anchors = TteSignaturePlacementStandard.buildDualOperatorSupervisorAnchors(
                 pageIndex = currentPageNumber - 1,
                 pageWidth = pageWidth,
                 startY = y,
                 margin = margin
             )
 
-            drawBlokTandaTanganPiramidaTerbalik(
+            drawBlokTandaTanganOperatorSupervisor(
                 canvas = currentCanvas,
                 pageWidth = pageWidth,
                 startY = y,
                 margin = margin,
                 context = context,
                 documentSettings = settings,
+                operatorName = resolvedOfficer.formattedName,
+                operatorNip = resolvedOfficer.nip,
                 documentCategory = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
                 documentKey = rekapDocKey
             )

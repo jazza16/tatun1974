@@ -34,6 +34,9 @@
     <queries>
         <package android:name="com.google.android.apps.maps" />
         <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="image/*" />
         </intent>

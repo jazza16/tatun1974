@@ -88,7 +88,8 @@ fun FieldDocDailyReportAttachmentSection(
     officerNip: String,
     officerName: String,
     officerRole: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fallbackReportId: String? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -103,17 +104,41 @@ fun FieldDocDailyReportAttachmentSection(
         )
     }
 
-    val attachedDocs by remember(manager, reportId) {
+    val cleanFallbackReportId = fallbackReportId?.trim()?.takeIf { it.isNotEmpty() && it != reportId }
+
+    val primaryAttachedDocs by remember(manager, reportId) {
         manager.getDocsByReportFlow(reportId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
-    val incidentDocs by remember(manager, incidentId) {
-        manager.getDocsByIncidentFlow(incidentId)
+    val fallbackAttachedDocs by remember(manager, cleanFallbackReportId) {
+        if (cleanFallbackReportId != null) manager.getDocsByReportFlow(cleanFallbackReportId)
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val attachedDocs = remember(primaryAttachedDocs, fallbackAttachedDocs) {
+        val merged = LinkedHashMap<String, FieldDocumentationEntity>()
+        (primaryAttachedDocs + fallbackAttachedDocs).forEach { merged.putIfAbsent(it.docId, it) }
+        merged.values.sortedByDescending { it.timestamp }
+    }
+
+    val allDocs by remember(manager) {
+        manager.getAllDocsFlow()
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val attachedIds = remember(attachedDocs) { attachedDocs.map { it.docId }.toSet() }
-    val availableUnlinked = remember(incidentDocs, attachedIds) {
-        incidentDocs.filter { it.docId !in attachedIds }
+    val availableUnlinked = remember(allDocs, attachedIds, incidentId) {
+        val cleanIncident = incidentId.trim()
+        allDocs
+            .filter { it.docId !in attachedIds }
+            .sortedWith(
+                compareBy<FieldDocumentationEntity> { doc ->
+                    when {
+                        cleanIncident.isNotEmpty() && doc.incidentId.equals(cleanIncident, ignoreCase = true) -> 0
+                        doc.incidentId.equals("INCIDENT_AKTIF", ignoreCase = true) -> 1
+                        else -> 2
+                    }
+                }.thenByDescending { it.timestamp }
+            )
     }
 
     var showPickerDialog by remember { mutableStateOf(false) }
@@ -214,6 +239,9 @@ fun FieldDocDailyReportAttachmentSection(
                                 scope.launch {
                                     try {
                                         manager.unlinkFromDailyReport(doc.docId, reportId)
+                                        if (cleanFallbackReportId != null) {
+                                            manager.unlinkFromDailyReport(doc.docId, cleanFallbackReportId)
+                                        }
                                         Toast.makeText(
                                             context,
                                             "Lampiran \"${doc.judul}\" dilepas dari laporan.",
@@ -252,7 +280,7 @@ fun FieldDocDailyReportAttachmentSection(
             text = {
                 if (availableUnlinked.isEmpty()) {
                     Text(
-                        text = "Tidak ada dokumentasi lapangan tambahan yang belum dilampirkan untuk insiden \"$incidentId\". Ambil foto melalui menu Dokumentasi Lapangan terlebih dahulu.",
+                        text = "Belum ada dokumentasi lapangan tambahan yang tersedia di perangkat ini. Ambil foto melalui menu Dokumentasi Lapangan terlebih dahulu.",
                         color = AttSlateMuted,
                         fontSize = 12.sp
                     )

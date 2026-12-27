@@ -3420,7 +3420,9 @@ private fun Step4AdministrasiDanKomunikasi(
                         incidentId = fieldDocIncidentId,
                         officerNip = officerNip,
                         officerName = operatorName,
-                        officerRole = officerRole
+                        officerRole = officerRole,
+                        fallbackReportId = com.example.data.fielddoc.FieldDocPdfAppendixHelper
+                            .resolveReportKey(0, tanggalLaporan)
                     )
                 }
 

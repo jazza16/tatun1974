@@ -458,6 +458,22 @@ class TteQrSignaturePlacementTest {
             )
         )
         org.junit.Assert.assertEquals(
+            "LEFT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                targetSignatoryJabatan = "[SLOT:operator_pusdalops] Operator Pusdalops-PB",
+                signerName = "YUDHA SOFRIANTO, S.A.P."
+            )
+        )
+        org.junit.Assert.assertEquals(
+            "RIGHT",
+            TteSignaturePlacementStandard.resolvePreferredColumn(
+                mailType = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                targetSignatoryJabatan = "[SLOT:supervisor_pusdalops] Supervisor Pusdalops-PB BPBD Mukomuko",
+                signerName = "DESTRI GANDALIA, S.STP, M.A.P"
+            )
+        )
+        org.junit.Assert.assertEquals(
             "CENTER",
             TteSignaturePlacementStandard.resolvePreferredColumn(
                 mailType = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
@@ -618,13 +634,45 @@ class TteQrSignaturePlacementTest {
             )
             assertNotNull("ReportExporter.exportToPdf harus menghasilkan berkas PDF valid", exportedFile)
             val fileAnchors = TteSignaturePlacementStandard.extractAnchorsFromPdfFile(exportedFile!!)
+            org.junit.Assert.assertEquals(
+                "Berkas Rekap PDF wajib memuat tepat 2 jangkar (Operator & Supervisor sesuai Perka BNPB No. 15/2012)",
+                2,
+                fileAnchors.size
+            )
+            val fileLeft = TteSignaturePlacementStandard.resolveMatchingAnchor(fileAnchors, "LEFT")
             val fileRight = TteSignaturePlacementStandard.resolveMatchingAnchor(fileAnchors, "RIGHT")
-            val fileCenter = TteSignaturePlacementStandard.resolveMatchingAnchor(fileAnchors, "CENTER")
-            assertNotNull("Berkas Rekap PDF wajib memuat jangkar standar RIGHT", fileRight)
-            assertNotNull("Berkas Rekap PDF wajib memuat jangkar standar CENTER", fileCenter)
+            assertNotNull("Berkas Rekap PDF wajib memuat jangkar standar LEFT (Operator)", fileLeft)
+            assertNotNull("Berkas Rekap PDF wajib memuat jangkar standar RIGHT (Supervisor)", fileRight)
             assertTrue(
-                "Jangkar CENTER Pengawas (${fileCenter!!.bottomPt}) wajib aman di atas garis footer (${TteSignaturePlacementStandard.FOOTER_LINE_Y})",
-                fileCenter.bottomPt <= TteSignaturePlacementStandard.FOOTER_LINE_Y - 20f
+                "Berkas Rekap PDF tidak boleh memiliki jangkar CENTER (Pengawas ketiga)",
+                fileAnchors.none { it.slotTag.equals("CENTER", ignoreCase = true) }
+            )
+            assertTrue(
+                "Jangkar LEFT Operator (${fileLeft!!.bottomPt}) wajib aman di atas garis footer (${TteSignaturePlacementStandard.FOOTER_LINE_Y})",
+                fileLeft.bottomPt <= TteSignaturePlacementStandard.FOOTER_LINE_Y - 20f
+            )
+            assertTrue(
+                "Jangkar RIGHT Supervisor (${fileRight!!.bottomPt}) wajib aman di atas garis footer (${TteSignaturePlacementStandard.FOOTER_LINE_Y})",
+                fileRight.bottomPt <= TteSignaturePlacementStandard.FOOTER_LINE_Y - 20f
+            )
+            val rekapTargets = com.example.model.TteDocumentCategory.resolveDefaultSignatoryTargets(
+                context = context,
+                spec = com.example.model.TteDocumentDraftSpec(
+                    documentKey = "REKAP_TEST_2_SIGNER",
+                    category = com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+                    nomorSurat = "300.2.6/001-REKAP-WARGA/BPBD-MMK/XII/2026",
+                    docTitle = "Rekapitulasi Laporan Bencana Warga",
+                    perihal = "Rekapitulasi Resmi Laporan Bencana Warga",
+                    pengirimTujuan = "Arsip Pusdalops-PB",
+                    generateDraftPdfFile = { exportedFile }
+                )
+            )
+            org.junit.Assert.assertEquals(
+                listOf(
+                    com.example.model.DocumentSettings.SLOT_OPERATOR,
+                    com.example.model.DocumentSettings.SLOT_SUPERVISOR
+                ),
+                rekapTargets.map { it.slotKey }
             )
             exportedFile.delete()
         } finally {
