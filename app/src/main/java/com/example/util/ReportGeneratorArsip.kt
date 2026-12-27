@@ -629,7 +629,7 @@ object ReportGeneratorArsip {
         }
         runCatching {
             val auditId = "ARS_PRINT_${now}_${(100..999).random()}"
-            FirebaseFirestore.getInstance()
+            com.example.data.local.SipagarFirestore.get()
                 .collection("admin_access_audit_logs")
                 .document(auditId)
                 .set(

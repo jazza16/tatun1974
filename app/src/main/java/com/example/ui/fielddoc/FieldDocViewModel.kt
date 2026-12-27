@@ -66,7 +66,7 @@ class FieldDocViewModel(
     private val fieldDocDao by lazy { db.fieldDocDao() }
     private val laporanHarianDao by lazy { db.laporanHarianDao() }
     private val firestore: FirebaseFirestore by lazy {
-        FirestoreHelper.getFirestoreOrThrow().getOrElse { FirebaseFirestore.getInstance() }
+        FirestoreHelper.getFirestoreOrThrow().getOrElse { com.example.data.local.SipagarFirestore.get() }
     }
     private val storage: FirebaseStorage by lazy { FirebaseStorage.getInstance() }
 

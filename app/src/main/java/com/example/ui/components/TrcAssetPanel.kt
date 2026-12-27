@@ -158,7 +158,7 @@ fun TrcAssetPanel(
     }
 
     val dao = remember(context) { TrcAssetDatabase.getInstance(context).trcAssetDao() }
-    val firestore = remember { FirebaseFirestore.getInstance() }
+    val firestore = remember { com.example.data.local.SipagarFirestore.get() }
     val manager = remember(dao, firestore) { TrcAssetManager(dao, firestore) }
 
     val assets by dao.getAllAssetsFlow().collectAsState(initial = emptyList())

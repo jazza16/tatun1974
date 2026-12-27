@@ -411,7 +411,7 @@ object TmaMonitoringRepository {
         saveObservationsToPrefs(appCtx, filtered)
         _observationsFlow.value = filtered
         try {
-            FirebaseFirestore.getInstance()
+            com.example.data.local.SipagarFirestore.get()
                 .collection(FIRESTORE_COLLECTION)
                 .document(recordId)
                 .delete()
@@ -461,7 +461,7 @@ object TmaMonitoringRepository {
 
         // 2. Sinkronisasi antar-perangkat petugas dari Cloud Firestore (jika tersedia)
         try {
-            val snap = FirebaseFirestore.getInstance()
+            val snap = com.example.data.local.SipagarFirestore.get()
                 .collection(FIRESTORE_COLLECTION)
                 .orderBy("observedAtMillis", Query.Direction.DESCENDING)
                 .limit(40)
@@ -621,7 +621,7 @@ object TmaMonitoringRepository {
                 "observedAtWibFormatted" to record.observedAtWibFormatted,
                 "sourceType" to record.sourceType
             )
-            FirebaseFirestore.getInstance()
+            com.example.data.local.SipagarFirestore.get()
                 .collection(FIRESTORE_COLLECTION)
                 .document(record.id)
                 .set(data)

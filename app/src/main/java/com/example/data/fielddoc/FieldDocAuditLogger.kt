@@ -153,7 +153,7 @@ object FieldDocAuditLogger {
         }
 
         runCatching {
-            FirebaseFirestore.getInstance()
+            com.example.data.local.SipagarFirestore.get()
                 .collection(COL_AUDIT_LOGS)
                 .add(cloudPayload)
         }.onFailure { e ->

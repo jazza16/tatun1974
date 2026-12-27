@@ -515,7 +515,7 @@ class DynamicRoutingAndSarManager(private val context: Context) {
             return@withContext 0
         }
         var synced = 0
-        val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull() ?: return@withContext 0
+        val db = runCatching { com.example.data.local.SipagarFirestore.get() }.getOrNull() ?: return@withContext 0
 
         for (block in runCatching { dao.getPendingRoadBlocks() }.getOrDefault(emptyList())) {
             val ok = runCatching {

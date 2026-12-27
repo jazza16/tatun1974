@@ -223,7 +223,7 @@ fun JitupasnaPanel(
 
     val dao = remember(context) { AppDatabase.getDatabase(context).jitupasnaFiveSectorDao() }
     val manager = remember(dao, context) {
-        val firestore = FirebaseFirestore.getInstance()
+        val firestore = com.example.data.local.SipagarFirestore.get()
         JitupasnaManager(
             dao = dao,
             firestore = firestore,

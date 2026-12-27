@@ -253,7 +253,7 @@ class EmergencyStatusCycleManager(
                 firestoreProvider = {
                     runCatching {
                         FirestoreHelper.getFirestoreOrThrow(appCtx).getOrNull()
-                            ?: FirebaseFirestore.getInstance()
+                            ?: com.example.data.local.SipagarFirestore.get()
                     }.getOrNull()
                 }
             )

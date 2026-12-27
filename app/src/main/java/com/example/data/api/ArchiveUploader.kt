@@ -267,7 +267,7 @@ object ArchiveUploader {
             )
 
             // 3. Simpan metadata ke Firestore eoffice_archives (SetOptions.merge)
-            val firestore = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            val firestore = com.example.data.local.SipagarFirestore.get()
             firestore.collection(FIRESTORE_COLLECTION)
                 .document(syncedEntity.archiveId)
                 .set(entityToFirestoreMap(syncedEntity), SetOptions.merge())
@@ -333,7 +333,7 @@ object ArchiveUploader {
         }
 
         return@withContext try {
-            val firestore = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            val firestore = com.example.data.local.SipagarFirestore.get()
             firestore.collection(FIRESTORE_COLLECTION)
                 .document(archiveId)
                 .set(
@@ -366,7 +366,7 @@ object ArchiveUploader {
         if (pending.isEmpty()) return@withContext 0
 
         var syncedCount = 0
-        val firestore = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+        val firestore = com.example.data.local.SipagarFirestore.get()
         val storage = Firebase.storage.reference
 
         for (item in pending) {

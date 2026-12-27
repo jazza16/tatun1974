@@ -385,7 +385,7 @@ class PoskoHealthManager(
         fun getInstance(context: Context): PoskoHealthManager {
             val appCtx = context.applicationContext
             val dao = AppDatabase.getDatabase(appCtx).poskoHealthDao()
-            val fs = FirestoreHelper.getFirestoreOrThrow(appCtx).getOrNull() ?: FirebaseFirestore.getInstance()
+            val fs = FirestoreHelper.getFirestoreOrThrow(appCtx).getOrNull() ?: com.example.data.local.SipagarFirestore.get()
             return PoskoHealthManager(dao = dao, firestore = fs)
         }
 

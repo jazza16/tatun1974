@@ -439,7 +439,7 @@ object SopAuditLogger {
 
     private fun sendToFirestore(docId: String, payload: Map<String, Any>): Boolean {
         return try {
-            val task = FirebaseFirestore.getInstance()
+            val task = com.example.data.local.SipagarFirestore.get()
                 .collection(FIRESTORE_COLLECTION)
                 .document(docId)
                 .set(payload, SetOptions.merge())

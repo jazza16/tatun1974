@@ -98,7 +98,7 @@ fun FieldDocDailyReportAttachmentSection(
         val dao = AppDatabase.getDatabase(context).fieldDocDao()
         FieldDocManager(
             dao = dao,
-            firestore = FirebaseFirestore.getInstance(),
+            firestore = com.example.data.local.SipagarFirestore.get(),
             storage = FirebaseStorage.getInstance(),
             appContext = context.applicationContext ?: context
         )

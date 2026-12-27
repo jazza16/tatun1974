@@ -397,7 +397,7 @@ fun ShiftPanel(
     val db = remember(context) { AppDatabase.getDatabase(context) }
     val shiftDao = remember(db) { db.shiftDao() }
     val personnelDao = remember(db) { db.personnelDao() }
-    val firestore = remember { FirebaseFirestore.getInstance() }
+    val firestore = remember { com.example.data.local.SipagarFirestore.get() }
 
     val shiftManager = remember(shiftDao, firestore, context) {
         ShiftManager(
