@@ -121,39 +121,127 @@ object FirestoreHelper {
         null
     }
 
+    /**
+     * Ditandai true ketika backend Firestore mengembalikan `FAILED_PRECONDITION` karena database
+     * masih berjalan dalam Datastore Mode. Aplikasi otomatis bertahan pada cache lokal tanpa
+     * retry loop agresif.
+     *
+     * LANGKAH MANUAL UNTUK MEMPERBAIKI:
+     * Hapus database Datastore `(default)` di Google Cloud Console → Firestore/Datastore,
+     * lalu buat ulang database dalam **Native Mode** (atau pastikan seluruh pemanggilan
+     * menarget named database di `res/values/firebase_applet_config.xml`).
+     */
     @Volatile
-    private var lastAppCheckWarmupMs: Long = 0L
+    var isBackendDatastoreModeDetected: Boolean = false
+        private set
 
-    private const val APP_CHECK_WARMUP_INTERVAL_MS = 60_000L
+    fun isDatastoreModePreconditionError(error: Throwable?): Boolean {
+        if (error == null) return false
+        val fsEx = error as? FirebaseFirestoreException
+            ?: (error.cause as? FirebaseFirestoreException)
+        val msg = (fsEx?.message ?: error.message).orEmpty()
+        return fsEx?.code == FirebaseFirestoreException.Code.FAILED_PRECONDITION &&
+            msg.contains("Datastore", ignoreCase = true)
+    }
+
+    fun isFailedPreconditionError(error: Throwable?): Boolean {
+        if (error == null) return false
+        val fsEx = error as? FirebaseFirestoreException
+            ?: (error.cause as? FirebaseFirestoreException)
+        return fsEx?.code == FirebaseFirestoreException.Code.FAILED_PRECONDITION ||
+            error.message.orEmpty().contains("FAILED_PRECONDITION", ignoreCase = true)
+    }
+
+    fun isPermissionDeniedError(error: Throwable?): Boolean {
+        if (error == null) return false
+        val fsEx = error as? FirebaseFirestoreException
+            ?: (error.cause as? FirebaseFirestoreException)
+        return fsEx?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+            error.message.orEmpty().contains("PERMISSION_DENIED", ignoreCase = true)
+    }
+
+    /**
+     * Logging diagnosa terpusat untuk kegagalan Firestore tanpa crash.
+     * Mengembalikan true jika aplikasi harus bertahan pada cache lokal tanpa retry agresif.
+     */
+    fun logFirestoreDiagnosticError(operation: String, error: Throwable): Boolean {
+        val fsEx = error as? FirebaseFirestoreException
+            ?: (error.cause as? FirebaseFirestoreException)
+        return when {
+            isDatastoreModePreconditionError(error) -> {
+                if (!isBackendDatastoreModeDetected) {
+                    isBackendDatastoreModeDetected = true
+                }
+                // LANGKAH MANUAL: Hapus database Datastore di Google Cloud Console lalu buat ulang dalam Native Mode.
+                Log.e(
+                    TAG,
+                    "[FIRESTORE_DATASTORE_MODE] Operasi '$operation': Firestore database dalam mode Datastore. " +
+                        "Harus dikonversi ke Native Mode di Google Cloud Console (hapus database Datastore lalu buat ulang " +
+                        "dalam Native Mode). Aplikasi tetap berjalan dalam mode offline/cache lokal."
+                )
+                true
+            }
+            isFailedPreconditionError(error) -> {
+                Log.w(
+                    TAG,
+                    "[FIRESTORE_FAILED_PRECONDITION] Operasi '$operation' gagal (${fsEx?.message ?: error.message}). " +
+                        "Periksa mode database (Native Mode) dan index Firestore. Aplikasi bertahan di cache lokal."
+                )
+                true
+            }
+            isPermissionDeniedError(error) -> {
+                val authState = if (currentUid().isNullOrBlank()) "BELUM LOGIN (auth=null)" else "SUDAH LOGIN"
+                Log.w(
+                    TAG,
+                    "[FIRESTORE_PERMISSION_DENIED] Operasi '$operation' ditolak Rules (status Auth: $authState). " +
+                        "Data tetap di-cache lokal; tidak ada retry agresif. Pesan=${fsEx?.message ?: error.message}"
+                )
+                true
+            }
+            else -> {
+                logFirestoreError(operation, error)
+                false
+            }
+        }
+    }
 
     private fun ensureAppCheckTokenAttached() {
-        val now = System.currentTimeMillis()
-        if (now - lastAppCheckWarmupMs < APP_CHECK_WARMUP_INTERVAL_MS) {
-            return
-        }
-        lastAppCheckWarmupMs = now
-        try {
-            FirebaseAppCheck.getInstance().getAppCheckToken(false)
-                .addOnFailureListener { e ->
-                    Log.w(TAG, "[APP_CHECK_WARNING] Gagal memuat token App Check untuk request Firestore: ${e.message}")
-                }
-        } catch (e: Exception) {
-            Log.w(TAG, "[APP_CHECK_WARNING] FirebaseAppCheck belum siap: ${e.message}")
-        }
+        // Menggunakan AppCheckHelper yang memiliki backoff/circuit-breaker saat 403 / Too many attempts
+        // sehingga request Firestore tidak ikut gagal atau melakukan retry agresif.
+        com.example.security.AppCheckHelper.warmUpTokenAsync(TAG)
     }
 
     private fun logFirestoreError(operation: String, error: Throwable) {
         val fsEx = error as? FirebaseFirestoreException
             ?: (error.cause as? FirebaseFirestoreException)
-        if (fsEx != null) {
-            Log.e(
-                TAG,
-                "[FIRESTORE_ERROR] Operasi '$operation' gagal — Code=${fsEx.code} (${fsEx.code.name}), " +
-                    "Pesan=${fsEx.message}. Periksa Firestore Rules & status App Check!",
-                fsEx
-            )
-        } else {
-            Log.e(TAG, "[FIRESTORE_ERROR] Operasi '$operation' gagal: ${error.localizedMessage}", error)
+        when {
+            isDatastoreModePreconditionError(error) -> {
+                isBackendDatastoreModeDetected = true
+                // LANGKAH MANUAL: Hapus database Datastore di Google Cloud Console lalu buat ulang dalam Native Mode.
+                Log.e(
+                    TAG,
+                    "[FIRESTORE_DATASTORE_MODE] Operasi '$operation': Firestore database dalam mode Datastore. " +
+                        "Harus dikonversi ke Native Mode di Google Cloud Console."
+                )
+            }
+            isPermissionDeniedError(error) -> {
+                Log.w(
+                    TAG,
+                    "[FIRESTORE_PERMISSION_DENIED] Operasi '$operation' ditolak — Code=${fsEx?.code?.name ?: "PERMISSION_DENIED"}, " +
+                        "Pesan=${fsEx?.message ?: error.message}. Periksa Firestore Rules & status autentikasi."
+                )
+            }
+            fsEx != null -> {
+                Log.e(
+                    TAG,
+                    "[FIRESTORE_ERROR] Operasi '$operation' gagal — Code=${fsEx.code} (${fsEx.code.name}), " +
+                        "Pesan=${fsEx.message}. Periksa Firestore Rules & status App Check!",
+                    fsEx
+                )
+            }
+            else -> {
+                Log.e(TAG, "[FIRESTORE_ERROR] Operasi '$operation' gagal: ${error.localizedMessage}", error)
+            }
         }
     }
 
@@ -256,7 +344,7 @@ object FirestoreHelper {
             db.collection(COLLECTION_OFFICERS)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
-                        Log.w(TAG, "Error listening to officers snapshot", error)
+                        logFirestoreDiagnosticError("listenOfficersRealtime", error)
                         onError?.invoke(error)
                         return@addSnapshotListener
                     }

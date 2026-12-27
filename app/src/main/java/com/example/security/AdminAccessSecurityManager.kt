@@ -486,11 +486,7 @@ object AdminAccessSecurityManager {
         }
 
         return try {
-            try {
-                FirebaseAppCheck.getInstance().getAppCheckToken(false).await()
-            } catch (_: Exception) {
-                // Lanjutkan walaupun App Check token belum siap
-            }
+            AppCheckHelper.fetchTokenSafely("AdminAccessSecurityManager")
 
             try {
                 withTimeoutOrNull(2_500L) { db.enableNetwork().await() }

@@ -133,12 +133,37 @@ object FcmAuditLogger {
             return@withContext
         }
 
-        runCatching {
-            FirestoreHelper.getFirestoreOrThrow().getOrNull()
-                ?.collection(COL_AUDIT_LOGS)
-                ?.add(cloudPayload)
-        }.onFailure { e ->
-            Log.w(TAG, "Gagal mencatat audit log FCM cloud ($action): ${e.message}")
+        // Selalu jaga audit log lokal Room; write cloud hanya dijalankan jika FirebaseAuth aktif
+        // dan backend tidak sedang berada pada mode Datastore / offline circuit breaker.
+        val isFirebaseSignedIn = runCatching {
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null
+        }.getOrDefault(false)
+        if (!isFirebaseSignedIn) {
+            Log.w(
+                TAG,
+                "Audit log FCM ($action) disimpan lokal saja: FirebaseAuth belum login sehingga write ke '$COL_AUDIT_LOGS' dilewati."
+            )
+            return@withContext
+        }
+        if (FirestoreHelper.isBackendDatastoreModeDetected) {
+            Log.w(
+                TAG,
+                "Audit log FCM ($action) disimpan lokal saja: backend Firestore dalam mode Datastore (FAILED_PRECONDITION)."
+            )
+            return@withContext
+        }
+
+        try {
+            val db = FirestoreHelper.getFirestoreOrThrow(appCtx).getOrNull() ?: return@withContext
+            db.collection(COL_AUDIT_LOGS)
+                .add(cloudPayload)
+                .addOnFailureListener { e ->
+                    FirestoreHelper.logFirestoreDiagnosticError("fcm_audit_logs.add($action)", e)
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FirestoreHelper.logFirestoreDiagnosticError("fcm_audit_logs.add($action)", e)
         }
     }
 }

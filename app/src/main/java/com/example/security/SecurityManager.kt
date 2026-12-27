@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.annotation.Keep
 import com.example.BuildConfig
+import com.example.data.local.FirestoreHelper
 import com.example.data.local.PersonnelAuditLogEntity
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -718,12 +719,20 @@ class SecurityManager private constructor(private val context: Context) {
         } catch (_: Exception) {
             null
         }
+        // Offline-first guard: jangan melakukan write berulang jika backend Datastore Mode atau sedang backoff.
+        if (FirestoreHelper.isBackendDatastoreModeDetected || System.currentTimeMillis() < cloudSyncBackoffUntilMs.get()) {
+            Log.w(TAG, "Firestore sync deferred, cached locally: backend offline/backoff aktif untuk '$COLLECTION_OFFICER_SESSIONS'.")
+            return@withContext false
+        }
+        if (currentUser == null) {
+            Log.w(TAG, "Peringatan Auth: FirebaseAuth belum login saat sinkronisasi '$COLLECTION_OFFICER_SESSIONS' — sesi tetap di-cache lokal dan write cloud dilewati agar tidak memicu PERMISSION_DENIED.")
+            return@withContext false
+        }
         val db = firestore ?: return@withContext false
         try {
-            val fallbackOwnerUid = normalizedSession.officerNip.trim().ifBlank {
-                normalizedSession.deviceId.trim().ifBlank { getDeviceId() }
+            val resolvedOwnerUid = currentUser.uid.ifBlank {
+                normalizedSession.officerNip.trim().ifBlank { getDeviceId() }
             }
-            val resolvedOwnerUid = currentUser?.uid?.takeIf { it.isNotBlank() } ?: fallbackOwnerUid
             val payload = normalizedSession.toMap()
                 .filterValues { it != null }
                 .toMutableMap()
@@ -742,6 +751,7 @@ class SecurityManager private constructor(private val context: Context) {
                 true
             } ?: false
             if (syncedInTime) {
+                cloudSyncBackoffUntilMs.set(0L)
                 Log.i(TAG, "Officer session securely transmitted to Firestore collection '$COLLECTION_OFFICER_SESSIONS' for NIP: ${maskNip(normalizedSession.officerNip)} ($normalizedVerdict)")
             } else {
                 Log.w(TAG, "Officer session Firestore ack exceeded 4s; queued via offline persistence for NIP: ${maskNip(normalizedSession.officerNip)}")
@@ -750,9 +760,20 @@ class SecurityManager private constructor(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Firestore sync deferred, cached locally: ${e.message}")
+            handleFirestoreSyncDeferred("transmitSessionToFirestore($COLLECTION_OFFICER_SESSIONS)", e)
             false
         }
+    }
+
+    private val cloudSyncBackoffUntilMs = java.util.concurrent.atomic.AtomicLong(0L)
+
+    private fun handleFirestoreSyncDeferred(operation: String, error: Throwable) {
+        val shouldDefer = FirestoreHelper.logFirestoreDiagnosticError(operation, error)
+        if (shouldDefer) {
+            // Tunda retry berikutnya 10 menit (tanpa retry loop agresif) — data tetap di-cache lokal.
+            cloudSyncBackoffUntilMs.set(System.currentTimeMillis() + 10 * 60_000L)
+        }
+        Log.w(TAG, "Firestore sync deferred, cached locally: ${error.message}")
     }
 
     private suspend fun appendLoginActivity(activity: OfficerLoginActivity): Boolean = withContext(Dispatchers.IO) {
@@ -774,9 +795,17 @@ class SecurityManager private constructor(private val context: Context) {
         } catch (_: Exception) {
             null
         }
+        if (FirestoreHelper.isBackendDatastoreModeDetected || System.currentTimeMillis() < cloudSyncBackoffUntilMs.get()) {
+            Log.w(TAG, "Login activity Firestore sync deferred, cached locally: backend offline/backoff aktif.")
+            return@withContext false
+        }
+        if (currentUser == null) {
+            Log.w(TAG, "Peringatan Auth: FirebaseAuth belum login saat write '$COLLECTION_LOGIN_ACTIVITIES' — disimpan lokal saja.")
+            return@withContext false
+        }
         val safeDocId = sanitizeDocumentId(activity.activityId)
         val cleanNip = activity.officerNip.trim().ifBlank { "UNKNOWN_NIP" }
-        val resolvedOwnerUid = currentUser?.uid?.takeIf { it.isNotBlank() } ?: "officer_nip_$cleanNip"
+        val resolvedOwnerUid = currentUser.uid.ifBlank { "officer_nip_$cleanNip" }
         return@withContext try {
             val payload = activity.copy(activityId = safeDocId, officerNip = cleanNip)
                 .toMap()
@@ -794,7 +823,7 @@ class SecurityManager private constructor(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Login activity Firestore sync deferred, cached locally: ${e.message}")
+            handleFirestoreSyncDeferred("transmitLoginActivityToFirestore($COLLECTION_LOGIN_ACTIVITIES)", e)
             false
         }
     }
@@ -1038,7 +1067,7 @@ class SecurityManager private constructor(private val context: Context) {
             var lastEmittedSignature: String? = null
             query.addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.w(TAG, "Officer sessions listener fallback: ${error.message}")
+                    handleFirestoreSyncDeferred("listenSecuritySessionsRealtime($COLLECTION_OFFICER_SESSIONS)", error)
                     listenerScope.launch {
                         val fallback = filterForOfficer(getLocalCachedSessions())
                         withContext(Dispatchers.Main) { onUpdate(fallback) }
@@ -1133,7 +1162,7 @@ class SecurityManager private constructor(private val context: Context) {
                 .limit(60L)
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
-                        Log.w(TAG, "Login activities listener fallback: ${error.message}")
+                        handleFirestoreSyncDeferred("listenLoginActivitiesRealtime($COLLECTION_LOGIN_ACTIVITIES)", error)
                         listenerScope.launch {
                             val fallback = getLocalCachedLoginActivities()
                             withContext(Dispatchers.Main) { onUpdate(fallback) }
@@ -1657,7 +1686,7 @@ class SecurityManager private constructor(private val context: Context) {
         }
 
         val db = firestore
-        if (db != null) {
+        if (db != null && !FirestoreHelper.isBackendDatastoreModeDetected && System.currentTimeMillis() >= cloudSyncBackoffUntilMs.get()) {
             try {
                 val docId = sanitizeDocumentId(session.officerNip)
                 val currentUser = try {
@@ -1665,19 +1694,24 @@ class SecurityManager private constructor(private val context: Context) {
                 } catch (_: Exception) {
                     null
                 }
-                val payload = updatedSession.toMap()
-                    .filterValues { it != null }
-                    .toMutableMap()
-                payload["ownerUid"] = currentUser?.uid?.takeIf { it.isNotBlank() }
-                    ?: session.officerNip.trim().ifBlank { getDeviceId() }
-                db.collection(COLLECTION_SECURITY_SESSIONS)
-                    .document(docId)
-                    .set(payload, SetOptions.merge())
-                    .await()
+                if (currentUser == null) {
+                    Log.w(TAG, "Peringatan Auth: FirebaseAuth belum login saat admin verify '$COLLECTION_SECURITY_SESSIONS' — disimpan lokal saja.")
+                } else {
+                    val payload = updatedSession.toMap()
+                        .filterValues { it != null }
+                        .toMutableMap()
+                    payload["ownerUid"] = currentUser.uid.ifBlank {
+                        session.officerNip.trim().ifBlank { getDeviceId() }
+                    }
+                    db.collection(COLLECTION_SECURITY_SESSIONS)
+                        .document(docId)
+                        .set(payload, SetOptions.merge())
+                        .await()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Admin verification Firestore write deferred: ${e.message}")
+                handleFirestoreSyncDeferred("adminVerifySession($COLLECTION_SECURITY_SESSIONS)", e)
             }
         }
 
@@ -1730,6 +1764,15 @@ class SecurityManager private constructor(private val context: Context) {
             )
         }
         val db = firestore ?: return@withContext false
+        if (FirestoreHelper.isBackendDatastoreModeDetected || System.currentTimeMillis() < cloudSyncBackoffUntilMs.get()) {
+            Log.w(TAG, "updateAccessPermission deferred (offline/backoff aktif); status tetap di-cache lokal.")
+            return@withContext false
+        }
+        val currentUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (currentUser == null) {
+            Log.w(TAG, "Peringatan Auth: FirebaseAuth belum login saat updateAccessPermission '$COLLECTION_OFFICER_SESSIONS' — disimpan lokal saja.")
+            return@withContext false
+        }
         try {
             db.collection(COLLECTION_OFFICER_SESSIONS)
                 .document(sanitizeDocumentId(officerNip))
@@ -1745,7 +1788,7 @@ class SecurityManager private constructor(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to update access permission for NIP ${maskNip(officerNip)}: ${e.message}")
+            handleFirestoreSyncDeferred("updateAccessPermission($COLLECTION_OFFICER_SESSIONS)", e)
             false
         }
     }

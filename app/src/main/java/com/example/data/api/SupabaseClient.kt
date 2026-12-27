@@ -172,7 +172,24 @@ object SupabaseClient {
         if (isValidSupabaseUrl(buildUrl) && isValidSupabaseKey(buildKey)) {
             updateRuntimeConfig(buildUrl, buildKey, context)
             backgroundScope.launch {
-                runCatching {
+                val isSignedIn = runCatching {
+                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null
+                }.getOrDefault(false)
+                if (!isSignedIn) {
+                    Log.w(
+                        TAG,
+                        "Sync write ke '$FIRESTORE_SETTINGS_COLLECTION/$FIRESTORE_SUPABASE_DOC' dilewati: FirebaseAuth belum login. Konfigurasi tetap di-cache lokal."
+                    )
+                    return@launch
+                }
+                if (com.example.data.local.FirestoreHelper.isBackendDatastoreModeDetected) {
+                    Log.w(
+                        TAG,
+                        "Sync write ke '$FIRESTORE_SETTINGS_COLLECTION/$FIRESTORE_SUPABASE_DOC' dilewati: database dalam mode Datastore."
+                    )
+                    return@launch
+                }
+                try {
                     val payload = mapOf(
                         "supabaseUrl" to buildUrl,
                         "supabaseKey" to buildKey,
@@ -189,8 +206,13 @@ object SupabaseClient {
                         }
                         Log.i(TAG, "Synced valid BuildConfig Supabase configuration to Firestore app_settings.")
                     }
-                }.onFailure { e ->
-                    Log.w(TAG, "Skipped syncing Supabase config to Firestore: ${e.message}")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.example.data.local.FirestoreHelper.logFirestoreDiagnosticError(
+                        "$FIRESTORE_SETTINGS_COLLECTION/$FIRESTORE_SUPABASE_DOC.set",
+                        e
+                    )
                 }
             }
         } else {

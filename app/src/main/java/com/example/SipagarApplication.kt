@@ -31,7 +31,10 @@ class SipagarApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         try {
+            // Pasang App Check provider sesuai build variant (Debug vs Play Integrity Release)
+            // SEBELUM inisialisasi pertama FirebaseFirestore agar token provider terikat dengan benar.
             configureAppCheck(this, null)
+            // Aktifkan PersistentCacheSettings offline-first agar tulis/baca tetap aman saat backend error.
             com.example.data.local.FirestoreHelper.ensureOfflinePersistenceEnabled(this)
         } catch (t: Throwable) {
             Log.w(TAG, "Bootstrap AppCheck di Application dilewati: ${t.message}")

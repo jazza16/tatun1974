@@ -167,16 +167,11 @@ import com.example.ui.theme.WeatherGoodGreen
 import com.example.ui.theme.geminiGradientBorder
 import com.example.ui.viewmodel.AiWeatherViewModel
 import com.example.ui.viewmodel.WeatherViewModel
+import com.example.security.AppCheckProviderInstaller
 import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 private const val APP_CHECK_TAG = "AppCheckInit"
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
-private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
-private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
-private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
@@ -185,46 +180,9 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         }
 
         // CRITICAL: Firebase App Check provider MUST be installed BEFORE any FirebaseFirestore.getInstance(...)
-        // call, otherwise Firestore caches an unauthenticated token provider and Cloud PIN lookups fail/timeout.
-        if (BuildConfig.DEBUG) {
-            val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
-            if (!debugToken.isNullOrEmpty()) {
-                val persistenceKey = FirebaseApp.getInstance().persistenceKey
-                val prefs = context.getSharedPreferences(
-                    "$DEBUG_STORE_PREFIX$persistenceKey",
-                    Context.MODE_PRIVATE
-                )
-                // Synchronous commit() is required before DebugAppCheckProviderFactory reads the secret.
-                prefs.edit()
-                    .putString(DEBUG_SECRET_KEY, debugToken)
-                    .commit()
-                Log.d(APP_CHECK_TAG, "App Check debug secret configured successfully.")
-            } else {
-                Log.w(APP_CHECK_TAG, "No debug token found in Intent extra.")
-            }
-
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
-            Log.d(APP_CHECK_TAG, "DebugAppCheckProviderFactory installed.")
-        } else {
-            val staticSiteKey = runCatching { context.getString(R.string.recaptcha_site_key).trim() }.getOrNull()
-            val dynamicSiteKey = if (staticSiteKey.isNullOrBlank()) {
-                val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
-                if (resId != 0) runCatching { context.getString(resId).trim() }.getOrNull() else null
-            } else {
-                null
-            }
-            val siteKey = staticSiteKey?.takeIf { it.isNotBlank() } ?: dynamicSiteKey.orEmpty()
-            if (siteKey.isNotBlank()) {
-                FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                    RecaptchaAppCheckProviderFactory.getInstance(siteKey)
-                )
-                Log.d(APP_CHECK_TAG, "RecaptchaAppCheckProviderFactory installed.")
-            } else {
-                Log.e(APP_CHECK_TAG, "recaptcha_site_key string resource is missing or blank.")
-            }
-        }
+        // call. Implementasi dipisah per build variant (src/debug = DebugAppCheckProviderFactory,
+        // src/release = PlayIntegrityAppCheckProviderFactory) agar provider debug & reCAPTCHA tidak ikut di release.
+        AppCheckProviderInstaller.install(context, intent)
 
         // Aktifkan Firestore Offline Cache (persistenceEnabled = true / PersistentCacheSettings) SETELAH App Check siap
         com.example.data.local.FirestoreHelper.ensureOfflinePersistenceEnabled(context)

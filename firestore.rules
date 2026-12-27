@@ -2,6 +2,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // =========================================================================
+    // DEV ONLY — TEMPLATE PENGUJIAN AWAL (JANGAN DIAKTIFKAN DI PRODUKSI!)
+    // Jika hanya melakukan pengujian awal di emulator/proyek dev terisolasi,
+    // blok sementara berikut dapat menggantikan aturan ketat di bawah:
+    //
+    //   match /{document=**} {
+    //     allow read, write: if request.auth != null;
+    //   }
+    //
+    // CATATAN PENTING:
+    // 1. Blok `allow read, write: if true;` HANYA untuk testing awal lokal
+    //    dan TIDAK boleh pernah di-deploy ke produksi.
+    // 2. Blok `allow read, write: if request.auth != null;` WAJIB diganti
+    //    ke aturan berbasis role & validasi field sebelum rilis produksi.
+    // 3. Proyek ini sudah memiliki aturan berbasis role lengkap di bawah ini
+    //    (termasuk `officer_sessions`, `app_settings`, dan `fcm_audit_logs`),
+    //    sehingga seluruh aturan di bawah tetap dipertahankan (default-deny).
+    // =========================================================================
+
     // Pillar 4.1: Global Safety Net default-deny
     match /{document=**} {
       allow read, write: if false;
