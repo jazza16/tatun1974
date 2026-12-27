@@ -81,6 +81,7 @@ class TrcRapidAssessmentAndAssignmentTest {
                 ibuHamil = 5,
                 balita = 15,
                 disabilitas = 5, // 40 > 30
+                poskoActivated = true,
                 activatedPoskoName = "Posko TRC Balai Desa Lubuk Mukti"
             )
         }

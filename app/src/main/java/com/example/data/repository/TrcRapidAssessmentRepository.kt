@@ -100,8 +100,119 @@ object TrcStandards {
         "Pohon Tumbang & Angin Kencang",
         "Abrasi / Gelombang Pasang",
         "Gempa Bumi",
-        "Kebakaran Hutan & Lahan (Karhutla)"
+        "Kebakaran Hutan & Lahan (Karhutla)",
+        "Kekeringan / Krisis Air Bersih"
     )
+
+    val GENERAL_DISASTER_EFFECTS = listOf(
+        "Terisolir Total",
+        "Sumber Air Bersih Terputus",
+        "Listrik & Komunikasi Padam",
+        "Aktivitas Ekonomi / Sekolah Terhenti"
+    )
+
+    /**
+     * Daftar akibat/efek bencana spesifik berdasarkan jenis ancaman (mengacu Perka BNPB 9/2008 & DIBI).
+     */
+    fun disasterEffectsForHazard(disasterType: String): List<String> = when {
+        disasterType.contains("Banjir", ignoreCase = true) -> listOf(
+            "Terendam",
+            "Terdampak",
+            "Mengungsi",
+            "Hanyut / Terseret Arus",
+            "Akses Terputus / Terisolir",
+            "Tanggul / Drainase Jebol",
+            "Sawah / Lahan Terendam",
+            "Pencemaran Air Bersih / Sumur"
+        )
+        disasterType.contains("Longsor", ignoreCase = true) -> listOf(
+            "Tertimbun",
+            "Terdampak",
+            "Mengungsi",
+            "Akses Jalan Tertutup Material",
+            "Bangunan Terancam Amblas",
+            "Retakan Tanah Aktif",
+            "Lahan Pertanian / Kebun Rusak"
+        )
+        disasterType.contains("Pohon", ignoreCase = true) ||
+            disasterType.contains("Angin", ignoreCase = true) -> listOf(
+            "Tertimpa Pohon / Material",
+            "Atap Rumah Rusak / Tersapu",
+            "Terdampak",
+            "Mengungsi",
+            "Akses Jalan Tertutup Pohon",
+            "Jaringan Listrik / Kabel Putus",
+            "Fasilitas Umum / Reklame Roboh"
+        )
+        disasterType.contains("Abrasi", ignoreCase = true) ||
+            disasterType.contains("Gelombang", ignoreCase = true) -> listOf(
+            "Terkikis / Terabrasi",
+            "Terdampak",
+            "Mengungsi",
+            "Rob / Genangan Air Pasang",
+            "Jalan / Tanggul Pesisir Rusak",
+            "Perahu / Tambak Nelayan Rusak",
+            "Bangunan Terancam Runtuh"
+        )
+        disasterType.contains("Gempa", ignoreCase = true) -> listOf(
+            "Bangunan Roboh / Rusak Berat",
+            "Retak Struktur",
+            "Terdampak",
+            "Mengungsi (Khawatir Susulan)",
+            "Tertimpa Reruntuhan",
+            "Likuifaksi / Penurunan Tanah",
+            "Potensi Tsunami / Evakuasi Pesisir"
+        )
+        disasterType.contains("Karhutla", ignoreCase = true) ||
+            disasterType.contains("Kebakaran", ignoreCase = true) -> listOf(
+            "Lahan / Hutan Terbakar",
+            "Terpapar Kabut Asap / ISPA",
+            "Terdampak",
+            "Mengungsi",
+            "Visibilitas Menurun",
+            "Bangunan / Kebun Terancam Merembet",
+            "Sumber Air Pemadaman Terbatas"
+        )
+        disasterType.contains("Kekeringan", ignoreCase = true) ||
+            disasterType.contains("Air Bersih", ignoreCase = true) -> listOf(
+            "Krisis Air Bersih / Minum",
+            "Sumur / Mata Air Mengering",
+            "Terdampak",
+            "Gagal Panen / Puso",
+            "Lahan Pertanian Kering",
+            "Saluran Irigasi Surut",
+            "Risiko Kebakaran Lahan"
+        )
+        else -> listOf("Terdampak", "Mengungsi")
+    }
+
+    fun allValidEffectsForHazard(disasterType: String): Set<String> =
+        (disasterEffectsForHazard(disasterType) + GENERAL_DISASTER_EFFECTS).toSet()
+
+    fun parseDistrictList(raw: String): List<String> = raw
+        .split(",")
+        .map { item ->
+            item.trim()
+                .removePrefix("Kecamatan ")
+                .removePrefix("kecamatan ")
+                .removePrefix("Kec. ")
+                .removePrefix("kec. ")
+                .trim()
+        }
+        .filter { it.isNotBlank() }
+        .distinct()
+
+    fun formatDistrictsLabel(districts: List<String>, totalCatalogCount: Int = 15): String {
+        val clean = districts.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        return when {
+            clean.isEmpty() -> ""
+            clean.size == 1 -> "Kecamatan ${clean.first()}"
+            totalCatalogCount > 0 && clean.size >= totalCatalogCount ->
+                "Seluruh Wilayah Kabupaten Mukomuko (${clean.size} Kecamatan)"
+            clean.size == 2 -> "Kecamatan ${clean[0]} dan ${clean[1]} (2 Kecamatan)"
+            else -> "Kecamatan ${clean.dropLast(1).joinToString(", ")}, dan ${clean.last()} (${clean.size} Kecamatan)"
+        }
+    }
 
     val ALERT_STATUSES = listOf(
         "SIAGA DARURAT",
@@ -384,53 +495,66 @@ data class TrcAssignmentOrder(
  */
 data class TrcRapidAssessmentState(
     val incidentCode: String = "TRC-MMK-${System.currentTimeMillis().toString().takeLast(6)}",
-    val disasterType: String = TrcStandards.HYDROMETEORO_HAZARDS.first(),
-    val alertLevel: String = "TANGGAP DARURAT",
-    val district: String = "Kota Mukomuko",
-    val villageLocation: String = "Desa Tanah Rekah & Bantaran Sungai Manjuto",
-    val coordinates: String = "-2.5830, 101.1240",
+    val disasterType: String = "",
+    val alertLevel: String = "",
+    val district: String = "",
+    // Multi-choice kecamatan dalam 1 insiden (tetap tersinkron ke field `district` untuk kompatibilitas)
+    val districts: List<String> = emptyList(),
+    // Akibat / efek bencana dinamis sesuai jenis bencana (Perka BNPB 9/2008 & DIBI)
+    val disasterEffects: List<String> = emptyList(),
+    val disasterEffectsOther: String = "",
+    val floodWaterDepthCm: Int = 0,
+    val villageLocation: String = "",
+    val coordinates: String = "",
     val occurrenceTimeWib: String = "",
-    val weatherCondition: String = "Hujan Sedang–Lebat disertai Angin Kencang",
-    val accessStatus: String = TrcStandards.ACCESS_CONDITIONS[1],
+    val weatherCondition: String = "",
+    val accessStatus: String = "",
+    // Status Komando (ICS / SKPDB) — Opsi 1: default false (Pra-Penetapan, belum ada IC/SK aktif)
+    val isSkpdbActive: Boolean = false,
+    // Kronologis & Penyebab Kejadian (Perka BNPB No. 9/2008)
+    val chronologyAndCause: String = "",
+    // Penduduk Terdampak (terpisah dari pengungsi sesuai standar BNPB)
+    val affectedFamilies: Int = 0,
+    val affectedPopulation: Int = 0,
     // Korban & Pengungsi (Sinkron 1:1 dengan DALA & PoskoLogisticsRepository)
     val dead: Int = 0,
     val missing: Int = 0,
-    val heavyInjured: Int = 2,
-    val lightInjured: Int = 9,
-    val totalEvacuees: Int = 110,
-    val lansia: Int = 16,
-    val ibuHamil: Int = 4,
-    val balita: Int = 20,
-    val disabilitas: Int = 2,
+    val heavyInjured: Int = 0,
+    val lightInjured: Int = 0,
+    val totalEvacuees: Int = 0,
+    val evacuationLocations: String = "",
+    val lansia: Int = 0,
+    val ibuHamil: Int = 0,
+    val balita: Int = 0,
+    val disabilitas: Int = 0,
     // Kerusakan Fisik & Estimasi Kerugian (Sinkron 1:1 dengan DALA)
-    val houseHeavy: Int = 8,
-    val houseModerate: Int = 19,
-    val houseLight: Int = 34,
-    val schoolUnits: Int = 1,
-    val puskesmasUnits: Int = 1,
-    val officeUnits: Int = 1,
-    val roadMeters: Int = 240,
-    val bridgeUnits: Int = 1,
-    val irrigationMeters: Int = 150,
-    val estimatedLossIdr: Long = 1_650_000_000L,
-    // Gangguan Layanan Umum & Sumber Daya
-    val disruptedServices: List<String> = listOf("Listrik (PLN)", "Akses Jalan & Jembatan Utama", "Air Bersih / PDAM"),
-    val availableResources: String = "1 Unit Perahu Karet LCR BPBD, 1 Truk Serbaguna, 2 Chainsaw, 6 Tenda Keluarga, 12 Personil TRC Siaga",
-    val fieldFindingsNarrative: String = "Luapan sungai merendam permukiman 60–110 cm dan menumbangkan 3 pohon di akses jalan desa; evakuasi warga rentan prioritas utama.",
+    val houseHeavy: Int = 0,
+    val houseModerate: Int = 0,
+    val houseLight: Int = 0,
+    val schoolUnits: Int = 0,
+    val puskesmasUnits: Int = 0,
+    val officeUnits: Int = 0,
+    val worshipAndOtherPublicUnits: Int = 0,
+    val roadMeters: Int = 0,
+    val bridgeUnits: Int = 0,
+    val irrigationMeters: Int = 0,
+    val estimatedLossIdr: Long = 0L,
+    // Gangguan Layanan Umum, Sumber Daya & Potensi Ancaman Lanjutan
+    val disruptedServices: List<String> = emptyList(),
+    val availableResources: String = "",
+    val fieldFindingsNarrative: String = "",
+    val secondaryHazardRisk: String = "",
     // Kebutuhan Mendesak Lapangan (Sinkron ke DALA & Gudang Logistik)
     val urgentNeeds: List<UrgentNeedItem> = emptyList(),
     // Aktivasi Posko, Koordinasi Lintas Sektor & Penanganan Awal
-    val poskoActivated: Boolean = true,
-    val activatedPoskoName: String = "Posko Lapangan TRC Balai Desa Tanah Rekah",
-    val activatedPoskoCode: String = "POSKO-MM-001",
-    val crossSectorPartners: List<String> = listOf(
-        "TNI (Kodim 0428/Mukomuko)",
-        "Polri (Polres Mukomuko)",
-        "Dinas Kesehatan & Puskesmas",
-        "Camat / Kades / Lurah Setempat"
-    ),
-    val initialActionsTaken: String = "TRC tiba di lokasi 35 menit setelah kejadian, melaksanakan evakuasi kelompok rentan, pembersihan pohon tumbang, pembukaan dapur umum awal, serta koordinasi posko bersama TNI/Polri & Kades.",
-    val recommendationToKalaksa: String = "Disarankan penetapan Status Tanggap Darurat Kecamatan, droping segera Sembako/Air Bersih dari Gudang BPBD, serta pengerahan 1 unit excavator mini PUPR.",
+    val poskoActivated: Boolean = false,
+    val activatedPoskoName: String = "",
+    val activatedPoskoCode: String = "",
+    val crossSectorPartners: List<String> = emptyList(),
+    val initialActionsTaken: String = "",
+    val recommendationToKalaksa: String = "",
+    // Usulan lama masa Status Keadaan Darurat (hari) untuk pertimbangan SK Bupati
+    val suggestedDurationDays: Int = 0,
     val lastSyncedDalaAt: String = "",
     val lastSyncedPoskoAt: String = "",
     val leadOfficerName: String = "",
@@ -442,21 +566,51 @@ data class TrcRapidAssessmentState(
     val totalHousesDamaged: Int
         get() = houseHeavy + houseModerate + houseLight
 
+    val effectiveDistricts: List<String>
+        get() {
+            val fromList = districts.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            return if (fromList.isNotEmpty()) fromList else TrcStandards.parseDistrictList(district)
+        }
+
+    fun formattedDistrictsLabel(
+        totalCatalogCount: Int = MukomukoVolunteerPoskoCatalog.POSKO_LIST.size
+    ): String = TrcStandards.formatDistrictsLabel(effectiveDistricts, totalCatalogCount)
+
+    fun formattedDistrictsCompact(): String = effectiveDistricts.joinToString(", ")
+
+    fun formattedEffectsSummary(): String = buildList {
+        disasterEffects.map { it.trim() }.filter { it.isNotBlank() }.distinct().forEach { add(it) }
+        if (floodWaterDepthCm > 0 && (disasterType.contains("Banjir", ignoreCase = true) || disasterEffects.any { it.equals("Terendam", ignoreCase = true) })) {
+            add("Tinggi Genangan/TMA: $floodWaterDepthCm cm")
+        }
+        val other = disasterEffectsOther.trim()
+        if (other.isNotBlank()) add(other)
+    }.joinToString(", ")
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("incidentCode", incidentCode)
         put("disasterType", disasterType)
         put("alertLevel", alertLevel)
-        put("district", district)
+        put("district", formattedDistrictsCompact().ifBlank { district })
+        put("districts", JSONArray(effectiveDistricts))
+        put("disasterEffects", JSONArray(disasterEffects))
+        put("disasterEffectsOther", disasterEffectsOther)
+        put("floodWaterDepthCm", floodWaterDepthCm)
         put("villageLocation", villageLocation)
         put("coordinates", coordinates)
         put("occurrenceTimeWib", occurrenceTimeWib)
         put("weatherCondition", weatherCondition)
         put("accessStatus", accessStatus)
+        put("isSkpdbActive", isSkpdbActive)
+        put("chronologyAndCause", chronologyAndCause)
+        put("affectedFamilies", affectedFamilies)
+        put("affectedPopulation", affectedPopulation)
         put("dead", dead)
         put("missing", missing)
         put("heavyInjured", heavyInjured)
         put("lightInjured", lightInjured)
         put("totalEvacuees", totalEvacuees)
+        put("evacuationLocations", evacuationLocations)
         put("lansia", lansia)
         put("ibuHamil", ibuHamil)
         put("balita", balita)
@@ -467,6 +621,7 @@ data class TrcRapidAssessmentState(
         put("schoolUnits", schoolUnits)
         put("puskesmasUnits", puskesmasUnits)
         put("officeUnits", officeUnits)
+        put("worshipAndOtherPublicUnits", worshipAndOtherPublicUnits)
         put("roadMeters", roadMeters)
         put("bridgeUnits", bridgeUnits)
         put("irrigationMeters", irrigationMeters)
@@ -474,6 +629,7 @@ data class TrcRapidAssessmentState(
         put("disruptedServices", JSONArray(disruptedServices))
         put("availableResources", availableResources)
         put("fieldFindingsNarrative", fieldFindingsNarrative)
+        put("secondaryHazardRisk", secondaryHazardRisk)
         put("urgentNeeds", JSONArray().apply { urgentNeeds.forEach { put(it.toJson()) } })
         put("poskoActivated", poskoActivated)
         put("activatedPoskoName", activatedPoskoName)
@@ -481,6 +637,7 @@ data class TrcRapidAssessmentState(
         put("crossSectorPartners", JSONArray(crossSectorPartners))
         put("initialActionsTaken", initialActionsTaken)
         put("recommendationToKalaksa", recommendationToKalaksa)
+        put("suggestedDurationDays", suggestedDurationDays)
         put("lastSyncedDalaAt", lastSyncedDalaAt)
         put("lastSyncedPoskoAt", lastSyncedPoskoAt)
         put("leadOfficerName", leadOfficerName)
@@ -515,21 +672,52 @@ data class TrcRapidAssessmentState(
                     }
                 }
             }
+            val parsedDistricts = buildList {
+                val arr = obj.optJSONArray("districts")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val v = arr.optString(i).trim()
+                        if (v.isNotEmpty()) add(v)
+                    }
+                }
+            }.ifEmpty {
+                TrcStandards.parseDistrictList(obj.optString("district", ""))
+            }
+            val parsedEffects = buildList {
+                val arr = obj.optJSONArray("disasterEffects")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val v = arr.optString(i).trim()
+                        if (v.isNotEmpty()) add(v)
+                    }
+                }
+            }
+            val rawDistrict = obj.optString("district", "")
+            val resolvedDistrict = if (parsedDistricts.isNotEmpty()) parsedDistricts.joinToString(", ") else rawDistrict
             return TrcRapidAssessmentState(
-                incidentCode = obj.optString("incidentCode", "TRC-MMK-001"),
-                disasterType = obj.optString("disasterType", TrcStandards.HYDROMETEORO_HAZARDS.first()),
-                alertLevel = obj.optString("alertLevel", "TANGGAP DARURAT"),
-                district = obj.optString("district", "Kota Mukomuko"),
+                incidentCode = obj.optString("incidentCode", ""),
+                disasterType = obj.optString("disasterType", ""),
+                alertLevel = obj.optString("alertLevel", ""),
+                district = resolvedDistrict,
+                districts = parsedDistricts,
+                disasterEffects = parsedEffects,
+                disasterEffectsOther = obj.optString("disasterEffectsOther", ""),
+                floodWaterDepthCm = obj.optInt("floodWaterDepthCm", 0).coerceAtLeast(0),
                 villageLocation = obj.optString("villageLocation", ""),
-                coordinates = obj.optString("coordinates", "-2.5830, 101.1240"),
+                coordinates = obj.optString("coordinates", ""),
                 occurrenceTimeWib = obj.optString("occurrenceTimeWib", ""),
                 weatherCondition = obj.optString("weatherCondition", ""),
-                accessStatus = obj.optString("accessStatus", TrcStandards.ACCESS_CONDITIONS.first()),
+                accessStatus = obj.optString("accessStatus", ""),
+                isSkpdbActive = obj.optBoolean("isSkpdbActive", false),
+                chronologyAndCause = obj.optString("chronologyAndCause", ""),
+                affectedFamilies = obj.optInt("affectedFamilies", 0).coerceAtLeast(0),
+                affectedPopulation = obj.optInt("affectedPopulation", 0).coerceAtLeast(0),
                 dead = obj.optInt("dead", 0).coerceAtLeast(0),
                 missing = obj.optInt("missing", 0).coerceAtLeast(0),
                 heavyInjured = obj.optInt("heavyInjured", 0).coerceAtLeast(0),
                 lightInjured = obj.optInt("lightInjured", 0).coerceAtLeast(0),
                 totalEvacuees = obj.optInt("totalEvacuees", 0).coerceAtLeast(0),
+                evacuationLocations = obj.optString("evacuationLocations", ""),
                 lansia = obj.optInt("lansia", 0).coerceAtLeast(0),
                 ibuHamil = obj.optInt("ibuHamil", 0).coerceAtLeast(0),
                 balita = obj.optInt("balita", 0).coerceAtLeast(0),
@@ -540,6 +728,7 @@ data class TrcRapidAssessmentState(
                 schoolUnits = obj.optInt("schoolUnits", 0).coerceAtLeast(0),
                 puskesmasUnits = obj.optInt("puskesmasUnits", 0).coerceAtLeast(0),
                 officeUnits = obj.optInt("officeUnits", 0).coerceAtLeast(0),
+                worshipAndOtherPublicUnits = obj.optInt("worshipAndOtherPublicUnits", 0).coerceAtLeast(0),
                 roadMeters = obj.optInt("roadMeters", 0).coerceAtLeast(0),
                 bridgeUnits = obj.optInt("bridgeUnits", 0).coerceAtLeast(0),
                 irrigationMeters = obj.optInt("irrigationMeters", 0).coerceAtLeast(0),
@@ -547,13 +736,15 @@ data class TrcRapidAssessmentState(
                 disruptedServices = services,
                 availableResources = obj.optString("availableResources", ""),
                 fieldFindingsNarrative = obj.optString("fieldFindingsNarrative", ""),
+                secondaryHazardRisk = obj.optString("secondaryHazardRisk", ""),
                 urgentNeeds = needs,
-                poskoActivated = obj.optBoolean("poskoActivated", true),
+                poskoActivated = obj.optBoolean("poskoActivated", false),
                 activatedPoskoName = obj.optString("activatedPoskoName", ""),
-                activatedPoskoCode = obj.optString("activatedPoskoCode", "POSKO-MM-001"),
+                activatedPoskoCode = obj.optString("activatedPoskoCode", ""),
                 crossSectorPartners = partners,
                 initialActionsTaken = obj.optString("initialActionsTaken", ""),
                 recommendationToKalaksa = obj.optString("recommendationToKalaksa", ""),
+                suggestedDurationDays = obj.optInt("suggestedDurationDays", 0).coerceAtLeast(0),
                 lastSyncedDalaAt = obj.optString("lastSyncedDalaAt", ""),
                 lastSyncedPoskoAt = obj.optString("lastSyncedPoskoAt", ""),
                 leadOfficerName = obj.optString("leadOfficerName", ""),
@@ -644,15 +835,7 @@ class TrcRapidAssessmentRepository internal constructor(
                 }
             }.getOrNull()?.let { _periodicLogs.value = it }
         } else {
-            _periodicLogs.value = listOf(
-                TrcPeriodicUpdateLog(
-                    timestampWib = nowWibString(),
-                    reporterName = "Operator Pusdalops / TRC",
-                    summary = "TRC bergerak menuju titik banjir/longsor membawa perahu LCR & logistik darurat awal.",
-                    alertLevel = "TANGGAP DARURAT"
-                )
-            )
-            savePeriodicLogs()
+            _periodicLogs.value = emptyList()
         }
 
         val rawOrders = prefs?.getString(KEY_TRC_ASSIGNMENT_ORDERS, null)
@@ -692,6 +875,11 @@ class TrcRapidAssessmentRepository internal constructor(
 
     fun updateAssessment(transform: (TrcRapidAssessmentState) -> TrcRapidAssessmentState) {
         _assessment.value = transform(_assessment.value)
+        saveAssessment()
+    }
+
+    fun resetAssessmentToBlank() {
+        _assessment.value = defaultInitialAssessment()
         saveAssessment()
     }
 
@@ -819,8 +1007,12 @@ class TrcRapidAssessmentRepository internal constructor(
         officerName: String = trc.leadOfficerName,
         officerNip: String = trc.leadOfficerNip
     ): DalaAssessmentState {
-        val normalizedDistrict = MukomukoVolunteerPoskoCatalog.normalizeDistrictName(trc.district)
-        val districtLabel = "Kec. $normalizedDistrict"
+        val effDistricts = trc.effectiveDistricts
+        val districtLabel = when {
+            effDistricts.size == 1 -> "Kec. ${MukomukoVolunteerPoskoCatalog.normalizeDistrictName(effDistricts.first())}"
+            effDistricts.size > 1 -> trc.formattedDistrictsLabel()
+            else -> "Kabupaten Mukomuko"
+        }
 
         val vulnerableEntries = buildList {
             if (trc.balita > 0) add(VulnerableGroupEntry(id = "trc-vg-balita", category = VulnerableGroupCategory.BALITA, count = trc.balita, notes = "Temuan Kaji Cepat TRC"))
@@ -843,7 +1035,28 @@ class TrcRapidAssessmentRepository internal constructor(
         }
 
         val combinedNarrative = buildString {
+            if (trc.chronologyAndCause.isNotBlank()) {
+                append("Kronologis & Penyebab: ")
+                append(trc.chronologyAndCause.trim())
+                append(".\n")
+            }
+            val effectsText = trc.formattedEffectsSummary()
+            if (effectsText.isNotBlank()) {
+                append("Akibat / Efek Bencana: ")
+                append(effectsText)
+                append(".\n")
+            }
             append(trc.fieldFindingsNarrative.trim())
+            if (trc.evacuationLocations.isNotBlank()) {
+                append("\nLokasi Pengungsian Sementara: ")
+                append(trc.evacuationLocations.trim())
+                append(".")
+            }
+            if (trc.secondaryHazardRisk.isNotBlank()) {
+                append("\nPotensi Bencana Susulan: ")
+                append(trc.secondaryHazardRisk.trim())
+                append(".")
+            }
             if (trc.disruptedServices.isNotEmpty()) {
                 append("\nGangguan Layanan Umum/Pemerintahan: ")
                 append(trc.disruptedServices.joinToString(", "))
@@ -1122,34 +1335,12 @@ class TrcRapidAssessmentRepository internal constructor(
     }
 
     private fun defaultInitialAssessment(): TrcRapidAssessmentState {
+        // Tanpa data dummy: biarkan seluruh isian form kosong (Pra-Penetapan, SKPDB belum aktif).
         return TrcRapidAssessmentState(
-            occurrenceTimeWib = nowWibString(),
-            urgentNeeds = listOf(
-                UrgentNeedItem(
-                    id = "trc-need-1",
-                    category = UrgentNeedCategory.LOGISTIK,
-                    quantity = 20,
-                    unit = "Paket",
-                    status = UrgentNeedStatus.MENDESAK,
-                    notes = "Paket sembako & makanan siap saji untuk pengungsi awal TRC"
-                ),
-                UrgentNeedItem(
-                    id = "trc-need-2",
-                    category = UrgentNeedCategory.AIR_BERSIH,
-                    quantity = 20,
-                    unit = "Galon",
-                    status = UrgentNeedStatus.MENDESAK,
-                    notes = "Air bersih & mineral di Posko Lapangan"
-                ),
-                UrgentNeedItem(
-                    id = "trc-need-3",
-                    category = UrgentNeedCategory.MEDIS,
-                    quantity = 4,
-                    unit = "Kotak",
-                    status = UrgentNeedStatus.MENDESAK,
-                    notes = "Obat P3K, salep kulit & vitamin kelompok rentan"
-                )
-            )
+            incidentCode = "TRC-MMK-${System.currentTimeMillis().toString().takeLast(6)}",
+            isSkpdbActive = false,
+            poskoActivated = false,
+            urgentNeeds = emptyList()
         )
     }
 

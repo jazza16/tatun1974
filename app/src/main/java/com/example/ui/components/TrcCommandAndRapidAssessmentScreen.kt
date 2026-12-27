@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -49,10 +50,13 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -71,6 +75,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -682,7 +687,8 @@ fun TrcCommandAndRapidAssessmentScreen(
                     officerName = officerName,
                     officerNip = officerNip,
                     officerRole = officerRole,
-                    onUpdate = { trcRepo.updateAssessment(it) }
+                    onUpdate = { trcRepo.updateAssessment(it) },
+                    onResetForm = { trcRepo.resetAssessmentToBlank() }
                 )
                 2 -> TrcNeedsDalaAndLogisticsTab(
                     assessment = assessment,
@@ -978,7 +984,8 @@ private fun TrcRapidAssessmentInputTab(
     officerName: String,
     officerNip: String,
     officerRole: String,
-    onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit
+    onUpdate: ((TrcRapidAssessmentState) -> TrcRapidAssessmentState) -> Unit,
+    onResetForm: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
@@ -989,9 +996,138 @@ private fun TrcRapidAssessmentInputTab(
     }
 
     var hazardExpanded by remember { mutableStateOf(false) }
-    var districtExpanded by remember { mutableStateOf(false) }
+    var showDistrictPickerDialog by remember { mutableStateOf(false) }
     var accessExpanded by remember { mutableStateOf(false) }
     var showStatusStatementDialog by remember { mutableStateOf(false) }
+    var showResetConfirmDialog by remember { mutableStateOf(false) }
+
+    val districts = remember { MukomukoVolunteerPoskoCatalog.POSKO_LIST.map { it.districtName } }
+
+    if (showDistrictPickerDialog) {
+        val currentSelection = assessment.effectiveDistricts.toSet()
+        AlertDialog(
+            onDismissRequest = { showDistrictPickerDialog = false },
+            containerColor = CmdCard,
+            titleContentColor = Color.White,
+            textContentColor = Color(0xFFCBD5E1),
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Pilih Wilayah Kecamatan (${currentSelection.size}/${districts.size})",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        text = "Centang lebih dari satu kecamatan jika kejadian melintasi beberapa lokasi dalam 1 insiden.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onUpdate {
+                                    it.copy(
+                                        districts = districts,
+                                        district = districts.joinToString(", ")
+                                    )
+                                }
+                            },
+                            border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_rapid_districts_select_all")
+                        ) {
+                            Text("Pilih Semua", fontSize = 11.sp, color = CmdCyan, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onUpdate { it.copy(districts = emptyList(), district = "") }
+                            },
+                            border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_rapid_districts_clear_all")
+                        ) {
+                            Text("Bersihkan", fontSize = 11.sp, color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        districts.forEach { dist ->
+                            val isChecked = currentSelection.any { it.equals(dist, ignoreCase = true) }
+                            val toggle = {
+                                val nextList = if (isChecked) {
+                                    assessment.effectiveDistricts.filterNot { it.equals(dist, ignoreCase = true) }
+                                } else {
+                                    (assessment.effectiveDistricts + dist).distinct()
+                                }
+                                onUpdate {
+                                    it.copy(
+                                        districts = nextList,
+                                        district = nextList.joinToString(", ")
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = toggle,
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isChecked) Color(0xFF0C2A47) else Color.Transparent,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("option_rapid_district_${dist.lowercase().replace(" ", "_")}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { toggle() },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = CmdCyan,
+                                            uncheckedColor = Color(0xFF64748B),
+                                            checkmarkColor = Color(0xFF0F172A)
+                                        )
+                                    )
+                                    Text(
+                                        text = "Kec. $dist",
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isChecked) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isChecked) Color.White else Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showDistrictPickerDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = CmdCyan),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("btn_confirm_rapid_districts")
+                ) {
+                    Text("Selesai", color = Color(0xFF0F172A), fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        )
+    }
 
     if (showStatusStatementDialog) {
         DisasterStatusStatementDialog(
@@ -1001,7 +1137,48 @@ private fun TrcRapidAssessmentInputTab(
         )
     }
 
-    val districts = remember { MukomukoVolunteerPoskoCatalog.POSKO_LIST.map { it.districtName } }
+    if (showResetConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirmDialog = false },
+            containerColor = CmdCard,
+            titleContentColor = Color.White,
+            textContentColor = Color(0xFFCBD5E1),
+            title = {
+                Text(
+                    text = "Kosongkan Form Rapid TRC?",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Seluruh isian draf Form Rapid (termasuk data lama yang tersimpan di perangkat) akan dikosongkan dan nomor tiket insiden baru akan dibuat. Lanjutkan?",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onResetForm()
+                        showResetConfirmDialog = false
+                        Toast.makeText(context, "Form Rapid berhasil dikosongkan.", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CmdRed),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("btn_confirm_rapid_reset_blank")
+                ) {
+                    Text("Kosongkan", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showResetConfirmDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Batal", color = Color(0xFFCBD5E1))
+                }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -1205,6 +1382,33 @@ private fun TrcRapidAssessmentInputTab(
                             )
                         }
                     }
+
+                    OutlinedButton(
+                        onClick = { showResetConfirmDialog = true },
+                        border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_rapid_reset_blank")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Kosongkan Form Rapid",
+                            tint = Color(0xFFFCA5A5),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Kosongkan Form (Reset Draf)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFFCA5A5),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -1239,38 +1443,100 @@ private fun TrcRapidAssessmentInputTab(
                         }
                     }
 
-                    // Sinkronisasi Komando SKPDB Aktif (Perka BNPB 3/2016)
-                    val isDaruratConflict = assessment.alertLevel.contains("TANGGAP DARURAT", ignoreCase = true) && !skpdbValidation.isCompliant
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isDaruratConflict) Color(0xFF450A0A) else CmdNavy,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isDaruratConflict) CmdRed else Color(0xFF4ADE80).copy(alpha = 0.6f)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("banner_trc_skpdb_sync")
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                    // Status Komando ICS / SKPDB (Opsi 1: Kondisional Pra-Penetapan vs Aktif)
+                    Text(
+                        text = "Status Komando (ICS / SKPDB):",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CmdCyan
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = !assessment.isSkpdbActive,
+                            onClick = { onUpdate { it.copy(isSkpdbActive = false) } },
+                            label = { Text("Belum Dibentuk (Pra-Penetapan)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = CmdNavy,
+                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = Color(0xFF1D4ED8),
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("chip_rapid_skpdb_inactive")
+                        )
+                        FilterChip(
+                            selected = assessment.isSkpdbActive,
+                            onClick = { onUpdate { it.copy(isSkpdbActive = true) } },
+                            label = { Text("SKPDB / IC Sudah Aktif", fontSize = 10.5.sp, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = CmdNavy,
+                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = Color(0xFF15803D),
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("chip_rapid_skpdb_active")
+                        )
+                    }
+
+                    if (!assessment.isSkpdbActive) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF0C1A2E),
+                            border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("banner_trc_skpdb_sync")
                         ) {
-                            Text(
-                                text = if (skpdbValidation.isCompliant) {
-                                    "✓ SINKRON SKPDB (${commandRecord.status.uppercase()}): IC ${commandRecord.icName}"
-                                } else {
-                                    "⛔ ATURAN MUTLAK SKPDB: ${skpdbValidation.violations.first()}"
-                                },
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (skpdbValidation.isCompliant) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
-                            )
-                            Text(
-                                text = "Posko Utama: ${commandRecord.poskoUtamaName} • SK SKPDB: ${commandRecord.skSkpdbNumber}",
-                                fontSize = 9.6.sp,
-                                color = Color(0xFFCBD5E1)
-                            )
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "ℹ PRA-PENETAPAN STATUS DARURAT (BELUM ADA IC AKTIF)",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CmdCyan
+                                )
+                                Text(
+                                    text = "Koordinator sementara di lapangan: Ketua TRC (Perka BNPB 9/2008). Struktur ICS/SKPDB & penunjukan IC akan ditetapkan setelah SK Bupati terbit berdasarkan laporan ini.",
+                                    fontSize = 9.6.sp,
+                                    color = Color(0xFFCBD5E1),
+                                    lineHeight = 13.5.sp
+                                )
+                            }
+                        }
+                    } else {
+                        val isDaruratConflict = assessment.alertLevel.contains("TANGGAP DARURAT", ignoreCase = true) && !skpdbValidation.isCompliant
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isDaruratConflict) Color(0xFF450A0A) else CmdNavy,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDaruratConflict) CmdRed else Color(0xFF4ADE80).copy(alpha = 0.6f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("banner_trc_skpdb_sync")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = if (skpdbValidation.isCompliant) {
+                                        "✓ SINKRON SKPDB (${commandRecord.status.uppercase()}): IC ${commandRecord.icName}"
+                                    } else {
+                                        "⛔ ATURAN MUTLAK SKPDB: ${skpdbValidation.violations.first()}"
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (skpdbValidation.isCompliant) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                                )
+                                Text(
+                                    text = "Posko Utama: ${commandRecord.poskoUtamaName} • SK SKPDB: ${commandRecord.skSkpdbNumber}",
+                                    fontSize = 9.6.sp,
+                                    color = Color(0xFFCBD5E1)
+                                )
+                            }
                         }
                     }
 
@@ -1280,6 +1546,7 @@ private fun TrcRapidAssessmentInputTab(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Jenis Bencana / Ancaman Hidrometeorologi") },
+                            placeholder = { Text("Pilih jenis bencana...") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = hazardExpanded) },
                             colors = trcInputColors(),
                             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
@@ -1289,7 +1556,14 @@ private fun TrcRapidAssessmentInputTab(
                                 DropdownMenuItem(
                                     text = { Text(hz) },
                                     onClick = {
-                                        onUpdate { it.copy(disasterType = hz) }
+                                        val validNextEffects = TrcStandards.allValidEffectsForHazard(hz)
+                                        onUpdate { current ->
+                                            current.copy(
+                                                disasterType = hz,
+                                                disasterEffects = current.disasterEffects.filter { it in validNextEffects },
+                                                floodWaterDepthCm = if (hz.contains("Banjir", ignoreCase = true)) current.floodWaterDepthCm else 0
+                                            )
+                                        }
                                         hazardExpanded = false
                                     }
                                 )
@@ -1297,25 +1571,191 @@ private fun TrcRapidAssessmentInputTab(
                         }
                     }
 
-                    ExposedDropdownMenuBox(expanded = districtExpanded, onExpandedChange = { districtExpanded = !districtExpanded }) {
-                        OutlinedTextField(
-                            value = assessment.district,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Wilayah Kecamatan (15 Kec. Mukomuko)") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = districtExpanded) },
-                            colors = trcInputColors(),
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(expanded = districtExpanded, onDismissRequest = { districtExpanded = false }) {
-                            districts.forEach { dist ->
-                                DropdownMenuItem(
-                                    text = { Text("Kec. $dist") },
-                                    onClick = {
-                                        onUpdate { it.copy(district = dist) }
-                                        districtExpanded = false
-                                    }
+                    // Akibat / Efek Bencana (Dinamis sesuai Jenis Bencana + Umum + Lainnya)
+                    val specificEffects = remember(assessment.disasterType) {
+                        TrcStandards.disasterEffectsForHazard(assessment.disasterType)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF0C1A2E),
+                        border = BorderStroke(1.dp, CmdBorder),
+                        modifier = Modifier.fillMaxWidth().testTag("section_rapid_disaster_effects")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (assessment.disasterType.isNotBlank()) {
+                                    "Akibat / Efek Kejadian (${assessment.disasterType}):"
+                                } else {
+                                    "Akibat / Efek Kejadian (Pilih jenis bencana untuk daftar lengkap):"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CmdCyan
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                specificEffects.forEach { eff ->
+                                    val selected = eff in assessment.disasterEffects
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            onUpdate { cur ->
+                                                val next = if (selected) {
+                                                    cur.disasterEffects - eff
+                                                } else {
+                                                    (cur.disasterEffects + eff).distinct()
+                                                }
+                                                cur.copy(
+                                                    disasterEffects = next,
+                                                    floodWaterDepthCm = if (eff == "Terendam" && selected) 0 else cur.floodWaterDepthCm
+                                                )
+                                            }
+                                        },
+                                        label = { Text(eff, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = CmdNavy,
+                                            labelColor = Color(0xFFCBD5E1),
+                                            selectedContainerColor = Color(0xFF0284C7),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    )
+                                }
+                            }
+
+                            if (assessment.disasterType.contains("Banjir", ignoreCase = true) &&
+                                assessment.disasterEffects.any { it.equals("Terendam", ignoreCase = true) }
+                            ) {
+                                TrcNumberField(
+                                    label = "Tinggi Genangan / Muka Air (cm, opsional)",
+                                    value = assessment.floodWaterDepthCm,
+                                    modifier = Modifier.fillMaxWidth().testTag("input_trc_flood_depth_cm")
+                                ) { n -> onUpdate { it.copy(floodWaterDepthCm = n) } }
+                            }
+
+                            Text(
+                                text = "Dampak Umum / Lintas Bencana:",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF94A3B8)
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                TrcStandards.GENERAL_DISASTER_EFFECTS.forEach { eff ->
+                                    val selected = eff in assessment.disasterEffects
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            onUpdate { cur ->
+                                                val next = if (selected) {
+                                                    cur.disasterEffects - eff
+                                                } else {
+                                                    (cur.disasterEffects + eff).distinct()
+                                                }
+                                                cur.copy(disasterEffects = next)
+                                            }
+                                        },
+                                        label = { Text(eff, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = CmdNavy,
+                                            labelColor = Color(0xFFCBD5E1),
+                                            selectedContainerColor = Color(0xFF0F766E),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = assessment.disasterEffectsOther,
+                                onValueChange = { v -> onUpdate { it.copy(disasterEffectsOther = v) } },
+                                label = { Text("Akibat Lainnya (Opsional)") },
+                                placeholder = { Text("Contoh: Tanggul desa retak, kebun sawit tergenang") },
+                                singleLine = true,
+                                colors = trcInputColors(),
+                                modifier = Modifier.fillMaxWidth().testTag("input_trc_effects_other")
+                            )
+                        }
+                    }
+
+                    // Multi-Choice Wilayah Kecamatan (15 Kec. Mukomuko)
+                    val selectedDistricts = assessment.effectiveDistricts
+                    Surface(
+                        onClick = { showDistrictPickerDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = CmdNavy,
+                        border = BorderStroke(1.dp, if (selectedDistricts.isNotEmpty()) CmdCyan.copy(alpha = 0.7f) else CmdBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_rapid_open_district_picker")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Wilayah Kecamatan (${selectedDistricts.size}/${districts.size} dipilih)",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selectedDistricts.isNotEmpty()) CmdCyan else Color(0xFF94A3B8)
+                                    )
+                                    Text(
+                                        text = if (selectedDistricts.isEmpty()) {
+                                            "Ketuk untuk memilih 1 atau beberapa kecamatan..."
+                                        } else {
+                                            assessment.formattedDistrictsLabel(districts.size)
+                                        },
+                                        fontSize = 12.5.sp,
+                                        color = if (selectedDistricts.isEmpty()) Color(0xFF64748B) else Color.White,
+                                        fontWeight = if (selectedDistricts.isEmpty()) FontWeight.Normal else FontWeight.SemiBold
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Pilih",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CmdAmber
                                 )
+                            }
+                            if (selectedDistricts.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    selectedDistricts.forEach { dist ->
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color(0xFF0C4A6E),
+                                            border = BorderStroke(1.dp, CmdCyan.copy(alpha = 0.55f))
+                                        ) {
+                                            Text(
+                                                text = "Kec. $dist",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFE0F2FE),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1324,9 +1764,21 @@ private fun TrcRapidAssessmentInputTab(
                         value = assessment.villageLocation,
                         onValueChange = { v -> onUpdate { it.copy(villageLocation = v) } },
                         label = { Text("Desa / Kelurahan / Titik Dampak") },
-                        singleLine = true,
+                        placeholder = { Text("Contoh: Ipuh: Desa Medan Jaya; Malin Deman: Desa Talang Arah") },
+                        minLines = 1,
+                        maxLines = 3,
                         colors = trcInputColors(),
                         modifier = Modifier.fillMaxWidth().testTag("input_trc_village")
+                    )
+
+                    OutlinedTextField(
+                        value = assessment.occurrenceTimeWib,
+                        onValueChange = { v -> onUpdate { it.copy(occurrenceTimeWib = v) } },
+                        label = { Text("Hari / Tanggal & Waktu Kejadian (WIB)") },
+                        placeholder = { Text("Contoh: 27 Des 2026, 14:30 WIB") },
+                        singleLine = true,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_occurrence_time")
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1354,6 +1806,7 @@ private fun TrcRapidAssessmentInputTab(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Kondisi Akses Menuju Lokasi") },
+                            placeholder = { Text("Pilih kondisi akses...") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = accessExpanded) },
                             colors = trcInputColors(),
                             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
@@ -1370,6 +1823,17 @@ private fun TrcRapidAssessmentInputTab(
                             }
                         }
                     }
+
+                    OutlinedTextField(
+                        value = assessment.chronologyAndCause,
+                        onValueChange = { v -> onUpdate { it.copy(chronologyAndCause = v) } },
+                        label = { Text("Kronologis Singkat & Penyebab Kejadian") },
+                        placeholder = { Text("Uraikan pemicu & urutan singkat kejadian bencana") },
+                        minLines = 2,
+                        maxLines = 4,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_chronology")
+                    )
                 }
             }
         }
@@ -1385,6 +1849,14 @@ private fun TrcRapidAssessmentInputTab(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("2. KORBAN, PENGUNGSI & KELOMPOK RENTAN", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = CmdAmber)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrcNumberField("KK Terdampak", assessment.affectedFamilies, Modifier.weight(1f).testTag("input_trc_affected_families")) { n ->
+                            onUpdate { it.copy(affectedFamilies = n) }
+                        }
+                        TrcNumberField("Jiwa Terdampak", assessment.affectedPopulation, Modifier.weight(1f).testTag("input_trc_affected_population")) { n ->
+                            onUpdate { it.copy(affectedPopulation = n) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TrcNumberField("Meninggal", assessment.dead, Modifier.weight(1f)) { n -> onUpdate { it.copy(dead = n) } }
                         TrcNumberField("Hilang", assessment.missing, Modifier.weight(1f)) { n -> onUpdate { it.copy(missing = n) } }
                         TrcNumberField("Luka Berat", assessment.heavyInjured, Modifier.weight(1f)) { n -> onUpdate { it.copy(heavyInjured = n) } }
@@ -1393,6 +1865,15 @@ private fun TrcRapidAssessmentInputTab(
                     TrcNumberField("Total Pengungsi (Jiwa)", assessment.totalEvacuees, Modifier.fillMaxWidth().testTag("input_trc_evacuees")) { n ->
                         onUpdate { it.copy(totalEvacuees = n) }
                     }
+                    OutlinedTextField(
+                        value = assessment.evacuationLocations,
+                        onValueChange = { v -> onUpdate { it.copy(evacuationLocations = v) } },
+                        label = { Text("Lokasi / Titik Pengungsian Sementara") },
+                        placeholder = { Text("Contoh: Balai Desa, Masjid, Tenda Darurat") },
+                        singleLine = true,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_evacuation_locations")
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TrcNumberField("Lansia", assessment.lansia, Modifier.weight(1f)) { n -> onUpdate { it.copy(lansia = n) } }
                         TrcNumberField("Bumil", assessment.ibuHamil, Modifier.weight(1f)) { n -> onUpdate { it.copy(ibuHamil = n) } }
@@ -1430,12 +1911,28 @@ private fun TrcRapidAssessmentInputTab(
                         TrcNumberField("Sekolah", assessment.schoolUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(schoolUnits = n) } }
                         TrcNumberField("Faskes", assessment.puskesmasUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(puskesmasUnits = n) } }
                         TrcNumberField("Kantor", assessment.officeUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(officeUnits = n) } }
+                        TrcNumberField("Ibadah/Lain", assessment.worshipAndOtherPublicUnits, Modifier.weight(1f).testTag("input_trc_worship_units")) { n ->
+                            onUpdate { it.copy(worshipAndOtherPublicUnits = n) }
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TrcNumberField("Jalan (m)", assessment.roadMeters, Modifier.weight(1f)) { n -> onUpdate { it.copy(roadMeters = n) } }
                         TrcNumberField("Jembatan", assessment.bridgeUnits, Modifier.weight(1f)) { n -> onUpdate { it.copy(bridgeUnits = n) } }
                         TrcNumberField("Irigasi (m)", assessment.irrigationMeters, Modifier.weight(1f)) { n -> onUpdate { it.copy(irrigationMeters = n) } }
                     }
+                    OutlinedTextField(
+                        value = if (assessment.estimatedLossIdr <= 0L) "" else assessment.estimatedLossIdr.toString(),
+                        onValueChange = { raw ->
+                            val clean = raw.filter { it.isDigit() }.toLongOrNull() ?: 0L
+                            onUpdate { it.copy(estimatedLossIdr = clean) }
+                        },
+                        label = { Text("Estimasi Kerugian Awal (Rp)") },
+                        placeholder = { Text("Kosongkan jika belum diestimasi") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_estimated_loss")
+                    )
 
                     Text(
                         text = "Gangguan Layanan Umum & Pemerintahan (Ketuk yang terdampak):",
@@ -1522,6 +2019,132 @@ private fun TrcRapidAssessmentInputTab(
                         colors = trcInputColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    OutlinedTextField(
+                        value = assessment.secondaryHazardRisk,
+                        onValueChange = { v -> onUpdate { it.copy(secondaryHazardRisk = v) } },
+                        label = { Text("Potensi Bencana Susulan / Ancaman Lanjutan") },
+                        placeholder = { Text("Contoh: Debit sungai naik, potensi longsor susulan saat hujan") },
+                        minLines = 2,
+                        maxLines = 4,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_secondary_hazard")
+                    )
+                }
+            }
+        }
+
+        // 3b. Aktivasi Posko Lapangan, Unsur Lintas Sektor & Tindakan Penanganan Awal
+        item {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = CmdCard),
+                border = BorderStroke(1.dp, CmdBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "3b. POSKO LAPANGAN, LINTAS SEKTOR & TINDAKAN AWAL",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CmdAmber
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Posko Lapangan Sementara Diaktivasi",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Aktifkan bila posko lapangan/titik kumpul TRC sudah didirikan",
+                                fontSize = 10.sp,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = assessment.poskoActivated,
+                            onCheckedChange = { checked -> onUpdate { it.copy(poskoActivated = checked) } },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF16A34A)
+                            ),
+                            modifier = Modifier.testTag("switch_trc_posko_activated")
+                        )
+                    }
+
+                    if (assessment.poskoActivated) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = assessment.activatedPoskoName,
+                                onValueChange = { v -> onUpdate { it.copy(activatedPoskoName = v) } },
+                                label = { Text("Nama Posko Lapangan") },
+                                singleLine = true,
+                                colors = trcInputColors(),
+                                modifier = Modifier.weight(1.4f).testTag("input_trc_posko_name")
+                            )
+                            OutlinedTextField(
+                                value = assessment.activatedPoskoCode,
+                                onValueChange = { v -> onUpdate { it.copy(activatedPoskoCode = v) } },
+                                label = { Text("Kode Posko") },
+                                singleLine = true,
+                                colors = trcInputColors(),
+                                modifier = Modifier.weight(1f).testTag("input_trc_posko_code")
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Unsur Lintas Sektor yang Terlibat (Pilih sesuai kondisi lapangan):",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CmdCyan
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TrcStandards.CROSS_SECTOR_AGENCIES.forEach { agency ->
+                            val selected = agency in assessment.crossSectorPartners
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    val next = if (selected) {
+                                        assessment.crossSectorPartners - agency
+                                    } else {
+                                        assessment.crossSectorPartners + agency
+                                    }
+                                    onUpdate { it.copy(crossSectorPartners = next) }
+                                },
+                                label = { Text(agency, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = CmdNavy,
+                                    labelColor = Color(0xFFCBD5E1),
+                                    selectedContainerColor = Color(0xFF0E7490),
+                                    selectedLabelColor = Color.White
+                                ),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = assessment.initialActionsTaken,
+                        onValueChange = { v -> onUpdate { it.copy(initialActionsTaken = v) } },
+                        label = { Text("Tindakan Penanganan Awal yang Sudah Dilakukan") },
+                        placeholder = { Text("Contoh: Evakuasi warga rentan, kaji cepat awal, koordinasi desa") },
+                        minLines = 2,
+                        maxLines = 4,
+                        colors = trcInputColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_initial_actions")
+                    )
                 }
             }
         }
@@ -1541,6 +2164,12 @@ private fun TrcRapidAssessmentInputTab(
                         fontWeight = FontWeight.ExtraBold,
                         color = CmdAmber
                     )
+
+                    TrcNumberField(
+                        label = "Usulan Masa Status Darurat (Hari)",
+                        value = assessment.suggestedDurationDays,
+                        modifier = Modifier.fillMaxWidth().testTag("input_trc_suggested_duration")
+                    ) { n -> onUpdate { it.copy(suggestedDurationDays = n) } }
 
                     OutlinedTextField(
                         value = assessment.recommendationToKalaksa,
@@ -1628,12 +2257,21 @@ private fun TrcRapidAssessmentInputTab(
                         presetKetuaName,
                         presetKetuaNip
                     ) {
+                        val districtLabelForTte = assessment.formattedDistrictsLabel()
                         TteDocumentDraftSpec(
                             documentKey = rapidTteKey,
                             category = TteDocumentCategory.FORM_RAPID_TRC,
                             nomorSurat = rapidReportNumber,
-                            docTitle = "Form Rapid TRC • ${assessment.incidentCode} (${assessment.district})",
-                            perihal = "Laporan Hasil Kaji Cepat Bencana (Form Rapid TRC) Kec. ${assessment.district} — Bukti Rekomendasi Status Darurat Bupati Mukomuko",
+                            docTitle = if (districtLabelForTte.isNotBlank()) {
+                                "Form Rapid TRC • ${assessment.incidentCode} (${assessment.formattedDistrictsCompact()})"
+                            } else {
+                                "Form Rapid TRC • ${assessment.incidentCode}"
+                            },
+                            perihal = if (districtLabelForTte.isNotBlank()) {
+                                "Laporan Hasil Kaji Cepat Bencana (Form Rapid TRC) $districtLabelForTte — Bukti Rekomendasi Status Darurat Bupati Mukomuko"
+                            } else {
+                                "Laporan Hasil Kaji Cepat Bencana (Form Rapid TRC) — Bukti Rekomendasi Status Darurat Bupati Mukomuko"
+                            },
                             pengirimTujuan = TteDocumentCategory.KETUA_TRC_JABATAN_LABEL,
                             signatoryTargets = listOf(
                                 TteSignatoryTarget(

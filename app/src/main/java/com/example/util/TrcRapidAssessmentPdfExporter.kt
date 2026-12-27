@@ -86,12 +86,29 @@ object TrcRapidAssessmentPdfExporter {
         commandRecord: IncidentCommandRecord
     ): String {
         val customNote = assessment.recommendationToKalaksa.trim()
-        val districtLabel = assessment.district.trim().ifBlank { "Kabupaten Mukomuko" }
+        val formattedWilayah = assessment.formattedDistrictsLabel()
+        val wilayahTarget = when {
+            formattedWilayah.startsWith("Seluruh Wilayah", ignoreCase = true) ->
+                formattedWilayah.replaceFirstChar { it.lowercase(LOCALE_ID) }
+            formattedWilayah.isNotBlank() ->
+                "wilayah $formattedWilayah / Kabupaten Mukomuko"
+            else ->
+                "wilayah terdampak di Kabupaten Mukomuko"
+        }
+        val disasterLabel = assessment.disasterType.trim().ifBlank { "kejadian bencana" }
+        val effectiveCommandStatus = if (assessment.isSkpdbActive) commandRecord.status else ""
         val statusLabel = DisasterStatusStatementDraft.mapToStatementStatus(
-            commandStatus = commandRecord.status,
+            commandStatus = effectiveCommandStatus,
             trcAlertLevel = assessment.alertLevel
         )
+        val effectsSummary = assessment.formattedEffectsSummary()
         val triggers = buildList {
+            if (effectsSummary.isNotBlank()) {
+                add("akibat kejadian: $effectsSummary")
+            }
+            if (assessment.affectedFamilies > 0 || assessment.affectedPopulation > 0) {
+                add("${assessment.affectedFamilies} KK / ${assessment.affectedPopulation} jiwa terdampak")
+            }
             if (assessment.totalEvacuees > 0) {
                 add("${assessment.totalEvacuees} jiwa mengungsi (${assessment.totalVulnerable} kelompok rentan)")
             }
@@ -109,18 +126,26 @@ object TrcRapidAssessmentPdfExporter {
             ) {
                 add("hambatan akses lokasi (${assessment.accessStatus})")
             }
+            if (assessment.secondaryHazardRisk.isNotBlank()) {
+                add("potensi bencana susulan: ${assessment.secondaryHazardRisk.trim()}")
+            }
         }
         val triggerSummary = if (triggers.isNotEmpty()) {
             triggers.joinToString("; ")
         } else {
-            "dampak kejadian ${assessment.disasterType} di Kec. $districtLabel memerlukan mobilisasi sumber daya penanganan darurat"
+            "dampak kejadian $disasterLabel di $wilayahTarget memerlukan evaluasi & mobilisasi sumber daya penanganan darurat"
+        }
+        val durationSuffix = if (assessment.suggestedDurationDays > 0) {
+            " dengan usulan masa berlaku selama ${assessment.suggestedDurationDays} hari"
+        } else {
+            ""
         }
 
         return buildString {
             append(
                 "Berdasarkan hasil kaji cepat lapangan Tim Reaksi Cepat (TRC) BPBD Kabupaten Mukomuko sesuai Perka BNPB No. 9 Tahun 2008 " +
                     "(kondisi faktual: $triggerSummary), kondisi tersebut memenuhi kriteria pertimbangan untuk " +
-                    "Penetapan Status Keadaan Darurat Bencana ($statusLabel) di wilayah Kecamatan $districtLabel / Kabupaten Mukomuko oleh Kepala Daerah (Bupati Mukomuko)."
+                    "Penetapan Status Keadaan Darurat Bencana ($statusLabel)$durationSuffix di $wilayahTarget oleh Kepala Daerah (Bupati Mukomuko)."
             )
             if (customNote.isNotBlank()) {
                 append("\n\nRekomendasi Teknis & Tindak Lanjut Segera:\n$customNote")
@@ -155,6 +180,14 @@ object TrcRapidAssessmentPdfExporter {
             .ifBlank { officerNip.trim() }
             .takeIf { it.isNotBlank() && it != "-" }
 
+        val districtPart = assessment.formattedDistrictsLabel().ifBlank { "-" }
+        val effectsSummary = assessment.formattedEffectsSummary()
+        val komandoSummary = if (assessment.isSkpdbActive) {
+            "SKPDB AKTIF | ${commandRecord.status} | IC: ${commandRecord.icName} | Posko Utama: ${commandRecord.poskoUtamaName} | SK: ${commandRecord.skSkpdbNumber}"
+        } else {
+            "Belum Dibentuk (Pra-Penetapan — Menunggu SK Bupati & Penunjukan IC) | Koordinator Sementara: Ketua TRC"
+        }
+
         return buildString {
             appendLine("PEMERINTAH KABUPATEN MUKOMUKO")
             appendLine("BADAN PENANGGULANGAN BENCANA DAERAH")
@@ -163,29 +196,41 @@ object TrcRapidAssessmentPdfExporter {
             appendLine("Nomor: $reportNumber")
             appendLine("Waktu Cetak: $printedAt")
             appendLine()
-            appendLine("I. IDENTITAS INSIDEN & SINKRONISASI SKPDB")
+            appendLine("I. IDENTITAS INSIDEN & STATUS KOMANDO (ICS/SKPDB)")
             appendLine("- Kode Insiden     : ${assessment.incidentCode}")
-            appendLine("- Status Level TRC : ${assessment.alertLevel}")
-            appendLine("- Jenis Bencana    : ${assessment.disasterType}")
-            appendLine("- Wilayah Dampak   : Kec. ${assessment.district} — ${assessment.villageLocation.ifBlank { "-" }}")
+            appendLine("- Status Level TRC : ${assessment.alertLevel.ifBlank { "Belum Ditentukan" }}")
+            appendLine("- Jenis Bencana    : ${assessment.disasterType.ifBlank { "-" }}")
+            appendLine("- Akibat / Efek    : ${effectsSummary.ifBlank { "-" }}")
+            appendLine("- Wilayah Dampak   : $districtPart — ${assessment.villageLocation.ifBlank { "-" }}")
             appendLine("- Koordinat / Cuaca: ${assessment.coordinates.ifBlank { "-" }} • ${assessment.weatherCondition.ifBlank { "-" }}")
             appendLine("- Waktu Kejadian   : ${assessment.occurrenceTimeWib.ifBlank { "-" }}")
-            appendLine("- Akses Lokasi     : ${assessment.accessStatus}")
-            appendLine("- Komando SKPDB    : ${commandRecord.status} | IC: ${commandRecord.icName} | SK: ${commandRecord.skSkpdbNumber}")
+            appendLine("- Akses Lokasi     : ${assessment.accessStatus.ifBlank { "-" }}")
+            appendLine("- Kronologis/Sebab : ${assessment.chronologyAndCause.ifBlank { "-" }}")
+            appendLine("- Status Komando   : $komandoSummary")
             appendLine()
             appendLine("II. KORBAN, PENGUNGSI & KELOMPOK RENTAN")
+            appendLine("- Terdampak        : ${assessment.affectedFamilies} KK / ${assessment.affectedPopulation} Jiwa")
             appendLine("- Korban Jiwa      : Meninggal ${assessment.dead} | Hilang ${assessment.missing} | Luka Berat ${assessment.heavyInjured} | Luka Ringan ${assessment.lightInjured}")
             appendLine("- Total Pengungsi  : ${assessment.totalEvacuees} Jiwa")
+            appendLine("- Lokasi Mengungsi : ${assessment.evacuationLocations.ifBlank { "-" }}")
             appendLine("- Kelompok Rentan  : ${assessment.totalVulnerable} Jiwa (Lansia ${assessment.lansia}, Bumil ${assessment.ibuHamil}, Balita ${assessment.balita}, Disabilitas ${assessment.disabilitas})")
             appendLine()
             appendLine("III. KERUSAKAN FISIK & GANGGUAN LAYANAN UMUM")
             appendLine("- Rumah Terdampak  : ${assessment.totalHousesDamaged} Unit (RB ${assessment.houseHeavy}, RS ${assessment.houseModerate}, RR ${assessment.houseLight})")
-            appendLine("- Fasum & Infra    : Sekolah ${assessment.schoolUnits}, Faskes ${assessment.puskesmasUnits}, Kantor ${assessment.officeUnits}, Jalan ${assessment.roadMeters} m, Jembatan ${assessment.bridgeUnits}, Irigasi ${assessment.irrigationMeters} m")
+            appendLine("- Fasum & Infra    : Sekolah ${assessment.schoolUnits}, Faskes ${assessment.puskesmasUnits}, Kantor ${assessment.officeUnits}, Ibadah/Lainnya ${assessment.worshipAndOtherPublicUnits}, Jalan ${assessment.roadMeters} m, Jembatan ${assessment.bridgeUnits}, Irigasi ${assessment.irrigationMeters} m")
+            appendLine("- Estimasi Kerugian: ${formatRupiah(assessment.estimatedLossIdr)}")
             appendLine("- Layanan Terganggu: ${assessment.disruptedServices.joinToString(", ").ifBlank { "-" }}")
             appendLine("- Sumber Daya      : ${assessment.availableResources.ifBlank { "-" }}")
             appendLine()
-            appendLine("IV. TEMUAN LAPANGAN & REKOMENDASI STATUS DARURAT")
+            appendLine("IV. TEMUAN LAPANGAN, POSKO & REKOMENDASI STATUS DARURAT")
             appendLine("- Temuan Lapangan  : ${assessment.fieldFindingsNarrative.ifBlank { "-" }}")
+            appendLine("- Potensi Susulan  : ${assessment.secondaryHazardRisk.ifBlank { "-" }}")
+            appendLine("- Posko Lapangan   : ${if (assessment.poskoActivated) "AKTIF — ${assessment.activatedPoskoName.ifBlank { "Posko Lapangan TRC" }}${assessment.activatedPoskoCode.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""}" else "Belum diaktivasi"}")
+            appendLine("- Lintas Sektor    : ${assessment.crossSectorPartners.joinToString(", ").ifBlank { "-" }}")
+            appendLine("- Tindakan Awal    : ${assessment.initialActionsTaken.ifBlank { "-" }}")
+            if (assessment.suggestedDurationDays > 0) {
+                appendLine("- Usulan Masa Darurat: ${assessment.suggestedDurationDays} hari")
+            }
             appendLine("- Rekomendasi      : ${buildEmergencyRecommendationNarrative(assessment, commandRecord)}")
             appendLine()
             appendLine("V. PENGESAHAN TANDA TANGAN ELEKTRONIK (TTE)")
@@ -702,23 +747,38 @@ object TrcRapidAssessmentPdfExporter {
         )
         y += 13f
 
-        // I. IDENTITAS KEJADIAN, LOKASI & STATUS SKPDB
-        drawSectionBar("I. IDENTITAS KEJADIAN BENCANA, LOKASI & SINKRONISASI KOMANDO (SKPDB)")
+        // I. IDENTITAS KEJADIAN, LOKASI & STATUS KOMANDO (ICS/SKPDB)
+        drawSectionBar("I. IDENTITAS KEJADIAN BENCANA, LOKASI & STATUS KOMANDO (ICS/SKPDB)")
         val wilayahStr = buildString {
-            append("Kecamatan ${assessment.district.ifBlank { "-" }}")
-            if (assessment.villageLocation.isNotBlank()) {
-                append(", ${assessment.villageLocation}")
+            val distLabel = assessment.formattedDistrictsLabel()
+            val vill = assessment.villageLocation.trim()
+            if (distLabel.isNotBlank()) append(distLabel)
+            if (vill.isNotBlank()) {
+                if (isNotEmpty()) append(" — ")
+                append(vill)
             }
-            append(", Kabupaten Mukomuko")
+            if (isEmpty()) {
+                append("-")
+            } else if (!distLabel.startsWith("Seluruh Wilayah", ignoreCase = true)) {
+                append(", Kabupaten Mukomuko")
+            }
         }
+        val statusKomandoPdfText = if (assessment.isSkpdbActive) {
+            "SKPDB AKTIF • Status: ${commandRecord.status.uppercase(LOCALE_ID)} • IC: ${commandRecord.icName} • Posko Utama: ${commandRecord.poskoUtamaName} • SK SKPDB: ${commandRecord.skSkpdbNumber}"
+        } else {
+            "Belum Dibentuk (Pra-Penetapan Status Darurat — Menunggu SK Bupati & Penunjukan IC) • Koordinator Sementara: Ketua TRC"
+        }
+        val effectsPdfText = assessment.formattedEffectsSummary().ifBlank { "-" }
         drawKeyValueTable(
             listOf(
-                "Kode Insiden & Status Siaga" to "${assessment.incidentCode} • Status TRC: ${assessment.alertLevel}",
-                "Jenis Bencana / Ancaman" to assessment.disasterType,
+                "Kode Insiden & Status Siaga" to "${assessment.incidentCode} • Status TRC: ${assessment.alertLevel.ifBlank { "Belum Ditentukan" }}",
+                "Jenis Bencana / Ancaman" to assessment.disasterType.ifBlank { "-" },
+                "Akibat / Efek Bencana" to effectsPdfText,
                 "Lokasi & Wilayah Terdampak" to wilayahStr,
                 "Koordinat GPS & Waktu Kejadian" to "GPS: ${assessment.coordinates.ifBlank { "-" }} • Waktu: ${assessment.occurrenceTimeWib.ifBlank { "-" }}",
-                "Cuaca Lapangan & Kondisi Akses" to "Cuaca: ${assessment.weatherCondition.ifBlank { "-" }} • Akses: ${assessment.accessStatus}",
-                "Sinkronisasi Komando SKPDB" to "Status: ${commandRecord.status.uppercase(LOCALE_ID)} • IC: ${commandRecord.icName} • Posko Utama: ${commandRecord.poskoUtamaName} • SK SKPDB: ${commandRecord.skSkpdbNumber}"
+                "Cuaca Lapangan & Kondisi Akses" to "Cuaca: ${assessment.weatherCondition.ifBlank { "-" }} • Akses: ${assessment.accessStatus.ifBlank { "-" }}",
+                "Kronologis & Penyebab Kejadian" to assessment.chronologyAndCause.ifBlank { "-" },
+                "Status Komando (ICS/SKPDB)" to statusKomandoPdfText
             )
         )
 
@@ -726,8 +786,10 @@ object TrcRapidAssessmentPdfExporter {
         drawSectionBar("II. DATA KORBAN JIWA, PENGUNGSI & KELOMPOK RENTAN (ESTIMASI AWAL TRC)")
         drawKeyValueTable(
             listOf(
+                "Penduduk Terdampak" to "${assessment.affectedFamilies} KK / ${assessment.affectedPopulation} jiwa",
                 "Korban Jiwa & Luka" to "Meninggal Dunia: ${assessment.dead} jiwa | Hilang: ${assessment.missing} jiwa | Luka Berat: ${assessment.heavyInjured} jiwa | Luka Ringan: ${assessment.lightInjured} jiwa",
                 "Total Pengungsi" to "${assessment.totalEvacuees} Jiwa",
+                "Lokasi Pengungsian Sementara" to assessment.evacuationLocations.ifBlank { "-" },
                 "Kelompok Rentan (${assessment.totalVulnerable} Jiwa)" to "Lansia: ${assessment.lansia} | Ibu Hamil: ${assessment.ibuHamil} | Balita: ${assessment.balita} | Penyandang Disabilitas: ${assessment.disabilitas}"
             )
         )
@@ -737,7 +799,7 @@ object TrcRapidAssessmentPdfExporter {
         drawKeyValueTable(
             listOf(
                 "Kerusakan Permukiman (${assessment.totalHousesDamaged} Unit)" to "Rusak Berat (RB): ${assessment.houseHeavy} unit | Rusak Sedang (RS): ${assessment.houseModerate} unit | Rusak Ringan (RR): ${assessment.houseLight} unit",
-                "Fasilitas Publik & Pemerintahan" to "Sekolah: ${assessment.schoolUnits} unit | Faskes/Puskesmas: ${assessment.puskesmasUnits} unit | Kantor: ${assessment.officeUnits} unit",
+                "Fasilitas Publik & Pemerintahan" to "Sekolah: ${assessment.schoolUnits} unit | Faskes/Puskesmas: ${assessment.puskesmasUnits} unit | Kantor: ${assessment.officeUnits} unit | Ibadah/Lainnya: ${assessment.worshipAndOtherPublicUnits} unit",
                 "Infrastruktur Jalan, Jembatan & Irigasi" to "Jalan terdampak: ${assessment.roadMeters} m | Jembatan: ${assessment.bridgeUnits} unit | Irigasi: ${assessment.irrigationMeters} m",
                 "Estimasi Kerugian Awal" to formatRupiah(assessment.estimatedLossIdr),
                 "Gangguan Layanan Vital" to if (assessment.disruptedServices.isEmpty()) "Tidak ada laporan gangguan layanan vital" else assessment.disruptedServices.joinToString(" • "),
@@ -747,15 +809,17 @@ object TrcRapidAssessmentPdfExporter {
 
         // IV. TEMUAN LAPANGAN, POSKO & PENANGANAN AWAL
         drawSectionBar("IV. TEMUAN KAJI CEPAT LAPANGAN, AKTIVASI POSKO & UNSUR LINTAS SEKTOR")
+        val poskoCodeSuffix = assessment.activatedPoskoCode.trim().takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
         drawKeyValueTable(
             listOf(
                 "Temuan Kaji Cepat Lapangan" to assessment.fieldFindingsNarrative.ifBlank { "-" },
+                "Potensi Bencana Susulan" to assessment.secondaryHazardRisk.ifBlank { "-" },
                 "Status Posko Lapangan" to if (assessment.poskoActivated) {
-                    "AKTIF — ${assessment.activatedPoskoName.ifBlank { "Posko Lapangan TRC" }} (${assessment.activatedPoskoCode})"
+                    "AKTIF — ${assessment.activatedPoskoName.ifBlank { "Posko Lapangan TRC" }}$poskoCodeSuffix"
                 } else {
                     "Belum diaktivasi"
                 },
-                "Unsur Lintas Sektor Terlibat" to if (assessment.crossSectorPartners.isEmpty()) "TRC BPBD Mukomuko" else assessment.crossSectorPartners.joinToString(", "),
+                "Unsur Lintas Sektor Terlibat" to if (assessment.crossSectorPartners.isEmpty()) "-" else assessment.crossSectorPartners.joinToString(", "),
                 "Tindakan Penanganan Awal" to assessment.initialActionsTaken.ifBlank { "-" }
             )
         )
@@ -826,7 +890,12 @@ object TrcRapidAssessmentPdfExporter {
         }
         drawSectionBar(recommendationTitle)
 
-        val recNarrative = buildEmergencyRecommendationNarrative(assessment, commandRecord)
+        val recNarrative = buildString {
+            append(buildEmergencyRecommendationNarrative(assessment, commandRecord))
+            if (assessment.suggestedDurationDays > 0) {
+                append("\nUsulan Masa Status Darurat: ${assessment.suggestedDurationDays} hari")
+            }
+        }
         val recDisclaimer =
             "Catatan Sifat Data (Perka BNPB No. 9/2008): Laporan Form Rapid ini merupakan data estimasi awal masa tanggap darurat (1x24 jam) " +
                 "sebagai bukti pendukung resmi pengajuan penetapan Status Keadaan Darurat Bencana kepada Bupati Mukomuko, " +

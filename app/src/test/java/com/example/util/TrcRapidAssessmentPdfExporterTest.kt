@@ -139,4 +139,189 @@ class TrcRapidAssessmentPdfExporterTest {
                 pengesahanSection.contains("Kepala Pelaksana BPBD", ignoreCase = true)
         )
     }
+
+    @Test
+    fun `blank state has no dummy data and Opsi 1 toggles ICS SKPDB conditionally`() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val blankAssessment = TrcRapidAssessmentState()
+        assertFalse("Default Rapid TRC harus Pra-Penetapan (isSkpdbActive = false)", blankAssessment.isSkpdbActive)
+        assertEquals("", blankAssessment.disasterType)
+        assertEquals("", blankAssessment.alertLevel)
+        assertEquals("", blankAssessment.district)
+        assertEquals("", blankAssessment.villageLocation)
+        assertEquals("", blankAssessment.coordinates)
+        assertEquals("", blankAssessment.occurrenceTimeWib)
+        assertEquals("", blankAssessment.weatherCondition)
+        assertEquals("", blankAssessment.accessStatus)
+        assertEquals(0, blankAssessment.affectedFamilies)
+        assertEquals(0, blankAssessment.affectedPopulation)
+        assertEquals(0, blankAssessment.totalEvacuees)
+        assertEquals(0, blankAssessment.totalHousesDamaged)
+        assertEquals(0L, blankAssessment.estimatedLossIdr)
+        assertFalse(blankAssessment.poskoActivated)
+        assertTrue(blankAssessment.disruptedServices.isEmpty())
+        assertTrue(blankAssessment.crossSectorPartners.isEmpty())
+        assertTrue(blankAssessment.urgentNeeds.isEmpty())
+
+        val staleCommand = IncidentCommandRecord(
+            id = "CMD-OLD",
+            incidentName = "Arsip Lama",
+            location = "Kab. Mukomuko",
+            status = "Kondusif",
+            icName = "CHOIRUL HUDA",
+            poskoUtamaName = "Pos Komando Utama",
+            skSkpdbNumber = "300.2.6/001-SKPDB/BUPATI-MMK/XII/2026"
+        )
+
+        val preDecreeSummary = TrcRapidAssessmentPdfExporter.buildPlainTextSummary(
+            assessment = blankAssessment,
+            commandRecord = staleCommand,
+            officerName = "",
+            officerNip = ""
+        )
+        assertTrue(preDecreeSummary.contains("Belum Dibentuk (Pra-Penetapan", ignoreCase = true))
+        assertFalse(
+            "Mode Pra-Penetapan tidak boleh membocorkan nama IC lama",
+            preDecreeSummary.contains("CHOIRUL HUDA", ignoreCase = true)
+        )
+        assertFalse(
+            "Mode Pra-Penetapan tidak boleh membocorkan nomor SK SKPDB lama",
+            preDecreeSummary.contains("300.2.6/001-SKPDB", ignoreCase = true)
+        )
+
+        val blankPdfBytes = TrcRapidAssessmentPdfExporter.buildRapidAssessmentPdfBytes(
+            context = context,
+            assessment = blankAssessment,
+            commandRecord = staleCommand,
+            officerName = "",
+            officerNip = "",
+            officerRole = ""
+        )
+        val blankHeader = blankPdfBytes.take(8).toByteArray().toString(Charsets.US_ASCII)
+        assertTrue("PDF blank state tetap harus valid %PDF-", blankHeader.startsWith("%PDF-"))
+
+        val activeAssessment = blankAssessment.copy(
+            isSkpdbActive = true,
+            disasterType = "Tanah Longsor",
+            district = "Ipuh",
+            chronologyAndCause = "Hujan deras memicu longsoran tebing jalan",
+            affectedFamilies = 12,
+            affectedPopulation = 45,
+            evacuationLocations = "Balai Desa Ipuh",
+            worshipAndOtherPublicUnits = 1,
+            secondaryHazardRisk = "Potensi longsor susulan saat hujan malam",
+            suggestedDurationDays = 7
+        )
+        val activeSummary = TrcRapidAssessmentPdfExporter.buildPlainTextSummary(
+            assessment = activeAssessment,
+            commandRecord = staleCommand,
+            officerName = "KETUA TRC",
+            officerNip = "TRC-01"
+        )
+        assertTrue(activeSummary.contains("SKPDB AKTIF", ignoreCase = true))
+        assertTrue(activeSummary.contains("CHOIRUL HUDA", ignoreCase = true))
+        assertTrue(activeSummary.contains("300.2.6/001-SKPDB", ignoreCase = true))
+        assertTrue(activeSummary.contains("Hujan deras memicu longsoran tebing jalan"))
+        assertTrue(activeSummary.contains("12 KK / 45 Jiwa"))
+        assertTrue(activeSummary.contains("Balai Desa Ipuh"))
+        assertTrue(activeSummary.contains("Ibadah/Lainnya 1"))
+        assertTrue(activeSummary.contains("Potensi longsor susulan saat hujan malam"))
+        assertTrue(activeSummary.contains("7 hari"))
+    }
+
+    @Test
+    fun `multi-district selection and dynamic disaster effects serialize and format cleanly`() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val all15 = listOf(
+            "Kota Mukomuko", "XIV Koto", "Lubuk Pinang", "Air Manjuto", "V Koto",
+            "Teramang Jaya", "Pondok Suguh", "Sungai Rumbai", "Ipuh", "Air Rami",
+            "Malin Deman", "Penarik", "Terunjam", "Selagan Raya", "Air Dikit"
+        )
+
+        val single = TrcRapidAssessmentState(districts = listOf("Ipuh"))
+        assertEquals("Kecamatan Ipuh", single.formattedDistrictsLabel(totalCatalogCount = 15))
+
+        val multi = TrcRapidAssessmentState(
+            disasterType = "Banjir / Banjir Bandang",
+            districts = listOf("Ipuh", "Malin Deman", "Air Rami"),
+            disasterEffects = listOf("Terendam", "Terdampak", "Mengungsi", "Listrik & Komunikasi Padam"),
+            disasterEffectsOther = "Tanggul sungai retak",
+            floodWaterDepthCm = 85
+        )
+        assertEquals(
+            "Kecamatan Ipuh, Malin Deman, dan Air Rami (3 Kecamatan)",
+            multi.formattedDistrictsLabel(totalCatalogCount = 15)
+        )
+        assertEquals("Ipuh, Malin Deman, Air Rami", multi.formattedDistrictsCompact())
+        assertTrue(multi.formattedEffectsSummary().contains("Terendam"))
+        assertTrue(multi.formattedEffectsSummary().contains("Tinggi Genangan/TMA: 85 cm"))
+        assertTrue(multi.formattedEffectsSummary().contains("Tanggul sungai retak"))
+
+        val roundTripped = TrcRapidAssessmentState.fromJson(multi.toJson())
+        assertEquals(listOf("Ipuh", "Malin Deman", "Air Rami"), roundTripped.districts)
+        assertEquals("Ipuh, Malin Deman, Air Rami", roundTripped.district)
+        assertEquals(85, roundTripped.floodWaterDepthCm)
+        assertEquals(4, roundTripped.disasterEffects.size)
+        assertEquals("Tanggul sungai retak", roundTripped.disasterEffectsOther)
+
+        val allDistrictsState = TrcRapidAssessmentState(districts = all15)
+        assertEquals(
+            "Seluruh Wilayah Kabupaten Mukomuko (15 Kecamatan)",
+            allDistrictsState.formattedDistrictsLabel(totalCatalogCount = 15)
+        )
+
+        // Legacy JSON containing only comma-separated `district` parses cleanly into `districts`
+        val legacyJson = multi.toJson().apply { remove("districts") }
+        val fromLegacy = TrcRapidAssessmentState.fromJson(legacyJson)
+        assertEquals(listOf("Ipuh", "Malin Deman", "Air Rami"), fromLegacy.districts)
+
+        val summary = TrcRapidAssessmentPdfExporter.buildPlainTextSummary(
+            assessment = multi,
+            commandRecord = IncidentCommandRecord(
+                id = "CMD-02",
+                incidentName = "Banjir Lintas Kecamatan",
+                location = "Kab. Mukomuko",
+                status = "Kondusif",
+                icName = "CHOIRUL HUDA",
+                poskoUtamaName = "Posko Utama",
+                skSkpdbNumber = "SK-1"
+            ),
+            officerName = "KETUA TRC",
+            officerNip = "TRC-01"
+        )
+        assertTrue(summary.contains("Kecamatan Ipuh, Malin Deman, dan Air Rami (3 Kecamatan)"))
+        assertTrue(summary.contains("Tinggi Genangan/TMA: 85 cm"))
+        assertTrue(summary.contains("Akibat / Efek"))
+        assertTrue(summary.contains("Tanggul sungai retak"))
+
+        val pdfBytes = TrcRapidAssessmentPdfExporter.buildRapidAssessmentPdfBytes(
+            context = context,
+            assessment = multi,
+            commandRecord = IncidentCommandRecord(
+                id = "CMD-02",
+                incidentName = "Banjir Lintas Kecamatan",
+                location = "Kab. Mukomuko",
+                status = "Kondusif",
+                icName = "CHOIRUL HUDA",
+                poskoUtamaName = "Posko Utama",
+                skSkpdbNumber = "SK-1"
+            ),
+            officerName = "KETUA TRC",
+            officerNip = "TRC-01",
+            officerRole = "Ketua TRC"
+        )
+        assertTrue(pdfBytes.take(8).toByteArray().toString(Charsets.US_ASCII).startsWith("%PDF-"))
+
+        // Verify all 7 hazards including Kekeringan have tailored effects
+        assertEquals(7, com.example.data.repository.TrcStandards.HYDROMETEORO_HAZARDS.size)
+        com.example.data.repository.TrcStandards.HYDROMETEORO_HAZARDS.forEach { hazard ->
+            val effects = com.example.data.repository.TrcStandards.disasterEffectsForHazard(hazard)
+            assertTrue("Hazard $hazard wajib memiliki daftar akibat spesifik", effects.size >= 5)
+        }
+        assertTrue(
+            com.example.data.repository.TrcStandards
+                .disasterEffectsForHazard("Kekeringan / Krisis Air Bersih")
+                .contains("Krisis Air Bersih / Minum")
+        )
+    }
 }
