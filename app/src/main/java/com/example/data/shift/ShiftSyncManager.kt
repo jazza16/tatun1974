@@ -8,7 +8,10 @@ import android.net.NetworkRequest
 import android.util.Log
 import com.example.data.local.OfficerAuthManager
 import com.example.training.SandboxTrainingManager
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -163,6 +166,76 @@ class ShiftSyncManager(
         isCallbackRegistered.set(false)
     }
 
+    fun observeTodayShiftsFromFirestore(
+        startOfDay: Long,
+        endOfDay: Long,
+        scope: CoroutineScope
+    ): ListenerRegistration? {
+        if (isDemoOrSandboxActive()) return null
+        return runCatching {
+            firestore.collection(COL_SHIFTS)
+                .whereGreaterThanOrEqualTo("tanggal", startOfDay)
+                .whereLessThan("tanggal", endOfDay)
+                .addSnapshotListener { snapshots, error ->
+                    if (error != null) {
+                        Log.w(TAG, "Listener pusdalops_shifts gagal: ${error.message}")
+                        return@addSnapshotListener
+                    }
+                    val docs = snapshots?.documents ?: return@addSnapshotListener
+                    scope.launch(Dispatchers.IO) {
+                        syncMutex.withLock {
+                            for (doc in docs) {
+                                val remote = parseShiftDocument(doc) ?: continue
+                                val local = runCatching { dao.getShiftById(remote.shiftId) }.getOrNull()
+                                val shouldApply = local == null ||
+                                    (local.syncStatus != SYNC_PENDING_RELAY && remote.timestamp >= local.timestamp)
+                                if (shouldApply) {
+                                    runCatching { dao.upsertShift(remote) }
+                                }
+                            }
+                        }
+                    }
+                }
+        }.onFailure { e ->
+            Log.w(TAG, "Gagal memasang listener pusdalops_shifts: ${e.message}")
+        }.getOrNull()
+    }
+
+    private fun parseShiftDocument(doc: DocumentSnapshot): PUSShiftsEntity? {
+        val shiftId = doc.getString("shiftId")?.trim().orEmpty().ifEmpty { doc.id }
+        val shiftType = doc.getString("shiftType")?.trim().orEmpty()
+        val petugasNip = doc.getString("petugasNip")?.trim().orEmpty()
+        val petugasName = doc.getString("petugasName")?.trim().orEmpty()
+        val jamMulai = doc.getLong("jamMulai") ?: return null
+        val jamSelesai = doc.getLong("jamSelesai") ?: return null
+        val tanggal = doc.getLong("tanggal") ?: return null
+        if (shiftId.isEmpty() || shiftType.isEmpty() || petugasNip.isEmpty() || petugasName.isEmpty()) {
+            return null
+        }
+        return PUSShiftsEntity(
+            shiftId = shiftId,
+            shiftType = shiftType,
+            tanggal = tanggal,
+            jamMulai = jamMulai,
+            jamSelesai = jamSelesai,
+            petugasNip = petugasNip,
+            petugasName = petugasName,
+            petugasRole = doc.getString("petugasRole")?.trim().orEmpty().ifEmpty { "Operator" },
+            status = doc.getString("status")?.trim().orEmpty().ifEmpty { ShiftStatus.AKTIF },
+            catatanShift = doc.getString("catatanShift")?.trim()?.takeIf { it.isNotEmpty() },
+            jumlahLaporanDitangani = (doc.getLong("jumlahLaporanDitangani") ?: 0L).toInt(),
+            jumlahSOSDitangani = (doc.getLong("jumlahSOSDitangani") ?: 0L).toInt(),
+            isSerahTerimaDone = doc.getBoolean("isSerahTerimaDone") ?: false,
+            serahTerimaKeNip = doc.getString("serahTerimaKeNip")?.trim()?.takeIf { it.isNotEmpty() },
+            serahTerimaKeName = doc.getString("serahTerimaKeName")?.trim()?.takeIf { it.isNotEmpty() },
+            serahTerimaAt = doc.getLong("serahTerimaAt"),
+            catatanSerahTerima = doc.getString("catatanSerahTerima")?.trim()?.takeIf { it.isNotEmpty() },
+            petugasMasukBerikutnya = doc.getString("petugasMasukBerikutnya")?.trim()?.takeIf { it.isNotEmpty() },
+            timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis(),
+            syncStatus = SYNC_SENT_CLOUD
+        )
+    }
+
     private fun triggerSync(scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
             try {
@@ -192,7 +265,12 @@ class ShiftSyncManager(
         put("petugasName", petugasName)
         put("petugasRole", petugasRole)
         put("status", status)
-        catatanShift?.let { put("catatanShift", it) }
+        val cleanCatatan = catatanShift?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanCatatan != null) {
+            put("catatanShift", cleanCatatan)
+        } else {
+            put("catatanShift", FieldValue.delete())
+        }
         put("jumlahLaporanDitangani", jumlahLaporanDitangani)
         put("jumlahSOSDitangani", jumlahSOSDitangani)
         put("isSerahTerimaDone", isSerahTerimaDone)

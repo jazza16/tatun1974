@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -113,8 +112,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -126,6 +123,7 @@ import com.example.data.fielddoc.FieldDocKegiatan
 import com.example.data.fielddoc.FieldDocSyncManager
 import com.example.data.fielddoc.FieldDocumentationEntity
 import com.example.data.local.LaporanHarian
+import com.example.ui.components.StandardFullScreenModalDialog
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -400,8 +398,9 @@ fun FieldDocPanel(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .navigationBarsPadding()
                 .testTag("field_doc_lazy_list"),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 88.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. HEADER TACTICAL DARK HUD
@@ -987,46 +986,47 @@ private fun FieldDocInputFormCard(
                         .background(Color.Transparent)
                 )
 
-                // Bottom Watermark Bar
-                Row(
+                // Bottom Watermark Bar (2 baris rapi selaras dengan FieldDocManager JPEG watermark)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         .background(Color(0xB20C121C))
                         .border(width = 0.5.dp, color = HudOrange.copy(alpha = 0.7f))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = previewGps,
-                        color = Color.White,
-                        fontSize = 8.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1.1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = previewGps,
+                            color = Color.White,
+                            fontSize = 8.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1.3f)
+                        )
+                        Text(
+                            text = previewTimestamp,
+                            color = Color.White,
+                            fontSize = 8.sp,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(0.9f)
+                        )
+                    }
                     Text(
                         text = "Petugas: ${officerName.ifBlank { "-" }} ($officerNip)",
                         color = Color.White,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp)
-                    )
-                    Text(
-                        text = previewTimestamp,
-                        color = Color.White,
-                        fontSize = 8.sp,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(0.95f)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1541,25 +1541,29 @@ private fun FieldDocFullScreenDetailDialog(
     }
     val isSynced = doc.syncStatus == FieldDocSyncManager.SYNC_SENT_CLOUD
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
+    StandardFullScreenModalDialog(
+        onDismissRequest = onDismiss
+    ) { adaptiveInsets ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(HudBg)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .padding(
+                    start = adaptiveInsets.leftSafeInset,
+                    end = adaptiveInsets.rightSafeInset,
+                    bottom = adaptiveInsets.effectiveBottomInset + 16.dp
+                )
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(HudCard)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(
+                        top = adaptiveInsets.topBarInset,
+                        start = 14.dp,
+                        end = 8.dp,
+                        bottom = 10.dp
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1597,7 +1601,7 @@ private fun FieldDocFullScreenDetailDialog(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 20.dp),
+                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(

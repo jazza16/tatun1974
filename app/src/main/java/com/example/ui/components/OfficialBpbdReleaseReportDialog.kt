@@ -441,8 +441,12 @@ fun OfficialBpbdReleaseReportFormDialog(
         val auth = OfficerAuthManager(context)
         val rawRole = auth.getRawStoredRoleFromPrefs().ifBlank { auth.getOfficerRole() }
         auth.isOfficerLoggedIn() &&
-            UserRole.canRequestTte(rawRole) &&
-            !auth.isAdminLoggedIn()
+            UserRole.canRequestTteForDocument(
+                role = rawRole,
+                category = com.example.model.TteDocumentCategory.OUTGOING_MAIL,
+                isAdminSessionActive = auth.isAdministratorSessionActive(),
+                isMasterAdminLoggedIn = auth.isAdminLoggedIn()
+            )
     }
 
     StandardFullScreenModalDialog(
@@ -1599,7 +1603,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                         )
                     }
 
-                    // Panel Mini Auto-Request TTE 1-Klik (Eksklusif Operator Pusdalops untuk tertib administrasi)
+                    // Panel Mini Auto-Request TTE 1-Klik (tersedia bagi seluruh Petugas Resmi BPBD)
                     if (canRequestTte) {
                         Surface(
                             color = Color(0xFF15803D).copy(alpha = 0.10f),
@@ -1710,7 +1714,7 @@ fun OfficialBpbdReleaseReportFormDialog(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Tertib Administrasi Pusdalops: Pengajuan QR TTE hanya dapat dilakukan oleh akun Operator. Peran Anda tetap dapat menyusun draf, mengarsipkan ke E-Office, mengunduh, dan mencetak PDF.",
+                                    text = "Pengajuan QR TTE hanya tersedia untuk akun Petugas Resmi BPBD. Anda tetap dapat menyusun draf, mengarsipkan ke E-Office, mengunduh, dan mencetak PDF.",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),

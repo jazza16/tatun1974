@@ -1141,8 +1141,12 @@ object RegionalReplicationNotePdfExporter {
                         val authMgr = com.example.data.local.OfficerAuthManager(context)
                         val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
                         authMgr.isOfficerLoggedIn() &&
-                            com.example.security.UserRole.canRequestTte(rawRole) &&
-                            !authMgr.isAdminLoggedIn()
+                            com.example.security.UserRole.canRequestTteForDocument(
+                                role = rawRole,
+                                category = com.example.model.TteDocumentCategory.PROPOSAL_KERJASAMA_DEV,
+                                isAdminSessionActive = authMgr.isAdministratorSessionActive(),
+                                isMasterAdminLoggedIn = authMgr.isAdminLoggedIn()
+                            )
                     }
                     val propDialogTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = com.example.model.TteDocumentCategory.buildStableKey(

@@ -436,6 +436,65 @@ enum class UserRole(
         }
 
         /**
+         * Memeriksa apakah peran / sesi aktif berhak menjadi pengaju (requester) QR TTE
+         * dalam mode Sesi Admin untuk keperluan Audit (khusus Laporan Harian Pusdalops):
+         * Master Admin, SuperAdmin, Manajer / Manajer Pusdalops-PB, Admin / Administrator Sistem.
+         * Tidak mencakup `Koord. Administrasi`, `Supervisor`, `Pengawas`, staf lapangan, Relawan, maupun Warga.
+         */
+        fun isAdminTteAuditRequester(
+            role: String?,
+            isAdminSessionActive: Boolean = false
+        ): Boolean {
+            val clean = role?.trim().orEmpty()
+            if (clean.contains("warga", ignoreCase = true) ||
+                clean.contains("tamu", ignoreCase = true) ||
+                clean.contains("masyarakat", ignoreCase = true) ||
+                clean.contains("relawan", ignoreCase = true) ||
+                clean.contains("volunteer", ignoreCase = true)
+            ) {
+                return false
+            }
+            if (isAdminSessionActive) return true
+            if (clean.isBlank()) return false
+            if (isManajer(clean)) return true
+            val compact = clean.replace(" ", "").replace("_", "").replace("-", "")
+            return clean.equals("Admin", ignoreCase = true) ||
+                clean.equals("Administrator", ignoreCase = true) ||
+                clean.startsWith("Admin ", ignoreCase = true) ||
+                clean.startsWith("Administrator", ignoreCase = true) ||
+                compact.equals("SuperAdmin", ignoreCase = true) ||
+                clean.contains("Admin IT", ignoreCase = true) ||
+                clean.contains("Admin Sistem", ignoreCase = true)
+        }
+
+        /**
+         * Hak mengajukan permohonan QR TTE berdasarkan kategori dokumen:
+         * - Khusus Laporan Harian Pusdalops (`LAPORAN_HARIAN`): Operator Pusdalops ([canRequestTte])
+         *   **DAN** Sesi Admin ([isAdminTteAuditRequester]) untuk keperluan Audit.
+         * - Seluruh dokumen lainnya (Surat Keluar E-Office, SPT TRC, Surat Jalan Logistik,
+         *   Berita Acara Stock Opname, Laporan DaLA, Rekap Laporan, Tren Bencana, Prakiraan/Peta Cuaca,
+         *   Relawan, Form Rapid TRC, dan Dokumen Teknis/SOP): kembali ke pengaturan semula,
+         *   yaitu terbuka untuk seluruh peran petugas resmi BPBD ([canAccessEOffice]) dan
+         *   tertutup bagi Warga/Tamu/Masyarakat/Relawan.
+         */
+        fun canRequestTteForDocument(
+            role: String?,
+            category: String?,
+            isAdminSessionActive: Boolean = false,
+            isMasterAdminLoggedIn: Boolean = false
+        ): Boolean {
+            val cleanCategory = category?.trim()?.uppercase().orEmpty()
+            if (cleanCategory == com.example.model.TteDocumentCategory.LAPORAN_HARIAN) {
+                return canRequestTte(role) ||
+                    isAdminTteAuditRequester(
+                        role = role,
+                        isAdminSessionActive = isAdminSessionActive || isMasterAdminLoggedIn
+                    )
+            }
+            return canAccessEOffice(role)
+        }
+
+        /**
          * Hak membatalkan/menarik dokumen resmi bertanda tangan QR TTE (status `digital_signatures` -> `REVOKED`):
          * HANYA untuk Manajer / Kalak / Sekretaris / Pengawas / Kepala Pusdalops.
          * Operator, Koord. Administrasi, TRC, Logistik, Relawan, dan Warga dilarang membatalkan dokumen.

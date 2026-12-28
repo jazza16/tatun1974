@@ -1034,22 +1034,29 @@ internal fun OfficerModuleOverlayDialogs(
     }
 
     if (hasVerifiedOfficerSession && showFieldDocModule) {
-        Dialog(
-            onDismissRequest = onCloseFieldDoc,
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
+        StandardFullScreenModalDialog(
+            onDismissRequest = onCloseFieldDoc
+        ) { adaptiveInsets ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xFF0B1220))
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .padding(
+                        start = adaptiveInsets.leftSafeInset,
+                        end = adaptiveInsets.rightSafeInset,
+                        bottom = adaptiveInsets.effectiveBottomInset
+                    )
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFF111C2E))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(
+                            top = adaptiveInsets.topBarInset,
+                            start = 8.dp,
+                            end = 8.dp,
+                            bottom = 4.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1095,22 +1102,29 @@ internal fun OfficerModuleOverlayDialogs(
     }
 
     if (hasVerifiedOfficerSession && showShiftModule) {
-        Dialog(
-            onDismissRequest = onCloseShift,
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
+        StandardFullScreenModalDialog(
+            onDismissRequest = onCloseShift
+        ) { adaptiveInsets ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xFF0B1220))
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .padding(
+                        start = adaptiveInsets.leftSafeInset,
+                        end = adaptiveInsets.rightSafeInset,
+                        bottom = adaptiveInsets.effectiveBottomInset
+                    )
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFF111C2E))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(
+                            top = adaptiveInsets.topBarInset,
+                            start = 8.dp,
+                            end = 8.dp,
+                            bottom = 4.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {

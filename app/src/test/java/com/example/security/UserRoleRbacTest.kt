@@ -291,5 +291,149 @@ class UserRoleRbacTest {
         assertFalse(UserRole.canMonitorAndCrossCheckEarlyWarning(null))
         assertTrue(UserRole.canMonitorAndCrossCheckEarlyWarning("TRC"))
     }
+
+    @Test
+    fun canRequestTteForDocument_laporanHarianOpenedForAdminAuditSessionOnly() {
+        val laporanHarianCategory = com.example.model.TteDocumentCategory.LAPORAN_HARIAN
+
+        // 1. Operator Pusdalops & Sesi Admin diizinkan pada Laporan Harian Pusdalops
+        val allowedAdminAndOperatorOnDaily = listOf(
+            "Operator",
+            "Operator Pusdalops",
+            "Operator Pusdalops-PB",
+            "Manajer",
+            "Manajer Pusdalops-PB",
+            "Admin",
+            "Administrator",
+            "SuperAdmin",
+            "Admin IT",
+            "Admin Sistem"
+        )
+        allowedAdminAndOperatorOnDaily.forEach { role ->
+            assertTrue(
+                "Jabatan '$role' HARUS diizinkan mengajukan QR TTE pada Laporan Harian Pusdalops",
+                UserRole.canRequestTteForDocument(
+                    role = role,
+                    category = laporanHarianCategory
+                )
+            )
+        }
+
+        // Sesi Master Admin aktif tetap boleh mengajukan Audit QR TTE khusus Laporan Harian
+        assertTrue(
+            UserRole.canRequestTteForDocument(
+                role = "Supervisor BPBD",
+                category = laporanHarianCategory,
+                isAdminSessionActive = true,
+                isMasterAdminLoggedIn = true
+            )
+        )
+        assertTrue(
+            UserRole.canRequestTteForDocument(
+                role = null,
+                category = laporanHarianCategory,
+                isAdminSessionActive = true,
+                isMasterAdminLoggedIn = true
+            )
+        )
+
+        // 2. Non-Admin (Koord. Administrasi, Supervisor, Pengawas, TRC, Logistik, Warga, Relawan) tetap ditolak jika bukan Sesi Admin
+        val deniedNonAdminOnDaily: List<String?> = listOf(
+            "Koord. Administrasi",
+            "Koordinator Administrasi",
+            "Supervisor",
+            "Supervisor BPBD",
+            "Pengawas",
+            "Pengawas BPBD",
+            "Kalaksa",
+            "TRC",
+            "Staf Logistik/TRC",
+            "Logistik",
+            "Warga",
+            "Masyarakat",
+            "Tamu",
+            "Relawan",
+            null,
+            ""
+        )
+        deniedNonAdminOnDaily.forEach { role ->
+            assertFalse(
+                "Jabatan non-Admin '$role' TIDAK boleh mengajukan QR TTE Laporan Harian tanpa Sesi Admin",
+                UserRole.canRequestTteForDocument(
+                    role = role,
+                    category = laporanHarianCategory,
+                    isAdminSessionActive = false,
+                    isMasterAdminLoggedIn = false
+                )
+            )
+        }
+
+        // Warga/Relawan tetap ditolak meskipun flag sesi admin aktif
+        listOf("Warga", "Relawan", "Masyarakat", "Tamu").forEach { publicRole ->
+            assertFalse(
+                UserRole.isAdminTteAuditRequester(role = publicRole, isAdminSessionActive = true)
+            )
+        }
+
+        // 3. Dokumen umum selain Laporan Harian kembali terbuka bagi seluruh Petugas Resmi BPBD (dan tetap menutup Warga/Relawan)
+        val nonDailyCategories = listOf(
+            com.example.model.TteDocumentCategory.SPT_TRC,
+            com.example.model.TteDocumentCategory.SURAT_JALAN_LOGISTIK,
+            com.example.model.TteDocumentCategory.OUTGOING_MAIL,
+            com.example.model.TteDocumentCategory.LAPORAN_DALA,
+            com.example.model.TteDocumentCategory.REKAP_LAPORAN_BENCANA,
+            com.example.model.TteDocumentCategory.BERITA_ACARA_OPNAME,
+            com.example.model.TteDocumentCategory.ANALISIS_TREN_BENCANA,
+            com.example.model.TteDocumentCategory.BULETIN_CUACA_BMKG
+        )
+        val allowedOfficialRoles = listOf(
+            "Operator Pusdalops-PB",
+            "Manajer Pusdalops-PB",
+            "Admin",
+            "Administrator",
+            "SuperAdmin",
+            "Koord. Administrasi",
+            "Supervisor BPBD",
+            "Pengawas BPBD",
+            "TRC",
+            "Petugas Posko & Logistik"
+        )
+        val deniedPublicRoles = listOf("Warga", "Masyarakat", "Tamu", "Relawan")
+
+        nonDailyCategories.forEach { cat ->
+            allowedOfficialRoles.forEach { officerRole ->
+                assertTrue(
+                    "Petugas Resmi BPBD '$officerRole' harus bisa mengajukan QR TTE pada kategori non-Harian $cat",
+                    UserRole.canRequestTteForDocument(
+                        role = officerRole,
+                        category = cat,
+                        isAdminSessionActive = false,
+                        isMasterAdminLoggedIn = false
+                    )
+                )
+            }
+            assertTrue(
+                "Sesi Master Admin harus bisa mengajukan QR TTE pada kategori non-Harian $cat",
+                UserRole.canRequestTteForDocument(
+                    role = "Admin",
+                    category = cat,
+                    isAdminSessionActive = true,
+                    isMasterAdminLoggedIn = true
+                )
+            )
+            deniedPublicRoles.forEach { publicRole ->
+                assertFalse(
+                    "Peran publik/relawan '$publicRole' TIDAK boleh mengajukan QR TTE pada kategori non-Harian $cat",
+                    UserRole.canRequestTteForDocument(
+                        role = publicRole,
+                        category = cat,
+                        isAdminSessionActive = true,
+                        isMasterAdminLoggedIn = true
+                    )
+                )
+            }
+        }
+    }
 }
+
 

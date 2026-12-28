@@ -1076,8 +1076,12 @@ object ExecutiveSummaryPresentationPdfExporter {
                         val authMgr = com.example.data.local.OfficerAuthManager(context)
                         val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
                         authMgr.isOfficerLoggedIn() &&
-                            com.example.security.UserRole.canRequestTte(rawRole) &&
-                            !authMgr.isAdminLoggedIn()
+                            com.example.security.UserRole.canRequestTteForDocument(
+                                role = rawRole,
+                                category = com.example.model.TteDocumentCategory.NASKAH_PRESENTASI_DEV,
+                                isAdminSessionActive = authMgr.isAdministratorSessionActive(),
+                                isMasterAdminLoggedIn = authMgr.isAdminLoggedIn()
+                            )
                     }
                     val presDialogTteSpec = com.example.model.TteDocumentDraftSpec(
                         documentKey = com.example.model.TteDocumentCategory.buildStableKey(

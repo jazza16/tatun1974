@@ -10,6 +10,7 @@ object ShiftType {
 }
 
 object ShiftStatus {
+    const val TERJADWAL = "TERJADWAL"
     const val AKTIF = "AKTIF"
     const val SELESAI = "SELESAI"
     const val DITUTUP = "DITUTUP"

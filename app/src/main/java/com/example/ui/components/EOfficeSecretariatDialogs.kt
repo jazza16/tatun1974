@@ -415,7 +415,7 @@ internal fun AddOutgoingMailDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Tertib Administrasi Pusdalops: Pengajuan QR TTE hanya dapat dilakukan oleh akun Operator. Anda tetap dapat membuat & menyimpan Draf Surat Keluar.",
+                                text = "Pengajuan QR TTE hanya tersedia untuk akun Petugas Resmi BPBD. Anda tetap dapat membuat & menyimpan Draf Surat Keluar.",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF78350F),
@@ -1285,7 +1285,7 @@ internal fun MailDetailDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Tertib Administrasi: Tombol pengajuan QR TTE hanya dapat diakses oleh akun Operator Pusdalops.",
+                                        text = "Tombol pengajuan QR TTE hanya dapat diakses oleh akun Petugas Resmi BPBD.",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color(0xFF78350F),

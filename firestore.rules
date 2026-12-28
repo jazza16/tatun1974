@@ -2708,49 +2708,108 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Helper aman berbasis exists() untuk dokumen officers/{uid} & pencocokan peran BPBD (case-insensitive)
+    function hasOfficerDocByUid() {
+      return isSignedIn() && exists(/databases/$(database)/documents/officers/$(request.auth.uid));
+    }
+
+    function officerDocRoleByUid() {
+      return hasOfficerDocByUid()
+        ? get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.get('role', '')
+        : '';
+    }
+
+    function officerDocNipByUid() {
+      return hasOfficerDocByUid()
+        ? get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.get('nip', '')
+        : '';
+    }
+
+    function isBpbdLeadershipOrAdminRole(role) {
+      return role is string
+          && role.matches('(?i).*(manajer|kalaksa|kepala pelaksana|superadmin|super admin|administrator|admin).*');
+    }
+
+    function isBpbdAuditReaderRole(role) {
+      return role is string && (
+        isBpbdLeadershipOrAdminRole(role)
+        || role.matches('(?i).*(operator|supervisor|pengawas|koord).*')
+      );
+    }
+
+    function isNonPublicRoleIfPresent(data, fieldName) {
+      return !(fieldName in data)
+          || !(data[fieldName] is string)
+          || data[fieldName] == ''
+          || !data[fieldName].matches('(?i)^(warga|tamu|masyarakat|relawan).*');
+    }
+
+    function canActAsBpbdOfficer() {
+      return isSignedIn() && (
+        !hasOfficerDocByUid()
+        || isEOfficeOfficerRole(officerDocRoleByUid())
+      );
+    }
+
+    function hasBpbdAuditReadAccess() {
+      return isSignedIn() && (
+        isBpbdAuditReaderRole(officerDocRoleByUid())
+        || ('role' in request.auth.token && isBpbdAuditReaderRole(request.auth.token.role))
+      );
+    }
+
+    function hasBpbdAdminDeleteAccess() {
+      return isSignedIn() && (
+        isBpbdLeadershipOrAdminRole(officerDocRoleByUid())
+        || ('role' in request.auth.token && isBpbdLeadershipOrAdminRole(request.auth.token.role))
+      );
+    }
+
     // 41. Modul JITUPASNA 5 Sektor (Damage vs Loss) — Perka BNPB No. 15/2011
     match /jitupasna_damage/{damageId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isSignedIn();
+      allow create, update: if canActAsBpbdOfficer()
           && request.resource.data.sektor in ['PERMUKIMAN','INFRASTRUKTUR','EKONOMI_PRODUKTIF','SOSIAL','LINTAS_SEKTOR']
           && request.resource.data.volume is number
           && request.resource.data.nilaiKerusakan is number;
-      allow delete: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer','Kalaksa','Operator'];
+      allow delete: if hasBpbdAuditReadAccess();
     }
     match /jitupasna_loss/{lossId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isSignedIn();
+      allow create, update: if canActAsBpbdOfficer()
           && request.resource.data.sektor in ['PERMUKIMAN','INFRASTRUKTUR','EKONOMI_PRODUKTIF','SOSIAL','LINTAS_SEKTOR']
           && request.resource.data.jumlahTerdampak is number
           && request.resource.data.nilaiKerugianTotal is number;
-      allow delete: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer','Kalaksa','Operator'];
+      allow delete: if hasBpbdAuditReadAccess();
     }
 
     // 42. Modul Dokumentasi Lapangan Real-Time (Foto + GPS + Watermark SHA-256)
     match /field_documentations/{docId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isSignedIn();
+      allow create, update: if canActAsBpbdOfficer()
           && request.resource.data.incidentId is string
           && request.resource.data.petugasNip is string
           && request.resource.data.timestamp is number
-          && request.resource.data.fotoHash is string;
-      allow delete: if request.auth != null
+          && request.resource.data.fotoHash is string
+          && isNonPublicRoleIfPresent(request.resource.data, 'petugasRole');
+      allow delete: if isSignedIn()
           && (resource.data.petugasNip == request.auth.uid
-              || get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.nip == resource.data.petugasNip
-              || get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'admin', 'Admin']);
+              || officerDocNipByUid() == resource.data.petugasNip
+              || hasBpbdAdminDeleteAccess());
     }
 
     match /field_doc_report_links/{linkId} {
-      allow read: if request.auth != null;
-      allow create, delete: if request.auth != null;
+      allow read: if isSignedIn();
+      allow create: if canActAsBpbdOfficer()
+          && request.resource.data.docId is string
+          && request.resource.data.reportId is string
+          && request.resource.data.linkedByNip is string;
+      allow delete: if canActAsBpbdOfficer();
     }
 
     match /field_doc_audit_logs/{logId} {
-      allow read: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator', 'admin', 'Admin'];
-      allow create: if request.auth != null
+      allow read: if hasBpbdAuditReadAccess();
+      allow create: if canActAsBpbdOfficer()
           && request.resource.data.action in ['FIELD_DOC_CREATE', 'FIELD_DOC_LINK_REPORT', 'FIELD_DOC_DELETE']
           && request.resource.data.timestamp is number;
       allow update, delete: if false;
@@ -2758,27 +2817,29 @@ service cloud.firestore {
 
     // 43. Modul Manajemen Shift Petugas Pusdalops & Checklist Kesiapan Harian
     match /pusdalops_shifts/{shiftId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isSignedIn();
+      allow create, update: if canActAsBpbdOfficer()
           && request.resource.data.shiftType in ['PAGI', 'SIANG', 'MALAM']
           && request.resource.data.petugasNip is string
           && request.resource.data.jamMulai is number
-          && request.resource.data.jamSelesai is number;
+          && request.resource.data.jamSelesai is number
+          && (!('status' in request.resource.data)
+              || request.resource.data.status in ['TERJADWAL', 'AKTIF', 'SELESAI', 'DITUTUP'])
+          && isNonPublicRoleIfPresent(request.resource.data, 'petugasRole');
       allow delete: if false;
     }
 
     match /shift_checklists/{checklistId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isSignedIn();
+      allow create, update: if canActAsBpbdOfficer()
           && request.resource.data.shiftId is string
           && request.resource.data.checklistType in ['AWAL_SHIFT', 'AKHIR_SHIFT'];
       allow delete: if false;
     }
 
     match /shift_audit_logs/{logId} {
-      allow read: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator'];
-      allow create: if request.auth != null
+      allow read: if hasBpbdAuditReadAccess();
+      allow create: if canActAsBpbdOfficer()
           && request.resource.data.action in ['SHIFT_START', 'SHIFT_CHECKLIST_SAVE', 'SHIFT_SERAH_TERIMA', 'SHIFT_RESET']
           && request.resource.data.timestamp is number;
       allow update, delete: if false;
@@ -2786,19 +2847,18 @@ service cloud.firestore {
 
     // 44. Modul FCM Token Registry (Registrasi & Sinkronisasi Token Petugas)
     match /fcm_tokens/{tokenId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
+      allow read: if isSignedIn();
+      allow create, update: if canActAsBpbdOfficer()
           && request.resource.data.officerNip is string
           && request.resource.data.officerRole is string
-          && request.resource.data.fcmToken is string;
-      allow delete: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa'];
+          && request.resource.data.fcmToken is string
+          && isNonPublicRoleIfPresent(request.resource.data, 'officerRole');
+      allow delete: if hasBpbdAdminDeleteAccess();
     }
 
     match /fcm_audit_logs/{logId} {
-      allow read: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator'];
-      allow create: if request.auth != null
+      allow read: if hasBpbdAuditReadAccess();
+      allow create: if canActAsBpbdOfficer()
           && request.resource.data.action in ['FCM_TOKEN_REGISTER', 'FCM_TOKEN_DEACTIVATE', 'FCM_MESSAGE_RECEIVED']
           && request.resource.data.timestamp is number;
       allow update, delete: if false;
@@ -2806,7 +2866,7 @@ service cloud.firestore {
 
     match /fcm_notification_requests/{reqId} {
       allow read, update, delete: if false;
-      allow create: if request.auth != null
+      allow create: if isSignedIn()
           && request.resource.data.type in ['CHECKLIST_FAILED', 'SHIFT_REMINDER']
           && request.resource.data.status == 'PENDING'
           && request.resource.data.createdAt is number;

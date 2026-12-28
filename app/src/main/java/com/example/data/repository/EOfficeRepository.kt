@@ -654,9 +654,16 @@ class EOfficeRepository private constructor(private val appContext: Context) {
             }
         }
 
-        // Otomatis ajukan permohonan TTE 1-klik ke Kotak Masuk Pejabat bila diaktifkan & akun Operator
+        // Otomatis ajukan permohonan TTE 1-klik ke Kotak Masuk Pejabat bila diaktifkan oleh Petugas Resmi BPBD
         val rawStoredRole = officerAuth.getRawStoredRoleFromPrefs().ifBlank { activeRole }
-        if (autoSubmitTte && UserRole.canRequestTte(rawStoredRole) && !officerAuth.isAdminLoggedIn()) {
+        if (autoSubmitTte &&
+            UserRole.canRequestTteForDocument(
+                role = rawStoredRole,
+                category = com.example.model.TteDocumentCategory.OUTGOING_MAIL,
+                isAdminSessionActive = officerAuth.isAdministratorSessionActive(),
+                isMasterAdminLoggedIn = officerAuth.isAdminLoggedIn()
+            )
+        ) {
             val tteRepo = runCatching { TteApprovalRepository.getInstance(appContext) }.getOrNull()
             val allAuthorized = _officers.value.filter { UserRole.canSignTte(it.role) }
 

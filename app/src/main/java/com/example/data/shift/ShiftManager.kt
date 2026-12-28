@@ -23,8 +23,9 @@ import java.util.UUID
  */
 class ShiftManager(
     private val dao: ShiftDao,
-    @Suppress("unused") private val firestore: FirebaseFirestore,
-    private val appContext: Context
+    @Suppress("unused") private val firestore: FirebaseFirestore?,
+    private val appContext: Context,
+    private val dispatchSideEffects: Boolean = true
 ) {
     private val safeAppContext: Context = appContext.applicationContext ?: appContext
 
@@ -62,33 +63,140 @@ class ShiftManager(
             val cleanCatatan = catatanShift?.trim()?.takeIf { it.isNotEmpty() }
 
             val (midnightTanggal, jamMulai, jamSelesai) = computeShiftWindow(normalizedType, tanggal)
-            val entity = PUSShiftsEntity(
-                shiftId = UUID.randomUUID().toString(),
-                shiftType = normalizedType,
-                tanggal = midnightTanggal,
-                jamMulai = jamMulai,
-                jamSelesai = jamSelesai,
-                petugasNip = cleanNip,
-                petugasName = cleanName,
-                petugasRole = petugasRole.trim().ifEmpty { "Operator" },
-                status = ShiftStatus.AKTIF,
-                catatanShift = cleanCatatan,
-                timestamp = System.currentTimeMillis(),
-                syncStatus = SYNC_PENDING_RELAY
-            )
+            val endOfDay = midnightTanggal + 24L * 60L * 60L * 1000L
+            val existingScheduled = dao.getShiftsByDayFlow(midnightTanggal, endOfDay).first()
+                .firstOrNull {
+                    it.shiftType.equals(normalizedType, ignoreCase = true) &&
+                        it.status == ShiftStatus.TERJADWAL
+                }
+
+            val now = System.currentTimeMillis()
+            val entity = if (existingScheduled != null) {
+                existingScheduled.copy(
+                    jamMulai = jamMulai,
+                    jamSelesai = jamSelesai,
+                    petugasNip = cleanNip,
+                    petugasName = cleanName,
+                    petugasRole = petugasRole.trim().ifEmpty { "Operator" },
+                    status = ShiftStatus.AKTIF,
+                    catatanShift = cleanCatatan ?: existingScheduled.catatanShift,
+                    timestamp = now,
+                    syncStatus = SYNC_PENDING_RELAY
+                )
+            } else {
+                PUSShiftsEntity(
+                    shiftId = UUID.randomUUID().toString(),
+                    shiftType = normalizedType,
+                    tanggal = midnightTanggal,
+                    jamMulai = jamMulai,
+                    jamSelesai = jamSelesai,
+                    petugasNip = cleanNip,
+                    petugasName = cleanName,
+                    petugasRole = petugasRole.trim().ifEmpty { "Operator" },
+                    status = ShiftStatus.AKTIF,
+                    catatanShift = cleanCatatan,
+                    timestamp = now,
+                    syncStatus = SYNC_PENDING_RELAY
+                )
+            }
 
             dao.upsertShift(entity)
-            ShiftAuditLogger.logStart(
-                context = safeAppContext,
-                nip = entity.petugasNip,
-                name = entity.petugasName,
-                role = entity.petugasRole,
-                shiftId = entity.shiftId,
-                shiftType = entity.shiftType,
-                timestamp = entity.timestamp
-            )
-            ShiftNotificationHelper.scheduleShiftReminders(safeAppContext, entity)
-            com.example.data.fcm.FcmTokenManager.subscribeShiftTopic(entity.shiftType)
+            if (dispatchSideEffects) {
+                ShiftAuditLogger.logStart(
+                    context = safeAppContext,
+                    nip = entity.petugasNip,
+                    name = entity.petugasName,
+                    role = entity.petugasRole,
+                    shiftId = entity.shiftId,
+                    shiftType = entity.shiftType,
+                    timestamp = entity.timestamp
+                )
+                ShiftNotificationHelper.scheduleShiftReminders(safeAppContext, entity)
+                com.example.data.fcm.FcmTokenManager.subscribeShiftTopic(entity.shiftType)
+            }
+            entity
+        }
+    }
+
+    /**
+     * Mengatur atau memperbarui petugas piket secara langsung pada salah satu dari 3 slot shift
+     * (PAGI / SIANG / MALAM) tanpa harus menunggu pergantian/serah terima shift sebelumnya.
+     * HANYA diizinkan pada sesi login Admin.
+     */
+    suspend fun aturJadwalPetugasShift(
+        shiftType: String,
+        tanggal: Long,
+        petugasNip: String,
+        petugasName: String,
+        petugasRole: String,
+        catatanShift: String? = null,
+        isAdminSession: Boolean
+    ): Result<PUSShiftsEntity> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!isAdminSession) {
+                throw SecurityException("Pengaturan dan pemilihan petugas shift hanya diizinkan pada sesi login Admin.")
+            }
+
+            val normalizedType = shiftType.trim().uppercase(Locale.ROOT)
+            require(normalizedType in VALID_SHIFT_TYPES) {
+                "Jenis shift tidak valid: $shiftType. Pilihan valid: ${VALID_SHIFT_TYPES.joinToString()}"
+            }
+
+            val cleanNip = petugasNip.trim()
+            val cleanName = petugasName.trim()
+            require(cleanNip.isNotEmpty() && cleanName.isNotEmpty()) {
+                "NIP dan nama petugas wajib diisi."
+            }
+            val cleanRole = petugasRole.trim().ifEmpty { "Operator Pusdalops" }
+            val cleanCatatan = catatanShift?.trim()?.takeIf { it.isNotEmpty() }
+
+            val (midnightTanggal, jamMulai, jamSelesai) = computeShiftWindow(normalizedType, tanggal)
+            val endOfDay = midnightTanggal + 24L * 60L * 60L * 1000L
+            val dayShifts = dao.getShiftsByDayFlow(midnightTanggal, endOfDay).first()
+                .filter { it.shiftType.equals(normalizedType, ignoreCase = true) }
+
+            val existingEditable = dayShifts.firstOrNull { it.status == ShiftStatus.AKTIF }
+                ?: dayShifts.firstOrNull { it.status == ShiftStatus.TERJADWAL }
+
+            val now = System.currentTimeMillis()
+            val entity = if (existingEditable != null) {
+                existingEditable.copy(
+                    petugasNip = cleanNip,
+                    petugasName = cleanName,
+                    petugasRole = cleanRole,
+                    catatanShift = cleanCatatan,
+                    timestamp = now,
+                    syncStatus = SYNC_PENDING_RELAY
+                )
+            } else {
+                PUSShiftsEntity(
+                    shiftId = UUID.randomUUID().toString(),
+                    shiftType = normalizedType,
+                    tanggal = midnightTanggal,
+                    jamMulai = jamMulai,
+                    jamSelesai = jamSelesai,
+                    petugasNip = cleanNip,
+                    petugasName = cleanName,
+                    petugasRole = cleanRole,
+                    status = ShiftStatus.TERJADWAL,
+                    catatanShift = cleanCatatan,
+                    timestamp = now,
+                    syncStatus = SYNC_PENDING_RELAY
+                )
+            }
+
+            dao.upsertShift(entity)
+            if (dispatchSideEffects) {
+                ShiftAuditLogger.logStart(
+                    context = safeAppContext,
+                    nip = entity.petugasNip,
+                    name = entity.petugasName,
+                    role = entity.petugasRole,
+                    shiftId = entity.shiftId,
+                    shiftType = entity.shiftType,
+                    timestamp = entity.timestamp
+                )
+            }
             entity
         }
     }
@@ -405,6 +513,18 @@ class ShiftManager(
             CHECKLIST_AWAL,
             CHECKLIST_AKHIR
         )
+        fun isAdminRoleEligibleForShiftRoster(
+            isDemoOrSandbox: Boolean,
+            isAuthAdminActive: Boolean,
+            officerRole: String
+        ): Boolean {
+            if (isDemoOrSandbox) return false
+            if (isAuthAdminActive) return true
+            val cleanRole = officerRole.trim()
+            return com.example.security.UserRole.isManajer(cleanRole) ||
+                com.example.security.OfficerRbacManager.isSuperAdminRole(cleanRole)
+        }
+
         private val WIB_ZONE: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
     }
 }

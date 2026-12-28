@@ -183,10 +183,29 @@ fun FormLaporanHarianScreen(
         isOfficerSessionActive &&
             com.example.security.UserRole.canAccessOfficialReleaseAndLeadershipReport(activeOfficerRole)
     }
-    val canRequestTte = remember(isOfficerSessionActive, activeOfficerRole) {
+    val isDemoOrSandboxGuard = remember(isOfficerSessionActive) {
+        guardOfficerAuth.isDemoSession() ||
+            com.example.training.SandboxTrainingManager.isSandboxModeActive()
+    }
+    val isAdminAuditSessionGuard = remember(isOfficerSessionActive, isDemoOrSandboxGuard) {
+        !isDemoOrSandboxGuard && guardOfficerAuth.isAdministratorSessionActive()
+    }
+    val isMasterAdminGuard = remember(isOfficerSessionActive, isDemoOrSandboxGuard) {
+        !isDemoOrSandboxGuard && guardOfficerAuth.isAdminLoggedIn()
+    }
+    val canRequestTte = remember(
+        isOfficerSessionActive,
+        activeOfficerRole,
+        isAdminAuditSessionGuard,
+        isMasterAdminGuard
+    ) {
         isOfficerSessionActive &&
-            com.example.security.UserRole.canRequestTte(activeOfficerRole) &&
-            !guardOfficerAuth.isAdminLoggedIn()
+            com.example.security.UserRole.canRequestTteForDocument(
+                role = activeOfficerRole,
+                category = com.example.model.TteDocumentCategory.LAPORAN_HARIAN,
+                isAdminSessionActive = isAdminAuditSessionGuard,
+                isMasterAdminLoggedIn = isMasterAdminGuard
+            )
     }
     val scope = rememberCoroutineScope()
     var showMonthlyArchiveDialog by remember { mutableStateOf(false) }
@@ -874,7 +893,7 @@ fun FormLaporanHarianScreen(
                                         id
                                     }
 
-                                    // Otomatis ajukan TTE 4 Kolom Pejabat sekaligus saat laporan harian disimpan oleh Operator (jika bukan mode latihan)
+                                    // Otomatis ajukan TTE 4 Kolom Pejabat sekaligus saat laporan harian disimpan oleh Operator Pusdalops atau Sesi Admin Audit (jika bukan mode latihan)
                                     if (!com.example.training.SandboxTrainingManager.isSandboxModeActive() && canRequestTte) {
                                         runCatching {
                                             val autoSpec = PdfGenerator.buildLaporanTteDraftSpec(
@@ -3436,6 +3455,7 @@ private fun Step4AdministrasiDanKomunikasi(
                         onClick = onCetakPdfClick,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("btn_cetak_pdf"),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                         shape = RoundedCornerShape(8.dp)
@@ -3451,6 +3471,7 @@ private fun Step4AdministrasiDanKomunikasi(
                         onClick = onSimpanPdfClick,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .testTag("btn_simpan_pdf"),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)),
                         shape = RoundedCornerShape(8.dp)

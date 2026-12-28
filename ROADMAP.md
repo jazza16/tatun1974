@@ -2,7 +2,7 @@
 
 Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta status realisasi implementasi aplikasi **SIPAGAR KITA (Sistem Informasi & Mitigasi Kebencanaan Terpadu)** Pusdalops-PB BPBD Kabupaten Mukomuko.
 
-> **Status Pembaruan Terakhir:** 18 Desember 2026 (`v2.1.2` / `Build 31` / Room `v30`)  
+> **Status Pembaruan Terakhir:** 28 Desember 2026 (`v2.2.0` / `Build 35` / Room `v48`)  
 > **Keterangan Status:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Belum Terpasang / Antrean Rilis Berikutnya*
 
 ---
@@ -102,8 +102,15 @@ Dokumen ini memuat daftar rencana pengembangan fitur (*product backlog*) beserta
 - [ ] **Portal/Akun Eksternal 2-Arah Lintas OPD, TNI/Polri, Basarnas, & PMI** *(mengubah Tab 9 dari internal BPBD menjadi kolaborasi lintas instansi)*.
 - [ ] **Mode Offline SMS Fallback & Buku Log Radio Komunikasi Darurat (VHF/HF/Repeater BPBD–RAPI–ORARI)**.
 
+### Pembaruan Rilis v2.1.4–v2.2.0 (Selesai Diterapkan)
+- [x] **SOP In-App Terpusat (18 SOP, `SopGate` & Audit Log) & Glosarium Offline (69 Istilah)** (`v2.1.4`).
+- [x] **JITUPASNA Lengkap 5 Sektor (`Perka BNPB No. 15/2011 • Room v44`)** dengan pemisahan eksplisit **Damage vs Loss**, ekspor PDF/CSV, serta **Standarisasi Footer Logo BPBD PDF** (`v2.1.5`).
+- [x] **Dokumentasi Lapangan Real-Time SHA-256 (`Room v45`)**, watermark 2 baris anti-tabrakan, dan tautan Laporan Harian (`v2.2.0`).
+- [x] **Manajemen Shift Langsung 3 Slot (`PAGI`/`SIANG`/`MALAM`) Khusus Sesi Admin & Checklist Kesiapan (`Room v46`)**, pull listener real-time Firestore, serta **FCM Token Registry (`Room v47`)** & penyelarasan skema **`citizen_disaster_reports` (`Room v48`)** (`v2.2.0`).
+- [x] **Pemulihan Aturan Pengajuan QR TTE & Hardening `firestore.rules` (`v2.2.0`)**: Laporan Harian Pusdalops tetap Operator + Sesi Admin Audit; dokumen resmi lainnya (Logistik, E-Office, SPT TRC, Tren Bencana, Prakiraan Cuaca, DaLA, Relawan, PDF SOP/Teknis/Presentasi/Proposal) kembali terbuka bagi seluruh Petugas Resmi BPBD. Helper `firestore.rules` aman berbasis `exists()` dan pencocokan peran BPBD *case-insensitive*.
+- [x] **Perbaikan Area Aman Bilah Gestur (*Gesture Navigation*)** pada modul Dokumentasi Lapangan & Manajemen Shift (`v2.2.0`).
+
 ### Prioritas Jangka Panjang & Pra-Rilis Google Play Store
-- [ ] **JITUPASNA Lengkap 5 Sektor (`Perka BNPB No. 15/2011`)** dengan pemisahan eksplisit **Damage vs Loss**, serta **Penyusunan Dokumen R3P (`Perban BNPB No. 5/2017`) & Pemantauan Huntap / Relokasi KRB**.
 - [ ] **Ekspor Otomatis Terstandar ke DIBI BNPB & Satu Data Kebencanaan** (kode Kemendagri & taksonomi DIBI format Excel/JSON/XML).
 - [ ] **Koneksi Live API Resmi Pemerintah**: PKS **Disdukcapil**, **BSrE BSSN**, serta **Live API InaRISK BNPB & GEOMIMO BRIN**.
 - [ ] **Finalisasi Pra-Rilis Google Play Store (`PRE_RELEASE_PENDING_CHECKLIST.md`)**: Atribusi resmi instansi, Google Play In-App Updates API, `applicationId` resmi Pemkab/BPBD, URL Kebijakan Privasi `.go.id` & Data Safety, deploy final `firestore.rules`, serta akun uji (*App Access*).

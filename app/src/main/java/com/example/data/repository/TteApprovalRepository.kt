@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.example.data.api.FirebaseStorageEOfficeUploader
+import com.example.data.local.AppDatabase
 import com.example.data.local.FirestoreHelper
 import com.example.data.local.OfficerAuthManager
+import com.example.data.local.PersonnelAuditLogEntity
 import com.example.model.DigitalSignatureRecord
 import com.example.model.EOfficeMailRecord
 import com.example.model.EOfficeMailStatus
@@ -17,6 +19,7 @@ import com.example.model.TteDocumentCategory
 import com.example.model.TteDocumentDraftSpec
 import com.example.model.TteWorkflowStatus
 import com.example.security.UserRole
+import com.example.training.SandboxTrainingManager
 import com.example.util.EOfficeNotificationHelper
 import com.example.util.QrCodeGenerator
 import com.example.util.SuratKeluarPdfGenerator
@@ -294,9 +297,27 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
             )
         }
-        if (!UserRole.canRequestTte(actorRole)) {
+        val authMgr = OfficerAuthManager(appContext)
+        val isDemoOrSandbox = OfficerAuthManager.isDemoSessionActive(appContext) ||
+            SandboxTrainingManager.isSandboxModeActive()
+        val isAdminAuditSession = !isDemoOrSandbox && authMgr.isAdministratorSessionActive()
+        val isMasterAdmin = !isDemoOrSandbox && authMgr.isAdminLoggedIn()
+        val isLaporanHarianDoc = spec.category.trim().equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)
+        if (!UserRole.canRequestTteForDocument(
+                role = actorRole,
+                category = spec.category,
+                isAdminSessionActive = isAdminAuditSession,
+                isMasterAdminLoggedIn = isMasterAdmin
+            )
+        ) {
             return@withContext Result.failure(
-                SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
+                SecurityException(
+                    if (isLaporanHarianDoc) {
+                        "Tertib Administrasi: Pengajuan QR TTE Laporan Harian Pusdalops hanya dapat dilakukan oleh Operator Pusdalops atau Sesi Admin untuk Audit."
+                    } else {
+                        "Pengajuan QR TTE hanya dapat dilakukan oleh akun Petugas Resmi BPBD."
+                    }
+                )
             )
         }
         if (signatoryAssignments.isEmpty()) {
@@ -376,9 +397,25 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         }
 
         val baseNow = System.currentTimeMillis()
-        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
-            .ifBlank { "OP_${actorName.trim().take(16)}" }
         val safeCategory = spec.category.trim().uppercase().take(32).ifBlank { TteDocumentCategory.OUTGOING_MAIL }
+        val isLaporanHarian = safeCategory == TteDocumentCategory.LAPORAN_HARIAN
+        val isAdminAuditRequest = isLaporanHarian &&
+            (!UserRole.canRequestTte(actorRole) || isAdminAuditSession || isMasterAdmin)
+        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
+            .ifBlank {
+                if (isAdminAuditRequest) "ADMIN_AUDIT"
+                else "OP_${actorName.trim().take(16)}"
+            }
+        val effectiveRequestedByRole = if (isAdminAuditRequest) {
+            val baseRole = actorRole.trim().ifBlank { "Administrator" }
+            if (baseRole.contains("Audit", ignoreCase = true)) {
+                baseRole.take(80)
+            } else {
+                "$baseRole (Audit)".take(80)
+            }
+        } else {
+            actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80)
+        }
         val totalSlotsCount = signatoryAssignments.size
 
         return@withContext try {
@@ -413,8 +450,10 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                     perihal = spec.perihal.trim().take(500),
                     pengirimTujuan = spec.pengirimTujuan.trim().take(200),
                     tanggal = spec.tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate(baseNow) }.take(40),
-                    requestedByName = actorName.trim().ifBlank { "Petugas Pusdalops-PB" }.take(150),
-                    requestedByRole = actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80),
+                    requestedByName = actorName.trim().ifBlank {
+                        if (isAdminAuditRequest) "Administrator Pusdalops-PB" else "Petugas Pusdalops-PB"
+                    }.take(150),
+                    requestedByRole = effectiveRequestedByRole,
                     targetSignatoryName = officer.fullName.trim().take(150),
                     targetSignatoryJabatan = jabatanWithSlot,
                     targetSignatoryRole = officer.role.trim().ifBlank { slot.role.ifBlank { "Pengawas" } }.take(80),
@@ -435,6 +474,16 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             _allRequests.value = updatedList
             saveLocalCache(updatedList)
             recomputeForActiveOfficer(updatedList)
+            if (isAdminAuditRequest) {
+                recordAdminAuditTteSubmission(
+                    spec = spec,
+                    actorName = actorName,
+                    actorNip = cleanOperatorNip,
+                    effectiveRole = effectiveRequestedByRole,
+                    targetSummary = createdRecords.joinToString(", ") { it.targetSignatoryName },
+                    requestCount = createdRecords.size
+                )
+            }
             Result.success(createdRecords)
         } catch (t: Throwable) {
             Log.e(TAG, "submitMultiSignatoryDocumentForTteApproval failed: ${t.message}", t)
@@ -468,9 +517,27 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
             )
         }
-        if (!UserRole.canRequestTte(actorRole)) {
+        val authMgr = OfficerAuthManager(appContext)
+        val isDemoOrSandbox = OfficerAuthManager.isDemoSessionActive(appContext) ||
+            SandboxTrainingManager.isSandboxModeActive()
+        val isAdminAuditSession = !isDemoOrSandbox && authMgr.isAdministratorSessionActive()
+        val isMasterAdmin = !isDemoOrSandbox && authMgr.isAdminLoggedIn()
+        val isLaporanHarianDoc = spec.category.trim().equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)
+        if (!UserRole.canRequestTteForDocument(
+                role = actorRole,
+                category = spec.category,
+                isAdminSessionActive = isAdminAuditSession,
+                isMasterAdminLoggedIn = isMasterAdmin
+            )
+        ) {
             return@withContext Result.failure(
-                SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
+                SecurityException(
+                    if (isLaporanHarianDoc) {
+                        "Tertib Administrasi: Pengajuan QR TTE Laporan Harian Pusdalops hanya dapat dilakukan oleh Operator Pusdalops atau Sesi Admin untuk Audit."
+                    } else {
+                        "Pengajuan QR TTE hanya dapat dilakukan oleh akun Petugas Resmi BPBD."
+                    }
+                )
             )
         }
         if (!UserRole.canSignTte(targetSignatory.role)) {
@@ -521,9 +588,25 @@ class TteApprovalRepository private constructor(private val appContext: Context)
         val now = System.currentTimeMillis()
         val requestId = "TTE_REQ_${now}_${UUID.randomUUID().toString().take(6)}"
         val tteDocId = UUID.randomUUID().toString()
-        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
-            .ifBlank { "OP_${actorName.trim().take(16)}" }
         val safeCategory = spec.category.trim().uppercase().take(32).ifBlank { TteDocumentCategory.OUTGOING_MAIL }
+        val isLaporanHarian = safeCategory == TteDocumentCategory.LAPORAN_HARIAN
+        val isAdminAuditRequest = isLaporanHarian &&
+            (!UserRole.canRequestTte(actorRole) || isAdminAuditSession || isMasterAdmin)
+        val cleanOperatorNip = SignatureRequestRecord.normalizeNip(actorNip)
+            .ifBlank {
+                if (isAdminAuditRequest) "ADMIN_AUDIT"
+                else "OP_${actorName.trim().take(16)}"
+            }
+        val effectiveRequestedByRole = if (isAdminAuditRequest) {
+            val baseRole = actorRole.trim().ifBlank { "Administrator" }
+            if (baseRole.contains("Audit", ignoreCase = true)) {
+                baseRole.take(80)
+            } else {
+                "$baseRole (Audit)".take(80)
+            }
+        } else {
+            actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80)
+        }
         val isDevPersonalDoc = spec.isDeveloperPersonalDocument ||
             TteDocumentCategory.isDeveloperDocumentKey(cleanDocKey, safeCategory)
         val isFormRapidDoc = TteDocumentCategory.isFormRapidTrc(cleanDocKey, safeCategory)
@@ -543,8 +626,10 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             perihal = spec.perihal.trim().take(500),
             pengirimTujuan = spec.pengirimTujuan.trim().take(200),
             tanggal = spec.tanggal.trim().ifBlank { EOfficeMailRecord.todayIsoDate(now) }.take(40),
-            requestedByName = actorName.trim().ifBlank { "Petugas Pusdalops-PB" }.take(150),
-            requestedByRole = actorRole.trim().ifBlank { "Operator Pusdalops-PB" }.take(80),
+            requestedByName = actorName.trim().ifBlank {
+                if (isAdminAuditRequest) "Administrator Pusdalops-PB" else "Petugas Pusdalops-PB"
+            }.take(150),
+            requestedByRole = effectiveRequestedByRole,
             targetSignatoryName = if (isDevPersonalDoc) {
                 TteDocumentCategory.DEVELOPER_PERSONAL_NAME
             } else {
@@ -576,12 +661,49 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             _allRequests.value = updatedList
             saveLocalCache(updatedList)
             recomputeForActiveOfficer(updatedList)
+            if (isAdminAuditRequest) {
+                recordAdminAuditTteSubmission(
+                    spec = spec,
+                    actorName = actorName,
+                    actorNip = cleanOperatorNip,
+                    effectiveRole = effectiveRequestedByRole,
+                    targetSummary = record.targetSignatoryName,
+                    requestCount = 1
+                )
+            }
             Result.success(record)
         } catch (t: Throwable) {
             Log.e(TAG, "submitDocumentForTteApproval failed: ${t.message}", t)
             Result.failure(
                 IllegalStateException("Gagal mengirim pengajuan TTE ke Firestore: ${t.localizedMessage ?: "Kesalahan jaringan"}", t)
             )
+        }
+    }
+
+    private suspend fun recordAdminAuditTteSubmission(
+        spec: TteDocumentDraftSpec,
+        actorName: String,
+        actorNip: String,
+        effectiveRole: String,
+        targetSummary: String,
+        requestCount: Int
+    ) {
+        runCatching {
+            val now = System.currentTimeMillis()
+            val dao = AppDatabase.getInstance(appContext).auditLogDao()
+            dao.insertAuditLog(
+                PersonnelAuditLogEntity(
+                    nip = actorNip.trim().ifBlank { "ADMIN_AUDIT" },
+                    name = actorName.trim().ifBlank { "Administrator Pusdalops-PB" },
+                    role = effectiveRole.take(80),
+                    shift = "Audit QR TTE Lap. Harian ($requestCount target)",
+                    action = "TTE_AUDIT_LAPORAN_HARIAN",
+                    timestamp = now,
+                    deviceInfo = "[AUDIT] Dok: ${spec.documentKey.take(64)} • Nomor: ${spec.nomorSurat.take(40)} • Target: ${targetSummary.take(120)}"
+                )
+            )
+        }.onFailure { err ->
+            Log.w(TAG, "Gagal mencatat audit log pengajuan TTE Sesi Admin: ${err.message}")
         }
     }
 
@@ -603,9 +725,20 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 SecurityException("Sesi Google Petugas belum terhubung. Hubungkan Akun Google Petugas untuk mengajukan TTE.")
             )
         }
-        if (!UserRole.canRequestTte(actorRole)) {
+        val authMgr = OfficerAuthManager(appContext)
+        val isDemoOrSandbox = OfficerAuthManager.isDemoSessionActive(appContext) ||
+            SandboxTrainingManager.isSandboxModeActive()
+        val isAdminAuditSession = !isDemoOrSandbox && authMgr.isAdministratorSessionActive()
+        val isMasterAdmin = !isDemoOrSandbox && authMgr.isAdminLoggedIn()
+        if (!UserRole.canRequestTteForDocument(
+                role = actorRole,
+                category = mail.mailType.name,
+                isAdminSessionActive = isAdminAuditSession,
+                isMasterAdminLoggedIn = isMasterAdmin
+            )
+        ) {
             return@withContext Result.failure(
-                SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
+                SecurityException("Pengajuan QR TTE hanya dapat dilakukan oleh akun Petugas Resmi BPBD.")
             )
         }
         if (!UserRole.canSignTte(targetSignatory.role)) {

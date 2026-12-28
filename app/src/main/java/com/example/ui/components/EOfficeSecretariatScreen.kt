@@ -173,8 +173,12 @@ fun EOfficeSecretariatScreen(
         val authMgr = OfficerAuthManager(context)
         val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { officerRole }
         authMgr.isOfficerLoggedIn() &&
-            UserRole.canRequestTte(rawRole) &&
-            !authMgr.isAdminLoggedIn()
+            UserRole.canRequestTteForDocument(
+                role = rawRole,
+                category = com.example.model.TteDocumentCategory.OUTGOING_MAIL,
+                isAdminSessionActive = authMgr.isAdministratorSessionActive(),
+                isMasterAdminLoggedIn = authMgr.isAdminLoggedIn()
+            )
     }
     val canRevokeDocument = remember(officerRole) { UserRole.canRevokeDocument(officerRole) }
     val canAccessOfficialBpbdRelease = remember(officerRole) {

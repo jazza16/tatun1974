@@ -27,21 +27,35 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.1.5",
-    releaseDate = "24 Desember 2026",
+    version = "2.2.0",
+    releaseDate = "28 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis Stabil v2.1.5: Modul JITUPASNA 5 Sektor (Perka BNPB 15/2011 • Room v44), Standarisasi Footer Logo BPBD PDF & Perbaikan Sync Karhutla",
+    releaseName = "Rilis v2.2.0: Penjadwalan Shift Langsung Sesi Admin, Dokumentasi Lapangan SHA-256 (Room v48), Pemulihan Aturan QR TTE & Hardening Firestore",
     highlights = listOf(
-        "Modul JITUPASNA 5 Sektor — Damage vs Loss (Perka BNPB No. 15/2011 • Room v44 • Tab 29): Fondasi data lokal offline-first, sinkronisasi relay Firestore (jitupasna_damage & jitupasna_loss) beserta aturan keamanan Firestore, antarmuka Tactical Dark HUD (JitupasnaPanel) dengan ringkasan grand total & per sektor, penarikan data read-only dari DALA, serta ekspor laporan PDF standar BNPB dan CSV (JitupasnaExporter) lengkap dengan pencatatan audit log.",
-        "Standarisasi Footer Logo BPBD Mukomuko di Seluruh Generator PDF: Audit 24 file generator PDF dan penambahan helper terpusat (ReportExporter.drawFooterBpbdLogoOnly & pre-warm cache bitmap) sehingga seluruh dokumen laporan standar, DALA, JITUPASNA, SOP, TRC, Relawan, E-Office, dan Arsip menampilkan Logo BPBD (±10 mm, proporsional, rata kiri) tanpa mengubah kop, header, isi, tabel, maupun grafik.",
-        "Perbaikan Stabilitas Sync Hotspot Karhutla: Penanganan eksplisit CancellationException sebelum blok catch umum pada FirmsHotspotSyncWorker, BmkgHotspotSyncWorker, dan KarhutlaCrossMatchWorker agar pembatalan job WorkManager tidak tercatat sebagai error palsu.",
-        "Pembaruan In-Place Build 34: Sinkronisasi versionCode 34 / versionName 2.1.5 serta DEFAULT_LATEST_VERSION untuk kompatibilitas pembaruan OTA via GitHub Releases."
+        "Manajemen Shift Langsung 3 Slot (PAGI/SIANG/MALAM) Khusus Sesi Admin & Sinkronisasi Real-Time: Admin dapat mengatur dan memilih petugas jaga pada ketiga shift harian (status TERJADWAL/AKTIF) tanpa menunggu serah terima shift, lengkap dengan pull listener Firestore pusdalops_shifts dan pembersihan catatanShift kosong.",
+        "Dokumentasi Lapangan Real-Time SHA-256, FCM Token & Migrasi Room v48: Penambahan tabel lokal field_documentations & field_doc_report_links (Room v45), pusdalops_shifts & shift_checklists (Room v46), fcm_tokens (Room v47), serta penyelarasan skema citizen_disaster_reports (Room v48) beserta watermark 2 baris anti-tabrakan.",
+        "Pemulihan Aturan Pengajuan QR TTE Lintas Dokumen: Khusus Laporan Harian Pusdalops tetap diajukan Operator Pusdalops dan dibuka bagi Sesi Admin untuk Audit, sedangkan seluruh dokumen resmi lainnya (Surat Jalan & Stock Opname Logistik, E-Office/Surat Keluar, SPT TRC, Tren Bencana, Prakiraan Cuaca, DaLA, Relawan, serta PDF SOP/Teknis/Presentasi/Proposal) kembali terbuka bagi seluruh akun Petugas Resmi BPBD dan tetap tertutup bagi Warga/Relawan maupun Demo/Sandbox.",
+        "Hardening Aturan Cloud Firestore (firestore.rules) & Area Aman Gestur: Helper aman berbasis exists() untuk dokumen officers/{uid}, pencocokan peran BPBD case-insensitive pada modul JITUPASNA, Dokumentasi Lapangan, Shift, dan FCM, validasi status shift, serta penambahan navigationBarsPadding() dan jarak aman bawah pada modul Shift & Dokumentasi Lapangan.",
+        "Pembaruan In-Place Build 35: Sinkronisasi versionCode 35 / versionName 2.2.0, DEFAULT_LATEST_VERSION, MASTER_PRD.md, dan ROADMAP.md."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.1.5",
+        releaseDate = "24 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis Stabil v2.1.5: Modul JITUPASNA 5 Sektor (Perka BNPB 15/2011 • Room v44), Standarisasi Footer Logo BPBD PDF & Perbaikan Sync Karhutla",
+        highlights = listOf(
+            "Modul JITUPASNA 5 Sektor — Damage vs Loss (Perka BNPB No. 15/2011 • Room v44 • Tab 29): Fondasi data lokal offline-first, sinkronisasi relay Firestore (jitupasna_damage & jitupasna_loss) beserta aturan keamanan Firestore, antarmuka Tactical Dark HUD (JitupasnaPanel) dengan ringkasan grand total & per sektor, penarikan data read-only dari DALA, serta ekspor laporan PDF standar BNPB dan CSV (JitupasnaExporter) lengkap dengan pencatatan audit log.",
+            "Standarisasi Footer Logo BPBD Mukomuko di Seluruh Generator PDF: Audit 24 file generator PDF dan penambahan helper terpusat (ReportExporter.drawFooterBpbdLogoOnly & pre-warm cache bitmap) sehingga seluruh dokumen laporan standar, DALA, JITUPASNA, SOP, TRC, Relawan, E-Office, dan Arsip menampilkan Logo BPBD (±10 mm, proporsional, rata kiri) tanpa mengubah kop, header, isi, tabel, maupun grafik.",
+            "Perbaikan Stabilitas Sync Hotspot Karhutla: Penanganan eksplisit CancellationException sebelum blok catch umum pada FirmsHotspotSyncWorker, BmkgHotspotSyncWorker, dan KarhutlaCrossMatchWorker agar pembatalan job WorkManager tidak tercatat sebagai error palsu.",
+            "Pembaruan In-Place Build 34: Sinkronisasi versionCode 34 / versionName 2.1.5 serta DEFAULT_LATEST_VERSION untuk kompatibilitas pembaruan OTA via GitHub Releases."
+        )
+    ),
     VersionChangelog(
         version = "2.1.4",
         releaseDate = "22 Desember 2026",
@@ -452,8 +466,8 @@ val DEFAULT_RELEASE_CHANGELOGS: List<VersionChangelog> = RELEASE_HISTORY_ACCORDI
 
 @Keep
 data class AppUpdateState(
-    val currentVersion: String = "2.1.5",
-    val latestVersion: String = "2.1.5",
+    val currentVersion: String = "2.2.0",
+    val latestVersion: String = "2.2.0",
     val developerName: String = "tathoenz_arazak",
     val developerRole: String = "Lead Software Engineer & System Architect",
     val organization: String = "Aplikasi ini tidak untuk Kompetisi atau Portofolio Pribadi.",
@@ -465,9 +479,9 @@ data class AppUpdateState(
     val downloadProgress: Float = 0f,
     val isUpdated: Boolean = true,
     val isPermanentlyInstalled: Boolean = true,
-    val lastCheckedVersion: String = "2.1.5",
+    val lastCheckedVersion: String = "2.2.0",
     val lastCheckedTime: String = "Baru saja dicek daring",
-    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis Stabil v2.1.5 \"Modul JITUPASNA 5 Sektor (Perka BNPB 15/2011 • Room v44), Standarisasi Footer Logo BPBD PDF & Perbaikan Sync Karhutla\" terbaru secara permanen.",
+    val updateStatusMessage: String = "Aplikasi SIPAGAR KITA menggunakan Rilis v2.2.0 \"Penjadwalan Shift Langsung Sesi Admin, Dokumentasi Lapangan SHA-256 (Room v48), Pemulihan Aturan QR TTE & Hardening Firestore\" terbaru secara permanen.",
     val packageSizeMb: Float = 21.2f,
     val downloadUrl: String = "https://github.com/jazza16/tatun1974/releases/latest",
     val isBannerDismissed: Boolean = false,

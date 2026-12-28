@@ -799,8 +799,12 @@ object TechnicalArchitecturePdfExporter {
                         val authMgr = com.example.data.local.OfficerAuthManager(context)
                         val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
                         authMgr.isOfficerLoggedIn() &&
-                            com.example.security.UserRole.canRequestTte(rawRole) &&
-                            !authMgr.isAdminLoggedIn()
+                            com.example.security.UserRole.canRequestTteForDocument(
+                                role = rawRole,
+                                category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                                isAdminSessionActive = authMgr.isAdministratorSessionActive(),
+                                isMasterAdminLoggedIn = authMgr.isAdminLoggedIn()
+                            )
                     }
                     val techDocKey = com.example.model.TteDocumentCategory.buildStableKey(
                         com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
@@ -2223,8 +2227,12 @@ object TechnicalArchitecturePdfExporter {
                         val authMgr = com.example.data.local.OfficerAuthManager(context)
                         val rawRole = authMgr.getRawStoredRoleFromPrefs().ifBlank { authMgr.getOfficerRole() }
                         authMgr.isOfficerLoggedIn() &&
-                            com.example.security.UserRole.canRequestTte(rawRole) &&
-                            !authMgr.isAdminLoggedIn()
+                            com.example.security.UserRole.canRequestTteForDocument(
+                                role = rawRole,
+                                category = com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,
+                                isAdminSessionActive = authMgr.isAdministratorSessionActive(),
+                                isMasterAdminLoggedIn = authMgr.isAdminLoggedIn()
+                            )
                     }
                     val keynoteDocKey = com.example.model.TteDocumentCategory.buildStableKey(
                         com.example.model.TteDocumentCategory.DOKUMEN_TEKNIS_LITERASI,

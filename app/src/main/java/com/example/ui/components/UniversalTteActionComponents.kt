@@ -121,9 +121,26 @@ suspend fun autoSubmitTteSpecIfNeeded(
     val actorName = officerAuth.getOfficerName().ifBlank { "Petugas Pusdalops-PB" }
     val actorNip = officerAuth.getOfficerBadgeId()
     val actorRole = officerAuth.getRawStoredRoleFromPrefs().ifBlank { officerAuth.getOfficerRole() }
-    if (!UserRole.canRequestTte(actorRole) || officerAuth.isAdminLoggedIn()) {
+    val isDemoOrSandbox = officerAuth.isDemoSession() ||
+        com.example.training.SandboxTrainingManager.isSandboxModeActive()
+    val isAdminAuditSession = !isDemoOrSandbox && officerAuth.isAdministratorSessionActive()
+    val isMasterAdmin = !isDemoOrSandbox && officerAuth.isAdminLoggedIn()
+    val isLaporanHarianDoc = spec.category.trim().equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)
+    if (!UserRole.canRequestTteForDocument(
+            role = actorRole,
+            category = spec.category,
+            isAdminSessionActive = isAdminAuditSession,
+            isMasterAdminLoggedIn = isMasterAdmin
+        )
+    ) {
         return@withContext Result.failure(
-            SecurityException("Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops.")
+            SecurityException(
+                if (isLaporanHarianDoc) {
+                    "Tertib Administrasi: Pengajuan QR TTE Laporan Harian Pusdalops hanya dapat dilakukan oleh Operator Pusdalops atau Sesi Admin untuk Audit."
+                } else {
+                    "Pengajuan QR TTE hanya dapat dilakukan oleh akun Petugas Resmi BPBD."
+                }
+            )
         )
     }
 
@@ -291,8 +308,43 @@ fun UniversalTteActionBar(
     val activeOfficerRole = remember(isOfficerActive) {
         officerAuth.getRawStoredRoleFromPrefs().ifBlank { officerAuth.getOfficerRole() }
     }
-    val canRequestTte = remember(isOfficerActive, activeOfficerRole) {
-        isOfficerActive && UserRole.canRequestTte(activeOfficerRole) && !officerAuth.isAdminLoggedIn()
+    val isLaporanHarianDoc = remember(spec.category) {
+        spec.category.trim().equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)
+    }
+    val isDemoOrSandboxSession = remember(isOfficerActive) {
+        officerAuth.isDemoSession() || com.example.training.SandboxTrainingManager.isSandboxModeActive()
+    }
+    val isAdminAuditSession = remember(isOfficerActive, isDemoOrSandboxSession) {
+        !isDemoOrSandboxSession && officerAuth.isAdministratorSessionActive()
+    }
+    val isMasterAdmin = remember(isOfficerActive, isDemoOrSandboxSession) {
+        !isDemoOrSandboxSession && officerAuth.isAdminLoggedIn()
+    }
+    val isAdminAuditAccessActive = remember(
+        isOfficerActive,
+        isLaporanHarianDoc,
+        activeOfficerRole,
+        isAdminAuditSession,
+        isMasterAdmin
+    ) {
+        isOfficerActive &&
+            isLaporanHarianDoc &&
+            (isAdminAuditSession || isMasterAdmin) &&
+            (!UserRole.canRequestTte(activeOfficerRole) || isMasterAdmin)
+    }
+    val canRequestTte = remember(
+        isOfficerActive,
+        activeOfficerRole,
+        spec.category,
+        isAdminAuditSession,
+        isMasterAdmin
+    ) {
+        isOfficerActive && UserRole.canRequestTteForDocument(
+            role = activeOfficerRole,
+            category = spec.category,
+            isAdminSessionActive = isAdminAuditSession,
+            isMasterAdminLoggedIn = isMasterAdmin
+        )
     }
     val canRevoke = remember(activeOfficerRole) {
         UserRole.canRevokeDocument(activeOfficerRole)
@@ -356,6 +408,38 @@ fun UniversalTteActionBar(
             .testTag("tte_action_bar_${spec.category.lowercase()}"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (isAdminAuditAccessActive) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (darkSurface) Color(0xFF0C4A6E).copy(alpha = 0.55f) else Color(0xFFE0F2FE),
+                border = BorderStroke(1.dp, if (darkSurface) Color(0xFF38BDF8) else Color(0xFF0284C7)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("banner_tte_admin_audit_laporan_harian")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = "Mode Audit Sesi Admin QR TTE",
+                        tint = if (darkSurface) Color(0xFF7DD3FC) else Color(0xFF0369A1),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Mode Audit Sesi Admin: Pengajuan QR TTE Laporan Harian Pusdalops dibuka untuk keperluan Audit.",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (darkSurface) Color(0xFFE0F2FE) else Color(0xFF0C4A6E),
+                        lineHeight = 14.sp
+                    )
+                }
+            }
+        }
         when {
             documentRequests.isEmpty() -> {
                 if (canRequestTte) {
@@ -465,7 +549,8 @@ fun UniversalTteActionBar(
                 } else {
                     TteOperatorOnlyNoticeCard(
                         darkSurface = darkSurface,
-                        testTag = "banner_tte_operator_only_${spec.category.lowercase()}"
+                        testTag = "banner_tte_operator_only_${spec.category.lowercase()}",
+                        isLaporanHarianDoc = isLaporanHarianDoc
                     )
                 }
             }
@@ -662,7 +747,7 @@ fun UniversalTteActionBar(
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(
                                     Icons.Default.Draw,
@@ -680,7 +765,11 @@ fun UniversalTteActionBar(
                             }
                         } else if (!allApproved) {
                             Text(
-                                text = "Tertib Administrasi: Pengajuan QR TTE penandatangan hanya melalui Operator Pusdalops.",
+                                text = if (isLaporanHarianDoc) {
+                                    "Tertib Administrasi: Pengajuan QR TTE Laporan Harian dilakukan melalui Operator Pusdalops atau Sesi Admin untuk Audit."
+                                } else {
+                                    "Pengajuan QR TTE penandatangan hanya tersedia untuk akun Petugas Resmi BPBD."
+                                },
                                 fontSize = 9.8.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = textSecondary
@@ -722,7 +811,8 @@ fun UniversalTteActionBar(
                 } else {
                     TteOperatorOnlyNoticeCard(
                         darkSurface = darkSurface,
-                        testTag = "banner_tte_operator_only_${spec.category.lowercase()}"
+                        testTag = "banner_tte_operator_only_${spec.category.lowercase()}",
+                        isLaporanHarianDoc = isLaporanHarianDoc
                     )
                 }
             }
@@ -1088,7 +1178,11 @@ fun UniversalTteActionBar(
                             }
                         } else {
                             Text(
-                                text = "Pengajuan ulang QR TTE hanya dapat dilakukan oleh Operator Pusdalops.",
+                                text = if (isLaporanHarianDoc) {
+                                    "Pengajuan ulang QR TTE Laporan Harian hanya dapat dilakukan oleh Operator Pusdalops atau Sesi Admin untuk Audit."
+                                } else {
+                                    "Pengajuan ulang QR TTE hanya tersedia untuk akun Petugas Resmi BPBD."
+                                },
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = if (darkSurface) Color(0xFFFCA5A5) else Color(0xFF991B1B)
@@ -1183,7 +1277,8 @@ fun UniversalTteActionBar(
 @Composable
 private fun TteOperatorOnlyNoticeCard(
     darkSurface: Boolean,
-    testTag: String
+    testTag: String,
+    isLaporanHarianDoc: Boolean = false
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -1202,12 +1297,16 @@ private fun TteOperatorOnlyNoticeCard(
         ) {
             Icon(
                 imageVector = Icons.Default.Lock,
-                contentDescription = "Khusus Operator Pusdalops",
+                contentDescription = if (isLaporanHarianDoc) "Khusus Operator Pusdalops atau Sesi Admin Audit" else "Khusus Petugas Resmi BPBD",
                 tint = if (darkSurface) Color(0xFF94A3B8) else Color(0xFF475569),
                 modifier = Modifier.size(16.dp)
             )
             Text(
-                text = "Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops (Tertib Administrasi).",
+                text = if (isLaporanHarianDoc) {
+                    "Pengajuan QR TTE Laporan Harian dilakukan oleh Operator Pusdalops (serta dibuka bagi Sesi Admin untuk keperluan Audit)."
+                } else {
+                    "Pengajuan QR TTE hanya tersedia untuk akun Petugas Resmi BPBD."
+                },
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (darkSurface) Color(0xFFCBD5E1) else Color(0xFF334155),
@@ -1988,13 +2087,26 @@ fun UniversalTteSubmissionDialog(
                         }
 
                         val activeRoleForDialog = officerAuth.getRawStoredRoleFromPrefs().ifBlank { officerAuth.getOfficerRole() }
+                        val isDemoOrSandboxForDialog = officerAuth.isDemoSession() ||
+                            com.example.training.SandboxTrainingManager.isSandboxModeActive()
+                        val isAdminSessionForDialog = !isDemoOrSandboxForDialog && officerAuth.isAdministratorSessionActive()
+                        val isMasterAdminForDialog = !isDemoOrSandboxForDialog && officerAuth.isAdminLoggedIn()
                         val isOperatorAllowed = officerAuth.isOfficerLoggedIn() &&
-                            UserRole.canRequestTte(activeRoleForDialog) &&
-                            !officerAuth.isAdminLoggedIn()
+                            UserRole.canRequestTteForDocument(
+                                role = activeRoleForDialog,
+                                category = spec.category,
+                                isAdminSessionActive = isAdminSessionForDialog,
+                                isMasterAdminLoggedIn = isMasterAdminForDialog
+                            )
                         Button(
                             onClick = {
                                 if (!isOperatorAllowed) {
-                                    inlineError = "Tertib Administrasi: Pengajuan QR TTE hanya dapat dilakukan oleh Operator Pusdalops."
+                                    val isDaily = spec.category.trim().equals(TteDocumentCategory.LAPORAN_HARIAN, ignoreCase = true)
+                                    inlineError = if (isDaily) {
+                                        "Tertib Administrasi: Pengajuan QR TTE Laporan Harian Pusdalops hanya dapat dilakukan oleh Operator Pusdalops atau Sesi Admin untuk Audit."
+                                    } else {
+                                        "Pengajuan QR TTE hanya dapat dilakukan oleh akun Petugas Resmi BPBD."
+                                    }
                                     return@Button
                                 }
                                 if (isMultiSignatory) {
