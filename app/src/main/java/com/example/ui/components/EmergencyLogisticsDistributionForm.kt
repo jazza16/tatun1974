@@ -18,7 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,8 +33,10 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -49,12 +54,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.repository.NikAidDistributionRecord
 import com.example.data.repository.PoskoLogisticCommodity
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.PoskoRefugeeUnit
+import com.example.util.EmergencyAidDistributionPdfExporter
 
 private val EmergencyCardBg = Color(0xFF1E293B)
 private val EmergencyAmber = Color(0xFFF59E0B)
@@ -62,6 +69,7 @@ private val EmergencyOrange = Color(0xFFEA580C)
 private val EmergencyBannerBg = Color(0xFF451A03)
 private val EmergencyErrorBg = Color(0xFF450A0A)
 private val EmergencyErrorBorder = Color(0xFFDC2626)
+private val EmergencyCyan = Color(0xFF38BDF8)
 
 private val EmergencyVulnerabilityOptions = listOf(
     "Umum / KK Terdampak",
@@ -70,6 +78,14 @@ private val EmergencyVulnerabilityOptions = listOf(
     "Ibu Hamil",
     "Disabilitas",
     "Pengungsi Campuran"
+)
+
+private val UnregisteredUnitPresets = listOf(
+    "Paket",
+    "Bungkus",
+    "Dus",
+    "Lembar",
+    "Unit"
 )
 
 /**
@@ -121,7 +137,7 @@ fun EmergencyRapidDistributionQuickBanner(
                     color = Color(0xFFFDE68A)
                 )
                 Text(
-                    text = "Tindakan cepat pemenuhan kebutuhan dasar warga terdampak/korban dengan alasan mendesak.",
+                    text = "Tindakan cepat pemenuhan kebutuhan dasar (stok gudang & item non-register) + cetak Berita Acara PDF.",
                     fontSize = 10.5.sp,
                     color = Color(0xFFFED7AA),
                     lineHeight = 14.sp
@@ -134,6 +150,8 @@ fun EmergencyRapidDistributionQuickBanner(
 /**
  * Form Distribusi Logistik Darurat (Tindakan Awal / Non-Scan e-KTP) untuk situasi mendesak
  * sesuai UU 24/2007 Pasal 51–55 (Pemenuhan Kebutuhan Dasar Korban Bencana).
+ * Mendukung komoditas dari Stok Gudang maupun Item Non-Register (pengadaan mendesak/donatur),
+ * serta dilengkapi tombol Cetak Langsung dan Unduh Berita Acara PDF resmi.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -142,6 +160,11 @@ fun EmergencyLogisticsDistributionForm(
     poskoUnits: List<PoskoRefugeeUnit>,
     selectedPoskoCode: String,
     onSelectPoskoCode: (String) -> Unit,
+    emergencyRecords: List<NikAidDistributionRecord>,
+    officerName: String,
+    officerNip: String,
+    officerRole: String,
+    activeIncidentCode: String = "",
     onSubmitEmergencyDistribution: (
         recipientName: String,
         recipientNikOptional: String,
@@ -151,7 +174,11 @@ fun EmergencyLogisticsDistributionForm(
         commodityCode: String,
         quantity: Int,
         poskoCode: String,
-        urgencyReason: String
+        urgencyReason: String,
+        isUnregisteredItem: Boolean,
+        customItemName: String,
+        customItemUnit: String,
+        unregisteredItemSource: String
     ) -> Result<NikAidDistributionRecord>,
     modifier: Modifier = Modifier
 ) {
@@ -165,8 +192,16 @@ fun EmergencyLogisticsDistributionForm(
     }
     var selectedVuln by rememberSaveable { mutableStateOf(EmergencyVulnerabilityOptions.first()) }
     var personCountInput by rememberSaveable { mutableStateOf("1") }
+
+    // Pemilih sumber item bantuan: Stok Register Gudang vs Item Non-Register (Pengadaan Mendesak)
+    var isUnregisteredItem by rememberSaveable { mutableStateOf(false) }
     var selectedCommodityCode by rememberSaveable {
         mutableStateOf(logisticStocks.firstOrNull()?.code ?: "LOG-SEMBAKO")
+    }
+    var customItemNameInput by rememberSaveable { mutableStateOf("") }
+    var customItemUnitInput by rememberSaveable { mutableStateOf("Paket") }
+    var unregisteredItemSourceInput by rememberSaveable {
+        mutableStateOf(PoskoLogisticsRepository.UNREGISTERED_ITEM_SOURCE_PRESETS.first())
     }
     var quantityInput by rememberSaveable { mutableStateOf("1") }
 
@@ -385,7 +420,7 @@ fun EmergencyLogisticsDistributionForm(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedLabelColor = Color(0xFF38BDF8),
+                    focusedLabelColor = EmergencyCyan,
                     unfocusedLabelColor = Color(0xFF94A3B8)
                 ),
                 modifier = Modifier
@@ -393,21 +428,173 @@ fun EmergencyLogisticsDistributionForm(
                     .testTag("input_emergency_optional_nik")
             )
 
-            // Komoditas Bantuan
-            ExposedDropdownMenuBox(
-                expanded = commodityDropdownExpanded,
-                onExpandedChange = { commodityDropdownExpanded = !commodityDropdownExpanded }
+            // Pemilih Jenis Item Bantuan: Dari Stok Register Gudang vs Item Non-Register (Pengadaan Mendesak)
+            Text(
+                text = "Asal Item Bantuan Kebutuhan Dasar *",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFDE68A)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    value = selectedCommodity?.let {
-                        "${it.name} (Sisa: ${it.currentStock} ${it.unit} • ${it.rackBinLocation})"
-                    } ?: "",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Pilih Komoditas Kebutuhan Dasar") },
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = commodityDropdownExpanded)
+                Button(
+                    onClick = {
+                        isUnregisteredItem = false
+                        errorBannerText = null
                     },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (!isUnregisteredItem) Color(0xFF0284C7) else Color(0xFF0F172A)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (!isUnregisteredItem) EmergencyCyan else Color(0xFF334155)
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_emergency_item_registered")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Inventory2,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "Dari Stok Gudang",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        isUnregisteredItem = true
+                        errorBannerText = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isUnregisteredItem) EmergencyOrange else Color(0xFF0F172A)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isUnregisteredItem) EmergencyAmber else Color(0xFF334155)
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_emergency_item_unregistered")
+                ) {
+                    Text(
+                        text = "Item Non-Register",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (!isUnregisteredItem) {
+                // Komoditas Bantuan dari Stok Register Gudang
+                ExposedDropdownMenuBox(
+                    expanded = commodityDropdownExpanded,
+                    onExpandedChange = { commodityDropdownExpanded = !commodityDropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedCommodity?.let {
+                            "${it.name} (Sisa: ${it.currentStock} ${it.unit} • ${it.rackBinLocation})"
+                        } ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Pilih Komoditas Stok Register Gudang") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = commodityDropdownExpanded)
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = EmergencyAmber,
+                            unfocusedLabelColor = Color(0xFF94A3B8)
+                        ),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = commodityDropdownExpanded,
+                        onDismissRequest = { commodityDropdownExpanded = false }
+                    ) {
+                        logisticStocks.forEach { item ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text("${item.name} • Stok: ${item.currentStock} ${item.unit} (${item.rackBinLocation})")
+                                },
+                                onClick = {
+                                    selectedCommodityCode = item.code
+                                    commodityDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Input Item Bantuan Non-Register (Pengadaan Mendesak / Bantuan Spontan / Dapur Umum)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF0F172A),
+                    border = BorderStroke(1.dp, EmergencyAmber.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("banner_emergency_unregistered_item_info")
+                ) {
+                    Text(
+                        text = "Mode Item Non-Register: Untuk bantuan mendesak yang belum/tidak masuk register stok gudang (belanja mendadak BTT, nasi bungkus dapur umum, atau bantuan spontan donatur). Tidak memotong saldo stok gudang terdaftar.",
+                        fontSize = 10.5.sp,
+                        color = Color(0xFFFDE68A),
+                        lineHeight = 14.sp,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = customItemNameInput,
+                    onValueChange = {
+                        customItemNameInput = it
+                        errorBannerText = null
+                    },
+                    singleLine = true,
+                    label = { Text("Nama Item Bantuan (Non-Register) *", fontSize = 11.sp) },
+                    placeholder = { Text("Contoh: Nasi Bungkus Siap Saji / Pampers Bayi / Terpal Darurat") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = EmergencyAmber,
+                        unfocusedLabelColor = Color(0xFF94A3B8),
+                        focusedBorderColor = EmergencyAmber,
+                        unfocusedBorderColor = Color(0xFF475569)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("input_emergency_custom_item_name")
+                )
+
+                OutlinedTextField(
+                    value = customItemUnitInput,
+                    onValueChange = {
+                        customItemUnitInput = it
+                        errorBannerText = null
+                    },
+                    singleLine = true,
+                    label = { Text("Satuan Item Non-Register *", fontSize = 11.sp) },
+                    placeholder = { Text("Paket / Bungkus / Dus / Lembar / Unit") },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
@@ -415,32 +602,100 @@ fun EmergencyLogisticsDistributionForm(
                         unfocusedLabelColor = Color(0xFF94A3B8)
                     ),
                     modifier = Modifier
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                         .fillMaxWidth()
+                        .testTag("input_emergency_custom_item_unit")
                 )
-                ExposedDropdownMenu(
-                    expanded = commodityDropdownExpanded,
-                    onDismissRequest = { commodityDropdownExpanded = false }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    logisticStocks.forEach { item ->
-                        DropdownMenuItem(
-                            text = {
-                                Text("${item.name} • Stok: ${item.currentStock} ${item.unit} (${item.rackBinLocation})")
+                    UnregisteredUnitPresets.forEach { unitPreset ->
+                        val isSelected = customItemUnitInput.equals(unitPreset, ignoreCase = true)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { customItemUnitInput = unitPreset },
+                            label = {
+                                Text(
+                                    text = unitPreset,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
                             },
-                            onClick = {
-                                selectedCommodityCode = item.code
-                                commodityDropdownExpanded = false
-                            }
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = Color(0xFF0F172A),
+                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = EmergencyOrange,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
+
+                Text(
+                    text = "Sumber Pengadaan / Bantuan Non-Register",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF93C5FD)
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PoskoLogisticsRepository.UNREGISTERED_ITEM_SOURCE_PRESETS.forEach { sourcePreset ->
+                        val isSelected = unregisteredItemSourceInput == sourcePreset
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { unregisteredItemSourceInput = sourcePreset },
+                            label = {
+                                Text(
+                                    text = sourcePreset,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = Color(0xFF0F172A),
+                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = Color(0xFF0284C7),
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = unregisteredItemSourceInput,
+                    onValueChange = { unregisteredItemSourceInput = it },
+                    singleLine = true,
+                    label = { Text("Keterangan Sumber Pengadaan / Donatur", fontSize = 11.sp) },
+                    placeholder = { Text("Contoh: Belanja BTT Posko / Donatur Warga Desa") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = EmergencyCyan,
+                        unfocusedLabelColor = Color(0xFF94A3B8)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("input_emergency_custom_item_source")
+                )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val activeUnitLabel = if (isUnregisteredItem) {
+                    customItemUnitInput.trim().ifBlank { "Unit" }
+                } else {
+                    selectedCommodity?.unit ?: "Unit"
+                }
                 OutlinedTextField(
                     value = quantityInput,
                     onValueChange = { raw -> quantityInput = raw.filter { it.isDigit() } },
-                    label = { Text("Jumlah (${selectedCommodity?.unit ?: "Unit"})", fontSize = 11.sp) },
+                    label = { Text("Jumlah ($activeUnitLabel)", fontSize = 11.sp) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -540,7 +795,11 @@ fun EmergencyLogisticsDistributionForm(
                         selectedCommodityCode,
                         quantityInput.toIntOrNull() ?: 1,
                         selectedPoskoCode,
-                        urgencyReasonInput
+                        urgencyReasonInput,
+                        isUnregisteredItem,
+                        customItemNameInput,
+                        customItemUnitInput,
+                        unregisteredItemSourceInput
                     )
                     result.onSuccess { rec ->
                         errorBannerText = null
@@ -549,9 +808,13 @@ fun EmergencyLogisticsDistributionForm(
                         optionalNikInput = ""
                         personCountInput = "1"
                         quantityInput = "1"
+                        if (isUnregisteredItem) {
+                            customItemNameInput = ""
+                        }
+                        val tagMode = if (rec.isUnregisteredEmergencyItem) " [Non-Register]" else ""
                         Toast.makeText(
                             context,
-                            "Bantuan Darurat (${rec.quantity} ${rec.unit} ${rec.commodityName}) untuk ${rec.recipientName} dicatat tanpa Scan e-KTP!",
+                            "Bantuan Darurat$tagMode (${rec.quantity} ${rec.unit} ${rec.commodityName}) untuk ${rec.recipientName} dicatat!",
                             Toast.LENGTH_SHORT
                         ).show()
                     }.onFailure { err ->
@@ -573,10 +836,139 @@ fun EmergencyLogisticsDistributionForm(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "SERAHKAN BANTUAN DARURAT (NON-SCAN e-KTP)",
+                    text = if (isUnregisteredItem) {
+                        "CATAT BANTUAN DARURAT (NON-REGISTER)"
+                    } else {
+                        "SERAHKAN BANTUAN DARURAT (NON-SCAN e-KTP)"
+                    },
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 11.5.sp
                 )
+            }
+
+            HorizontalDivider(color = Color(0xFF334155))
+
+            // Kartu Fungsi Cetak & Unduh Berita Acara Penyaluran Logistik Darurat (PDF Resmi A4)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF0F172A),
+                border = BorderStroke(1.dp, EmergencyCyan.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_emergency_distribution_document_actions")
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "DOKUMEN BERITA ACARA DARURAT (PDF)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EmergencyCyan,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (emergencyRecords.isNotEmpty()) Color(0xFF065F46) else Color(0xFF334155)
+                        ) {
+                            Text(
+                                text = "${emergencyRecords.size} Transaksi",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Cetak langsung atau unduh Berita Acara Penyaluran Bantuan Darurat Awal (termasuk item non-register & alasan mendesak) dalam format PDF A4 resmi.",
+                        fontSize = 10.5.sp,
+                        color = Color(0xFFCBD5E1),
+                        lineHeight = 14.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                EmergencyAidDistributionPdfExporter.printEmergencyDistributionPdf(
+                                    context = context,
+                                    records = emergencyRecords,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    officerRole = officerRole,
+                                    incidentCode = activeIncidentCode
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_print_emergency_distribution_pdf")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = "Cetak Langsung Berita Acara Darurat",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Cetak Dokumen",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                EmergencyAidDistributionPdfExporter.exportEmergencyDistributionPdf(
+                                    context = context,
+                                    records = emergencyRecords,
+                                    officerName = officerName,
+                                    officerNip = officerNip,
+                                    officerRole = officerRole,
+                                    incidentCode = activeIncidentCode
+                                )
+                            },
+                            border = BorderStroke(1.2.dp, EmergencyAmber),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_export_emergency_distribution_pdf")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PictureAsPdf,
+                                contentDescription = "Unduh atau Bagikan PDF Berita Acara Darurat",
+                                tint = EmergencyAmber,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Unduh PDF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = EmergencyAmber,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }

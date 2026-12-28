@@ -439,6 +439,22 @@ fun NikRegionAuditBadge(
                 }
             }
 
+            if (record.isUnregisteredEmergencyItem) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFF172554),
+                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f))
+                ) {
+                    Text(
+                        text = "Item Non-Register • ${record.unregisteredItemSource.ifBlank { "Pengadaan Darurat" }}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFBAE6FD),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
             if (record.emergencyUrgencyReason.isNotBlank()) {
                 Text(
                     text = "Alasan Mendesak: ${record.emergencyUrgencyReason}",

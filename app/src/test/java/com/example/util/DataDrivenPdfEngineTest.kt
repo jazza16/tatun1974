@@ -480,6 +480,93 @@ class DataDrivenPdfEngineTest {
         }
     }
 
+    @Test
+    fun `emergency aid distribution pdf exporter handles registered and unregistered items and json roundtrip`() {
+        val regRecord = com.example.data.repository.NikAidDistributionRecord(
+            distributionId = "DAR-1001",
+            recipientNik = "DARURAT-NON-KTP",
+            recipientName = "Siti Aminah",
+            vulnerabilityGroup = "Balita",
+            commodityCode = "LOG-SEMBAKO",
+            commodityName = "Paket Sembako & Pangan Keluarga",
+            quantity = 2,
+            unit = "Paket",
+            poskoCode = "POSKO-MM-001",
+            distributedByOfficer = "Petugas Posko",
+            timestampIso = "2026-12-28 13:45",
+            isVerifiedByKtpScan = false,
+            ktpScanSource = "DARURAT_TANPA_SCAN_EKTP",
+            isEmergencyInitialAction = true,
+            emergencyUrgencyReason = "Korban kehilangan / tidak membawa e-KTP saat evakuasi",
+            beneficiaryVillageOrAddress = "Desa Pondok Batu",
+            recipientCountPersons = 4,
+            isUnregisteredEmergencyItem = false,
+            unregisteredItemSource = ""
+        )
+        val nonRegRecord = com.example.data.repository.NikAidDistributionRecord(
+            distributionId = "DAR-1002",
+            recipientNik = "DARURAT-NON-KTP",
+            recipientName = "Ahmad Yani (KK Terdampak)",
+            vulnerabilityGroup = "Umum / KK Terdampak",
+            commodityCode = "NON-REG-NASIBUNG-2",
+            commodityName = "Nasi Bungkus Siap Saji & Air Mineral",
+            quantity = 15,
+            unit = "Bungkus",
+            poskoCode = "POSKO-MM-002",
+            distributedByOfficer = "Petugas TRC",
+            timestampIso = "2026-12-28 13:52",
+            isVerifiedByKtpScan = false,
+            ktpScanSource = "DARURAT_TANPA_SCAN_EKTP",
+            isEmergencyInitialAction = true,
+            emergencyUrgencyReason = "Kebutuhan makan siang pengungsi mendesak",
+            beneficiaryVillageOrAddress = "Desa Pasar Bantal",
+            recipientCountPersons = 5,
+            isUnregisteredEmergencyItem = true,
+            unregisteredItemSource = "Belanja Mendesak Lapangan / BTT"
+        )
+
+        // JSON round-trip
+        val restored = com.example.data.repository.NikAidDistributionRecord.fromJsonObject(nonRegRecord.toJsonObject())
+        assertTrue(restored.isUnregisteredEmergencyItem)
+        assertEquals("Belanja Mendesak Lapangan / BTT", restored.unregisteredItemSource)
+        assertEquals("Nasi Bungkus Siap Saji & Air Mineral", restored.commodityName)
+
+        // Empty list export safely returns null
+        assertNull(
+            EmergencyAidDistributionPdfExporter.exportEmergencyDistributionPdf(
+                context = context,
+                records = emptyList(),
+                officerName = "Petugas Posko",
+                officerNip = "198501012010011001",
+                officerRole = "Operator",
+                launchShareIntent = false
+            )
+        )
+
+        val pdfBytes = EmergencyAidDistributionPdfExporter.buildEmergencyDistributionPdfBytes(
+            context = context,
+            records = listOf(regRecord, nonRegRecord),
+            officerName = "Hitatun Arazak",
+            officerNip = "197401282006041006",
+            officerRole = "Manajer Pusdalops-PB",
+            incidentCode = "TRC-MMK-2026-12"
+        )
+        val header = pdfBytes.take(8).toByteArray().toString(Charsets.US_ASCII)
+        assertTrue("Output PDF Berita Acara Darurat wajib diawali %PDF-", header.startsWith("%PDF-"))
+
+        val outFile = EmergencyAidDistributionPdfExporter.exportEmergencyDistributionPdf(
+            context = context,
+            records = listOf(regRecord, nonRegRecord),
+            officerName = "Hitatun Arazak",
+            officerNip = "197401282006041006",
+            officerRole = "Manajer Pusdalops-PB",
+            incidentCode = "TRC-MMK-2026-12",
+            launchShareIntent = false
+        )
+        assertNotNull(outFile)
+        assertTrue(outFile!!.exists() && outFile.length() > 0L)
+    }
+
     private class FakeDocumentTemplateApi(
         private val settingsJson: String = "{}",
         private val officersJson: String = "[]",

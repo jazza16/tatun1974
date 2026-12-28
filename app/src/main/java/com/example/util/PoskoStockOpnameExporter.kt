@@ -432,11 +432,14 @@ object PoskoStockOpnameExporter {
         sb.appendLine("No,ID Transaksi,NIK Penerima (16 Digit PK),Status Wilayah KTP,Kode & Wilayah Asal NIK,Sumber Verifikasi (Anti-Kecurangan),Catatan Audit Domisili Non-1706,Nama Penerima Bantuan,Kelompok Rentan,Kode Barang,Nama Komoditas,Jumlah Disalurkan,Satuan,Posko Penyalur,Petugas Penyalur,Waktu Penyerahan")
         distributionLedger.forEachIndexed { idx, log ->
             val regionStatusLabel = when {
+                log.isUnregisteredEmergencyItem -> "DARURAT NON-REGISTER (${log.beneficiaryVillageOrAddress.ifBlank { "Terdampak" }})"
                 log.isEmergencyInitialAction -> "DARURAT AWAL (${log.beneficiaryVillageOrAddress.ifBlank { "Terdampak" }})"
                 log.isMukomukoNik -> "KTP MUKOMUKO (1706)"
                 else -> "KTP LUAR DAERAH (BERSYARAT)"
             }
             val scanAuditLabel = when {
+                log.isUnregisteredEmergencyItem ->
+                    "DARURAT NON-SCAN e-KTP • NON-REGISTER [${log.unregisteredItemSource.ifBlank { "Pengadaan Darurat" }}] (${log.recipientCountPersons} Jiwa • Alasan: ${log.emergencyUrgencyReason})"
                 log.isEmergencyInitialAction ->
                     "DARURAT NON-SCAN e-KTP (${log.recipientCountPersons} Jiwa • Alasan: ${log.emergencyUrgencyReason})"
                 !log.isVerifiedByKtpScan -> "NON-SCAN"
@@ -444,10 +447,17 @@ object PoskoStockOpnameExporter {
                 else -> "TERKUNCI SCAN KAMERA e-KTP"
             }
             val domicileAuditCell = when {
+                log.isUnregisteredEmergencyItem ->
+                    "[Non-Register: ${log.unregisteredItemSource.ifBlank { "Pengadaan Darurat" }}] ${log.emergencyUrgencyReason} (${log.beneficiaryVillageOrAddress.ifBlank { log.poskoCode }})"
                 log.isEmergencyInitialAction ->
                     "[Tindakan Awal Darurat] ${log.emergencyUrgencyReason} (${log.beneficiaryVillageOrAddress.ifBlank { log.poskoCode }})"
                 log.isMukomukoNik -> "-"
                 else -> "[${log.domicileVerifierRole.ifBlank { "Verifikasi Posko" }}] ${log.nonMukomukoDomicileReason}"
+            }
+            val commodityDisplay = if (log.isUnregisteredEmergencyItem) {
+                "[NON-REGISTER] ${log.commodityName}"
+            } else {
+                log.commodityName
             }
             sb.appendLine(
                 listOf(
@@ -461,7 +471,7 @@ object PoskoStockOpnameExporter {
                     sanitizeCsvCell(log.recipientName),
                     sanitizeCsvCell(log.vulnerabilityGroup),
                     sanitizeCsvCell(log.commodityCode),
-                    sanitizeCsvCell(log.commodityName),
+                    sanitizeCsvCell(commodityDisplay),
                     log.quantity.toString(),
                     sanitizeCsvCell(log.unit),
                     sanitizeCsvCell(log.poskoCode),
@@ -957,15 +967,21 @@ object PoskoStockOpnameExporter {
                     else -> "LUAR-1706/AUDIT"
                 }
                 val scanTag = when {
+                    log.isUnregisteredEmergencyItem -> "NON-REG (${log.recipientCountPersons} Jw)"
                     log.isEmergencyInitialAction -> "DARURAT NON-KTP (${log.recipientCountPersons} Jw)"
                     log.isVerifiedByKtpScan -> "SCAN"
                     else -> "MANUAL"
+                }
+                val commodityDisplayPdf = if (log.isUnregisteredEmergencyItem) {
+                    "[NON-REG] ${log.commodityName}"
+                } else {
+                    log.commodityName
                 }
                 val cells = arrayOf(
                     log.distributionId,
                     log.recipientNik,
                     "${log.recipientName} (${log.vulnerabilityGroup} • $regionTag • $scanTag)",
-                    log.commodityName,
+                    commodityDisplayPdf,
                     "${log.quantity} ${log.unit}",
                     log.timestampIso.takeLast(11)
                 )

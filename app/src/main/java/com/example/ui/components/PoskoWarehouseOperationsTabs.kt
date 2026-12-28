@@ -1242,7 +1242,8 @@ fun WarehouseMovementAndSupplyChainTab(
                     "OUTBOUND_POSKO" to "Kirim Posko",
                     "ADJUSTMENT_OPNAME" to "Opname",
                     "DISTRIBUSI_NIK" to "Distribusi NIK",
-                    "DISTRIBUSI_DARURAT" to "Darurat Non-KTP"
+                    "DISTRIBUSI_DARURAT" to "Darurat Non-KTP",
+                    "DISTRIBUSI_DARURAT_NON_REG" to "Non-Register"
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filterItems) { (key, label) ->
@@ -1269,6 +1270,7 @@ fun WarehouseMovementAndSupplyChainTab(
                 "OUTBOUND_POSKO" -> WmsOrange
                 "ADJUSTMENT_OPNAME" -> WmsCyan
                 "DISTRIBUSI_DARURAT" -> WmsAmber
+                "DISTRIBUSI_DARURAT_NON_REG" -> Color(0xFF0284C7)
                 else -> Color(0xFFA855F7)
             }
             val typeLabel = when (mov.movementType) {
@@ -1276,9 +1278,14 @@ fun WarehouseMovementAndSupplyChainTab(
                 "OUTBOUND_POSKO" -> "DROPING POSKO"
                 "ADJUSTMENT_OPNAME" -> "OPNAME FISIK"
                 "DISTRIBUSI_DARURAT" -> "DARURAT NON-KTP"
+                "DISTRIBUSI_DARURAT_NON_REG" -> "DARURAT NON-REGISTER"
                 else -> "DISTRIBUSI NIK"
             }
-            val deltaText = if (mov.quantityDelta >= 0) "+${mov.quantityDelta}" else "${mov.quantityDelta}"
+            val deltaText = when {
+                mov.movementType == "DISTRIBUSI_DARURAT_NON_REG" -> "Non-SKU"
+                mov.quantityDelta >= 0 -> "+${mov.quantityDelta}"
+                else -> "${mov.quantityDelta}"
+            }
 
             Card(
                 shape = RoundedCornerShape(12.dp),
@@ -1313,17 +1320,29 @@ fun WarehouseMovementAndSupplyChainTab(
                             )
                         }
                         Text(
-                            text = "$deltaText ${mov.unit}",
-                            fontSize = 13.sp,
+                            text = if (mov.movementType == "DISTRIBUSI_DARURAT_NON_REG") {
+                                "Non-Register (${mov.unit})"
+                            } else {
+                                "$deltaText ${mov.unit}"
+                            },
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (mov.quantityDelta >= 0) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                            color = when {
+                                mov.movementType == "DISTRIBUSI_DARURAT_NON_REG" -> Color(0xFF7DD3FC)
+                                mov.quantityDelta >= 0 -> Color(0xFF86EFAC)
+                                else -> Color(0xFFFCA5A5)
+                            },
                             maxLines = 1,
                             softWrap = false
                         )
                     }
 
                     Text(
-                        text = "${mov.commodityName} (${mov.stockBefore} → ${mov.stockAfter} ${mov.unit})",
+                        text = if (mov.movementType == "DISTRIBUSI_DARURAT_NON_REG") {
+                            "${mov.commodityName} (Pengadaan/Bantuan Non-Register)"
+                        } else {
+                            "${mov.commodityName} (${mov.stockBefore} → ${mov.stockAfter} ${mov.unit})"
+                        },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

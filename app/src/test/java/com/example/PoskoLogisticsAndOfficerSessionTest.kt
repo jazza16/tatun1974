@@ -361,4 +361,83 @@ class PoskoLogisticsAndOfficerSessionTest {
         assertTrue(csv.contains("DARURAT NON-SCAN e-KTP"))
         assertTrue(csv.contains(urgencyReason))
     }
+
+    @Test
+    fun unregisteredEmergencyItemDistribution_withoutWarehouseStockDeduction_recordsAuditAndCsv() {
+        val repository = PoskoLogisticsRepository.createForInMemoryTest()
+        val stocksSnapshotBefore = repository.logisticStocks.value.associate { it.code to it.currentStock }
+        val posko = repository.poskoUnits.value.first()
+
+        // 1. Menolak item non-register dengan nama kosong/terlalu singkat
+        val invalidCustomItem = repository.distributeEmergencyRapidAid(
+            recipientName = "Budi Santoso",
+            beneficiaryAddressOrDesa = "Desa Tanah Rekah",
+            vulnerabilityGroup = "Umum / KK Terdampak",
+            recipientCountPersons = 3,
+            commodityCode = "",
+            quantity = 4,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "Kondisi mendesak kebutuhan pangan / air bersih / medis awal",
+            officerName = "Petugas Posko",
+            isUnregisteredItem = true,
+            customItemName = "ab",
+            customItemUnit = "Bungkus",
+            unregisteredItemSource = "Belanja Mendesak Lapangan / BTT"
+        )
+        assertTrue(invalidCustomItem.isFailure)
+
+        // 2. Berhasil menyalurkan item non-register tanpa mengubah stok gudang terdaftar
+        val customSource = "Dapur Umum / Stok Non-Register Posko"
+        val res = repository.distributeEmergencyRapidAid(
+            recipientName = "Budi Santoso (Posko Dapur Umum)",
+            recipientNikOptional = "",
+            beneficiaryAddressOrDesa = "Desa Tanah Rekah, Tenda Pengungsi 1",
+            vulnerabilityGroup = "Umum / KK Terdampak",
+            recipientCountPersons = 5,
+            commodityCode = "",
+            quantity = 12,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "Kebutuhan makan siang pengungsi mendesak",
+            officerName = "Petugas Posko",
+            isUnregisteredItem = true,
+            customItemName = "Nasi Bungkus Siap Saji",
+            customItemUnit = "Bungkus",
+            unregisteredItemSource = customSource
+        )
+        assertTrue("Distribusi item non-register wajib berhasil", res.isSuccess)
+        val rec = res.getOrThrow()
+        assertTrue(rec.isEmergencyInitialAction)
+        assertTrue(rec.isUnregisteredEmergencyItem)
+        assertTrue(rec.commodityCode.startsWith("NON-REG-"))
+        assertEquals("Nasi Bungkus Siap Saji", rec.commodityName)
+        assertEquals("Bungkus", rec.unit)
+        assertEquals(customSource, rec.unregisteredItemSource)
+
+        // 3. Stok gudang terdaftar tidak berkurang sama sekali
+        val stocksSnapshotAfter = repository.logisticStocks.value.associate { it.code to it.currentStock }
+        assertEquals(stocksSnapshotBefore, stocksSnapshotAfter)
+
+        // 4. Buku Besar Mutasi mencatat DISTRIBUSI_DARURAT_NON_REG dengan delta 0 (non-register)
+        assertTrue(
+            repository.movementLedger.value.any {
+                it.movementType == "DISTRIBUSI_DARURAT_NON_REG" &&
+                    it.referenceDocNo == rec.distributionId &&
+                    it.quantityDelta == 0 &&
+                    it.notes.contains(customSource)
+            }
+        )
+
+        // 5. Ekspor CSV memuat penanda [NON-REGISTER] dan sumber bantuan
+        val csv = PoskoStockOpnameExporter.buildStockOpnameCsvString(
+            stocks = repository.logisticStocks.value,
+            poskoUnits = repository.poskoUnits.value,
+            distributionLedger = repository.distributionLedger.value,
+            officerName = "Petugas Posko",
+            officerNip = "198501012010011001",
+            officerRole = "Operator",
+            documentPurpose = PoskoStockOpnameExporter.OFFICIAL_REPORT_PURPOSES[1]
+        )
+        assertTrue(csv.contains("[NON-REGISTER] Nasi Bungkus Siap Saji"))
+        assertTrue(csv.contains(customSource))
+    }
 }

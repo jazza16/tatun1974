@@ -385,7 +385,9 @@ data class NikAidDistributionRecord(
     val isEmergencyInitialAction: Boolean = false, // True jika distribusi tindakan awal darurat tanpa mekanisme Scan e-KTP
     val emergencyUrgencyReason: String = "", // Alasan mendesak penggunaan form tanpa Scan e-KTP
     val beneficiaryVillageOrAddress: String = "", // Desa / Kelurahan / Posko pengungsian penerima tindakan awal
-    val recipientCountPersons: Int = 1 // Jumlah jiwa terbantu dalam KK/kelompok penerima
+    val recipientCountPersons: Int = 1, // Jumlah jiwa terbantu dalam KK/kelompok penerima
+    val isUnregisteredEmergencyItem: Boolean = false, // True jika bantuan darurat belum/tidak terdaftar di stok register gudang
+    val unregisteredItemSource: String = "" // Sumber pengadaan mendesak / donatur spontan non-register
 ) {
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("distributionId", distributionId)
@@ -412,6 +414,8 @@ data class NikAidDistributionRecord(
         put("emergencyUrgencyReason", emergencyUrgencyReason)
         put("beneficiaryVillageOrAddress", beneficiaryVillageOrAddress)
         put("recipientCountPersons", recipientCountPersons)
+        put("isUnregisteredEmergencyItem", isUnregisteredEmergencyItem)
+        put("unregisteredItemSource", unregisteredItemSource)
     }
 
     companion object {
@@ -467,7 +471,9 @@ data class NikAidDistributionRecord(
                 isEmergencyInitialAction = isEmergencyInitial,
                 emergencyUrgencyReason = obj.optString("emergencyUrgencyReason", ""),
                 beneficiaryVillageOrAddress = obj.optString("beneficiaryVillageOrAddress", ""),
-                recipientCountPersons = obj.optInt("recipientCountPersons", 1).coerceAtLeast(1)
+                recipientCountPersons = obj.optInt("recipientCountPersons", 1).coerceAtLeast(1),
+                isUnregisteredEmergencyItem = obj.optBoolean("isUnregisteredEmergencyItem", false),
+                unregisteredItemSource = obj.optString("unregisteredItemSource", "")
             )
         }
     }
@@ -1684,6 +1690,9 @@ class PoskoLogisticsRepository internal constructor(
      * Form Distribusi Logistik Tindakan Awal Darurat (Tanpa Mekanisme Scan e-KTP)
      * untuk pemenuhan kebutuhan dasar warga terdampak/korban dengan alasan mendesak
      * sesuai UU 24/2007 Pasal 51-55 & Perka BNPB No. 13/2008.
+     *
+     * Mendukung item terdaftar di stok gudang maupun item non-register (pengadaan mendesak / BTT /
+     * dapur umum / bantuan spontan masyarakat yang belum tercatat di register aset gudang).
      */
     fun distributeEmergencyRapidAid(
         recipientName: String,
@@ -1695,7 +1704,11 @@ class PoskoLogisticsRepository internal constructor(
         quantity: Int,
         poskoCode: String,
         urgencyReason: String,
-        officerName: String
+        officerName: String,
+        isUnregisteredItem: Boolean = false,
+        customItemName: String = "",
+        customItemUnit: String = "Paket",
+        unregisteredItemSource: String = ""
     ): Result<NikAidDistributionRecord> {
         val cleanName = recipientName.trim()
         if (cleanName.length < 3) {
@@ -1729,6 +1742,17 @@ class PoskoLogisticsRepository internal constructor(
             )
         }
 
+        val cleanCustomItemName = customItemName.trim()
+        val cleanCustomItemUnit = customItemUnit.trim().ifBlank { "Paket" }
+        val cleanUnregisteredSource = unregisteredItemSource.trim().ifBlank {
+            "Belanja Mendesak Lapangan / Non-Register"
+        }
+        if (isUnregisteredItem && cleanCustomItemName.length < 3) {
+            return Result.failure(
+                IllegalArgumentException("Nama item bantuan non-register wajib diisi (minimal 3 huruf).")
+            )
+        }
+
         val cleanOptionalNik = recipientNikOptional.filter { it.isDigit() }
         val hasOptionalNik = cleanOptionalNik.isNotEmpty()
         val nikCheck = if (hasOptionalNik) {
@@ -1742,7 +1766,10 @@ class PoskoLogisticsRepository internal constructor(
                 )
             }
             val duplicate = _distributionLedger.value.firstOrNull {
-                it.recipientNik == cleanOptionalNik && it.commodityCode == commodityCode
+                it.recipientNik == cleanOptionalNik && (
+                    (!isUnregisteredItem && it.commodityCode == commodityCode) ||
+                        (isUnregisteredItem && it.commodityName.equals(cleanCustomItemName, ignoreCase = true))
+                    )
             }
             if (duplicate != null) {
                 return Result.failure(
@@ -1756,27 +1783,52 @@ class PoskoLogisticsRepository internal constructor(
             null
         }
 
-        val commodity = _logisticStocks.value.firstOrNull { it.code == commodityCode }
-            ?: return Result.failure(IllegalArgumentException("Komoditas logistik tidak ditemukan."))
+        val now = nowIsoString()
+        val seq = emergencyDistributionSeq.getAndIncrement()
+        val resolvedId = "DAR-${System.currentTimeMillis().toString().takeLast(6)}-$seq"
 
-        if (commodity.currentStock < quantity) {
-            return Result.failure(
-                IllegalStateException(
-                    "Stok Tidak Cukup: Sisa stok ${commodity.name} hanya ${commodity.currentStock} ${commodity.unit}."
+        val resolvedCommodityCode: String
+        val resolvedCommodityName: String
+        val resolvedUnit: String
+        val stockBefore: Int
+        val stockAfter: Int
+        val registeredCommodity: PoskoLogisticCommodity?
+
+        if (isUnregisteredItem) {
+            val slug = cleanCustomItemName.uppercase(Locale.US)
+                .replace(Regex("[^A-Z0-9]+"), "")
+                .take(8)
+                .ifBlank { "ITEM" }
+            resolvedCommodityCode = "NON-REG-$slug-$seq"
+            resolvedCommodityName = cleanCustomItemName
+            resolvedUnit = cleanCustomItemUnit
+            stockBefore = 0
+            stockAfter = 0
+            registeredCommodity = null
+        } else {
+            val commodity = _logisticStocks.value.firstOrNull { it.code == commodityCode }
+                ?: return Result.failure(IllegalArgumentException("Komoditas logistik tidak ditemukan."))
+
+            if (commodity.currentStock < quantity) {
+                return Result.failure(
+                    IllegalStateException(
+                        "Stok Tidak Cukup: Sisa stok ${commodity.name} hanya ${commodity.currentStock} ${commodity.unit}."
+                    )
                 )
+            }
+
+            stockBefore = commodity.currentStock
+            stockAfter = stockBefore - quantity
+            updateCommodityStock(
+                code = commodityCode,
+                newStock = stockAfter
             )
+            resolvedCommodityCode = commodity.code
+            resolvedCommodityName = commodity.name
+            resolvedUnit = commodity.unit
+            registeredCommodity = commodity
         }
 
-        val stockBefore = commodity.currentStock
-        val stockAfter = stockBefore - quantity
-        val now = nowIsoString()
-
-        updateCommodityStock(
-            code = commodityCode,
-            newStock = stockAfter
-        )
-
-        val resolvedId = "DAR-${System.currentTimeMillis().toString().takeLast(6)}-${emergencyDistributionSeq.getAndIncrement()}"
         val resolvedNik = if (hasOptionalNik) cleanOptionalNik else "DARURAT-NON-KTP"
         val resolvedRegionCode = nikCheck?.regionCode6.orEmpty().ifBlank { "DARURAT" }
         val resolvedRegionLabel = nikCheck?.regionSummaryLabel?.takeIf { it.isNotBlank() }
@@ -1789,10 +1841,10 @@ class PoskoLogisticsRepository internal constructor(
             recipientNoKk = "",
             recipientName = cleanName,
             vulnerabilityGroup = vulnerabilityGroup.ifBlank { "Umum / KK Terdampak" },
-            commodityCode = commodity.code,
-            commodityName = commodity.name,
+            commodityCode = resolvedCommodityCode,
+            commodityName = resolvedCommodityName,
             quantity = quantity,
-            unit = commodity.unit,
+            unit = resolvedUnit,
             poskoCode = poskoCode,
             distributedByOfficer = officerName.ifBlank { "Petugas Posko" },
             timestampIso = now,
@@ -1807,32 +1859,58 @@ class PoskoLogisticsRepository internal constructor(
             isEmergencyInitialAction = true,
             emergencyUrgencyReason = cleanUrgencyReason,
             beneficiaryVillageOrAddress = cleanAddress,
-            recipientCountPersons = recipientCountPersons
+            recipientCountPersons = recipientCountPersons,
+            isUnregisteredEmergencyItem = isUnregisteredItem,
+            unregisteredItemSource = if (isUnregisteredItem) cleanUnregisteredSource else ""
         )
 
         _distributionLedger.value = listOf(record) + _distributionLedger.value
         saveDistributionLedger()
 
-        appendMovement(
-            WarehouseMovementRecord(
-                movementId = generateRefCode("MOV-DAR"),
-                movementType = "DISTRIBUSI_DARURAT",
-                commodityCode = commodity.code,
-                commodityName = commodity.name,
-                quantityDelta = -quantity,
-                stockBefore = stockBefore,
-                stockAfter = stockAfter,
-                unit = commodity.unit,
-                batchNumber = commodity.batchNumber,
-                warehouseZone = commodity.warehouseZone,
-                rackBinLocation = commodity.rackBinLocation,
-                sourceOrDestination = "TINDAKAN AWAL NON-KTP • ${record.recipientName} ($cleanAddress / $poskoCode)",
-                referenceDocNo = record.distributionId,
-                notes = "Distribusi Darurat Awal tanpa Scan e-KTP ($recipientCountPersons Jiwa • ${record.vulnerabilityGroup}) • Alasan mendesak: $cleanUrgencyReason",
-                officerName = record.distributedByOfficer,
-                timestampIso = now
+        if (isUnregisteredItem) {
+            appendMovement(
+                WarehouseMovementRecord(
+                    movementId = generateRefCode("MOV-NREG"),
+                    movementType = "DISTRIBUSI_DARURAT_NON_REG",
+                    commodityCode = resolvedCommodityCode,
+                    commodityName = resolvedCommodityName,
+                    quantityDelta = 0, // Non-register tidak memotong saldo stok gudang terdaftar
+                    stockBefore = 0,
+                    stockAfter = 0,
+                    unit = resolvedUnit,
+                    batchNumber = "NON-REGISTER",
+                    warehouseZone = "LAPANGAN-DARURAT",
+                    rackBinLocation = "NON-SKU",
+                    sourceOrDestination = "NON-REGISTER ($cleanUnregisteredSource) → ${record.recipientName} ($cleanAddress / $poskoCode)",
+                    referenceDocNo = record.distributionId,
+                    notes = "Distribusi Item Non-Register ($quantity $resolvedUnit • $recipientCountPersons Jiwa • ${record.vulnerabilityGroup}) • Sumber: $cleanUnregisteredSource • Alasan mendesak: $cleanUrgencyReason",
+                    officerName = record.distributedByOfficer,
+                    timestampIso = now
+                )
             )
-        )
+        } else {
+            val commodity = registeredCommodity!!
+            appendMovement(
+                WarehouseMovementRecord(
+                    movementId = generateRefCode("MOV-DAR"),
+                    movementType = "DISTRIBUSI_DARURAT",
+                    commodityCode = commodity.code,
+                    commodityName = commodity.name,
+                    quantityDelta = -quantity,
+                    stockBefore = stockBefore,
+                    stockAfter = stockAfter,
+                    unit = commodity.unit,
+                    batchNumber = commodity.batchNumber,
+                    warehouseZone = commodity.warehouseZone,
+                    rackBinLocation = commodity.rackBinLocation,
+                    sourceOrDestination = "TINDAKAN AWAL NON-KTP • ${record.recipientName} ($cleanAddress / $poskoCode)",
+                    referenceDocNo = record.distributionId,
+                    notes = "Distribusi Darurat Awal tanpa Scan e-KTP ($recipientCountPersons Jiwa • ${record.vulnerabilityGroup}) • Alasan mendesak: $cleanUrgencyReason",
+                    officerName = record.distributedByOfficer,
+                    timestampIso = now
+                )
+            )
+        }
 
         return Result.success(record)
     }
@@ -2147,6 +2225,13 @@ class PoskoLogisticsRepository internal constructor(
             "Kondisi mendesak kebutuhan pangan / air bersih / medis awal",
             "Antrean pengungsi massal darurat (tindakan cepat)",
             "Lokasi terdampak gelap / listrik padam (scan tidak memadai)"
+        )
+
+        val UNREGISTERED_ITEM_SOURCE_PRESETS = listOf(
+            "Belanja Mendesak Lapangan / BTT",
+            "Bantuan Spontan Masyarakat / Donatur",
+            "Dapur Umum / Stok Non-Register Posko",
+            "Pinjam Pakai / Swadaya Desa Terdampak"
         )
 
         private const val PREFS_NAME = "sipagar_posko_logistics_offline_prefs"

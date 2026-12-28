@@ -140,6 +140,7 @@ fun PoskoLogisticsManagementScreen(
     BackHandler { onClose() }
 
     val repository = remember { PoskoLogisticsRepository.getInstance(context) }
+    val trcRepository = remember { com.example.data.repository.TrcRapidAssessmentRepository.getInstance(context) }
 
     val poskoUnits by repository.poskoUnits.collectAsStateWithLifecycle()
     val logisticStocks by repository.logisticStocks.collectAsStateWithLifecycle()
@@ -147,6 +148,7 @@ fun PoskoLogisticsManagementScreen(
     val movementLedger by repository.movementLedger.collectAsStateWithLifecycle()
     val dalaLockedSnapshot by repository.dalaLockedSnapshot.collectAsStateWithLifecycle()
     val trcFollowUpRequests by repository.trcFollowUpRequests.collectAsStateWithLifecycle()
+    val trcAssessment by trcRepository.assessment.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var distributionFormMode by rememberSaveable { mutableStateOf("SCAN_EKTP") }
@@ -506,6 +508,9 @@ fun PoskoLogisticsManagementScreen(
                     poskoUnits = poskoUnits,
                     distributionLedger = distributionLedger,
                     officerName = officerName,
+                    officerNip = officerNip,
+                    officerRole = officerRole,
+                    activeIncidentCode = trcAssessment.incidentCode,
                     selectedMode = distributionFormMode,
                     onModeChange = { distributionFormMode = it },
                     onDistribute = { nik, kk, name, vuln, commodityCode, qty, poskoCode, allowOutside, verifierRole, domicileReason, verifiedByScan, scanSource ->
@@ -525,7 +530,7 @@ fun PoskoLogisticsManagementScreen(
                             ktpScanSource = scanSource
                         )
                     },
-                    onDistributeEmergency = { name, optionalNik, address, vuln, personCount, commodityCode, qty, poskoCode, urgencyReason ->
+                    onDistributeEmergency = { name, optionalNik, address, vuln, personCount, commodityCode, qty, poskoCode, urgencyReason, isUnreg, customName, customUnit, unregSource ->
                         repository.distributeEmergencyRapidAid(
                             recipientName = name,
                             recipientNikOptional = optionalNik,
@@ -536,7 +541,11 @@ fun PoskoLogisticsManagementScreen(
                             quantity = qty,
                             poskoCode = poskoCode,
                             urgencyReason = urgencyReason,
-                            officerName = officerName
+                            officerName = officerName,
+                            isUnregisteredItem = isUnreg,
+                            customItemName = customName,
+                            customItemUnit = customUnit,
+                            unregisteredItemSource = unregSource
                         )
                     }
                 )
@@ -2141,10 +2150,13 @@ private fun PoskoNikAidDistributionTab(
     poskoUnits: List<PoskoRefugeeUnit>,
     distributionLedger: List<com.example.data.repository.NikAidDistributionRecord>,
     officerName: String,
+    officerNip: String,
+    officerRole: String,
+    activeIncidentCode: String,
     selectedMode: String,
     onModeChange: (String) -> Unit,
     onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String, Boolean, String) -> Result<com.example.data.repository.NikAidDistributionRecord>,
-    onDistributeEmergency: (String, String, String, String, Int, String, Int, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
+    onDistributeEmergency: (String, String, String, String, Int, String, Int, String, String, Boolean, String, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
 ) {
     val context = LocalContext.current
     var nikInput by rememberSaveable { mutableStateOf("") }
@@ -2319,11 +2331,19 @@ private fun PoskoNikAidDistributionTab(
 
         if (selectedMode == "DARURAT_NON_KTP") {
             item {
+                val emergencyRecords = remember(distributionLedger) {
+                    distributionLedger.filter { it.isEmergencyInitialAction }
+                }
                 EmergencyLogisticsDistributionForm(
                     logisticStocks = logisticStocks,
                     poskoUnits = poskoUnits,
                     selectedPoskoCode = selectedPoskoCode,
                     onSelectPoskoCode = { selectedPoskoCode = it },
+                    emergencyRecords = emergencyRecords,
+                    officerName = officerName,
+                    officerNip = officerNip,
+                    officerRole = officerRole,
+                    activeIncidentCode = activeIncidentCode,
                     onSubmitEmergencyDistribution = onDistributeEmergency
                 )
             }
