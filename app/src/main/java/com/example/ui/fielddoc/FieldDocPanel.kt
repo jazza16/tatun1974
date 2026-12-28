@@ -114,6 +114,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -241,6 +244,18 @@ fun FieldDocPanel(
     DisposableEffect(viewModel.syncManager, context) {
         viewModel.syncManager.observeConnectivityAndSync(context, scope)
         onDispose { viewModel.syncManager.unregisterConnectivityObserver(context) }
+    }
+
+    // Pulihkan foto kamera yang sudah tersimpan di field_docs_temp bila callback ActivityResult terputus (HP RAM kecil)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.recoverPendingCameraIfNeeded(hasLocationPermission(context))
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val docs by viewModel.docs.collectAsStateWithLifecycle()

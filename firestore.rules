@@ -2738,7 +2738,8 @@ service cloud.firestore {
           && request.resource.data.fotoHash is string;
       allow delete: if request.auth != null
           && (resource.data.petugasNip == request.auth.uid
-              || get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa']);
+              || get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.nip == resource.data.petugasNip
+              || get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'admin', 'Admin']);
     }
 
     match /field_doc_report_links/{linkId} {
@@ -2748,7 +2749,7 @@ service cloud.firestore {
 
     match /field_doc_audit_logs/{logId} {
       allow read: if request.auth != null
-          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator'];
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.role in ['Manajer', 'Kalaksa', 'Operator', 'admin', 'Admin'];
       allow create: if request.auth != null
           && request.resource.data.action in ['FIELD_DOC_CREATE', 'FIELD_DOC_LINK_REPORT', 'FIELD_DOC_DELETE']
           && request.resource.data.timestamp is number;

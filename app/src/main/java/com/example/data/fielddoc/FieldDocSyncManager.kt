@@ -8,10 +8,15 @@ import android.net.NetworkRequest
 import android.net.Uri
 import android.util.Log
 import com.example.data.local.OfficerAuthManager
+import com.example.security.AppCheckHelper
 import com.example.training.SandboxTrainingManager
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageException
+import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +26,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Ringkasan hasil sinkronisasi Dokumentasi Lapangan agar UI dapat menampilkan
+ * penyebab kegagalan nyata (bukan pesan generik offline/server sibuk).
+ */
+data class FieldDocSyncResult(
+    val allSucceeded: Boolean,
+    val syncedCount: Int = 0,
+    val failedCount: Int = 0,
+    val lastErrorSummary: String? = null,
+    val authMissing: Boolean = false
+)
 
 /**
  * Manajer sinkronisasi offline-first untuk modul Dokumentasi Lapangan Real-Time.
@@ -53,10 +70,19 @@ class FieldDocSyncManager(
      * Mengunggah seluruh antrean `field_documentations` berstatus `PENDING_RELAY`
      * ke Firebase Storage & Cloud Firestore secara idempoten.
      */
-    suspend fun syncPendingToFirestore(): Boolean = syncMutex.withLock {
+    suspend fun syncPendingToFirestore(): Boolean = syncPendingWithResult().allSucceeded
+
+    /**
+     * Versi terperinci dari [syncPendingToFirestore] yang mengembalikan jumlah item
+     * berhasil/gagal beserta ringkasan error yang dapat ditampilkan ke UI/log.
+     */
+    suspend fun syncPendingWithResult(): FieldDocSyncResult = syncMutex.withLock {
         if (isDemoOrSandboxActive()) {
             Log.d(TAG, "Mode Demo/Sandbox aktif; sinkronisasi Dokumentasi Lapangan tetap lokal.")
-            return@withLock false
+            return@withLock FieldDocSyncResult(
+                allSucceeded = false,
+                lastErrorSummary = "Mode Demo/Sandbox aktif — data disimpan lokal."
+            )
         }
 
         val pendingDocs = try {
@@ -65,27 +91,67 @@ class FieldDocSyncManager(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Gagal membaca antrean field_documentations: ${e.message}")
-            return@withLock false
+            return@withLock FieldDocSyncResult(
+                allSucceeded = false,
+                lastErrorSummary = "Gagal membaca antrean lokal."
+            )
         }
 
-        if (pendingDocs.isEmpty()) return@withLock true
+        if (pendingDocs.isEmpty()) {
+            return@withLock FieldDocSyncResult(allSucceeded = true)
+        }
 
-        var allSucceeded = true
+        // Pastikan App Check dipanaskan secara aman (dengan backoff otomatis saat 403/rate limit)
+        AppCheckHelper.warmUpTokenAsync(TAG)
+
+        // Pastikan sesi Firebase Auth tersedia karena storage.rules & firestore.rules mewajibkan request.auth != null
+        val authUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (authUser == null) {
+            val msg = "Sesi Firebase Auth belum aktif. Silakan login ulang petugas untuk sinkronisasi."
+            Log.w(TAG, "Sinkronisasi ditunda: $msg (pending=${pendingDocs.size})")
+            return@withLock FieldDocSyncResult(
+                allSucceeded = false,
+                failedCount = pendingDocs.size,
+                lastErrorSummary = msg,
+                authMissing = true
+            )
+        }
+
+        var syncedCount = 0
+        var failedCount = 0
+        var lastError: String? = null
+
+        val jpegMetadata = StorageMetadata.Builder()
+            .setContentType(CONTENT_TYPE_JPEG)
+            .build()
 
         for (doc in pendingDocs) {
             try {
-                val localFile = File(doc.fotoPath)
-                if (!localFile.exists() || !localFile.isFile) {
-                    allSucceeded = false
-                    Log.w(TAG, "File lokal tidak ditemukan untuk docId=${doc.docId}: ${doc.fotoPath}")
-                    continue
+                // Lewati upload ulang jika URL download HTTPS sudah pernah tersimpan (mis. Storage sukses, Firestore sempat gagal)
+                val existingHttpsUrl = doc.fotoUri?.takeIf {
+                    it.startsWith("https://", ignoreCase = true)
                 }
 
-                val storageRef = storage.reference
-                    .child("$STORAGE_ROOT/${doc.incidentId}/${doc.docId}.jpg")
+                val downloadUrl = if (existingHttpsUrl != null) {
+                    existingHttpsUrl
+                } else {
+                    val localFile = File(doc.fotoPath)
+                    if (!localFile.exists() || !localFile.isFile || localFile.length() <= 0L) {
+                        failedCount++
+                        lastError = "Berkas foto lokal tidak ditemukan (${doc.docId.take(6)})."
+                        Log.w(TAG, "File lokal tidak ditemukan/kosong untuk docId=${doc.docId}: ${doc.fotoPath}")
+                        continue
+                    }
 
-                storageRef.putFile(Uri.fromFile(localFile)).await()
-                val downloadUrl = storageRef.downloadUrl.await().toString()
+                    val storageRef = storage.reference
+                        .child("$STORAGE_ROOT/${doc.incidentId}/${doc.docId}.jpg")
+
+                    storageRef.putFile(Uri.fromFile(localFile), jpegMetadata).await()
+                    val url = storageRef.downloadUrl.await().toString()
+                    // Simpan URL HTTPS lebih awal agar jika tulis Firestore gagal, retry berikutnya tidak mengunggah ulang foto
+                    runCatching { dao.updateSyncAndUri(doc.docId, SYNC_PENDING_RELAY, url) }
+                    url
+                }
 
                 firestore.collection(COL_FIELD_DOCUMENTATIONS)
                     .document(doc.docId)
@@ -93,15 +159,31 @@ class FieldDocSyncManager(
                     .await()
 
                 dao.updateSyncAndUri(doc.docId, SYNC_SENT_CLOUD, downloadUrl)
+                syncedCount++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                allSucceeded = false
-                Log.w(TAG, "Sinkronisasi dokumentasi ${doc.docId} gagal (tetap PENDING_RELAY): ${e.message}")
+                failedCount++
+                val summary = formatSyncError(e)
+                lastError = summary
+                Log.w(
+                    TAG,
+                    "Sinkronisasi dokumentasi ${doc.docId} gagal (tetap PENDING_RELAY): $summary | raw=${e.message}"
+                )
             }
         }
 
-        allSucceeded
+        val allSucceeded = failedCount == 0
+        if (!allSucceeded) {
+            FieldDocSyncWorker.enqueueWhenConnected(appContext)
+        }
+
+        FieldDocSyncResult(
+            allSucceeded = allSucceeded,
+            syncedCount = syncedCount,
+            failedCount = failedCount,
+            lastErrorSummary = lastError
+        )
     }
 
     /**
@@ -113,6 +195,14 @@ class FieldDocSyncManager(
             Log.d(TAG, "Mode Demo/Sandbox aktif; sinkronisasi field_doc_report_links tetap lokal.")
             return@withLock false
         }
+
+        val authUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (authUser == null) {
+            Log.w(TAG, "Sinkronisasi tautan ditunda: sesi Firebase Auth belum aktif.")
+            return@withLock false
+        }
+
+        AppCheckHelper.warmUpTokenAsync(TAG)
 
         val links = try {
             dao.getAllLinks()
@@ -135,7 +225,7 @@ class FieldDocSyncManager(
                 throw e
             } catch (e: Exception) {
                 allSucceeded = false
-                Log.w(TAG, "Sinkronisasi tautan ${link.linkId} gagal: ${e.message}")
+                Log.w(TAG, "Sinkronisasi tautan ${link.linkId} gagal: ${formatSyncError(e)}")
             }
         }
 
@@ -257,9 +347,57 @@ class FieldDocSyncManager(
             "linkedByNip" to linkedByNip
         )
 
+    private fun formatSyncError(error: Exception): String {
+        return when (error) {
+            is StorageException -> {
+                val http = error.httpResultCode
+                val code = error.errorCode
+                when {
+                    code == StorageException.ERROR_OBJECT_NOT_FOUND || http == 404 ->
+                        "Storage 404 (-13010) — cek bucket/rules Firebase Storage."
+                    code == StorageException.ERROR_NOT_AUTHORIZED || http == 403 ->
+                        "Storage 403 — ditolak rules/App Check/contentType."
+                    code == StorageException.ERROR_NOT_AUTHENTICATED || http == 401 ->
+                        "Storage 401 — sesi login petugas belum aktif."
+                    code == StorageException.ERROR_RETRY_LIMIT_EXCEEDED ->
+                        "Batas waktu upload Storage habis (jaringan lambat)."
+                    else ->
+                        "Gagal upload Storage (kode=$code, HTTP=$http)."
+                }
+            }
+            is FirebaseFirestoreException -> {
+                when (error.code) {
+                    FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                        "Firestore PERMISSION_DENIED — cek sesi/rules petugas."
+                    FirebaseFirestoreException.Code.UNAUTHENTICATED ->
+                        "Firestore UNAUTHENTICATED — login ulang petugas."
+                    FirebaseFirestoreException.Code.UNAVAILABLE,
+                    FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ->
+                        "Jaringan/server Firestore sibuk."
+                    else ->
+                        "Gagal tulis Firestore (${error.code.name})."
+                }
+            }
+            else -> {
+                val msg = error.message.orEmpty()
+                when {
+                    msg.contains("App Check", ignoreCase = true) || msg.contains("403", ignoreCase = true) ->
+                        "Ditolak App Check / HTTP 403."
+                    msg.contains("Unable to resolve host", ignoreCase = true) ||
+                        msg.contains("timeout", ignoreCase = true) ||
+                        msg.contains("network", ignoreCase = true) ->
+                        "Perangkat offline / sinyal lemah."
+                    else ->
+                        msg.take(80).ifBlank { "Kesalahan tidak diketahui." }
+                }
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "FieldDocSyncManager"
         private const val STORAGE_ROOT = "field_docs"
+        private const val CONTENT_TYPE_JPEG = "image/jpeg"
         const val COL_FIELD_DOCUMENTATIONS = "field_documentations"
         const val COL_FIELD_DOC_REPORT_LINKS = "field_doc_report_links"
         const val SYNC_PENDING_RELAY = "PENDING_RELAY"

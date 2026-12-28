@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.fielddoc.FieldDocKegiatan
 import com.example.data.fielddoc.FieldDocManager
 import com.example.data.fielddoc.FieldDocSyncManager
+import com.example.data.fielddoc.FieldDocSyncWorker
 import com.example.data.fielddoc.FieldDocumentationEntity
 import com.example.data.local.AppDatabase
 import com.example.data.local.FirestoreHelper
@@ -32,6 +33,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +48,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 
 /**
@@ -150,6 +154,9 @@ class FieldDocViewModel(
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastEvents = _toastEvents.asSharedFlow()
 
+    private val isHandlingCameraResult = AtomicBoolean(false)
+    private var pendingRecoveryJob: Job? = null
+
     init {
         viewModelScope.launch(exceptionHandler) {
             val logo = withContext(Dispatchers.IO) {
@@ -160,6 +167,7 @@ class FieldDocViewModel(
             _bpbdLogo.value = logo
         }
         restoreBitmapIfNeeded(photoUri.value)
+        recoverPendingCameraIfNeeded(hasLocationPerm = false)
     }
 
     fun setIncidentId(incidentId: String) {
@@ -198,12 +206,14 @@ class FieldDocViewModel(
     }
 
     fun clearCapturedForm() {
+        val oldTempUri = savedStateHandle.get<String?>(KEY_PHOTO_URI)
         _capturedBitmap.value = null
         savedStateHandle[KEY_PHOTO_URI] = null
         savedStateHandle[KEY_JUDUL] = ""
         savedStateHandle[KEY_DESKRIPSI] = ""
         savedStateHandle[KEY_KEGIATAN] = FieldDocKegiatan.EVAKUASI
         _judulError.value = null
+        cleanupTempFileFromUriAsync(oldTempUri)
     }
 
     /**
@@ -244,48 +254,116 @@ class FieldDocViewModel(
         emitToast("Tidak dapat membuka kamera: ${error.message ?: "Kamera tidak tersedia"}")
     }
 
-    fun onCameraCaptureResult(success: Boolean, hasLocationPerm: Boolean) {
-        viewModelScope.launch(exceptionHandler) {
-            val savedUriStr = savedStateHandle.get<String?>(KEY_PENDING_CAMERA_URI)
-                ?: withContext(Dispatchers.IO) { cameraPrefs.getString(KEY_PENDING_CAMERA_URI, null) }
-            val savedPath = savedStateHandle.get<String?>(KEY_PENDING_CAMERA_PATH)
-                ?: withContext(Dispatchers.IO) { cameraPrefs.getString(KEY_PENDING_CAMERA_PATH, null) }
+    /**
+     * Dipanggil saat `ON_RESUME` dan `init` untuk memulihkan foto yang sudah ditulis kamera
+     * ke `field_docs_temp/` apabila callback `ActivityResult` terputus akibat rekreasi Activity
+     * pada HP RAM terbatas.
+     */
+    fun recoverPendingCameraIfNeeded(hasLocationPerm: Boolean) {
+        if (_capturedBitmap.value != null || _isLaunchingCamera.value || _isDecodingImage.value) return
+        if (isHandlingCameraResult.get() || pendingRecoveryJob?.isActive == true) return
+        pendingRecoveryJob = viewModelScope.launch(exceptionHandler) {
+            // Beri waktu agar callback ActivityResult resmi berjalan lebih dulu bila tersedia
+            delay(500L)
+            if (_capturedBitmap.value != null || _isLaunchingCamera.value || _isDecodingImage.value) return@launch
+            if (!isHandlingCameraResult.compareAndSet(false, true)) return@launch
+            try {
+                val pending = withContext(Dispatchers.IO) {
+                    val path = savedStateHandle.get<String?>(KEY_PENDING_CAMERA_PATH)
+                        ?: cameraPrefs.getString(KEY_PENDING_CAMERA_PATH, null)
+                    val uriStr = savedStateHandle.get<String?>(KEY_PENDING_CAMERA_URI)
+                        ?: cameraPrefs.getString(KEY_PENDING_CAMERA_URI, null)
+                    path to uriStr
+                }
+                val (savedPath, savedUriStr) = pending
+                if (savedPath.isNullOrBlank() && savedUriStr.isNullOrBlank()) return@launch
 
-            clearPendingCameraStateAsync(deleteEmptyOrFailedPath = null)
+                val validFile = withContext(Dispatchers.IO) {
+                    awaitValidImageFile(savedPath, maxAttempts = 2, delayMs = 200L)
+                }
+                if (validFile == null) return@launch
 
-            if (!success) {
-                val recoveredValidFile = withContext(Dispatchers.IO) {
-                    val file = savedPath?.takeIf { it.isNotBlank() }?.let { File(it) }
-                    if (file != null && file.exists() && file.length() > 1024L && isValidImageFile(file)) {
-                        file
-                    } else {
-                        runCatching { file?.takeIf { it.exists() && it.length() == 0L }?.delete() }
-                        null
+                val loaded = loadBitmapInternal(
+                    sourceUri = Uri.fromFile(validFile),
+                    fallbackPath = validFile.absolutePath,
+                    copyContentToLocal = false
+                )
+                if (loaded) {
+                    revokeCameraUriIfPresent(savedUriStr)
+                    clearPendingCameraStateAsync(deleteEmptyOrFailedPath = null)
+                    emitToast("Foto kamera berhasil dipulihkan.")
+                    if (gpsLat.value == null && hasLocationPerm) {
+                        triggerGpsFetch()
                     }
                 }
-                if (recoveredValidFile == null) {
+            } finally {
+                isHandlingCameraResult.set(false)
+            }
+        }
+    }
+
+    fun onCameraCaptureResult(success: Boolean, hasLocationPerm: Boolean) {
+        pendingRecoveryJob?.cancel()
+        pendingRecoveryJob = null
+        if (!isHandlingCameraResult.compareAndSet(false, true)) return
+        viewModelScope.launch(exceptionHandler) {
+            try {
+                val savedUriStr = savedStateHandle.get<String?>(KEY_PENDING_CAMERA_URI)
+                    ?: withContext(Dispatchers.IO) { cameraPrefs.getString(KEY_PENDING_CAMERA_URI, null) }
+                val savedPath = savedStateHandle.get<String?>(KEY_PENDING_CAMERA_PATH)
+                    ?: withContext(Dispatchers.IO) { cameraPrefs.getString(KEY_PENDING_CAMERA_PATH, null) }
+
+                // Beri jeda singkat untuk kamera OEM yang masih mem-flush berkas JPEG saat kembali
+                val validLocalFile = withContext(Dispatchers.IO) {
+                    awaitValidImageFile(
+                        savedPath,
+                        maxAttempts = if (success) 5 else 3,
+                        delayMs = 220L
+                    )
+                }
+
+                // Prioritaskan berkas lokal langsung agar bebas kendala flush/lock FileProvider
+                val resolvedUri = when {
+                    validLocalFile != null -> Uri.fromFile(validLocalFile)
+                    success -> savedUriStr?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                    else -> null
+                }
+
+                if (resolvedUri == null) {
+                    val fileExistedNonEmpty = withContext(Dispatchers.IO) {
+                        savedPath?.takeIf { it.isNotBlank() }?.let { p ->
+                            val f = File(p)
+                            f.exists() && f.length() > 0L
+                        } == true
+                    }
+                    revokeCameraUriIfPresent(savedUriStr)
+                    clearPendingCameraStateAsync(deleteEmptyOrFailedPath = savedPath)
+                    if (!success && !fileExistedNonEmpty) {
+                        emitToast("Pemotretan dibatalkan. Silakan ulangi bila perlu.")
+                    } else {
+                        emitSnackbar("Foto belum terbaca dari kamera. Silakan ulangi pemotretan.")
+                    }
                     return@launch
                 }
-            }
 
-            val resolvedUri = withContext(Dispatchers.IO) {
-                val parsed = savedUriStr?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                if (parsed != null) {
-                    parsed
+                val loaded = loadBitmapInternal(
+                    sourceUri = resolvedUri,
+                    fallbackPath = validLocalFile?.absolutePath ?: savedPath,
+                    copyContentToLocal = false
+                )
+
+                revokeCameraUriIfPresent(savedUriStr)
+                if (loaded) {
+                    clearPendingCameraStateAsync(deleteEmptyOrFailedPath = null)
+                    // Picu GPS setelah decode selesai agar tekanan memori saat kembali dari kamera tetap rendah
+                    if (gpsLat.value == null && hasLocationPerm) {
+                        triggerGpsFetch()
+                    }
                 } else {
-                    val file = savedPath?.takeIf { it.isNotBlank() }?.let { File(it) }
-                    if (file != null && file.exists() && file.length() > 0L) Uri.fromFile(file) else null
+                    clearPendingCameraStateAsync(deleteEmptyOrFailedPath = null)
                 }
-            }
-
-            if (resolvedUri == null) {
-                emitToast("Hasil foto tidak ditemukan. Silakan ulangi pemotretan.")
-                return@launch
-            }
-
-            loadBitmapInternal(sourceUri = resolvedUri, fallbackPath = savedPath, copyContentToLocal = false)
-            if (gpsLat.value == null && hasLocationPerm) {
-                triggerGpsFetch()
+            } finally {
+                isHandlingCameraResult.set(false)
             }
         }
     }
@@ -316,9 +394,9 @@ class FieldDocViewModel(
         sourceUri: Uri,
         fallbackPath: String?,
         copyContentToLocal: Boolean
-    ) {
+    ): Boolean {
         _isDecodingImage.value = true
-        try {
+        return try {
             val result = withContext(Dispatchers.IO) {
                 var effectiveUri = sourceUri
                 var persistedLocalPath: String? = fallbackPath
@@ -333,15 +411,11 @@ class FieldDocViewModel(
                     }
                 }
 
-                val decoded = decodeSampledAndRotatedBitmap(appContext, effectiveUri, MAX_PREVIEW_SIDE_PX)
-                    ?: persistedLocalPath?.let { path ->
-                        val f = File(path)
-                        if (f.exists() && f.length() > 0L) {
-                            decodeSampledAndRotatedBitmap(appContext, Uri.fromFile(f), MAX_PREVIEW_SIDE_PX)
-                        } else {
-                            null
-                        }
-                    }
+                // Prioritaskan decode langsung dari file lokal jika tersedia
+                val directFileUri = persistedLocalPath?.let { Uri.fromFile(File(it)) }
+                val decoded = directFileUri?.let {
+                    decodeSampledAndRotatedBitmap(appContext, it, MAX_PREVIEW_SIDE_PX)
+                } ?: decodeSampledAndRotatedBitmap(appContext, effectiveUri, MAX_PREVIEW_SIDE_PX)
 
                 val stableUriString = persistedLocalPath?.let { Uri.fromFile(File(it)).toString() }
                     ?: effectiveUri.toString()
@@ -354,14 +428,17 @@ class FieldDocViewModel(
                 savedStateHandle[KEY_PHOTO_URI] = stableUri
                 _capturedBitmap.value = decoded
                 _judulError.value = null
+                true
             } else {
                 emitSnackbar("Gagal memuat foto. Format berkas tidak didukung atau memori penuh.")
+                false
             }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
             Log.e(TAG, "Gagal decode foto dokumentasi lapangan", t)
             emitSnackbar("Gagal memproses foto: ${t.message ?: "Silakan coba ulang."}")
+            false
         } finally {
             _isDecodingImage.value = false
         }
@@ -421,15 +498,19 @@ class FieldDocViewModel(
                     petugasRole = officerRole
                 )
                 clearCapturedForm()
-                emitSnackbar("Dokumentasi tersimpan, akan di-sync saat online")
+                // Jadwalkan WorkManager agar antrean tetap terkirim walau panel segera ditutup
+                FieldDocSyncWorker.enqueueWhenConnected(appContext)
+                emitSnackbar("Dokumentasi tersimpan, menyinkronkan ke cloud...")
 
                 _isSyncing.value = true
                 try {
-                    val synced = withContext(Dispatchers.IO) {
-                        syncManager.syncPendingToFirestore()
+                    val syncResult = withContext(Dispatchers.IO) {
+                        syncManager.syncPendingWithResult()
                     }
-                    if (synced) {
+                    if (syncResult.allSucceeded) {
                         emitSnackbar("Dokumentasi berhasil disinkronkan")
+                    } else if (!syncResult.lastErrorSummary.isNullOrBlank()) {
+                        emitSnackbar("Tertunda: ${syncResult.lastErrorSummary}")
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -453,15 +534,20 @@ class FieldDocViewModel(
         viewModelScope.launch(exceptionHandler) {
             _isSyncing.value = true
             try {
-                val (okDocs, okLinks) = withContext(Dispatchers.IO) {
-                    val d = syncManager.syncPendingToFirestore()
+                val (docResult, okLinks) = withContext(Dispatchers.IO) {
+                    val d = syncManager.syncPendingWithResult()
                     val l = syncManager.syncLinksToFirestore()
                     d to l
                 }
-                if (hasPending && okDocs && okLinks) {
+                if (hasPending && docResult.allSucceeded && okLinks) {
                     emitSnackbar("Dokumentasi berhasil disinkronkan")
-                } else if (!okDocs) {
-                    emitSnackbar("Sinkronisasi tertunda — perangkat sedang offline atau server sibuk")
+                } else if (!docResult.allSucceeded) {
+                    FieldDocSyncWorker.enqueueWhenConnected(appContext)
+                    val detail = docResult.lastErrorSummary
+                        ?: "perangkat sedang offline atau server sibuk"
+                    emitSnackbar("Sinkronisasi tertunda: $detail")
+                } else if (hasPending && !okLinks) {
+                    emitSnackbar("Foto tersinkron, namun tautan laporan tertunda.")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -504,6 +590,46 @@ class FieldDocViewModel(
                 emitSnackbar("Gagal menghapus: ${t.message ?: "Error"}")
             }
         }
+    }
+
+    private fun revokeCameraUriIfPresent(uriString: String?) {
+        val parsed = uriString?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            ?: return
+        runCatching {
+            appContext.revokeUriPermission(
+                parsed,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+    }
+
+    private fun cleanupTempFileFromUriAsync(uriString: String?) {
+        if (uriString.isNullOrBlank()) return
+        val parsed = runCatching { Uri.parse(uriString) }.getOrNull() ?: return
+        if (parsed.scheme != "file") return
+        val path = parsed.path ?: return
+        if (!path.contains("field_docs_temp")) return
+        viewModelScope.launch(Dispatchers.IO + exceptionHandler) {
+            runCatching { File(path).takeIf { it.exists() }?.delete() }
+        }
+    }
+
+    private suspend fun awaitValidImageFile(
+        path: String?,
+        maxAttempts: Int,
+        delayMs: Long
+    ): File? {
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        for (attempt in 0 until maxAttempts) {
+            if (file.exists() && file.length() > 1024L && isValidImageFile(file)) {
+                return file
+            }
+            if (attempt < maxAttempts - 1) {
+                delay(delayMs)
+            }
+        }
+        return null
     }
 
     private fun clearPendingCameraStateAsync(deleteEmptyOrFailedPath: String?) {
