@@ -18,12 +18,13 @@ const INVALID_TOKEN_CODES = new Set([
   "messaging/invalid-argument",
 ]);
 
+let cachedNamedDb = null;
+
 function getDb() {
-  try {
-    return getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
-  } catch (_err) {
-    return admin.firestore();
+  if (!cachedNamedDb) {
+    cachedNamedDb = getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
   }
+  return cachedNamedDb;
 }
 
 /**

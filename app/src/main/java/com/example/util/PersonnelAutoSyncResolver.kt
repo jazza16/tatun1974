@@ -83,13 +83,11 @@ object PersonnelAutoSyncResolver {
     private var cachedVolunteers: List<VolunteerEntity> = emptyList()
 
     fun updateCachedVolunteers(volunteers: List<VolunteerEntity>) {
-        if (volunteers.isNotEmpty()) {
-            cachedVolunteers = volunteers
-        }
+        cachedVolunteers = volunteers
     }
 
     fun getCachedOrSeededVolunteers(): List<VolunteerEntity> {
-        return cachedVolunteers.ifEmpty { InitialDummyVolunteers.getDummyVolunteers() }
+        return cachedVolunteers
     }
 
     fun buildDefaultAsnRoster(): List<TrcAsnMember> {

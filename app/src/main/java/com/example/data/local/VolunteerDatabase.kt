@@ -833,22 +833,9 @@ abstract class VolunteerDatabase : RoomDatabase() {
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
-                        seedInitialVolunteersSql(db)
                     }
                 })
                 .build()
-                .also { database ->
-                    try {
-                        val writableDb = database.openHelper.writableDatabase
-                        val cursor = writableDb.query("SELECT COUNT(*) FROM bpbd_volunteers")
-                        val count = if (cursor.moveToFirst()) cursor.getInt(0) else 0
-                        cursor.close()
-                        if (count == 0) {
-                            seedInitialVolunteersSql(writableDb)
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
         }
 
         private fun seedInitialVolunteersSql(db: SupportSQLiteDatabase) {

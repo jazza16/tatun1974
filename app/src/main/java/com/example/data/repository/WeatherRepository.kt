@@ -1164,37 +1164,14 @@ class WeatherRepository(
     suspend fun performV110BaselineCitizenReportsResetIfNeeded(
         context: android.content.Context? = null
     ) = withContext(databaseWriteDispatcher) {
-        val defaultEntities = buildDefaultDummyCitizenReportEntities()
-        val defaultById = defaultEntities.associateBy { it.id }
-
         try {
             val currentLocals = weatherDao.getAllCitizenDisasterReportsSync()
             var removedOrResetAny = false
             for (entity in currentLocals) {
-                if (com.example.data.local.FirestoreHelper.isLegacyPreV110SimulationReport(entity.id, entity.status)) {
+                if (com.example.data.local.FirestoreHelper.isLegacyPreV110SimulationReport(entity.id, entity.status) ||
+                    entity.id in com.example.data.local.FirestoreHelper.DEFAULT_DUMMY_REPORT_IDS
+                ) {
                     weatherDao.deleteCitizenReportById(entity.id)
-                    removedOrResetAny = true
-                } else {
-                    val cleanDummy = defaultById[entity.id]
-                    if (cleanDummy != null &&
-                        entity.updatedAt < com.example.data.local.FirestoreHelper.V110_DUMMY_RESET_UPDATED_AT &&
-                        (entity.status != cleanDummy.status ||
-                            entity.additionalNotes != cleanDummy.additionalNotes ||
-                            entity.handledByOfficerName.isNotBlank() ||
-                            entity.handledByOfficerNip.isNotBlank())
-                    ) {
-                        weatherDao.insertCitizenDisasterReport(
-                            cleanDummy.copy(updatedAt = com.example.data.local.FirestoreHelper.V110_DUMMY_RESET_UPDATED_AT)
-                        )
-                        removedOrResetAny = true
-                    }
-                }
-            }
-
-            val remainingAfterClean = weatherDao.getAllCitizenDisasterReportsSync().associateBy { it.id }
-            for (dummy in defaultEntities) {
-                if (!remainingAfterClean.containsKey(dummy.id)) {
-                    weatherDao.insertCitizenDisasterReport(dummy)
                     removedOrResetAny = true
                 }
             }
@@ -1230,19 +1207,16 @@ class WeatherRepository(
         }
 
         try {
-            val defaultModels = defaultEntities.map { mapCitizenEntityToModel(it) }
+            // Jangan kirim ulang 3 laporan dummy ke Cloud Firestore.
             com.example.data.local.FirestoreHelper
-                .purgeLegacyPreV110SimulationReportsAndResetDefaultsInCloudSuspend(defaultModels)
+                .purgeLegacyPreV110SimulationReportsAndResetDefaultsInCloudSuspend(emptyList())
         } catch (e: Exception) {
             android.util.Log.w("WeatherRepository", "Purge cloud laporan simulasi pra-v1.1.0 warning: ${e.message}")
         }
     }
 
     suspend fun seedInitialCitizenDisasterReportsIfEmpty() = withContext(databaseWriteDispatcher) {
-        // PENTING: Hanya isi data contoh apabila tabel lokal benar-benar kosong setelah sinkronisasi Cloud.
-        // Jangan pernah menimpa laporan atau pembaruan status petugas aktif yang sudah ada!
-        if (weatherDao.getCitizenReportCount() > 0) return@withContext
-        weatherDao.insertAllCitizenDisasterReports(buildDefaultDummyCitizenReportEntities())
+        // Aplikasi rilis produksi berjalan bersih tanpa auto-seed laporan warga dummy.
     }
 
     // Historical Weather Data Query

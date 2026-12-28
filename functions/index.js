@@ -6,7 +6,6 @@ const crypto = require("crypto");
 const zlib = require("zlib");
 
 admin.initializeApp();
-const db = admin.firestore();
 
 const EXPECTED_PACKAGE_NAME = "com.aistudio.cuacamukomuko.wmzq";
 const MAX_TOKEN_AGE_MS = 5 * 60 * 1000; // Maksimal 5 menit
@@ -50,16 +49,13 @@ const SIPAGAR_BACKUP_COLLECTIONS = [
   "app_settings",
 ];
 
+let cachedNamedDb = null;
+
 function getNamedFirestore() {
-  try {
-    return getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
-  } catch (err) {
-    console.warn(
-      `Fallback ke default Firestore instance (${FIRESTORE_DATABASE_ID}):`,
-      err && err.message
-    );
-    return db;
+  if (!cachedNamedDb) {
+    cachedNamedDb = getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
   }
+  return cachedNamedDb;
 }
 
 /**
@@ -81,7 +77,7 @@ exports.generateIntegrityNonce = functions.https.onRequest(async (req, res) => {
     const nonce = crypto.createHash("sha256").update(rawPayload).digest("base64url");
     const now = Date.now();
 
-    await db.collection(COLLECTION_NONCE_STORE).doc(nonce).set({
+    await getNamedFirestore().collection(COLLECTION_NONCE_STORE).doc(nonce).set({
       nonce,
       nip,
       deviceId,
@@ -169,7 +165,7 @@ exports.verifyIntegrityToken = functions.https.onRequest(async (req, res) => {
       });
     }
 
-    const nonceRef = db.collection(COLLECTION_NONCE_STORE).doc(nonce);
+    const nonceRef = getNamedFirestore().collection(COLLECTION_NONCE_STORE).doc(nonce);
     const nonceSnap = await nonceRef.get();
     if (!nonceSnap.exists) {
       return res.status(403).json({
@@ -246,7 +242,7 @@ exports.verifyIntegrityToken = functions.https.onRequest(async (req, res) => {
       timestamp: now,
     };
 
-    await db.collection(COLLECTION_SECURITY_SESSIONS).doc(nip).set(sessionData, { merge: true });
+    await getNamedFirestore().collection(COLLECTION_SECURITY_SESSIONS).doc(nip).set(sessionData, { merge: true });
 
     return res.status(200).json({
       isAuthorized: true,

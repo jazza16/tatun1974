@@ -14,11 +14,18 @@ import android.provider.Settings
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.Log
+import com.example.data.api.SupabaseClient
+import com.example.data.api.SupabaseStorageDiagnostics
+import com.example.data.local.OfficerAuthManager
+import com.example.training.SandboxTrainingManager
 import com.example.util.ReportExporter
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.File
@@ -44,10 +51,16 @@ import kotlin.math.roundToInt
  * - Perhitungan hash integritas SHA-256 anti-pemalsuan
  * - Operasi relasi tautan ke Laporan Harian Pusdalops serta penghapusan lokal
  */
+data class FieldDocDeleteResult(
+    val localDeleted: Boolean,
+    val cloudDeleted: Boolean,
+    val cloudNote: String? = null
+)
+
 class FieldDocManager(
     private val dao: FieldDocDao,
-    @Suppress("unused") private val firestore: FirebaseFirestore,
-    @Suppress("unused") private val storage: FirebaseStorage,
+    private val firestore: FirebaseFirestore,
+    private val storage: FirebaseStorage,
     private val appContext: Context
 ) {
     private val safeAppContext: Context = appContext.applicationContext ?: appContext
@@ -243,41 +256,137 @@ class FieldDocManager(
         dao.getByPetugasFlow(nip)
 
     /**
-     * Menghapus dokumentasi lapangan dari Room beserta seluruh tautan laporan dan file cache lokal.
+     * Menghapus dokumentasi lapangan dari Room, cache lokal, serta cloud (Firestore & Storage)
+     * sesuai kebutuhan privasi UU 27/2022 PDP.
      */
-    suspend fun hapusDokumentasi(docId: String) = withContext(Dispatchers.IO) {
-        val cleanDocId = docId.trim()
-        val existing = dao.getById(cleanDocId)
-
-        // Hapus semua relasi tautan ke laporan harian
-        val links = dao.getLinksByDoc(cleanDocId)
-        for (link in links) {
-            dao.unlinkDocFromReport(cleanDocId, link.reportId)
-        }
-
-        // Hapus file foto lokal secara aman
-        existing?.fotoPath?.let { path ->
-            runCatching {
-                val file = File(path)
-                if (file.exists() && !file.delete()) {
-                    Log.w(TAG, "File cache lokal gagal dihapus: $path")
-                }
-            }.onFailure { e ->
-                Log.w(TAG, "Error menghapus file dokumentasi lokal: ${e.message}")
-            }
-        }
-
-        // Hapus record utama dari Room
-        dao.deleteDoc(cleanDocId)
-
-        FieldDocAuditLogger.logDelete(
-            context = safeAppContext,
-            nip = existing?.petugasNip.orEmpty(),
-            name = existing?.petugasName.orEmpty(),
-            role = existing?.petugasRole.orEmpty(),
-            docId = cleanDocId
-        )
+    suspend fun hapusDokumentasi(docId: String) {
+        hapusDokumentasiDenganStatus(docId)
     }
+
+    suspend fun hapusDokumentasiDenganStatus(docId: String): FieldDocDeleteResult =
+        withContext(Dispatchers.IO) {
+            val cleanDocId = docId.trim()
+            val existing = dao.getById(cleanDocId)
+            val links = dao.getLinksByDoc(cleanDocId)
+
+            var cloudDeleted = false
+            var cloudNote: String? = null
+
+            val isDemo = SandboxTrainingManager.isSandboxModeActive() ||
+                OfficerAuthManager.isDemoSessionActive(safeAppContext)
+
+            if (!isDemo && existing != null) {
+                val authUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+                if (authUser == null) {
+                    cloudNote = "Sesi Auth belum aktif; data cloud belum dihapus."
+                } else {
+                    val errors = mutableListOf<String>()
+                    // 1. Hapus relasi tautan laporan di Firestore
+                    for (link in links) {
+                        try {
+                            firestore.collection(FieldDocSyncManager.COL_FIELD_DOC_REPORT_LINKS)
+                                .document(link.linkId)
+                                .delete()
+                                .await()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Gagal hapus tautan cloud ${link.linkId}: ${e.message}")
+                        }
+                    }
+
+                    // 2. Hapus dokumen metadata di Firestore
+                    try {
+                        firestore.collection(FieldDocSyncManager.COL_FIELD_DOCUMENTATIONS)
+                            .document(cleanDocId)
+                            .delete()
+                            .await()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        errors += "Firestore: ${e.message ?: "gagal"}"
+                        Log.w(TAG, "Gagal hapus metadata Firestore $cleanDocId: ${e.message}")
+                    }
+
+                    // 3. Hapus file foto dari Firebase Storage atau Supabase Storage sesuai URL tersimpan
+                    val remoteUrl = existing.fotoUri.orEmpty()
+                    val isSupabase = remoteUrl.contains("supabase", ignoreCase = true) ||
+                        remoteUrl.contains("/storage/v1/object/", ignoreCase = true)
+                    val storagePath = "field_docs/${existing.incidentId}/$cleanDocId.jpg"
+
+                    if (isSupabase) {
+                        val extracted = SupabaseStorageDiagnostics.extractObjectPathFromUrlOrPath(
+                            remoteUrl,
+                            SupabaseClient.BUCKET_REPORTS
+                        ).ifBlank { storagePath }
+                        val res = SupabaseClient.deleteObjectFromBucket(
+                            bucket = SupabaseClient.BUCKET_REPORTS,
+                            filePath = extracted
+                        )
+                        if (res.isFailure) {
+                            val msg = res.exceptionOrNull()?.message ?: "gagal"
+                            Log.w(TAG, "Gagal hapus foto Supabase $extracted: $msg")
+                            errors += "Supabase: $msg"
+                        }
+                    } else if (existing.syncStatus == FieldDocSyncManager.SYNC_SENT_CLOUD ||
+                        remoteUrl.startsWith("https://", ignoreCase = true)
+                    ) {
+                        try {
+                            storage.reference.child(storagePath).delete().await()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Abaikan 404 (objek memang sudah tidak ada di Storage)
+                            val msg = e.message.orEmpty()
+                            if (!msg.contains("404") && !msg.contains("does not exist", ignoreCase = true)) {
+                                Log.w(TAG, "Gagal hapus foto Firebase Storage $storagePath: $msg")
+                                errors += "Storage: ${msg.take(60)}"
+                            }
+                        }
+                    }
+
+                    if (errors.isEmpty()) {
+                        cloudDeleted = true
+                    } else {
+                        cloudNote = errors.joinToString(" | ")
+                    }
+                }
+            }
+
+            // Hapus semua relasi tautan ke laporan harian di Room
+            for (link in links) {
+                dao.unlinkDocFromReport(cleanDocId, link.reportId)
+            }
+
+            // Hapus file foto lokal secara aman
+            existing?.fotoPath?.let { path ->
+                runCatching {
+                    val file = File(path)
+                    if (file.exists() && !file.delete()) {
+                        Log.w(TAG, "File cache lokal gagal dihapus: $path")
+                    }
+                }.onFailure { e ->
+                    Log.w(TAG, "Error menghapus file dokumentasi lokal: ${e.message}")
+                }
+            }
+
+            // Hapus record utama dari Room
+            dao.deleteDoc(cleanDocId)
+
+            FieldDocAuditLogger.logDelete(
+                context = safeAppContext,
+                nip = existing?.petugasNip.orEmpty(),
+                name = existing?.petugasName.orEmpty(),
+                role = existing?.petugasRole.orEmpty(),
+                docId = cleanDocId
+            )
+
+            FieldDocDeleteResult(
+                localDeleted = true,
+                cloudDeleted = cloudDeleted,
+                cloudNote = cloudNote
+            )
+        }
 
     private fun applyPermanentWatermark(
         source: Bitmap,

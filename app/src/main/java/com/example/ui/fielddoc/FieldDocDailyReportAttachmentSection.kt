@@ -303,6 +303,20 @@ fun FieldDocDailyReportAttachmentSection(
                                                 reportId = reportId,
                                                 linkedByNip = officerNip
                                             )
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                val ok = runCatching {
+                                                    val syncMgr = com.example.data.fielddoc.FieldDocSyncManager(
+                                                        dao = AppDatabase.getDatabase(context).fieldDocDao(),
+                                                        firestore = com.example.data.local.SipagarFirestore.get(),
+                                                        storage = FirebaseStorage.getInstance(),
+                                                        context = context
+                                                    )
+                                                    syncMgr.syncLinksToFirestore()
+                                                }.getOrDefault(false)
+                                                if (!ok) {
+                                                    com.example.data.fielddoc.FieldDocSyncWorker.enqueueWhenConnected(context)
+                                                }
+                                            }
                                             Toast.makeText(
                                                 context,
                                                 "\"${doc.judul}\" dilampirkan ke Laporan Harian.",

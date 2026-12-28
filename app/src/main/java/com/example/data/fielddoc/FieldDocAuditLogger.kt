@@ -152,11 +152,24 @@ object FieldDocAuditLogger {
             return@withContext
         }
 
-        runCatching {
+        val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (authUser == null) {
+            Log.d(TAG, "Audit log cloud ($action) ditunda: sesi Firebase Auth belum aktif.")
+            return@withContext
+        }
+
+        com.example.security.AppCheckHelper.warmUpTokenAsync(TAG)
+
+        try {
             com.example.data.local.SipagarFirestore.get()
                 .collection(COL_AUDIT_LOGS)
                 .add(cloudPayload)
-        }.onFailure { e ->
+                .let { task ->
+                    com.google.android.gms.tasks.Tasks.await(task)
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Log.w(TAG, "Gagal mengirim audit log cloud ($action): ${e.message}")
         }
     }

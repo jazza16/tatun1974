@@ -1071,11 +1071,23 @@ internal fun OfficerModuleOverlayDialogs(
                         )
                     }
                 }
+                val fieldDocCtx = androidx.compose.ui.platform.LocalContext.current
+                val activeIncidentId = remember(fieldDocCtx) {
+                    val trcCode = runCatching {
+                        com.example.data.repository.TrcRapidAssessmentRepository
+                            .getInstance(fieldDocCtx).assessment.value.incidentCode.trim()
+                    }.getOrDefault("")
+                    val icsCode = runCatching {
+                        com.example.data.repository.IncidentCommandRepository
+                            .getInstance(fieldDocCtx).incidentCommand.value.id.trim()
+                    }.getOrDefault("")
+                    trcCode.ifBlank { icsCode }.ifBlank { "INCIDENT_AKTIF" }
+                }
                 FieldDocPanel(
                     officerNip = officerBadgeId,
                     officerName = officerName,
                     officerRole = officerRole,
-                    incidentId = "INCIDENT_AKTIF",
+                    incidentId = activeIncidentId,
                     modifier = Modifier.weight(1f)
                 )
             }

@@ -582,8 +582,15 @@ class FieldDocViewModel(
     fun deleteDocumentation(docId: String) {
         viewModelScope.launch(exceptionHandler) {
             try {
-                manager.hapusDokumentasi(docId)
-                emitSnackbar("Dokumentasi berhasil dihapus")
+                val result = manager.hapusDokumentasiDenganStatus(docId)
+                when {
+                    result.cloudDeleted ->
+                        emitSnackbar("Dokumentasi dihapus dari perangkat & cloud.")
+                    !result.cloudNote.isNullOrBlank() ->
+                        emitSnackbar("Dihapus lokal; cloud tertunda (${result.cloudNote})")
+                    else ->
+                        emitSnackbar("Dokumentasi berhasil dihapus.")
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {

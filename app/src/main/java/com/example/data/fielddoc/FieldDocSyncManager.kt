@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
 import android.util.Log
+import com.example.data.api.SupabaseClient
 import com.example.data.local.OfficerAuthManager
 import com.example.security.AppCheckHelper
 import com.example.training.SandboxTrainingManager
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -143,11 +145,28 @@ class FieldDocSyncManager(
                         continue
                     }
 
-                    val storageRef = storage.reference
-                        .child("$STORAGE_ROOT/${doc.incidentId}/${doc.docId}.jpg")
+                    val storagePath = "$STORAGE_ROOT/${doc.incidentId}/${doc.docId}.jpg"
+                    val supabaseReady = SupabaseClient.isConfigured() ||
+                        SupabaseClient.ensureCloudConfigLoaded(appContext)
 
-                    storageRef.putFile(Uri.fromFile(localFile), jpegMetadata).await()
-                    val url = storageRef.downloadUrl.await().toString()
+                    val url = if (supabaseReady) {
+                        val bytes = localFile.readBytes()
+                        val sbResult = SupabaseClient.uploadRawJpegBytes(
+                            bucket = SupabaseClient.BUCKET_REPORTS,
+                            filePath = storagePath,
+                            imageBytes = bytes
+                        )
+                        sbResult.getOrElse { sbErr ->
+                            Log.w(
+                                TAG,
+                                "Upload Supabase Storage gagal untuk ${doc.docId} (${sbErr.message}); mencoba fallback Firebase Storage..."
+                            )
+                            uploadViaFirebaseWithShortTimeout(localFile, storagePath, jpegMetadata, sbErr)
+                        }
+                    } else {
+                        uploadViaFirebaseWithShortTimeout(localFile, storagePath, jpegMetadata, null)
+                    }
+
                     // Simpan URL HTTPS lebih awal agar jika tulis Firestore gagal, retry berikutnya tidak mengunggah ulang foto
                     runCatching { dao.updateSyncAndUri(doc.docId, SYNC_PENDING_RELAY, url) }
                     url
@@ -323,6 +342,12 @@ class FieldDocSyncManager(
             put("judul", judul)
             deskripsi?.let { put("deskripsi", it) }
             put("fotoUri", downloadUrl)
+            put(
+                "storageProvider",
+                if (downloadUrl.contains("supabase", ignoreCase = true) ||
+                    downloadUrl.contains("/storage/v1/object/", ignoreCase = true)
+                ) "supabase" else "firebase"
+            )
             put("fotoHash", fotoHash)
             put("fotoSize", fotoSize)
             latitude?.let { put("latitude", it) }
@@ -346,6 +371,33 @@ class FieldDocSyncManager(
             "linkedAt" to linkedAt,
             "linkedByNip" to linkedByNip
         )
+
+    private suspend fun uploadViaFirebaseWithShortTimeout(
+        localFile: File,
+        storagePath: String,
+        jpegMetadata: StorageMetadata,
+        previousSupabaseError: Throwable?
+    ): String {
+        return try {
+            storage.maxUploadRetryTimeMillis = FIREBASE_STORAGE_SHORT_TIMEOUT_MS
+            storage.maxOperationRetryTimeMillis = FIREBASE_STORAGE_SHORT_TIMEOUT_MS
+            val storageRef = storage.reference.child(storagePath)
+            withTimeout(FIREBASE_STORAGE_CALL_TIMEOUT_MS) {
+                storageRef.putFile(Uri.fromFile(localFile), jpegMetadata).await()
+                storageRef.downloadUrl.await().toString()
+            }
+        } catch (firebaseErr: Exception) {
+            if (firebaseErr is CancellationException) throw firebaseErr
+            val fbSummary = formatSyncError(firebaseErr)
+            if (previousSupabaseError != null) {
+                throw IllegalStateException(
+                    "Supabase: ${previousSupabaseError.message ?: "gagal"} | $fbSummary",
+                    firebaseErr
+                )
+            }
+            throw firebaseErr
+        }
+    }
 
     private fun formatSyncError(error: Exception): String {
         return when (error) {
@@ -398,6 +450,8 @@ class FieldDocSyncManager(
         private const val TAG = "FieldDocSyncManager"
         private const val STORAGE_ROOT = "field_docs"
         private const val CONTENT_TYPE_JPEG = "image/jpeg"
+        private const val FIREBASE_STORAGE_SHORT_TIMEOUT_MS = 3_500L
+        private const val FIREBASE_STORAGE_CALL_TIMEOUT_MS = 5_000L
         const val COL_FIELD_DOCUMENTATIONS = "field_documentations"
         const val COL_FIELD_DOC_REPORT_LINKS = "field_doc_report_links"
         const val SYNC_PENDING_RELAY = "PENDING_RELAY"

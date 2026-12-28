@@ -95,26 +95,16 @@ class VolunteerRepository private constructor(
     }
 
     suspend fun ensureDummyDataSeeded() {
-        try {
-            if (dao.getCount() == 0) {
-                dao.insertIgnoreAll(InitialDummyVolunteers.getDummyVolunteers())
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Gagal memastikan seed awal relawan: ${e.message}")
-        }
+        // Aplikasi rilis produksi berjalan bersih tanpa auto-seed data relawan dummy.
     }
 
     /**
-     * Mengecek apakah NIK (16 digit) sudah terdaftar di SQLite atau data dummy (Anti Data Ganda).
+     * Mengecek apakah NIK (16 digit) sudah terdaftar di SQLite (Anti Data Ganda).
      */
     suspend fun isNikAlreadyRegistered(nik: String): Boolean {
         val cleanedNik = nik.trim()
         if (cleanedNik.isEmpty()) return false
-        ensureDummyDataSeeded()
-        if (dao.existsByNik(cleanedNik)) return true
-        return InitialDummyVolunteers.getDummyVolunteers().any {
-            it.nik.equals(cleanedNik, ignoreCase = true)
-        }
+        return dao.existsByNik(cleanedNik)
     }
 
     /**
@@ -274,11 +264,11 @@ class VolunteerRepository private constructor(
         officerName: String
     ): File? {
         val now = System.currentTimeMillis()
-        val existing = dao.getVolunteerByIdOrNik(volunteerId)
-        val targetNik = existing?.nik ?: volunteerId
+        val existing = dao.getVolunteerByIdOrNik(volunteerId) ?: return null
+        val targetNik = existing.nik
         val letterNumber = VolunteerAssignmentPdfGenerator.buildLetterNumber(targetNik, now)
 
-        val previewEntity = (existing ?: InitialDummyVolunteers.getDummyVolunteers().first()).copy(
+        val previewEntity = existing.copy(
             assignedDistrict = district,
             assignedPoskoName = poskoName,
             assignedShift = shift,

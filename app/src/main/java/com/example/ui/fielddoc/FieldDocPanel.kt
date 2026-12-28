@@ -666,7 +666,7 @@ fun FieldDocPanel(
             },
             text = {
                 Text(
-                    text = "Foto lokal dan tautan ke laporan harian untuk \"${doc.judul}\" akan dihapus dari perangkat ini.",
+                    text = "Foto lokal, data cloud (Firestore & Storage), serta tautan ke laporan harian untuk \"${doc.judul}\" akan dihapus permanen (sesuai UU 27/2022 PDP).",
                     fontSize = 13.sp
                 )
             },
