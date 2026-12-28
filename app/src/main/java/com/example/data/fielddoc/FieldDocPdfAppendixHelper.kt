@@ -244,17 +244,17 @@ object FieldDocPdfAppendixHelper {
             pageHeight = PAGE_HEIGHT,
             margin = MARGIN,
             logoBitmap = logoBmp,
-            maxLogoPt = 28f,
-            bottomPaddingPt = 4f
+            maxLogoPt = ReportExporter.STANDARD_FOOTER_LOGO_PT,
+            bottomPaddingPt = 10f
         )
-        val startX = if (logoW > 0f) MARGIN + logoW + 8f else MARGIN
+        val startX = if (logoW > 0f) MARGIN + logoW + 6f else MARGIN
         val endX = PAGE_WIDTH - MARGIN
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(203, 213, 225)
             strokeWidth = 0.6f
         }
-        canvas.drawLine(startX, lineY, endX, lineY, linePaint)
+        canvas.drawLine(MARGIN, lineY, endX, lineY, linePaint)
 
         val identityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(51, 65, 85)

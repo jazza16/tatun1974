@@ -1241,7 +1241,8 @@ fun WarehouseMovementAndSupplyChainTab(
                     "INBOUND" to "Masuk",
                     "OUTBOUND_POSKO" to "Kirim Posko",
                     "ADJUSTMENT_OPNAME" to "Opname",
-                    "DISTRIBUSI_NIK" to "Distribusi NIK"
+                    "DISTRIBUSI_NIK" to "Distribusi NIK",
+                    "DISTRIBUSI_DARURAT" to "Darurat Non-KTP"
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filterItems) { (key, label) ->
@@ -1255,7 +1256,7 @@ fun WarehouseMovementAndSupplyChainTab(
                                 selectedContainerColor = WmsOrange,
                                 selectedLabelColor = Color.White
                             ),
-                            modifier = Modifier.heightIn(min = 40.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -1267,12 +1268,14 @@ fun WarehouseMovementAndSupplyChainTab(
                 "INBOUND" -> WmsGreen
                 "OUTBOUND_POSKO" -> WmsOrange
                 "ADJUSTMENT_OPNAME" -> WmsCyan
+                "DISTRIBUSI_DARURAT" -> WmsAmber
                 else -> Color(0xFFA855F7)
             }
             val typeLabel = when (mov.movementType) {
                 "INBOUND" -> "MASUK GUDANG"
                 "OUTBOUND_POSKO" -> "DROPING POSKO"
                 "ADJUSTMENT_OPNAME" -> "OPNAME FISIK"
+                "DISTRIBUSI_DARURAT" -> "DARURAT NON-KTP"
                 else -> "DISTRIBUSI NIK"
             }
             val deltaText = if (mov.quantityDelta >= 0) "+${mov.quantityDelta}" else "${mov.quantityDelta}"

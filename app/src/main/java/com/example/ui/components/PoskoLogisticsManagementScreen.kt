@@ -149,6 +149,7 @@ fun PoskoLogisticsManagementScreen(
     val trcFollowUpRequests by repository.trcFollowUpRequests.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var distributionFormMode by rememberSaveable { mutableStateOf("SCAN_EKTP") }
     var editingCommodity by remember { mutableStateOf<PoskoLogisticCommodity?>(null) }
     var showAddCommodityDialog by remember { mutableStateOf(false) }
     var showStockOpnameExportDialog by remember { mutableStateOf(false) }
@@ -425,7 +426,7 @@ fun PoskoLogisticsManagementScreen(
                     modifier = Modifier.testTag("tab_posko_nik_distribution"),
                     text = {
                         Text(
-                            text = "3. Distribusi NIK 16 Digit",
+                            text = "3. Distribusi Warga (NIK / Darurat)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -475,6 +476,10 @@ fun PoskoLogisticsManagementScreen(
                     onOpenOpname = { item ->
                         opnameInitialItem = item
                         showOpnameDialog = true
+                    },
+                    onOpenEmergencyDistribution = {
+                        distributionFormMode = "DARURAT_NON_KTP"
+                        selectedTab = 2
                     }
                 )
                 1 -> PoskoRefugeeValidationTab(
@@ -501,6 +506,8 @@ fun PoskoLogisticsManagementScreen(
                     poskoUnits = poskoUnits,
                     distributionLedger = distributionLedger,
                     officerName = officerName,
+                    selectedMode = distributionFormMode,
+                    onModeChange = { distributionFormMode = it },
                     onDistribute = { nik, kk, name, vuln, commodityCode, qty, poskoCode, allowOutside, verifierRole, domicileReason, verifiedByScan, scanSource ->
                         repository.distributeLogisticToNik(
                             recipientNik = nik,
@@ -516,6 +523,20 @@ fun PoskoLogisticsManagementScreen(
                             nonMukomukoDomicileReason = domicileReason,
                             isVerifiedByKtpScan = verifiedByScan,
                             ktpScanSource = scanSource
+                        )
+                    },
+                    onDistributeEmergency = { name, optionalNik, address, vuln, personCount, commodityCode, qty, poskoCode, urgencyReason ->
+                        repository.distributeEmergencyRapidAid(
+                            recipientName = name,
+                            recipientNikOptional = optionalNik,
+                            beneficiaryAddressOrDesa = address,
+                            vulnerabilityGroup = vuln,
+                            recipientCountPersons = personCount,
+                            commodityCode = commodityCode,
+                            quantity = qty,
+                            poskoCode = poskoCode,
+                            urgencyReason = urgencyReason,
+                            officerName = officerName
                         )
                     }
                 )
@@ -1164,7 +1185,8 @@ private fun PoskoLogisticsStockTab(
     onDownloadStockOpnameClick: () -> Unit,
     onOpenInbound: (PoskoLogisticCommodity?) -> Unit,
     onOpenOutbound: (PoskoLogisticCommodity?) -> Unit,
-    onOpenOpname: (PoskoLogisticCommodity?) -> Unit
+    onOpenOpname: (PoskoLogisticCommodity?) -> Unit,
+    onOpenEmergencyDistribution: () -> Unit
 ) {
     var activeFilter by rememberSaveable { mutableStateOf("SEMUA") }
 
@@ -1200,6 +1222,13 @@ private fun PoskoLogisticsStockTab(
                 onOpenInbound = { onOpenInbound(null) },
                 onOpenOutbound = { onOpenOutbound(null) },
                 onOpenOpname = { onOpenOpname(null) }
+            )
+        }
+
+        // 2b. Opsi Pintas Tindakan Awal Darurat: Distribusi Logistik Warga Tanpa Scan e-KTP (Alasan Mendesak)
+        item {
+            EmergencyRapidDistributionQuickBanner(
+                onOpenEmergencyForm = onOpenEmergencyDistribution
             )
         }
 
@@ -2112,7 +2141,10 @@ private fun PoskoNikAidDistributionTab(
     poskoUnits: List<PoskoRefugeeUnit>,
     distributionLedger: List<com.example.data.repository.NikAidDistributionRecord>,
     officerName: String,
-    onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String, Boolean, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
+    selectedMode: String,
+    onModeChange: (String) -> Unit,
+    onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String, Boolean, String) -> Result<com.example.data.repository.NikAidDistributionRecord>,
+    onDistributeEmergency: (String, String, String, String, Int, String, Int, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
 ) {
     val context = LocalContext.current
     var nikInput by rememberSaveable { mutableStateOf("") }
@@ -2224,6 +2256,78 @@ private fun PoskoNikAidDistributionTab(
         contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Pemilih Mode Form Distribusi: Scan e-KTP Ketat vs Tindakan Awal Darurat (Non-Scan e-KTP)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val isScanMode = selectedMode != "DARURAT_NON_KTP"
+                Button(
+                    onClick = { onModeChange("SCAN_EKTP") },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isScanMode) Color(0xFF0284C7) else Color(0xFF1E293B)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isScanMode) Color(0xFF38BDF8) else Color(0xFF334155)
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_mode_dist_scan_ektp")
+                ) {
+                    Text(
+                        text = "Scan e-KTP (Ketat)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Button(
+                    onClick = { onModeChange("DARURAT_NON_KTP") },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (!isScanMode) BpbdOrange else Color(0xFF1E293B)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (!isScanMode) Color(0xFFFBBF24) else Color(0xFF334155)
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_mode_dist_emergency_non_ktp")
+                ) {
+                    Text(
+                        text = "Darurat Awal (Non-KTP)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (selectedMode == "DARURAT_NON_KTP") {
+            item {
+                EmergencyLogisticsDistributionForm(
+                    logisticStocks = logisticStocks,
+                    poskoUnits = poskoUnits,
+                    selectedPoskoCode = selectedPoskoCode,
+                    onSelectPoskoCode = { selectedPoskoCode = it },
+                    onSubmitEmergencyDistribution = onDistributeEmergency
+                )
+            }
+        } else {
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -2701,11 +2805,12 @@ private fun PoskoNikAidDistributionTab(
                 }
             }
         }
+        }
 
-        // Riwayat Ledger Distribusi Bantuan Berbasis NIK
+        // Riwayat Ledger Distribusi Bantuan (Scan e-KTP & Darurat Awal Non-Scan)
         item {
             Text(
-                text = "LOG AUDIT DISTRIBUSI BANTUAN (${distributionLedger.size} TRANSAKSI TERVERIFIKASI NIK)",
+                text = "LOG AUDIT DISTRIBUSI BANTUAN (${distributionLedger.size} TRANSAKSI TERCATAT)",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFF38BDF8)

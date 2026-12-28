@@ -403,7 +403,7 @@ class FieldDocManager(
         val paddingH = max(12f, width * 0.025f)
         val paddingV = max(8f, height * 0.015f)
         val headerHeight = max(44f, minDim * 0.085f)
-        val footerHeight = max(42f, minDim * 0.075f)
+        val footerHeight = max(56f, minDim * 0.10f)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(178, 12, 18, 28) // semi-transparan gelap
@@ -454,12 +454,12 @@ class FieldDocManager(
         val headerTextY = (headerHeight - barLineHeight) / 2f - headerBounds.exactCenterY()
         canvas.drawText(elidedHeader, textStartX, headerTextY, headerTextPaint)
 
-        // ===== FOOTER (Bawah): Kiri GPS, Tengah Petugas, Kanan Timestamp =====
+        // ===== FOOTER (Bawah): 2 Baris Rapi (Baris 1: GPS kiri + Waktu WIB kanan; Baris 2: Petugas lengkap) =====
         val footerTop = height - footerHeight
         canvas.drawRect(0f, footerTop, width, height, bgPaint)
         canvas.drawRect(0f, footerTop, width, footerTop + barLineHeight, accentPaint)
 
-        val baseFooterTextSize = max(9f, min(footerHeight * 0.34f, width * 0.023f))
+        val baseFooterTextSize = max(9f, min((footerHeight - barLineHeight) * 0.30f, width * 0.024f))
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
@@ -471,30 +471,34 @@ class FieldDocManager(
         }
 
         val usableW = max(1f, width - paddingH * 2f)
-        val gap = max(8f, paddingH * 0.6f)
-        val leftMaxW = usableW * 0.36f - gap / 2f
-        val rightMaxW = usableW * 0.30f - gap / 2f
-        val centerMaxW = usableW * 0.34f - gap
+        val gap = max(12f, paddingH * 0.8f)
+        val row1LeftMaxW = usableW * 0.62f - gap / 2f
+        val row1RightMaxW = usableW * 0.38f - gap / 2f
 
-        val gpsDrawText = TextUtils.ellipsize(gpsText, footerPaint, max(1f, leftMaxW), TextUtils.TruncateAt.END).toString()
-        val timeDrawText = TextUtils.ellipsize(timestampText, footerPaint, max(1f, rightMaxW), TextUtils.TruncateAt.END).toString()
-        val petugasDrawText = TextUtils.ellipsize(petugasText, footerBoldPaint, max(1f, centerMaxW), TextUtils.TruncateAt.END).toString()
+        val gpsDrawText = TextUtils.ellipsize(gpsText, footerPaint, max(1f, row1LeftMaxW), TextUtils.TruncateAt.END).toString()
+        val timeDrawText = TextUtils.ellipsize(timestampText, footerPaint, max(1f, row1RightMaxW), TextUtils.TruncateAt.END).toString()
+        val petugasDrawText = TextUtils.ellipsize(petugasText, footerBoldPaint, usableW, TextUtils.TruncateAt.END).toString()
 
         val fm = footerPaint.fontMetrics
-        val footerTextY = footerTop + barLineHeight +
-            ((footerHeight - barLineHeight) - (fm.descent - fm.ascent)) / 2f - fm.ascent
+        val contentTop = footerTop + barLineHeight
+        val contentHeight = footerHeight - barLineHeight
+        val lineHeight = fm.descent - fm.ascent
+        val row1CenterY = contentTop + contentHeight * 0.31f
+        val row2CenterY = contentTop + contentHeight * 0.72f
+        val row1BaselineY = row1CenterY - (fm.ascent + fm.descent) / 2f
+        val row2BaselineY = max(row1BaselineY + lineHeight * 0.92f, row2CenterY - (fm.ascent + fm.descent) / 2f)
 
-        // Kiri bawah: koordinat GPS + akurasi
+        // Baris 1 Kiri: koordinat GPS + akurasi
         footerPaint.textAlign = Paint.Align.LEFT
-        canvas.drawText(gpsDrawText, paddingH, footerTextY, footerPaint)
+        canvas.drawText(gpsDrawText, paddingH, row1BaselineY, footerPaint)
 
-        // Tengah bawah: Petugas: [Nama] ([NIP])
-        footerBoldPaint.textAlign = Paint.Align.CENTER
-        canvas.drawText(petugasDrawText, width / 2f, footerTextY, footerBoldPaint)
-
-        // Kanan bawah: timestamp format Indonesia
+        // Baris 1 Kanan: timestamp format Indonesia WIB
         footerPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(timeDrawText, width - paddingH, footerTextY, footerPaint)
+        canvas.drawText(timeDrawText, width - paddingH, row1BaselineY, footerPaint)
+
+        // Baris 2 Kiri: Petugas lengkap (Nama & NIP) tanpa bertabrakan
+        footerBoldPaint.textAlign = Paint.Align.LEFT
+        canvas.drawText(petugasDrawText, paddingH, row2BaselineY, footerBoldPaint)
 
         return mutable
     }

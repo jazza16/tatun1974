@@ -363,7 +363,7 @@ data class ReorderRecommendation(
 
 data class NikAidDistributionRecord(
     val distributionId: String,
-    val recipientNik: String, // CHAR(16) Primary Key Anti-Data Ganda
+    val recipientNik: String, // CHAR(16) Primary Key Anti-Data Ganda atau "DARURAT-NON-KTP" saat tindakan awal mendesak
     val recipientNoKk: String = "",
     val recipientName: String,
     val vulnerabilityGroup: String,
@@ -380,8 +380,12 @@ data class NikAidDistributionRecord(
     val isMukomukoNik: Boolean = true,
     val domicileVerifierRole: String = "", // Wajib terisi jika KTP luar 1706 disetujui bersyarat
     val nonMukomukoDomicileReason: String = "", // Alasan domisili / catatan audit kemanusiaan UU 24/2007
-    val isVerifiedByKtpScan: Boolean = true, // Kunci anti-kecurangan: wajib berasal dari Scan Cepat e-KTP
-    val ktpScanSource: String = "SCAN_KAMERA_EKTP" // SCAN_KAMERA_EKTP atau SCAN_FOTO_EKTP
+    val isVerifiedByKtpScan: Boolean = true, // Kunci anti-kecurangan: wajib berasal dari Scan Cepat e-KTP kecuali mode Darurat Awal
+    val ktpScanSource: String = "SCAN_KAMERA_EKTP", // SCAN_KAMERA_EKTP, SCAN_FOTO_EKTP, atau DARURAT_TANPA_SCAN_EKTP
+    val isEmergencyInitialAction: Boolean = false, // True jika distribusi tindakan awal darurat tanpa mekanisme Scan e-KTP
+    val emergencyUrgencyReason: String = "", // Alasan mendesak penggunaan form tanpa Scan e-KTP
+    val beneficiaryVillageOrAddress: String = "", // Desa / Kelurahan / Posko pengungsian penerima tindakan awal
+    val recipientCountPersons: Int = 1 // Jumlah jiwa terbantu dalam KK/kelompok penerima
 ) {
     fun toJsonObject(): JSONObject = JSONObject().apply {
         put("distributionId", distributionId)
@@ -404,24 +408,37 @@ data class NikAidDistributionRecord(
         put("nonMukomukoDomicileReason", nonMukomukoDomicileReason)
         put("isVerifiedByKtpScan", isVerifiedByKtpScan)
         put("ktpScanSource", ktpScanSource)
+        put("isEmergencyInitialAction", isEmergencyInitialAction)
+        put("emergencyUrgencyReason", emergencyUrgencyReason)
+        put("beneficiaryVillageOrAddress", beneficiaryVillageOrAddress)
+        put("recipientCountPersons", recipientCountPersons)
     }
 
     companion object {
         fun fromJsonObject(obj: JSONObject): NikAidDistributionRecord {
             val rawNik = obj.optString("recipientNik", "")
-            val parsedNik = MukomukoNikValidator.verifyNikStructure(rawNik)
+            val isEmergencyInitial = obj.optBoolean("isEmergencyInitialAction", false)
+            val parsedNik = if (rawNik.count { it.isDigit() } == 16) {
+                MukomukoNikValidator.verifyNikStructure(rawNik)
+            } else {
+                null
+            }
             val regionCode = obj.optString("originRegionCode", "").ifBlank {
-                parsedNik.regionCode6.ifBlank { rawNik.take(6) }
+                parsedNik?.regionCode6.orEmpty().ifBlank {
+                    if (rawNik.any { it.isDigit() }) rawNik.take(6) else "DARURAT"
+                }
             }
             val regionLabel = obj.optString("originRegionLabel", "").ifBlank {
-                parsedNik.regionSummaryLabel.ifBlank {
+                parsedNik?.regionSummaryLabel.orEmpty().ifBlank {
                     MukomukoNikValidator.getMukomukoDistrictName(regionCode)?.let {
                         "Kec. $it, Kab. Mukomuko ($regionCode)"
-                    } ?: "Kode Wilayah $regionCode"
+                    } ?: obj.optString("beneficiaryVillageOrAddress", "").ifBlank { "Kode Wilayah $regionCode" }
                 }
             }
             val isMkm = if (obj.has("isMukomukoNik")) {
                 obj.optBoolean("isMukomukoNik", regionCode.startsWith(MukomukoNikValidator.MUKOMUKO_PREFIX_4))
+            } else if (isEmergencyInitial && rawNik.none { it.isDigit() }) {
+                true
             } else {
                 regionCode.startsWith(MukomukoNikValidator.MUKOMUKO_PREFIX_4) &&
                     MukomukoNikValidator.getMukomukoDistrictName(regionCode) != null
@@ -446,7 +463,11 @@ data class NikAidDistributionRecord(
                 domicileVerifierRole = obj.optString("domicileVerifierRole", ""),
                 nonMukomukoDomicileReason = obj.optString("nonMukomukoDomicileReason", ""),
                 isVerifiedByKtpScan = obj.optBoolean("isVerifiedByKtpScan", true),
-                ktpScanSource = obj.optString("ktpScanSource", "SCAN_KAMERA_EKTP")
+                ktpScanSource = obj.optString("ktpScanSource", "SCAN_KAMERA_EKTP"),
+                isEmergencyInitialAction = isEmergencyInitial,
+                emergencyUrgencyReason = obj.optString("emergencyUrgencyReason", ""),
+                beneficiaryVillageOrAddress = obj.optString("beneficiaryVillageOrAddress", ""),
+                recipientCountPersons = obj.optInt("recipientCountPersons", 1).coerceAtLeast(1)
             )
         }
     }
@@ -1660,6 +1681,163 @@ class PoskoLogisticsRepository internal constructor(
     }
 
     /**
+     * Form Distribusi Logistik Tindakan Awal Darurat (Tanpa Mekanisme Scan e-KTP)
+     * untuk pemenuhan kebutuhan dasar warga terdampak/korban dengan alasan mendesak
+     * sesuai UU 24/2007 Pasal 51-55 & Perka BNPB No. 13/2008.
+     */
+    fun distributeEmergencyRapidAid(
+        recipientName: String,
+        recipientNikOptional: String = "",
+        beneficiaryAddressOrDesa: String,
+        vulnerabilityGroup: String,
+        recipientCountPersons: Int = 1,
+        commodityCode: String,
+        quantity: Int,
+        poskoCode: String,
+        urgencyReason: String,
+        officerName: String
+    ): Result<NikAidDistributionRecord> {
+        val cleanName = recipientName.trim()
+        if (cleanName.length < 3) {
+            return Result.failure(
+                IllegalArgumentException("Nama penerima / perwakilan KK terdampak wajib diisi (minimal 3 huruf).")
+            )
+        }
+
+        val cleanAddress = beneficiaryAddressOrDesa.trim()
+        if (cleanAddress.length < 3) {
+            return Result.failure(
+                IllegalArgumentException("Desa/Kelurahan atau lokasi pengungsian warga terdampak wajib diisi (minimal 3 karakter).")
+            )
+        }
+
+        val cleanUrgencyReason = urgencyReason.trim()
+        if (cleanUrgencyReason.length < 5) {
+            return Result.failure(
+                IllegalArgumentException("Alasan mendesak (tanpa Scan e-KTP) wajib diisi minimal 5 karakter untuk jejak audit.")
+            )
+        }
+
+        if (recipientCountPersons <= 0) {
+            return Result.failure(
+                IllegalArgumentException("Jumlah jiwa terbantu harus minimal 1 orang.")
+            )
+        }
+        if (quantity <= 0) {
+            return Result.failure(
+                IllegalArgumentException("Jumlah distribusi harus minimal 1 unit.")
+            )
+        }
+
+        val cleanOptionalNik = recipientNikOptional.filter { it.isDigit() }
+        val hasOptionalNik = cleanOptionalNik.isNotEmpty()
+        val nikCheck = if (hasOptionalNik) {
+            val check = MukomukoNikValidator.verifyNikStructure(cleanOptionalNik)
+            if (!check.isValidStructure) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        check.errorMessage
+                            ?: "Jika NIK opsional diisi, wajib 16 digit valid Kemendagri (atau kosongkan bila korban kehilangan e-KTP)."
+                    )
+                )
+            }
+            val duplicate = _distributionLedger.value.firstOrNull {
+                it.recipientNik == cleanOptionalNik && it.commodityCode == commodityCode
+            }
+            if (duplicate != null) {
+                return Result.failure(
+                    IllegalStateException(
+                        "ANTI-DATA GANDA (NIK OPSIONAL): NIK $cleanOptionalNik (${duplicate.recipientName}) SUDAH MENERIMA ${duplicate.commodityName} di ${duplicate.poskoCode}!"
+                    )
+                )
+            }
+            check
+        } else {
+            null
+        }
+
+        val commodity = _logisticStocks.value.firstOrNull { it.code == commodityCode }
+            ?: return Result.failure(IllegalArgumentException("Komoditas logistik tidak ditemukan."))
+
+        if (commodity.currentStock < quantity) {
+            return Result.failure(
+                IllegalStateException(
+                    "Stok Tidak Cukup: Sisa stok ${commodity.name} hanya ${commodity.currentStock} ${commodity.unit}."
+                )
+            )
+        }
+
+        val stockBefore = commodity.currentStock
+        val stockAfter = stockBefore - quantity
+        val now = nowIsoString()
+
+        updateCommodityStock(
+            code = commodityCode,
+            newStock = stockAfter
+        )
+
+        val resolvedId = "DAR-${System.currentTimeMillis().toString().takeLast(6)}-${emergencyDistributionSeq.getAndIncrement()}"
+        val resolvedNik = if (hasOptionalNik) cleanOptionalNik else "DARURAT-NON-KTP"
+        val resolvedRegionCode = nikCheck?.regionCode6.orEmpty().ifBlank { "DARURAT" }
+        val resolvedRegionLabel = nikCheck?.regionSummaryLabel?.takeIf { it.isNotBlank() }
+            ?: "Darurat Awal • $cleanAddress"
+        val isMkm = nikCheck?.isMukomukoResident ?: true
+
+        val record = NikAidDistributionRecord(
+            distributionId = resolvedId,
+            recipientNik = resolvedNik,
+            recipientNoKk = "",
+            recipientName = cleanName,
+            vulnerabilityGroup = vulnerabilityGroup.ifBlank { "Umum / KK Terdampak" },
+            commodityCode = commodity.code,
+            commodityName = commodity.name,
+            quantity = quantity,
+            unit = commodity.unit,
+            poskoCode = poskoCode,
+            distributedByOfficer = officerName.ifBlank { "Petugas Posko" },
+            timestampIso = now,
+            isSyncedOfflineFirst = false,
+            originRegionCode = resolvedRegionCode,
+            originRegionLabel = resolvedRegionLabel,
+            isMukomukoNik = isMkm,
+            domicileVerifierRole = if (!isMkm) "Darurat Kemanusiaan UU 24/2007" else "",
+            nonMukomukoDomicileReason = if (!isMkm) cleanUrgencyReason else "",
+            isVerifiedByKtpScan = false,
+            ktpScanSource = "DARURAT_TANPA_SCAN_EKTP",
+            isEmergencyInitialAction = true,
+            emergencyUrgencyReason = cleanUrgencyReason,
+            beneficiaryVillageOrAddress = cleanAddress,
+            recipientCountPersons = recipientCountPersons
+        )
+
+        _distributionLedger.value = listOf(record) + _distributionLedger.value
+        saveDistributionLedger()
+
+        appendMovement(
+            WarehouseMovementRecord(
+                movementId = generateRefCode("MOV-DAR"),
+                movementType = "DISTRIBUSI_DARURAT",
+                commodityCode = commodity.code,
+                commodityName = commodity.name,
+                quantityDelta = -quantity,
+                stockBefore = stockBefore,
+                stockAfter = stockAfter,
+                unit = commodity.unit,
+                batchNumber = commodity.batchNumber,
+                warehouseZone = commodity.warehouseZone,
+                rackBinLocation = commodity.rackBinLocation,
+                sourceOrDestination = "TINDAKAN AWAL NON-KTP • ${record.recipientName} ($cleanAddress / $poskoCode)",
+                referenceDocNo = record.distributionId,
+                notes = "Distribusi Darurat Awal tanpa Scan e-KTP ($recipientCountPersons Jiwa • ${record.vulnerabilityGroup}) • Alasan mendesak: $cleanUrgencyReason",
+                officerName = record.distributedByOfficer,
+                timestampIso = now
+            )
+        )
+
+        return Result.success(record)
+    }
+
+    /**
      * Mengambil data agregat live dari seluruh Posko Aktif untuk Auto-Populate ke DaLA.
      */
     fun getLiveAggregatedSnapshot(): PoskoDalaLockedSnapshot {
@@ -1962,6 +2140,15 @@ class PoskoLogisticsRepository internal constructor(
     )
 
     companion object {
+        private val emergencyDistributionSeq = java.util.concurrent.atomic.AtomicInteger(1)
+
+        val EMERGENCY_URGENCY_PRESETS = listOf(
+            "Korban kehilangan / tidak membawa e-KTP saat evakuasi",
+            "Kondisi mendesak kebutuhan pangan / air bersih / medis awal",
+            "Antrean pengungsi massal darurat (tindakan cepat)",
+            "Lokasi terdampak gelap / listrik padam (scan tidak memadai)"
+        )
+
         private const val PREFS_NAME = "sipagar_posko_logistics_offline_prefs"
         private const val KEY_POSKO_UNITS = "posko_refugee_units_json"
         private const val KEY_LOGISTIC_STOCKS = "posko_logistic_stocks_json"

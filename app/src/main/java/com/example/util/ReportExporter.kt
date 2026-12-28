@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -483,7 +485,25 @@ object ReportExporter {
         canvas.restore()
     }
 
-    const val STANDARD_FOOTER_LOGO_PT = 28.5f // ≈ 10 mm
+    const val STANDARD_FOOTER_LOGO_PT = 13.5f
+
+    private fun createMonochromeFooterLogoPaint(tintColor: Int?): Paint {
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        if (tintColor == null) return paint
+        val tr = Color.red(tintColor) / 255f
+        val tg = Color.green(tintColor) / 255f
+        val tb = Color.blue(tintColor) / 255f
+        val matrix = ColorMatrix(
+            floatArrayOf(
+                (1f - tr) * 0.213f, (1f - tr) * 0.715f, (1f - tr) * 0.072f, 0f, tr * 255f,
+                (1f - tg) * 0.213f, (1f - tg) * 0.715f, (1f - tg) * 0.072f, 0f, tg * 255f,
+                (1f - tb) * 0.213f, (1f - tb) * 0.715f, (1f - tb) * 0.072f, 0f, tb * 255f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        paint.colorFilter = ColorMatrixColorFilter(matrix)
+        return paint
+    }
 
     fun warmUpBpbdFooterLogo(context: Context) {
         getCleanTransparentLogo(context.applicationContext, isMukomukoShield = false)
@@ -492,9 +512,8 @@ object ReportExporter {
     fun getCachedBpbdFooterLogo(): Bitmap? = cachedBpbdLogo
 
     /**
-     * Menggambar Logo BPBD Mukomuko (±10 mm, proporsional) di kiri bawah area footer.
-     * Mengembalikan lebar gambar yang terpakai (0f jika bitmap belum tersedia) agar teks
-     * dan garis pembatas footer dapat digeser rapi tanpa saling menutupi.
+     * Menggambar Logo BPBD Mukomuko versi ringkas monokrom di bawah garis pembatas footer,
+     * selaras dengan warna tulisan footer. Mengembalikan lebar gambar yang terpakai (0f jika belum tersedia).
      */
     fun drawFooterBpbdLogoOnly(
         canvas: Canvas,
@@ -502,7 +521,9 @@ object ReportExporter {
         margin: Float,
         logoBitmap: Bitmap? = cachedBpbdLogo,
         maxLogoPt: Float = STANDARD_FOOTER_LOGO_PT,
-        bottomPaddingPt: Float = 3f
+        bottomPaddingPt: Float = 9.5f,
+        monochromeTintColor: Int? = Color.rgb(51, 65, 85),
+        leftX: Float = margin
     ): Float {
         val bmp = logoBitmap ?: return 0f
         val ratio = if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else 1f
@@ -513,15 +534,15 @@ object ReportExporter {
         }
         val logoBottom = pageHeight - bottomPaddingPt
         val logoTop = logoBottom - logoH
-        val logoRect = RectF(margin, logoTop, margin + logoW, logoBottom)
-        canvas.drawBitmap(bmp, null, logoRect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        val logoRect = RectF(leftX, logoTop, leftX + logoW, logoBottom)
+        canvas.drawBitmap(bmp, null, logoRect, createMonochromeFooterLogoPaint(monochromeTintColor))
         return logoW
     }
 
     /**
      * Menggambar atribusi footer resmi di bagian paling bawah setiap halaman PDF (Data-Driven).
-     * Secara otomatis menampilkan Logo BPBD Mukomuko (±10 mm) di sisi kiri bila tersedia
-     * tanpa mengubah kop, header, isi, maupun menutupi teks footer lama.
+     * Menampilkan Logo BPBD Mukomuko berukuran ringkas tanpa warna (monokrom sesuai warna teks),
+     * berada di bawah garis pembatas footer dan tepat di samping tulisan atribusi SIPAGAR KITA.
      */
     fun drawFooterAtribusiResmi(
         canvas: Canvas,
@@ -534,53 +555,89 @@ object ReportExporter {
     ) {
         val settings = (documentSettings ?: DocumentSettingsRepository.getCachedOrDefaultSettings(context)).clamped()
         val footerLineY = pageHeight - 28f
-        val footerTextY = pageHeight - 16f
+        val footerTextY = pageHeight - 15.5f
+        val resolvedTextColor = textColor ?: Color.rgb(51, 65, 85)
 
         val logoBmp = if (context != null) {
             getCleanTransparentLogo(context, isMukomukoShield = false)
         } else {
             cachedBpbdLogo
         }
-        val logoW = drawFooterBpbdLogoOnly(
-            canvas = canvas,
-            pageHeight = pageHeight,
-            margin = margin,
-            logoBitmap = logoBmp
-        )
-        val lineStartX = if (logoW > 0f) margin + logoW + 8f else margin
+
+        val lineStartX = margin
         val lineEndX = pageWidth - margin
+        val availableWidth = (lineEndX - lineStartX).coerceAtLeast(80f)
 
         val linePaint = Paint().apply {
             color = Color.rgb(203, 213, 225)
             strokeWidth = 0.5f
             isAntiAlias = true
         }
-        val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
-        val footerPaint = Paint().apply {
-            color = textColor ?: Color.rgb(51, 65, 85)
-            textSize = 7.2f
-            isFakeBoldText = isSandbox
-            isAntiAlias = true
-            textAlign = Paint.Align.CENTER
-        }
+        canvas.drawLine(lineStartX, footerLineY, lineEndX, footerLineY, linePaint)
 
+        val isSandbox = com.example.training.SandboxTrainingManager.isSandboxModeActive()
         val effectiveFooterText = if (isSandbox) {
             "${com.example.training.SandboxTrainingManager.WATERMARK_SHORT_BADGE} • ${settings.footerText}"
         } else {
             settings.footerText
         }
 
-        canvas.drawLine(lineStartX, footerLineY, lineEndX, footerLineY, linePaint)
-        PdfTextAutoShrinkHelper.drawAutoShrinkText(
-            canvas = canvas,
-            text = effectiveFooterText,
-            x = (lineStartX + lineEndX) / 2f,
-            y = footerTextY,
-            maxWidth = (lineEndX - lineStartX).coerceAtLeast(80f),
-            basePaint = footerPaint,
+        val footerPaint = Paint().apply {
+            color = resolvedTextColor
+            textSize = 7.2f
+            isFakeBoldText = isSandbox
+            isAntiAlias = true
+            textAlign = Paint.Align.LEFT
+        }
+
+        val maxLogoPt = STANDARD_FOOTER_LOGO_PT
+        val logoGap = 5f
+        val (logoW, logoH) = if (logoBmp != null) {
+            val ratio = if (logoBmp.height > 0) logoBmp.width.toFloat() / logoBmp.height.toFloat() else 1f
+            if (ratio >= 1f) {
+                maxLogoPt to (maxLogoPt / ratio)
+            } else {
+                (maxLogoPt * ratio) to maxLogoPt
+            }
+        } else {
+            0f to 0f
+        }
+        val logoReserveW = if (logoW > 0f) logoW + logoGap else 0f
+        val maxTextWidth = (availableWidth - logoReserveW).coerceAtLeast(60f)
+
+        val cleanText = effectiveFooterText.replace("\r", " ").replace("\n", " ").trim()
+        val spacedText = PdfTextAutoShrinkHelper.normalizePdfWordSpacing(cleanText)
+        val configuredPaint = PdfTextAutoShrinkHelper.configurePdfPaint(Paint(footerPaint), 0.03f)
+        val resolvedSize = PdfTextAutoShrinkHelper.computeAutoShrinkFontSize(
+            text = spacedText,
+            paint = configuredPaint,
+            maxWidth = maxTextWidth,
             initialFontSize = 7.2f,
             minFontSize = settings.minFontSize
         )
+        val drawPaint = Paint(configuredPaint).apply {
+            textSize = resolvedSize
+            textAlign = Paint.Align.LEFT
+        }
+        val finalText = PdfTextAutoShrinkHelper.fitTextToWidth(
+            text = spacedText,
+            paint = drawPaint,
+            maxWidth = maxTextWidth
+        )
+        val textWidth = drawPaint.measureText(finalText).coerceAtMost(maxTextWidth)
+        val totalBlockW = logoReserveW + textWidth
+        val blockStartX = (lineStartX + (availableWidth - totalBlockW) / 2f).coerceAtLeast(lineStartX)
+
+        if (logoBmp != null && logoW > 0f && logoH > 0f) {
+            val textOpticalCenterY = footerTextY - (resolvedSize * 0.36f)
+            val minLogoTop = footerLineY + 2f
+            val maxLogoTop = (pageHeight - 3f - logoH).coerceAtLeast(minLogoTop)
+            val logoTop = (textOpticalCenterY - logoH / 2f).coerceIn(minLogoTop, maxLogoTop)
+            val logoRect = RectF(blockStartX, logoTop, blockStartX + logoW, logoTop + logoH)
+            canvas.drawBitmap(logoBmp, null, logoRect, createMonochromeFooterLogoPaint(resolvedTextColor))
+        }
+
+        canvas.drawText(finalText, blockStartX + logoReserveW, footerTextY, drawPaint)
     }
 
     internal data class DocumentSignatureBoxState(

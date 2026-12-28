@@ -431,16 +431,23 @@ object PoskoStockOpnameExporter {
         sb.appendLine("BAGIAN III: BUKU BESAR PERTANGGUNGJAWABAN DISTRIBUSI BANTUAN WARGA (TERKUNCI SCAN e-KTP & KODE WILAYAH MUKOMUKO 170601-170615)")
         sb.appendLine("No,ID Transaksi,NIK Penerima (16 Digit PK),Status Wilayah KTP,Kode & Wilayah Asal NIK,Sumber Verifikasi (Anti-Kecurangan),Catatan Audit Domisili Non-1706,Nama Penerima Bantuan,Kelompok Rentan,Kode Barang,Nama Komoditas,Jumlah Disalurkan,Satuan,Posko Penyalur,Petugas Penyalur,Waktu Penyerahan")
         distributionLedger.forEachIndexed { idx, log ->
-            val regionStatusLabel = if (log.isMukomukoNik) "KTP MUKOMUKO (1706)" else "KTP LUAR DAERAH (BERSYARAT)"
+            val regionStatusLabel = when {
+                log.isEmergencyInitialAction -> "DARURAT AWAL (${log.beneficiaryVillageOrAddress.ifBlank { "Terdampak" }})"
+                log.isMukomukoNik -> "KTP MUKOMUKO (1706)"
+                else -> "KTP LUAR DAERAH (BERSYARAT)"
+            }
             val scanAuditLabel = when {
+                log.isEmergencyInitialAction ->
+                    "DARURAT NON-SCAN e-KTP (${log.recipientCountPersons} Jiwa • Alasan: ${log.emergencyUrgencyReason})"
                 !log.isVerifiedByKtpScan -> "NON-SCAN"
                 log.ktpScanSource == "SCAN_FOTO_EKTP" -> "TERKUNCI SCAN FOTO e-KTP"
                 else -> "TERKUNCI SCAN KAMERA e-KTP"
             }
-            val domicileAuditCell = if (log.isMukomukoNik) {
-                "-"
-            } else {
-                "[${log.domicileVerifierRole.ifBlank { "Verifikasi Posko" }}] ${log.nonMukomukoDomicileReason}"
+            val domicileAuditCell = when {
+                log.isEmergencyInitialAction ->
+                    "[Tindakan Awal Darurat] ${log.emergencyUrgencyReason} (${log.beneficiaryVillageOrAddress.ifBlank { log.poskoCode }})"
+                log.isMukomukoNik -> "-"
+                else -> "[${log.domicileVerifierRole.ifBlank { "Verifikasi Posko" }}] ${log.nonMukomukoDomicileReason}"
             }
             sb.appendLine(
                 listOf(
@@ -944,12 +951,16 @@ object PoskoStockOpnameExporter {
                 }
                 canvas.drawRect(MARGIN, rowTop, A4_WIDTH - MARGIN, rowBottom, gridLinePaint)
 
-                val regionTag = if (log.isMukomukoNik) {
-                    "MKM-${log.originRegionCode.takeLast(2).ifBlank { "1706" }}"
-                } else {
-                    "LUAR-1706/AUDIT"
+                val regionTag = when {
+                    log.isEmergencyInitialAction -> log.beneficiaryVillageOrAddress.take(18).ifBlank { "DARURAT" }
+                    log.isMukomukoNik -> "MKM-${log.originRegionCode.takeLast(2).ifBlank { "1706" }}"
+                    else -> "LUAR-1706/AUDIT"
                 }
-                val scanTag = if (log.isVerifiedByKtpScan) "SCAN" else "MANUAL"
+                val scanTag = when {
+                    log.isEmergencyInitialAction -> "DARURAT NON-KTP (${log.recipientCountPersons} Jw)"
+                    log.isVerifiedByKtpScan -> "SCAN"
+                    else -> "MANUAL"
+                }
                 val cells = arrayOf(
                     log.distributionId,
                     log.recipientNik,

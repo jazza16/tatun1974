@@ -3,6 +3,7 @@ package com.example.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.api.DocumentTemplateApi
@@ -416,6 +417,67 @@ class DataDrivenPdfEngineTest {
         val yPage2 = ReportExporter.drawKopSuratResmi(context, canvas, 595, margin = 36f, pageNumber = 2, documentSettings = migrated)
         assertTrue("Expected page 1 Kop Y ($yPage1) in [110, 130]", yPage1 in 110f..130f)
         assertEquals(36f, yPage2, 0.01f)
+    }
+
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `footer logo is compact monochrome below footer divider line and placed next to attribution text`() {
+        assertTrue(
+            "Ukuran logo footer harus ringkas (<= 16pt), aktual=${ReportExporter.STANDARD_FOOTER_LOGO_PT}",
+            ReportExporter.STANDARD_FOOTER_LOGO_PT in 10f..16f
+        )
+
+        val colorfulLogo = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(255, 110, 0)) // Oranye terang
+        }
+        val testBmp = Bitmap.createBitmap(595, 842, Bitmap.Config.ARGB_8888)
+        testBmp.eraseColor(Color.WHITE)
+        val canvas = Canvas(testBmp)
+        val footerLineY = 842 - 28f // 814f
+        val textTint = Color.rgb(51, 65, 85)
+
+        val drawnW = ReportExporter.drawFooterBpbdLogoOnly(
+            canvas = canvas,
+            pageHeight = 842,
+            margin = 36f,
+            logoBitmap = colorfulLogo,
+            monochromeTintColor = textTint,
+            leftX = 120f
+        )
+        assertEquals(ReportExporter.STANDARD_FOOTER_LOGO_PT, drawnW, 0.01f)
+
+        // Tidak boleh ada piksel logo di atas garis footer (y < 814)
+        for (y in 780..813) {
+            for (x in 118..136) {
+                assertEquals("Logo tidak boleh menembus ke atas garis footer pada y=$y", Color.WHITE, testBmp.getPixel(x, y))
+            }
+        }
+        // Piksel logo di bawah garis footer (y=822..828) harus monokrom tanpa saturasi warna oranye
+        val sampled = testBmp.getPixel(126, 825)
+        val r = Color.red(sampled)
+        val g = Color.green(sampled)
+        val b = Color.blue(sampled)
+        assertTrue("Logo footer harus ada di bawah garis footer", r < 245 && g < 245)
+        assertTrue(
+            "Logo harus monokrom (tidak boleh dominan oranye), R=$r G=$g B=$b",
+            kotlin.math.abs(r - g) <= 20 && kotlin.math.abs(g - b) <= 25 && b >= r
+        )
+
+        // Verifikasi drawFooterAtribusiResmi dengan context nyata tidak meninggalkan jejak logo di margin kiri atas garis footer
+        val fullBmp = Bitmap.createBitmap(595, 842, Bitmap.Config.ARGB_8888)
+        fullBmp.eraseColor(Color.WHITE)
+        ReportExporter.drawFooterAtribusiResmi(
+            canvas = Canvas(fullBmp),
+            pageWidth = 595,
+            pageHeight = 842,
+            margin = 36f,
+            context = context
+        )
+        for (y in 785 until (footerLineY.toInt() - 1)) {
+            for (x in 36..70) {
+                assertEquals("Area kiri di atas garis footer harus bersih pada ($x,$y)", Color.WHITE, fullBmp.getPixel(x, y))
+            }
+        }
     }
 
     private class FakeDocumentTemplateApi(

@@ -292,4 +292,73 @@ class PoskoLogisticsAndOfficerSessionTest {
         assertTrue(movements.any { it.movementType == "OUTBOUND_POSKO" && it.sourceOrDestination.contains(penarikPosko.poskoCode) })
         assertTrue(movements.any { it.movementType == "ADJUSTMENT_OPNAME" && it.commodityCode == "LOG-AIR" })
     }
+
+    @Test
+    fun emergencyInitialActionDistribution_withoutKtpScan_succeedsWithUrgencyAuditAndUpdatesStock() {
+        val repository = PoskoLogisticsRepository.createForInMemoryTest()
+        val sembako = repository.logisticStocks.value.first { it.code == "LOG-SEMBAKO" }
+        val stockBefore = sembako.currentStock
+        val posko = repository.poskoUnits.value.first()
+
+        // 1. Menolak jika alasan mendesak kosong/terlalu singkat
+        val missingReason = repository.distributeEmergencyRapidAid(
+            recipientName = "Siti Aminah",
+            beneficiaryAddressOrDesa = "Desa Pondok Batu",
+            vulnerabilityGroup = "Balita",
+            recipientCountPersons = 4,
+            commodityCode = "LOG-SEMBAKO",
+            quantity = 1,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "ok",
+            officerName = "Petugas TRC"
+        )
+        assertTrue(missingReason.isFailure)
+
+        // 2. Berhasil menyalurkan bantuan darurat tindakan awal TANPA scan e-KTP dengan alasan mendesak
+        val urgencyReason = "Korban kehilangan / tidak membawa e-KTP saat evakuasi banjir"
+        val res = repository.distributeEmergencyRapidAid(
+            recipientName = "Siti Aminah (KK Terdampak)",
+            recipientNikOptional = "",
+            beneficiaryAddressOrDesa = "Desa Pondok Batu, Tenda 2",
+            vulnerabilityGroup = "Balita",
+            recipientCountPersons = 4,
+            commodityCode = "LOG-SEMBAKO",
+            quantity = 2,
+            poskoCode = posko.poskoCode,
+            urgencyReason = urgencyReason,
+            officerName = "Petugas TRC"
+        )
+        assertTrue("Distribusi darurat tanpa e-KTP wajib berhasil", res.isSuccess)
+        val rec = res.getOrThrow()
+        assertEquals("DARURAT-NON-KTP", rec.recipientNik)
+        assertFalse(rec.isVerifiedByKtpScan)
+        assertTrue(rec.isEmergencyInitialAction)
+        assertEquals(urgencyReason, rec.emergencyUrgencyReason)
+        assertEquals("Desa Pondok Batu, Tenda 2", rec.beneficiaryVillageOrAddress)
+        assertEquals(4, rec.recipientCountPersons)
+
+        // 3. Stok berkurang dan mutasi DISTRIBUSI_DARURAT tercatat di buku besar gudang
+        val stockAfter = repository.logisticStocks.value.first { it.code == "LOG-SEMBAKO" }.currentStock
+        assertEquals(stockBefore - 2, stockAfter)
+        assertTrue(
+            repository.movementLedger.value.any {
+                it.movementType == "DISTRIBUSI_DARURAT" &&
+                    it.referenceDocNo == rec.distributionId &&
+                    it.notes.contains(urgencyReason)
+            }
+        )
+
+        // 4. Ekspor CSV tetap menjaga seluruh metadata audit darurat non-scan
+        val csv = PoskoStockOpnameExporter.buildStockOpnameCsvString(
+            stocks = repository.logisticStocks.value,
+            poskoUnits = repository.poskoUnits.value,
+            distributionLedger = repository.distributionLedger.value,
+            officerName = "Petugas TRC",
+            officerNip = "198501012010011001",
+            officerRole = "TRC",
+            documentPurpose = PoskoStockOpnameExporter.OFFICIAL_REPORT_PURPOSES[1]
+        )
+        assertTrue(csv.contains("DARURAT NON-SCAN e-KTP"))
+        assertTrue(csv.contains(urgencyReason))
+    }
 }

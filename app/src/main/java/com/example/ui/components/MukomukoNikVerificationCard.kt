@@ -400,43 +400,84 @@ fun NikRegionAuditBadge(
     modifier: Modifier = Modifier
 ) {
     val labelText = record.originRegionLabel.ifBlank {
-        if (record.isMukomukoNik) "Kab. Mukomuko (${record.originRegionCode.ifBlank { record.recipientNik.take(6) }})"
-        else "KTP Luar Daerah (${record.originRegionCode.ifBlank { record.recipientNik.take(6) }})"
+        if (record.isEmergencyInitialAction) {
+            record.beneficiaryVillageOrAddress.ifBlank { "Wilayah Terdampak Mukomuko" }
+        } else if (record.isMukomukoNik) {
+            "Kab. Mukomuko (${record.originRegionCode.ifBlank { record.recipientNik.take(6) }})"
+        } else {
+            "KTP Luar Daerah (${record.originRegionCode.ifBlank { record.recipientNik.take(6) }})"
+        }
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = if (record.isMukomukoNik) NikValidGreenBg else NikWarnAmberBg,
-            border = BorderStroke(
-                1.dp,
-                if (record.isMukomukoNik) NikValidGreen.copy(alpha = 0.7f) else NikWarnAmber.copy(alpha = 0.8f)
-            )
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+        if (record.isEmergencyInitialAction) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = NikWarnAmberBg,
+                border = BorderStroke(1.dp, NikWarnAmber.copy(alpha = 0.85f))
             ) {
-                Icon(
-                    imageVector = if (record.isMukomukoNik) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = if (record.isMukomukoNik) Color(0xFF4ADE80) else Color(0xFFFBBF24),
-                    modifier = Modifier.size(13.dp)
-                )
-                Spacer(modifier = Modifier.width(5.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = Color(0xFFFBBF24),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "Tindakan Awal Darurat (Non-Scan e-KTP) • ${record.recipientCountPersons} Jiwa • ${record.beneficiaryVillageOrAddress.ifBlank { labelText }}",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFDE68A)
+                    )
+                }
+            }
+
+            if (record.emergencyUrgencyReason.isNotBlank()) {
                 Text(
-                    text = if (record.isMukomukoNik) {
-                        "KTP Mukomuko • $labelText"
-                    } else {
-                        "KTP Luar Daerah (Bersyarat) • $labelText"
-                    },
+                    text = "Alasan Mendesak: ${record.emergencyUrgencyReason}",
                     fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (record.isMukomukoNik) Color(0xFF86EFAC) else Color(0xFFFDE68A)
+                    color = Color(0xFFFED7AA),
+                    lineHeight = 14.sp
                 )
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = if (record.isMukomukoNik) NikValidGreenBg else NikWarnAmberBg,
+                border = BorderStroke(
+                    1.dp,
+                    if (record.isMukomukoNik) NikValidGreen.copy(alpha = 0.7f) else NikWarnAmber.copy(alpha = 0.8f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (record.isMukomukoNik) Icons.Default.CheckCircle else Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = if (record.isMukomukoNik) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (record.isMukomukoNik) {
+                            "KTP Mukomuko • $labelText"
+                        } else {
+                            "KTP Luar Daerah (Bersyarat) • $labelText"
+                        },
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (record.isMukomukoNik) Color(0xFF86EFAC) else Color(0xFFFDE68A)
+                    )
+                }
             }
         }
 
@@ -465,7 +506,7 @@ fun NikRegionAuditBadge(
             }
         }
 
-        if (!record.isMukomukoNik && record.nonMukomukoDomicileReason.isNotBlank()) {
+        if (!record.isEmergencyInitialAction && !record.isMukomukoNik && record.nonMukomukoDomicileReason.isNotBlank()) {
             Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = "Audit Domisili [${record.domicileVerifierRole.ifBlank { "Verifikasi Posko" }}]: ${record.nonMukomukoDomicileReason}",
