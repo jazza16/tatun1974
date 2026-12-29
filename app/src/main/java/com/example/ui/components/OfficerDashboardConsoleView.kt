@@ -126,6 +126,10 @@ data class OfficerDashboardUiState(
     val initialTrcSubTab: Int = 0,
     val initialIcInstructionId: String? = null,
     val openPoskoLogisticsRequestId: Int = 0,
+    val openReportIdRequestId: Int = 0,
+    val initialReportId: String? = null,
+    val openEOfficeMailRequestId: Int = 0,
+    val initialEOfficeMailId: String? = null,
     val capSyncResult: BmkgNowcastingCapSyncResult? = null,
     val hydroAnomalySnapshot: HydrometeorologyAnomalySnapshot? = null,
     val tmaObservations: List<TmaObservationRecord> = emptyList(),
@@ -147,6 +151,8 @@ data class OfficerDashboardCallbacks(
     val onTteInboxRouteConsumed: (() -> Unit)? = null,
     val onTrcCommandRouteConsumed: (() -> Unit)? = null,
     val onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
+    val onReportRouteConsumed: (() -> Unit)? = null,
+    val onEOfficeMailRouteConsumed: (() -> Unit)? = null,
     val onLoadMoreReports: (() -> Unit)? = null
 )
 
@@ -276,6 +282,12 @@ fun OfficerDashboardConsoleView(
         onTrcCommandRouteConsumed = callbacks.onTrcCommandRouteConsumed,
         openPoskoLogisticsRequestId = uiState.openPoskoLogisticsRequestId,
         onPoskoLogisticsRouteConsumed = callbacks.onPoskoLogisticsRouteConsumed,
+        openReportIdRequestId = uiState.openReportIdRequestId,
+        initialReportId = uiState.initialReportId,
+        onReportRouteConsumed = callbacks.onReportRouteConsumed,
+        openEOfficeMailRequestId = uiState.openEOfficeMailRequestId,
+        initialEOfficeMailId = uiState.initialEOfficeMailId,
+        onEOfficeMailRouteConsumed = callbacks.onEOfficeMailRouteConsumed,
         onSyncReports = callbacks.onSyncReports,
         onLogoutClick = callbacks.onLogoutClick
     )
@@ -394,6 +406,12 @@ fun OfficerDashboardConsoleView(
     onTrcCommandRouteConsumed: (() -> Unit)? = null,
     openPoskoLogisticsRequestId: Int = 0,
     onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
+    openReportIdRequestId: Int = 0,
+    initialReportId: String? = null,
+    onReportRouteConsumed: (() -> Unit)? = null,
+    openEOfficeMailRequestId: Int = 0,
+    initialEOfficeMailId: String? = null,
+    onEOfficeMailRouteConsumed: (() -> Unit)? = null,
     capSyncResult: BmkgNowcastingCapSyncResult? = null,
     hydroAnomalySnapshot: HydrometeorologyAnomalySnapshot? = null,
     tmaObservations: List<TmaObservationRecord> = emptyList(),
@@ -415,6 +433,10 @@ fun OfficerDashboardConsoleView(
         initialTrcSubTab = initialTrcSubTab,
         initialIcInstructionId = initialIcInstructionId,
         openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
+        openReportIdRequestId = openReportIdRequestId,
+        initialReportId = initialReportId,
+        openEOfficeMailRequestId = openEOfficeMailRequestId,
+        initialEOfficeMailId = initialEOfficeMailId,
         capSyncResult = capSyncResult,
         hydroAnomalySnapshot = hydroAnomalySnapshot,
         tmaObservations = tmaObservations,
@@ -432,6 +454,8 @@ fun OfficerDashboardConsoleView(
         onTteInboxRouteConsumed = onTteInboxRouteConsumed,
         onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
         onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
+        onReportRouteConsumed = onReportRouteConsumed,
+        onEOfficeMailRouteConsumed = onEOfficeMailRouteConsumed,
         onLoadMoreReports = onLoadMoreReports
     )
     OfficerDashboardConsoleView(

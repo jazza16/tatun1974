@@ -34,13 +34,70 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.i(TAG, "FCM Token baru diterima untuk perangkat SIPAGAR KITA: ${token.take(12)}...")
-        OfficerPushNotificationHelper.saveFcmToken(applicationContext, token)
-        OfficerPushNotificationHelper.syncOfficerTopicSubscription(applicationContext)
+        OfficerPushNotificationHelper.handleLegacyOnNewToken(applicationContext, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        OfficerPushNotificationHelper.handleLegacyRemoteMessage(applicationContext, message)
+    }
+
+    companion object {
+        private const val TAG = "OfficerFcmService"
+    }
+}
+
+/**
+ * Helper terpusat untuk manajemen langganan topik FCM Publik & Petugas, deduplikasi ID laporan,
+ * serta pengiriman Push Notification Laporan Warga Masuk tanpa harus login dengan porsi kegunaan
+ * berbeda antara Mode Warga (Kewaspadaan & Evakuasi Publik) dan Mode Petugas (Respon Operasional TRC).
+ */
+object OfficerPushNotificationHelper {
+    private const val TAG = "OfficerPushNotif"
+    const val OFFICER_ALERT_TOPIC = "bpbd_officer_alerts"
+    const val PUBLIC_ALERT_TOPIC = "bpbd_public_alerts"
+    const val CITIZEN_INCIDENT_TOPIC = "bpbd_citizen_incidents"
+
+    const val OFFICER_ALERT_CHANNEL_ID = "bpbd_pusdalops_officer_alerts"
+    const val CITIZEN_ALERT_CHANNEL_ID = "bpbd_citizen_public_incident_alerts"
+
+    private const val PREFS_NAME = "bpbd_officer_fcm_alerts"
+    private const val KEY_FCM_TOKEN = "fcm_registration_token"
+    private const val KEY_NOTIFIED_REPORT_IDS = "notified_report_ids"
+    private const val KEY_BASELINE_INITIALIZED = "baseline_initialized"
+
+    @Volatile
+    var overrideOfficerSessionForTesting: Boolean? = null
+
+    @Volatile
+    private var cachedAppContext: Context? = null
+
+    fun registerAppContext(context: Context) {
+        cachedAppContext = context.applicationContext
+    }
+
+    fun getAppContext(): Context? = cachedAppContext
+
+    /**
+     * Penanganan pembaruan token legacy (penyimpanan lokal & sinkronisasi topik warga/petugas).
+     * Dipanggil langsung oleh [com.example.data.fcm.SipagarFcmService.onNewToken].
+     */
+    fun handleLegacyOnNewToken(context: Context, token: String) {
+        val appCtx = context.applicationContext ?: context
+        registerAppContext(appCtx)
+        Log.i(TAG, "FCM Token baru diterima untuk perangkat SIPAGAR KITA: ${token.take(12)}...")
+        saveFcmToken(appCtx, token)
+        syncOfficerTopicSubscription(appCtx)
+    }
+
+    /**
+     * Penanganan pesan FCM legacy (IC Command, Background Alert Sync, Triase Pewarnaan,
+     * dan Laporan Bencana Warga role-aware). Mengembalikan `true` jika pesan telah ditangani
+     * oleh pipeline legacy sehingga tidak diduplikasi oleh [com.example.data.fcm.SipagarFcmService].
+     */
+    fun handleLegacyRemoteMessage(context: Context, message: RemoteMessage): Boolean {
+        val appCtx = context.applicationContext ?: context
+        registerAppContext(appCtx)
         Log.i(TAG, "Pesan FCM diterima dari: ${message.from}, data=${message.data}")
 
         val data = message.data
@@ -52,10 +109,10 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
             (icInstructionId.isNotBlank() && instructionText.isNotBlank())
 
         if (isIcCommandPush) {
-            val isOfficerDevice = OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(applicationContext)
+            val isOfficerDevice = isDeviceLoggedInAsOfficer(appCtx)
             if (isOfficerDevice) {
                 val baseRecord = try {
-                    com.example.data.repository.IncidentCommandRepository.getInstance(applicationContext)
+                    com.example.data.repository.IncidentCommandRepository.getInstance(appCtx)
                         .incidentCommand.value
                 } catch (_: Throwable) {
                     com.example.data.repository.IncidentCommandRecord()
@@ -80,13 +137,13 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
                     skNumber = data["skNumber"]?.takeIf { it.isNotBlank() } ?: baseRecord.skNumber
                 )
                 com.example.util.IcCommandNotificationHelper.postPrimaryIcCommandNotification(
-                    context = applicationContext,
+                    context = appCtx,
                     commandRecord = pushRecord,
                     entry = entry,
                     forceAlert = true
                 )
             }
-            return
+            return true
         }
 
         // 2. Tangani sinyal sinkronisasi latar belakang via FCM (memicu cek langsung Kuning/Oranye/Merah)
@@ -94,17 +151,17 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
             msgType.equals("SYNC_ALERTS", ignoreCase = true)
         ) {
             com.example.service.SipagarBackgroundAlertScheduler.scheduleBackgroundMonitoring(
-                context = applicationContext,
+                context = appCtx,
                 triggerImmediateCheck = true
             )
-            return
+            return true
         }
 
         // 3. Tangani Push Notification Triase Pewarnaan (KUNING / ORANYE / MERAH) dari topik publik
         //    (`bpbd_public_alerts`) atau payload `triageLevel` / `severity` langsung saat aplikasi ditutup
         val rawTriageLevel = data["triageLevel"]?.trim().orEmpty()
             .ifBlank { data["severity"]?.trim().orEmpty() }
-        val isFromPublicAlertTopic = message.from?.contains(OfficerPushNotificationHelper.PUBLIC_ALERT_TOPIC, ignoreCase = true) == true
+        val isFromPublicAlertTopic = message.from?.contains(PUBLIC_ALERT_TOPIC, ignoreCase = true) == true
         val isTriageDisasterPush = msgType.equals("TRIAGE_ALERT", ignoreCase = true) ||
             msgType.equals("DISASTER_TRIAGE", ignoreCase = true) ||
             msgType.equals("EARLY_WARNING", ignoreCase = true) ||
@@ -160,12 +217,23 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
                     timeoutAfterMillis = com.example.util.DisasterTriageNotificationManager.DEFAULT_ALERT_DISPLAY_TIMEOUT_MS
                 )
                 com.example.util.DisasterTriageNotificationManager.evaluateAndNotify(
-                    context = applicationContext,
+                    context = appCtx,
                     signal = triageSignal,
                     forceBypassCooldown = data["forceAlert"]?.equals("true", ignoreCase = true) == true
                 )
             }
-            return
+            return true
+        }
+
+        // 4. Tangani payload laporan bencana warga (memiliki reportId/id/disasterType/incidentLocation)
+        val hasCitizenReportFields = !data["reportId"].isNullOrBlank() ||
+            !data["disasterType"].isNullOrBlank() ||
+            !data["incidentLocation"].isNullOrBlank() ||
+            (message.from?.contains(OFFICER_ALERT_TOPIC, ignoreCase = true) == true) ||
+            (message.from?.contains(CITIZEN_INCIDENT_TOPIC, ignoreCase = true) == true)
+
+        if (!hasCitizenReportFields) {
+            return false
         }
 
         val reportId = data["reportId"]
@@ -209,47 +277,12 @@ class OfficerFcmMessagingService : FirebaseMessagingService() {
         )
 
         // Kirim notifikasi langsung tanpa harus login sesuai porsi kegunaan (Mode Warga vs Mode Petugas)
-        OfficerPushNotificationHelper.dispatchRoleAwareNewReportNotification(
-            context = applicationContext,
+        dispatchRoleAwareNewReportNotification(
+            context = appCtx,
             report = syntheticReport
         )
+        return true
     }
-
-    companion object {
-        private const val TAG = "OfficerFcmService"
-    }
-}
-
-/**
- * Helper terpusat untuk manajemen langganan topik FCM Publik & Petugas, deduplikasi ID laporan,
- * serta pengiriman Push Notification Laporan Warga Masuk tanpa harus login dengan porsi kegunaan
- * berbeda antara Mode Warga (Kewaspadaan & Evakuasi Publik) dan Mode Petugas (Respon Operasional TRC).
- */
-object OfficerPushNotificationHelper {
-    private const val TAG = "OfficerPushNotif"
-    const val OFFICER_ALERT_TOPIC = "bpbd_officer_alerts"
-    const val PUBLIC_ALERT_TOPIC = "bpbd_public_alerts"
-    const val CITIZEN_INCIDENT_TOPIC = "bpbd_citizen_incidents"
-
-    const val OFFICER_ALERT_CHANNEL_ID = "bpbd_pusdalops_officer_alerts"
-    const val CITIZEN_ALERT_CHANNEL_ID = "bpbd_citizen_public_incident_alerts"
-
-    private const val PREFS_NAME = "bpbd_officer_fcm_alerts"
-    private const val KEY_FCM_TOKEN = "fcm_registration_token"
-    private const val KEY_NOTIFIED_REPORT_IDS = "notified_report_ids"
-    private const val KEY_BASELINE_INITIALIZED = "baseline_initialized"
-
-    @Volatile
-    var overrideOfficerSessionForTesting: Boolean? = null
-
-    @Volatile
-    private var cachedAppContext: Context? = null
-
-    fun registerAppContext(context: Context) {
-        cachedAppContext = context.applicationContext
-    }
-
-    fun getAppContext(): Context? = cachedAppContext
 
     /**
      * Memeriksa apakah perangkat saat ini memiliki SESI LOGIN PETUGAS RESMI YANG AKTIF.

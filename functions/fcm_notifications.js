@@ -517,12 +517,12 @@ exports.sendPeringatanDiniNotification = onCall(
 );
 
 /**
- * 6. sendGbvDaruratNotification — Trigger Firestore onCreate di `gbv_reports` kategori darurat.
+ * 6. sendGbvDaruratNotification — Trigger Firestore onCreate di `gbv_protection_reports` kategori darurat.
  *    Target: HANYA petugas GBV berwenang (role terbatas), channel senyap `gbv_darurat`.
  */
 exports.sendGbvDaruratNotification = onDocumentCreated(
   {
-    document: "gbv_reports/{reportId}",
+    document: "gbv_protection_reports/{reportId}",
     database: FIRESTORE_DATABASE_ID,
     region: FUNCTIONS_REGION,
   },
@@ -532,9 +532,14 @@ exports.sendGbvDaruratNotification = onDocumentCreated(
 
     const reportId = event.params.reportId;
     const report = snap.data() || {};
+    const isMinor = report.isMinorUnder18 === true;
     const categoryText = [
-      report.kategori,
       report.category,
+      report.immediateSafetyAction,
+      report.incidentSummary,
+      report.caseStatus,
+      // Fallback field legacy bila masih ada dokumen lama
+      report.kategori,
       report.urgency,
       report.tingkatUrgensi,
       report.prioritas,
@@ -543,12 +548,20 @@ exports.sendGbvDaruratNotification = onDocumentCreated(
       .join(" ")
       .toUpperCase();
 
-    if (
-      categoryText &&
-      !categoryText.includes("DARURAT") &&
-      !categoryText.includes("URGENT") &&
-      !categoryText.includes("KRITIS")
-    ) {
+    const isUrgentMatch =
+      isMinor ||
+      !categoryText ||
+      categoryText.includes("DARURAT") ||
+      categoryText.includes("URGENT") ||
+      categoryText.includes("KRITIS") ||
+      categoryText.includes("KEKERASAN") ||
+      categoryText.includes("TPKS") ||
+      categoryText.includes("GBV") ||
+      categoryText.includes("ANCAMAN") ||
+      categoryText.includes("SEGERA") ||
+      categoryText.includes("EVAKUASI");
+
+    if (!isUrgentMatch) {
       return null;
     }
 

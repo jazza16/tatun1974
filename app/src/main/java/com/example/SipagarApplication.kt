@@ -55,6 +55,7 @@ class SipagarApplication : Application() {
                 PreparednessEducationNotificationHelper.initNotificationChannel(this@SipagarApplication)
                 OfficerPushNotificationHelper.syncOfficerTopicSubscription(this@SipagarApplication)
                 com.example.data.fcm.FcmNotificationChannels.initAllChannels(this@SipagarApplication)
+                com.example.data.fcm.FcmTokenManager.bootstrapOnAppStart(this@SipagarApplication)
                 com.example.data.fcm.FcmSyncManager.observeConnectivityAndSync(this@SipagarApplication)
                 com.example.util.ReportExporter.warmUpBpbdFooterLogo(this@SipagarApplication)
             } catch (t: Throwable) {

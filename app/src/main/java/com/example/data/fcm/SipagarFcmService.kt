@@ -18,6 +18,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.data.local.OfficerAuthManager
+import com.example.data.sync.OfficerPushNotificationHelper
 import com.example.util.SessionManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -181,13 +182,24 @@ class SipagarFcmService : FirebaseMessagingService() {
         super.onNewToken(token)
         Log.d("FCM", "Token baru: $token")
         Log.i(TAG, "FCM token baru diterima: ${token.take(12)}...")
+        OfficerPushNotificationHelper.handleLegacyOnNewToken(applicationContext, token)
         FcmTokenManager.onNewTokenReceivedAsync(applicationContext, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val data = message.data
-        val type = data["type"]?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "LAPORAN_WARGA" }
+        val rawType = data["type"]?.trim()?.uppercase(Locale.ROOT).orEmpty()
+
+        // Delegasikan payload legacy (IC Command, Background Alert Sync, Triase Pewarnaan, Laporan Warga)
+        // ke helper resmi agar tidak ada fitur lama yang hilang saat service FCM disatukan.
+        if (rawType !in STRUCTURED_FCM_TYPES) {
+            if (OfficerPushNotificationHelper.handleLegacyRemoteMessage(applicationContext, message)) {
+                return
+            }
+        }
+
+        val type = rawType.ifEmpty { "LAPORAN_WARGA" }
         val priority = data["priority"]?.trim()?.uppercase(Locale.ROOT).orEmpty().ifEmpty { "NORMAL" }
         val incidentId = data["incidentId"]?.trim().orEmpty()
             .ifEmpty { data["reportId"]?.trim().orEmpty() }
@@ -293,7 +305,7 @@ class SipagarFcmService : FirebaseMessagingService() {
             putExtra(EXTRA_DEEP_LINK, deepLink)
             putExtra(EXTRA_INCIDENT_ID, incidentId)
             putExtra(EXTRA_PAYLOAD_JSON, extra)
-            putExtra("extra_navigate_tab", defaultTabIndexFor(type))
+            putExtra("EXTRA_NAVIGATE_TAB", defaultTabIndexFor(type))
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -360,8 +372,8 @@ class SipagarFcmService : FirebaseMessagingService() {
     }
 
     private fun defaultTabIndexFor(type: String): Int = when (type) {
-        "LAPORAN_WARGA" -> 1
-        "PERINGATAN_DINI" -> 2
+        "SOS", "LAPORAN_WARGA", "SLA_OVERDUE", "DELEGASI_AKTIF", "SHIFT_REMINDER", "CHECKLIST_FAILED", "GBV_DARURAT" -> 1
+        "PERINGATAN_DINI" -> 5
         else -> 0
     }
 
@@ -386,5 +398,16 @@ class SipagarFcmService : FirebaseMessagingService() {
         const val EXTRA_DEEP_LINK = "fcm_deep_link"
         const val EXTRA_INCIDENT_ID = "fcm_incident_id"
         const val EXTRA_PAYLOAD_JSON = "fcm_extra"
+
+        val STRUCTURED_FCM_TYPES: Set<String> = setOf(
+            "SOS",
+            "LAPORAN_WARGA",
+            "SLA_OVERDUE",
+            "PERINGATAN_DINI",
+            "DELEGASI_AKTIF",
+            "SHIFT_REMINDER",
+            "CHECKLIST_FAILED",
+            "GBV_DARURAT"
+        )
     }
 }

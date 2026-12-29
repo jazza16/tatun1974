@@ -127,6 +127,8 @@ fun EOfficeSecretariatScreen(
     officerNip: String,
     officerRole: String,
     initialTab: Int = 0,
+    initialMailId: String? = null,
+    onInitialMailConsumed: (() -> Unit)? = null,
     currentDistrict: District = MukomukoDistricts.defaultDistrict,
     onOpenKrbRtrwTab: (() -> Unit)? = null,
     onClose: () -> Unit
@@ -201,6 +203,30 @@ fun EOfficeSecretariatScreen(
     var revokeTargetMail by remember { mutableStateOf<EOfficeMailRecord?>(null) }
     var showTteInboxDialog by remember { mutableStateOf(false) }
     var verifySignatureQuery by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(initialMailId, incomingMails, outgoingMails, dispositionMails) {
+        val targetId = initialMailId?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        val incomingMatch = incomingMails.firstOrNull { it.id == targetId }
+        val outgoingMatch = outgoingMails.firstOrNull { it.id == targetId }
+        val dispositionMatch = dispositionMails.firstOrNull { it.id == targetId }
+        when {
+            incomingMatch != null -> {
+                selectedTab = 0
+                selectedMailDetail = incomingMatch
+                onInitialMailConsumed?.invoke()
+            }
+            outgoingMatch != null -> {
+                selectedTab = 1
+                selectedMailDetail = outgoingMatch
+                onInitialMailConsumed?.invoke()
+            }
+            dispositionMatch != null -> {
+                selectedTab = 2
+                selectedMailDetail = dispositionMatch
+                onInitialMailConsumed?.invoke()
+            }
+        }
+    }
 
     LaunchedEffect(feedbackMessage) {
         feedbackMessage?.let { msg ->

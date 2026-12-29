@@ -320,6 +320,12 @@ fun CitizenReportScreen(
     onTrcCommandRouteConsumed: (() -> Unit)? = null,
     openPoskoLogisticsRequestId: Int = 0,
     onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
+    openReportIdRequestId: Int = 0,
+    initialReportId: String? = null,
+    onReportRouteConsumed: (() -> Unit)? = null,
+    openEOfficeMailRequestId: Int = 0,
+    initialEOfficeMailId: String? = null,
+    onEOfficeMailRouteConsumed: (() -> Unit)? = null,
     hasSpecialAssignment: Boolean = false,
     capSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
     hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
@@ -3407,6 +3413,10 @@ fun CitizenReportScreen(
                                     initialTrcSubTab = initialTrcSubTab,
                                     initialIcInstructionId = initialIcInstructionId,
                                     openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
+                                    openReportIdRequestId = openReportIdRequestId,
+                                    initialReportId = initialReportId,
+                                    openEOfficeMailRequestId = openEOfficeMailRequestId,
+                                    initialEOfficeMailId = initialEOfficeMailId,
                                     capSyncResult = capSyncResult,
                                     hydroAnomalySnapshot = hydroAnomalySnapshot,
                                     tmaObservations = tmaObservations,
@@ -3432,6 +3442,8 @@ fun CitizenReportScreen(
                                     onTteInboxRouteConsumed = onTteInboxRouteConsumed,
                                     onTrcCommandRouteConsumed = onTrcCommandRouteConsumed,
                                     onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
+                                    onReportRouteConsumed = onReportRouteConsumed,
+                                    onEOfficeMailRouteConsumed = onEOfficeMailRouteConsumed,
                                     onLoadMoreReports = onLoadMoreReports
                                 )
                             )

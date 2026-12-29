@@ -55,6 +55,22 @@ service cloud.firestore {
       );
     }
 
+    function isOptStr(data, fieldName, maxLen) {
+      return !(fieldName in data) || data[fieldName] == null || (data[fieldName] is string && data[fieldName].size() <= maxLen);
+    }
+
+    function isOptNum(data, fieldName) {
+      return !(fieldName in data) || data[fieldName] == null || data[fieldName] is number;
+    }
+
+    function isOptRecordedByNip() {
+      return !('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40);
+    }
+
+    function isNonCitizenRole(role) {
+      return !role.matches('(?i).*(warga|tamu|masyarakat).*');
+    }
+
     // --- VALIDATION HELPERS ---
 
     function isValidUserPreferences(data) {
@@ -1917,7 +1933,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|operator|trc|logistik|posko|koord|administrasi|kesehatan|medis|pmi|sar|ic|skpdb).*');
     }
 
@@ -2030,7 +2046,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|kesehatan|medis|dinsos|p3a|ppa|relawan).*');
     }
 
@@ -2042,7 +2058,7 @@ service cloud.firestore {
                             && incoming().floorAreaSqm is number && incoming().floorAreaSqm > 0 && incoming().floorAreaSqm <= 5000
                             && incoming().occupantCount is int && incoming().occupantCount >= 0 && incoming().occupantCount <= 200
                             && incoming().status in ['SIAP_HUNI', 'TERISI', 'PERLU_PERBAIKAN', 'PENUH']
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isHuntaraOfficerRole(incoming().recordedByRole);
       allow delete: if false;
     }
@@ -2054,7 +2070,7 @@ service cloud.firestore {
                             && incoming().aidId == aidId
                             && incoming().quantity is int && incoming().quantity >= 1 && incoming().quantity <= 500
                             && incoming().fulfillmentStatus in ['DIBUTUHKAN', 'DALAM_PROSES', 'TERPENUHI']
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isHuntaraOfficerRole(incoming().recordedByRole);
       allow delete: if false;
     }
@@ -2069,13 +2085,13 @@ service cloud.firestore {
                     && incoming().category in ['RISIKO_KEAMANAN_LOKASI', 'PELECEHAN_VERBAL_FISIK', 'KEKERASAN_SEKSUAL_TPKS', 'KDRT_DI_PENGUNGSIAN', 'EKSPLOITASI_PENELANTARAN_ANAK']
                     && incoming().referralAgency in ['UPTD_PPA', 'UNIT_PPA_POLRES', 'LPSK', 'RSUD_PUSKESMAS', 'DINSOS_P3A']
                     && incoming().caseStatus == 'DITERIMA_RAHASIA'
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40));
+                    && isOptRecordedByNip();
       allow update: if isSignedIn()
                     && isValidId(reportId)
                     && incoming().reportId == reportId
                     && incoming().createdAt == existing().createdAt
                     && incoming().caseStatus in ['DITERIMA_RAHASIA', 'PENDAMPINGAN_AWAL', 'DIRUJUK_RESMI', 'SELESAI_AMAN']
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40));
+                    && isOptRecordedByNip();
       allow delete: if false; // Rekam perlindungan korban bersifat permanen
     }
 
@@ -2084,7 +2100,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|pertanian|peternakan|perikanan|keswan|veteriner|relawan).*');
     }
 
@@ -2096,7 +2112,7 @@ service cloud.firestore {
                             && incoming().headCount is int && incoming().headCount >= 0 && incoming().headCount <= 50000
                             && incoming().sickCount is int && incoming().sickCount >= 0
                             && incoming().deceasedCount is int && incoming().deceasedCount >= 0
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isLivestockOfficerRole(incoming().recordedByRole);
       allow delete: if false;
     }
@@ -2108,7 +2124,7 @@ service cloud.firestore {
                             && incoming().assetId == assetId
                             && incoming().quantity is int && incoming().quantity >= 1 && incoming().quantity <= 10000
                             && incoming().estimatedLossRupiah is int && incoming().estimatedLossRupiah >= 0
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isLivestockOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Arsip bukti AUTP/AUTS/Asuransi Nelayan
     }
@@ -2119,7 +2135,7 @@ service cloud.firestore {
                     && isValidId(distId)
                     && incoming().distId == distId
                     && incoming().quantity is number && incoming().quantity > 0 && incoming().quantity <= 100000
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isLivestockOfficerRole(incoming().recordedByRole);
       allow update: if false; // Log distribusi pakan append-only
       allow delete: if false;
@@ -2130,7 +2146,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|pencegahan|kesiapsiagaan|dinsos|disdik|destana|ksb|spab|relawan).*');
     }
 
@@ -2143,7 +2159,7 @@ service cloud.firestore {
                             && incoming().tierCode in ['PRATAMA', 'MADYA', 'UTAMA']
                             && incoming().volunteerCount is int && incoming().volunteerCount >= 0 && incoming().volunteerCount <= 5000
                             && incoming().femaleVolunteerCount is int && incoming().femaleVolunteerCount >= 0 && incoming().femaleVolunteerCount <= incoming().volunteerCount
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isCommunityResilienceOfficerRole(incoming().recordedByRole);
       allow delete: if false;
     }
@@ -2156,7 +2172,7 @@ service cloud.firestore {
                             && incoming().programTypeCode in ['KSB', 'SPAB']
                             && incoming().activeMembersCount is int && incoming().activeMembersCount >= 0 && incoming().activeMembersCount <= 10000
                             && incoming().femaleMembersCount is int && incoming().femaleMembersCount >= 0 && incoming().femaleMembersCount <= incoming().activeMembersCount
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isCommunityResilienceOfficerRole(incoming().recordedByRole);
       allow delete: if false;
     }
@@ -2170,7 +2186,7 @@ service cloud.firestore {
                             && incoming().statusCode in ['DIJADWALKAN', 'SELESAI_TERVERIFIKASI', 'DITUNDA']
                             && incoming().participantsCount is int && incoming().participantsCount >= 0 && incoming().participantsCount <= 50000
                             && incoming().evacuationMinutes is int && incoming().evacuationMinutes >= 0 && incoming().evacuationMinutes <= 600
-                            && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                            && isOptRecordedByNip()
                             && isCommunityResilienceOfficerRole(incoming().recordedByRole);
       allow delete: if false;
     }
@@ -2180,7 +2196,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|logistik|posko|pencegahan|kesiapsiagaan|kaji|uld|disabilitas|dinsos|dinkes|puskesmas|desa|destana|ksb|spab|relawan|bko).*');
     }
 
@@ -2199,7 +2215,7 @@ service cloud.firestore {
                     && incoming().evacStatusCode in ['SIAGA_PRA_BENCANA', 'DALAM_PENJEMPUTAN', 'TEREVAKUASI_AMAN', 'PERLU_BANTUAN_MEDIS']
                     && (!('latitude' in incoming()) || (incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90))
                     && (!('longitude' in incoming()) || (incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180))
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isVulnerableEvacOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
                     && isValidId(recordId)
@@ -2215,7 +2231,7 @@ service cloud.firestore {
                     && incoming().evacStatusCode in ['SIAGA_PRA_BENCANA', 'DALAM_PENJEMPUTAN', 'TEREVAKUASI_AMAN', 'PERLU_BANTUAN_MEDIS']
                     && (!('latitude' in incoming()) || (incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90))
                     && (!('longitude' in incoming()) || (incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180))
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isVulnerableEvacOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Audit trail & kepatuhan UU PDP No. 27/2022
     }
@@ -2225,7 +2241,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|dala|rehab|rekon|pupr|bappeda|logistik|posko).*');
     }
 
@@ -2242,7 +2258,7 @@ service cloud.firestore {
                     && incoming().unitCostRupiah is int && incoming().unitCostRupiah > 0
                     && incoming().damageValueRupiah is int && incoming().damageValueRupiah > 0
                     && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
                     && isJitupasnaOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
@@ -2262,7 +2278,7 @@ service cloud.firestore {
                     && incoming().unitCostRupiah is int && incoming().unitCostRupiah > 0
                     && incoming().damageValueRupiah is int && incoming().damageValueRupiah > 0
                     && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
                     && isJitupasnaOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
@@ -2280,7 +2296,7 @@ service cloud.firestore {
                     && incoming().lossValueRupiah is int && incoming().lossValueRupiah > 0
                     && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
                     && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
                     && isJitupasnaOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
@@ -2299,7 +2315,7 @@ service cloud.firestore {
                       || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
                     )
                     && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
                     && isJitupasnaOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
@@ -2310,7 +2326,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|dala|rehab|rekon|pupr|bappeda|perkim|logistik|posko).*');
     }
 
@@ -2327,7 +2343,7 @@ service cloud.firestore {
                     && incoming().budgetPaguRupiah is int && incoming().budgetPaguRupiah > 0
                     && incoming().realizationRupiah is int && incoming().realizationRupiah >= 0
                     && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
                     && isR3pHuntapOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
@@ -2348,7 +2364,7 @@ service cloud.firestore {
                     && incoming().budgetPaguRupiah is int && incoming().budgetPaguRupiah > 0
                     && incoming().realizationRupiah is int && incoming().realizationRupiah >= 0
                     && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
                     && isR3pHuntapOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
@@ -2367,7 +2383,7 @@ service cloud.firestore {
                     && incoming().hasCleanWaterPsu is bool
                     && incoming().hasElectricityAccess is bool
                     && incoming().hasDisabilityRamp is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isR3pHuntapOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
                     && isValidId(huntapId)
@@ -2381,7 +2397,7 @@ service cloud.firestore {
                     && incoming().hasCleanWaterPsu is bool
                     && incoming().hasElectricityAccess is bool
                     && incoming().hasDisabilityRamp is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isR3pHuntapOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Audit trail & kepatuhan UU PDP No. 27/2022
     }
@@ -2391,7 +2407,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|pupr|bbws|logistik|posko|relawan).*');
     }
 
@@ -2410,7 +2426,7 @@ service cloud.firestore {
                     && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
                     && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
                     && incoming().isSimulation is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isEwsOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
                     && isValidId(sensorId)
@@ -2426,7 +2442,7 @@ service cloud.firestore {
                     && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
                     && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
                     && incoming().isSimulation is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isEwsOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
     }
@@ -2440,7 +2456,7 @@ service cloud.firestore {
                     && incoming().statusCode in ['NORMAL', 'WASPADA', 'SIAGA', 'AWAS']
                     && incoming().readingValue is number && incoming().readingValue >= 0 && incoming().readingValue <= 50000
                     && incoming().isSimulation is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isEwsOfficerRole(incoming().recordedByRole);
       allow update: if false; // Log deret waktu telemetri append-only
       allow delete: if false;
@@ -2451,7 +2467,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|pusdalops|kalak|kepala pelaksana|pengawas|supervisor|kabid|sekretaris|koord|administrasi|operator|trc|pupr|dishub|polri|tni|basarnas|sar|posko|logistik|relawan).*');
     }
 
@@ -2492,7 +2508,7 @@ service cloud.firestore {
                     && incoming().centerLon is number && incoming().centerLon >= -180 && incoming().centerLon <= 180
                     && incoming().victimFoundCount is int && incoming().victimFoundCount >= 0 && incoming().victimFoundCount <= 10000
                     && incoming().isSimulation is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isRoutingOrSarOfficerRole(incoming().recordedByRole);
       allow update: if isSignedIn()
                     && isValidId(gridId)
@@ -2504,7 +2520,7 @@ service cloud.firestore {
                     && incoming().centerLon is number && incoming().centerLon >= -180 && incoming().centerLon <= 180
                     && incoming().victimFoundCount is int && incoming().victimFoundCount >= 0 && incoming().victimFoundCount <= 10000
                     && incoming().isSimulation is bool
-                    && (!('recordedByNip' in incoming()) || (incoming().recordedByNip is string && incoming().recordedByNip.size() <= 40))
+                    && isOptRecordedByNip()
                     && isRoutingOrSarOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
     }
@@ -2514,16 +2530,8 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|kalak|kepala pelaksana|admin|sekretaris|pengawas|supervisor|pusdalops|kabid|koord|operator|trc|logistik|posko|eksternal_opd|eksternal_tni_polri|eksternal_basarnas|eksternal_pmi|tni|polri|basarnas|pmi|opd|pupr|dinkes|dinsos).*');
-    }
-
-    function isExternalAccountApproverRole(role) {
-      return role is string
-          && role.size() >= 1
-          && role.size() <= 80
-          && !role.matches('(?i).*(eksternal|warga|tamu|masyarakat).*')
-          && role.matches('(?i).*(manajer|kalak|kepala pelaksana|admin|sekretaris|pengawas|supervisor|pusdalops|kabid).*');
     }
 
     match /external_cluster_accounts/{accountId} {
@@ -2584,7 +2592,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|kalak|kepala pelaksana|pusdalops|pengawas|supervisor|kabid|sekretaris|koord|operator|trc|logistik|posko|sar|basarnas|relawan).*');
     }
 
@@ -2615,7 +2623,7 @@ service cloud.firestore {
       return role is string
           && role.size() >= 1
           && role.size() <= 80
-          && !role.matches('(?i).*(warga|tamu|masyarakat).*')
+          && isNonCitizenRole(role)
           && role.matches('(?i).*(manajer|kalak|kepala pelaksana|operator|pusdalops|koord|administrasi|sekretaris|kabid|pengawas|supervisor|admin).*');
     }
 
@@ -2870,6 +2878,58 @@ service cloud.firestore {
           && request.resource.data.type in ['CHECKLIST_FAILED', 'SHIFT_REMINDER']
           && request.resource.data.status == 'PENDING'
           && request.resource.data.createdAt is number;
+    }
+
+    // 45. Modul Inventaris & Kesiapan Aset/Peralatan TRC (Offline-First Sync)
+    function isValidTrcAsset(d, assetId) {
+      return isValidId(assetId)
+          && d.assetId == assetId
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 160
+          && d.category in ['PERAHU_KARET', 'GENSET', 'POMPA_AIR', 'CHAINSAW', 'KENDARAAN', 'KOMUNIKASI', 'LAINNYA']
+          && d.brandType is string && d.brandType.size() <= 160
+          && d.serialOrPlate is string && d.serialOrPlate.size() <= 120
+          && d.storageLocation is string && d.storageLocation.size() <= 200
+          && d.status in ['READY', 'IN_USE', 'MAINTENANCE', 'DAMAGED']
+          && d.updatedAt is number
+          && d.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD']
+          && (!('yearAcquired' in d) || d.yearAcquired == null || (d.yearAcquired is int && d.yearAcquired >= 1950 && d.yearAcquired <= 2100))
+          && isOptNum(d, 'lastServiceDate')
+          && isOptNum(d, 'nextServiceDate')
+          && (!('engineHours' in d) || d.engineHours == null || (d.engineHours is number && d.engineHours >= 0))
+          && isOptStr(d, 'assignedIncidentId', 128)
+          && isOptStr(d, 'assignedToNip', 64)
+          && isOptStr(d, 'notes', 2000);
+    }
+
+    function isValidTrcAssetLog(d, logId) {
+      return isValidId(logId)
+          && d.logId == logId
+          && d.assetId is string && isValidId(d.assetId)
+          && d.type in ['SERVICE', 'CHECKOUT', 'CHECKIN', 'INSPECTION', 'REPAIR']
+          && d.timestamp is number
+          && d.officerNip is string && d.officerNip.size() <= 64
+          && d.officerName is string && d.officerName.size() <= 150
+          && d.syncStatus in ['PENDING_RELAY', 'SENT_CLOUD']
+          && isOptStr(d, 'conditionBefore', 200)
+          && isOptStr(d, 'conditionAfter', 200)
+          && (!('cost' in d) || d.cost == null || (d.cost is number && d.cost >= 0))
+          && isOptStr(d, 'vendor', 200)
+          && isOptStr(d, 'notes', 2000)
+          && (!('photoUri' in d) || isSafeMediaUri(d.photoUri))
+          && (!('latitude' in d) || d.latitude == null || (d.latitude is number && d.latitude >= -90 && d.latitude <= 90))
+          && (!('longitude' in d) || d.longitude == null || (d.longitude is number && d.longitude >= -180 && d.longitude <= 180));
+    }
+
+    match /trc_assets/{assetId} {
+      allow read: if canActAsBpbdOfficer();
+      allow create, update: if canActAsBpbdOfficer() && isValidTrcAsset(incoming(), assetId);
+      allow delete: if hasBpbdAdminDeleteAccess();
+    }
+
+    match /trc_asset_logs/{logId} {
+      allow read: if canActAsBpbdOfficer();
+      allow create, update: if canActAsBpbdOfficer() && isValidTrcAssetLog(incoming(), logId);
+      allow delete: if hasBpbdAdminDeleteAccess();
     }
   }
 }

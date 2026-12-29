@@ -69,7 +69,7 @@ object AdminPrdChecklistStore {
     private const val PREFS_NAME = "sipagar_admin_prd_checklist"
     private const val KEY_PREFIX = "item_done_"
     private const val KEY_SYNC_SCHEMA_VERSION = "sync_schema_version"
-    private const val CURRENT_SYNC_SCHEMA_VERSION = 18
+    private const val CURRENT_SYNC_SCHEMA_VERSION = 23
 
     val defaultItems: List<PrdChecklistItem> = listOf(
         // --- SUDAH SELESAI ---
@@ -152,9 +152,9 @@ object AdminPrdChecklistStore {
         ),
         PrdChecklistItem(
             id = "prd_sop_5bab_pdf",
-            title = "Pemisahan 5 Dokumen Pribadi Developer (TTE ARSITEK SISTEM) vs Naskah Dinas BPBD",
+            title = "Pemisahan 6 Dokumen Pribadi Developer (TTE ARSITEK SISTEM) vs Naskah Dinas BPBD",
             category = "v1.3.4 • Tata Kelola & Proposal",
-            note = "Dokumen Teknis, Keynote, Referensi SOP (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}), Proposal Kerja Sama Mandiri (${com.example.util.RegionalReplicationNotePdfExporter.DOCUMENT_NUMBER}), & Naskah Presentasi memakai TTE ARSITEK SISTEM, terpisah dari TTE Dinas BPBD.",
+            note = "Dokumen Teknis, Keynote, Referensi SOP (${com.example.util.SopOperasionalSipagarPdfExporter.DOCUMENT_NUMBER}), Proposal Kerja Sama Mandiri (${com.example.util.RegionalReplicationNotePdfExporter.DOCUMENT_NUMBER}), Naskah Presentasi, & Working Paper IADI v1.0 memakai TTE ARSITEK SISTEM, terpisah dari TTE Dinas BPBD.",
             defaultCompleted = true
         ),
         PrdChecklistItem(
@@ -461,6 +461,156 @@ object AdminPrdChecklistStore {
             category = "Pra-Play Store #6",
             note = "Aturan keamanan firestore.rules produksi sudah diterapkan (deploy); menunggu keputusan resmi pimpinan BPBD untuk arsitektur 1-APK vs 2-APK di Play Store.",
             defaultCompleted = false
+        ),
+
+        // --- TEMUAN AUDIT INTEGRASI & KONEKTIVITAS SISTEM (v2.2.0) ---
+        // (Prefix id 'audit_' ditampilkan terpisah pada Tab 3: Temuan Audit)
+        PrdChecklistItem(
+            id = "audit_fcm_service_unified",
+            title = "Penyatuan Layanan FCM di AndroidManifest (Hapus Duplikat OfficerFcmMessagingService)",
+            category = "Temuan Audit • Selesai (FCM)",
+            note = "Selesai v2.2.0: SipagarFcmService menjadi satu-satunya listener MESSAGING_EVENT sambil tetap mendelegasikan alur legacy (IC Command, Triase, Sync Latar Belakang, Laporan Warga).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_fcm_bootstrap_startup",
+            title = "Pemanggilan FcmTokenManager.bootstrapOnAppStart di SipagarApplication",
+            category = "Temuan Audit • Selesai (FCM)",
+            note = "Selesai v2.2.0: Registrasi kanal, token FCM, dan auto-retry jaringan offline kini aktif sejak proses aplikasi dimulai tanpa menunggu login ulang.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_fcm_gbv_collection_sync",
+            title = "Sinkronisasi Koleksi gbv_protection_reports pada Trigger sendGbvDaruratNotification",
+            category = "Temuan Audit • Selesai (FCM)",
+            note = "Selesai v2.2.0: Trigger Cloud Functions diselaraskan dari gbv_reports ke gbv_protection_reports dan membaca field asli (category, immediateSafetyAction, incidentSummary, caseStatus, isMinorUnder18).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_fcm_deeplink_and_tester",
+            title = "Consumer Deep Link FCM di UI & Dialog Diagnostik/Uji FCM Panel Petugas",
+            category = "Temuan Audit • Selesai (FCM)",
+            note = "Selesai v2.2.0: FcmDeepLinkRouter.pendingTarget diamati di MainActivity (tab Peringatan Dini diperbaiki ke Tab 5 & key EXTRA_NAVIGATE_TAB diselaraskan), plus dialog diagnostik pada badge FCM.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_sos_alerts_unwired",
+            title = "Trigger sendSosNotification & Koleksi sos_alerts Belum Ada Penulis Aplikasi & Aturan Rules",
+            category = "Temuan Audit • Koordinasi",
+            note = "Belum ada tombol/writer sos_alerts di sisi aplikasi dan belum ada rule sos_alerts di firestore.rules. Sengaja ditunda menunggu koordinasi pimpinan BPBD terkait risiko alarm palsu & edukasi publik.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_functions_not_deployed",
+            title = "Cloud Functions (functions/) & File .firebaserc Belum Di-deploy ke Proyek jazzakallah",
+            category = "Temuan Audit • Deploy Server",
+            note = "Seluruh 8 trigger FCM (termasuk sendTestFcmNotification & sendGbvDaruratNotification) serta triggerScheduledFirestoreBackup perlu 'firebase deploy --only functions --project jazzakallah' (paket Blaze).",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_send_peringatan_dini_unwired",
+            title = "Cloud Function sendPeringatanDiniNotification Belum Dihubungkan ke Tombol UI / EWS",
+            category = "Temuan Audit • Belum Dipanggil",
+            note = "Fungsi onCall sudah tersedia di functions/fcm_notifications.js, tetapi belum ada tombol Admin/Kalaksa atau pemicu EWS di aplikasi yang memanggilnya.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_play_integrity_endpoints_unused",
+            title = "Endpoint Play Integrity generateIntegrityNonce & verifyIntegrityToken Belum Dipanggil Android",
+            category = "Temuan Audit • Belum Dipanggil (Region Diselaraskan)",
+            note = "Region generateIntegrityNonce & verifyIntegrityToken di functions/index.js sudah diselaraskan ke asia-southeast2. Android (PlayIntegritySecurityManager.kt) tetap memakai fallback sesi lokal sampai Cloud Functions di-deploy.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_fcm_logout_login_gap",
+            title = "Sinkronisasi Token FCM Belum Merata di Jalur OfficerAuthManager Login/Logout",
+            category = "Temuan Audit • Baru Dipicu Sebagian",
+            note = "deactivateTokensForLogoutAsync & registerCurrentTokenAsync saat ini hanya dipanggil lewat SessionManager. Perlu diverifikasi & disamakan di seluruh jalur login/logout termasuk logoutAdmin().",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_backup_collections_incomplete",
+            title = "Daftar SIPAGAR_BACKUP_COLLECTIONS di Cloud Functions Baru Mencakup 23 dari 75 Koleksi",
+            category = "Temuan Audit • Selesai (Backup Firestore)",
+            note = "Selesai v2.2.0: SIPAGAR_BACKUP_COLLECTIONS di functions/index.js kini mencakup seluruh 75 koleksi firestore.rules, dan BACKUP_COLLECTIONS di ScheduledFirestoreBackupManager.kt sudah diselaraskan ke 69 koleksi operasional.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_sync_managers_panel_only",
+            title = "±16 observeConnectivityAndSync() Modul Operasional Baru Dipicu Saat Panel Dibuka",
+            category = "Temuan Audit • Sengaja Panel-Scoped",
+            note = "Antrean PENDING_RELAY 16 modul petugas sengaja diaktifkan saat panel masing-masing dibuka agar mode Warga tidak membuka 16 database Room / listener tambahan sebelum petugas login.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_duplicate_shift_notif_helper",
+            title = "Duplikat util/ShiftNotificationHelper.kt Tidak Terpakai & Salah Tujuan Tab (Tab 4)",
+            category = "Temuan Audit • Selesai (Hapus Duplikat)",
+            note = "Selesai v2.2.0: File duplikat tidak terpakai util/ShiftNotificationHelper.kt (yang salah mengarahkan ke Tab 4) sudah dihapus. Seluruh alur kini terpusat di data/shift/ShiftNotificationHelper.kt.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_notif_report_mail_id_dropped",
+            title = "Extra extra_open_report_id & EXTRA_OPEN_EOFFICE_MAIL_ID Belum Diteruskan ke Detail Item",
+            category = "Temuan Audit • Selesai (Deep-Link Detail)",
+            note = "Selesai v2.2.0: extra_open_report_id kini diteruskan ke OfficerDashboardState (reset filter, pilih tab aktif/arsip, pin peta, & fokus ID) dan EXTRA_OPEN_EOFFICE_MAIL_ID otomatis membuka EOfficeSecretariatScreen beserta dialog detail surat terkait.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_prd_version_doc_drift",
+            title = "Inkonsistensi Teks Versi & Jumlah Dokumen di Ringkasan PRD Admin",
+            category = "Temuan Audit • Selesai (Sinkron Dokumen)",
+            note = "Selesai v2.2.0: Ringkasan PRD Admin diperbarui ke v2.2.0 / Tab 0–29 / Room v48, SOP DeveloperInfoCard diperbarui ke Room v48, dan checklist diselaraskan ke 6 Dokumen Pribadi Developer (termasuk Working Paper IADI v1.0).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_functions_gen1_gen2_mixed",
+            title = "Campuran API Cloud Functions Gen 1 (index.js) dan Gen 2 (fcm_notifications.js)",
+            category = "Temuan Audit • Teknis Server",
+            note = "functions/index.js memakai Gen 1 (functions.pubsub / https.onCall) sementara fcm_notifications.js memakai Gen 2 (firebase-functions/v2). Masih berjalan di Node 20, tetapi perlu diseragamkan agar deploy & konfigurasi IAM lebih rapi.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_trc_assets_missing_rules",
+            title = "Koleksi trc_assets & trc_asset_logs Belum Punya Aturan di firestore.rules (KRITIS)",
+            category = "Temuan Audit • Selesai (Aset TRC)",
+            note = "Selesai v2.2.0: Aturan keamanan trc_assets & trc_asset_logs (Section 45) sudah ditambahkan ke firestore.rules dan di-deploy ke produksi (akses baca/tulis khusus petugas BPBD, hapus khusus Admin; dilengkapi helper bersama agar ukuran terkompilasi tetap di bawah batas 256 KB).",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_duplicate_jitupasna_modules",
+            title = "Dua Modul JITUPASNA Aktif Bersamaan (Tab 24 vs Tab 29) dengan Tabel & Koleksi Berbeda",
+            category = "Temuan Audit • Duplikat Modul (Menunggu Keputusan)",
+            note = "Tab 24 (JitupasnaFiveSectorPanel) memakai jitupasna_damage_records/loss_records, sedangkan Tab 29 (JitupasnaPanel) memakai jitupasna_damage/loss. Keduanya sengaja dipertahankan agar data eksisting aman sampai pimpinan menentukan satu sumber kebenaran.",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_siren_dedup_unused",
+            title = "SirenDeduplicationManager.kt Sudah Dibuat Tetapi Belum Dipanggil",
+            category = "Temuan Audit • Sirene (Teruji Unit Test)",
+            note = "Logika deduplikasi ID alert, TTL, dan cooldown anti-spam sirene sudah teruji di SirenDeduplicationAndValidationTest.kt dan siap dihubungkan saat jalur pemicu sirene otomatis diaktifkan (kontrol manual Four-Eyes tetap aktif).",
+            defaultCompleted = false
+        ),
+        PrdChecklistItem(
+            id = "audit_orphan_ai_and_weather_ui",
+            title = "Komponen UI AirQualityAndUvCard, GeminiWeatherSection & GeminiDirectApiClient Tidak Terpakai",
+            category = "Temuan Audit • Selesai (Disambungkan / Dibersihkan)",
+            note = "Selesai v2.2.0: AirQualityAndUvCard disambungkan kembali ke Tab 4 Prakiraan Cuaca (ketuk untuk membuka detail Tab 11); file tidak terpakai GeminiWeatherSection.kt & GeminiDirectApiClient.kt sudah dihapus.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_unused_legacy_classes",
+            title = "File Legacy & Utilitas Belum Terhubung (FormLaporanHarianActivity, EwsSensorRepository, LanguageManager, dll.)",
+            category = "Temuan Audit • Selesai (Pembersihan Legacy)",
+            note = "Selesai v2.2.0: File mati CitizenReportCloudSyncService, EwsSensorRepository, LaporanHarianRepository, & LanguageManager sudah dihapus. FormLaporanHarianActivity sengaja dipertahankan karena aktif diuji oleh CitizenModeIsolationAndModuleGatingTest.kt.",
+            defaultCompleted = true
+        ),
+        PrdChecklistItem(
+            id = "audit_fallback_destructive_migration",
+            title = "Pemeriksaan fallbackToDestructiveMigration di AppDatabase.kt (Aman untuk Produksi)",
+            category = "Temuan Audit • Selesai (Debug-Only)",
+            note = "Selesai diverifikasi v2.2.0: fallbackToDestructiveMigration(true), fallbackToDestructiveMigrationOnDowngrade(true), dan allowMainThreadQueries() sudah terkunci di dalam blok if (BuildConfig.DEBUG) sehingga build Release produksi aman dengan 34 migrasi (9→48).",
+            defaultCompleted = true
         )
     )
 
@@ -519,18 +669,34 @@ fun AdminMasterPrdSection(
 ) {
     val context = LocalContext.current
     var isExpanded by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = PRD Ringkas, 1 = Checklist
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = PRD Ringkas, 1 = Checklist, 2 = Temuan Audit
     var selectedFilter by remember { mutableStateOf(ChecklistFilter.ALL) }
+    var selectedAuditFilter by remember { mutableStateOf(ChecklistFilter.ALL) }
     var completionMap by remember { mutableStateOf(AdminPrdChecklistStore.loadCompletionMap(context)) }
 
-    val items = AdminPrdChecklistStore.defaultItems
-    val completedCount = items.count { completionMap[it.id] == true }
-    val pendingCount = items.size - completedCount
+    val prdItems = remember { AdminPrdChecklistStore.defaultItems.filterNot { it.id.startsWith("audit_") } }
+    val auditItems = remember { AdminPrdChecklistStore.defaultItems.filter { it.id.startsWith("audit_") } }
+
+    val completedCount = prdItems.count { completionMap[it.id] == true }
+    val pendingCount = prdItems.size - completedCount
+    val auditCompletedCount = auditItems.count { completionMap[it.id] == true }
+    val auditPendingCount = auditItems.size - auditCompletedCount
 
     val filteredItems = remember(completionMap, selectedFilter) {
-        items.filter { item ->
+        prdItems.filter { item ->
             val isDone = completionMap[item.id] == true
             when (selectedFilter) {
+                ChecklistFilter.ALL -> true
+                ChecklistFilter.COMPLETED -> isDone
+                ChecklistFilter.PENDING -> !isDone
+            }
+        }
+    }
+
+    val filteredAuditItems = remember(completionMap, selectedAuditFilter) {
+        auditItems.filter { item ->
+            val isDone = completionMap[item.id] == true
+            when (selectedAuditFilter) {
                 ChecklistFilter.ALL -> true
                 ChecklistFilter.COMPLETED -> isDone
                 ChecklistFilter.PENDING -> !isDone
@@ -542,6 +708,16 @@ fun AdminMasterPrdSection(
     val greenText = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D)
     val pendingBg = OrangePrimary.copy(alpha = if (isDark) 0.24f else 0.13f)
     val pendingText = if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C)
+    val auditBg = if (auditPendingCount > 0) {
+        Color(0xFFDC2626).copy(alpha = if (isDark) 0.24f else 0.12f)
+    } else {
+        greenBg
+    }
+    val auditText = if (auditPendingCount > 0) {
+        if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+    } else {
+        greenText
+    }
 
     Surface(
         color = if (isDark) Color(0xFF11211E) else Color(0xFFF0FDF9),
@@ -597,6 +773,11 @@ fun AdminMasterPrdSection(
                                 backgroundColor = pendingBg,
                                 textColor = pendingText
                             )
+                            PrdStatusBadge(
+                                text = if (auditPendingCount > 0) "$auditPendingCount Temuan Audit" else "Audit Beres",
+                                backgroundColor = auditBg,
+                                textColor = auditText
+                            )
                         }
                     }
                 }
@@ -613,7 +794,7 @@ fun AdminMasterPrdSection(
                     modifier = Modifier.padding(top = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Tab Switcher: PRD Ringkas vs Checklist
+                    // Tab Switcher: PRD Ringkas vs Checklist Status vs Temuan Audit
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -632,12 +813,13 @@ fun AdminMasterPrdSection(
                                 .clickable { selectedTab = 0 }
                                 .testTag("tab_admin_prd_summary")
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
                                 Text(
-                                    text = "1. Master PRD Ringkas",
-                                    fontSize = 11.sp,
+                                    text = "1. PRD Ringkas",
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selectedTab == 0) Color.White else MaterialTheme.colorScheme.onSurface
+                                    color = if (selectedTab == 0) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -656,12 +838,38 @@ fun AdminMasterPrdSection(
                                 .clickable { selectedTab = 1 }
                                 .testTag("tab_admin_prd_checklist")
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
                                 Text(
-                                    text = "2. Checklist Status",
-                                    fontSize = 11.sp,
+                                    text = "2. Checklist",
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selectedTab == 1) Color.White else MaterialTheme.colorScheme.onSurface
+                                    color = if (selectedTab == 1) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = if (selectedTab == 2) Color(0xFFB91C1C) else MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selectedTab == 2) Color(0xFFB91C1C) else Color(0xFFDC2626).copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedTab = 2 }
+                                .testTag("tab_admin_prd_audit")
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = "3. Temuan Audit",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selectedTab == 2) Color.White else if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -683,20 +891,20 @@ fun AdminMasterPrdSection(
                             isDark = isDark
                         )
                         PrdSummaryBlock(
-                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Ketangguhan v2.1.2 (Terpasang Tab 0–25 • Room v36)",
-                            body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko, serta Siklus Waktu Status Keadaan Darurat (Room v25).\n" +
-                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–25): Mesh Offline TRC (Fix Error 8032) & Mesh Chat TRC MVP (tab Chat • Room v43: multi-hop maks 5 hop, balas/salin, badge unread, audit log & retensi 30 hari), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Telemetri EWS Persisten + Grafik AWLR/ARR + Overlay Poligon Interaktif krb_mukomuko.geojson (Tab 13 • Room v35), Routing Evakuasi OSRM Dinamis + Blokade Jalan + Grid SAR Gabungan & Alat Berat (Tab 14 • Room v36), Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22), JITUPASNA 5 Sektor Penuh Damage vs Loss Perka BNPB 15/2011 & Jembatan SSOT DALA (Tab 24), serta Dokumen R3P Multi-Pendanaan Perban BNPB 5/2017 & Pemantauan Huntap Relokasi KRB (Tab 25).\n" +
-                                "• Koneksi Otomatis Laporan Harian Pusdalops (CrossModuleOpsAggregator non-PII), E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), Backup Terjadwal Firestore ke Cloud Storage, & aturan Firestore produksi aktif.",
+                            title = "Pilar 2 — Aplikasi Petugas, Lintas Modul & Ketangguhan v2.2.0 (Terpasang Tab 0–29 • Room v48)",
+                            body = "• Manajemen Posko & Logistik FEFO (<10 kritis, wajib scan e-KTP 170601–170615), SKPDB (Perka BNPB 3/2016), Cetak PDF & TTE QR Form Rapid khusus Ketua TRC BPBD Kabupaten Mukomuko, serta Siklus Waktu Status Keadaan Darurat (Room v48).\n" +
+                                "• Lintas Modul Komando TRC (6 Klaster Induk, Tab 5–29): Mesh Offline TRC (Fix Error 8032) & Mesh Chat TRC MVP (tab Chat • Room v43: multi-hop maks 5 hop, balas/salin, badge unread, audit log & retensi 30 hari), Aset TRC QR/GPS, Kesehatan Posko (WASPADA_KLB & rujukan IGD), Kapasitas Shelter, Klaster OPD, Rehabilitasi Rumah, Donasi CSR ber-Kwitansi TTE QR Petugas Login, Portal Transparansi Non-PII, Telemetri EWS Persisten + Grafik AWLR/ARR + Overlay Poligon Interaktif krb_mukomuko.geojson (Tab 13), Routing Evakuasi OSRM Dinamis + Blokade Jalan + Grid SAR Gabungan & Alat Berat (Tab 14), Distribusi, Dapur Umum & WASH Sphere (Tab 16), RFL/PHK & DVI (Tab 17), BTT & DSP (Tab 18 • dikecualikan dari Laporan Harian), Huntara/GEDSI/GBV/CFS (Tab 19), Evakuasi Ternak & Aset Kerja (Tab 20), Destana 20 Indikator/KSB/SPAB (Tab 21), Daftar Prioritas Evakuasi Warga Rentan Pra-Bencana bermasking UU PDP 27/2022 (Tab 22), JITUPASNA 5 Sektor Penuh Damage vs Loss Perka BNPB 15/2011 & Jembatan SSOT DALA (Tab 24), Dokumen R3P Multi-Pendanaan Perban BNPB 5/2017 & Pemantauan Huntap Relokasi KRB (Tab 25), serta Shift Pusdalops, FieldDoc, & JITUPASNA Lanjutan (Tab 26–29).\n" +
+                                "• Koneksi Otomatis Laporan Harian Pusdalops (CrossModuleOpsAggregator non-PII), E-Office/TTE QR, Trilogi Kebijakan (KRB/RPB/RTRW), Backup Terjadwal Firestore ke Cloud Storage (75 koleksi), & aturan Firestore produksi aktif.",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Master PRD — Status Khusus Kebijakan Pimpinan (Ditunda)",
-                            body = "• SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT: ditahan sementara menunggu izin resmi Bupati Mukomuko (catatan: Siklus Waktu Resmi Status Keadaan Darurat sudah terpasang di Room v25).",
+                            body = "• SLA Keterlambatan Tindak Lanjut Kalaksa (1 Jam) & Alasan Wajib SPT: ditahan sementara menunggu izin resmi Bupati Mukomuko (catatan: Siklus Waktu Resmi Status Keadaan Darurat sudah terpasang & tersinkron di Room v48).",
                             isDark = isDark
                         )
                         PrdSummaryBlock(
                             title = "Master PRD Gap — Prioritas Jangka Menengah (Integrasi Nyata & Blackout)",
-                            body = "• Terpasang Terbaru: Telemetri EWS Persisten + Overlay KRB GeoJSON (Tab 13 • Room v35) & Routing Evakuasi Dinamis OSRM + Blokade Jalan + Grid SAR Gabungan (Tab 14 • Room v36).\n" +
+                            body = "• Terpasang Terbaru: v2.2.0 / Room v48 (Shift Pusdalops 3 Shift, Aturan Firestore Aset TRC Section 45, Deep-Link Detail Laporan & E-Office, serta Backup 75 Koleksi).\n" +
                                 "• Masih Dalam Antrean: Portal/Akun Eksternal 2-Arah OPD/TNI/Polri/Basarnas/PMI (BKO/SPMT), Mode Offline SMS Fallback, & Buku Log Radio VHF/HF BPBD–RAPI–ORARI.",
                             isDark = isDark
                         )
@@ -708,6 +916,13 @@ fun AdminMasterPrdSection(
                             isDark = isDark
                         )
                     } else {
+                        val isAuditTab = selectedTab == 2
+                        val tabItems = if (isAuditTab) auditItems else prdItems
+                        val tabDoneCount = if (isAuditTab) auditCompletedCount else completedCount
+                        val tabPendingCount = if (isAuditTab) auditPendingCount else pendingCount
+                        val activeFilter = if (isAuditTab) selectedAuditFilter else selectedFilter
+                        val activeFilteredList = if (isAuditTab) filteredAuditItems else filteredItems
+
                         // Filter Bar + Reset
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -715,21 +930,30 @@ fun AdminMasterPrdSection(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             PrdFilterPill(
-                                label = "Semua (${items.size})",
-                                selected = selectedFilter == ChecklistFilter.ALL,
-                                onClick = { selectedFilter = ChecklistFilter.ALL },
+                                label = "Semua (${tabItems.size})",
+                                selected = activeFilter == ChecklistFilter.ALL,
+                                onClick = {
+                                    if (isAuditTab) selectedAuditFilter = ChecklistFilter.ALL
+                                    else selectedFilter = ChecklistFilter.ALL
+                                },
                                 isDark = isDark
                             )
                             PrdFilterPill(
-                                label = "Selesai ($completedCount)",
-                                selected = selectedFilter == ChecklistFilter.COMPLETED,
-                                onClick = { selectedFilter = ChecklistFilter.COMPLETED },
+                                label = "Selesai ($tabDoneCount)",
+                                selected = activeFilter == ChecklistFilter.COMPLETED,
+                                onClick = {
+                                    if (isAuditTab) selectedAuditFilter = ChecklistFilter.COMPLETED
+                                    else selectedFilter = ChecklistFilter.COMPLETED
+                                },
                                 isDark = isDark
                             )
                             PrdFilterPill(
-                                label = "Belum ($pendingCount)",
-                                selected = selectedFilter == ChecklistFilter.PENDING,
-                                onClick = { selectedFilter = ChecklistFilter.PENDING },
+                                label = "Belum ($tabPendingCount)",
+                                selected = activeFilter == ChecklistFilter.PENDING,
+                                onClick = {
+                                    if (isAuditTab) selectedAuditFilter = ChecklistFilter.PENDING
+                                    else selectedFilter = ChecklistFilter.PENDING
+                                },
                                 isDark = isDark
                             )
                             OutlinedButton(
@@ -749,13 +973,17 @@ fun AdminMasterPrdSection(
                         }
 
                         Text(
-                            text = "Ketuk item di bawah untuk menandai status Selesai / Belum Selesai (tersimpan di perangkat Admin):",
+                            text = if (isAuditTab) {
+                                "Daftar temuan audit integrasi sistem (tersinkron dengan BAB 14 MASTER_PRD.md). Ketuk item untuk memperbarui progres:"
+                            } else {
+                                "Ketuk item di bawah untuk menandai status Selesai / Belum Selesai (tersimpan di perangkat Admin):"
+                            },
                             fontSize = 10.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            filteredItems.forEach { item ->
+                            activeFilteredList.forEach { item ->
                                 val isDone = completionMap[item.id] == true
                                 Surface(
                                     color = MaterialTheme.colorScheme.surface,

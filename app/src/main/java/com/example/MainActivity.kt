@@ -129,7 +129,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import com.example.ui.components.AirQualityAndUvCard
 import com.example.ui.components.AllDistrictsView
 import com.example.ui.components.AppUpdateBottomSheet
 import com.example.ui.components.CallCenter117DetailBottomSheet
@@ -358,6 +357,10 @@ fun WeatherAppScreen(
     var targetTrcSubTabFromNotif by remember { mutableStateOf(0) }
     var targetIcInstructionIdFromNotif by remember { mutableStateOf<String?>(null) }
     var openPoskoLogisticsRequestId by remember { mutableStateOf(0) }
+    var openReportIdRequestId by remember { mutableStateOf(0) }
+    var targetReportIdFromNotif by remember { mutableStateOf<String?>(null) }
+    var openEOfficeMailRequestId by remember { mutableStateOf(0) }
+    var targetEOfficeMailIdFromNotif by remember { mutableStateOf<String?>(null) }
     var pendingHotspotFollowUpDraft by remember {
         mutableStateOf<com.example.ui.components.HotspotFollowUpDraft?>(null)
     }
@@ -419,6 +422,11 @@ fun WeatherAppScreen(
         }
         if (navTab >= 0) {
             viewModel.selectTab(navTab)
+            if (!openReportId.isNullOrBlank()) {
+                targetReportIdFromNotif = openReportId
+                openReportIdRequestId += 1
+                openRuangKerjaRequestId += 1
+            }
             notifIntent.removeExtra("EXTRA_NAVIGATE_TAB")
             notifIntent.removeExtra("extra_open_report_id")
             notifIntent.removeExtra("extra_open_officer_reports")
@@ -444,6 +452,10 @@ fun WeatherAppScreen(
             notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
             notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_POSKO_LOGISTICS)
         } else if (openEOfficeMailId != null || openOfficerReports || openRuangKerjaExtra) {
+            if (openEOfficeMailId != null) {
+                targetEOfficeMailIdFromNotif = openEOfficeMailId
+                openEOfficeMailRequestId += 1
+            }
             openRuangKerjaRequestId += 1
             notifIntent.removeExtra("EXTRA_OPEN_EOFFICE_MAIL_ID")
             notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
@@ -460,6 +472,131 @@ fun WeatherAppScreen(
                 viewModel.downloadAndApplyUpdate(context)
             }
         }
+    }
+
+    // Consumer UI untuk deep link terstruktur FCM (`sipagar://...`) dari FcmDeepLinkRouter
+    val pendingFcmTarget by com.example.data.fcm.FcmDeepLinkRouter.pendingTarget.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingFcmTarget) {
+        val target = pendingFcmTarget ?: return@LaunchedEffect
+        val isOfficerLoggedIn = com.example.data.sync.OfficerPushNotificationHelper.isDeviceLoggedInAsOfficer(context)
+        viewModel.dismissStartupWallpaper()
+        when (target) {
+            is com.example.data.fcm.FcmDeepLinkTarget.PeringatanDini -> {
+                viewModel.selectTab(5)
+                android.widget.Toast.makeText(
+                    context,
+                    "Membuka Peringatan Dini Bencana.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            is com.example.data.fcm.FcmDeepLinkTarget.Sos -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    openTrcCommandRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Peringatan SOS darurat dibuka di Ruang Kerja Petugas.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    officerLoginRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Silakan masuk sesi petugas untuk menindaklanjuti SOS.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            is com.example.data.fcm.FcmDeepLinkTarget.LaporanWarga -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    val suffix = if (target.reportId.isNotBlank()) " (${target.reportId})" else ""
+                    android.widget.Toast.makeText(
+                        context,
+                        "Membuka laporan warga masuk$suffix.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            is com.example.data.fcm.FcmDeepLinkTarget.SlaOverdue -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Eskalasi SLA >25 menit memerlukan tindak lanjut petugas.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    officerLoginRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Silakan masuk sesi petugas untuk meninjau eskalasi SLA.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            is com.example.data.fcm.FcmDeepLinkTarget.DelegasiMandat -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Membuka informasi delegasi mandat aktif.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    officerLoginRequestId += 1
+                }
+            }
+            com.example.data.fcm.FcmDeepLinkTarget.ShiftSerahTerima -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Pengingat shift & serah terima Pusdalops.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    officerLoginRequestId += 1
+                }
+            }
+            is com.example.data.fcm.FcmDeepLinkTarget.ChecklistFailed -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Temuan checklist kesiapan siap ditinjau.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    officerLoginRequestId += 1
+                }
+            }
+            is com.example.data.fcm.FcmDeepLinkTarget.GbvDarurat -> {
+                viewModel.selectTab(1)
+                if (isOfficerLoggedIn) {
+                    openRuangKerjaRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Pembaruan layanan internal tersedia untuk ditinjau.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    officerLoginRequestId += 1
+                    android.widget.Toast.makeText(
+                        context,
+                        "Silakan masuk sesi petugas untuk membuka pembaruan internal.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+        com.example.data.fcm.FcmDeepLinkRouter.consume()
     }
 
     var isCallCenter117SheetOpen by remember { mutableStateOf(false) }
@@ -1041,6 +1178,10 @@ fun WeatherAppScreen(
                                     targetTrcSubTabFromNotif = 0
                                     targetIcInstructionIdFromNotif = null
                                     openPoskoLogisticsRequestId = 0
+                                    openReportIdRequestId = 0
+                                    targetReportIdFromNotif = null
+                                    openEOfficeMailRequestId = 0
+                                    targetEOfficeMailIdFromNotif = null
                                     savedWallpaperDismissed = false
                                     viewModel.showStartupWallpaper()
                                 },
@@ -1064,6 +1205,18 @@ fun WeatherAppScreen(
                                 openPoskoLogisticsRequestId = openPoskoLogisticsRequestId,
                                 onPoskoLogisticsRouteConsumed = {
                                     openPoskoLogisticsRequestId = 0
+                                },
+                                openReportIdRequestId = openReportIdRequestId,
+                                initialReportId = targetReportIdFromNotif,
+                                onReportRouteConsumed = {
+                                    openReportIdRequestId = 0
+                                    targetReportIdFromNotif = null
+                                },
+                                openEOfficeMailRequestId = openEOfficeMailRequestId,
+                                initialEOfficeMailId = targetEOfficeMailIdFromNotif,
+                                onEOfficeMailRouteConsumed = {
+                                    openEOfficeMailRequestId = 0
+                                    targetEOfficeMailIdFromNotif = null
                                 },
                                 capSyncResult = uiState.bmkgCapSyncResult,
                                 hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,
@@ -1184,6 +1337,15 @@ fun WeatherAppScreen(
 
                                     item {
                                         DailyForecastCard(dailyList = report.daily)
+                                    }
+
+                                    item {
+                                        val maxUv = report.daily.firstOrNull()?.uvIndexMax ?: 0.0
+                                        com.example.ui.components.AirQualityAndUvCard(
+                                            airQuality = report.airQuality,
+                                            uvIndex = maxUv,
+                                            modifier = Modifier.clickable { viewModel.selectTab(11) }
+                                        )
                                     }
                                 }
                             }

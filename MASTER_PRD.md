@@ -217,4 +217,34 @@ Mengacu pada standar penanggulangan bencana nasional (**UU No. 24/2007**, **PP N
    - **Ekspor Otomatis DIBI BNPB & Satu Data Kebencanaan**,
    - **Live API Resmi Pemerintah (Disdukcapil, BSrE BSSN, InaRISK BNPB, GEOMIMO BRIN)**.
 
+---
+
+## BAB 14: TEMUAN AUDIT INTEGRASI & KONEKTIVITAS SISTEM (v2.2.0)
+
+Catatan audit menyeluruh ini tersinkron langsung dengan tab **3. Temuan Audit** pada kartu **Master Dokumen & PRD Ringkas SIPAGAR KITA (Khusus Admin)**. Perbarui tanda `[x]`/`[ ]` di dokumen ini dan di `AdminMasterPrdSection.kt` (`CURRENT_SYNC_SCHEMA_VERSION`) setiap kali satu temuan selesai diperbaiki.
+
+### A. Sudah Diperbaiki / Terverifikasi Aman (v2.2.0 — 12 Item)
+- [x] **`audit_fcm_service_unified`** *(Selesai — Konflik Manifest)*: Layanan FCM disatukan ke `SipagarFcmService` (hapus duplikat `OfficerFcmMessagingService` di `AndroidManifest.xml`), seluruh logika legacy (IC Command, Background Alert Sync, Triase Warna, Laporan Warga) tetap aktif lewat delegasi ke `OfficerPushNotificationHelper`.
+- [x] **`audit_fcm_bootstrap_startup`** *(Selesai — Belum Dipanggil)*: `FcmTokenManager.bootstrapOnAppStart` kini dipanggil dari `SipagarApplication.onCreate` sehingga channel, token, dan auto-retry offline aktif sejak aplikasi dimulai.
+- [x] **`audit_fcm_gbv_collection_sync`** *(Selesai — Ketidaksesuaian Koleksi)*: Trigger `sendGbvDaruratNotification` diselaraskan dari `gbv_reports` ke `gbv_protection_reports` dan membaca field asli `GbvProtectionReportEntity`.
+- [x] **`audit_fcm_deeplink_and_tester`** *(Selesai — Belum Diamati di UI & Diagnostik)*: Consumer `FcmDeepLinkRouter.pendingTarget` aktif di `MainActivity.kt` (tab Peringatan Dini diperbaiki ke Tab 5 & key `EXTRA_NAVIGATE_TAB` diselaraskan) + Dialog Diagnostik & Uji FCM di badge status `FCM: Aktif / Nonaktif`.
+- [x] **`audit_trc_assets_missing_rules`** *(Selesai — Aset TRC / Kritis)*: Aturan keamanan `trc_assets` dan `trc_asset_logs` (Section 45) sudah ditambahkan ke `firestore.rules` dan berhasil di-deploy ke produksi (akses baca/tulis khusus petugas BPBD, hapus khusus Admin; dilengkapi helper bersama agar ukuran terkompilasi tetap di bawah batas 256 KB Firestore).
+- [x] **`audit_backup_collections_incomplete`** *(Selesai — Backup Firestore)*: `SIPAGAR_BACKUP_COLLECTIONS` di `functions/index.js` diperluas dari 23 menjadi **seluruh 75 koleksi** `firestore.rules`, dan `BACKUP_COLLECTIONS` di `ScheduledFirestoreBackupManager.kt` diselaraskan ke **69 koleksi operasional**.
+- [x] **`audit_duplicate_shift_notif_helper`** *(Selesai — Hapus Duplikat)*: File duplikat tidak terpakai `util/ShiftNotificationHelper.kt` (yang salah mengarahkan ke Tab 4) sudah dihapus; seluruh notifikasi shift terpusat di `data/shift/ShiftNotificationHelper.kt`.
+- [x] **`audit_notif_report_mail_id_dropped`** *(Selesai — Deep-Link Detail)*: `extra_open_report_id` diteruskan ke `OfficerDashboardState` (reset filter, pilih tab aktif/arsip, pin peta, & fokus ID laporan), dan `EXTRA_OPEN_EOFFICE_MAIL_ID` otomatis membuka `EOfficeSecretariatScreen` beserta dialog detail surat terkait.
+- [x] **`audit_prd_version_doc_drift`** *(Selesai — Sinkron Dokumen)*: Ringkasan PRD Admin diperbarui ke `v2.2.0 / Tab 0–29 / Room v48`, deskripsi SOP `DeveloperInfoCard.kt` diperbarui ke `Room v48`, dan checklist diselaraskan ke **6 Dokumen Pribadi Developer** (termasuk `Working Paper IADI v1.0`).
+- [x] **`audit_fallback_destructive_migration`** *(Selesai — Terverifikasi Debug-Only)*: `fallbackToDestructiveMigration(true)`, `fallbackToDestructiveMigrationOnDowngrade(true)`, dan `allowMainThreadQueries()` di `AppDatabase.kt` sudah terkunci di dalam `if (BuildConfig.DEBUG)` sehingga build Release produksi aman dengan 34 migrasi (`9→48`).
+- [x] **`audit_orphan_ai_and_weather_ui`** *(Selesai — Disambungkan / Dibersihkan)*: `AirQualityAndUvCard` disambungkan kembali ke Tab 4 Prakiraan Cuaca (ketuk untuk membuka detail Tab 11); file tidak terpakai `GeminiWeatherSection.kt` dan `GeminiDirectApiClient.kt` sudah dihapus.
+- [x] **`audit_unused_legacy_classes`** *(Selesai — Pembersihan Legacy)*: File mati `CitizenReportCloudSyncService.kt`, `EwsSensorRepository.kt`, `LaporanHarianRepository.kt`, dan `LanguageManager.kt` sudah dihapus; `FormLaporanHarianActivity` sengaja dipertahankan karena masih diuji aktif oleh `CitizenModeIsolationAndModuleGatingTest.kt`.
+
+### B. Belum Selesai / Ditunda Menunggu Keputusan (9 Item)
+- [ ] **`audit_sos_alerts_unwired`** *(FCM / Koordinasi — Ditunda)*: Trigger `sendSosNotification` mendengarkan `sos_alerts/{sosId}`, sengaja ditunda menunggu koordinasi pimpinan BPBD (mitigasi alarm palsu & literasi publik).
+- [ ] **`audit_functions_not_deployed`** *(Deploy Server)*: Cloud Functions (`functions/`) dan file `.firebaserc` perlu di-deploy manual via `firebase deploy --only functions --project jazzakallah` (paket Blaze).
+- [ ] **`audit_send_peringatan_dini_unwired`** *(FCM / UI)*: Callable `sendPeringatanDiniNotification` di `functions/fcm_notifications.js` belum dihubungkan ke tombol UI Admin/Kalaksa atau pemicu EWS mana pun.
+- [ ] **`audit_fcm_logout_login_gap`** *(FCM / Auth)*: `FcmTokenManager.registerCurrentTokenAsync` & `deactivateTokensForLogoutAsync` baru dipanggil dari `SessionManager`, belum merata di seluruh jalur `OfficerAuthManager` (termasuk `logoutAdmin()`).
+- [ ] **`audit_functions_gen1_gen2_mixed`** *(Teknis Server)*: `functions/index.js` memakai Gen 1 (`functions.pubsub` / `https.onCall`), sedangkan `functions/fcm_notifications.js` memakai Gen 2 (`firebase-functions/v2`).
+- [ ] **`audit_play_integrity_endpoints_unused`** *(Region Diselaraskan / Menunggu Deploy)*: Region `generateIntegrityNonce` & `verifyIntegrityToken` di `functions/index.js` sudah diselaraskan ke `asia-southeast2`, tetapi Android (`PlayIntegritySecurityManager.kt`) masih memakai fallback sesi lokal sampai Cloud Functions di-deploy.
+- [ ] **`audit_sync_managers_panel_only`** *(Sengaja Panel-Scoped)*: ±16 `observeConnectivityAndSync()` modul operasional sengaja diaktifkan saat panel dibuka agar mode Warga tidak membuka 16 DB Room/listener tambahan sebelum petugas login.
+- [ ] **`audit_duplicate_jitupasna_modules`** *(Menunggu Keputusan — Tab 24 vs Tab 29)*: Tab 24 (`JitupasnaFiveSectorPanel`) memakai `jitupasna_damage_records` / `jitupasna_loss_records`, sedangkan Tab 29 (`JitupasnaPanel`) memakai `jitupasna_damage` / `jitupasna_loss`. Dipertahankan agar tidak ada data eksisting yang hilang sebelum pimpinan menentukan satu sumber kebenaran.
+- [ ] **`audit_siren_dedup_unused`** *(Sirene — Teruji Unit Test)*: `SirenDeduplicationManager.kt` sudah teruji di `SirenDeduplicationAndValidationTest.kt` dan siap dihubungkan saat jalur pemicu sirene otomatis diaktifkan (kontrol manual Four-Eyes tetap aktif).
 

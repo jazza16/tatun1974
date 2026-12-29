@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -58,6 +60,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -993,17 +996,58 @@ private fun OfficerInfoSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("text_officer_perka15_authority")
                 )
-                val isFcmAktif = remember(hasVerifiedOfficerSession, officerBadgeId) {
-                    FcmTokenManager.isFcmActive(context)
+                var isFcmAktif by remember(hasVerifiedOfficerSession, officerBadgeId) {
+                    mutableStateOf(FcmTokenManager.isFcmActive(context))
                 }
-                Text(
-                    text = if (isFcmAktif) "FCM: Aktif" else "FCM: Nonaktif",
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isFcmAktif) Color(0xFF4ADE80) else Color(0xFFF59E0B),
-                    maxLines = 1,
-                    modifier = Modifier.testTag("badge_fcm_status")
-                )
+                var showFcmDiagnosticDialog by remember { mutableStateOf(false) }
+                val fcmAccentColor = if (isFcmAktif) Color(0xFF4ADE80) else Color(0xFFF59E0B)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = fcmAccentColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, fcmAccentColor.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clickable { showFcmDiagnosticDialog = true }
+                        .testTag("badge_fcm_status")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isFcmAktif) {
+                                Icons.Default.NotificationsActive
+                            } else {
+                                Icons.Default.NotificationsOff
+                            },
+                            contentDescription = "Buka diagnostik dan uji FCM",
+                            tint = fcmAccentColor,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = if (isFcmAktif) "FCM: Aktif • Uji" else "FCM: Nonaktif • Diagnostik",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = fcmAccentColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+                if (showFcmDiagnosticDialog) {
+                    FcmDiagnosticDialog(
+                        officerBadgeId = officerBadgeId,
+                        officerName = officerName,
+                        officerRole = officerRole,
+                        onDismiss = {
+                            isFcmAktif = FcmTokenManager.isFcmActive(context)
+                            showFcmDiagnosticDialog = false
+                        },
+                        onFcmStatusChanged = { active ->
+                            isFcmAktif = active
+                        }
+                    )
+                }
             }
         }
     }

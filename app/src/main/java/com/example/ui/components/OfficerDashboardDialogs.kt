@@ -854,6 +854,7 @@ internal fun OfficerModuleOverlayDialogs(
     pendingIcInstructionId: String?,
     showFourEyesSirenModule: Boolean,
     showEOfficeModule: Boolean,
+    pendingAutoOpenEOfficeMailId: String? = null,
     showTteInboxModule: Boolean,
     pendingAutoOpenTteRequestId: String?,
     pendingTteRequests: List<SignatureRequestRecord>,
@@ -881,6 +882,7 @@ internal fun OfficerModuleOverlayDialogs(
     onCloseTrcCommand: () -> Unit,
     onCloseFourEyesSiren: () -> Unit,
     onCloseEOffice: () -> Unit,
+    onEOfficeMailConsumed: (() -> Unit)? = null,
     onCloseTteInbox: () -> Unit,
     onDismissTtePopup: () -> Unit,
     onOpenTteInboxFromPopup: () -> Unit
@@ -1272,6 +1274,8 @@ internal fun OfficerModuleOverlayDialogs(
                 officerName = officerName,
                 officerNip = officerBadgeId,
                 officerRole = officerRole,
+                initialMailId = pendingAutoOpenEOfficeMailId,
+                onInitialMailConsumed = onEOfficeMailConsumed,
                 currentDistrict = currentDistrict,
                 onOpenKrbRtrwTab = onOpenKrbRtrwTab?.let { openTab ->
                     {

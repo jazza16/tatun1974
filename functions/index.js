@@ -24,29 +24,81 @@ const BACKUP_REGION = "asia-southeast2";
 const BACKUP_TIMEZONE = "Asia/Jakarta";
 
 const SIPAGAR_BACKUP_COLLECTIONS = [
-  "citizen_disaster_reports",
-  "community_reports",
-  "database_backups",
-  "officers",
-  "officer_credentials",
-  "officer_sessions",
+  "admin_access_audit_logs",
+  "app_settings",
+  "blocked_citizen_reporters",
   "bpbd_volunteers",
+  "citizen_disaster_reports",
+  "community_drill_logs",
+  "community_reports",
+  "dapur_umum_logs",
+  "database_backups",
+  "destana_assessments",
+  "device_heartbeats",
+  "device_login_activities",
+  "device_security_failures",
+  "device_security_sessions",
+  "dibi_export_audit_logs",
+  "digital_signatures",
+  "disability_aid_needs",
+  "donations",
+  "emergency_budget_expenses",
+  "emergency_budget_plans",
+  "emergency_status_cycle_logs",
+  "eoffice_archives",
+  "ews_reading_history",
+  "ews_sensors",
+  "external_bko_logs",
+  "external_cluster_accounts",
+  "external_cluster_tasks",
+  "fcm_audit_logs",
+  "fcm_notification_requests",
+  "fcm_tokens",
+  "field_doc_audit_logs",
+  "field_doc_report_links",
+  "field_documentations",
+  "gbv_protection_reports",
+  "huntap_relocation_units",
+  "huntara_units",
   "incident_commands",
   "incoming_mails",
+  "jitupasna_damage",
+  "jitupasna_damage_records",
+  "jitupasna_loss",
+  "jitupasna_loss_records",
+  "ksb_spab_units",
+  "livelihood_assets",
+  "livestock_feed_distributions",
+  "livestock_shelters",
+  "mesh_chat_messages",
+  "missing_person_rfl_dvi_records",
+  "network_pings",
+  "officer_credentials",
+  "officer_sessions",
+  "officers",
   "outgoing_mails",
-  "digital_signatures",
-  "signature_requests",
+  "patient_referrals",
   "preparedness_education_messages",
-  "trc_mesh_messages",
-  "trc_assets",
-  "trc_asset_logs",
+  "psychosocial_logs",
+  "pusdalops_shifts",
+  "r3p_program_items",
+  "road_block_reports",
+  "sar_search_grids",
+  "scheduled_backup_logs",
   "shelter_health_daily",
   "shelter_medicine_stock",
-  "patient_referrals",
-  "psychosocial_logs",
-  "admin_access_audit_logs",
-  "device_security_sessions",
-  "app_settings",
+  "shift_audit_logs",
+  "shift_checklists",
+  "signature_requests",
+  "sla_delegation_mandates",
+  "sla_delegation_standby",
+  "tactical_mesh_relay_packets",
+  "trc_asset_logs",
+  "trc_assets",
+  "trc_mesh_messages",
+  "users",
+  "vulnerable_evac_priorities",
+  "wash_posko_daily",
 ];
 
 let cachedNamedDb = null;
@@ -62,7 +114,7 @@ function getNamedFirestore() {
  * 1. Endpoint Penanganan Nonce:
  * Menghasilkan nonce kriptografis acak (URL-safe Base64) untuk dikirim ke aplikasi Android.
  */
-exports.generateIntegrityNonce = functions.https.onRequest(async (req, res) => {
+exports.generateIntegrityNonce = functions.region(BACKUP_REGION).https.onRequest(async (req, res) => {
   try {
     if (req.method !== "POST" && req.method !== "GET") {
       return res.status(405).json({ error: "Method Not Allowed" });
@@ -101,7 +153,7 @@ exports.generateIntegrityNonce = functions.https.onRequest(async (req, res) => {
  * Menerima token & nonce dari aplikasi, memanggil playintegrity.googleapis.com untuk mendekripsi token,
  * memvalidasi klaim Play Integrity Classic, dan menyimpan sesi ke koleksi 'device_security_sessions'.
  */
-exports.verifyIntegrityToken = functions.https.onRequest(async (req, res) => {
+exports.verifyIntegrityToken = functions.region(BACKUP_REGION).https.onRequest(async (req, res) => {
   try {
     if (req.method !== "POST") {
       return res.status(405).json({ error: "Method Not Allowed" });

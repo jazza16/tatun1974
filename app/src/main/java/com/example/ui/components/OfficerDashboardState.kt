@@ -137,6 +137,7 @@ internal class OfficerDashboardState(
     var showPoskoLogisticsModule by mutableStateOf(false)
     var showFourEyesSirenModule by mutableStateOf(false)
     var showEOfficeModule by mutableStateOf(false)
+    var pendingAutoOpenEOfficeMailId by mutableStateOf<String?>(null)
     var showTteInboxModule by mutableStateOf(false)
     var showMonthlyDailyArchiveDialog by mutableStateOf(false)
     var showShareJpgDialog by mutableStateOf(false)
@@ -295,6 +296,12 @@ internal fun OfficerDashboardSideEffects(
     onTrcCommandRouteConsumed: (() -> Unit)?,
     openPoskoLogisticsRequestId: Int,
     onPoskoLogisticsRouteConsumed: (() -> Unit)?,
+    openReportIdRequestId: Int = 0,
+    initialReportId: String? = null,
+    onReportRouteConsumed: (() -> Unit)? = null,
+    openEOfficeMailRequestId: Int = 0,
+    initialEOfficeMailId: String? = null,
+    onEOfficeMailRouteConsumed: (() -> Unit)? = null,
     onSyncReports: (((Int) -> Unit) -> Unit)?,
     onLogoutClick: () -> Unit
 ) {
@@ -371,7 +378,11 @@ internal fun OfficerDashboardSideEffects(
         openTrcCommandRequestId,
         initialTrcSubTab,
         initialIcInstructionId,
-        openPoskoLogisticsRequestId
+        openPoskoLogisticsRequestId,
+        openReportIdRequestId,
+        initialReportId,
+        openEOfficeMailRequestId,
+        initialEOfficeMailId
     ) {
         if (!hasVerifiedOfficerSession) return@LaunchedEffect
         runCatching { EOfficeRepository.getInstance(context).startRealtimeListeners() }
@@ -423,6 +434,33 @@ internal fun OfficerDashboardSideEffects(
             intent?.removeExtra(DisasterTriageNotificationManager.EXTRA_OPEN_POSKO_LOGISTICS)
             state.showPoskoLogisticsModule = true
             onPoskoLogisticsRouteConsumed?.invoke()
+        }
+
+        val resolvedMailId = initialEOfficeMailId?.trim()?.takeIf { it.isNotEmpty() }
+        if (openEOfficeMailRequestId > 0 || resolvedMailId != null) {
+            state.pendingAutoOpenEOfficeMailId = resolvedMailId
+            state.showEOfficeModule = true
+            onEOfficeMailRouteConsumed?.invoke()
+        }
+
+        val resolvedReportId = initialReportId?.trim()?.takeIf { it.isNotEmpty() }
+        if (openReportIdRequestId > 0 && resolvedReportId != null) {
+            val matched = liveReports.firstOrNull { it.id == resolvedReportId }
+            state.selectedStatusFilter = "Semua"
+            state.selectedCategoryFilter = "Semua Kategori"
+            state.selectedDistrictFilter = "Semua Kecamatan"
+            state.onlyWithCasualties = false
+            state.dashboardSubTab = if (matched != null && (
+                    CitizenReportStatusHelper.isResolved(matched.status) ||
+                    CitizenReportStatusHelper.isHoax(matched.status)
+                )
+            ) 1 else 0
+            if (matched != null) {
+                state.pinnedReportForMap = matched
+            }
+            state.searchQuery = resolvedReportId
+            state.debouncedSearchQuery = resolvedReportId
+            onReportRouteConsumed?.invoke()
         }
     }
 
@@ -640,6 +678,7 @@ internal fun OfficerDashboardDialogsHost(
         pendingIcInstructionId = state.pendingIcInstructionId,
         showFourEyesSirenModule = state.showFourEyesSirenModule,
         showEOfficeModule = state.showEOfficeModule,
+        pendingAutoOpenEOfficeMailId = state.pendingAutoOpenEOfficeMailId,
         showTteInboxModule = state.showTteInboxModule,
         pendingAutoOpenTteRequestId = state.pendingAutoOpenTteRequestId,
         pendingTteRequests = pendingTteRequests,
@@ -679,7 +718,13 @@ internal fun OfficerDashboardDialogsHost(
             state.pendingIcInstructionId = null
         },
         onCloseFourEyesSiren = { state.showFourEyesSirenModule = false },
-        onCloseEOffice = { state.showEOfficeModule = false },
+        onCloseEOffice = {
+            state.showEOfficeModule = false
+            state.pendingAutoOpenEOfficeMailId = null
+        },
+        onEOfficeMailConsumed = {
+            state.pendingAutoOpenEOfficeMailId = null
+        },
         onCloseTteInbox = {
             state.showTteInboxModule = false
             state.pendingAutoOpenTteRequestId = null
