@@ -62,10 +62,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.BuildConfig
 import com.example.data.fcm.FcmNotificationChannels
 import com.example.data.fcm.FcmSyncManager
 import com.example.data.fcm.FcmTestHelper
 import com.example.data.fcm.FcmTokenManager
+import com.example.data.fcm.SupabaseFcmPushClient
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
@@ -90,7 +92,7 @@ private val FCM_DIAGNOSTIC_OPTIONS = listOf(
 /**
  * Dialog Diagnostik & Uji FCM di panel petugas/admin dengan tema Tactical Dark HUD.
  * Memungkinkan pemeriksaan status token, refresh/sinkronisasi ke Firestore, smoke test
- * lokal untuk 8 channel Android 8+, serta uji push server via Cloud Function.
+ * lokal untuk 8 channel Android 8+, serta uji push server via Supabase Edge Function `fcm-push`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -450,34 +452,44 @@ internal fun FcmDiagnosticDialog(
                     onClick = {
                         if (isSendingCloudTest) return@Button
                         isSendingCloudTest = true
-                        feedbackMessage = null
+                        isFeedbackError = false
+                        feedbackMessage = "Mengirim..."
+                        val currentToken = lastToken?.takeIf { it.isNotBlank() }
+                        val targetTopic = if (currentToken == null) SupabaseFcmPushClient.DEFAULT_OFFICER_TOPIC else null
+                        val backendChannel = SupabaseFcmPushClient.mapChannelToBackend(selectedOption.type)
+                        val pushTitle = if (selectedOption.isSilent) {
+                            "Pembaruan Layanan Internal"
+                        } else {
+                            "Uji Push ${selectedOption.label}"
+                        }
+                        val pushBody = if (selectedOption.isSilent) {
+                            "Terdapat pembaruan status yang perlu ditinjau di aplikasi."
+                        } else {
+                            "Tes via Supabase Edge Function"
+                        }
                         scope.launch {
-                            val result = FcmTestHelper.sendTestFcmViaCloudFunction(
-                                context = context,
-                                type = selectedOption.type,
-                                title = if (selectedOption.isSilent) {
-                                    "Pembaruan Layanan Internal"
-                                } else {
-                                    "Uji Push Server: ${selectedOption.label}"
-                                },
-                                body = if (selectedOption.isSilent) {
-                                    "Terdapat pembaruan status yang perlu ditinjau di aplikasi."
-                                } else {
-                                    "Uji push Cloud Function (${selectedOption.type}) dari panel SIPAGAR KITA."
-                                }
+                            val result = SupabaseFcmPushClient.sendTestPush(
+                                supabaseUrl = BuildConfig.SUPABASE_URL,
+                                edgeSecret = BuildConfig.EDGE_FCM_SECRET,
+                                channel = backendChannel,
+                                topic = targetTopic,
+                                token = currentToken,
+                                title = pushTitle,
+                                body = pushBody,
+                                data = mapOf(
+                                    "source" to "fcm_diagnostic_dialog",
+                                    "ui_type" to selectedOption.type
+                                )
                             )
                             isSendingCloudTest = false
-                            result.onSuccess {
+                            result.onSuccess { rawResp ->
+                                val summary = SupabaseFcmPushClient.extractSafeResponseSummary(rawResp)
                                 isFeedbackError = false
-                                feedbackMessage = "Permintaan uji push server '${selectedOption.label}' berhasil dikirim via Cloud Functions."
+                                feedbackMessage = "Uji push server '${selectedOption.label}' berhasil via Supabase Edge Function (HTTP 2xx). $summary"
                             }.onFailure { err ->
                                 isFeedbackError = true
-                                val rawMsg = err.message.orEmpty()
-                                feedbackMessage = if (rawMsg.contains("HTTP 404", ignoreCase = true)) {
-                                    "Endpoint Cloud Functions belum aktif (HTTP 404). Jalankan deploy functions terlebih dahulu."
-                                } else {
-                                    "Uji push server gagal: $rawMsg"
-                                }
+                                val rawMsg = err.message.orEmpty().ifBlank { "Kesalahan tidak diketahui." }
+                                feedbackMessage = "Uji push server (Supabase Edge Function) gagal: $rawMsg"
                             }
                         }
                     },
@@ -509,7 +521,7 @@ internal fun FcmDiagnosticDialog(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isSendingCloudTest) "Mengirim Uji Server..." else "Uji Push Server (Cloud Function)",
+                        text = if (isSendingCloudTest) "Mengirim..." else "Uji Push Server (Supabase Edge)",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold
                     )

@@ -397,10 +397,10 @@ fun WarehouseMovementAndSupplyChainTab(
         } else {
             val report = currentTrcAssessment
             val latestSptNo = assignmentOrders.firstOrNull()?.letterNumber.orEmpty()
-            val poskoName = report.activatedPoskoName.ifBlank { "Balai Desa Tanah Rekah" }
+            val poskoName = report.activatedPoskoName.ifBlank { "Posko Utama Pusdalops Mukomuko" }
             val poskoDistrict = report.district.ifBlank { "Kota Mukomuko" }
             val trcCode = "TRC-${report.incidentCode.takeLast(3).ifBlank { "006" }}"
-            report.urgentNeeds.mapIndexed { idx, need ->
+            val mappedNeeds = report.urgentNeeds.mapIndexed { idx, need ->
                 val mappedSkuCode = when (need.category) {
                     com.example.model.UrgentNeedCategory.LOGISTIK -> "LOG-SEMBAKO"
                     com.example.model.UrgentNeedCategory.AIR_BERSIH -> "LOG-AIR"
@@ -427,6 +427,52 @@ fun WarehouseMovementAndSupplyChainTab(
                     status = "MENUNGGU_DROPING",
                     fulfilledRefDocNo = "",
                     fulfilledAtIso = ""
+                )
+            }
+            if (mappedNeeds.isNotEmpty()) {
+                mappedNeeds
+            } else {
+                listOf(
+                    TrcLogisticsFollowUpRequest(
+                        requestId = "REQ-DEFAULT-1",
+                        trcReportId = "INC-MMK-2026-01",
+                        assignmentLetterNumber = latestSptNo.ifBlank { "000.1.5/SPT-TRC/BPBD-MMK/XII/2026" },
+                        poskoId = "POSKO_UTAMA_MMK",
+                        poskoCode = "TRC-001",
+                        poskoName = "Posko Utama Pusdalops BPBD Mukomuko",
+                        district = "Kota Mukomuko",
+                        commodityCode = "LOG-SEMBAKO",
+                        itemName = "Paket Sembako Darurat Bencana",
+                        requestedQuantity = 50,
+                        unit = "Paket",
+                        priority = "MENDESAK",
+                        notes = "Distribusi logistik rutin / cadangan siaga darurat",
+                        kalaksaName = "RURI IRWANDI, ST, MT",
+                        approvedAtIso = "2026-12-02 08:00 WIB",
+                        status = "MENUNGGU_DROPING",
+                        fulfilledRefDocNo = "",
+                        fulfilledAtIso = ""
+                    ),
+                    TrcLogisticsFollowUpRequest(
+                        requestId = "REQ-DEFAULT-2",
+                        trcReportId = "INC-MMK-2026-01",
+                        assignmentLetterNumber = latestSptNo.ifBlank { "000.1.5/SPT-TRC/BPBD-MMK/XII/2026" },
+                        poskoId = "POSKO_UTAMA_MMK",
+                        poskoCode = "TRC-001",
+                        poskoName = "Posko Utama Pusdalops BPBD Mukomuko",
+                        district = "Kota Mukomuko",
+                        commodityCode = "LOG-AIR",
+                        itemName = "Air Bersih / Mineral Galon & Dus",
+                        requestedQuantity = 30,
+                        unit = "Dus",
+                        priority = "MENDESAK",
+                        notes = "Kebutuhan air minum pengungsi posko utama",
+                        kalaksaName = "RURI IRWANDI, ST, MT",
+                        approvedAtIso = "2026-12-02 08:00 WIB",
+                        status = "MENUNGGU_DROPING",
+                        fulfilledRefDocNo = "",
+                        fulfilledAtIso = ""
+                    )
                 )
             }
         }
