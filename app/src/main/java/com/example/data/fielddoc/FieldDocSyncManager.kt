@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -396,6 +397,79 @@ class FieldDocSyncManager(
                 )
             }
             throw firebaseErr
+        }
+    }
+
+    /**
+     * Menarik (pull) seluruh dokumentasi lapangan dari Cloud Firestore (`field_documentations`)
+     * ke database Room lokal, sehingga operator Pusdalops piket dapat mengakses
+     * dan menyajikan foto-foto yang diunggah oleh petugas lapangan.
+     */
+    suspend fun pullRemoteFieldDocs(): Int = withContext(Dispatchers.IO) {
+        if (isDemoOrSandboxActive()) return@withContext 0
+        try {
+            val snapshot = firestore.collection(COL_FIELD_DOCUMENTATIONS)
+                .orderBy("timestamp", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(200)
+                .get()
+                .await()
+
+            var count = 0
+            for (doc in snapshot.documents) {
+                val docId = doc.getString("docId") ?: doc.id
+                val incidentId = doc.getString("incidentId") ?: continue
+                val poskoId = doc.getString("poskoId")
+                val kegiatan = doc.getString("kegiatan") ?: "UMUM"
+                val judul = doc.getString("judul") ?: "Dokumentasi"
+                val deskripsi = doc.getString("deskripsi")
+                val fotoUri = doc.getString("fotoUri")
+                val fotoHash = doc.getString("fotoHash") ?: ""
+                val fotoSize = doc.getLong("fotoSize") ?: 0L
+                val latitude = doc.getDouble("latitude")
+                val longitude = doc.getDouble("longitude")
+                val akurasiGps = doc.getDouble("akurasiGps")?.toFloat()
+                val watermarkText = doc.getString("watermarkText")
+                val petugasNip = doc.getString("petugasNip") ?: ""
+                val petugasName = doc.getString("petugasName") ?: ""
+                val petugasRole = doc.getString("petugasRole") ?: ""
+                val timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
+                val deviceId = doc.getString("deviceId")
+                val attachedToReportId = doc.getString("attachedToReportId")
+
+                val existing = dao.getById(docId)
+                if (existing == null || existing.fotoUri.isNullOrBlank() || existing.fotoUri.startsWith("content://")) {
+                    val entity = FieldDocumentationEntity(
+                        docId = docId,
+                        incidentId = incidentId,
+                        poskoId = poskoId,
+                        kegiatan = kegiatan,
+                        judul = judul,
+                        deskripsi = deskripsi,
+                        fotoPath = existing?.fotoPath.orEmpty(),
+                        fotoUri = fotoUri,
+                        fotoHash = fotoHash,
+                        fotoSize = fotoSize,
+                        latitude = latitude,
+                        longitude = longitude,
+                        akurasiGps = akurasiGps,
+                        watermarkText = watermarkText,
+                        petugasNip = petugasNip,
+                        petugasName = petugasName,
+                        petugasRole = petugasRole,
+                        timestamp = timestamp,
+                        deviceId = deviceId,
+                        syncStatus = SYNC_SENT_CLOUD,
+                        attachedToReportId = attachedToReportId
+                    )
+                    dao.upsertDoc(entity)
+                    count++
+                }
+            }
+            Log.d(TAG, "Berhasil menarik $count dokumentasi lapangan dari Cloud Firestore ke Room lokal.")
+            count
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal menarik dokumentasi lapangan dari Firestore: ${e.message}")
+            0
         }
     }
 

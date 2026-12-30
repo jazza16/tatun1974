@@ -168,6 +168,9 @@ class FieldDocViewModel(
         }
         restoreBitmapIfNeeded(photoUri.value)
         recoverPendingCameraIfNeeded(hasLocationPerm = false)
+        viewModelScope.launch(Dispatchers.IO + exceptionHandler) {
+            runCatching { syncManager.pullRemoteFieldDocs() }
+        }
     }
 
     fun setIncidentId(incidentId: String) {
@@ -534,13 +537,20 @@ class FieldDocViewModel(
         viewModelScope.launch(exceptionHandler) {
             _isSyncing.value = true
             try {
-                val (docResult, okLinks) = withContext(Dispatchers.IO) {
+                val (docResult, okLinks, pulledCount) = withContext(Dispatchers.IO) {
                     val d = syncManager.syncPendingWithResult()
                     val l = syncManager.syncLinksToFirestore()
-                    d to l
+                    val p = syncManager.pullRemoteFieldDocs()
+                    Triple(d, l, p)
                 }
-                if (hasPending && docResult.allSucceeded && okLinks) {
-                    emitSnackbar("Dokumentasi berhasil disinkronkan")
+                if (docResult.allSucceeded && okLinks) {
+                    if (pulledCount > 0) {
+                        emitSnackbar("Sinkronisasi sukses ($pulledCount foto baru ditarik dari cloud)")
+                    } else if (hasPending) {
+                        emitSnackbar("Dokumentasi berhasil disinkronkan")
+                    } else {
+                        emitSnackbar("Semua foto lapangan sudah tersinkron.")
+                    }
                 } else if (!docResult.allSucceeded) {
                     FieldDocSyncWorker.enqueueWhenConnected(appContext)
                     val detail = docResult.lastErrorSummary

@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.util.Locale
@@ -28,7 +29,7 @@ object SupabaseFcmPushClient {
     private const val PLACEHOLDER_URL = "YOUR_SUPABASE_URL"
 
     const val DEFAULT_OFFICER_TOPIC = "bpbd_officer_alerts"
-    const val ERROR_SECRET_MISSING = "EDGE_FCM_SECRET belum dikonfigurasi di BuildConfig"
+    const val ERROR_SECRET_MISSING = "EDGE_FCM_SECRET belum dikonfigurasi di AI Studio Secrets."
 
     /**
      * Memetakan label/tipe channel UI Diagnostik FCM ke kode channel backend Supabase `fcm-push`.
@@ -66,7 +67,8 @@ object SupabaseFcmPushClient {
         val clean = rawSecret?.trim().orEmpty()
         return clean.isNotEmpty() &&
             !clean.equals(PLACEHOLDER_SECRET, ignoreCase = true) &&
-            !clean.startsWith("YOUR_", ignoreCase = true)
+            !clean.startsWith("YOUR_", ignoreCase = true) &&
+            !clean.contains("YOUR_EDGE", ignoreCase = true)
     }
 
     fun isSupabaseUrlValid(rawUrl: String?): Boolean {
@@ -74,6 +76,7 @@ object SupabaseFcmPushClient {
         return clean.startsWith("https://", ignoreCase = true) &&
             !clean.equals(PLACEHOLDER_URL, ignoreCase = true) &&
             !clean.contains("YOUR_SUPABASE", ignoreCase = true) &&
+            !clean.contains("YOUR_PROJECT", ignoreCase = true) &&
             clean.contains(".")
     }
 
@@ -89,15 +92,17 @@ object SupabaseFcmPushClient {
     ): Result<String> = withContext(Dispatchers.IO) {
         val cleanSecret = edgeSecret.trim().trim('"', '\'')
         if (!isSecretConfigured(cleanSecret)) {
-            Log.w(TAG, "Pengiriman dibatalkan: secret belum dikonfigurasi.")
-            return@withContext Result.failure(IllegalStateException(ERROR_SECRET_MISSING))
+            Log.w(TAG, "Pengiriman dibatalkan: EDGE_FCM_SECRET masih placeholder atau kosong.")
+            return@withContext Result.failure(
+                IllegalStateException("EDGE_FCM_SECRET belum diatur di Secrets panel AI Studio (masih default/placeholder).")
+            )
         }
 
         val cleanUrl = supabaseUrl.trim().trim('"', '\'').trimEnd('/')
         if (!isSupabaseUrlValid(cleanUrl)) {
-            Log.w(TAG, "Pengiriman dibatalkan: SUPABASE_URL tidak valid.")
+            Log.w(TAG, "Pengiriman dibatalkan: SUPABASE_URL masih placeholder atau tidak valid.")
             return@withContext Result.failure(
-                IllegalStateException("SUPABASE_URL belum dikonfigurasi dengan benar di BuildConfig.")
+                IllegalStateException("SUPABASE_URL belum diatur di Secrets panel AI Studio (masih default/placeholder 'YOUR_SUPABASE_URL').")
             )
         }
 
@@ -165,8 +170,12 @@ object SupabaseFcmPushClient {
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SocketTimeoutException) {
+            val msg = "Koneksi ke Supabase Edge Function timeout (15s). Periksa apakah URL benar, Edge Function sudah di-deploy, atau jaringan seluler/Wi-Fi HP fisik stabil."
+            Log.w(TAG, msg)
+            Result.failure(IllegalStateException(msg, e))
         } catch (e: UnknownHostException) {
-            val msg = "UnknownHost: Tidak dapat menghubungi host Supabase (${e.message ?: "offline"})"
+            val msg = "UnknownHost: Tidak dapat menghubungi server Supabase ($cleanUrl). Pastikan internet aktif dan SUPABASE_URL valid."
             Log.w(TAG, msg)
             Result.failure(IllegalStateException(msg, e))
         } catch (e: Exception) {
