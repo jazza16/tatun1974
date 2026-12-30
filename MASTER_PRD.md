@@ -1,9 +1,9 @@
 # MASTER DOKUMEN PRD (Product Requirements Document) — SIPAGAR KITA
 
 **Instansi:** Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko  
-**Versi Rilis Aktif:** `v2.2.0` (`versionCode = 35`)  
+**Versi Rilis Aktif:** `v2.2.1` (`versionCode = 36`)  
 **Arsitektur:** Two-Tier Frontend (`sipagar-warga` & `sipagar-petugas`), Offline-First Local Storage (Room/SQLite v48 + Auto-Relay Cloud Firestore), Komando TRC Terpadu, RBAC Ketat, & Anti-Data Ganda (`NIK 16 Digit` sebagai Primary Key)  
-**Tanggal Pembaruan Status:** 28 Desember 2026
+**Tanggal Pembaruan Status:** 30 Desember 2026
 
 > **Keterangan Checklist:** `[x]` = **Selesai Diterapkan & Terverifikasi** | `[ ]` = *Ditunda Sementara / Antrean Berikutnya*
 
@@ -188,11 +188,12 @@ Mengacu pada standar penanggulangan bencana nasional (**UU No. 24/2007**, **PP N
 - [x] **JITUPASNA Lengkap 5 Sektor & Pemisahan Eksplisit *Damage* vs *Loss* (`Perka BNPB No. 15/2011`)** *(Terpasang `Room v44` — `jitupasna_damage` & `jitupasna_loss`, ekspor PDF/CSV, sinkronisasi Firestore & hardening rules v2.2.0)*.
 - [x] **Penyusunan Dokumen R3P (`Perban BNPB No. 5/2017`) & Pemantauan Huntap** *(Terpasang pada modul `R3pHuntapPanel` & `r3p_huntap` Room/Firestore)*.
 
-### 12.5. Operasional Pusdalops, Dokumentasi Lapangan & Tata Kelola Rilis (`v2.1.4–v2.2.0` — SELESAI)
+### 12.5. Operasional Pusdalops, Dokumentasi Lapangan & Tata Kelola Rilis (`v2.1.4–v2.2.1` — SELESAI)
 - [x] **SOP In-App Terpusat (18 SOP, `SopGate` & Audit Log) & Glosarium Offline (69 Istilah)** *(Terpasang sejak `v2.1.4`)*.
-- [x] **Dokumentasi Lapangan Real-Time SHA-256 (`Room v45` — `field_documentations` & `field_doc_report_links`)**: Watermark 2 baris anti-tabrakan, lampiran Laporan Harian, audit trail, dan sinkronisasi offline-first ke Firebase Storage/Firestore.
+- [x] **Dokumentasi Lapangan Real-Time SHA-256 (`Room v45` — `field_documentations` & `field_doc_report_links`)**: Watermark 2 baris anti-tabrakan, lampiran Laporan Harian, audit trail, sinkronisasi offline-first ke Firebase Storage/Firestore, dan **`pullRemoteFieldDocs()` (`v2.2.1`)** agar operator piket Pusdalops dapat langsung mengakses foto lapangan tersinkron.
 - [x] **Manajemen Shift Langsung 3 Slot (PAGI/SIANG/MALAM) Khusus Sesi Admin & Checklist Kesiapan (`Room v46` — `pusdalops_shifts` & `shift_checklists`)**: Pemilihan petugas langsung oleh Admin tanpa menunggu serah terima (`TERJADWAL`/`AKTIF`), listener real-time Firestore, pembersihan `catatanShift` kosong, dan area aman gestur `navigationBarsPadding()`.
-- [x] **FCM Token Registry (`Room v47` — `fcm_tokens`) & Penyelarasan Skema `citizen_disaster_reports` (`Room v48`)**.
+- [x] **FCM Token Registry (`Room v47` — `fcm_tokens`), Penyelarasan Skema `citizen_disaster_reports` (`Room v48`) & Diagnostik Uji Push Supabase Edge (`fcm-push`, `v2.2.1`)**: Pemetaan 8 channel notifikasi tanpa paket Blaze / Cloud Functions dengan pembacaan aman `BuildConfig.EDGE_FCM_SECRET`.
+- [x] **Distribusi Logistik Darurat Multi-Komoditas & 11 Satuan Cepat (`v2.2.1`)**: Fitur `+ Tambah Item` atomik (`distributeEmergencyRapidAidBatch`) pada Tab 3 Distribusi Warga untuk mode Item Non-Register maupun Dari Stok Gudang, tambahan satuan `Buah, Karpet, Kg, Gulung, Batang, Lusin`, serta penayangan konsisten panel Cetak SPT & Surat Jalan di Tab 4.
 - [x] **Pemulihan Aturan Pengajuan QR TTE & Hardening `firestore.rules` (`v2.2.0`)**: Khusus **Laporan Harian Pusdalops** diajukan Operator Pusdalops dan dibuka bagi Sesi Admin untuk Audit; seluruh dokumen resmi lainnya (Logistik, E-Office, SPT TRC, Tren Bencana, Prakiraan Cuaca, DaLA, Relawan, PDF SOP/Teknis/Presentasi/Proposal) terbuka bagi seluruh akun Petugas Resmi BPBD (tertutup bagi Warga/Relawan & Demo/Sandbox). Helper keamanan `firestore.rules` kini menggunakan pengecekan `exists()` aman & pencocokan peran BPBD *case-insensitive*.
 
 ### 12.6. Interoperabilitas Sistem Nasional, API Pemerintah, & Pra-Rilis Google Play Store

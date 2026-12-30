@@ -1,11 +1,27 @@
-# Catatan Rilis Resmi SIPAGAR KITA v2.1.2 — "Penguatan Dapur Umum & WASH Posko, 6 Klaster Komando TRC (Tab 0–22 • Room v31), Rapid TTE Ketua TRC, Siklus Status SK, RFL/DVI, BTT/DSP, Huntara/GEDSI, Ternak & Aset, Destana/KSB/SPAB, Prioritas Evakuasi Warga Rentan, Koneksi Otomatis Laporan Harian & Sinkronisasi Penuh Dokumen Admin"
+# Catatan Rilis Resmi SIPAGAR KITA v2.2.1 — "Uji Push FCM Supabase Edge, Distribusi Darurat Multi-Komoditas (+6 Satuan), & Akses Foto Lapangan Operator Piket"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
-*Versi Rilis: **v2.1.2** (versionCode 31) | Tanggal Rilis: **19 Desember 2026***
+*Versi Rilis: **v2.2.1** (versionCode 36) | Tanggal Rilis: **30 Desember 2026***
 
 ---
 
-## Ringkasan Pembaruan Utama (v2.1.2 • Build 31)
+## Ringkasan Pembaruan Utama (v2.2.1 • Build 36)
+**SIPAGAR KITA v2.2.1 (Build 36 • Room v48)** berfokus pada pemantapan **diagnostik push FCM via Supabase Edge Function**, **perluasan form distribusi logistik darurat multi-komoditas**, serta **akses foto dokumentasi lapangan oleh operator piket Pusdalops**:
+1. **Integrasi Diagnostik & Uji Push FCM via Supabase Edge Function (`fcm-push`)**: Menambahkan `SupabaseFcmPushClient` (`HttpURLConnection` + `org.json` tanpa dependensi Gradle tambahan) sebagai pengganti endpoint Cloud Function 404 pada paket Firebase Spark. Mendukung pemetaan 8 channel notifikasi (`sos_critical`, `citizen_report`, `sla_overdue`, `early_warning`, `delegation`, `shift_reminder`, `checklist_failed`, `gbv_silent`), proteksi privasi **GBV (Senyap)**, pembacaan aman `BuildConfig.SUPABASE_URL` & `BuildConfig.EDGE_FCM_SECRET` tanpa log rahasia, serta pelaporan kode HTTP/timeout yang jelas. *(Tombol Uji Notifikasi Lokal tetap tidak berubah.)*
+2. **Form Distribusi Darurat (Non-Scan e-KTP) Multi-Komoditas (`+ Tambah Item`)**: Petugas kini dapat mencatat lebih dari 1 komoditas dalam satu transaksi pada **Tab 3. Distribusi Warga (NIK / Darurat)** baik untuk mode **Item Non-Register** maupun **Dari Stok Gudang**, lengkap dengan tombol hapus baris item, penyimpanan draft tahan rotasi layar, validasi atomik menyeluruh (`distributeEmergencyRapidAidBatch`) anti-pencatatan parsial, serta deteksi anti-duplikat komoditas.
+3. **Perluasan 6 Pilihan Cepat Satuan Item Non-Register**: Menambahkan chip satuan baru **`Buah, Karpet, Kg, Gulung, Batang, Lusin`** melengkapi **`Paket, Bungkus, Dus, Lembar, Unit`** pada setiap baris item bantuan non-register.
+4. **Sinkronisasi Foto Dokumentasi Lapangan untuk Operator Piket Pusdalops**: Menambahkan `pullRemoteFieldDocs()` pada `FieldDocSyncManager` untuk menarik hingga 200 dokumentasi lapangan terbaru dari Firestore (`field_documentations`) ke Room lokal secara otomatis saat modul dibuka maupun melalui tombol sinkronisasi manual, sehingga operator *standby* dapat langsung menyajikan foto lapangan ke dalam laporan pimpinan.
+5. **Ketersediaan Cetak SPT & Surat Jalan + Sinkronisasi Rilis Build 36**: Memastikan panel **Cetak SPT Petugas & Surat Jalan Distribusi** selalu tampil pada **Tab 4. Mutasi & Rantai Pasok**, serta menyinkronkan `versionCode = 36` / `versionName = "2.2.1"`, `DEFAULT_LATEST_VERSION`, `AppUpdateInfo.kt`, `AdminMasterPrdSection.kt`, `CHANGELOG.md`, `MASTER_PRD.md`, dan `ROADMAP.md` tanpa mengubah skema Room `v48`.
+
+---
+
+## Ringkasan Rilis Sebelumnya (v2.2.0 • Build 35)
+- **Manajemen Shift Langsung 3 Slot (`PAGI`/`SIANG`/`MALAM`) Khusus Sesi Admin (`Room v46`)**, **Dokumentasi Lapangan SHA-256 (`Room v45`)**, **FCM Token Registry (`Room v47`)**, dan penyelarasan skema **`citizen_disaster_reports` (`Room v48`)**.
+- **Pemulihan Aturan Pengajuan QR TTE**, **Hardening `firestore.rules`**, dan perbaikan area aman bilah gestur (`navigationBarsPadding()`).
+
+---
+
+## Ringkasan Rilis Sebelumnya (v2.1.2 • Build 31)
 **SIPAGAR KITA v2.1.2 (Build 31 • Room v31)** mengonsolidasikan penguatan operasional **Dapur Umum & WASH Posko (`Tab 16`)**, seluruh modul baru `v2.1.1–v2.1.2` dalam **6 Klaster Induk Komando TRC (`Tab 0–22`)**, penerapan aturan keamanan produksi Cloud Firestore (`17/17 pass` & *deployed*), serta sinkronisasi penuh seluruh dokumen sesi Administrator:
 1. **Penguatan Modul Dapur Umum & WASH Posko Standar Sphere / Perka BNPB (`Tab 16 • Room v24`)**: Koneksi Firestore diarahkan ke database bernama resmi (`FirestoreHelper`), guard otomatis mode Demo/Sandbox agar data latihan tidak masuk produksi, kontrol cepat porsi (`-10` / input langsung / `+10`), total pengungsi WASH adaptif, validasi jamban berfungsi terhadap total jamban, fallback posko siaga, perluasan RBAC petugas BPBD, serta validasi skema `firestore.rules` produksi (`dapur_umum_logs`, `wash_posko_daily`).
 2. **Cetak PDF & TTE QR Form Kaji Cepat (Rapid) TRC & Siklus Waktu Resmi Status Keadaan Darurat (`Room v25` di Tab 0 ICS)**: PDF A4 pendukung penetapan status darurat ber-TTE QR **`Ketua TRC BPBD Kabupaten Mukomuko`**, hitung mundur H-3/H-1/kedaluwarsa SK, evaluasi SAR 7 hari (PP 21/2008), perpanjangan ke-N, fase **Transisi Darurat ke Pemulihan**, 8 regulasi riil, audit log append-only, & pengayaan PDF SK Bupati.

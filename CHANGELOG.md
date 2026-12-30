@@ -6,6 +6,33 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [2.2.1] — "Uji Push FCM Supabase Edge, Distribusi Darurat Multi-Komoditas (+6 Satuan), & Akses Foto Lapangan Operator Piket" (30 Desember 2026 • Build 36)
+
+### 🔔 Notifikasi FCM (Supabase Edge Function)
+- **Klien Uji Push Server Tanpa Blaze (`SupabaseFcmPushClient`)**: Menambahkan klien ringan berbasis `HttpURLConnection` + `org.json` tanpa dependensi Gradle baru untuk menggantikan endpoint Cloud Function yang gagal `HTTP 404` pada paket Firebase Spark.
+- **Integrasi Dialog Diagnostik & Uji FCM**: Mengalihkan tombol **Uji Push Server** ke Supabase Edge Function (`fcm-push`) dengan pemetaan 8 channel (`sos_critical`, `citizen_report`, `sla_overdue`, `early_warning`, `delegation`, `shift_reminder`, `checklist_failed`, `gbv_silent`), proteksi privasi **GBV (Senyap)**, pembacaan aman `BuildConfig.SUPABASE_URL` & `BuildConfig.EDGE_FCM_SECRET` tanpa log rahasia, serta pelaporan kode HTTP/timeout yang jelas. *(Tombol Uji Notifikasi Lokal tidak berubah.)*
+
+### 📦 Distribusi Logistik Darurat Multi-Komoditas & Perluasan Satuan
+- **Fitur `+ Tambah Item` Multi-Komoditas**: Mendukung pencatatan lebih dari satu komoditas dalam satu transaksi pada **Tab 3. Distribusi Warga (NIK / Darurat)** baik untuk mode **Item Non-Register** maupun **Dari Stok Gudang**, lengkap dengan tombol hapus baris item dan penyimpanan draft tahan rotasi layar.
+- **Validasi Atomik Batch (`distributeEmergencyRapidAidBatch`)**: Memvalidasi seluruh baris item sebelum pencatatan agar tidak terjadi data parsial dan menolak duplikat komoditas dalam satu transaksi.
+- **6 Pilihan Cepat Satuan Baru**: Menambahkan chip satuan **`Buah, Karpet, Kg, Gulung, Batang, Lusin`** melengkapi `Paket, Bungkus, Dus, Lembar, Unit` pada setiap baris Item Non-Register.
+- **Ketersediaan Cetak SPT & Surat Jalan**: Memastikan bagian **Cetak SPT Petugas & Surat Jalan Distribusi** selalu tampil pada **Tab 4. Mutasi & Rantai Pasok** di modul Manajemen Posko & Logistik.
+
+### 📷 Dokumentasi Lapangan Operator Piket Pusdalops
+- **Akses Foto Tersinkron (`pullRemoteFieldDocs`)**: Menambahkan penarikan otomatis hingga 200 dokumentasi lapangan terbaru dari Firestore (`field_documentations`) ke Room lokal saat modul dibuka maupun melalui tombol sinkronisasi manual agar operator piket yang *standby* di Pusdalops dapat langsung mengakses foto lapangan untuk penyusunan laporan ke Pimpinan.
+
+### 📱 Peningkatan Versi Aplikasi (`v2.2.1`)
+- **In-Place Upgrade Build 36**: Meningkatkan `versionCode` menjadi **`36`** dan `versionName` menjadi **`2.2.1`** serta menyinkronkan `AppUpdateInfo.kt`, `DEFAULT_LATEST_VERSION`, `AdminMasterPrdSection.kt`, `RELEASE_NOTES.md`, `MASTER_PRD.md`, dan `ROADMAP.md` tanpa mengubah skema Room `v48`.
+
+---
+
+## [2.2.0] — "Penjadwalan Shift Langsung Sesi Admin, Dokumentasi Lapangan SHA-256 (Room v48), Pemulihan Aturan QR TTE & Hardening Firestore" (28 Desember 2026 • Build 35)
+- **Manajemen Shift Langsung 3 Slot (PAGI/SIANG/MALAM) Khusus Sesi Admin & Sinkronisasi Real-Time** (`Room v46`), **Dokumentasi Lapangan SHA-256 (`Room v45`)**, **FCM Token Registry (`Room v47`)**, dan penyelarasan skema **`citizen_disaster_reports` (`Room v48`)**.
+- **Pemulihan Aturan Pengajuan QR TTE Lintas Dokumen** & **Hardening `firestore.rules`** (helper `exists()` aman & pencocokan peran BPBD *case-insensitive*) serta perbaikan area aman gestur bawah (`navigationBarsPadding()`).
+- **In-Place Upgrade Build 35**: `versionCode = 35`, `versionName = "2.2.0"`.
+
+---
+
 ## [2.1.2] — "Rilis Stabil Penguatan Dapur Umum & WASH Posko + Prioritas Evakuasi Warga Rentan & Konsolidasi Lintas Modul" (19 Desember 2026 • Build 31)
 
 ### 🛠️ Penguatan Modul Dapur Umum & WASH Posko (`Tab 16 • Room v24`) & Daftar Prioritas Evakuasi Warga Rentan (`Tab 22 • Room v31`)
