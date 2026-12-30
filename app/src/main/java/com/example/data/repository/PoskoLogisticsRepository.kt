@@ -1916,6 +1916,182 @@ class PoskoLogisticsRepository internal constructor(
     }
 
     /**
+     * Input satu baris komoditas untuk penyaluran bantuan darurat multi-item
+     * (baik dari Stok Register Gudang maupun Item Non-Register).
+     */
+    data class EmergencyRapidAidItemInput(
+        val commodityCode: String = "",
+        val quantity: Int = 1,
+        val isUnregisteredItem: Boolean = false,
+        val customItemName: String = "",
+        val customItemUnit: String = "Paket",
+        val unregisteredItemSource: String = ""
+    )
+
+    /**
+     * Penyaluran bantuan darurat awal multi-komoditas secara atomik (validasi menyeluruh
+     * sebelum pencatatan agar tidak terjadi data parsial jika salah satu item tidak valid
+     * atau stok tidak mencukupi).
+     */
+    fun distributeEmergencyRapidAidBatch(
+        recipientName: String,
+        recipientNikOptional: String = "",
+        beneficiaryAddressOrDesa: String,
+        vulnerabilityGroup: String,
+        recipientCountPersons: Int = 1,
+        poskoCode: String,
+        urgencyReason: String,
+        officerName: String,
+        items: List<EmergencyRapidAidItemInput>
+    ): Result<List<NikAidDistributionRecord>> {
+        if (items.isEmpty()) {
+            return Result.failure(
+                IllegalArgumentException("Minimal 1 item komoditas bantuan wajib diisi.")
+            )
+        }
+
+        val cleanName = recipientName.trim()
+        if (cleanName.length < 3) {
+            return Result.failure(
+                IllegalArgumentException("Nama penerima / perwakilan KK terdampak wajib diisi (minimal 3 huruf).")
+            )
+        }
+
+        val cleanAddress = beneficiaryAddressOrDesa.trim()
+        if (cleanAddress.length < 3) {
+            return Result.failure(
+                IllegalArgumentException("Desa/Kelurahan atau lokasi pengungsian warga terdampak wajib diisi (minimal 3 karakter).")
+            )
+        }
+
+        val cleanUrgencyReason = urgencyReason.trim()
+        if (cleanUrgencyReason.length < 5) {
+            return Result.failure(
+                IllegalArgumentException("Alasan mendesak (tanpa Scan e-KTP) wajib diisi minimal 5 karakter untuk jejak audit.")
+            )
+        }
+
+        if (recipientCountPersons <= 0) {
+            return Result.failure(
+                IllegalArgumentException("Jumlah jiwa terbantu harus minimal 1 orang.")
+            )
+        }
+
+        val cleanOptionalNik = recipientNikOptional.filter { it.isDigit() }
+        val hasOptionalNik = cleanOptionalNik.isNotEmpty()
+        if (hasOptionalNik) {
+            val check = MukomukoNikValidator.verifyNikStructure(cleanOptionalNik)
+            if (!check.isValidStructure) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        check.errorMessage
+                            ?: "Jika NIK opsional diisi, wajib 16 digit valid Kemendagri (atau kosongkan bila korban kehilangan e-KTP)."
+                    )
+                )
+            }
+        }
+
+        // Pra-validasi seluruh baris komoditas agar tidak terjadi pencatatan parsial
+        val requestedStockByCode = mutableMapOf<String, Int>()
+        val seenRegisteredCodes = mutableSetOf<String>()
+        val seenUnregisteredNames = mutableSetOf<String>()
+
+        items.forEachIndexed { idx, item ->
+            val rowNum = idx + 1
+            if (item.quantity <= 0) {
+                return Result.failure(
+                    IllegalArgumentException("Item #$rowNum: Jumlah distribusi harus minimal 1 unit.")
+                )
+            }
+
+            if (item.isUnregisteredItem) {
+                val cleanCustomName = item.customItemName.trim()
+                if (cleanCustomName.length < 3) {
+                    return Result.failure(
+                        IllegalArgumentException("Item #$rowNum: Nama item bantuan non-register wajib diisi (minimal 3 huruf).")
+                    )
+                }
+                val normName = cleanCustomName.lowercase(Locale.ROOT)
+                if (!seenUnregisteredNames.add(normName)) {
+                    return Result.failure(
+                        IllegalArgumentException("Item #$rowNum: Komoditas \"$cleanCustomName\" sudah ada di daftar. Gabungkan jumlahnya pada satu baris.")
+                    )
+                }
+                if (hasOptionalNik) {
+                    val duplicate = _distributionLedger.value.firstOrNull {
+                        it.recipientNik == cleanOptionalNik &&
+                            it.commodityName.equals(cleanCustomName, ignoreCase = true)
+                    }
+                    if (duplicate != null) {
+                        return Result.failure(
+                            IllegalStateException(
+                                "ANTI-DATA GANDA (Item #$rowNum): NIK $cleanOptionalNik (${duplicate.recipientName}) SUDAH MENERIMA ${duplicate.commodityName} di ${duplicate.poskoCode}!"
+                            )
+                        )
+                    }
+                }
+            } else {
+                val commodity = _logisticStocks.value.firstOrNull { it.code == item.commodityCode }
+                    ?: return Result.failure(
+                        IllegalArgumentException("Item #$rowNum: Komoditas logistik tidak ditemukan.")
+                    )
+                if (!seenRegisteredCodes.add(item.commodityCode)) {
+                    return Result.failure(
+                        IllegalArgumentException("Item #$rowNum: Komoditas \"${commodity.name}\" dipilih lebih dari sekali. Gabungkan jumlahnya pada satu baris.")
+                    )
+                }
+                val totalRequested = (requestedStockByCode[item.commodityCode] ?: 0) + item.quantity
+                if (commodity.currentStock < totalRequested) {
+                    return Result.failure(
+                        IllegalStateException(
+                            "Item #$rowNum (${commodity.name}): Stok tidak cukup (sisa ${commodity.currentStock} ${commodity.unit}, diminta $totalRequested ${commodity.unit})."
+                        )
+                    )
+                }
+                requestedStockByCode[item.commodityCode] = totalRequested
+
+                if (hasOptionalNik) {
+                    val duplicate = _distributionLedger.value.firstOrNull {
+                        it.recipientNik == cleanOptionalNik && it.commodityCode == item.commodityCode
+                    }
+                    if (duplicate != null) {
+                        return Result.failure(
+                            IllegalStateException(
+                                "ANTI-DATA GANDA (Item #$rowNum): NIK $cleanOptionalNik (${duplicate.recipientName}) SUDAH MENERIMA ${duplicate.commodityName} di ${duplicate.poskoCode}!"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Seluruh baris valid -> catat setiap komoditas ke buku besar distribusi & mutasi
+        val savedRecords = mutableListOf<NikAidDistributionRecord>()
+        items.forEach { item ->
+            val res = distributeEmergencyRapidAid(
+                recipientName = cleanName,
+                recipientNikOptional = cleanOptionalNik,
+                beneficiaryAddressOrDesa = cleanAddress,
+                vulnerabilityGroup = vulnerabilityGroup,
+                recipientCountPersons = recipientCountPersons,
+                commodityCode = item.commodityCode,
+                quantity = item.quantity,
+                poskoCode = poskoCode,
+                urgencyReason = cleanUrgencyReason,
+                officerName = officerName,
+                isUnregisteredItem = item.isUnregisteredItem,
+                customItemName = item.customItemName,
+                customItemUnit = item.customItemUnit,
+                unregisteredItemSource = item.unregisteredItemSource
+            )
+            val record = res.getOrElse { return Result.failure(it) }
+            savedRecords.add(record)
+        }
+
+        return Result.success(savedRecords)
+    }
+
+    /**
      * Mengambil data agregat live dari seluruh Posko Aktif untuk Auto-Populate ke DaLA.
      */
     fun getLiveAggregatedSnapshot(): PoskoDalaLockedSnapshot {

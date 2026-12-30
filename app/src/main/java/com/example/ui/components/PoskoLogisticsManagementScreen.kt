@@ -547,6 +547,19 @@ fun PoskoLogisticsManagementScreen(
                             customItemUnit = customUnit,
                             unregisteredItemSource = unregSource
                         )
+                    },
+                    onDistributeEmergencyBatch = { name, optionalNik, address, vuln, personCount, poskoCode, urgencyReason, items ->
+                        repository.distributeEmergencyRapidAidBatch(
+                            recipientName = name,
+                            recipientNikOptional = optionalNik,
+                            beneficiaryAddressOrDesa = address,
+                            vulnerabilityGroup = vuln,
+                            recipientCountPersons = personCount,
+                            poskoCode = poskoCode,
+                            urgencyReason = urgencyReason,
+                            officerName = officerName,
+                            items = items
+                        )
                     }
                 )
                 3 -> WarehouseMovementAndSupplyChainTab(
@@ -2156,7 +2169,8 @@ private fun PoskoNikAidDistributionTab(
     selectedMode: String,
     onModeChange: (String) -> Unit,
     onDistribute: (String, String, String, String, String, Int, String, Boolean, String, String, Boolean, String) -> Result<com.example.data.repository.NikAidDistributionRecord>,
-    onDistributeEmergency: (String, String, String, String, Int, String, Int, String, String, Boolean, String, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>
+    onDistributeEmergency: (String, String, String, String, Int, String, Int, String, String, Boolean, String, String, String) -> Result<com.example.data.repository.NikAidDistributionRecord>,
+    onDistributeEmergencyBatch: (String, String, String, String, Int, String, String, List<com.example.data.repository.PoskoLogisticsRepository.EmergencyRapidAidItemInput>) -> Result<List<com.example.data.repository.NikAidDistributionRecord>>
 ) {
     val context = LocalContext.current
     var nikInput by rememberSaveable { mutableStateOf("") }
@@ -2344,7 +2358,8 @@ private fun PoskoNikAidDistributionTab(
                     officerNip = officerNip,
                     officerRole = officerRole,
                     activeIncidentCode = activeIncidentCode,
-                    onSubmitEmergencyDistribution = onDistributeEmergency
+                    onSubmitEmergencyDistribution = onDistributeEmergency,
+                    onSubmitEmergencyDistributionBatch = onDistributeEmergencyBatch
                 )
             }
         } else {

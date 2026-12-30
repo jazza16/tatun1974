@@ -440,4 +440,132 @@ class PoskoLogisticsAndOfficerSessionTest {
         assertTrue(csv.contains("[NON-REGISTER] Nasi Bungkus Siap Saji"))
         assertTrue(csv.contains(customSource))
     }
+
+    @Test
+    fun multiItemEmergencyRapidAidBatch_validatesAtomicallyAndRecordsAllCommodities() {
+        val repository = PoskoLogisticsRepository.createForInMemoryTest()
+        val posko = repository.poskoUnits.value.first()
+        val stocksSnapshotBefore = repository.logisticStocks.value.associate { it.code to it.currentStock }
+        val ledgerSizeBefore = repository.distributionLedger.value.size
+
+        // 1. Gagal atomik jika item #2 tidak valid — item #1 tidak boleh tercatat
+        val invalidBatch = repository.distributeEmergencyRapidAidBatch(
+            recipientName = "Sari Wulandari",
+            beneficiaryAddressOrDesa = "Desa Air Manjuto",
+            vulnerabilityGroup = "Balita",
+            recipientCountPersons = 4,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "Kebutuhan darurat bayi dan makanan siap saji",
+            officerName = "Petugas Posko",
+            items = listOf(
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    isUnregisteredItem = true,
+                    customItemName = "Nasi Bungkus Siap Saji",
+                    customItemUnit = "Bungkus",
+                    quantity = 6,
+                    unregisteredItemSource = "Dapur Umum Posko"
+                ),
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    isUnregisteredItem = true,
+                    customItemName = "x",
+                    customItemUnit = "Paket",
+                    quantity = 1,
+                    unregisteredItemSource = "Dapur Umum Posko"
+                )
+            )
+        )
+        assertTrue(invalidBatch.isFailure)
+        assertEquals(ledgerSizeBefore, repository.distributionLedger.value.size)
+
+        // 2. Berhasil mencatat 2 komoditas non-register sekaligus tanpa memotong stok gudang
+        val nonRegBatch = repository.distributeEmergencyRapidAidBatch(
+            recipientName = "Sari Wulandari",
+            beneficiaryAddressOrDesa = "Desa Air Manjuto",
+            vulnerabilityGroup = "Balita",
+            recipientCountPersons = 4,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "Kebutuhan darurat bayi dan makanan siap saji",
+            officerName = "Petugas Posko",
+            items = listOf(
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    isUnregisteredItem = true,
+                    customItemName = "Nasi Bungkus Siap Saji",
+                    customItemUnit = "Bungkus",
+                    quantity = 6,
+                    unregisteredItemSource = "Dapur Umum Posko"
+                ),
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    isUnregisteredItem = true,
+                    customItemName = "Pampers Bayi",
+                    customItemUnit = "Paket",
+                    quantity = 2,
+                    unregisteredItemSource = "Dapur Umum Posko"
+                )
+            )
+        )
+        assertTrue(nonRegBatch.isSuccess)
+        val savedNonReg = nonRegBatch.getOrThrow()
+        assertEquals(2, savedNonReg.size)
+        assertEquals(ledgerSizeBefore + 2, repository.distributionLedger.value.size)
+        assertTrue(savedNonReg.all { it.isUnregisteredEmergencyItem && it.isEmergencyInitialAction })
+        assertEquals(
+            stocksSnapshotBefore,
+            repository.logisticStocks.value.associate { it.code to it.currentStock }
+        )
+
+        // 3. Menolak duplikat komoditas pada satu batch non-register
+        val dupNonRegBatch = repository.distributeEmergencyRapidAidBatch(
+            recipientName = "Sari Wulandari",
+            beneficiaryAddressOrDesa = "Desa Air Manjuto",
+            vulnerabilityGroup = "Balita",
+            recipientCountPersons = 4,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "Kebutuhan darurat tambahan",
+            officerName = "Petugas Posko",
+            items = listOf(
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    isUnregisteredItem = true,
+                    customItemName = "Terpal Darurat",
+                    customItemUnit = "Lembar",
+                    quantity = 1
+                ),
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    isUnregisteredItem = true,
+                    customItemName = "terpal darurat",
+                    customItemUnit = "Lembar",
+                    quantity = 2
+                )
+            )
+        )
+        assertTrue(dupNonRegBatch.isFailure)
+
+        // 4. Multi-item dari Stok Gudang terdaftar memotong masing-masing stok secara akurat
+        val sembakoBefore = repository.logisticStocks.value.first { it.code == "LOG-SEMBAKO" }.currentStock
+        val airBefore = repository.logisticStocks.value.first { it.code == "LOG-AIR" }.currentStock
+        val regBatch = repository.distributeEmergencyRapidAidBatch(
+            recipientName = "Rizal Effendi",
+            beneficiaryAddressOrDesa = "Desa Pondok Batu",
+            vulnerabilityGroup = "Lansia",
+            recipientCountPersons = 3,
+            poskoCode = posko.poskoCode,
+            urgencyReason = "Evakuasi banjir mendadak tanpa membawa e-KTP",
+            officerName = "Petugas TRC",
+            items = listOf(
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    commodityCode = "LOG-SEMBAKO",
+                    quantity = 2,
+                    isUnregisteredItem = false
+                ),
+                PoskoLogisticsRepository.EmergencyRapidAidItemInput(
+                    commodityCode = "LOG-AIR",
+                    quantity = 3,
+                    isUnregisteredItem = false
+                )
+            )
+        )
+        assertTrue(regBatch.isSuccess)
+        assertEquals(2, regBatch.getOrThrow().size)
+        assertEquals(sembakoBefore - 2, repository.logisticStocks.value.first { it.code == "LOG-SEMBAKO" }.currentStock)
+        assertEquals(airBefore - 3, repository.logisticStocks.value.first { it.code == "LOG-AIR" }.currentStock)
+    }
 }
