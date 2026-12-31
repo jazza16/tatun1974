@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.ClusteredOpdDao
@@ -391,7 +392,7 @@ class ExternalClusterPortalManager(
         for (acc in runCatching { dao.getPendingAccounts() }.getOrDefault(emptyList())) {
             try {
                 db.collection(COL_ACCOUNTS).document(acc.accountId)
-                    .set(buildAccountMap(acc), SetOptions.merge()).await()
+                    .setMergeWithVersion(buildAccountMap(acc)).await()
                 dao.updateAccountSyncStatus(acc.accountId, STATUS_SENT_CLOUD)
                 synced++
             } catch (e: CancellationException) {
@@ -403,7 +404,7 @@ class ExternalClusterPortalManager(
         for (task in runCatching { dao.getPendingTasks() }.getOrDefault(emptyList())) {
             try {
                 db.collection(COL_TASKS).document(task.taskId)
-                    .set(buildTaskMap(task), SetOptions.merge()).await()
+                    .setMergeWithVersion(buildTaskMap(task)).await()
                 dao.updateTaskSyncStatus(task.taskId, STATUS_SENT_CLOUD)
                 synced++
             } catch (e: CancellationException) {
@@ -415,7 +416,7 @@ class ExternalClusterPortalManager(
         for (bko in runCatching { dao.getPendingBkoLogs() }.getOrDefault(emptyList())) {
             try {
                 db.collection(COL_BKO_LOGS).document(bko.bkoId)
-                    .set(buildBkoMap(bko), SetOptions.merge()).await()
+                    .setMergeWithVersion(buildBkoMap(bko)).await()
                 dao.updateBkoSyncStatus(bko.bkoId, STATUS_SENT_CLOUD)
                 synced++
             } catch (e: CancellationException) {

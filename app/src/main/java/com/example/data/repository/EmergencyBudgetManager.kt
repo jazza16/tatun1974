@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -249,7 +250,7 @@ class EmergencyBudgetManager(
             try {
                 db.collection(COLLECTION_PLANS)
                     .document(plan.planId)
-                    .set(plan.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(plan.toFirestoreMap())
                     .await()
                 dao.updatePlanSyncStatus(plan.planId, STATUS_SENT_CLOUD)
                 synced++
@@ -264,7 +265,7 @@ class EmergencyBudgetManager(
             try {
                 db.collection(COLLECTION_EXPENSES)
                     .document(exp.expenseId)
-                    .set(exp.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(exp.toFirestoreMap())
                     .await()
                 dao.updateExpenseSyncStatus(exp.expenseId, STATUS_SENT_CLOUD)
                 synced++

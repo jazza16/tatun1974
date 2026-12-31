@@ -1,6 +1,7 @@
 package com.example.security
 
 import android.content.Context
+import com.example.util.addWithVersion
 import android.os.Build
 import android.util.Log
 import com.example.BuildConfig
@@ -744,7 +745,7 @@ object AdminAccessSecurityManager {
                         "timestamp" to now,
                         "deviceModel" to deviceSummary
                     )
-                    db.collection(COLLECTION_ADMIN_AUDIT_LOGS).add(docData)
+                    db.collection(COLLECTION_ADMIN_AUDIT_LOGS).addWithVersion(docData)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Gagal menyinkronkan audit log ke Firestore: ${e.message}")

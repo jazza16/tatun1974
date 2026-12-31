@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.FirestoreHelper
@@ -241,7 +242,7 @@ class TacticalMeshRelay(
         for (pkt in runCatching { dao.getPendingPackets() }.getOrDefault(emptyList())) {
             try {
                 db.collection(COL_RELAY_PACKETS).document(pkt.packetId)
-                    .set(buildFirestoreMap(pkt), SetOptions.merge()).await()
+                    .setMergeWithVersion(buildFirestoreMap(pkt)).await()
                 dao.updateSyncStatus(pkt.packetId, STATUS_SENT_CLOUD)
                 synced++
             } catch (e: CancellationException) {

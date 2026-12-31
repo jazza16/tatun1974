@@ -1,6 +1,7 @@
 package com.example.data.fcm
 
 import android.content.Context
+import com.example.util.addWithVersion
 import android.util.Log
 import com.example.data.local.OfficerAuthManager
 import com.example.data.shift.PUSShiftsEntity
@@ -59,7 +60,7 @@ object FcmEventDispatcher {
             val db = com.example.data.local.FirestoreHelper.getFirestoreOrThrow().getOrNull()
                 ?: return@withContext
             db.collection(COL_REQUESTS)
-                .add(payload)
+                .addWithVersion(payload)
                 .await()
         } catch (e: CancellationException) {
             throw e

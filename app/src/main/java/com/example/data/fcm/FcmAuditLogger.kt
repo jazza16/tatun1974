@@ -1,6 +1,7 @@
 package com.example.data.fcm
 
 import android.content.Context
+import com.example.util.addWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.FirestoreHelper
@@ -156,7 +157,7 @@ object FcmAuditLogger {
         try {
             val db = FirestoreHelper.getFirestoreOrThrow(appCtx).getOrNull() ?: return@withContext
             db.collection(COL_AUDIT_LOGS)
-                .add(cloudPayload)
+                .addWithVersion(cloudPayload)
                 .addOnFailureListener { e ->
                     FirestoreHelper.logFirestoreDiagnosticError("fcm_audit_logs.add($action)", e)
                 }

@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.app.NotificationChannel
+import com.example.util.setMergeWithVersion
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
@@ -246,7 +247,7 @@ class SlaDelegationManager(private val context: Context) {
                 val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull() ?: return@runCatching false
                 db.collection(COLLECTION_MANDATES)
                     .document(mandateId)
-                    .set(
+                    .setMergeWithVersion(
                         mapOf(
                             "mandateId" to mandateId,
                             "status" to SlaDelegationStatus.REVOKED,
@@ -255,8 +256,7 @@ class SlaDelegationManager(private val context: Context) {
                             "revokeReason" to cleanReason.take(500),
                             "delegatorRole" to actorRole.trim(),
                             "updatedAt" to now
-                        ),
-                        SetOptions.merge()
+                        )
                     )
                     .await()
                 true
@@ -302,7 +302,7 @@ class SlaDelegationManager(private val context: Context) {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrNull() ?: return@runCatching false
             db.collection(COLLECTION_STANDBY)
                 .document(entity.slotId)
-                .set(
+                .setMergeWithVersion(
                     mapOf(
                         "slotId" to entity.slotId,
                         "delegateNip" to entity.delegateNip,
@@ -312,8 +312,7 @@ class SlaDelegationManager(private val context: Context) {
                         "setByName" to entity.setByName,
                         "delegatorRole" to "Kalaksa",
                         "updatedAt" to entity.updatedAt
-                    ),
-                    SetOptions.merge()
+                    )
                 )
                 .await()
             true
@@ -345,7 +344,7 @@ class SlaDelegationManager(private val context: Context) {
             entity.revokeReason?.let { payload["revokeReason"] = it.take(500) }
             db.collection(COLLECTION_MANDATES)
                 .document(entity.mandateId)
-                .set(payload, SetOptions.merge())
+                .setMergeWithVersion(payload)
                 .await()
             true
         }.onFailure { e ->

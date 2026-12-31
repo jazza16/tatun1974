@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -151,7 +152,7 @@ class EmergencyStatusCycleManager(
             try {
                 db.collection(COLLECTION_CYCLE_LOGS)
                     .document(item.cycleId)
-                    .set(item.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(item.toFirestoreMap())
                     .await()
                 dao.updateSyncStatus(item.cycleId, STATUS_SENT_CLOUD)
                 syncedCount++

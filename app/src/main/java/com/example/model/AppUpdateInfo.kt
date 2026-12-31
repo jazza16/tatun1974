@@ -27,22 +27,35 @@ val INITIAL_RELEASE_CHANGELOG = VersionChangelog(
 )
 
 val LATEST_RELEASE_CHANGELOG = VersionChangelog(
-    version = "2.2.1",
-    releaseDate = "30 Desember 2026",
+    version = "2.3.0",
+    releaseDate = "31 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v2.2.1: Uji Push FCM Supabase Edge, Distribusi Darurat Multi-Komoditas (+6 Satuan), & Akses Foto Lapangan Operator Piket",
+    releaseName = "[FORCE_UPDATE] Rilis v2.3.0 (Build 37): Clean Slate Pra-Launching 1 Januari 2027 BPBD Mukomuko, Pembaruan Wajib OTA & Stamping Versi Operasional",
     highlights = listOf(
-        "Integrasi Diagnostik & Uji Push FCM via Supabase Edge Function (fcm-push): Menambahkan SupabaseFcmPushClient (HttpURLConnection + org.json tanpa dependensi baru) untuk menggantikan endpoint Cloud Function 404 pada paket Spark. Mendukung pemetaan 8 channel notifikasi (sos_critical, citizen_report, sla_overdue, early_warning, delegation, shift_reminder, checklist_failed, gbv_silent), perlindungan privasi GBV (Senyap), pembacaan aman BuildConfig.SUPABASE_URL & BuildConfig.EDGE_FCM_SECRET tanpa log rahasia, serta pelaporan kode HTTP/timeout yang jelas.",
-        "Form Distribusi Darurat (Non-Scan e-KTP) Multi-Komoditas: Menambahkan fitur \"+ Tambah Item\" dan tombol hapus baris item pada tab 3. Distribusi Warga (NIK / Darurat) baik untuk mode Item Non-Register maupun Dari Stok Gudang. Dilengkapi penyimpanan draft tahan rotasi layar, validasi atomik menyeluruh (distributeEmergencyRapidAidBatch) agar tidak terjadi pencatatan parsial, serta deteksi anti-duplikat komoditas dalam satu transaksi.",
-        "Perluasan 6 Pilihan Cepat Satuan Item Non-Register: Menambahkan chip satuan baru \"Buah, Karpet, Kg, Gulung, Batang, Lusin\" melengkapi \"Paket, Bungkus, Dus, Lembar, Unit\" pada setiap baris item bantuan non-register.",
-        "Sinkronisasi Foto Dokumentasi Lapangan untuk Operator Piket Pusdalops: Menambahkan pullRemoteFieldDocs() pada FieldDocSyncManager untuk menarik hingga 200 dokumentasi lapangan terbaru dari Firestore (field_documentations) ke Room lokal saat modul dibuka maupun lewat tombol sinkronisasi manual agar operator standby dapat langsung menyiapkan laporan untuk Pimpinan.",
-        "Ketersediaan Panel Cetak SPT & Surat Jalan + Pembaruan In-Place Build 36: Memastikan bagian Cetak SPT Petugas & Surat Jalan Distribusi selalu tampil pada tab 4. Mutasi & Rantai Pasok di Manajemen Posko & Logistik, serta menyinkronkan versionCode 36 / versionName 2.2.1, DEFAULT_LATEST_VERSION, CHANGELOG.md, RELEASE_NOTES.md, MASTER_PRD.md, dan ROADMAP.md tanpa mengubah skema Room v48."
+        "[FORCE_UPDATE] Pembaruan Wajib In-Place v2.3.0 (versionCode 37): Perangkat v2.2.x dan di bawahnya wajib memperbarui aplikasi ke v2.3.0 sebelum melanjutkan operasional produksi pra-launching 1 Januari 2027 (selaras UU 27/2022 PDP, UU 12/2022 TPKS, dan Perka BNPB 3/2016).",
+        "Pembersihan Lokal Satu Kali Otomatis (CLEAN_SLATE_EPOCH = 20270101): Menghapus cache Room, cache Firestore offline, antrean sinkronisasi lama (WorkManager PENDING_RELAY), preferensi operasional/cache, serta memaksa logout petugas dan pairing ulang QR TTE pribadi sambil mempertahankan konfigurasi master QR TTE & daftar whitelist.",
+        "Sentralisasi Metadata Versi appVersionCode >= 37 & appVersionName: Seluruh jalur tulis Cloud Firestore operasional (49 file, 110 titik tulis non-whitelist) melalui CleanSlateVersionStamp dan 5 uploader Firebase Storage kini menyertakan appVersionCode = 37 agar kompatibel penuh dengan Version Guard server.",
+        "Pemulihan Status Kondusif & Perlindungan 6 Koleksi Whitelist: Koleksi master officers, officer_credentials, app_settings (termasuk konfigurasi master QR TTE & reset emergency_mode ke kondusif), ews_sensors, bpbd_volunteers, dan preparedness_education_messages tetap utuh tanpa perubahan skema."
     )
 )
 
 val RELEASE_HISTORY_ACCORDION_CHANGELOGS: List<VersionChangelog> = listOf(
     LATEST_RELEASE_CHANGELOG,
+    VersionChangelog(
+        version = "2.2.1",
+        releaseDate = "30 Desember 2026",
+        isCurrent = false,
+        isLatest = false,
+        releaseName = "Rilis v2.2.1: Uji Push FCM Supabase Edge, Distribusi Darurat Multi-Komoditas (+6 Satuan), & Akses Foto Lapangan Operator Piket",
+        highlights = listOf(
+            "Integrasi Diagnostik & Uji Push FCM via Supabase Edge Function (fcm-push): Menambahkan SupabaseFcmPushClient (HttpURLConnection + org.json tanpa dependensi baru) untuk menggantikan endpoint Cloud Function 404 pada paket Spark. Mendukung pemetaan 8 channel notifikasi (sos_critical, citizen_report, sla_overdue, early_warning, delegation, shift_reminder, checklist_failed, gbv_silent), perlindungan privasi GBV (Senyap), pembacaan aman BuildConfig.SUPABASE_URL & BuildConfig.EDGE_FCM_SECRET tanpa log rahasia, serta pelaporan kode HTTP/timeout yang jelas.",
+            "Form Distribusi Darurat (Non-Scan e-KTP) Multi-Komoditas: Menambahkan fitur \"+ Tambah Item\" dan tombol hapus baris item pada tab 3. Distribusi Warga (NIK / Darurat) baik untuk mode Item Non-Register maupun Dari Stok Gudang. Dilengkapi penyimpanan draft tahan rotasi layar, validasi atomik menyeluruh (distributeEmergencyRapidAidBatch) agar tidak terjadi pencatatan parsial, serta deteksi anti-duplikat komoditas dalam satu transaksi.",
+            "Perluasan 6 Pilihan Cepat Satuan Item Non-Register: Menambahkan chip satuan baru \"Buah, Karpet, Kg, Gulung, Batang, Lusin\" melengkapi \"Paket, Bungkus, Dus, Lembar, Unit\" pada setiap baris item bantuan non-register.",
+            "Sinkronisasi Foto Dokumentasi Lapangan untuk Operator Piket Pusdalops: Menambahkan pullRemoteFieldDocs() pada FieldDocSyncManager untuk menarik hingga 200 dokumentasi lapangan terbaru dari Firestore (field_documentations) ke Room lokal saat modul dibuka maupun lewat tombol sinkronisasi manual agar operator standby dapat langsung menyiapkan laporan untuk Pimpinan.",
+            "Ketersediaan Panel Cetak SPT & Surat Jalan + Pembaruan In-Place Build 36: Memastikan bagian Cetak SPT Petugas & Surat Jalan Distribusi selalu tampil pada tab 4. Mutasi & Rantai Pasok di Manajemen Posko & Logistik, serta menyinkronkan versionCode 36 / versionName 2.2.1, DEFAULT_LATEST_VERSION, CHANGELOG.md, RELEASE_NOTES.md, MASTER_PRD.md, dan ROADMAP.md tanpa mengubah skema Room v48."
+        )
+    ),
     VersionChangelog(
         version = "2.2.0",
         releaseDate = "28 Desember 2026",

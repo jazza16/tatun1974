@@ -1,6 +1,10 @@
 package com.example.security
 
 import android.content.Context
+import com.example.util.addWithVersion
+import com.example.util.setMergeWithVersion
+import com.example.util.setWithVersion
+import com.example.util.updateWithVersion
 import android.os.Build
 import android.provider.Settings
 import android.util.Base64
@@ -746,7 +750,7 @@ class SecurityManager private constructor(private val context: Context) {
             val syncedInTime = withTimeoutOrNull(4_000L) {
                 db.collection(COLLECTION_OFFICER_SESSIONS)
                     .document(docId)
-                    .set(payload, SetOptions.merge())
+                    .setMergeWithVersion(payload)
                     .await()
                 true
             } ?: false
@@ -815,7 +819,7 @@ class SecurityManager private constructor(private val context: Context) {
             val syncedInTime = withTimeoutOrNull(4_000L) {
                 db.collection(COLLECTION_LOGIN_ACTIVITIES)
                     .document(safeDocId)
-                    .set(payload)
+                    .setWithVersion(payload)
                     .await()
                 true
             } ?: false
@@ -870,7 +874,7 @@ class SecurityManager private constructor(private val context: Context) {
                 "timestamp" to System.currentTimeMillis()
             )
             db.collection(COLLECTION_SECURITY_FAILURES)
-                .add(failureData)
+                .addWithVersion(failureData)
                 .addOnSuccessListener {
                     Log.i(TAG, "Security validation failure logged to Firestore audit collection: $COLLECTION_SECURITY_FAILURES")
                 }
@@ -1705,7 +1709,7 @@ class SecurityManager private constructor(private val context: Context) {
                     }
                     db.collection(COLLECTION_SECURITY_SESSIONS)
                         .document(docId)
-                        .set(payload, SetOptions.merge())
+                        .setMergeWithVersion(payload)
                         .await()
                 }
             } catch (e: CancellationException) {
@@ -1776,7 +1780,7 @@ class SecurityManager private constructor(private val context: Context) {
         try {
             db.collection(COLLECTION_OFFICER_SESSIONS)
                 .document(sanitizeDocumentId(officerNip))
-                .update(
+                .updateWithVersion(
                     mapOf(
                         "is_active" to accessGranted,
                         "accessGranted" to accessGranted,
@@ -1971,7 +1975,7 @@ class SecurityManager private constructor(private val context: Context) {
                 withTimeoutOrNull(4_000L) {
                     db.collection(COLLECTION_OFFICER_SESSIONS)
                         .document(sanitizedId)
-                        .update(
+                        .updateWithVersion(
                             mapOf(
                                 "is_active" to false,
                                 "accessGranted" to false,
@@ -2003,7 +2007,7 @@ class SecurityManager private constructor(private val context: Context) {
                     if (!purgeActivities) {
                         try {
                             withTimeoutOrNull(3_000L) {
-                                doc.reference.update(
+                                doc.reference.updateWithVersion(
                                     mapOf(
                                         "is_active" to false,
                                         "accessGranted" to false,

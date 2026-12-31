@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setWithVersion
 import android.util.Log
 import com.example.model.DetailedEarlyWarning
 import com.google.firebase.firestore.FirebaseFirestore
@@ -624,7 +625,7 @@ object TmaMonitoringRepository {
             com.example.data.local.SipagarFirestore.get()
                 .collection(FIRESTORE_COLLECTION)
                 .document(record.id)
-                .set(data)
+                .setWithVersion(data)
         } catch (_: Throwable) {
         }
     }

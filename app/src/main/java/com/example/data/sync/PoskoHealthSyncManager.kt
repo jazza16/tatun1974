@@ -1,6 +1,7 @@
 package com.example.data.sync
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -88,7 +89,7 @@ class PoskoHealthSyncManager(
                     awaitTask(
                         firestore.collection(COLLECTION_HEALTH_DAILY)
                             .document(entry.healthDailyId)
-                            .set(entry.toFirestoreMap(), SetOptions.merge())
+                            .setMergeWithVersion(entry.toFirestoreMap())
                     )
                     dao.updateHealthDailySyncStatus(entry.healthDailyId, PoskoHealthSyncStatus.SENT_CLOUD)
                 } catch (e: CancellationException) {
@@ -106,7 +107,7 @@ class PoskoHealthSyncManager(
                     awaitTask(
                         firestore.collection(COLLECTION_MEDICINE_STOCK)
                             .document(stock.medicineId)
-                            .set(stock.toFirestoreMap(), SetOptions.merge())
+                            .setMergeWithVersion(stock.toFirestoreMap())
                     )
                     dao.updateMedicineStockSyncStatus(stock.medicineId, PoskoHealthSyncStatus.SENT_CLOUD)
                 } catch (e: CancellationException) {
@@ -124,7 +125,7 @@ class PoskoHealthSyncManager(
                     awaitTask(
                         firestore.collection(COLLECTION_PATIENT_REFERRALS)
                             .document(referral.referralId)
-                            .set(referral.toFirestoreMap(), SetOptions.merge())
+                            .setMergeWithVersion(referral.toFirestoreMap())
                     )
                     dao.updatePatientReferralSyncStatus(referral.referralId, PoskoHealthSyncStatus.SENT_CLOUD)
                 } catch (e: CancellationException) {
@@ -142,7 +143,7 @@ class PoskoHealthSyncManager(
                     awaitTask(
                         firestore.collection(COLLECTION_PSYCHOSOCIAL_LOGS)
                             .document(log.sessionId)
-                            .set(log.toFirestoreMap(), SetOptions.merge())
+                            .setMergeWithVersion(log.toFirestoreMap())
                     )
                     dao.updatePsychosocialLogSyncStatus(log.sessionId, PoskoHealthSyncStatus.SENT_CLOUD)
                 } catch (e: CancellationException) {

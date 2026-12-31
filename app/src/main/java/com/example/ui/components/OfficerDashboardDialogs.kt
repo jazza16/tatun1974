@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.Manifest
+import com.example.util.setMergeWithVersion
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -2316,7 +2317,7 @@ internal fun OfficerSlaOverdueDialog(
                                 FirestoreHelper.getFirestoreOrThrow(context).getOrNull()
                                     ?.collection("citizen_disaster_reports")
                                     ?.document(targetId)
-                                    ?.set(payload, SetOptions.merge())
+                                    ?.setMergeWithVersion(payload)
                             }
                         }
                         withContext(Dispatchers.Main) {

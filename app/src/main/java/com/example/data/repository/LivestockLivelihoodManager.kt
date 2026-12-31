@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -210,19 +211,19 @@ class LivestockLivelihoodManager(
         var synced = 0
         for (s in runCatching { dao.getPendingShelters() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_SHELTERS).document(s.shelterId).set(s.toMap(), SetOptions.merge()).await()
+                db.collection(COL_SHELTERS).document(s.shelterId).setMergeWithVersion(s.toMap()).await()
                 dao.updateShelterSync(s.shelterId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         for (a in runCatching { dao.getPendingAssets() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_ASSETS).document(a.assetId).set(a.toMap(), SetOptions.merge()).await()
+                db.collection(COL_ASSETS).document(a.assetId).setMergeWithVersion(a.toMap()).await()
                 dao.updateAssetSync(a.assetId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         for (f in runCatching { dao.getPendingFeedDistributions() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_FEEDS).document(f.distId).set(f.toMap(), SetOptions.merge()).await()
+                db.collection(COL_FEEDS).document(f.distId).setMergeWithVersion(f.toMap()).await()
                 dao.updateFeedSync(f.distId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }

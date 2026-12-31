@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -191,7 +192,7 @@ class VulnerableEvacPriorityManager(
             try {
                 db.collection(COL_VULNERABLE_EVAC)
                     .document(item.recordId)
-                    .set(buildFirestoreMap(item), SetOptions.merge())
+                    .setMergeWithVersion(buildFirestoreMap(item))
                     .await()
                 dao.updateSyncStatus(item.recordId, STATUS_SENT_CLOUD)
                 synced++

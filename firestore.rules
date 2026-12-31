@@ -391,13 +391,13 @@ service cloud.firestore {
                     && isValidId(prefId)
                     && incoming().userId == request.auth.uid
                     && incoming().keys().hasAll(['userId', 'notificationsEnabled'])
-                    && incoming().keys().hasOnly(['userId', 'favoriteDistricts', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+                    && incoming().keys().hasOnly(['userId', 'favoriteDistricts', 'notificationsEnabled', 'createdAt', 'updatedAt', 'appVersionCode', 'appVersionName'])
                     && isValidUserPreferences(incoming());
       allow update: if isOwner(userId)
                     && isValidId(prefId)
                     && isValidUserPreferences(incoming())
                     && incoming().userId == existing().userId
-                    && incoming().diff(existing()).affectedKeys().hasOnly(['favoriteDistricts', 'notificationsEnabled', 'updatedAt']);
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['favoriteDistricts', 'notificationsEnabled', 'updatedAt', 'appVersionCode', 'appVersionName']);
       allow delete: if isOwner(userId) && isValidId(prefId);
     }
 
@@ -409,7 +409,7 @@ service cloud.firestore {
                     && isValidId(reportId)
                     && incoming().userId == request.auth.uid
                     && incoming().keys().hasAll(['userId', 'districtName', 'weatherCondition'])
-                    && incoming().keys().hasOnly(['id', 'userId', 'districtId', 'districtName', 'reporterName', 'weatherCondition', 'notes', 'upvotes', 'createdAt', 'updatedAt'])
+                    && incoming().keys().hasOnly(['id', 'userId', 'districtId', 'districtName', 'reporterName', 'weatherCondition', 'notes', 'upvotes', 'createdAt', 'updatedAt', 'appVersionCode', 'appVersionName'])
                     && isValidCommunityReport(incoming());
       allow update: if isSignedIn()
                     && isValidId(reportId)
@@ -417,8 +417,8 @@ service cloud.firestore {
                     && incoming().userId == existing().userId
                     && (
                       (existing().userId == request.auth.uid
-                        && incoming().diff(existing()).affectedKeys().hasOnly(['districtId', 'districtName', 'reporterName', 'weatherCondition', 'notes', 'upvotes', 'updatedAt']))
-                      || incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt'])
+                        && incoming().diff(existing()).affectedKeys().hasOnly(['districtId', 'districtName', 'reporterName', 'weatherCondition', 'notes', 'upvotes', 'updatedAt', 'appVersionCode', 'appVersionName']))
+                      || incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt', 'appVersionCode', 'appVersionName'])
                     );
       allow delete: if isSignedIn() && isValidId(reportId) && existing().userId == request.auth.uid;
     }
@@ -437,7 +437,8 @@ service cloud.firestore {
                          'timestamp', 'updatedAt', 'status',
                          'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
                          'jenisPelapor', 'asalInstansi', 'nomorSurat', 'tanggalSurat', 'perihalSurat',
-                         'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime'
+                         'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidCitizenDisasterReport(incoming());
       allow update: if isValidId(reportId)
@@ -451,7 +452,8 @@ service cloud.firestore {
                           'status', 'additionalNotes', 'updatedAt',
                           'photoUri', 'proofPhotoUri', 'fotoUrl', 'fotoLampiran',
                           'handledByOfficerName', 'handledByOfficerNip', 'handledByOfficerRole',
-                          'receivedByOfficerAt', 'sptIssuedAt', 'slaExceededAt'
+                          'receivedByOfficerAt', 'sptIssuedAt', 'slaExceededAt',
+                          'appVersionCode', 'appVersionName'
                         ])
                         && incoming().status is string
                         && incoming().status in ['Diproses', 'Divalidasi', 'Selesai', 'HOAX', 'DIHAPUS_RESET_V110']
@@ -474,7 +476,8 @@ service cloud.firestore {
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                           'kalaksaReason', 'kalaksaReasonAt', 'kalaksaNip',
                           'slaActedByNip', 'slaDelegationId',
-                          'handledByOfficerRole', 'updatedAt', 'isSyncedToCloud'
+                          'handledByOfficerRole', 'updatedAt', 'isSyncedToCloud',
+                          'appVersionCode', 'appVersionName'
                         ])
                         && incoming().kalaksaReason is string
                         && incoming().kalaksaReason.size() >= 10
@@ -502,7 +505,8 @@ service cloud.firestore {
                         isSignedIn()
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                           'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
-                          'archiveId', 'archivedAt', 'updatedAt'
+                          'archiveId', 'archivedAt', 'updatedAt',
+                          'appVersionCode', 'appVersionName'
                         ])
                         && (!('dokumenSuratUrl' in incoming()) || isSafeMediaUri(incoming().dokumenSuratUrl))
                         && (!('dokumenSuratNama' in incoming()) || incoming().dokumenSuratNama == null || (incoming().dokumenSuratNama is string && incoming().dokumenSuratNama.size() <= 160))
@@ -528,7 +532,8 @@ service cloud.firestore {
                              'slaActedByNip', 'slaDelegationId',
                              'jenisPelapor', 'asalInstansi', 'nomorSurat', 'tanggalSurat', 'perihalSurat',
                              'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
-                             'archiveId', 'archivedAt'
+                             'archiveId', 'archivedAt',
+                             'appVersionCode', 'appVersionName'
                            ])
                       )
                     );
@@ -563,7 +568,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'blockId', 'targetHash', 'targetType', 'reportId', 'reason',
                          'blockedByOfficerName', 'blockedByOfficerNip', 'blockedByOfficerRole',
-                         'isActive', 'blockedAt'
+                         'isActive', 'blockedAt',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidBlockedCitizenReporter(incoming());
       allow delete: if false;
@@ -698,14 +704,14 @@ service cloud.firestore {
                     && isValidId(backupId)
                     && incoming().ownerUid == request.auth.uid
                     && incoming().keys().hasAll(['backupId', 'ownerUid', 'backupDate', 'officerName'])
-                    && incoming().keys().hasOnly(['backupId', 'ownerUid', 'backupDate', 'officerName', 'totalReports', 'reports'])
+                    && incoming().keys().hasOnly(['backupId', 'ownerUid', 'backupDate', 'officerName', 'totalReports', 'reports', 'appVersionCode', 'appVersionName'])
                     && isValidDatabaseBackup(incoming());
       allow update: if isSignedIn()
                     && isValidId(backupId)
                     && isValidDatabaseBackup(incoming())
                     && existing().ownerUid == request.auth.uid
                     && incoming().ownerUid == existing().ownerUid
-                    && incoming().diff(existing()).affectedKeys().hasOnly(['backupId', 'backupDate', 'officerName', 'totalReports', 'reports']);
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['backupId', 'backupDate', 'officerName', 'totalReports', 'reports', 'appVersionCode', 'appVersionName']);
       allow delete: if false;
     }
 
@@ -715,7 +721,7 @@ service cloud.firestore {
       allow create, update: if isValidId(deviceId)
                     && incoming().deviceId == deviceId
                     && incoming().keys().hasAll(['deviceId', 'ownerUid', 'status'])
-                    && incoming().keys().hasOnly(['deviceId', 'ownerUid', 'deviceModel', 'officerName', 'lastSeen', 'latencyMs', 'status'])
+                    && incoming().keys().hasOnly(['deviceId', 'ownerUid', 'deviceModel', 'officerName', 'lastSeen', 'latencyMs', 'status', 'appVersionCode', 'appVersionName'])
                     && isValidDeviceHeartbeat(incoming());
       allow delete: if isValidId(deviceId)
                     && (
@@ -730,7 +736,7 @@ service cloud.firestore {
       allow create, update: if isValidId(deviceId)
                     && incoming().deviceId == deviceId
                     && incoming().keys().hasAll(['deviceId', 'ownerUid', 'pingTimestamp'])
-                    && incoming().keys().hasOnly(['deviceId', 'ownerUid', 'pingTimestamp'])
+                    && incoming().keys().hasOnly(['deviceId', 'ownerUid', 'pingTimestamp', 'appVersionCode', 'appVersionName'])
                     && isValidNetworkPing(incoming());
       allow delete: if isValidId(deviceId)
                     && (
@@ -755,7 +761,8 @@ service cloud.firestore {
                          'loginAction', 'loginCount', 'lastActivityDetail',
                          'isVerified', 'accessGranted', 'adminVerified', 'adminVerifiedBy',
                          'adminVerifiedAt', 'adminVerificationNote', 'targetModule', 'timestamp',
-                         'device_name', 'os_version', 'login_time', 'is_active'
+                         'device_name', 'os_version', 'login_time', 'is_active',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDeviceSecuritySession(incoming());
       allow update: if isValidId(officerNip)
@@ -770,7 +777,8 @@ service cloud.firestore {
                          'loginAction', 'loginCount', 'lastActivityDetail',
                          'isVerified', 'accessGranted', 'adminVerified', 'adminVerifiedBy',
                          'adminVerifiedAt', 'adminVerificationNote', 'targetModule', 'timestamp',
-                         'device_name', 'os_version', 'login_time', 'is_active'
+                         'device_name', 'os_version', 'login_time', 'is_active',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDeviceSecuritySession(incoming())
                     && (
@@ -801,7 +809,8 @@ service cloud.firestore {
                          'loginAction', 'loginCount', 'lastActivityDetail',
                          'isVerified', 'accessGranted', 'adminVerified', 'adminVerifiedBy',
                          'adminVerifiedAt', 'adminVerificationNote', 'targetModule', 'timestamp',
-                         'device_name', 'os_version', 'login_time', 'is_active'
+                         'device_name', 'os_version', 'login_time', 'is_active',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidOfficerSession(incoming());
       allow update: if isValidId(sessionId)
@@ -816,7 +825,8 @@ service cloud.firestore {
                          'loginAction', 'loginCount', 'lastActivityDetail',
                          'isVerified', 'accessGranted', 'adminVerified', 'adminVerifiedBy',
                          'adminVerifiedAt', 'adminVerificationNote', 'targetModule', 'timestamp',
-                         'device_name', 'os_version', 'login_time', 'is_active'
+                         'device_name', 'os_version', 'login_time', 'is_active',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidOfficerSession(incoming())
                     && (
@@ -847,7 +857,8 @@ service cloud.firestore {
                          'failureId', 'ownerUid', 'officerNip', 'reason',
                          'deviceId', 'deviceModel', 'osVersion', 'sdkInt',
                          'recordedSessionId', 'recordedVerdict', 'recordedTokenHash',
-                         'targetModule', 'additionalDetails', 'timestamp'
+                         'targetModule', 'additionalDetails', 'timestamp',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDeviceSecurityFailure(incoming());
       allow update, delete: if false;
@@ -969,7 +980,8 @@ service cloud.firestore {
                        ])
                     && incoming().keys().hasOnly([
                          'officerNip', 'officerName', 'officerRole',
-                         'actionCode', 'actionTitle', 'success', 'detail', 'timestamp', 'deviceModel'
+                         'actionCode', 'actionTitle', 'success', 'detail', 'timestamp', 'deviceModel',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidAdminAccessAuditLog(incoming());
       allow update: if false;
@@ -990,7 +1002,8 @@ service cloud.firestore {
                          'tokenSource', 'tokenHash', 'tokenLength', 'classicNonce',
                          'deviceId', 'deviceModel', 'deviceBrand', 'deviceHardware', 'deviceFingerprintHash',
                          'osVersion', 'sdkInt', 'isEmulator', 'appVersion',
-                         'accessGranted', 'detail', 'timestamp'
+                         'accessGranted', 'detail', 'timestamp',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDeviceLoginActivity(incoming())
                     && incoming().activityId == activityId
@@ -1151,7 +1164,8 @@ service cloud.firestore {
                          'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt',
                          'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
                          'icInstructions',
-                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
+                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidIncidentCommand(incoming())
                     && isAuthorizedIcEditorRole(incoming().updatedByRole);
@@ -1171,7 +1185,8 @@ service cloud.firestore {
                          'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt',
                          'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
                          'icInstructions',
-                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt'
+                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidIncidentCommand(incoming())
                     && (
@@ -1296,7 +1311,8 @@ service cloud.firestore {
                          'id', 'nomor_surat', 'tanggal', 'pengirim_tujuan', 'perihal',
                          'file_url', 'file_name', 'file_mime_type', 'status',
                          'created_at', 'created_by', 'created_by_nip', 'created_by_role',
-                         'updated_at', 'updated_by_role'
+                         'updated_at', 'updated_by_role',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidEOfficeIncomingMail(incoming());
       allow update: if isSignedIn()
@@ -1313,7 +1329,8 @@ service cloud.firestore {
                          'updated_at', 'updated_by_role',
                          'disposisi_penerima_nama', 'disposisi_penerima_nip', 'disposisi_penerima_role',
                          'disposisi_instruksi', 'disposisi_by', 'disposisi_by_nip', 'disposisi_by_role', 'disposisi_at',
-                         'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at'
+                         'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidEOfficeIncomingMail(incoming())
                     && (
@@ -1354,7 +1371,8 @@ service cloud.firestore {
                          'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at',
                          'tte_doc_id', 'tte_verify_url',
                          'tte_status', 'tte_request_id', 'tte_target_signatory',
-                         'tte_target_signatory_name', 'tte_rejection_reason'
+                         'tte_target_signatory_name', 'tte_rejection_reason',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidEOfficeOutgoingMail(incoming());
       allow update: if isSignedIn()
@@ -1372,7 +1390,8 @@ service cloud.firestore {
                          'selesai_by', 'selesai_by_nip', 'selesai_by_role', 'selesai_catatan', 'selesai_at',
                          'tte_doc_id', 'tte_verify_url',
                          'tte_status', 'tte_request_id', 'tte_target_signatory',
-                         'tte_target_signatory_name', 'tte_rejection_reason'
+                         'tte_target_signatory_name', 'tte_rejection_reason',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidEOfficeOutgoingMail(incoming())
                     && (
@@ -1438,7 +1457,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'doc_id', 'nama_pejabat', 'jabatan', 'tanggal_ttd', 'status',
                          'nip_pejabat', 'nomor_surat', 'jenis_dokumen', 'perihal',
-                         'mail_id', 'verify_url', 'tte_level', 'created_by', 'created_by_role', 'created_at'
+                         'mail_id', 'verify_url', 'tte_level', 'created_by', 'created_by_role', 'created_at',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDigitalSignature(incoming());
       // Only leadership (Manajer / Sekretaris / Kalak / Pengawas) can revoke a VALID signature; core identity fields are strictly immutable
@@ -1447,7 +1467,8 @@ service cloud.firestore {
                     && existing().status == 'VALID'
                     && incoming().status == 'REVOKED'
                     && incoming().diff(existing()).affectedKeys().hasOnly([
-                         'status', 'revoked_by', 'revoked_by_nip', 'revoked_by_role', 'revoked_reason', 'revoked_at'
+                         'status', 'revoked_by', 'revoked_by_nip', 'revoked_by_role', 'revoked_reason', 'revoked_at',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && ('revoked_by_role' in incoming()) && isEOfficeDisposisiAuthorityRole(incoming().revoked_by_role)
                     && ('revoked_by' in incoming()) && incoming().revoked_by is string && incoming().revoked_by.size() >= 1 && incoming().revoked_by.size() <= 150
@@ -1513,7 +1534,8 @@ service cloud.firestore {
                          'requested_by_name', 'requested_by_role',
                          'target_signatory_name', 'target_signatory_jabatan', 'target_signatory_role',
                          'signed_pdf_url', 'verify_url', 'rejection_reason', 'auth_factor',
-                         'approved_at', 'rejected_at', 'created_at'
+                         'approved_at', 'rejected_at', 'created_at',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidSignatureRequest(incoming());
       // Per-transition affectedKeys().hasOnly() keeps all immutable metadata locked & expression count low
@@ -1525,7 +1547,8 @@ service cloud.firestore {
                            existing().status == 'PENDING'
                            && incoming().status == 'APPROVED'
                            && incoming().diff(existing()).affectedKeys().hasOnly([
-                                'status', 'signed_pdf_url', 'verify_url', 'auth_factor', 'approved_at', 'timestamp'
+                                'status', 'signed_pdf_url', 'verify_url', 'auth_factor', 'approved_at', 'timestamp',
+                                'appVersionCode', 'appVersionName'
                               ])
                            && incoming().signed_pdf_url is string
                            && incoming().signed_pdf_url.matches('^https://.*')
@@ -1539,7 +1562,8 @@ service cloud.firestore {
                            existing().status == 'PENDING'
                            && incoming().status == 'REJECTED'
                            && incoming().diff(existing()).affectedKeys().hasOnly([
-                                'status', 'rejection_reason', 'rejected_at', 'timestamp'
+                                'status', 'rejection_reason', 'rejected_at', 'timestamp',
+                                'appVersionCode', 'appVersionName'
                               ])
                            && incoming().rejection_reason is string
                            && incoming().rejection_reason.size() >= 3
@@ -1551,7 +1575,8 @@ service cloud.firestore {
                            existing().status == 'APPROVED'
                            && incoming().status == 'REVOKED'
                            && incoming().diff(existing()).affectedKeys().hasOnly([
-                                'status', 'revoked_by', 'revoked_by_role', 'revoked_reason', 'revoked_at', 'timestamp'
+                                'status', 'revoked_by', 'revoked_by_role', 'revoked_reason', 'revoked_at', 'timestamp',
+                                'appVersionCode', 'appVersionName'
                               ])
                            && ('revoked_by_role' in incoming()) && isEOfficeDisposisiAuthorityRole(incoming().revoked_by_role)
                            && ('revoked_by' in incoming()) && incoming().revoked_by is string && incoming().revoked_by.size() >= 1 && incoming().revoked_by.size() <= 150
@@ -1633,7 +1658,8 @@ service cloud.firestore {
                                  'packet_id', 'trc_id', 'sender_name', 'sender_role',
                                  'lat', 'lon', 'status', 'pesan', 'timestamp',
                                  'session_key', 'direction', 'relayed_by_nip',
-                                 'relayed_by_name', 'relayed_by_role', 'relayed_at'
+                                 'relayed_by_name', 'relayed_by_role', 'relayed_at',
+                                 'appVersionCode', 'appVersionName'
                                ])
                             && isValidTrcMeshMessage(incoming());
       allow delete: if false;
@@ -1717,7 +1743,8 @@ service cloud.firestore {
                          'balita', 'ibuHamil', 'lansia', 'disabilitas',
                          'kasusDiare', 'kasusDemam', 'kasusIspa', 'kasusLain',
                          'keluhanUtama', 'catatan', 'petugasNip', 'petugasName',
-                         'timestamp', 'syncStatus'
+                         'timestamp', 'syncStatus',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidShelterHealthDaily(incoming());
       allow delete: if isSignedIn() && isValidId(healthDailyId);
@@ -1735,7 +1762,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'medicineId', 'poskoId', 'namaObat', 'kategori',
                          'stok', 'satuan', 'expiredAt', 'stokKritisMin',
-                         'updatedAt', 'syncStatus'
+                         'updatedAt', 'syncStatus',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidShelterMedicineStock(incoming());
       allow delete: if isSignedIn() && isValidId(medicineId);
@@ -1754,7 +1782,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'referralId', 'poskoId', 'patientLabel', 'nikMasked',
                          'keluhan', 'triase', 'tujuanRs', 'statusAmbulans',
-                         'petugasNip', 'timestamp', 'syncStatus'
+                         'petugasNip', 'timestamp', 'syncStatus',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidPatientReferral(incoming());
       allow delete: if isSignedIn() && isValidId(referralId);
@@ -1773,7 +1802,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'sessionId', 'poskoId', 'kelompokSasaran', 'metode',
                          'jumlahPeserta', 'fasilitator', 'catatan',
-                         'butuhRujukanPsikolog', 'timestamp', 'syncStatus'
+                         'butuhRujukanPsikolog', 'timestamp', 'syncStatus',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidPsychosocialLog(incoming());
       allow delete: if isSignedIn() && isValidId(sessionId);
@@ -1819,7 +1849,8 @@ service cloud.firestore {
                          'backupId', 'ownerUid', 'frequency', 'mode', 'status',
                          'databaseId', 'bucketName', 'storagePath', 'downloadUrl',
                          'officerName', 'officerNip', 'documentCount', 'sizeBytes',
-                         'createdAt', 'detail'
+                         'createdAt', 'detail',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidScheduledBackupLog(incoming());
       allow update, delete: if false;
@@ -1863,7 +1894,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
                          'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
-                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
+                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDonation(incoming());
       allow update: if isSignedIn()
@@ -1879,7 +1911,8 @@ service cloud.firestore {
                     && incoming().keys().hasOnly([
                          'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
                          'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
-                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
+                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus',
+                         'appVersionCode', 'appVersionName'
                        ])
                     && isValidDonation(incoming());
       allow delete: if false;
@@ -1896,7 +1929,8 @@ service cloud.firestore {
                'logId', 'poskoId', 'tanggal', 'porsiPagi', 'porsiSiang', 'porsiMalam',
                'porsiBayiMpasi', 'porsiIbuMenyusui', 'porsiLansia',
                'bahanBakuHarian', 'kebutuhanBahanKurang',
-               'petugasNip', 'petugasName', 'catatan', 'timestamp', 'syncStatus'
+               'petugasNip', 'petugasName', 'catatan', 'timestamp', 'syncStatus',
+               'appVersionCode', 'appVersionName'
              ])
           && data.logId == logId
           && data.poskoId is string && data.poskoId.size() >= 2 && data.poskoId.size() <= 128
@@ -1924,7 +1958,8 @@ service cloud.firestore {
                'washId', 'poskoId', 'tanggal', 'totalPengungsi', 'jumlahJamban',
                'jambanBerfungsi', 'airBersihLiterPerHari', 'bilikAmanPerempuan',
                'bilikAmanAnak', 'tempatSampahTerpisah', 'pengelolaanLimbahMedis',
-               'kondisiMck', 'petugasNip', 'petugasName', 'catatan', 'timestamp', 'syncStatus'
+               'kondisiMck', 'petugasNip', 'petugasName', 'catatan', 'timestamp', 'syncStatus',
+               'appVersionCode', 'appVersionName'
              ])
           && data.washId == washId
           && data.poskoId is string && data.poskoId.size() >= 2 && data.poskoId.size() <= 128
@@ -2718,7 +2753,7 @@ service cloud.firestore {
                     && incoming().status in ['ACTIVE', 'REVOKED', 'EXPIRED']
                     && (
                       isKalaksaDelegatorRole(incoming().delegatorRole)
-                      || (incoming().status == 'EXPIRED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                      || (incoming().status == 'EXPIRED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'appVersionCode', 'appVersionName']))
                     );
       allow delete: if false; // Audit trail permanen
     }

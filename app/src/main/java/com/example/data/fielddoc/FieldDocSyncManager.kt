@@ -1,6 +1,7 @@
 package com.example.data.fielddoc
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -178,7 +179,7 @@ class FieldDocSyncManager(
 
                 firestore.collection(COL_FIELD_DOCUMENTATIONS)
                     .document(doc.docId)
-                    .set(doc.toFirestoreMap(downloadUrl), SetOptions.merge())
+                    .setMergeWithVersion(doc.toFirestoreMap(downloadUrl))
                     .await()
 
                 dao.updateSyncAndUri(doc.docId, SYNC_SENT_CLOUD, downloadUrl)
@@ -242,7 +243,7 @@ class FieldDocSyncManager(
             try {
                 firestore.collection(COL_FIELD_DOC_REPORT_LINKS)
                     .document(link.linkId)
-                    .set(link.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(link.toFirestoreMap())
                     .await()
             } catch (e: CancellationException) {
                 throw e

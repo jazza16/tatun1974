@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.util.Log
 import com.example.data.local.FirestoreHelper
 import com.example.data.local.OfficerAuthManager
@@ -1236,7 +1237,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 val docId = record.id.ifBlank { IncidentCommandRecord.DEFAULT_COMMAND_DOC_ID }
                 db.collection(IncidentCommandRecord.COLLECTION_INCIDENT_COMMANDS)
                     .document(docId)
-                    .set(record.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(record.toFirestoreMap())
                     .addOnSuccessListener {
                         val timeStr = SimpleDateFormat("HH:mm:ss", Locale("id", "ID")).format(Date())
                         _lastCloudSyncStatus.value = "Tersimpan di Firestore incident_commands ($timeStr WIB)"

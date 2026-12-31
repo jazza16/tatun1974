@@ -1,6 +1,7 @@
 package com.example.data.sync
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -132,7 +133,7 @@ class DonationSyncManager(
                     awaitTask(
                         firestore.collection(COLLECTION_DONATIONS)
                             .document(item.donationId)
-                            .set(item.toFirestoreMap(officerRole), SetOptions.merge())
+                            .setMergeWithVersion(item.toFirestoreMap(officerRole))
                     )
                     dao.updateSyncStatus(item.donationId, DonationSyncStatus.SENT_CLOUD)
                     uploaded++

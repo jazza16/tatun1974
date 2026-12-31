@@ -1,6 +1,7 @@
 package com.example.security
 
 import android.annotation.SuppressLint
+import com.example.util.setWithVersion
 import android.content.Context
 import android.provider.Settings
 import android.util.Log
@@ -371,7 +372,7 @@ object CitizenHoaxBlockManager {
                     runCatching {
                         db.collection(COLLECTION_BLOCKED_REPORTERS)
                             .document(blockDocId)
-                            .set(payload)
+                            .setWithVersion(payload)
                             .await()
                         true
                     }.onFailure { e ->

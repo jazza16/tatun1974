@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.DibiExportAuditDao
@@ -149,7 +150,7 @@ class DibiSatuDataExportManager(
         for (log in runCatching { dao.getPendingExports() }.getOrDefault(emptyList())) {
             try {
                 db.collection(COL_DIBI_AUDIT).document(log.exportId)
-                    .set(buildFirestoreMap(log), SetOptions.merge()).await()
+                    .setMergeWithVersion(buildFirestoreMap(log)).await()
                 dao.updateSyncStatus(log.exportId, STATUS_SENT_CLOUD)
                 synced++
             } catch (e: CancellationException) {

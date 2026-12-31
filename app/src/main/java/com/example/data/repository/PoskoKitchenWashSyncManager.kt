@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -67,7 +68,7 @@ class PoskoKitchenWashSyncManager(
             try {
                 firestore.collection(COLLECTION_DAPUR_UMUM)
                     .document(log.logId)
-                    .set(log.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(log.toFirestoreMap())
                     .await()
                 dao.updateDapurSync(log.logId, STATUS_SENT_CLOUD)
             } catch (e: CancellationException) {
@@ -91,7 +92,7 @@ class PoskoKitchenWashSyncManager(
             try {
                 firestore.collection(COLLECTION_WASH_POSKO)
                     .document(wash.washId)
-                    .set(wash.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(wash.toFirestoreMap())
                     .await()
                 dao.updateWashSync(wash.washId, STATUS_SENT_CLOUD)
             } catch (e: CancellationException) {

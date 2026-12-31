@@ -1,6 +1,7 @@
 package com.example.data.api
 
 import android.app.DownloadManager
+import com.example.util.setMergeWithVersion
 import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Context
@@ -417,7 +418,7 @@ object CitizenSuratStorageHelper {
                     )
                     fsRes.collection("citizen_disaster_reports")
                         .document(item.reportId)
-                        .set(patch, SetOptions.merge())
+                        .setMergeWithVersion(patch)
                         .await()
                     dao.updateCitizenReportSyncState(item.reportId, true)
                 }

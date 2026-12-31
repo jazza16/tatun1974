@@ -6,6 +6,16 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
+## [2.3.0] — "[FORCE_UPDATE] Clean Slate Pra-Launching 1 Januari 2027, Pembaruan Wajib OTA & Stamping Versi Operasional" (31 Desember 2026 • Build 37)
+
+### 🧹 Clean Slate & Pembaruan Wajib (`[FORCE_UPDATE]`)
+- **Rilis Wajib v2.3.0 (`versionCode = 37`)**: Perangkat `v2.2.x` dan di bawahnya wajib memperbarui aplikasi ke `v2.3.0` (`MIN_SUPPORTED_VERSION_CODE = 37`, `FORCE_UPDATE_REQUIRED = true`, dialog OTA non-dismissible).
+- **One-Time Local Purge (`CLEAN_SLATE_EPOCH = 20270101`)**: Pembersihan lokal sinkron satu kali pada startup untuk Room, cache offline Firestore, antrean `WorkManager` lama (`PENDING_RELAY`), preferensi/cache operasional, serta logout paksa dan pairing ulang QR TTE pribadi (konfigurasi master QR TTE non-rahasia & 6 koleksi whitelist dipertahankan).
+- **Sentralisasi `appVersionCode >= 37` & `appVersionName`**: Seluruh jalur tulis Firestore operasional (**49 file, 110 titik tulis non-whitelist**) menggunakan `CleanSlateVersionStamp` (`setWithVersion`, `setMergeWithVersion`, `updateWithVersion`, `addWithVersion`) dan seluruh **5 uploader Firebase Storage** menyertakan metadata `appVersionCode = 37`.
+- **Urutan Cutover 6 Tahap**: `rules/firestore.version_guard.rules` belum di-deploy ke server hingga APK `v2.3.0` selesai diuji pada perangkat fisik.
+
+---
+
 ## [2.2.1] — "Uji Push FCM Supabase Edge, Distribusi Darurat Multi-Komoditas (+6 Satuan), & Akses Foto Lapangan Operator Piket" (30 Desember 2026 • Build 36)
 
 ### 🔔 Notifikasi FCM (Supabase Edge Function)

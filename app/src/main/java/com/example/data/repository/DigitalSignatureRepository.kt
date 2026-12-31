@@ -1,6 +1,8 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setWithVersion
+import com.example.util.updateWithVersion
 import android.util.Log
 import com.example.data.local.FirestoreHelper
 import com.example.model.DigitalSignatureRecord
@@ -76,7 +78,7 @@ class DigitalSignatureRepository private constructor(private val appContext: Con
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             val docRef = db.collection(DigitalSignatureRecord.COLLECTION_DIGITAL_SIGNATURES)
                 .document(cleanDocId)
-            docRef.set(record.toCreateFirestoreMap()).await()
+            docRef.setWithVersion(record.toCreateFirestoreMap()).await()
             // Konfirmasi langsung ke server Firebase Cloud Firestore agar langsung diakui saat QR dipindai
             runCatching { docRef.get(Source.SERVER).await() }
             Log.i(TAG, "TTE Internal BPBD tersimpan & diakui Firebase di digital_signatures/$cleanDocId (${record.nomorSurat})")
@@ -214,7 +216,7 @@ class DigitalSignatureRepository private constructor(private val appContext: Con
                 "revoked_reason" to cleanReason.take(500),
                 "revoked_at" to now
             )
-            docRef.update(updatePayload).await()
+            docRef.updateWithVersion(updatePayload).await()
 
             val updatedRecord = currentRecord.copy(
                 status = DigitalSignatureStatus.REVOKED,

@@ -632,7 +632,7 @@ object ReportGeneratorArsip {
             com.example.data.local.SipagarFirestore.get()
                 .collection("admin_access_audit_logs")
                 .document(auditId)
-                .set(
+                .setMergeWithVersion(
                     mapOf(
                         "officerNip" to officerNip.ifBlank { "UNKNOWN" }.take(64),
                         "officerName" to officerName.ifBlank { "Petugas BPBD" }.take(150),
@@ -643,8 +643,7 @@ object ReportGeneratorArsip {
                         "detail" to detail.take(500),
                         "timestamp" to now,
                         "deviceModel" to (android.os.Build.MODEL ?: "Android").take(120)
-                    ),
-                    SetOptions.merge()
+                    )
                 )
         }
     }

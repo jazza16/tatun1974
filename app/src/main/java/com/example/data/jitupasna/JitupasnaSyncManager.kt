@@ -1,6 +1,7 @@
 package com.example.data.jitupasna
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -63,7 +64,7 @@ class JitupasnaSyncManager(
             try {
                 firestore.collection(COL_JITUPASNA_DAMAGE)
                     .document(item.damageId)
-                    .set(item.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(item.toFirestoreMap())
                     .await()
                 dao.updateDamageSync(item.damageId, SYNC_SENT)
             } catch (e: CancellationException) {
@@ -87,7 +88,7 @@ class JitupasnaSyncManager(
             try {
                 firestore.collection(COL_JITUPASNA_LOSS)
                     .document(item.lossId)
-                    .set(item.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(item.toFirestoreMap())
                     .await()
                 dao.updateLossSync(item.lossId, SYNC_SENT)
             } catch (e: CancellationException) {

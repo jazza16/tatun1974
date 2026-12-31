@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.content.Intent
+import com.example.util.setMergeWithVersion
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -1303,9 +1304,8 @@ internal fun OfficerIncidentReportCard(
                                         com.example.data.local.FirestoreHelper.getFirestoreOrThrow(context).getOrNull()
                                             ?.collection("citizen_disaster_reports")
                                             ?.document(report.id)
-                                            ?.set(
-                                                mapOf("sptIssuedAt" to sptNow, "updatedAt" to sptNow),
-                                                com.google.firebase.firestore.SetOptions.merge()
+                                            ?.setMergeWithVersion(
+                                                mapOf("sptIssuedAt" to sptNow, "updatedAt" to sptNow)
                                             )
                                     }
                                 }

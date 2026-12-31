@@ -1,11 +1,20 @@
-# Catatan Rilis Resmi SIPAGAR KITA v2.2.1 — "Uji Push FCM Supabase Edge, Distribusi Darurat Multi-Komoditas (+6 Satuan), & Akses Foto Lapangan Operator Piket"
+# Catatan Rilis Resmi SIPAGAR KITA v2.3.0 — "[FORCE_UPDATE] Clean Slate Pra-Launching 1 Januari 2027 BPBD Kabupaten Mukomuko"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
-*Versi Rilis: **v2.2.1** (versionCode 36) | Tanggal Rilis: **30 Desember 2026***
+*Versi Rilis: **v2.3.0** (versionCode 37) | Tanggal Rilis: **31 Desember 2026***
 
 ---
 
-## Ringkasan Pembaruan Utama (v2.2.1 • Build 36)
+## Ringkasan Pembaruan Utama (v2.3.0 • Build 37)
+**[FORCE_UPDATE] Rilis wajib pra-launching 1 Januari 2027** (selaras UU 27/2022 PDP, UU 12/2022 TPKS, dan Perka BNPB 3/2016):
+1. **Pembaruan Wajib In-Place v2.3.0 (`versionCode = 37`)**: Seluruh perangkat `v2.2.x` dan di bawahnya wajib memperbarui ke `v2.3.0` (`MIN_SUPPORTED_VERSION_CODE = 37`, `FORCE_UPDATE_REQUIRED = true`, dialog OTA non-dismissible).
+2. **One-Time Local Purge Otomatis (`CLEAN_SLATE_EPOCH = 20270101`)**: Menghapus Room lokal, cache offline Firestore, antrean `WorkManager` lama (`PENDING_RELAY`), preferensi/cache operasional, serta memaksa logout petugas dan pairing ulang QR TTE pribadi sambil mempertahankan konfigurasi master QR TTE non-rahasia.
+3. **Sentralisasi Metadata Versi (`appVersionCode >= 37` & `appVersionName`)**: Seluruh **49 file / 110 titik tulis Firestore operasional** (non-whitelist) melalui `CleanSlateVersionStamp` serta seluruh **5 uploader Firebase Storage** kini menyematkan `appVersionCode = 37`.
+4. **Perlindungan 6 Koleksi Whitelist & Cutover 6 Tahap**: Koleksi `officers`, `officer_credentials`, `app_settings` (termasuk reset `emergency_mode` ke `kondusif`), `ews_sensors`, `bpbd_volunteers`, dan `preparedness_education_messages` tetap utuh. `rules/firestore.version_guard.rules` belum di-deploy sebelum APK `v2.3.0` lolos uji di HP fisik.
+
+---
+
+## Ringkasan Rilis Sebelumnya (v2.2.1 • Build 36)
 **SIPAGAR KITA v2.2.1 (Build 36 • Room v48)** berfokus pada pemantapan **diagnostik push FCM via Supabase Edge Function**, **perluasan form distribusi logistik darurat multi-komoditas**, serta **akses foto dokumentasi lapangan oleh operator piket Pusdalops**:
 1. **Integrasi Diagnostik & Uji Push FCM via Supabase Edge Function (`fcm-push`)**: Menambahkan `SupabaseFcmPushClient` (`HttpURLConnection` + `org.json` tanpa dependensi Gradle tambahan) sebagai pengganti endpoint Cloud Function 404 pada paket Firebase Spark. Mendukung pemetaan 8 channel notifikasi (`sos_critical`, `citizen_report`, `sla_overdue`, `early_warning`, `delegation`, `shift_reminder`, `checklist_failed`, `gbv_silent`), proteksi privasi **GBV (Senyap)**, pembacaan aman `BuildConfig.SUPABASE_URL` & `BuildConfig.EDGE_FCM_SECRET` tanpa log rahasia, serta pelaporan kode HTTP/timeout yang jelas. *(Tombol Uji Notifikasi Lokal tetap tidak berubah.)*
 2. **Form Distribusi Darurat (Non-Scan e-KTP) Multi-Komoditas (`+ Tambah Item`)**: Petugas kini dapat mencatat lebih dari 1 komoditas dalam satu transaksi pada **Tab 3. Distribusi Warga (NIK / Darurat)** baik untuk mode **Item Non-Register** maupun **Dari Stok Gudang**, lengkap dengan tombol hapus baris item, penyimpanan draft tahan rotasi layar, validasi atomik menyeluruh (`distributeEmergencyRapidAidBatch`) anti-pencatatan parsial, serta deteksi anti-duplikat komoditas.

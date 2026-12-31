@@ -1,6 +1,7 @@
 package com.example.data.sync
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -54,15 +55,14 @@ class SlaMonitorWorker(
                     dao.updateSlaExceeded(report.id, now)
                     db?.collection(COLLECTION_CITIZEN_REPORTS)
                         ?.document(report.id)
-                        ?.set(
+                        ?.setMergeWithVersion(
                             mapOf(
                                 "slaExceededAt" to now,
                                 "updatedAt" to now,
                                 "slaAssignedToNip" to assignedNip,
                                 "slaAssignedToName" to assignedName,
                                 "slaAssignedShiftId" to assignedShiftId
-                            ),
-                            SetOptions.merge()
+                            )
                         )
                         ?.await()
                     ShiftNotificationHelper.notifySlaEscalation(

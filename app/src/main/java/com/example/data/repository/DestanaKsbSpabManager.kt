@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -228,19 +229,19 @@ class DestanaKsbSpabManager(
         var synced = 0
         for (d in runCatching { dao.getPendingDestana() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_DESTANA).document(d.assessmentId).set(d.toMap(), SetOptions.merge()).await()
+                db.collection(COL_DESTANA).document(d.assessmentId).setMergeWithVersion(d.toMap()).await()
                 dao.updateDestanaSync(d.assessmentId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         for (u in runCatching { dao.getPendingUnits() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_KSB_SPAB).document(u.unitId).set(u.toMap(), SetOptions.merge()).await()
+                db.collection(COL_KSB_SPAB).document(u.unitId).setMergeWithVersion(u.toMap()).await()
                 dao.updateUnitSync(u.unitId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         for (g in runCatching { dao.getPendingDrills() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_DRILLS).document(g.drillId).set(g.toMap(), SetOptions.merge()).await()
+                db.collection(COL_DRILLS).document(g.drillId).setMergeWithVersion(g.toMap()).await()
                 dao.updateDrillSync(g.drillId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }

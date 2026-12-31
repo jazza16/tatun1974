@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -228,19 +229,19 @@ class HuntaraGedsiManager(
         var synced = 0
         for (u in runCatching { dao.getPendingUnits() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_UNITS).document(u.unitId).set(u.toMap(), SetOptions.merge()).await()
+                db.collection(COL_UNITS).document(u.unitId).setMergeWithVersion(u.toMap()).await()
                 dao.updateUnitSync(u.unitId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         for (a in runCatching { dao.getPendingAids() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_AIDS).document(a.aidId).set(a.toMap(), SetOptions.merge()).await()
+                db.collection(COL_AIDS).document(a.aidId).setMergeWithVersion(a.toMap()).await()
                 dao.updateAidSync(a.aidId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         for (g in runCatching { dao.getPendingGbvReports() }.getOrDefault(emptyList())) {
             try {
-                db.collection(COL_GBV).document(g.reportId).set(g.toMap(), SetOptions.merge()).await()
+                db.collection(COL_GBV).document(g.reportId).setMergeWithVersion(g.toMap()).await()
                 dao.updateGbvSync(g.reportId, STATUS_SENT_CLOUD); synced++
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }

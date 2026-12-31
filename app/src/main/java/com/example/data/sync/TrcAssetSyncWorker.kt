@@ -1,6 +1,7 @@
 package com.example.data.sync
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -104,7 +105,7 @@ class TrcAssetSyncWorker(
                     awaitTask(
                         firestore.collection(COLLECTION_ASSETS)
                             .document(asset.assetId)
-                            .set(asset.toFirestoreMap(), SetOptions.merge())
+                            .setMergeWithVersion(asset.toFirestoreMap())
                     )
                     dao.updateAssetSyncStatus(asset.assetId, TrcAssetSyncStatus.SENT_CLOUD)
                 } catch (e: CancellationException) {
@@ -121,7 +122,7 @@ class TrcAssetSyncWorker(
                     awaitTask(
                         firestore.collection(COLLECTION_ASSET_LOGS)
                             .document(log.logId)
-                            .set(log.toFirestoreMap(), SetOptions.merge())
+                            .setMergeWithVersion(log.toFirestoreMap())
                     )
                     dao.updateLogSyncStatus(log.logId, TrcAssetSyncStatus.SENT_CLOUD)
                 } catch (e: CancellationException) {

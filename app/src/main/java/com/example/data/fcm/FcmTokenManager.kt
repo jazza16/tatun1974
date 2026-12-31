@@ -1,6 +1,7 @@
 package com.example.data.fcm
 
 import android.annotation.SuppressLint
+import com.example.util.setMergeWithVersion
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -323,15 +324,14 @@ object FcmTokenManager {
                 try {
                     db.collection(COL_FCM_TOKENS)
                         .document(row.tokenId)
-                        .set(
+                        .setMergeWithVersion(
                             mapOf(
                                 "isActive" to false,
                                 "lastSeenAt" to now,
                                 "officerNip" to row.officerNip,
                                 "officerRole" to row.officerRole,
                                 "fcmToken" to row.fcmToken
-                            ),
-                            SetOptions.merge()
+                            )
                         )
                         .await()
                     dao.updateTokenSync(row.tokenId, SYNC_SYNCED)
@@ -395,7 +395,7 @@ object FcmTokenManager {
             val db = FirestoreHelper.getFirestoreOrThrow().getOrNull() ?: return entity
             db.collection(COL_FCM_TOKENS)
                 .document(entity.tokenId)
-                .set(entity.toFirestoreMap(), SetOptions.merge())
+                .setMergeWithVersion(entity.toFirestoreMap())
                 .await()
             dao.updateTokenSync(entity.tokenId, SYNC_SYNCED)
 
@@ -409,15 +409,14 @@ object FcmTokenManager {
                 if (doc.id != entity.tokenId) {
                     val staleToken = doc.getString("fcmToken").orEmpty()
                     val staleRole = doc.getString("officerRole").orEmpty().ifBlank { officerRole }
-                    doc.reference.set(
+                    doc.reference.setMergeWithVersion(
                         mapOf(
                             "isActive" to false,
                             "lastSeenAt" to now,
                             "officerNip" to officerNip,
                             "officerRole" to staleRole,
                             "fcmToken" to staleToken
-                        ),
-                        SetOptions.merge()
+                        )
                     ).await()
                 }
             }

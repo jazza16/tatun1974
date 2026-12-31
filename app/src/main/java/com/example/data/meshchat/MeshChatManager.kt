@@ -1,6 +1,7 @@
 package com.example.data.meshchat
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -216,9 +217,27 @@ class MeshChatManager(
             var syncedCount = 0
             for (entity in pending) {
                 try {
+                    val payload = mapOf<String, Any?>(
+                        "messageId" to entity.messageId,
+                        "senderId" to entity.senderId,
+                        "senderName" to entity.senderName,
+                        "senderRole" to entity.senderRole,
+                        "messageType" to entity.messageType,
+                        "content" to entity.content,
+                        "replyToId" to entity.replyToId,
+                        "replyToPreview" to entity.replyToPreview,
+                        "timestamp" to entity.timestamp,
+                        "direction" to entity.direction,
+                        "deliveryStatus" to entity.deliveryStatus,
+                        "hopCount" to entity.hopCount,
+                        "seenBy" to entity.seenBy,
+                        "sourceNode" to entity.sourceNode,
+                        "syncStatus" to entity.syncStatus,
+                        "createdAt" to entity.createdAt
+                    )
                     db.collection(FIRESTORE_COLLECTION)
                         .document(entity.messageId)
-                        .set(entity, SetOptions.merge())
+                        .setMergeWithVersion(payload)
                         .await()
                     dao.updateSyncStatus(entity.messageId, SYNC_SENT_CLOUD)
                     dao.updateDeliveryStatus(entity.messageId, STATUS_RELAYED_TO_CLOUD)

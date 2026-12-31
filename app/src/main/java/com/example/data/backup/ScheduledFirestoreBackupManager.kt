@@ -1,6 +1,7 @@
 package com.example.data.backup
 
 import android.content.Context
+import com.example.util.setWithVersion
 import android.util.Log
 import androidx.annotation.Keep
 import com.example.R
@@ -442,7 +443,7 @@ object ScheduledFirestoreBackupManager {
             val logMap = buildBackupLogFirestoreMap(logEntry)
             db.collection(COLLECTION_SCHEDULED_BACKUP_LOGS)
                 .document(backupId)
-                .set(logMap)
+                .setWithVersion(logMap)
                 .await()
 
             val currentConfig = loadLocalConfig(context)

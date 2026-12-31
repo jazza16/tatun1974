@@ -1,6 +1,7 @@
 package com.example.data.sop
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.os.Build
 import com.example.data.local.AppDatabase
 import com.example.data.local.PersonnelAuditLogEntity
@@ -208,7 +209,7 @@ object SopGbvAuditLogger {
                 com.example.data.local.SipagarFirestore.get()
                     .collection("admin_access_audit_logs")
                     .document(docId)
-                    .set(
+                    .setMergeWithVersion(
                         mapOf(
                             "officerNip" to safeNip.take(64),
                             "officerName" to safeName.take(150),
@@ -219,8 +220,7 @@ object SopGbvAuditLogger {
                             "detail" to detail.take(500),
                             "timestamp" to now,
                             "deviceModel" to (Build.MODEL ?: "Android").take(120)
-                        ),
-                        SetOptions.merge()
+                        )
                     )
             }
         }

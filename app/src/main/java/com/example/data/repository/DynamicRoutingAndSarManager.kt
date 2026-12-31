@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.EvacuationRouteCacheEntity
@@ -521,7 +522,7 @@ class DynamicRoutingAndSarManager(private val context: Context) {
             val ok = runCatching {
                 db.collection(COL_ROAD_BLOCKS)
                     .document(block.blockId)
-                    .set(buildRoadBlockFirestoreMap(block), SetOptions.merge())
+                    .setMergeWithVersion(buildRoadBlockFirestoreMap(block))
                     .await()
             }.onFailure { Log.w(TAG, "Gagal relay blokade ${block.blockId}: ${it.message}") }.isSuccess
             if (ok) {
@@ -534,7 +535,7 @@ class DynamicRoutingAndSarManager(private val context: Context) {
             val ok = runCatching {
                 db.collection(COL_SAR_GRIDS)
                     .document(grid.gridId)
-                    .set(buildSarGridFirestoreMap(grid), SetOptions.merge())
+                    .setMergeWithVersion(buildSarGridFirestoreMap(grid))
                     .await()
             }.onFailure { Log.w(TAG, "Gagal relay grid SAR ${grid.gridId}: ${it.message}") }.isSuccess
             if (ok) {

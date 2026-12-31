@@ -1,6 +1,7 @@
 package com.example.data.sop
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.os.Build
 import com.example.data.local.AppDatabase
 import com.example.data.local.OfficerAuthManager
@@ -442,7 +443,7 @@ object SopAuditLogger {
             val task = com.example.data.local.SipagarFirestore.get()
                 .collection(FIRESTORE_COLLECTION)
                 .document(docId)
-                .set(payload, SetOptions.merge())
+                .setMergeWithVersion(payload)
             Tasks.await(task, FIRESTORE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             true
         } catch (_: Exception) {

@@ -1,6 +1,8 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
+import com.example.util.setWithVersion
 import android.net.Uri
 import android.util.Log
 import com.example.data.api.FirebaseStorageEOfficeUploader
@@ -463,7 +465,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
 
                 db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
                     .document(requestId)
-                    .set(record.toCreateFirestoreMap())
+                    .setWithVersion(record.toCreateFirestoreMap())
                     .await()
                 createdRecords.add(record)
             }
@@ -653,7 +655,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
                 .document(requestId)
-                .set(record.toCreateFirestoreMap())
+                .setWithVersion(record.toCreateFirestoreMap())
                 .await()
 
             val updatedList = (listOf(record) + _allRequests.value.filterNot { it.id == requestId })
@@ -810,7 +812,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
                 .document(requestId)
-                .set(record.toCreateFirestoreMap())
+                .setWithVersion(record.toCreateFirestoreMap())
                 .await()
 
             // Sinkronkan status TTE pada arsip surat keluar jika berasal dari `outgoing_mails`
@@ -826,7 +828,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 )
                 db.collection(EOfficeMailType.OUTGOING.collectionName)
                     .document(mail.id)
-                    .set(mailUpdate, SetOptions.merge())
+                    .setMergeWithVersion(mailUpdate)
                     .await()
 
                 EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(mail.id, EOfficeMailType.OUTGOING) {
@@ -1027,7 +1029,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             )
             db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
                 .document(request.id)
-                .set(reqUpdate, SetOptions.merge())
+                .setMergeWithVersion(reqUpdate)
                 .await()
 
             // 5. Update URL PDF bertanda tangan + status pada koleksi `outgoing_mails`
@@ -1056,7 +1058,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 )
                 db.collection(EOfficeMailType.OUTGOING.collectionName)
                     .document(request.mailId)
-                    .set(mailUpdate, SetOptions.merge())
+                    .setMergeWithVersion(mailUpdate)
                     .await()
 
                 EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(request.mailId, EOfficeMailType.OUTGOING) {
@@ -1166,7 +1168,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
             )
             db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
                 .document(request.id)
-                .set(reqUpdate, SetOptions.merge())
+                .setMergeWithVersion(reqUpdate)
                 .await()
 
             if (request.mailType == EOfficeMailType.OUTGOING.name && request.mailId.isNotBlank()) {
@@ -1181,7 +1183,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 )
                 db.collection(EOfficeMailType.OUTGOING.collectionName)
                     .document(request.mailId)
-                    .set(mailUpdate, SetOptions.merge())
+                    .setMergeWithVersion(mailUpdate)
                     .await()
 
                 EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(request.mailId, EOfficeMailType.OUTGOING) {
@@ -1290,7 +1292,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 )
                 db.collection(SignatureRequestRecord.COLLECTION_SIGNATURE_REQUESTS)
                     .document(resolvedRequestId)
-                    .set(reqUpdate, SetOptions.merge())
+                    .setMergeWithVersion(reqUpdate)
                     .await()
             }
 
@@ -1306,7 +1308,7 @@ class TteApprovalRepository private constructor(private val appContext: Context)
                 )
                 db.collection(EOfficeMailType.OUTGOING.collectionName)
                     .document(resolvedMailId)
-                    .set(mailUpdate, SetOptions.merge())
+                    .setMergeWithVersion(mailUpdate)
                     .await()
 
                 EOfficeRepository.getInstance(appContext).applyLocalTteUpdate(resolvedMailId, EOfficeMailType.OUTGOING) {

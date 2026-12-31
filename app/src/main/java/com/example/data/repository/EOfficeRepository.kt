@@ -1,6 +1,9 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
+import com.example.util.setWithVersion
+import com.example.util.updateWithVersion
 import android.util.Log
 import com.example.data.local.FirestoreHelper
 import com.example.data.local.OfficerAuthManager
@@ -419,7 +422,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             db.collection(EOfficeMailType.INCOMING.collectionName)
                 .document(docId)
-                .set(record.toCreateFirestoreMap())
+                .setWithVersion(record.toCreateFirestoreMap())
                 .await()
 
             val updated = (listOf(record) + _incomingMails.value.filterNot { it.id == docId })
@@ -546,7 +549,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             db.collection(EOfficeMailType.OUTGOING.collectionName)
                 .document(docId)
-                .set(record.toCreateFirestoreMap())
+                .setWithVersion(record.toCreateFirestoreMap())
                 .await()
 
             val updated = (listOf(record) + _outgoingMails.value.filterNot { it.id == docId })
@@ -649,7 +652,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                 val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
                 db.collection(EOfficeMailType.OUTGOING.collectionName)
                     .document(docId)
-                    .set(record.toCreateFirestoreMap())
+                    .setWithVersion(record.toCreateFirestoreMap())
                     .await()
             }
         }
@@ -770,7 +773,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
                                 val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
                                 db.collection(EOfficeMailType.OUTGOING.collectionName)
                                     .document(record.id)
-                                    .update(
+                                    .updateWithVersion(
                                         mapOf(
                                             "tte_status" to com.example.model.TteWorkflowStatus.PENDING,
                                             "tte_request_id" to firstReq.id,
@@ -887,7 +890,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             db.collection(EOfficeMailType.INCOMING.collectionName)
                 .document(mail.id)
-                .set(updatePayload, SetOptions.merge())
+                .setMergeWithVersion(updatePayload)
                 .await()
 
             val updatedRecord = mail.copy(
@@ -969,7 +972,7 @@ class EOfficeRepository private constructor(private val appContext: Context) {
             val db = FirestoreHelper.getFirestoreOrThrow(appContext).getOrThrow()
             db.collection(mail.mailType.collectionName)
                 .document(mail.id)
-                .set(payload, SetOptions.merge())
+                .setMergeWithVersion(payload)
                 .await()
 
             val updatedRecord = mail.copy(

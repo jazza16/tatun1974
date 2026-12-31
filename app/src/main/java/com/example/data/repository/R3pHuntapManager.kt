@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -417,7 +418,7 @@ class R3pHuntapManager(
             try {
                 db.collection(COL_R3P_PROGRAMS)
                     .document(item.programId)
-                    .set(buildProgramFirestoreMap(item), SetOptions.merge())
+                    .setMergeWithVersion(buildProgramFirestoreMap(item))
                     .await()
                 dao.updateProgramSyncStatus(item.programId, STATUS_SENT_CLOUD)
                 synced++
@@ -431,7 +432,7 @@ class R3pHuntapManager(
             try {
                 db.collection(COL_HUNTAP_RELOCATION)
                     .document(item.huntapId)
-                    .set(buildHuntapFirestoreMap(item), SetOptions.merge())
+                    .setMergeWithVersion(buildHuntapFirestoreMap(item))
                     .await()
                 dao.updateHuntapSyncStatus(item.huntapId, STATUS_SENT_CLOUD)
                 synced++

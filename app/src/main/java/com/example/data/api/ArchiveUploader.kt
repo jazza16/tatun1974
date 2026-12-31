@@ -1,6 +1,7 @@
 package com.example.data.api
 
 import android.app.DownloadManager
+import com.example.util.setMergeWithVersion
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -276,19 +277,18 @@ object ArchiveUploader {
             val firestore = com.example.data.local.SipagarFirestore.get()
             firestore.collection(FIRESTORE_COLLECTION)
                 .document(syncedEntity.archiveId)
-                .set(entityToFirestoreMap(syncedEntity), SetOptions.merge())
+                .setMergeWithVersion(entityToFirestoreMap(syncedEntity))
                 .await()
 
             // 4. Update CitizenDisasterReport: archiveId, archivedAt
             firestore.collection(REPORTS_COLLECTION)
                 .document(reportId)
-                .set(
+                .setMergeWithVersion(
                     mapOf(
                         "archiveId" to syncedEntity.archiveId,
                         "archivedAt" to now,
                         "updatedAt" to now
-                    ),
-                    SetOptions.merge()
+                    )
                 )
                 .await()
 
@@ -342,13 +342,12 @@ object ArchiveUploader {
             val firestore = com.example.data.local.SipagarFirestore.get()
             firestore.collection(FIRESTORE_COLLECTION)
                 .document(archiveId)
-                .set(
+                .setMergeWithVersion(
                     mapOf(
                         "status" to EofficeArchiveStatus.DIVERIFIKASI,
                         "petugasVerifikasi" to verifierLabel,
                         "syncStatus" to EofficeArchiveSyncStatus.SYNCED
-                    ),
-                    SetOptions.merge()
+                    )
                 )
                 .await()
             val synced = updatedLocal.copy(syncStatus = EofficeArchiveSyncStatus.SYNCED)
@@ -419,19 +418,18 @@ object ArchiveUploader {
                 )
                 firestore.collection(FIRESTORE_COLLECTION)
                     .document(synced.archiveId)
-                    .set(entityToFirestoreMap(synced), SetOptions.merge())
+                    .setMergeWithVersion(entityToFirestoreMap(synced))
                     .await()
 
                 val now = System.currentTimeMillis()
                 firestore.collection(REPORTS_COLLECTION)
                     .document(synced.reportId)
-                    .set(
+                    .setMergeWithVersion(
                         mapOf(
                             "archiveId" to synced.archiveId,
                             "archivedAt" to synced.createdAt,
                             "updatedAt" to now
-                        ),
-                        SetOptions.merge()
+                        )
                     )
                     .await()
 

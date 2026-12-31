@@ -1,6 +1,8 @@
 package com.example.data.sync
 
 import android.app.NotificationChannel
+import com.example.util.setMergeWithVersion
+import com.example.util.setWithVersion
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -285,7 +287,7 @@ class SyncController(
                 "pingTimestamp" to startTime
             )
             // Perform write roundtrip test on ping document
-            val task = db.collection("network_pings").document(deviceId).set(pingDoc)
+            val task = db.collection("network_pings").document(deviceId).setWithVersion(pingDoc)
             com.google.android.gms.tasks.Tasks.await(task, 5L, java.util.concurrent.TimeUnit.SECONDS)
             val duration = System.currentTimeMillis() - startTime
             _latencyMs.value = duration
@@ -425,7 +427,7 @@ class SyncController(
             )
             val task = db.collection("device_heartbeats")
                 .document(deviceId)
-                .set(heartbeat, SetOptions.merge())
+                .setMergeWithVersion(heartbeat)
             com.google.android.gms.tasks.Tasks.await(task, 5L, java.util.concurrent.TimeUnit.SECONDS)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to send heartbeat: ${e.message}")

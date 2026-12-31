@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -182,7 +183,7 @@ class MissingPersonRflDviManager(
             try {
                 db.collection(COLLECTION_RFL_DVI)
                     .document(item.caseId)
-                    .set(item.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(item.toFirestoreMap())
                     .await()
                 dao.updateSyncStatus(item.caseId, STATUS_SENT_CLOUD)
                 synced++

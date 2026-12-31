@@ -1,6 +1,7 @@
 package com.example.data.fcm
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -50,7 +51,7 @@ object FcmSyncManager {
             try {
                 db.collection(FcmTokenManager.COL_FCM_TOKENS)
                     .document(entity.tokenId)
-                    .set(FcmTokenManager.entityToFirestoreMap(entity), SetOptions.merge())
+                    .setMergeWithVersion(FcmTokenManager.entityToFirestoreMap(entity))
                     .await()
                 dao.updateTokenSync(entity.tokenId, SYNC_SENT_CLOUD)
                 syncedCount += 1

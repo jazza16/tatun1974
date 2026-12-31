@@ -1,6 +1,7 @@
 package com.example.data.shift
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -68,7 +69,7 @@ class ShiftSyncManager(
             try {
                 firestore.collection(COL_SHIFTS)
                     .document(shift.shiftId)
-                    .set(shift.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(shift.toFirestoreMap())
                     .await()
                 dao.updateShiftSync(shift.shiftId, SYNC_SENT_CLOUD)
             } catch (e: CancellationException) {
@@ -94,7 +95,7 @@ class ShiftSyncManager(
             try {
                 firestore.collection(COL_CHECKLISTS)
                     .document(checklist.checklistId)
-                    .set(checklist.toFirestoreMap(), SetOptions.merge())
+                    .setMergeWithVersion(checklist.toFirestoreMap())
                     .await()
                 dao.updateChecklistSync(checklist.checklistId, SYNC_SENT_CLOUD)
             } catch (e: CancellationException) {

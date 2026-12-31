@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -329,7 +330,7 @@ class JitupasnaManager(
             try {
                 db.collection(COL_JITUPASNA_DAMAGES)
                     .document(item.damageId)
-                    .set(buildDamageFirestoreMap(item), SetOptions.merge())
+                    .setMergeWithVersion(buildDamageFirestoreMap(item))
                     .await()
                 dao.updateDamageSyncStatus(item.damageId, STATUS_SENT_CLOUD)
                 synced++
@@ -343,7 +344,7 @@ class JitupasnaManager(
             try {
                 db.collection(COL_JITUPASNA_LOSSES)
                     .document(item.lossId)
-                    .set(buildLossFirestoreMap(item), SetOptions.merge())
+                    .setMergeWithVersion(buildLossFirestoreMap(item))
                     .await()
                 dao.updateLossSyncStatus(item.lossId, STATUS_SENT_CLOUD)
                 synced++

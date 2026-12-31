@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -454,7 +455,7 @@ class EwsTelemetryManager(
             try {
                 db.collection(COL_EWS_READING_HISTORY)
                     .document(rd.readingId)
-                    .set(buildReadingFirestoreMap(rd), SetOptions.merge())
+                    .setMergeWithVersion(buildReadingFirestoreMap(rd))
                     .await()
                 dao.updateReadingSyncStatus(rd.readingId, STATUS_SENT_CLOUD)
                 synced++

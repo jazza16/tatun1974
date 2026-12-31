@@ -1,6 +1,7 @@
 package com.example.data.fielddoc
 
 import android.content.Context
+import com.example.util.addWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.OfficerAuthManager
@@ -163,7 +164,7 @@ object FieldDocAuditLogger {
         try {
             com.example.data.local.SipagarFirestore.get()
                 .collection(COL_AUDIT_LOGS)
-                .add(cloudPayload)
+                .addWithVersion(cloudPayload)
                 .let { task ->
                     com.google.android.gms.tasks.Tasks.await(task)
                 }

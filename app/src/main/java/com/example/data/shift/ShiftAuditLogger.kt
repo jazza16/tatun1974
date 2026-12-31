@@ -1,6 +1,7 @@
 package com.example.data.shift
 
 import android.content.Context
+import com.example.util.addWithVersion
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.OfficerAuthManager
@@ -197,7 +198,7 @@ object ShiftAuditLogger {
         runCatching {
             com.example.data.local.SipagarFirestore.get()
                 .collection(COL_AUDIT_LOGS)
-                .add(cloudPayload)
+                .addWithVersion(cloudPayload)
         }.onFailure { e ->
             Log.w(TAG, "Gagal mengirim audit log cloud ($action): ${e.message}")
         }

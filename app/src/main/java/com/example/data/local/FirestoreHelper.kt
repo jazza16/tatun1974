@@ -1,6 +1,9 @@
 package com.example.data.local
 
 import android.content.Context
+import com.example.util.setMergeWithVersion
+import com.example.util.setWithVersion
+import com.example.util.updateWithVersion
 import android.util.Log
 import com.example.R
 import com.example.model.CitizenDisasterReport
@@ -1441,7 +1444,7 @@ object FirestoreHelper {
             try {
                 db.collection(COLLECTION_CITIZEN_REPORTS)
                     .document(safeId)
-                    .set(fullCreateData)
+                    .setWithVersion(fullCreateData)
                     .addOnSuccessListener {
                         Log.d(TAG, "Report $safeId written (create/set) in Firestore")
                         if (cont.isActive) cont.resume(Result.success(Unit))
@@ -1462,7 +1465,7 @@ object FirestoreHelper {
             try {
                 db.collection(COLLECTION_CITIZEN_REPORTS)
                     .document(safeId)
-                    .update(mutableFields)
+                    .updateWithVersion(mutableFields)
                     .addOnSuccessListener {
                         Log.d(TAG, "Report $safeId updated in Firestore (authorUid preserved)")
                         if (cont.isActive) cont.resume(Result.success(Unit))
@@ -1483,7 +1486,7 @@ object FirestoreHelper {
             try {
                 db.collection(COLLECTION_CITIZEN_REPORTS)
                     .document(safeId)
-                    .set(fullCreateData, SetOptions.merge())
+                    .setMergeWithVersion(fullCreateData)
                     .addOnSuccessListener {
                         Log.d(TAG, "Report $safeId merged/backfilled in Firestore")
                         if (cont.isActive) cont.resume(Result.success(Unit))
@@ -1516,21 +1519,21 @@ object FirestoreHelper {
         try {
             db.collection(COLLECTION_CITIZEN_REPORTS)
                 .document(safeId)
-                .set(createData)
+                .setWithVersion(createData)
                 .addOnSuccessListener {
                     Log.d(TAG, "Report $safeId created/synced to Firestore")
                 }
                 .addOnFailureListener { _ ->
                     db.collection(COLLECTION_CITIZEN_REPORTS)
                         .document(safeId)
-                        .update(mutableFields)
+                        .updateWithVersion(mutableFields)
                         .addOnSuccessListener {
                             Log.d(TAG, "Report $safeId updated in Firestore")
                         }
                         .addOnFailureListener { _ ->
                             db.collection(COLLECTION_CITIZEN_REPORTS)
                                 .document(safeId)
-                                .set(createData, SetOptions.merge())
+                                .setMergeWithVersion(createData)
                                 .addOnSuccessListener {
                                     Log.d(TAG, "Report $safeId merged/backfilled in Firestore")
                                 }
@@ -1611,7 +1614,7 @@ object FirestoreHelper {
             try {
                 db.collection(COLLECTION_CITIZEN_REPORTS)
                     .document(safeId)
-                    .update(updateMap)
+                    .updateWithVersion(updateMap)
                     .addOnSuccessListener {
                         Log.d(TAG, "Report $safeId status updated to $normalizedStatus in Firestore")
                         if (cont.isActive) cont.resume(Result.success(Unit))
@@ -1682,7 +1685,7 @@ object FirestoreHelper {
 
             db.collection(COLLECTION_CITIZEN_REPORTS)
                 .document(safeId)
-                .update(updateMap)
+                .updateWithVersion(updateMap)
                 .addOnSuccessListener {
                     Log.d(TAG, "Report status updated to $normalizedStatus in Firestore")
                 }
@@ -1747,7 +1750,7 @@ object FirestoreHelper {
             try {
                 db.collection(COLLECTION_CITIZEN_REPORTS)
                     .document(safeId)
-                    .update(tombstoneFields)
+                    .updateWithVersion(tombstoneFields)
                     .addOnSuccessListener {
                         Log.d(TAG, "Report $safeId tombstoned ($STATUS_DELETED_RESET_V110) in Firestore")
                         if (cont.isActive) cont.resume(Result.success(Unit))
@@ -1811,7 +1814,7 @@ object FirestoreHelper {
                 try {
                     db.collection(COLLECTION_CITIZEN_REPORTS)
                         .document(safeId)
-                        .update(resetFields)
+                        .updateWithVersion(resetFields)
                         .addOnSuccessListener {
                             if (cont.isActive) cont.resume(true)
                         }
@@ -1915,11 +1918,11 @@ object FirestoreHelper {
 
             db.collection(COLLECTION_BACKUPS)
                 .document(backupId)
-                .set(backupPayload)
+                .setWithVersion(backupPayload)
                 .addOnSuccessListener {
                     db.collection(COLLECTION_BACKUPS)
                         .document("latest_backup_$uid")
-                        .set(backupPayload)
+                        .setWithVersion(backupPayload)
                     onComplete(true, "Berhasil mencadangkan ${reports.size} laporan ke cloud ($backupId).")
                 }
                 .addOnFailureListener { e ->

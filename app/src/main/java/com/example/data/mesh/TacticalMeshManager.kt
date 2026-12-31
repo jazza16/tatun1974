@@ -1,6 +1,7 @@
 package com.example.data.mesh
 
 import android.Manifest
+import com.example.util.setMergeWithVersion
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -546,7 +547,7 @@ object TacticalMeshManager {
                     awaitTask(
                         firestore.collection(FIRESTORE_COLLECTION)
                             .document(packet.packetId)
-                            .set(docData, SetOptions.merge())
+                            .setMergeWithVersion(docData)
                     )
                     dao.markAsSent(packet.packetId, now)
                     uploadedCount++
