@@ -267,6 +267,7 @@ internal fun OfficerCommandBarSection(
                     isAdminForEmergencyMode = isAdminForEmergencyMode,
                     isAdminSessionActive = isPureAdminForEmergencyMode,
                     officerName = officerName,
+                    officerBadgeId = officerBadgeId,
                     officerRole = officerRole,
                     onOpenTrcCommand = onOpenTrcCommand
                 )
@@ -1081,6 +1082,7 @@ private fun OfficerCommandBarIcsBanner(
     isAdminForEmergencyMode: Boolean,
     isAdminSessionActive: Boolean,
     officerName: String,
+    officerBadgeId: String,
     officerRole: String,
     onOpenTrcCommand: (subTab: Int, instructionId: String?) -> Unit
 ) {
@@ -1171,7 +1173,8 @@ private fun OfficerCommandBarIcsBanner(
                                         targetMode = nextMode,
                                         updatedByName = officerName,
                                         isAdminSessionActive = isAdminSessionActive,
-                                        officerRole = officerRole
+                                        officerRole = officerRole,
+                                        updatedByNip = officerBadgeId
                                     )
                                     result.onSuccess { updated ->
                                         val label = if (updated.isDarurat) "DARURAT" else "Kondusif"

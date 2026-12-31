@@ -864,26 +864,31 @@ service cloud.firestore {
           && (!('lastWeeklyBackupAt' in data) || (data.lastWeeklyBackupAt is int && data.lastWeeklyBackupAt >= 0))
           && (!('lastMonthlyBackupAt' in data) || (data.lastMonthlyBackupAt is int && data.lastMonthlyBackupAt >= 0))
           && (!('lastServerExportAt' in data) || (data.lastServerExportAt is int && data.lastServerExportAt >= 0))
-          && (!('lastBackupStatus' in data) || (data.lastBackupStatus is string && data.lastBackupStatus.size() <= 32))
-          && (!('lastBackupUri' in data) || (data.lastBackupUri is string && data.lastBackupUri.size() <= 512))
-          && (!('lastBackupDetail' in data) || (data.lastBackupDetail is string && data.lastBackupDetail.size() <= 500))
-          && (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 150));
+          && isOptStr(data, 'lastBackupStatus', 32)
+          && isOptStr(data, 'lastBackupUri', 512)
+          && isOptStr(data, 'lastBackupDetail', 500)
+          && isOptStr(data, 'updatedByName', 150);
+    }
+
+    function isAuthorizedOfficerByNip(nip) {
+      return isValidId(nip)
+          && exists(/databases/$(database)/documents/officers/$(nip))
+          && isAuthorizedOfficerData(get(/databases/$(database)/documents/officers/$(nip)).data);
+    }
+
+    function isAuthorizedOfficerData(d) {
+      return d.get('isDeleted', false) != true && isStrictEmergencyModeAdminRole(d.get('role', ''));
     }
 
     function isValidEmergencyMode(data) {
       return data.keys().hasAll(['mode', 'updatedAt', 'updatedBy', 'updatedByName', 'version'])
-          && data.keys().hasOnly(['mode', 'updatedAt', 'updatedBy', 'updatedByName', 'version'])
+          && data.keys().hasOnly(['mode', 'updatedAt', 'updatedBy', 'updatedByName', 'updatedByNip', 'version'])
           && data.mode in ['kondusif', 'darurat']
-          && data.updatedAt is int
-          && data.updatedAt > 0
-          && data.updatedBy is string
-          && data.updatedBy.size() >= 1
-          && data.updatedBy.size() <= 128
-          && data.updatedByName is string
-          && data.updatedByName.size() >= 1
-          && data.updatedByName.size() <= 150
-          && data.version is int
-          && data.version >= 1;
+          && data.updatedAt is int && data.updatedAt > 0
+          && data.updatedBy is string && data.updatedBy.size() > 0 && data.updatedBy.size() <= 128
+          && data.updatedByName is string && data.updatedByName.size() > 0 && data.updatedByName.size() <= 150
+          && isOptStr(data, 'updatedByNip', 64)
+          && data.version is int && data.version >= 1;
     }
 
     function isStrictEmergencyModeAdminRole(role) {
@@ -891,14 +896,15 @@ service cloud.firestore {
           && !role.matches('(?i).*administrasi.*')
           && (
             role.matches('(?i)^\\s*(super[\\s_-]*admin|administrator|admin([\\s_-]+(it|sistem|system|utama|pusat))?)\\s*$')
-            || role.matches('(?i)^\\s*manajer\\s+pusdalops([\\s_-]*pb)?\\s*$')
+            || role.matches('(?i)^\\s*manajer\\s+pusdalops.*$')
           );
     }
 
-    function hasStrictEmergencyModeAdminAccess() {
+    function hasStrictEmergencyModeAdminAccess(data) {
       return isSignedIn() && (
         isStrictEmergencyModeAdminRole(officerDocRoleByUid())
         || ('role' in request.auth.token && isStrictEmergencyModeAdminRole(request.auth.token.role))
+        || ('updatedByNip' in data && isAuthorizedOfficerByNip(data.updatedByNip))
       );
     }
 
@@ -944,7 +950,7 @@ service cloud.firestore {
                       )
                       || (
                         docId == 'emergency_mode'
-                        && hasStrictEmergencyModeAdminAccess()
+                        && hasStrictEmergencyModeAdminAccess(incoming())
                         && incoming().updatedBy == request.auth.uid
                         && isValidEmergencyMode(incoming())
                       )

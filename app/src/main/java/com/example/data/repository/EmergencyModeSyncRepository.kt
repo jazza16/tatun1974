@@ -34,6 +34,7 @@ data class EmergencyModeState(
     val updatedAt: Long = 0L,
     val updatedBy: String = "",
     val updatedByName: String = "",
+    val updatedByNip: String = "",
     val version: Int = 0,
     val isFromCache: Boolean = true,
     val isSyncing: Boolean = false,
@@ -130,6 +131,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
                         ?: 0L
                     val updatedBy = snapshot.getString(FIELD_UPDATED_BY).orEmpty()
                     val updatedByName = snapshot.getString(FIELD_UPDATED_BY_NAME).orEmpty()
+                    val updatedByNip = snapshot.getString(FIELD_UPDATED_BY_NIP).orEmpty()
                     val version = (snapshot.getLong(FIELD_VERSION) ?: 0L).toInt().coerceAtLeast(0)
 
                     val previousMode = lastAppliedMode
@@ -142,6 +144,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
                         updatedAt = updatedAt,
                         updatedBy = updatedBy,
                         updatedByName = updatedByName,
+                        updatedByNip = updatedByNip,
                         version = version,
                         isFromCache = fromCache,
                         isSyncing = false,
@@ -206,7 +209,8 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
         targetMode: String,
         updatedByName: String,
         isAdminSessionActive: Boolean,
-        officerRole: String
+        officerRole: String,
+        updatedByNip: String = ""
     ): Result<EmergencyModeState> {
         if (OfficerAuthManager.isDemoSessionActive(appContext) || SandboxTrainingManager.isSandboxModeActive()) {
             return Result.failure(
@@ -233,6 +237,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
         }
 
         val actorName = updatedByName.trim().ifBlank { "Administrator BPBD" }.take(150)
+        val cleanNip = normalizeNip(updatedByNip)
         _state.value = _state.value.copy(isSyncing = true, lastError = null)
 
         return try {
@@ -255,12 +260,16 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
                     FIELD_UPDATED_BY_NAME to actorName,
                     FIELD_VERSION to nextVersion
                 )
+                if (cleanNip.isNotBlank()) {
+                    payload[FIELD_UPDATED_BY_NIP] = cleanNip
+                }
                 transaction.set(docRef, payload)
                 EmergencyModeState(
                     mode = normalizedMode,
                     updatedAt = nowMs,
                     updatedBy = uid,
                     updatedByName = actorName,
+                    updatedByNip = cleanNip,
                     version = nextVersion,
                     isFromCache = false,
                     isSyncing = false,
@@ -284,7 +293,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
             val rawMessage = e.message.orEmpty()
             val friendlyMessage = when {
                 rawMessage.contains("PERMISSION_DENIED", ignoreCase = true) ->
-                    "Ditolak server (RBAC): Akun ini belum memiliki hak Admin pada officers/{uid} atau klaim token."
+                    "Ditolak server (RBAC): Akun ini belum memiliki hak Admin/Manajer Pusdalops-PB pada officers/{nip}, officers/{uid}, atau klaim token."
                 rawMessage.contains("UNAVAILABLE", ignoreCase = true) ||
                     rawMessage.contains("offline", ignoreCase = true) ||
                     rawMessage.contains("network", ignoreCase = true) ->
@@ -306,7 +315,8 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
      * TIDAK pernah menghapus dokumen `app_settings/emergency_mode`, melainkan menyetel kembali ke `mode = "kondusif"`.
      */
     suspend fun resetToKondusifForPreLaunch(
-        updatedByName: String = "Reset Pra-Launching"
+        updatedByName: String = "Reset Pra-Launching",
+        updatedByNip: String = ""
     ): Result<EmergencyModeState> {
         val uid = FirebaseAuth.getInstance().currentUser?.uid?.trim().orEmpty()
         if (uid.isBlank()) {
@@ -317,6 +327,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
             val docRef = db.collection(COLLECTION_APP_SETTINGS).document(DOC_EMERGENCY_MODE)
             val nowMs = System.currentTimeMillis()
             val actorName = updatedByName.trim().ifBlank { "Reset Pra-Launching" }.take(150)
+            val cleanNip = normalizeNip(updatedByNip)
 
             val resetState = db.runTransaction { transaction ->
                 val snapshot = transaction.get(docRef)
@@ -333,12 +344,16 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
                     FIELD_UPDATED_BY_NAME to actorName,
                     FIELD_VERSION to nextVersion
                 )
+                if (cleanNip.isNotBlank()) {
+                    payload[FIELD_UPDATED_BY_NIP] = cleanNip
+                }
                 transaction.set(docRef, payload)
                 EmergencyModeState(
                     mode = MODE_KONDUSIF,
                     updatedAt = nowMs,
                     updatedBy = uid,
                     updatedByName = actorName,
+                    updatedByNip = cleanNip,
                     version = nextVersion,
                     isFromCache = false,
                     isSyncing = false,
@@ -416,6 +431,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
                 updatedAt = prefs.getLong(KEY_UPDATED_AT, 0L),
                 updatedBy = prefs.getString(KEY_UPDATED_BY, "").orEmpty(),
                 updatedByName = prefs.getString(KEY_UPDATED_BY_NAME, "").orEmpty(),
+                updatedByNip = prefs.getString(KEY_UPDATED_BY_NIP, "").orEmpty(),
                 version = prefs.getInt(KEY_VERSION, 0),
                 isFromCache = true,
                 isSyncing = false,
@@ -433,6 +449,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
                 .putLong(KEY_UPDATED_AT, state.updatedAt)
                 .putString(KEY_UPDATED_BY, state.updatedBy)
                 .putString(KEY_UPDATED_BY_NAME, state.updatedByName)
+                .putString(KEY_UPDATED_BY_NIP, state.updatedByNip)
                 .putInt(KEY_VERSION, state.version)
                 .apply()
         } catch (_: Exception) {
@@ -449,6 +466,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
         const val FIELD_UPDATED_AT = "updatedAt"
         const val FIELD_UPDATED_BY = "updatedBy"
         const val FIELD_UPDATED_BY_NAME = "updatedByName"
+        const val FIELD_UPDATED_BY_NIP = "updatedByNip"
         const val FIELD_VERSION = "version"
 
         const val MODE_KONDUSIF = "kondusif"
@@ -459,6 +477,7 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
         private const val KEY_UPDATED_AT = "updated_at"
         private const val KEY_UPDATED_BY = "updated_by"
         private const val KEY_UPDATED_BY_NAME = "updated_by_name"
+        private const val KEY_UPDATED_BY_NIP = "updated_by_nip"
         private const val KEY_VERSION = "version"
         private const val KEY_LAST_NOTIFIED_DARURAT_VERSION = "last_notified_darurat_version"
 
@@ -515,12 +534,16 @@ class EmergencyModeSyncRepository private constructor(context: Context) {
             return STRICT_ADMIN_ROLE_REGEX.matches(clean)
         }
 
+        private fun normalizeNip(rawNip: String?): String {
+            return rawNip?.trim()?.replace(Regex("[\\s\\-]+"), "").orEmpty().take(64)
+        }
+
         private val STRICT_ADMIN_ROLE_REGEX = Regex(
             "(?i)^\\s*(super[\\s_-]*admin|administrator|admin([\\s_-]+(it|sistem|system|utama|pusat))?)\\s*$"
         )
 
         private val MANAJER_PUSDALOPS_ROLE_REGEX = Regex(
-            "(?i)^\\s*manajer\\s+pusdalops([\\s_-]*pb)?\\s*$"
+            "(?i)^\\s*manajer\\s+pusdalops.*$"
         )
     }
 }
