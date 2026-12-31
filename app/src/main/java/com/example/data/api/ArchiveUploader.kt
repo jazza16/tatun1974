@@ -241,20 +241,26 @@ object ArchiveUploader {
             val thumbStoragePath = "$baseStorageFolder/thumbnail/$safeReportId.jpg"
 
             val storage = Firebase.storage.reference
-            val fileMeta = StorageMetadata.Builder()
-                .setContentType(localEntity.mimeType)
-                .setCustomMetadata("archiveId", localEntity.archiveId)
-                .setCustomMetadata("reportId", reportId)
-                .build()
+            val fileMeta = com.example.util.CleanSlateVersionStamp.run {
+                StorageMetadata.Builder()
+                    .setContentType(localEntity.mimeType)
+                    .setCustomMetadata("archiveId", localEntity.archiveId)
+                    .setCustomMetadata("reportId", reportId)
+                    .withAppVersionCode()
+                    .build()
+            }
             val fileRef = storage.child(fileStoragePath)
             fileRef.putFile(Uri.fromFile(localFile), fileMeta).await()
             val remoteFileUrl = fileRef.downloadUrl.await().toString()
 
             var remoteThumbUrl = ""
             if (localThumb != null && localThumb.exists()) {
-                val thumbMeta = StorageMetadata.Builder()
-                    .setContentType("image/jpeg")
-                    .build()
+                val thumbMeta = com.example.util.CleanSlateVersionStamp.run {
+                    StorageMetadata.Builder()
+                        .setContentType("image/jpeg")
+                        .withAppVersionCode()
+                        .build()
+                }
                 val thumbRef = storage.child(thumbStoragePath)
                 thumbRef.putFile(Uri.fromFile(localThumb), thumbMeta).await()
                 remoteThumbUrl = thumbRef.downloadUrl.await().toString()
@@ -382,7 +388,9 @@ object ArchiveUploader {
                         val safeReport = sanitizeSegment(item.reportId, item.archiveId)
                         val path = "$STORAGE_ROOT/${item.tahun}/$bulanStr/$safeKec/${safeReport}_${sanitizeSegment(localFile.name, "arsip.pdf")}"
                         val ref = storage.child(path)
-                        val meta = StorageMetadata.Builder().setContentType(item.mimeType).build()
+                        val meta = com.example.util.CleanSlateVersionStamp.run {
+                            StorageMetadata.Builder().setContentType(item.mimeType).withAppVersionCode().build()
+                        }
                         ref.putFile(Uri.fromFile(localFile), meta).await()
                         finalFileUrl = ref.downloadUrl.await().toString()
                     }
@@ -396,7 +404,9 @@ object ArchiveUploader {
                         val safeReport = sanitizeSegment(item.reportId, item.archiveId)
                         val tPath = "$STORAGE_ROOT/${item.tahun}/$bulanStr/$safeKec/thumbnail/$safeReport.jpg"
                         val tRef = storage.child(tPath)
-                        val tMeta = StorageMetadata.Builder().setContentType("image/jpeg").build()
+                        val tMeta = com.example.util.CleanSlateVersionStamp.run {
+                            StorageMetadata.Builder().setContentType("image/jpeg").withAppVersionCode().build()
+                        }
                         tRef.putFile(Uri.fromFile(localThumb), tMeta).await()
                         finalThumbUrl = tRef.downloadUrl.await().toString()
                     }

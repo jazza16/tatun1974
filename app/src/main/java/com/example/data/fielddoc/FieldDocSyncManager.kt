@@ -124,9 +124,12 @@ class FieldDocSyncManager(
         var failedCount = 0
         var lastError: String? = null
 
-        val jpegMetadata = StorageMetadata.Builder()
-            .setContentType(CONTENT_TYPE_JPEG)
-            .build()
+        val jpegMetadata = com.example.util.CleanSlateVersionStamp.run {
+            StorageMetadata.Builder()
+                .setContentType(CONTENT_TYPE_JPEG)
+                .withAppVersionCode()
+                .build()
+        }
 
         for (doc in pendingDocs) {
             try {

@@ -126,11 +126,14 @@ object FirebaseStoragePhotoUploader {
                 .child(FOLDER_CITIZEN_REPORTS)
                 .child(fileName)
 
-            val metadata = StorageMetadata.Builder()
-                .setContentType("image/jpeg")
-                .setCustomMetadata("reportId", safeId)
-                .setCustomMetadata("source", "bpbd_mukomuko_gps_camera")
-                .build()
+            val metadata = com.example.util.CleanSlateVersionStamp.run {
+                StorageMetadata.Builder()
+                    .setContentType("image/jpeg")
+                    .setCustomMetadata("reportId", safeId)
+                    .setCustomMetadata("source", "bpbd_mukomuko_gps_camera")
+                    .withAppVersionCode()
+                    .build()
+            }
 
             Log.i(TAG, "Uploading $fileName (${jpegBytes.size} bytes) to Firebase Storage...")
             kotlinx.coroutines.withTimeout(5000L) {

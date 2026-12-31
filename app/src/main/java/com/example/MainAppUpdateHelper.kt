@@ -19,7 +19,8 @@ data class GitHubReleaseUpdate(
     val tagName: String,
     val latestVersion: String,
     val htmlUrl: String,
-    val releaseNotes: String = ""
+    val releaseNotes: String = "",
+    val isForceUpdate: Boolean = false
 )
 
 private val githubUpdateHttpClient: OkHttpClient by lazy {
@@ -54,7 +55,7 @@ fun getInstalledAppVersion(context: Context): String {
 
 /**
  * Mem-parsing JSON respons dari https://api.github.com/repos/jazza16/tatun1974/releases/latest
- * untuk mengekstrak `tag_name` (misal: v1.0.7 -> 1.0.7) dan `html_url`.
+ * untuk mengekstrak `tag_name` (misal: v2.3.0 -> 2.3.0), `html_url`, dan penanda Force Update.
  */
 fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
     return try {
@@ -69,12 +70,20 @@ fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
             "https://github.com/jazza16/tatun1974/releases/latest"
         ).trim().ifBlank { "https://github.com/jazza16/tatun1974/releases/latest" }
         val notes = json.optString("body", "").trim()
+        val isForceUpdate = notes.contains("[FORCE_UPDATE]", ignoreCase = true) ||
+            notes.contains("FORCE UPDATE", ignoreCase = true) ||
+            com.example.util.AppVersionHelper.isVersionNewer(
+                currentVersion = BuildConfig.VERSION_NAME,
+                targetVersion = com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_MIN_VERSION_NAME
+            ) ||
+            BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE
 
         GitHubReleaseUpdate(
             tagName = rawTag,
             latestVersion = cleanVersion,
             htmlUrl = htmlUrl,
-            releaseNotes = notes
+            releaseNotes = notes,
+            isForceUpdate = isForceUpdate
         )
     } catch (e: Exception) {
         Log.d("GitHubUpdateChecker", "Gagal mem-parsing respons JSON GitHub Releases: ${e.message}")
@@ -83,10 +92,17 @@ fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
 }
 
 /**
+ * Memeriksa apakah perangkat wajib memperbarui ke rilis Clean Slate (v2.3.0 / versionCode 37).
+ */
+fun isForceUpdateRequiredForInstalledBuild(update: GitHubReleaseUpdate? = null): Boolean {
+    return BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE ||
+        (update?.isForceUpdate == true)
+}
+
+/**
  * Memeriksa pembaruan aplikasi secara otomatis (auto-check update) melalui GitHub Releases API
  * khusus untuk repositori `jazza16/tatun1974` (`https://api.github.com/repos/jazza16/tatun1974/releases/latest`).
- * Jika versi GitHub lebih baru dari versi aplikasi yang terinstal saat ini, menampilkan AlertDialog
- * "Versi baru tersedia" dan membuka `html_url` di browser default HP tanpa menginstal APK secara otomatis.
+ * Untuk Clean Slate v2.3.0 (versionCode 37), dialog bersifat non-dismissible (Force Update) bagi versi lama.
  */
 fun checkForAppUpdates(context: Context) {
     CoroutineScope(Dispatchers.IO).launch {
@@ -103,53 +119,77 @@ fun checkForAppUpdates(context: Context) {
                 if (!response.isSuccessful) return@use null
                 val bodyStr = response.body?.string().orEmpty()
                 parseGitHubLatestReleaseJson(bodyStr)
-            } ?: return@launch
+            }
 
-            val isUpdateAvailable = com.example.util.AppVersionHelper.isVersionNewer(
+            val isUpdateAvailable = releaseUpdate != null && com.example.util.AppVersionHelper.isVersionNewer(
                 currentVersion = currentVersion,
                 targetVersion = releaseUpdate.latestVersion
             )
+            val forceRequired = isForceUpdateRequiredForInstalledBuild(releaseUpdate)
 
-            if (isUpdateAvailable) {
+            if (isUpdateAvailable || forceRequired) {
                 withContext(Dispatchers.Main) {
-                    showUpdateDialog(context, releaseUpdate)
+                    showUpdateDialog(context, releaseUpdate, forceUpdate = forceRequired)
                 }
             }
         } catch (t: Throwable) {
-            // Jangan tampilkan pesan error yang mengganggu jika tidak ada koneksi; cukup log di console.
             Log.d("GitHubUpdateChecker", "Pemeriksaan pembaruan GitHub dilewati: ${t.message}")
+            if (BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE) {
+                withContext(Dispatchers.Main) {
+                    showUpdateDialog(context, null, forceUpdate = true)
+                }
+            }
         }
     }
 }
 
 /**
- * Menampilkan AlertDialog dengan pesan "Versi baru tersedia".
- * Jika pengguna menekan "Unduh", membuka `html_url` (link halaman rilis GitHub) di browser default HP.
+ * Menampilkan AlertDialog pembaruan aplikasi.
+ * Jika [forceUpdate] bernilai true (mis. perangkat v2.2.1 ke bawah), dialog dikunci
+ * non-dismissible tanpa tombol "Nanti" agar ASN wajib memasang APK Clean Slate v2.3.0.
  */
-fun showUpdateDialog(context: Context, update: GitHubReleaseUpdate? = null) {
+fun showUpdateDialog(
+    context: Context,
+    update: GitHubReleaseUpdate? = null,
+    forceUpdate: Boolean = false
+) {
     try {
         if (context is android.app.Activity && (context.isFinishing || context.isDestroyed)) return
-        val latestVer = update?.latestVersion?.takeIf { it.isNotBlank() } ?: "terbaru"
+        val effectiveForce = forceUpdate || isForceUpdateRequiredForInstalledBuild(update)
+        val latestVer = update?.latestVersion?.takeIf { it.isNotBlank() }
+            ?: com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION
         val htmlUrl = update?.htmlUrl?.takeIf { it.isNotBlank() }
             ?: "https://github.com/jazza16/tatun1974/releases/latest"
         val notes = update?.releaseNotes?.takeIf { it.isNotBlank() }
-        val messageText = if (notes != null) {
-            "Versi baru tersedia (v$latestVer).\n\n$notes"
-        } else {
-            "Versi baru tersedia (v$latestVer). Silakan unduh pembaruan melalui halaman rilis resmi GitHub."
+        val messageText = when {
+            effectiveForce && notes != null ->
+                "Pembaruan WAJIB diperlukan ke v$latestVer (Clean Slate Pra-Launching 1 Januari 2027).\n\n$notes"
+            effectiveForce ->
+                "Pembaruan WAJIB diperlukan ke SIPAGAR KITA v$latestVer (Build ${com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE}) untuk Clean Slate Pra-Launching 1 Januari 2027. Versi lama tidak dapat lagi mengirim data ke server."
+            notes != null ->
+                "Versi baru tersedia (v$latestVer).\n\n$notes"
+            else ->
+                "Versi baru tersedia (v$latestVer). Silakan unduh pembaruan melalui halaman rilis resmi GitHub."
         }
 
-        AlertDialog.Builder(context)
-            .setTitle("Versi baru tersedia")
+        val builder = AlertDialog.Builder(context)
+            .setTitle(if (effectiveForce) "Pembaruan Wajib (v$latestVer)" else "Versi baru tersedia")
             .setMessage(messageText)
+            .setCancelable(!effectiveForce)
             .setPositiveButton("Unduh") { dialog, _ ->
-                dialog.dismiss()
+                if (!effectiveForce) dialog.dismiss()
                 openGitHubReleaseUrlInBrowser(context, htmlUrl)
             }
-            .setNegativeButton("Nanti") { dialog, _ ->
+        if (!effectiveForce) {
+            builder.setNegativeButton("Nanti") { dialog, _ ->
                 dialog.dismiss()
             }
-            .show()
+        }
+        val dialog = builder.show()
+        if (effectiveForce) {
+            dialog.setCanceledOnTouchOutside(false)
+            dialog.setCancelable(false)
+        }
     } catch (e: Exception) {
         Log.d("GitHubUpdateChecker", "Gagal menampilkan dialog pembaruan: ${e.message}")
     }

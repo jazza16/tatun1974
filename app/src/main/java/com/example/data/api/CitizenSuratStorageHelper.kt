@@ -318,11 +318,14 @@ object CitizenSuratStorageHelper {
             val timestamp = System.currentTimeMillis()
             val storagePath = "$STORAGE_FOLDER/$reportId/${timestamp}_${validated.fileName}"
             val storageRef = Firebase.storage.reference.child(storagePath)
-            val metadata = StorageMetadata.Builder()
-                .setContentType(validated.mimeType)
-                .setCustomMetadata("reportId", reportId)
-                .setCustomMetadata("originalFileName", validated.fileName)
-                .build()
+            val metadata = com.example.util.CleanSlateVersionStamp.run {
+                StorageMetadata.Builder()
+                    .setContentType(validated.mimeType)
+                    .setCustomMetadata("reportId", reportId)
+                    .setCustomMetadata("originalFileName", validated.fileName)
+                    .withAppVersionCode()
+                    .build()
+            }
 
             storageRef.putFile(Uri.fromFile(localCopy), metadata).await()
             val downloadUrl = storageRef.downloadUrl.await().toString()
@@ -381,11 +384,14 @@ object CitizenSuratStorageHelper {
                 val timestamp = System.currentTimeMillis()
                 val storagePath = "$STORAGE_FOLDER/${item.reportId}/${timestamp}_${item.fileName}"
                 val storageRef = Firebase.storage.reference.child(storagePath)
-                val metadata = StorageMetadata.Builder()
-                    .setContentType(item.mimeType)
-                    .setCustomMetadata("reportId", item.reportId)
-                    .setCustomMetadata("originalFileName", item.fileName)
-                    .build()
+                val metadata = com.example.util.CleanSlateVersionStamp.run {
+                    StorageMetadata.Builder()
+                        .setContentType(item.mimeType)
+                        .setCustomMetadata("reportId", item.reportId)
+                        .setCustomMetadata("originalFileName", item.fileName)
+                        .withAppVersionCode()
+                        .build()
+                }
                 storageRef.putFile(Uri.fromFile(file), metadata).await()
                 val downloadUrl = storageRef.downloadUrl.await().toString()
                 val now = System.currentTimeMillis()

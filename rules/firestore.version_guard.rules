@@ -1,0 +1,60 @@
+// =============================================================================
+// SIPAGAR KITA — CUTOVER STEP 5: PERMANENT VERSION GUARD (appVersionCode >= 37)
+// Target database: ai-studio-android-cuacamuk-a1e6cb6f-11e7-41ba-90f4-82c9adb67961
+//
+// Gunakan helper additive ini saat membuka Write Freeze setelah rilis Clean Slate
+// v2.3.0 (versionCode 37). 6 koleksi whitelist DIKECUALIKAN dari guard versi:
+//   - officers
+//   - officer_credentials
+//   - app_settings
+//   - ews_sensors
+//   - bpbd_volunteers
+//   - preparedness_education_messages
+//
+// CATATAN UKURAN COMPILED RULES:
+//   Batas compiler Firestore Rules = 256.000 bytes. Pasang helper terpusat ini
+//   dan panggil pada blok operasional non-whitelist tanpa menduplikasi ekspresi.
+// =============================================================================
+
+function hasMinAppVersionOnCreate() {
+  return request.resource.data.get('appVersionCode', 0) is int
+      && request.resource.data.get('appVersionCode', 0) >= 37;
+}
+
+function hasMinAppVersionOnUpdate() {
+  return request.resource.data.get('appVersionCode', 0) is int
+      && request.resource.data.appVersionCode >= 37
+      && request.resource.data.diff(resource.data).affectedKeys().hasAny(['appVersionCode']);
+}
+
+// Contoh penerapan pada setiap koleksi operasional (NON-WHITELIST):
+//
+// match /citizen_disaster_reports/{reportId} {
+//   allow create: if <aturan_existing> && hasMinAppVersionOnCreate();
+//   allow update: if <aturan_existing> && hasMinAppVersionOnUpdate();
+// }
+//
+// match /field_documentations/{docId} {
+//   allow create: if canActAsBpbdOfficer() && <validasi_existing> && hasMinAppVersionOnCreate();
+//   allow update: if canActAsBpbdOfficer() && <validasi_existing> && hasMinAppVersionOnUpdate();
+// }
+//
+// Aturan additive untuk reset jarak jauh tanpa rilis APK baru (app_settings/clean_slate_epoch):
+//
+// match /app_settings/{docId} {
+//   allow get: if (docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide'])
+//              || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode', 'clean_slate_epoch']);
+//   allow create, update: if isSignedIn() && (
+//     ...
+//     || (
+//       docId == 'clean_slate_epoch'
+//       && hasStrictEmergencyModeAdminAccess(incoming())
+//       && incoming().epoch is int
+//       && incoming().epoch > 0
+//     )
+//   );
+// }
+//
+// 6 Koleksi WHITELIST (TIDAK dipasangi hasMinAppVersionOnCreate/Update):
+//   officers, officer_credentials, app_settings, ews_sensors,
+//   bpbd_volunteers, preparedness_education_messages.

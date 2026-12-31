@@ -1,0 +1,107 @@
+rules_version = '2';
+
+// =============================================================================
+// SIPAGAR KITA — CUTOVER STEP 2: TEMPORARY FIRESTORE WRITE FREEZE
+// Target database: ai-studio-android-cuacamuk-a1e6cb6f-11e7-41ba-90f4-82c9adb67961
+// (JANGAN deploy ke database (default))
+//
+// Tujuan:
+//   - Memblokir SELURUH create/update/write klien pada koleksi operasional agar
+//     antrean PENDING_RELAY dari APK v2.2.x / versi lama tidak mengotori server
+//     saat proses wipe berjalan.
+//   - Tetap mengizinkan:
+//       * Pembacaan & pemeliharaan 6 koleksi whitelist (sesuai kebijakan normal).
+//       * Admin / Manajer Pusdalops-PB mereset `app_settings/emergency_mode` ke
+//         `mode == "kondusif"` dan menulis `app_settings/clean_slate_epoch`.
+//       * Backend Admin SDK (scripts/clean_slate_wipe.mjs) tetap melewati rules
+//         secara resmi untuk melakukan wipe recursive koleksi non-whitelist.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStrictAdminRole(role) {
+      return role is string
+          && !role.matches('(?i).*administrasi.*')
+          && (
+            role.matches('(?i)^\\s*(super[\\s_-]*admin|administrator|admin([\\s_-]+(it|sistem|system|utama|pusat))?)\\s*$')
+            || role.matches('(?i)^\\s*manajer\\s+pusdalops.*$')
+          );
+    }
+
+    function isAuthorizedByNip(nip) {
+      return isValidId(nip)
+          && exists(/databases/$(database)/documents/officers/$(nip))
+          && get(/databases/$(database)/documents/officers/$(nip)).data.get('isDeleted', false) != true
+          && isStrictAdminRole(get(/databases/$(database)/documents/officers/$(nip)).data.get('role', ''));
+    }
+
+    function hasEmergencyAdminAccess(data) {
+      return isSignedIn() && (
+        ('role' in request.auth.token && isStrictAdminRole(request.auth.token.role))
+        || ('updatedByNip' in data && isAuthorizedByNip(data.updatedByNip))
+      );
+    }
+
+    // ---- 6 KOLEKSI WHITELIST (DIKECUALIKAN DARI FREEZE) ----
+    match /officers/{officerId} {
+      allow read: if isValidId(officerId);
+      allow write: if false; // Bekukan sementara modifikasi klien selama cutover
+    }
+
+    match /officer_credentials/{nip} {
+      allow get: if isValidId(nip);
+      allow list: if isSignedIn();
+      allow write: if false; // Bekukan sementara modifikasi klien selama cutover
+    }
+
+    match /ews_sensors/{sensorId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /bpbd_volunteers/{volunteerId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /preparedness_education_messages/{msgId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /app_settings/{docId} {
+      allow get: if docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide']
+                 || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode', 'clean_slate_epoch']);
+      allow create, update: if isSignedIn() && (
+        (
+          docId == 'emergency_mode'
+          && hasEmergencyAdminAccess(request.resource.data)
+          && request.resource.data.mode == 'kondusif'
+          && request.resource.data.updatedBy == request.auth.uid
+        )
+        || (
+          docId == 'clean_slate_epoch'
+          && hasEmergencyAdminAccess(request.resource.data)
+          && request.resource.data.epoch is int
+          && request.resource.data.epoch > 0
+        )
+      );
+      allow list, delete: if false;
+    }
+
+    // ---- SELURUH KOLEKSI OPERASIONAL NON-WHITELIST: FREEZE TOTAL ----
+    match /{collection}/{docId=**} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+  }
+}

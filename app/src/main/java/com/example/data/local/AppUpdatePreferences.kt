@@ -49,7 +49,10 @@ class AppUpdatePreferences(private val context: Context) {
         private const val PREF_DISMISSED_DIALOG_VERSION = "dismissed_dialog_version"
         private const val PREF_IS_ONBOARDING_COMPLETED = "is_onboarding_completed"
 
-        const val DEFAULT_LATEST_VERSION = "2.2.1"
+        const val DEFAULT_LATEST_VERSION = "2.3.0"
+        const val MIN_SUPPORTED_VERSION_CODE = 37
+        const val FORCE_UPDATE_MIN_VERSION_NAME = "2.3.0"
+        const val FORCE_UPDATE_REQUIRED = true
         const val PREVIOUS_VERSION_MOCK = "0.9.0"
     }
 

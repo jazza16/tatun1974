@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// =============================================================================
+// SIPAGAR KITA — CUTOVER STEP 5: PERMANENT STORAGE VERSION GUARD
+// Bucket: jazzakallah.firebasestorage.app
+//
+// Seluruh unggahan file baru pada jalur operasional wajib menyertakan custom
+// metadata `appVersionCode` >= 37 (dibandingkan secara numerik via int(...)).
+// APK v2.3.0 sudah otomatis menyematkan metadata ini via CleanSlateVersionStamp.
+// =============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function hasMinStorageAppVersion() {
+      return request.resource != null
+          && request.resource.metadata != null
+          && 'appVersionCode' in request.resource.metadata
+          && request.resource.metadata['appVersionCode'].matches('^[0-9]+$')
+          && int(request.resource.metadata['appVersionCode']) >= 37;
+    }
+
+    match /surat_laporan/{reportId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && hasMinStorageAppVersion()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/jpg','image/png','application/pdf'];
+    }
+
+    match /arsip_eoffice/{tahun}/{bulan}/{kecamatan}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && hasMinStorageAppVersion()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+    }
+
+    match /arsip_eoffice/{tahun}/{bulan}/{kecamatan}/thumbnail/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && hasMinStorageAppVersion()
+        && request.resource.size < 512 * 1024
+        && request.resource.contentType in ['image/jpeg','image/jpg'];
+    }
+
+    match /e_office_mails/{subFolder}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && hasMinStorageAppVersion()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+    }
+
+    match /field_docs/{incidentId}/{docId}.jpg {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && hasMinStorageAppVersion()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+    }
+
+    match /dokumentasi/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && hasMinStorageAppVersion()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/jpg','image/png','application/pdf'];
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

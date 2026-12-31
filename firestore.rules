@@ -911,7 +911,7 @@ service cloud.firestore {
     // 11. Cloud Master Admin Configuration & Public Storage Endpoint / Dynamic Usage Guide Discovery
     match /app_settings/{docId} {
       allow get: if (docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide'])
-                 || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode']);
+                 || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode', 'clean_slate_epoch']);
       allow create, update: if isSignedIn()
                     && (
                       (

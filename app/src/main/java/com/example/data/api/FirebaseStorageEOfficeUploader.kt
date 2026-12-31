@@ -247,13 +247,16 @@ object FirebaseStorageEOfficeUploader {
                 .take(48)
             val storageFileName = "${safeId}_${safeFileBase}_${UUID.randomUUID().toString().take(6)}.$extension"
 
-            val metadata = StorageMetadata.Builder()
-                .setContentType(finalMimeType)
-                .setCustomMetadata("mailId", safeId)
-                .setCustomMetadata("mailType", mailType.name)
-                .setCustomMetadata("originalFileName", rawName.take(120))
-                .setCustomMetadata("archiveQuotaCapped5Mb", "true")
-                .build()
+            val metadata = com.example.util.CleanSlateVersionStamp.run {
+                StorageMetadata.Builder()
+                    .setContentType(finalMimeType)
+                    .setCustomMetadata("mailId", safeId)
+                    .setCustomMetadata("mailType", mailType.name)
+                    .setCustomMetadata("originalFileName", rawName.take(120))
+                    .setCustomMetadata("archiveQuotaCapped5Mb", "true")
+                    .withAppVersionCode()
+                    .build()
+            }
 
             Log.i(TAG, "Mengunggah $storageFileName (${finalBytes.size} bytes, $finalMimeType) ke Cloud Storage...")
 
@@ -484,14 +487,17 @@ object FirebaseStorageEOfficeUploader {
                 .take(40)
             val storageFileName = "${safeCmdId}_${safeSkPart}_${UUID.randomUUID().toString().take(6)}.$extension"
 
-            val metadata = StorageMetadata.Builder()
-                .setContentType(finalMimeType)
-                .setCustomMetadata("commandId", safeCmdId)
-                .setCustomMetadata("skNumber", skNumber.trim().take(120))
-                .setCustomMetadata("documentSource", "SETDA_SK_SKPDB")
-                .setCustomMetadata("originalFileName", rawName.take(120))
-                .setCustomMetadata("archiveQuotaCapped5Mb", "true")
-                .build()
+            val metadata = com.example.util.CleanSlateVersionStamp.run {
+                StorageMetadata.Builder()
+                    .setContentType(finalMimeType)
+                    .setCustomMetadata("commandId", safeCmdId)
+                    .setCustomMetadata("skNumber", skNumber.trim().take(120))
+                    .setCustomMetadata("documentSource", "SETDA_SK_SKPDB")
+                    .setCustomMetadata("originalFileName", rawName.take(120))
+                    .setCustomMetadata("archiveQuotaCapped5Mb", "true")
+                    .withAppVersionCode()
+                    .build()
+            }
 
             Log.i(TAG, "Mengunggah SK Resmi Setda $storageFileName (${finalBytes.size} bytes, $finalMimeType)...")
 

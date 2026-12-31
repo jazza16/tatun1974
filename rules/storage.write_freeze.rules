@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// =============================================================================
+// SIPAGAR KITA — CUTOVER STEP 2: TEMPORARY STORAGE WRITE FREEZE
+// Bucket: jazzakallah.firebasestorage.app
+//
+// Tujuan: Memblokir unggahan file baru dari APK lama selama jendela cutover
+// wipe operasional; Admin SDK (backend script) tetap dapat list & delete.
+// =============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /field_docs/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /dokumentasi/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /surat_laporan/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /arsip_eoffice/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /e_office_mails/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

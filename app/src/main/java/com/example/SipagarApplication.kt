@@ -30,6 +30,11 @@ class SipagarApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // STEP 0 (Clean Slate v2.3.0 / epoch 20270101): wajib sinkron paling awal
+        // SEBELUM AppDatabase, SipagarFirestore, WorkManager, dan listener aktif.
+        runCatching { com.example.util.CleanSlateManager.runSynchronousPreLaunchPurgeIfNeeded(this) }
+            .onFailure { Log.w(TAG, "CleanSlateManager di Application dilewati: ${it.message}") }
+
         try {
             // Pasang App Check provider sesuai build variant (Debug vs Play Integrity Release)
             // SEBELUM inisialisasi pertama FirebaseFirestore agar token provider terikat dengan benar.
@@ -69,6 +74,12 @@ class SipagarApplication : Application() {
                 com.example.data.sync.SlaMonitorScheduler.schedulePeriodic(this@SipagarApplication)
             } catch (t: Throwable) {
                 Log.w(TAG, "Penjadwalan pemantauan latar belakang di Application dilewati: ${t.message}")
+            }
+
+            // Additive listener remote Clean Slate epoch (tanpa perlu rilis APK baru di masa depan)
+            runCatching {
+                com.example.data.repository.CleanSlateEpochRepository.getInstance(this@SipagarApplication)
+                    .startListener()
             }
 
             // Warm up Room database & verify schema off the Main Thread
