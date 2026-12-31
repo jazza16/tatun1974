@@ -1826,6 +1826,36 @@ object FirestoreHelper {
                 purgedOrResetCount++
             }
         }
+        // Hook Reset Pra-Launching: dokumen app_settings/emergency_mode TIDAK dihapus,
+        // melainkan disetel kembali ke mode = "kondusif" (additive, non-blocking).
+        runCatching {
+            val uid = currentUid()?.trim().orEmpty()
+            if (uid.isNotBlank()) {
+                val docRef = db.collection(COLLECTION_APP_SETTINGS).document("emergency_mode")
+                suspendCancellableCoroutine<Unit> { cont ->
+                    db.runTransaction { tx ->
+                        val snap = tx.get(docRef)
+                        val nextVer = if (snap.exists()) {
+                            ((snap.getLong("version") ?: 0L).toInt().coerceAtLeast(0)) + 1
+                        } else {
+                            1
+                        }
+                        tx.set(
+                            docRef,
+                            mapOf(
+                                "mode" to "kondusif",
+                                "updatedAt" to System.currentTimeMillis(),
+                                "updatedBy" to uid,
+                                "updatedByName" to "Reset Pra-Launching",
+                                "version" to nextVer
+                            )
+                        )
+                    }.addOnCompleteListener {
+                        if (cont.isActive) cont.resume(Unit)
+                    }
+                }
+            }
+        }
         return purgedOrResetCount
     }
 

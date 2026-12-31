@@ -37,8 +37,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Groups
@@ -46,6 +49,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -232,6 +236,54 @@ private fun todayBoundsWib(): Pair<Long, Long> {
     val start = cal.timeInMillis
     cal.add(Calendar.DAY_OF_YEAR, 1)
     return start to cal.timeInMillis
+}
+
+private data class WeekRotationDay(
+    val dayIndex: Int, // 0 = Senin .. 6 = Minggu
+    val dayName: String,
+    val shortName: String,
+    val dateLabel: String,
+    val startOfDayMs: Long,
+    val endOfDayMs: Long,
+    val isToday: Boolean
+)
+
+private val WEEK_DAY_NAMES_ID = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+private val WEEK_DAY_SHORT_ID = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+
+private fun buildWeekDaysWib(weekOffset: Int = 0): List<WeekRotationDay> {
+    val (todayStart, _) = todayBoundsWib()
+    val dateFmt = SimpleDateFormat("d MMM", LOCALE_ID).apply { timeZone = WIB_ZONE }
+    val cal = Calendar.getInstance(WIB_ZONE).apply {
+        timeInMillis = todayStart
+        val dow = get(Calendar.DAY_OF_WEEK) // Calendar.SUNDAY = 1, MONDAY = 2 .. SATURDAY = 7
+        val daysSinceMonday = if (dow == Calendar.SUNDAY) 6 else dow - Calendar.MONDAY
+        add(Calendar.DAY_OF_YEAR, -daysSinceMonday + (weekOffset * 7))
+    }
+    return List(7) { index ->
+        val start = cal.timeInMillis
+        cal.add(Calendar.DAY_OF_YEAR, 1)
+        val end = cal.timeInMillis
+        WeekRotationDay(
+            dayIndex = index,
+            dayName = WEEK_DAY_NAMES_ID[index],
+            shortName = WEEK_DAY_SHORT_ID[index],
+            dateLabel = dateFmt.format(Date(start)),
+            startOfDayMs = start,
+            endOfDayMs = end,
+            isToday = start == todayStart
+        )
+    }
+}
+
+private fun weekRangeLabelWib(days: List<WeekRotationDay>, weekOffset: Int): String {
+    if (days.isEmpty()) return "Minggu Ini"
+    val range = "${days.first().dateLabel} – ${days.last().dateLabel}"
+    return when {
+        weekOffset == 0 -> "Minggu Ini ($range)"
+        weekOffset > 0 -> "+$weekOffset Minggu ($range)"
+        else -> "$weekOffset Minggu ($range)"
+    }
 }
 
 private fun shiftTypeHoursLabel(shiftType: String): String = when (shiftType.uppercase(Locale.ROOT)) {
@@ -465,11 +517,21 @@ fun ShiftPanel(
     }
 
     val (todayStart, todayEnd) = remember { todayBoundsWib() }
-    DisposableEffect(syncManager, context, todayStart, todayEnd) {
+    var selectedWeekOffset by remember { mutableStateOf(0) }
+    val weekDays = remember(selectedWeekOffset, todayStart) { buildWeekDaysWib(selectedWeekOffset) }
+    val weekStart = weekDays.first().startOfDayMs
+    val weekEnd = weekDays.last().endOfDayMs
+    val initialTodayIdx = remember(todayStart) {
+        buildWeekDaysWib(0).indexOfFirst { it.isToday }.coerceAtLeast(0)
+    }
+    var selectedDayIndex by remember { mutableStateOf(initialTodayIdx) }
+    val selectedDay = weekDays.getOrElse(selectedDayIndex) { weekDays.first() }
+
+    DisposableEffect(syncManager, context, weekStart, weekEnd) {
         syncManager.observeConnectivityAndSync(context, scope)
         val cloudReg = syncManager.observeTodayShiftsFromFirestore(
-            startOfDay = todayStart,
-            endOfDay = todayEnd,
+            startOfDay = weekStart,
+            endOfDay = weekEnd,
             scope = scope
         )
         onDispose {
@@ -481,6 +543,9 @@ fun ShiftPanel(
         .collectAsStateWithLifecycle(initialValue = null)
     val todayShifts by remember(shiftManager, todayStart, todayEnd) {
         shiftManager.getShiftsByDayFlow(todayStart, todayEnd)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val weekShifts by remember(shiftManager, weekStart, weekEnd) {
+        shiftManager.getShiftsByDayFlow(weekStart, weekEnd)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val myHistory by remember(shiftDao, officerNip) {
         shiftDao.getShiftHistoryByPetugasFlow(officerNip)
@@ -532,6 +597,7 @@ fun ShiftPanel(
     var serahTerimaDialog by remember { mutableStateOf(false) }
     var detailShift by remember { mutableStateOf<PUSShiftsEntity?>(null) }
     var resetTargetShift by remember { mutableStateOf<PUSShiftsEntity?>(null) }
+    var showApplyRotationDialog by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectableOfficers, officerNip, hasManualOfficerSelection, isAdminSession) {
@@ -562,6 +628,29 @@ fun ShiftPanel(
         todaySlotShifts.values.count { it != null && it.status != ShiftStatus.DITUTUP }
     }
 
+    val weekSlotCounts = remember(weekDays, weekShifts) {
+        weekDays.associate { day ->
+            val dayList = weekShifts.filter { it.tanggal >= day.startOfDayMs && it.tanggal < day.endOfDayMs }
+            val filled = listOf(ShiftType.PAGI, ShiftType.SIANG, ShiftType.MALAM).count { slot ->
+                val s = pickSlotShiftForDay(dayList, slot)
+                s != null && s.status != ShiftStatus.DITUTUP
+            }
+            day.dayIndex to filled
+        }
+    }
+    val totalWeekFilledSlots = remember(weekSlotCounts) { weekSlotCounts.values.sum() }
+    val selectedDayShifts = remember(weekShifts, selectedDay) {
+        weekShifts.filter { it.tanggal >= selectedDay.startOfDayMs && it.tanggal < selectedDay.endOfDayMs }
+    }
+    val selectedDaySlotShifts = remember(selectedDayShifts) {
+        listOf(ShiftType.PAGI, ShiftType.SIANG, ShiftType.MALAM).associateWith { slot ->
+            pickSlotShiftForDay(selectedDayShifts, slot)
+        }
+    }
+    val selectedDayFilledSlotCount = remember(selectedDaySlotShifts) {
+        selectedDaySlotShifts.values.count { it != null && it.status != ShiftStatus.DITUTUP }
+    }
+
     fun openOfficerPickerForSlot(slotType: String?) {
         if (!isAdminSession) {
             scope.launch {
@@ -572,7 +661,7 @@ fun ShiftPanel(
             }
             return
         }
-        val existingSlot = slotType?.let { todaySlotShifts[it] }
+        val existingSlot = slotType?.let { selectedDaySlotShifts[it] }
         if (existingSlot != null && existingSlot.status != ShiftStatus.DITUTUP) {
             val matchedLead = selectableOfficers.firstOrNull {
                 normalizeOfficerNip(it.nip) == normalizeOfficerNip(existingSlot.petugasNip)
@@ -866,14 +955,198 @@ fun ShiftPanel(
                     }
                 }
 
+                item(key = "weekly_day_selector") {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = HudCard),
+                        border = BorderStroke(1.dp, HudCyan.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("card_rotasi_piket_mingguan")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarMonth,
+                                        contentDescription = null,
+                                        tint = HudCyan,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "ROTASI PIKET (SENIN – MINGGU)",
+                                            color = HudCyan,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 0.4.sp
+                                        )
+                                        Text(
+                                            text = weekRangeLabelWib(weekDays, selectedWeekOffset),
+                                            color = HudTextSecondary,
+                                            fontSize = 9.5.sp
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { selectedWeekOffset -= 1 },
+                                        modifier = Modifier.testTag("btn_week_prev")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronLeft,
+                                            contentDescription = "Minggu sebelumnya",
+                                            tint = HudTextPrimary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { selectedWeekOffset += 1 },
+                                        modifier = Modifier.testTag("btn_week_next")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = "Minggu berikutnya",
+                                            tint = HudTextPrimary
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                weekDays.forEach { day ->
+                                    val isSelected = day.dayIndex == selectedDay.dayIndex
+                                    val filledCount = weekSlotCounts[day.dayIndex] ?: 0
+                                    val chipBorder = when {
+                                        isSelected -> HudCyan
+                                        day.isToday -> HudOrange.copy(alpha = 0.7f)
+                                        else -> HudBorder
+                                    }
+                                    val chipBg = when {
+                                        isSelected -> HudCyan.copy(alpha = 0.22f)
+                                        day.isToday -> HudOrange.copy(alpha = 0.08f)
+                                        else -> HudBg
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = chipBg,
+                                        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, chipBorder),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clickable { selectedDayIndex = day.dayIndex }
+                                            .testTag("chip_hari_${day.dayName.lowercase(LOCALE_ID)}")
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                if (day.isToday) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(6.dp)
+                                                            .background(HudOrange, CircleShape)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = day.dayName,
+                                                    color = if (isSelected) HudCyan else HudTextPrimary,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            Text(
+                                                text = "${day.dateLabel} • $filledCount/3",
+                                                color = when {
+                                                    filledCount >= 3 -> HudCyan
+                                                    isSelected -> HudTextPrimary.copy(alpha = 0.9f)
+                                                    else -> HudTextSecondary
+                                                },
+                                                fontSize = 9.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = buildString {
+                                        append("${selectedDay.dayName}, ${selectedDay.dateLabel}")
+                                        if (selectedDay.isToday) append(" (Hari Ini)")
+                                        append(" • $selectedDayFilledSlotCount/3 shift terisi")
+                                    },
+                                    color = HudTextPrimary,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isAdminSession && totalWeekFilledSlots > 0) {
+                                    TextButton(
+                                        onClick = { showApplyRotationDialog = true },
+                                        enabled = !isSaving,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_terapkan_rotasi_4_minggu")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Repeat,
+                                            contentDescription = null,
+                                            tint = HudOrange,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Ulangi 4 Mgg",
+                                            color = HudOrange,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 val shiftSlots = listOf(ShiftType.PAGI, ShiftType.SIANG, ShiftType.MALAM)
-                items(items = shiftSlots, key = { "slot_$it" }) { slotType ->
-                    val existing = todaySlotShifts[slotType]
+                items(items = shiftSlots, key = { "slot_${selectedDay.startOfDayMs}_$it" }) { slotType ->
+                    val existing = selectedDaySlotShifts[slotType]
                     if (existing != null && existing.status != ShiftStatus.DITUTUP) {
                         ShiftListItemCard(
                             shift = existing,
                             isAdminSession = isAdminSession,
                             canStartScheduled = canOperate &&
+                                selectedDay.isToday &&
                                 activeShift == null &&
                                 existing.status == ShiftStatus.TERJADWAL,
                             onAssignOfficerClick = { openOfficerPickerForSlot(slotType) },
@@ -886,8 +1159,9 @@ fun ShiftPanel(
                     } else {
                         EmptyShiftSlotCard(
                             shiftType = slotType,
+                            dayLabel = "${selectedDay.dayName}, ${selectedDay.dateLabel}",
                             isAdminSession = isAdminSession,
-                            canStart = canOperate && activeShift == null,
+                            canStart = canOperate && selectedDay.isToday && activeShift == null,
                             onAssignOfficerClick = { openOfficerPickerForSlot(slotType) },
                             onStartClick = {
                                 pendingStartShiftType = slotType
@@ -1035,6 +1309,7 @@ fun ShiftPanel(
             currentLead = pickerInitialLead ?: effectiveLeadOfficer,
             currentCompanions = pickerInitialCompanions,
             targetShiftType = targetSlot,
+            targetDayLabel = "${selectedDay.dayName}, ${selectedDay.dateLabel}",
             onDismiss = {
                 showOfficerPickerDialog = false
                 schedulingTargetShiftType = null
@@ -1047,13 +1322,14 @@ fun ShiftPanel(
                     selectedCompanionOfficers = newCompanions
                     hasManualOfficerSelection = true
                 } else {
+                    val targetDay = selectedDay
                     val teamNote = formatTeamPicketNote(newCompanions)
                     scope.launch {
                         isSaving = true
                         try {
                             val res = shiftManager.aturJadwalPetugasShift(
                                 shiftType = targetSlot,
-                                tanggal = System.currentTimeMillis(),
+                                tanggal = targetDay.startOfDayMs,
                                 petugasNip = newLead.nip,
                                 petugasName = newLead.name.ifBlank { "Petugas Pusdalops" },
                                 petugasRole = newLead.role.ifBlank { "Operator Pusdalops" },
@@ -1065,7 +1341,7 @@ fun ShiftPanel(
                                     " (+${newCompanions.size} tim)"
                                 } else ""
                                 snackbarHostState.showSnackbar(
-                                    "Petugas Shift $targetSlot diatur: ${newLead.name}$teamMsg.",
+                                    "Petugas Shift $targetSlot (${targetDay.dayName}, ${targetDay.dateLabel}) diatur: ${newLead.name}$teamMsg.",
                                     duration = SnackbarDuration.Short
                                 )
                                 syncManager.syncPendingToFirestore()
@@ -1081,6 +1357,86 @@ fun ShiftPanel(
                             isSaving = false
                         }
                     }
+                }
+            }
+        )
+    }
+
+    // DIALOG KONFIRMASI TERAPKAN ROTASI PIKET 4 MINGGU KE DEPAN (KHUSUS ADMIN)
+    if (showApplyRotationDialog && isAdminSession) {
+        AlertDialog(
+            onDismissRequest = { showApplyRotationDialog = false },
+            containerColor = HudCard,
+            title = {
+                Text(
+                    text = "Terapkan Rotasi Piket 4 Minggu?",
+                    color = HudTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Sebanyak $totalWeekFilledSlots slot petugas dari pola Senin–Minggu (${weekRangeLabelWib(weekDays, selectedWeekOffset)}) akan disalin sebagai jadwal piket berulang untuk 4 minggu ke depan dan disinkronkan ke seluruh perangkat.",
+                    color = HudTextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showApplyRotationDialog = false
+                        val templateSlots = weekDays.flatMap { day ->
+                            val dayList = weekShifts.filter { it.tanggal >= day.startOfDayMs && it.tanggal < day.endOfDayMs }
+                            listOf(ShiftType.PAGI, ShiftType.SIANG, ShiftType.MALAM).mapNotNull { slot ->
+                                val s = pickSlotShiftForDay(dayList, slot)
+                                if (s != null && s.status != ShiftStatus.DITUTUP) day to s else null
+                            }
+                        }
+                        if (templateSlots.isEmpty()) return@Button
+                        scope.launch {
+                            isSaving = true
+                            var appliedCount = 0
+                            try {
+                                for (weekAhead in 1..4) {
+                                    for ((day, template) in templateSlots) {
+                                        val targetCal = Calendar.getInstance(WIB_ZONE).apply {
+                                            timeInMillis = day.startOfDayMs
+                                            add(Calendar.DAY_OF_YEAR, weekAhead * 7)
+                                        }
+                                        val res = shiftManager.aturJadwalPetugasShift(
+                                            shiftType = template.shiftType,
+                                            tanggal = targetCal.timeInMillis,
+                                            petugasNip = template.petugasNip,
+                                            petugasName = template.petugasName,
+                                            petugasRole = template.petugasRole,
+                                            catatanShift = template.catatanShift,
+                                            isAdminSession = isAdminSession
+                                        )
+                                        if (res.isSuccess) appliedCount++
+                                    }
+                                }
+                                syncManager.syncPendingToFirestore()
+                                snackbarHostState.showSnackbar(
+                                    "Rotasi piket berhasil diterapkan ($appliedCount jadwal untuk 4 minggu ke depan).",
+                                    duration = SnackbarDuration.Short
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } finally {
+                                isSaving = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HudOrange)
+                ) {
+                    Text("Terapkan", color = HudBg, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showApplyRotationDialog = false }) {
+                    Text("Batal", color = HudTextSecondary)
                 }
             }
         )
@@ -1878,6 +2234,7 @@ private fun ShiftListItemCard(
 @Composable
 private fun EmptyShiftSlotCard(
     shiftType: String,
+    dayLabel: String? = null,
     isAdminSession: Boolean,
     canStart: Boolean,
     onAssignOfficerClick: () -> Unit,
@@ -1910,7 +2267,11 @@ private fun EmptyShiftSlotCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Belum ada petugas jaga tercatat",
+                        text = if (!dayLabel.isNullOrBlank()) {
+                            "Belum ada petugas jaga tercatat • $dayLabel"
+                        } else {
+                            "Belum ada petugas jaga tercatat"
+                        },
                         color = HudTextSecondary.copy(alpha = 0.7f),
                         fontSize = 10.sp
                     )
@@ -2430,6 +2791,7 @@ private fun SelectShiftOfficersDialog(
     currentLead: ShiftOfficerOption,
     currentCompanions: List<ShiftOfficerOption>,
     targetShiftType: String? = null,
+    targetDayLabel: String? = null,
     onDismiss: () -> Unit,
     onSave: (lead: ShiftOfficerOption, companions: List<ShiftOfficerOption>) -> Unit
 ) {
@@ -2489,7 +2851,8 @@ private fun SelectShiftOfficersDialog(
                         )
                         Text(
                             text = if (targetShiftType != null) {
-                                "${shiftTypeHoursLabel(targetShiftType)} WIB • Khusus Sesi Login Admin"
+                                val dayPrefix = targetDayLabel?.takeIf { it.isNotBlank() }?.let { "$it • " }.orEmpty()
+                                "$dayPrefix${shiftTypeHoursLabel(targetShiftType)} WIB • Khusus Sesi Login Admin"
                             } else {
                                 "Ketuk nama untuk petugas utama • centang Tim untuk piket bersama"
                             },

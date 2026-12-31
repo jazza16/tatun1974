@@ -66,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,11 +82,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.fcm.FcmTokenManager
 import com.example.data.local.OfficerAuthManager
+import com.example.data.repository.EmergencyModeState
+import com.example.data.repository.EmergencyModeSyncRepository
 import com.example.data.repository.EOfficeRepository
 import com.example.data.repository.IncidentCommandRecord
 import com.example.data.repository.IncidentCommandRepository
 import com.example.data.repository.PoskoLogisticsRepository
 import com.example.data.repository.TrcRapidAssessmentRepository
+import kotlinx.coroutines.launch
 import com.example.model.CitizenDisasterReport
 import com.example.model.EOfficeMailStatus
 import com.example.model.SignatureRequestRecord
@@ -161,6 +165,20 @@ internal fun OfficerCommandBarSection(
 
     val icsRepo = remember(context) { IncidentCommandRepository.getInstance(context) }
     val commandRecord by icsRepo.incidentCommand.collectAsStateWithLifecycle()
+    val emergencyModeRepo = remember(context) { EmergencyModeSyncRepository.getInstance(context) }
+    val emergencyModeState by emergencyModeRepo.state.collectAsStateWithLifecycle()
+    val isPureAdminForEmergencyMode = isOfficerLoggedIn && !isSandboxModeActive &&
+        !isDemoSessionActive &&
+        officerAuthManager.isAdminTteNotificationExcludedSession()
+    val isAdminForEmergencyMode = isOfficerLoggedIn && !isSandboxModeActive &&
+        !isDemoSessionActive &&
+        EmergencyModeSyncRepository.isAdminAuthorizedForToggle(
+            isAdminSessionActive = isPureAdminForEmergencyMode,
+            officerRole = officerRole
+        )
+    LaunchedEffect(emergencyModeRepo) {
+        emergencyModeRepo.startRealtimeListener()
+    }
     val trcRepo = remember(context) { TrcRapidAssessmentRepository.getInstance(context) }
     val trcAssessment by trcRepo.assessment.collectAsStateWithLifecycle()
 
@@ -244,9 +262,11 @@ internal fun OfficerCommandBarSection(
                 Spacer(modifier = Modifier.height(10.dp))
                 OfficerCommandBarIcsBanner(
                     commandRecord = commandRecord,
-                    icsRepo = icsRepo,
+                    emergencyModeState = emergencyModeState,
+                    emergencyModeRepo = emergencyModeRepo,
+                    isAdminForEmergencyMode = isAdminForEmergencyMode,
+                    isAdminSessionActive = isPureAdminForEmergencyMode,
                     officerName = officerName,
-                    officerBadgeId = officerBadgeId,
                     officerRole = officerRole,
                     onOpenTrcCommand = onOpenTrcCommand
                 )
@@ -1056,23 +1076,23 @@ private fun OfficerInfoSummaryCard(
 @Composable
 private fun OfficerCommandBarIcsBanner(
     commandRecord: IncidentCommandRecord,
-    icsRepo: IncidentCommandRepository,
+    emergencyModeState: EmergencyModeState,
+    emergencyModeRepo: EmergencyModeSyncRepository,
+    isAdminForEmergencyMode: Boolean,
+    isAdminSessionActive: Boolean,
     officerName: String,
-    officerBadgeId: String,
     officerRole: String,
     onOpenTrcCommand: (subTab: Int, instructionId: String?) -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val activePrimaryIcAlert by IcCommandNotificationHelper.activePrimaryAlert.collectAsStateWithLifecycle()
     val latestIcInstruction = commandRecord.icInstructions.firstOrNull()
     val hasUnackedPrimaryIc = activePrimaryIcAlert != null ||
         (latestIcInstruction != null &&
             !IcCommandNotificationHelper.isSeededDefaultId(latestIcInstruction.id) &&
             !IcCommandNotificationHelper.isInstructionAcknowledged(context, latestIcInstruction.id))
-    val isKondusif = commandRecord.status.equals(
-        IncidentCommandRecord.STATUS_KONDUSIF,
-        ignoreCase = true
-    )
+    val isKondusif = emergencyModeState.isKondusif
     val bannerBgColor = when {
         hasUnackedPrimaryIc -> Color(0xFF3B0D14)
         isKondusif -> Color(0xFF11261B)
@@ -1129,60 +1149,82 @@ private fun OfficerCommandBarIcsBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                val canToggleIcsBannerStatus = remember(officerRole) {
-                    UserRole.canEditIncidentCommanderAndSk(officerRole)
-                }
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1E1E1E),
-                    border = BorderStroke(
-                        1.dp,
-                        if (canToggleIcsBannerStatus) bannerBorderColor.copy(alpha = 0.6f) else Color(0xFF475569)
-                    ),
-                    modifier = Modifier
-                        .clickable {
-                            val nextStatus = if (isKondusif) {
-                                IncidentCommandRecord.STATUS_TANGGAP_DARURAT
-                            } else {
-                                IncidentCommandRecord.STATUS_KONDUSIF
+                if (isAdminForEmergencyMode) {
+                    val isSyncingMode = emergencyModeState.isSyncing
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFF1E1E1E),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSyncingMode) Color(0xFF64748B) else bannerBorderColor.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(enabled = !isSyncingMode) {
+                                val nextMode = if (isKondusif) {
+                                    EmergencyModeSyncRepository.MODE_DARURAT
+                                } else {
+                                    EmergencyModeSyncRepository.MODE_KONDUSIF
+                                }
+                                coroutineScope.launch {
+                                    val result = emergencyModeRepo.setEmergencyModeByAdmin(
+                                        targetMode = nextMode,
+                                        updatedByName = officerName,
+                                        isAdminSessionActive = isAdminSessionActive,
+                                        officerRole = officerRole
+                                    )
+                                    result.onSuccess { updated ->
+                                        val label = if (updated.isDarurat) "DARURAT" else "Kondusif"
+                                        Toast.makeText(
+                                            context,
+                                            "Mode pusat disinkronkan ke $label (v${updated.version}).",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(
+                                            context,
+                                            err.message ?: "Gagal memperbarui Mode Darurat di server.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
                             }
-                            val statusRes = icsRepo.updateIncidentHeaderAndStatus(
-                                incidentName = commandRecord.incidentName,
-                                location = commandRecord.location,
-                                status = nextStatus,
-                                officerName = officerName,
-                                officerNip = officerBadgeId,
-                                officerRole = officerRole
-                            )
-                            statusRes.onSuccess { updated ->
-                                Toast.makeText(
-                                    context,
-                                    "Status Komando SKPDB diperbarui ke ${updated.status}.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }.onFailure { err ->
-                                Toast.makeText(
-                                    context,
-                                    err.message ?: "Perubahan status ditolak oleh Aturan Mutlak SKPDB.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
-                        .testTag("btn_toggle_ics_banner_status")
-                ) {
-                    Text(
-                        text = when {
-                            !canToggleIcsBannerStatus -> "🔒 Status SKPDB"
-                            isKondusif -> "Ubah ke Darurat ⇄"
-                            else -> "Ubah ke Kondusif ⇄"
-                        },
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (canToggleIcsBannerStatus) Color(0xFFE2E8F0) else Color(0xFF94A3B8),
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                            .testTag("btn_toggle_ics_banner_status")
+                    ) {
+                        Text(
+                            text = when {
+                                isSyncingMode -> "Menyimpan..."
+                                isKondusif -> "Ubah ke Darurat ⇄"
+                                else -> "Ubah ke Kondusif ⇄"
+                            },
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSyncingMode) Color(0xFF94A3B8) else Color(0xFFE2E8F0),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isKondusif) Color(0xFF143524) else Color(0xFF45161A),
+                        border = BorderStroke(
+                            1.dp,
+                            bannerBorderColor.copy(alpha = 0.65f)
+                        ),
+                        modifier = Modifier.testTag("badge_ics_banner_readonly_status")
+                    ) {
+                        Text(
+                            text = if (isKondusif) "Kondusif" else "DARURAT",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isKondusif) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 

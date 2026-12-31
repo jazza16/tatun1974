@@ -870,10 +870,42 @@ service cloud.firestore {
           && (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 150));
     }
 
+    function isValidEmergencyMode(data) {
+      return data.keys().hasAll(['mode', 'updatedAt', 'updatedBy', 'updatedByName', 'version'])
+          && data.keys().hasOnly(['mode', 'updatedAt', 'updatedBy', 'updatedByName', 'version'])
+          && data.mode in ['kondusif', 'darurat']
+          && data.updatedAt is int
+          && data.updatedAt > 0
+          && data.updatedBy is string
+          && data.updatedBy.size() >= 1
+          && data.updatedBy.size() <= 128
+          && data.updatedByName is string
+          && data.updatedByName.size() >= 1
+          && data.updatedByName.size() <= 150
+          && data.version is int
+          && data.version >= 1;
+    }
+
+    function isStrictEmergencyModeAdminRole(role) {
+      return role is string
+          && !role.matches('(?i).*administrasi.*')
+          && (
+            role.matches('(?i)^\\s*(super[\\s_-]*admin|administrator|admin([\\s_-]+(it|sistem|system|utama|pusat))?)\\s*$')
+            || role.matches('(?i)^\\s*manajer\\s+pusdalops([\\s_-]*pb)?\\s*$')
+          );
+    }
+
+    function hasStrictEmergencyModeAdminAccess() {
+      return isSignedIn() && (
+        isStrictEmergencyModeAdminRole(officerDocRoleByUid())
+        || ('role' in request.auth.token && isStrictEmergencyModeAdminRole(request.auth.token.role))
+      );
+    }
+
     // 11. Cloud Master Admin Configuration & Public Storage Endpoint / Dynamic Usage Guide Discovery
     match /app_settings/{docId} {
       allow get: if (docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide'])
-                 || (isSignedIn() && docId == 'backup_schedule');
+                 || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode']);
       allow create, update: if isSignedIn()
                     && (
                       (
@@ -909,6 +941,12 @@ service cloud.firestore {
                            ])
                         && incoming().updatedByUid == request.auth.uid
                         && isValidBackupScheduleConfig(incoming())
+                      )
+                      || (
+                        docId == 'emergency_mode'
+                        && hasStrictEmergencyModeAdminAccess()
+                        && incoming().updatedBy == request.auth.uid
+                        && isValidEmergencyMode(incoming())
                       )
                     );
       allow list, delete: if false;
