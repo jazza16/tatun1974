@@ -96,32 +96,7 @@ fun ShelterFacilityPanel(
     val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
     val incidentSummary by summaryRepo.observeSummary().collectAsStateWithLifecycle(initialValue = summaryRepo.getSnapshot())
 
-    LaunchedEffect(poskoUnits, facilities.isEmpty()) {
-        if (facilities.isEmpty() && poskoUnits.isNotEmpty()) {
-            poskoUnits.forEach { unit ->
-                val mck = kotlin.math.max(2, unit.totalJiwa / 25)
-                val isWaterCritical = unit.district in listOf("Kota Mukomuko", "Teramang Jaya")
-                val isOvercapacity = unit.occupancyPercent >= 85 || (unit.maxCapacity in 1..unit.totalJiwa)
-                val entity = ShelterFacilityEntity(
-                    facilityId = "SHELTER-${unit.poskoId}",
-                    poskoId = unit.poskoId,
-                    poskoName = unit.poskoName,
-                    mckCount = mck,
-                    mckStatus = if (isOvercapacity) "PADAT" else "BAIK",
-                    cleanWaterStatus = if (isWaterCritical) "KRITIS" else "CUKUP",
-                    publicKitchenActive = unit.totalJiwa > 0,
-                    capacityMax = if (unit.maxCapacity > 0) unit.maxCapacity else 200,
-                    currentOccupancy = unit.totalJiwa,
-                    overcapacityAlert = isOvercapacity,
-                    catatanFasilitas = if (isWaterCritical) "Perlu droping tangki air bersih tambahan BPBD" else "Fasilitas MCK & sanitasi operasional",
-                    petugasNip = officerNip.ifBlank { "198803152010011002" },
-                    petugasName = officerName.ifBlank { "Petugas Posko" },
-                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
-                )
-                dao.upsertFacility(entity)
-            }
-        }
-    }
+    // Clean Slate v2.3.0: fasilitas shelter dimulai kosong tanpa auto-seed dummy PENDING_RELAY.
 
     var showAddDialog by remember { mutableStateOf(false) }
     var poskoNameInput by remember { mutableStateOf("") }
@@ -146,7 +121,7 @@ fun ShelterFacilityPanel(
     val activeKitchenCount = if (facilities.isNotEmpty()) {
         facilities.count { it.publicKitchenActive }
     } else {
-        poskoUnits.count { it.totalJiwa > 0 }.coerceAtLeast(3)
+        poskoUnits.count { it.totalJiwa > 0 }
     }
 
     LazyColumn(

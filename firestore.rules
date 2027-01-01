@@ -411,7 +411,8 @@ service cloud.firestore {
                     && incoming().keys().hasAll(['userId', 'districtName', 'weatherCondition'])
                     && incoming().keys().hasOnly(['id', 'userId', 'districtId', 'districtName', 'reporterName', 'weatherCondition', 'notes', 'upvotes', 'createdAt', 'updatedAt', 'appVersionCode', 'appVersionName'])
                     && isValidCommunityReport(incoming());
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(reportId)
                     && isValidCommunityReport(incoming())
                     && incoming().userId == existing().userId
@@ -419,7 +420,8 @@ service cloud.firestore {
                       (existing().userId == request.auth.uid
                         && incoming().diff(existing()).affectedKeys().hasOnly(['districtId', 'districtName', 'reporterName', 'weatherCondition', 'notes', 'upvotes', 'updatedAt', 'appVersionCode', 'appVersionName']))
                       || incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt', 'appVersionCode', 'appVersionName'])
-                    );
+                    )
+      );
       allow delete: if isSignedIn() && isValidId(reportId) && existing().userId == request.auth.uid;
     }
 
@@ -441,7 +443,8 @@ service cloud.firestore {
                          'appVersionCode', 'appVersionName'
                        ])
                     && isValidCitizenDisasterReport(incoming());
-      allow update: if isValidId(reportId)
+      allow update: if (
+isValidId(reportId)
                     && (!('id' in existing()) || existing().id == '' || incoming().id == existing().id)
                     && (!('authorUid' in existing()) || existing().authorUid == '' || incoming().authorUid == existing().authorUid)
                     && (!('timestamp' in existing()) || !('timestamp' in incoming()) || incoming().timestamp == existing().timestamp)
@@ -536,7 +539,8 @@ service cloud.firestore {
                              'appVersionCode', 'appVersionName'
                            ])
                       )
-                    );
+                    )
+      );
       allow delete: if isSignedIn() && isValidId(reportId) && existing().authorUid == request.auth.uid;
     }
 
@@ -765,7 +769,8 @@ service cloud.firestore {
                          'appVersionCode', 'appVersionName'
                        ])
                     && isValidDeviceSecuritySession(incoming());
-      allow update: if isValidId(officerNip)
+      allow update: if (
+isValidId(officerNip)
                     && (!('officerNip' in existing()) || incoming().officerNip == existing().officerNip)
                     && incoming().keys().hasAll(['sessionId', 'ownerUid', 'officerNip', 'accessGranted', 'timestamp'])
                     && incoming().keys().hasOnly([
@@ -787,7 +792,8 @@ service cloud.firestore {
                          || existing().ownerUid == incoming().ownerUid
                          || existing().ownerUid == officerNip
                          || existing().ownerUid == ('officer_nip_' + officerNip)
-                       );
+                       )
+      );
       allow delete: if isValidId(officerNip)
                     && (
                          (isSignedIn() && existing().ownerUid == request.auth.uid)
@@ -813,7 +819,8 @@ service cloud.firestore {
                          'appVersionCode', 'appVersionName'
                        ])
                     && isValidOfficerSession(incoming());
-      allow update: if isValidId(sessionId)
+      allow update: if (
+isValidId(sessionId)
                     && (!('nip' in existing()) || incoming().nip == existing().nip)
                     && incoming().keys().hasAll(['nip', 'device_name', 'os_version', 'login_time', 'is_active'])
                     && incoming().keys().hasOnly([
@@ -835,7 +842,8 @@ service cloud.firestore {
                          || existing().ownerUid == incoming().ownerUid
                          || existing().ownerUid == existing().nip
                          || existing().ownerUid == ('officer_nip_' + existing().nip)
-                       );
+                       )
+      );
       allow delete: if isValidId(sessionId)
                     && (
                          isSignedIn()
@@ -965,6 +973,12 @@ service cloud.firestore {
                         && incoming().updatedBy == request.auth.uid
                         && isValidEmergencyMode(incoming())
                       )
+                      || (
+                        docId == 'clean_slate_epoch'
+                        && hasStrictEmergencyModeAdminAccess(incoming())
+                        && incoming().epoch is int
+                        && incoming().epoch > 0
+                      )
                     );
       allow list, delete: if false;
     }
@@ -991,7 +1005,8 @@ service cloud.firestore {
     match /device_login_activities/{activityId} {
       allow get: if isValidId(activityId);
       allow list: if true;
-      allow create: if isValidId(activityId)
+      allow create: if (
+isValidId(activityId)
                     && incoming().keys().hasAll([
                          'activityId', 'ownerUid', 'officerNip', 'loginMethod',
                          'loginStatus', 'action', 'timestamp'
@@ -1010,7 +1025,8 @@ service cloud.firestore {
                     && (
                          (isSignedIn() && incoming().ownerUid == request.auth.uid)
                          || (!isSignedIn() && incoming().ownerUid == ('officer_nip_' + incoming().officerNip))
-                       );
+                       )
+      );
       allow update: if false;
       allow delete: if isValidId(activityId)
                     && (
@@ -1169,7 +1185,8 @@ service cloud.firestore {
                        ])
                     && isValidIncidentCommand(incoming())
                     && isAuthorizedIcEditorRole(incoming().updatedByRole);
-      allow update: if isValidId(commandId)
+      allow update: if (
+isValidId(commandId)
                     && incoming().id == commandId
                     && incoming().id == existing().id
                     && incoming().keys().hasOnly([
@@ -1200,7 +1217,8 @@ service cloud.firestore {
                               'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
                               'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt'
                             ])
-                       );
+                       )
+      );
       allow delete: if isSignedIn() && isValidId(commandId) && isAuthorizedIcEditorRole(existing().updatedByRole);
     }
 
@@ -1315,7 +1333,8 @@ service cloud.firestore {
                          'appVersionCode', 'appVersionName'
                        ])
                     && isValidEOfficeIncomingMail(incoming());
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(mailId)
                     && incoming().id == mailId
                     && incoming().id == existing().id
@@ -1348,7 +1367,8 @@ service cloud.firestore {
                            && (existing().status == 'Didisposisi' || isEOfficeDisposisiAuthorityRole(incoming().selesai_by_role))
                            && isEOfficeOfficerRole(incoming().selesai_by_role)
                          )
-                       );
+                       )
+      );
       // Immutable official correspondence archive: Koord. Administrasi / Operator & callers cannot delete records
       allow delete: if false;
     }
@@ -1375,7 +1395,8 @@ service cloud.firestore {
                          'appVersionCode', 'appVersionName'
                        ])
                     && isValidEOfficeOutgoingMail(incoming());
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(mailId)
                     && incoming().id == mailId
                     && incoming().id == existing().id
@@ -1412,7 +1433,8 @@ service cloud.firestore {
                            && incoming().tte_status == 'REVOKED'
                            && isEOfficeDisposisiAuthorityRole(incoming().updated_by_role)
                          )
-                       );
+                       )
+      );
       // Immutable official archive: Koord. Administrasi / Operator & callers cannot delete records
       allow delete: if false;
     }
@@ -1446,7 +1468,8 @@ service cloud.firestore {
       // bulk list tetap dikunci hanya untuk petugas yang login agar arsip tidak bisa di-scrape publik.
       allow get: if isValidId(docId);
       allow list: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if (
+isSignedIn()
                     && isValidId(docId)
                     && incoming().doc_id == docId
                     && incoming().status == 'VALID'
@@ -1460,9 +1483,11 @@ service cloud.firestore {
                          'mail_id', 'verify_url', 'tte_level', 'created_by', 'created_by_role', 'created_at',
                          'appVersionCode', 'appVersionName'
                        ])
-                    && isValidDigitalSignature(incoming());
+                    && isValidDigitalSignature(incoming())
+      );
       // Only leadership (Manajer / Sekretaris / Kalak / Pengawas) can revoke a VALID signature; core identity fields are strictly immutable
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(docId)
                     && existing().status == 'VALID'
                     && incoming().status == 'REVOKED'
@@ -1474,7 +1499,8 @@ service cloud.firestore {
                     && ('revoked_by' in incoming()) && incoming().revoked_by is string && incoming().revoked_by.size() >= 1 && incoming().revoked_by.size() <= 150
                     && (!('revoked_by_nip' in incoming()) || (incoming().revoked_by_nip is string && incoming().revoked_by_nip.size() <= 64))
                     && ('revoked_reason' in incoming()) && incoming().revoked_reason is string && incoming().revoked_reason.size() >= 3 && incoming().revoked_reason.size() <= 500
-                    && ('revoked_at' in incoming()) && incoming().revoked_at is int && incoming().revoked_at > 0;
+                    && ('revoked_at' in incoming()) && incoming().revoked_at is int && incoming().revoked_at > 0
+      );
       allow delete: if false;
     }
 
@@ -1539,7 +1565,8 @@ service cloud.firestore {
                        ])
                     && isValidSignatureRequest(incoming());
       // Per-transition affectedKeys().hasOnly() keeps all immutable metadata locked & expression count low
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(requestId)
                     && incoming().timestamp is int
                     && (
@@ -1583,7 +1610,8 @@ service cloud.firestore {
                            && ('revoked_reason' in incoming()) && incoming().revoked_reason is string && incoming().revoked_reason.size() >= 3 && incoming().revoked_reason.size() <= 500
                            && ('revoked_at' in incoming()) && incoming().revoked_at is int && incoming().revoked_at > 0
                          )
-                       );
+                       )
+      );
       allow delete: if false;
     }
 
@@ -2281,7 +2309,8 @@ service cloud.firestore {
 
     match /vulnerable_evac_priorities/{recordId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if (
+isSignedIn()
                     && isValidId(recordId)
                     && incoming().recordId == recordId
                     && incoming().pdpConsentConfirmed == true
@@ -2295,8 +2324,10 @@ service cloud.firestore {
                     && (!('latitude' in incoming()) || (incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90))
                     && (!('longitude' in incoming()) || (incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180))
                     && isOptRecordedByNip()
-                    && isVulnerableEvacOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
+                    && isVulnerableEvacOfficerRole(incoming().recordedByRole)
+      );
+      allow update: if (
+isSignedIn()
                     && isValidId(recordId)
                     && incoming().recordId == recordId
                     && incoming().pdpConsentConfirmed == true
@@ -2311,7 +2342,8 @@ service cloud.firestore {
                     && (!('latitude' in incoming()) || (incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90))
                     && (!('longitude' in incoming()) || (incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180))
                     && isOptRecordedByNip()
-                    && isVulnerableEvacOfficerRole(incoming().recordedByRole);
+                    && isVulnerableEvacOfficerRole(incoming().recordedByRole)
+      );
       allow delete: if false; // Audit trail & kepatuhan UU PDP No. 27/2022
     }
 
@@ -2326,7 +2358,8 @@ service cloud.firestore {
 
     match /jitupasna_damage_records/{damageId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if (
+isSignedIn()
                     && isValidId(damageId)
                     && incoming().damageId == damageId
                     && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
@@ -2339,8 +2372,10 @@ service cloud.firestore {
                     && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
                     && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
+                    && isJitupasnaOfficerRole(incoming().recordedByRole)
+      );
+      allow update: if (
+isSignedIn()
                     && isValidId(damageId)
                     && incoming().damageId == damageId
                     && incoming().createdAt == existing().createdAt
@@ -2359,13 +2394,15 @@ service cloud.firestore {
                     && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
                     && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole);
+                    && isJitupasnaOfficerRole(incoming().recordedByRole)
+      );
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
     }
 
     match /jitupasna_loss_records/{lossId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if (
+isSignedIn()
                     && isValidId(lossId)
                     && incoming().lossId == lossId
                     && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
@@ -2377,8 +2414,10 @@ service cloud.firestore {
                     && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
                     && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
+                    && isJitupasnaOfficerRole(incoming().recordedByRole)
+      );
+      allow update: if (
+isSignedIn()
                     && isValidId(lossId)
                     && incoming().lossId == lossId
                     && incoming().createdAt == existing().createdAt
@@ -2396,7 +2435,8 @@ service cloud.firestore {
                     && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
                     && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole);
+                    && isJitupasnaOfficerRole(incoming().recordedByRole)
+      );
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
     }
 
@@ -2411,7 +2451,8 @@ service cloud.firestore {
 
     match /r3p_program_items/{programId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if (
+isSignedIn()
                     && isValidId(programId)
                     && incoming().programId == programId
                     && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
@@ -2424,8 +2465,10 @@ service cloud.firestore {
                     && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
                     && isOptRecordedByNip()
                     && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
-                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole)
+      );
+      allow update: if (
+isSignedIn()
                     && isValidId(programId)
                     && incoming().programId == programId
                     && incoming().createdAt == existing().createdAt
@@ -2445,7 +2488,8 @@ service cloud.firestore {
                     && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
                     && isOptRecordedByNip()
                     && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
-                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole)
+      );
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
     }
 
@@ -2552,7 +2596,8 @@ service cloud.firestore {
 
     match /road_block_reports/{blockId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if (
+isSignedIn()
                     && isValidId(blockId)
                     && incoming().blockId == blockId
                     && incoming().obstacleTypeCode in ['FLOOD', 'LANDSLIDE', 'FALLEN_TREE', 'BRIDGE_COLLAPSE', 'DEBRIS_EARTHQUAKE', 'OTHER']
@@ -2561,8 +2606,10 @@ service cloud.firestore {
                     && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
                     && incoming().isSimulation is bool
                     && (!('reportedByNip' in incoming()) || (incoming().reportedByNip is string && incoming().reportedByNip.size() <= 40))
-                    && isRoutingOrSarOfficerRole(incoming().reportedByRole);
-      allow update: if isSignedIn()
+                    && isRoutingOrSarOfficerRole(incoming().reportedByRole)
+      );
+      allow update: if (
+isSignedIn()
                     && isValidId(blockId)
                     && incoming().blockId == blockId
                     && incoming().createdAt == existing().createdAt
@@ -2572,7 +2619,8 @@ service cloud.firestore {
                     && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
                     && incoming().isSimulation is bool
                     && (!('reportedByNip' in incoming()) || (incoming().reportedByNip is string && incoming().reportedByNip.size() <= 40))
-                    && isRoutingOrSarOfficerRole(incoming().reportedByRole);
+                    && isRoutingOrSarOfficerRole(incoming().reportedByRole)
+      );
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
     }
 
@@ -2621,14 +2669,16 @@ service cloud.firestore {
                     && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
                     && incoming().approvalStatus == 'PENDING'
                     && incoming().isSimulation is bool;
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(accountId)
                     && incoming().accountId == accountId
                     && incoming().createdAt == existing().createdAt
                     && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
                     && incoming().approvalStatus in ['PENDING', 'APPROVED', 'REVOKED']
                     && (incoming().approvalStatus == 'PENDING' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 1))
-                    && incoming().isSimulation is bool;
+                    && incoming().isSimulation is bool
+      );
       allow delete: if false; // Audit trail akun eksternal
     }
 
@@ -2747,14 +2797,16 @@ service cloud.firestore {
                     && incoming().reason is string && incoming().reason.size() >= 10 && incoming().reason.size() <= 500
                     && incoming().expiresAt is int && incoming().expiresAt > incoming().activatedAt
                     && isKalaksaDelegatorRole(incoming().delegatorRole);
-      allow update: if isSignedIn()
+      allow update: if (
+isSignedIn()
                     && isValidId(mandateId)
                     && incoming().mandateId == mandateId
                     && incoming().status in ['ACTIVE', 'REVOKED', 'EXPIRED']
                     && (
                       isKalaksaDelegatorRole(incoming().delegatorRole)
                       || (incoming().status == 'EXPIRED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'appVersionCode', 'appVersionName']))
-                    );
+                    )
+      );
       allow delete: if false; // Audit trail permanen
     }
 
@@ -2905,14 +2957,16 @@ service cloud.firestore {
     // 43. Modul Manajemen Shift Petugas Pusdalops & Checklist Kesiapan Harian
     match /pusdalops_shifts/{shiftId} {
       allow read: if isSignedIn();
-      allow create, update: if canActAsBpbdOfficer()
+      allow create, update: if (
+canActAsBpbdOfficer()
           && request.resource.data.shiftType in ['PAGI', 'SIANG', 'MALAM']
           && request.resource.data.petugasNip is string
           && request.resource.data.jamMulai is number
           && request.resource.data.jamSelesai is number
           && (!('status' in request.resource.data)
               || request.resource.data.status in ['TERJADWAL', 'AKTIF', 'SELESAI', 'DITUTUP'])
-          && isNonPublicRoleIfPresent(request.resource.data, 'petugasRole');
+          && isNonPublicRoleIfPresent(request.resource.data, 'petugasRole')
+      );
       allow delete: if false;
     }
 

@@ -18,38 +18,38 @@ import kotlin.math.abs
  * Distribusi Logistik, Kesiapan Aset TRC, dan Status Kesehatan Posko.
  */
 data class IncidentSummaryData(
-    // 1. Posko, Pengungsi & Kelompok Rentan (SSOT: 17 Posko, 110 Pengungsi, Rentan 42)
-    val totalPengungsi: Int = 110,
-    val totalPoskoAktif: Int = 17,
-    val totalKelompokRentan: Int = 42,
-    val balita: Int = 20,
-    val lansia: Int = 16,
-    val ibuHamil: Int = 4,
-    val disabilitas: Int = 2,
+    // 1. Posko, Pengungsi & Kelompok Rentan (SSOT dinamis — 0 saat Clean Slate)
+    val totalPengungsi: Int = 0,
+    val totalPoskoAktif: Int = 0,
+    val totalKelompokRentan: Int = 0,
+    val balita: Int = 0,
+    val lansia: Int = 0,
+    val ibuHamil: Int = 0,
+    val disabilitas: Int = 0,
     val primaryDistrict: String = "Kota Mukomuko",
 
-    // 2. Kerusakan Fisik Rumah DALA (SSOT: 61 Rmh = 8 RB + 19 RS + 34 RR)
-    val totalRumahRusak: Int = 61,
-    val houseHeavyDamaged: Int = 8,
-    val houseModerateDamaged: Int = 19,
-    val houseLightDamaged: Int = 34,
-    val estimatedLossIdr: Long = 1_650_000_000L,
+    // 2. Kerusakan Fisik Rumah DALA (0 saat Clean Slate)
+    val totalRumahRusak: Int = 0,
+    val houseHeavyDamaged: Int = 0,
+    val houseModerateDamaged: Int = 0,
+    val houseLightDamaged: Int = 0,
+    val estimatedLossIdr: Long = 0L,
 
     // 3. Logistik Tersalur (Distribusi NIK + Mutasi Gudang Outbound)
-    val totalLogistikTersalur: Int = 9,
+    val totalLogistikTersalur: Int = 0,
 
     // 4. Aset / Peralatan TRC (tabel trc_assets)
-    val totalAsetTotal: Int = 5,
-    val totalAsetSiap: Int = 3,
-    val totalAsetDeploy: Int = 2,
+    val totalAsetTotal: Int = 0,
+    val totalAsetSiap: Int = 0,
+    val totalAsetDeploy: Int = 0,
 
     // 5. Kesehatan Posko & Status KLB
     val statusKlbRingkas: String = "NORMAL",
     val klbAlasanRingkas: String = "Terkendali",
 
-    // 6. Shelter & Sanitasi (bukan 0 statis)
-    val shelterOvercapacityCount: Int = 1,
-    val shelterWaterCriticalCount: Int = 2,
+    // 6. Shelter & Sanitasi
+    val shelterOvercapacityCount: Int = 0,
+    val shelterWaterCriticalCount: Int = 0,
 
     // 7. Metadata Transparansi Publik
     val dataSourceLabel: String = "SSOT Pusdalops-PB & DALA Mukomuko",
@@ -143,47 +143,37 @@ class IncidentSummaryRepository private constructor(
         facilities: List<com.example.data.local.ShelterFacilityEntity>,
         healthReports: List<com.example.data.local.ShelterHealthDailyEntity>
     ): IncidentSummaryData {
-        // 1. Posko & Pengungsi (Baseline: 17 Posko, 110 Pengungsi, Rentan 42)
+        // 1. Posko & Pengungsi (tanpa baseline dummy)
         val evacuees = if (assessment.totalEvacuees > 0) {
             assessment.totalEvacuees
         } else {
-            poskoUnits.sumOf { it.totalJiwa }.coerceAtLeast(110)
+            poskoUnits.sumOf { it.totalJiwa }
         }
 
-        val activePoskoCount = poskoUnits.size.coerceAtLeast(17)
+        val activePoskoCount = poskoUnits.count { it.totalJiwa > 0 }
 
         val rentanSum = assessment.totalVulnerable.takeIf { it > 0 }
             ?: (assessment.balita + assessment.lansia + assessment.ibuHamil + assessment.disabilitas).takeIf { it > 0 }
-            ?: 42
+            ?: poskoUnits.sumOf { it.balita + it.lansia + it.ibuHamil + it.disabilitas }
 
-        // 2. Rumah Rusak DALA (Baseline: 61 Rmh = 8 RB + 19 RS + 34 RR)
-        val heavy = assessment.houseHeavy.coerceAtLeast(8)
-        val moderate = assessment.houseModerate.coerceAtLeast(19)
-        val light = assessment.houseLight.coerceAtLeast(34)
-        val totalDamaged = (heavy + moderate + light).coerceAtLeast(61)
-        val loss = if (assessment.estimatedLossIdr > 0) assessment.estimatedLossIdr else 1_650_000_000L
+        // 2. Rumah Rusak DALA (tanpa baseline dummy)
+        val heavy = assessment.houseHeavy.coerceAtLeast(0)
+        val moderate = assessment.houseModerate.coerceAtLeast(0)
+        val light = assessment.houseLight.coerceAtLeast(0)
+        val totalDamaged = heavy + moderate + light
+        val loss = assessment.estimatedLossIdr.coerceAtLeast(0L)
 
         // 3. Logistik Tersalur (Distribusi NIK + Outbound movements)
         val distTotal = distributions.sumOf { it.quantity }
         val outboundTotal = movements
             .filter { it.quantityDelta < 0 || it.movementType.contains("OUT") || it.movementType.contains("DISTRIBUSI") }
             .sumOf { abs(it.quantityDelta) }
-        val totalLogistik = (distTotal + outboundTotal).coerceAtLeast(9)
+        val totalLogistik = distTotal + outboundTotal
 
         // 4. Aset / Peralatan TRC
-        val totalAssets: Int
-        val readyAssets: Int
-        val deployAssets: Int
-        if (assets.isNotEmpty()) {
-            totalAssets = assets.size
-            readyAssets = assets.count { it.status == TrcAssetStatus.READY }
-            deployAssets = assets.count { it.status == TrcAssetStatus.IN_USE }
-        } else {
-            // Default baseline peralatan TRC aktif di posko darurat Mukomuko
-            totalAssets = 5
-            readyAssets = 3
-            deployAssets = 2
-        }
+        val totalAssets = assets.size
+        val readyAssets = assets.count { it.status == TrcAssetStatus.READY }
+        val deployAssets = assets.count { it.status == TrcAssetStatus.IN_USE }
 
         // 5. Status KLB Kesehatan Posko
         val now = System.currentTimeMillis()
@@ -202,17 +192,17 @@ class IncidentSummaryRepository private constructor(
             }
         }
 
-        // 6. Fasilitas Shelter & Sanitasi (bukan 0 statis)
+        // 6. Fasilitas Shelter & Sanitasi
         val overcapacity = if (facilities.isNotEmpty()) {
             facilities.count { it.currentOccupancy > it.capacityMax || it.overcapacityAlert }
         } else {
-            poskoUnits.count { it.occupancyPercent >= 85 || it.totalJiwa > it.maxCapacity }.coerceAtLeast(1)
+            poskoUnits.count { it.totalJiwa > 0 && (it.occupancyPercent >= 85 || it.totalJiwa > it.maxCapacity) }
         }
 
         val waterCritical = if (facilities.isNotEmpty()) {
             facilities.count { it.cleanWaterStatus != "CUKUP" }
         } else {
-            poskoUnits.count { it.district in listOf("Kota Mukomuko", "Teramang Jaya") }.coerceAtLeast(2)
+            0
         }
 
         val nowIso = SimpleDateFormat("yyyy-MM-dd HH:mm 'WIB'", Locale("id", "ID")).format(Date())
@@ -221,10 +211,10 @@ class IncidentSummaryRepository private constructor(
             totalPengungsi = evacuees,
             totalPoskoAktif = activePoskoCount,
             totalKelompokRentan = rentanSum,
-            balita = assessment.balita.coerceAtLeast(20),
-            lansia = assessment.lansia.coerceAtLeast(16),
-            ibuHamil = assessment.ibuHamil.coerceAtLeast(4),
-            disabilitas = assessment.disabilitas.coerceAtLeast(2),
+            balita = assessment.balita.takeIf { it > 0 } ?: poskoUnits.sumOf { it.balita },
+            lansia = assessment.lansia.takeIf { it > 0 } ?: poskoUnits.sumOf { it.lansia },
+            ibuHamil = assessment.ibuHamil.takeIf { it > 0 } ?: poskoUnits.sumOf { it.ibuHamil },
+            disabilitas = assessment.disabilitas.takeIf { it > 0 } ?: poskoUnits.sumOf { it.disabilitas },
             primaryDistrict = assessment.district.ifBlank { "Kota Mukomuko" },
             totalRumahRusak = totalDamaged,
             houseHeavyDamaged = heavy,

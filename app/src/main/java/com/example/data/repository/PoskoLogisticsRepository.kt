@@ -2141,45 +2141,45 @@ class PoskoLogisticsRepository internal constructor(
                 poskoCode = "POSKO-MM-001",
                 poskoName = "Posko Utama Pusdalops Pasar Mukomuko (Kota Mukomuko)",
                 district = "Kota Mukomuko",
-                incidentId = "INC-202611-MM-0001",
+                incidentId = "",
                 maxCapacity = 500,
-                totalJiwa = 185,
-                lansia = 28,
-                ibuHamil = 9,
-                balita = 34,
-                disabilitas = 6,
+                totalJiwa = 0,
+                lansia = 0,
+                ibuHamil = 0,
+                balita = 0,
+                disabilitas = 0,
                 updatedAtIso = now,
-                updatedByOfficer = "Operator Pusdalops"
+                updatedByOfficer = "Siaga Pusdalops"
             ),
             PoskoRefugeeUnit(
                 poskoId = "posko_mm_02",
                 poskoCode = "POSKO-MM-002",
                 poskoName = "Posko Siaga Banjir Pasar Bantal (Teramang Jaya)",
                 district = "Teramang Jaya",
-                incidentId = "INC-202611-MM-0001",
+                incidentId = "",
                 maxCapacity = 350,
-                totalJiwa = 112,
-                lansia = 19,
-                ibuHamil = 5,
-                balita = 21,
-                disabilitas = 4,
+                totalJiwa = 0,
+                lansia = 0,
+                ibuHamil = 0,
+                balita = 0,
+                disabilitas = 0,
                 updatedAtIso = now,
-                updatedByOfficer = "Petugas Posko Teramang"
+                updatedByOfficer = "Siaga Pusdalops"
             ),
             PoskoRefugeeUnit(
                 poskoId = "posko_mm_03",
                 poskoCode = "POSKO-MM-003",
                 poskoName = "Posko Taktis Pantai Pasar Ipuh (Ipuh)",
                 district = "Ipuh",
-                incidentId = "INC-202611-MM-0001",
+                incidentId = "",
                 maxCapacity = 400,
-                totalJiwa = 94,
-                lansia = 14,
-                ibuHamil = 4,
-                balita = 18,
-                disabilitas = 3,
+                totalJiwa = 0,
+                lansia = 0,
+                ibuHamil = 0,
+                balita = 0,
+                disabilitas = 0,
                 updatedAtIso = now,
-                updatedByOfficer = "Petugas Posko Ipuh"
+                updatedByOfficer = "Siaga Pusdalops"
             )
         )
 
@@ -2195,7 +2195,7 @@ class PoskoLogisticsRepository internal constructor(
                     poskoCode = "POSKO-MM-$padded3",
                     poskoName = "${point.poskoName} (${point.districtName})",
                     district = point.districtName,
-                    incidentId = "INC-202611-MM-0001",
+                    incidentId = "",
                     maxCapacity = when (point.districtName) {
                         "Penarik", "Lubuk Pinang", "Pondok Suguh" -> 350
                         else -> 250
@@ -2213,185 +2213,11 @@ class PoskoLogisticsRepository internal constructor(
         return activeThree + remainingTwelve
     }
 
-    private fun defaultLogisticsSeed(): List<PoskoLogisticCommodity> = listOf(
-        PoskoLogisticCommodity(
-            code = "LOG-SEMBAKO",
-            name = "Paket Sembako & Pangan Keluarga",
-            category = "PANGAN",
-            unit = "Paket",
-            currentStock = 42,
-            minThreshold = 10,
-            expiryDateIso = "2027-04-15",
-            poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString(),
-            warehouseZone = WarehouseStandards.ZONE_A_PANGAN,
-            rackBinLocation = "RAK-A1-01",
-            batchNumber = "BCH-2026-PG04",
-            reorderPoint = 30,
-            maxStockCapacity = 120,
-            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("PANGAN"),
-            sourceFund = "APBD BPBD Mukomuko",
-            itemCondition = "BAIK"
-        ),
-        PoskoLogisticCommodity(
-            code = "LOG-TENDA",
-            name = "Tenda Pengungsi Regu & Keluarga",
-            category = "HUNIAN",
-            unit = "Unit",
-            currentStock = 6, // < 10 -> STATUS KRITIS (MERAH)
-            minThreshold = 10,
-            expiryDateIso = null,
-            poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString(),
-            warehouseZone = WarehouseStandards.ZONE_C_HUNIAN,
-            rackBinLocation = "PALET-C1-02",
-            batchNumber = "BCH-2025-HN02",
-            reorderPoint = 15,
-            maxStockCapacity = 40,
-            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("HUNIAN"),
-            sourceFund = "BNPB Pusat",
-            itemCondition = "BAIK"
-        ),
-        PoskoLogisticCommodity(
-            code = "LOG-OBAT",
-            name = "Paket Obat Darurat & Kotak P3K",
-            category = "MEDIS",
-            unit = "Kotak",
-            currentStock = 8, // < 10 -> STATUS KRITIS (MERAH)
-            minThreshold = 10,
-            expiryDateIso = "2026-12-10", // <= 30 hari -> FEFO Warning
-            poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString(),
-            warehouseZone = WarehouseStandards.ZONE_B_MEDIS,
-            rackBinLocation = "RAK-B1-01",
-            batchNumber = "BCH-2025-MD12",
-            reorderPoint = 20,
-            maxStockCapacity = 60,
-            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("MEDIS"),
-            sourceFund = "APBD BPBD Mukomuko",
-            itemCondition = "BAIK"
-        ),
-        PoskoLogisticCommodity(
-            code = "LOG-AIR",
-            name = "Air Bersih & Mineral Kemasan",
-            category = "AIR_SANITASI",
-            unit = "Galon",
-            currentStock = 65,
-            minThreshold = 10,
-            expiryDateIso = "2027-08-20",
-            poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString(),
-            warehouseZone = WarehouseStandards.ZONE_D_AIR,
-            rackBinLocation = "PALET-D1-01",
-            batchNumber = "BCH-2026-AR08",
-            reorderPoint = 35,
-            maxStockCapacity = 150,
-            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("AIR_SANITASI"),
-            sourceFund = "APBD BPBD Mukomuko",
-            itemCondition = "BAIK"
-        ),
-        PoskoLogisticCommodity(
-            code = "LOG-SELIMUT",
-            name = "Selimut Wol & Matras Pengungsi",
-            category = "HUNIAN",
-            unit = "Set",
-            currentStock = 18, // <= ROP 25 -> PERLU REORDER (Buffer Warning)
-            minThreshold = 10,
-            expiryDateIso = null,
-            poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString(),
-            warehouseZone = WarehouseStandards.ZONE_C_HUNIAN,
-            rackBinLocation = "RAK-C2-04",
-            batchNumber = "BCH-2026-SL03",
-            reorderPoint = 25,
-            maxStockCapacity = 100,
-            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("HUNIAN"),
-            sourceFund = "Kemensos / Dinsos",
-            itemCondition = "BAIK"
-        ),
-        PoskoLogisticCommodity(
-            code = "LOG-HYGIENE",
-            name = "Family Kit & Perlengkapan Bayi/Sanitasi",
-            category = "AIR_SANITASI",
-            unit = "Paket",
-            currentStock = 28,
-            minThreshold = 10,
-            expiryDateIso = "2027-02-28",
-            poskoCode = "POSKO-MM-001",
-            updatedAtIso = nowIsoString(),
-            warehouseZone = WarehouseStandards.ZONE_D_AIR,
-            rackBinLocation = "RAK-D2-02",
-            batchNumber = "BCH-2026-HY02",
-            reorderPoint = 20,
-            maxStockCapacity = 80,
-            storageCondition = WarehouseStandards.defaultStorageConditionForCategory("AIR_SANITASI"),
-            sourceFund = "BNPB Pusat",
-            itemCondition = "BAIK"
-        )
-    )
+    private fun defaultLogisticsSeed(): List<PoskoLogisticCommodity> = emptyList()
 
-    private fun defaultWarehouseMovementSeed(): List<WarehouseMovementRecord> {
-        val now = nowIsoString()
-        return listOf(
-            WarehouseMovementRecord(
-                movementId = "MOV-IN-261101",
-                movementType = "INBOUND",
-                commodityCode = "LOG-SEMBAKO",
-                commodityName = "Paket Sembako & Pangan Keluarga",
-                quantityDelta = 50,
-                stockBefore = 0,
-                stockAfter = 50,
-                unit = "Paket",
-                batchNumber = "BCH-2026-PG04",
-                warehouseZone = WarehouseStandards.ZONE_A_PANGAN,
-                rackBinLocation = "RAK-A1-01",
-                sourceOrDestination = "APBD BPBD Mukomuko",
-                referenceDocNo = "BAST-IN-2026-011",
-                notes = "Penerimaan stok buffer pangan triwulan IV Gudang Utama BPBD",
-                officerName = "Pengurus Barang BPBD",
-                timestampIso = now
-            ),
-            WarehouseMovementRecord(
-                movementId = "MOV-OUT-261102",
-                movementType = "OUTBOUND_POSKO",
-                commodityCode = "LOG-SEMBAKO",
-                commodityName = "Paket Sembako & Pangan Keluarga",
-                quantityDelta = -8,
-                stockBefore = 50,
-                stockAfter = 42,
-                unit = "Paket",
-                batchNumber = "BCH-2026-PG04",
-                warehouseZone = WarehouseStandards.ZONE_A_PANGAN,
-                rackBinLocation = "RAK-A1-01",
-                sourceOrDestination = "POSKO-MM-002 • Posko Siaga Banjir Pasar Bantal (Teramang Jaya)",
-                referenceDocNo = "SJ-MMK-2026-009",
-                notes = "Droping tanggap darurat gelombang 1 ke Posko Teramang Jaya",
-                officerName = "Operator Pusdalops",
-                timestampIso = now
-            )
-        )
-    }
+    private fun defaultWarehouseMovementSeed(): List<WarehouseMovementRecord> = emptyList()
 
-    private fun defaultDistributionSeed(): List<NikAidDistributionRecord> = listOf(
-        NikAidDistributionRecord(
-            distributionId = "DIST-890112",
-            recipientNik = "1706021503600004",
-            recipientNoKk = "1706020101100001",
-            recipientName = "Rahmat Hidayat",
-            vulnerabilityGroup = "Lansia",
-            commodityCode = "LOG-SEMBAKO",
-            commodityName = "Paket Sembako & Pangan Keluarga",
-            quantity = 1,
-            unit = "Paket",
-            poskoCode = "POSKO-MM-001",
-            distributedByOfficer = "Petugas Posko Koto Jaya",
-            timestampIso = nowIsoString(),
-            isSyncedOfflineFirst = true,
-            originRegionCode = "170602",
-            originRegionLabel = "Kec. Kota Mukomuko, Kab. Mukomuko (170602)",
-            isMukomukoNik = true
-        )
-    )
+    private fun defaultDistributionSeed(): List<NikAidDistributionRecord> = emptyList()
 
     companion object {
         private val emergencyDistributionSeq = java.util.concurrent.atomic.AtomicInteger(1)

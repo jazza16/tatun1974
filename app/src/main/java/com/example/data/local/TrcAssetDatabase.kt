@@ -36,5 +36,19 @@ abstract class TrcAssetDatabase : RoomDatabase() {
                     .also { INSTANCE = it }
             }
         }
+
+        fun resetAndDeleteDatabase(context: Context) {
+            synchronized(this) {
+                try {
+                    INSTANCE?.close()
+                } catch (_: Exception) {
+                }
+                INSTANCE = null
+                try {
+                    context.applicationContext.deleteDatabase(DATABASE_NAME)
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 }

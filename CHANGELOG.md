@@ -6,13 +6,12 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
-## [2.3.0] — "[FORCE_UPDATE] Clean Slate Pra-Launching 1 Januari 2027, Pembaruan Wajib OTA & Stamping Versi Operasional" (31 Desember 2026 • Build 37)
+## [2.3.0] — "Pengosongan Data & Angka Dummy Bawaan Sistem" (31 Desember 2026 • Build 37)
 
-### 🧹 Clean Slate & Pembaruan Wajib (`[FORCE_UPDATE]`)
-- **Rilis Wajib v2.3.0 (`versionCode = 37`)**: Perangkat `v2.2.x` dan di bawahnya wajib memperbarui aplikasi ke `v2.3.0` (`MIN_SUPPORTED_VERSION_CODE = 37`, `FORCE_UPDATE_REQUIRED = true`, dialog OTA non-dismissible).
-- **One-Time Local Purge (`CLEAN_SLATE_EPOCH = 20270101`)**: Pembersihan lokal sinkron satu kali pada startup untuk Room, cache offline Firestore, antrean `WorkManager` lama (`PENDING_RELAY`), preferensi/cache operasional, serta logout paksa dan pairing ulang QR TTE pribadi (konfigurasi master QR TTE non-rahasia & 6 koleksi whitelist dipertahankan).
-- **Sentralisasi `appVersionCode >= 37` & `appVersionName`**: Seluruh jalur tulis Firestore operasional (**49 file, 110 titik tulis non-whitelist**) menggunakan `CleanSlateVersionStamp` (`setWithVersion`, `setMergeWithVersion`, `updateWithVersion`, `addWithVersion`) dan seluruh **5 uploader Firebase Storage** menyertakan metadata `appVersionCode = 37`.
-- **Urutan Cutover 6 Tahap**: `rules/firestore.version_guard.rules` belum di-deploy ke server hingga APK `v2.3.0` selesai diuji pada perangkat fisik.
+### 🧹 Pengosongan Data Dummy Bawaan
+- **Penghapusan Auto-Seed & Angka Baseline Dummy**: Menghapus data contoh dan nilai baseline dummy pada `AppDatabase` (`onCreate`), `IncidentCommandRepository`, `IncidentSummaryRepository`, `PoskoLogisticsRepository` (15 Posko Induk tetap siaga dengan `0` jiwa; stok gudang, mutasi, & distribusi NIK kosong), `RehabilitationProgressPanel`, dan `ShelterFacilityPanel` sehingga aplikasi tampil bersih (**0**) tanpa data simulasi.
+- **Tanpa Clean Slate / Tanpa Force Update**: Hook `CleanSlateManager`, listener `CleanSlateEpochRepository`, `FORCE_UPDATE_REQUIRED`, serta Version Guard di `firestore.rules` & `storage.rules` dinonaktifkan agar sesi login petugas, pairing QR TTE, dan APK versi lama tidak terdampak.
+- **Data Master Tetap Utuh**: Direktori 34 ASN resmi BPBD Kabupaten Mukomuko, konfigurasi master QR TTE, dan 6 koleksi whitelist tetap dipertahankan.
 
 ---
 

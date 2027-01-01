@@ -210,10 +210,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 0a: Idempotent One-Time Clean Slate Purge (v2.3.0 / epoch 20270101)
-        com.example.util.CleanSlateManager.runSynchronousPreLaunchPurgeIfNeeded(this)
-
-        // STEP 0b: Automatic Post-Update Sanitizer (Auto Clear Cache & Safe Data Migration)
+        // STEP 0: Automatic Post-Update Sanitizer (Auto Clear Cache & Safe Data Migration)
         // Eliminates post-update Force Close without requiring manual "Hapus Cache & Hapus Data"
         com.example.util.AppUpgradeSanitizer.runOnStartupIfUpdated(this, intent)
 

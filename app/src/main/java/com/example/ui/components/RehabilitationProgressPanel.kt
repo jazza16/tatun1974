@@ -90,65 +90,7 @@ fun RehabilitationProgressPanel(
     val summaryRepo = remember(context) { IncidentSummaryRepository.getInstance(context) }
     val incidentSummary by summaryRepo.observeSummary().collectAsStateWithLifecycle(initialValue = summaryRepo.getSnapshot())
 
-    LaunchedEffect(list.isEmpty()) {
-        if (list.isEmpty()) {
-            val seeds = listOf(
-                RehabilitationProgressEntity(
-                    rehabId = "RHB-TR-001",
-                    beneficiaryName = "Zainal Abidin",
-                    nikMasked = "170602******0004",
-                    damageLevel = "RUSAK_BERAT",
-                    villageName = "Desa Tanah Rekah",
-                    stimulantAmount = 60_000_000.0,
-                    progressPercent = 100,
-                    disburseStatus = "SELESAI",
-                    officerNip = officerNip.ifBlank { "198803152010011002" },
-                    officerName = officerName.ifBlank { "Petugas Rehab" },
-                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
-                ),
-                RehabilitationProgressEntity(
-                    rehabId = "RHB-TR-002",
-                    beneficiaryName = "Bustanul Arifin",
-                    nikMasked = "170602******0012",
-                    damageLevel = "RUSAK_BERAT",
-                    villageName = "Desa Tanah Rekah",
-                    stimulantAmount = 60_000_000.0,
-                    progressPercent = 75,
-                    disburseStatus = "PROSES",
-                    officerNip = officerNip.ifBlank { "198803152010011002" },
-                    officerName = officerName.ifBlank { "Petugas Rehab" },
-                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
-                ),
-                RehabilitationProgressEntity(
-                    rehabId = "RHB-PB-003",
-                    beneficiaryName = "Siti Aminah",
-                    nikMasked = "170602******0023",
-                    damageLevel = "RUSAK_SEDANG",
-                    villageName = "Desa Pondok Batu",
-                    stimulantAmount = 30_000_000.0,
-                    progressPercent = 50,
-                    disburseStatus = "PROSES",
-                    officerNip = officerNip.ifBlank { "198803152010011002" },
-                    officerName = officerName.ifBlank { "Petugas Rehab" },
-                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
-                ),
-                RehabilitationProgressEntity(
-                    rehabId = "RHB-UP-004",
-                    beneficiaryName = "Hendra Wijaya",
-                    nikMasked = "170602******0035",
-                    damageLevel = "RUSAK_RINGAN",
-                    villageName = "Desa Ujung Padang",
-                    stimulantAmount = 15_000_000.0,
-                    progressPercent = 100,
-                    disburseStatus = "SELESAI",
-                    officerNip = officerNip.ifBlank { "198803152010011002" },
-                    officerName = officerName.ifBlank { "Petugas Rehab" },
-                    syncStatus = PoskoHealthSyncStatus.PENDING_RELAY
-                )
-            )
-            seeds.forEach { dao.upsertRehab(it) }
-        }
-    }
+    // Clean Slate v2.3.0: daftar penerima stimulan dimulai kosong tanpa auto-seed dummy.
 
     var selectedFilter by remember { mutableStateOf("SEMUA") }
     var showDialog by remember { mutableStateOf(false) }
@@ -165,11 +107,7 @@ fun RehabilitationProgressPanel(
 
     val totalBeneficiaries = maxOf(list.size, incidentSummary.totalRumahRusak)
     val completedRehab = list.count { it.progressPercent >= 100 }
-    val totalDisbursed = if (list.isNotEmpty()) {
-        list.sumOf { it.stimulantAmount }
-    } else {
-        (8 * 60_000_000.0) + (19 * 30_000_000.0) + (34 * 15_000_000.0)
-    }
+    val totalDisbursed = list.sumOf { it.stimulantAmount }
     val idrFormat = remember { NumberFormat.getCurrencyInstance(Locale("id", "ID")) }
 
     LazyColumn(

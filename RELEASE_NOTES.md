@@ -1,4 +1,4 @@
-# Catatan Rilis Resmi SIPAGAR KITA v2.3.0 — "[FORCE_UPDATE] Clean Slate Pra-Launching 1 Januari 2027 BPBD Kabupaten Mukomuko"
+# Catatan Rilis Resmi SIPAGAR KITA v2.3.0 — "Pengosongan Data & Angka Dummy Bawaan Sistem"
 
 **Pusdalops-PB Badan Penanggulangan Bencana Daerah (BPBD) Kabupaten Mukomuko**  
 *Versi Rilis: **v2.3.0** (versionCode 37) | Tanggal Rilis: **31 Desember 2026***
@@ -6,11 +6,9 @@
 ---
 
 ## Ringkasan Pembaruan Utama (v2.3.0 • Build 37)
-**[FORCE_UPDATE] Rilis wajib pra-launching 1 Januari 2027** (selaras UU 27/2022 PDP, UU 12/2022 TPKS, dan Perka BNPB 3/2016):
-1. **Pembaruan Wajib In-Place v2.3.0 (`versionCode = 37`)**: Seluruh perangkat `v2.2.x` dan di bawahnya wajib memperbarui ke `v2.3.0` (`MIN_SUPPORTED_VERSION_CODE = 37`, `FORCE_UPDATE_REQUIRED = true`, dialog OTA non-dismissible).
-2. **One-Time Local Purge Otomatis (`CLEAN_SLATE_EPOCH = 20270101`)**: Menghapus Room lokal, cache offline Firestore, antrean `WorkManager` lama (`PENDING_RELAY`), preferensi/cache operasional, serta memaksa logout petugas dan pairing ulang QR TTE pribadi sambil mempertahankan konfigurasi master QR TTE non-rahasia.
-3. **Sentralisasi Metadata Versi (`appVersionCode >= 37` & `appVersionName`)**: Seluruh **49 file / 110 titik tulis Firestore operasional** (non-whitelist) melalui `CleanSlateVersionStamp` serta seluruh **5 uploader Firebase Storage** kini menyematkan `appVersionCode = 37`.
-4. **Perlindungan 6 Koleksi Whitelist & Cutover 6 Tahap**: Koleksi `officers`, `officer_credentials`, `app_settings` (termasuk reset `emergency_mode` ke `kondusif`), `ews_sensors`, `bpbd_volunteers`, dan `preparedness_education_messages` tetap utuh. `rules/firestore.version_guard.rules` belum di-deploy sebelum APK `v2.3.0` lolos uji di HP fisik.
+1. **Pengosongan Data & Angka Dummy Bawaan**: Menghapus seluruh data contoh dan nilai baseline dummy pada `AppDatabase`, `IncidentCommandRepository`, `IncidentSummaryRepository`, `PoskoLogisticsRepository` (15 Posko Induk tetap siaga dengan `0` jiwa), `RehabilitationProgressPanel`, dan `ShelterFacilityPanel` agar aplikasi tampil bersih (**0**).
+2. **Tanpa Clean Slate / Tanpa Force Update**: Pembersihan paksa lokal, logout otomatis, listener epoch jarak jauh, `FORCE_UPDATE_REQUIRED`, dan Version Guard server (`appVersionCode >= 37`) dinonaktifkan agar sesi login petugas, pairing QR TTE, serta perangkat versi sebelumnya tetap berjalan normal.
+3. **Data Master Tetap Utuh**: Direktori 34 ASN resmi BPBD Kabupaten Mukomuko, konfigurasi master QR TTE, dan 6 koleksi whitelist tetap dipertahankan.
 
 ---
 

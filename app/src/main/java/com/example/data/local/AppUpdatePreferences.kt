@@ -52,7 +52,7 @@ class AppUpdatePreferences(private val context: Context) {
         const val DEFAULT_LATEST_VERSION = "2.3.0"
         const val MIN_SUPPORTED_VERSION_CODE = 37
         const val FORCE_UPDATE_MIN_VERSION_NAME = "2.3.0"
-        const val FORCE_UPDATE_REQUIRED = true
+        const val FORCE_UPDATE_REQUIRED = false
         const val PREVIOUS_VERSION_MOCK = "0.9.0"
     }
 

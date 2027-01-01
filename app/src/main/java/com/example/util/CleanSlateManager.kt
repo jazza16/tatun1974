@@ -6,6 +6,7 @@ import androidx.work.WorkManager
 import com.example.BuildConfig
 import com.example.data.local.AppDatabase
 import com.example.data.local.SipagarFirestore
+import com.example.data.local.TrcAssetDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -31,9 +32,11 @@ object CleanSlateManager {
 
     const val CLEAN_SLATE_EPOCH = 20270101L
     const val CLEAN_SLATE_VERSION_CODE = 37
+    private const val LOCAL_CLEAN_SLATE_PATCH_REV = 2
 
     const val PREFS_GUARD = "sipagar_app_upgrade_guard_prefs"
     private const val KEY_LAST_CLEAN_SLATE_EPOCH = "last_clean_slate_epoch"
+    private const val KEY_LAST_CLEAN_SLATE_PATCH_REV = "last_clean_slate_patch_rev"
     private const val KEY_LAST_CLEAN_SLATE_AT_MS = "last_clean_slate_at_ms"
     private const val KEY_LAST_CLEAN_SLATE_VERSION_CODE = "last_clean_slate_version_code"
 
@@ -151,14 +154,20 @@ object CleanSlateManager {
             0L
         }
 
-        if (recordedEpoch >= CLEAN_SLATE_EPOCH) {
+        val recordedPatchRev = try {
+            guardPrefs.getInt(KEY_LAST_CLEAN_SLATE_PATCH_REV, 0)
+        } catch (_: Exception) {
+            0
+        }
+
+        if (recordedEpoch >= CLEAN_SLATE_EPOCH && recordedPatchRev >= LOCAL_CLEAN_SLATE_PATCH_REV) {
             alreadyCheckedInProcess = true
             return false
         }
 
         Log.i(
             TAG,
-            "Clean Slate Pra-Launching dimulai (epoch $recordedEpoch -> $CLEAN_SLATE_EPOCH, v${BuildConfig.VERSION_NAME} [${BuildConfig.VERSION_CODE}])..."
+            "Clean Slate Pra-Launching dimulai (epoch $recordedEpoch -> $CLEAN_SLATE_EPOCH, patchRev $recordedPatchRev -> $LOCAL_CLEAN_SLATE_PATCH_REV, v${BuildConfig.VERSION_NAME} [${BuildConfig.VERSION_CODE}])..."
         )
 
         performCoreLocalPurge(
@@ -223,6 +232,11 @@ object CleanSlateManager {
         }.onFailure { err ->
             Log.w(TAG, "Reset AppDatabase dilewati: ${err.message}")
         }
+        runCatching {
+            TrcAssetDatabase.resetAndDeleteDatabase(appContext)
+        }.onFailure { err ->
+            Log.w(TAG, "Reset TrcAssetDatabase dilewati: ${err.message}")
+        }
 
         // 3. Hapus persistence disk offline Firestore SEBELUM instance pertama dipakai
         if (deleteFirestoreDiskFilesDirectly) {
@@ -261,6 +275,7 @@ object CleanSlateManager {
             appContext.getSharedPreferences(PREFS_GUARD, Context.MODE_PRIVATE)
                 .edit()
                 .putLong(KEY_LAST_CLEAN_SLATE_EPOCH, targetEpoch)
+                .putInt(KEY_LAST_CLEAN_SLATE_PATCH_REV, LOCAL_CLEAN_SLATE_PATCH_REV)
                 .putLong(KEY_LAST_CLEAN_SLATE_AT_MS, System.currentTimeMillis())
                 .putInt(KEY_LAST_CLEAN_SLATE_VERSION_CODE, BuildConfig.VERSION_CODE)
                 .commit()

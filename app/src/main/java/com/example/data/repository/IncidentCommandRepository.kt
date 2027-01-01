@@ -140,10 +140,10 @@ data class IncidentCommandRecord(
     val uploadedSkSetdaUploadedBy: String = "",
     val uploadedSkSetdaUploadedAt: Long = 0L,
     // 4. Bagian Papan Status & Timeline Instruksi IC
-    val casualtiesSummary: String = "110 Pengungsi • 0 Meninggal • 2 Luka Berat • 5 Luka Ringan",
-    val volunteersSummary: String = "18 Relawan Terverifikasi Aktif di 5 Posko Kecamatan",
-    val logisticsSummary: String = "61 Rumah Terdampak • 16 Posko Siaga • Distribusi Logistik Aktif",
-    val icInstructions: List<IcInstructionEntry> = defaultInitialInstructions(),
+    val casualtiesSummary: String = "0 Pengungsi • 0 Meninggal • 0 Luka Berat • 0 Luka Ringan",
+    val volunteersSummary: String = "0 Relawan Aktif",
+    val logisticsSummary: String = "0 Rumah Terdampak • 0 Posko Terisi",
+    val icInstructions: List<IcInstructionEntry> = emptyList(),
     // Metadata Audit & RBAC
     val updatedByName: String = "HITATUN ARAZAK",
     val updatedByNip: String = "197401282006041006",
@@ -307,24 +307,7 @@ data class IncidentCommandRecord(
                 cleanName.contains("Ahmad Hidayat, S.IP", ignoreCase = true)
         }
 
-        fun defaultInitialInstructions(): List<IcInstructionEntry> = listOf(
-            IcInstructionEntry(
-                id = "IC-INS-001",
-                timestampWib = "29 Nov 2026, 08:15 WIB",
-                icName = DEFAULT_BUPATI_IC_NAME,
-                icTitleAgency = "Bupati Mukomuko / Incident Commander (IC)",
-                instructionText = "Aktifkan Pos Komando Tanggap Darurat Terpadu lintas sektor (BPBD, TNI Kodim 0428/MM, Polres Mukomuko, Basarnas, Dinsos, Dinkes, PUPR). Prioritaskan evakuasi kelompok rentan dalam 1x24 jam pertama.",
-                priority = "KOMANDO UTAMA"
-            ),
-            IcInstructionEntry(
-                id = "IC-INS-002",
-                timestampWib = "29 Nov 2026, 09:40 WIB",
-                icName = DEFAULT_BUPATI_IC_NAME,
-                icTitleAgency = "Bupati Mukomuko / Incident Commander (IC)",
-                instructionText = "Seksi Operasi (TRC) segera kirim hasil Kaji Cepat ke Seksi Perencanaan (DALA) dan Seksi Logistik untuk pelepasan stok cadangan pangan & tenda keluarga ke posko terdampak.",
-                priority = "OPERASI & LOGISTIK"
-            )
-        )
+        fun defaultInitialInstructions(): List<IcInstructionEntry> = emptyList()
     }
 
     /**
@@ -1359,7 +1342,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 instructionText = text,
                 priority = (m["priority"] as? String).orEmpty().ifBlank { "KOMANDO UTAMA" }
             )
-        }?.takeIf { it.isNotEmpty() } ?: IncidentCommandRecord.defaultInitialInstructions()
+        }.orEmpty()
 
         val statusRaw = (map["status"] as? String)?.trim().orEmpty()
         val validStatus = if (statusRaw in IncidentCommandRecord.VALID_STATUSES) {
@@ -1595,7 +1578,7 @@ class IncidentCommandRepository private constructor(private val appContext: Cont
                 casualtiesSummary = obj.optString("casualtiesSummary", d.casualtiesSummary),
                 volunteersSummary = obj.optString("volunteersSummary", d.volunteersSummary),
                 logisticsSummary = obj.optString("logisticsSummary", d.logisticsSummary),
-                icInstructions = instructions.ifEmpty { IncidentCommandRecord.defaultInitialInstructions() },
+                icInstructions = instructions,
                 updatedByName = obj.optString("updatedByName", d.updatedByName),
                 updatedByNip = obj.optString("updatedByNip", d.updatedByNip),
                 updatedByRole = obj.optString("updatedByRole", d.updatedByRole),

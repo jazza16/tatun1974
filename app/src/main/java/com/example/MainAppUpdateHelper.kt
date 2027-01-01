@@ -72,11 +72,13 @@ fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
         val notes = json.optString("body", "").trim()
         val isForceUpdate = notes.contains("[FORCE_UPDATE]", ignoreCase = true) ||
             notes.contains("FORCE UPDATE", ignoreCase = true) ||
-            com.example.util.AppVersionHelper.isVersionNewer(
-                currentVersion = BuildConfig.VERSION_NAME,
-                targetVersion = com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_MIN_VERSION_NAME
-            ) ||
-            BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE
+            (com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_REQUIRED && (
+                com.example.util.AppVersionHelper.isVersionNewer(
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    targetVersion = com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_MIN_VERSION_NAME
+                ) ||
+                    BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE
+                ))
 
         GitHubReleaseUpdate(
             tagName = rawTag,
@@ -95,8 +97,9 @@ fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
  * Memeriksa apakah perangkat wajib memperbarui ke rilis Clean Slate (v2.3.0 / versionCode 37).
  */
 fun isForceUpdateRequiredForInstalledBuild(update: GitHubReleaseUpdate? = null): Boolean {
-    return BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE ||
-        (update?.isForceUpdate == true)
+    val belowMinForced = com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_REQUIRED &&
+        BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE
+    return belowMinForced || (update?.isForceUpdate == true)
 }
 
 /**
@@ -134,7 +137,9 @@ fun checkForAppUpdates(context: Context) {
             }
         } catch (t: Throwable) {
             Log.d("GitHubUpdateChecker", "Pemeriksaan pembaruan GitHub dilewati: ${t.message}")
-            if (BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE) {
+            if (com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_REQUIRED &&
+                BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE
+            ) {
                 withContext(Dispatchers.Main) {
                     showUpdateDialog(context, null, forceUpdate = true)
                 }
@@ -163,9 +168,9 @@ fun showUpdateDialog(
         val notes = update?.releaseNotes?.takeIf { it.isNotBlank() }
         val messageText = when {
             effectiveForce && notes != null ->
-                "Pembaruan WAJIB diperlukan ke v$latestVer (Clean Slate Pra-Launching 1 Januari 2027).\n\n$notes"
+                "Pembaruan WAJIB diperlukan ke v$latestVer.\n\n$notes"
             effectiveForce ->
-                "Pembaruan WAJIB diperlukan ke SIPAGAR KITA v$latestVer (Build ${com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE}) untuk Clean Slate Pra-Launching 1 Januari 2027. Versi lama tidak dapat lagi mengirim data ke server."
+                "Pembaruan WAJIB diperlukan ke SIPAGAR KITA v$latestVer (Build ${com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE})."
             notes != null ->
                 "Versi baru tersedia (v$latestVer).\n\n$notes"
             else ->

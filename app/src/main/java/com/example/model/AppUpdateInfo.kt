@@ -31,12 +31,11 @@ val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     releaseDate = "31 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "[FORCE_UPDATE] Rilis v2.3.0 (Build 37): Clean Slate Pra-Launching 1 Januari 2027 BPBD Mukomuko, Pembaruan Wajib OTA & Stamping Versi Operasional",
+    releaseName = "Rilis v2.3.0 (Build 37): Pengosongan Data & Angka Dummy Bawaan Sistem",
     highlights = listOf(
-        "[FORCE_UPDATE] Pembaruan Wajib In-Place v2.3.0 (versionCode 37): Perangkat v2.2.x dan di bawahnya wajib memperbarui aplikasi ke v2.3.0 sebelum melanjutkan operasional produksi pra-launching 1 Januari 2027 (selaras UU 27/2022 PDP, UU 12/2022 TPKS, dan Perka BNPB 3/2016).",
-        "Pembersihan Lokal Satu Kali Otomatis (CLEAN_SLATE_EPOCH = 20270101): Menghapus cache Room, cache Firestore offline, antrean sinkronisasi lama (WorkManager PENDING_RELAY), preferensi operasional/cache, serta memaksa logout petugas dan pairing ulang QR TTE pribadi sambil mempertahankan konfigurasi master QR TTE & daftar whitelist.",
-        "Sentralisasi Metadata Versi appVersionCode >= 37 & appVersionName: Seluruh jalur tulis Cloud Firestore operasional (49 file, 110 titik tulis non-whitelist) melalui CleanSlateVersionStamp dan 5 uploader Firebase Storage kini menyertakan appVersionCode = 37 agar kompatibel penuh dengan Version Guard server.",
-        "Pemulihan Status Kondusif & Perlindungan 6 Koleksi Whitelist: Koleksi master officers, officer_credentials, app_settings (termasuk konfigurasi master QR TTE & reset emergency_mode ke kondusif), ews_sensors, bpbd_volunteers, dan preparedness_education_messages tetap utuh tanpa perubahan skema."
+        "Pengosongan Data & Angka Dummy Bawaan: Menghapus seluruh data contoh dan angka baseline bawaan pada AppDatabase, Posko & Logistik, Mandat IC, Ringkasan SSOT, Rehabilitasi Rumah, dan Fasilitas Shelter agar aplikasi mulai dalam kondisi bersih (0) tanpa menghapus sesi login petugas.",
+        "Stamping Metadata Versi Opsional (appVersionCode & appVersionName): Jalur tulis Firestore operasional & unggahan Storage menyertakan metadata versi aplikasi secara otomatis tanpa memblokir akses versi sebelumnya.",
+        "Data Master & Konfigurasi Tetap Aman: Direktori 34 ASN resmi BPBD Kabupaten Mukomuko, konfigurasi master QR TTE, dan 6 koleksi whitelist tetap dipertahankan utuh."
     )
 )
 
