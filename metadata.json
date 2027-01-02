@@ -1,6 +1,6 @@
 {
-  "name": "SIPAGAR KITA",
-  "description": "Sistem Informasi Maritim, Atmosfer & Kebencanaan Mukomuko (SIPAGAR KITA) untuk seluruh kecamatan di Kabupaten Mukomuko, Bengkulu.",
+  "name": "SiPagar Kita",
+  "description": "Sistem Informasi Maritim, Atmosfer & Kebencanaan Mukomuko (SiPagar Kita) untuk seluruh kecamatan di Kabupaten Mukomuko, Bengkulu.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">SIPAGAR KITA</string>
+    <string name="app_name">SiPagar Kita</string>
     <string name="pusdalops_banner_title">Dikembangkan oleh PUSDALOPS-PB BPBD Kabupaten Mukomuko</string>
     <string name="pusdalops_banner_subtitle">Pusat Pengendalian Operasi Penanggulangan Bencana Kabupaten Mukomuko • Siaga Cuaca Ekstrem &amp; Kebencanaan 24 Jam</string>
     <string name="pusdalops_banner_dismiss">Tutup</string>
@@ -37,7 +37,7 @@
     <string name="bupati_appreciation_synergy_caption">Pemerintah Kabupaten Mukomuko • BPBD Kab. Mukomuko</string>
 
     <!-- Jarvis Standby Auto-Capture WA & Izin NLS -->
-    <string name="jarvis_nls_service_label">Jarvis Standby Auto-Capture WA (SIPAGAR KITA)</string>
+    <string name="jarvis_nls_service_label">Jarvis Standby Auto-Capture WA (SiPagar Kita)</string>
     <string name="jarvis_nls_screen_title">Izin Akses Notifikasi &amp; Kebijakan Jarvis</string>
     <string name="jarvis_preview_screen_title">Jarvis Standby • Preview Draf WA</string>
 </resources>
