@@ -26,6 +26,7 @@ const BACKUP_TIMEZONE = "Asia/Jakarta";
 const SIPAGAR_BACKUP_COLLECTIONS = [
   "admin_access_audit_logs",
   "app_settings",
+  "audit_logs",
   "blocked_citizen_reporters",
   "bpbd_volunteers",
   "citizen_disaster_reports",
@@ -67,6 +68,7 @@ const SIPAGAR_BACKUP_COLLECTIONS = [
   "jitupasna_loss",
   "jitupasna_loss_records",
   "ksb_spab_units",
+  "laporan_harian",
   "livelihood_assets",
   "livestock_feed_distributions",
   "livestock_shelters",
@@ -618,6 +620,125 @@ exports.triggerScheduledFirestoreBackup = functions
       officerNip: String(officerNip),
       forceRun: true,
     });
+  });
+
+function timingSafePinMatch(candidatePin, expectedPin) {
+  const a = crypto.createHash("sha256").update(String(candidatePin)).digest();
+  const b = crypto.createHash("sha256").update(String(expectedPin)).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * 6. Callable Cloud Function (Server-Side Master Admin PIN Verification):
+ * Memverifikasi PIN Master Admin terhadap `app_settings/admin_config` di server
+ * (Admin SDK, timing-safe, rate-limited, + audit log) tanpa mengirim nilai `masterPin` ke klien.
+ */
+exports.verifyAdminMasterPin = functions
+  .region(BACKUP_REGION)
+  .https.onCall(async (data, context) => {
+    if (!context.auth || !context.auth.uid) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Autentikasi Google diperlukan untuk verifikasi Master Admin."
+      );
+    }
+
+    const payload = data && typeof data === "object" ? data : {};
+    const password = typeof payload.password === "string" ? payload.password.trim() : "";
+    if (!password || password.length > 128) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Masukkan PIN Master Admin yang valid."
+      );
+    }
+
+    const uid = context.auth.uid;
+    const officerNip = String(payload.officerNip || "UNKNOWN_NIP").trim().slice(0, 64) || "UNKNOWN_NIP";
+    const officerName = String(payload.officerName || "Petugas Pusdalops").trim().slice(0, 150) || "Petugas Pusdalops";
+    const officerRole = String(payload.officerRole || "Petugas").trim().slice(0, 80) || "Petugas";
+    const actionTitle = String(payload.actionTitle || "Otorisasi Administrator").trim().slice(0, 120) || "Otorisasi Administrator";
+    const deviceModel = String(payload.deviceModel || "Android Mobile").trim().slice(0, 120) || "Android Mobile";
+
+    const namedDb = getNamedFirestore();
+    const now = Date.now();
+    const rateRef = namedDb.collection("admin_pin_rate_limits").doc(uid);
+    const rateSnap = await rateRef.get().catch(() => null);
+    const rateData = rateSnap && rateSnap.exists ? rateSnap.data() || {} : {};
+    const lockedUntilMs = Number(rateData.lockedUntilMs || 0);
+    if (lockedUntilMs > now) {
+      const waitSec = Math.max(1, Math.ceil((lockedUntilMs - now) / 1000));
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        `Terlalu banyak percobaan PIN salah. Coba lagi dalam ${waitSec} detik.`
+      );
+    }
+
+    if (officerNip && officerNip !== "ADMIN" && officerNip !== "UNKNOWN_NIP") {
+      const officerSnap = await namedDb.collection("officers").doc(officerNip).get().catch(() => null);
+      if (officerSnap && officerSnap.exists && officerSnap.data()?.isDeleted === true) {
+        throw new functions.https.HttpsError(
+          "permission-denied",
+          "Akun petugas sudah dinonaktifkan."
+        );
+      }
+    }
+
+    const configSnap = await namedDb.collection(COLLECTION_APP_SETTINGS).doc("admin_config").get();
+    if (!configSnap.exists) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Dokumen konfigurasi 'app_settings/admin_config' tidak ditemukan di server Firestore."
+      );
+    }
+
+    const masterPin = String(configSnap.data()?.masterPin || "").trim();
+    if (!masterPin) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Field 'masterPin' kosong atau belum diatur di 'app_settings/admin_config'."
+      );
+    }
+
+    const isMatch = timingSafePinMatch(password, masterPin);
+    await namedDb.collection("admin_access_audit_logs").add({
+      officerNip,
+      officerName,
+      officerRole,
+      actionCode: isMatch ? "ADMIN_ACCESS_GRANTED" : "ADMIN_ACCESS_DENIED",
+      actionTitle,
+      success: isMatch,
+      detail: isMatch
+        ? "Verifikasi server Cloud Function (verifyAdminMasterPin) berhasil • TTL 10 mnt"
+        : "PIN salah saat verifikasi server Cloud Function (verifyAdminMasterPin)",
+      timestamp: now,
+      deviceModel,
+      appVersionCode: 37,
+      appVersionName: "2.3.0",
+    }).catch(() => {});
+
+    if (!isMatch) {
+      const nextFailures = Number(rateData.failedAttempts || 0) + 1;
+      const shouldLock = nextFailures >= 5;
+      await rateRef.set({
+        failedAttempts: shouldLock ? 0 : nextFailures,
+        lockedUntilMs: shouldLock ? now + 5 * 60 * 1000 : 0,
+        updatedAt: now,
+      }, { merge: true }).catch(() => {});
+      throw new functions.https.HttpsError(
+        "permission-denied",
+        "PIN salah. Pastikan PIN Master Admin sesuai dengan pengaturan database."
+      );
+    }
+
+    await rateRef.set({ failedAttempts: 0, lockedUntilMs: 0, updatedAt: now }, { merge: true }).catch(() => {});
+    const accessToken = `tmp_cf_${crypto.randomBytes(16).toString("hex")}`;
+    return {
+      authorized: true,
+      accessToken,
+      expiresInSeconds: 600,
+      scope: "KELOLA_PERSONIL_ADMIN",
+      message: "Verifikasi PIN Admin server berhasil. Token sementara aktif 10 menit.",
+    };
   });
 
 // Ekspor Cloud Functions FCM (SOS, Laporan Warga, SLA, Delegasi Mandat, Peringatan Dini, GBV, Checklist)

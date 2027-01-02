@@ -45,12 +45,16 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,11 +67,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.auth.AuthManager
 import com.example.data.repository.PreparednessEducationRepository
 import com.example.model.PreparednessBuiltInBank
 import com.example.model.PreparednessCategory
 import com.example.model.PreparednessEducationMessage
+import com.example.util.DisplayScaleLockHelper
 import com.example.util.PreparednessEducationNotificationHelper
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -88,8 +96,27 @@ fun PusdalopsPreparednessCloudPanelDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val repository = remember(context) { PreparednessEducationRepository.getInstance(context) }
     val cloudMessages by repository.cloudMessages.collectAsStateWithLifecycle()
+
+    var isFirebaseSignedIn by remember {
+        mutableStateOf(runCatching { FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false))
+    }
+    var firebaseUserEmail by remember {
+        mutableStateOf(runCatching { FirebaseAuth.getInstance().currentUser?.email }.getOrNull())
+    }
+    var isLinkingGoogle by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val auth = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+        val listener = FirebaseAuth.AuthStateListener { fa ->
+            isFirebaseSignedIn = fa.currentUser != null
+            firebaseUserEmail = fa.currentUser?.email
+        }
+        auth?.addAuthStateListener(listener)
+        onDispose { auth?.removeAuthStateListener(listener) }
+    }
 
     var titleInput by remember { mutableStateOf("") }
     var bodyInput by remember { mutableStateOf("") }
@@ -98,6 +125,17 @@ fun PusdalopsPreparednessCloudPanelDialog(
     var feedbackBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var pendingDeleteMessage by remember { mutableStateOf<PreparednessEducationMessage?>(null) }
     var pendingPreviewMessage by remember { mutableStateOf<PreparednessEducationMessage?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (!isFirebaseSignedIn) {
+            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@LaunchedEffect
+            val autoRes = AuthManager.getInstance(context).attemptAutoSignIn(activity)
+            autoRes.onSuccess { user ->
+                isFirebaseSignedIn = true
+                firebaseUserEmail = user.email
+            }
+        }
+    }
 
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -286,6 +324,92 @@ fun PusdalopsPreparednessCloudPanelDialog(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    // Status koneksi Google Petugas untuk sinkronisasi tulis Firestore Terautentikasi
+                    if (!isFirebaseSignedIn) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF451A03),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Hubungkan akun Google Petugas agar publikasi, ubah status, dan hapus pesan edukasi dapat tersimpan aman ke Cloud Firestore.",
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFFFDE68A),
+                                        lineHeight = 16.sp
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@OutlinedButton
+                                            isLinkingGoogle = true
+                                            coroutineScope.launch {
+                                                val res = AuthManager.getInstance(context).signInWithGoogle(activity)
+                                                isLinkingGoogle = false
+                                                res.onSuccess { user ->
+                                                    isFirebaseSignedIn = true
+                                                    firebaseUserEmail = user.email
+                                                    feedbackBanner = true to "Akun Google (${user.email ?: "Petugas"}) terhubung untuk sinkronisasi Cloud."
+                                                }.onFailure { err ->
+                                                    feedbackBanner = false to (err.localizedMessage ?: "Gagal masuk Google.")
+                                                }
+                                            }
+                                        },
+                                        enabled = !isLinkingGoogle,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_cloud_edu_google_signin"),
+                                        border = BorderStroke(1.dp, Color(0xFFFBBF24))
+                                    ) {
+                                        Text(
+                                            text = if (isLinkingGoogle) "Menghubungkan..." else "Masuk dengan Google Petugas",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFEF3C7)
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@TextButton
+                                            isLinkingGoogle = true
+                                            coroutineScope.launch {
+                                                val res = AuthManager.getInstance(context).signInWithGoogleOAuthBrowser(activity)
+                                                isLinkingGoogle = false
+                                                res.onSuccess { user ->
+                                                    isFirebaseSignedIn = true
+                                                    firebaseUserEmail = user.email
+                                                    feedbackBanner = true to "Akun Google (${user.email ?: "Petugas"}) terhubung via Browser."
+                                                }.onFailure { err ->
+                                                    feedbackBanner = false to (err.localizedMessage ?: "Gagal masuk Google via Browser.")
+                                                }
+                                            }
+                                        },
+                                        enabled = !isLinkingGoogle,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("btn_cloud_edu_google_browser")
+                                    ) {
+                                        Text("Alternatif: Login Google via Browser", fontSize = 11.sp, color = Color(0xFFFDE68A))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            Text(
+                                text = "Sinkron Cloud aktif (${firebaseUserEmail ?: "Terautentikasi Google"})",
+                                fontSize = 11.sp,
+                                color = emeraldAccent
+                            )
                         }
                     }
 

@@ -35,4 +35,9 @@
     <string name="bupati_appreciation_body">Atas dedikasi, pencapaian, dan masa kepemimpinan Periode 2025-2030 CHOIRUL HUDA - RAHMADI AB selaku Bupati dan Wakil Bupati Mukomuko. Dukungan dan arahan Bapak menjadi fondasi kuat lahirnya sistem SIPAGAR KITA.</string>
     <string name="bupati_appreciation_photo_desc">Foto Resmi Bupati dan Wakil Bupati Mukomuko CHOIRUL HUDA - RAHMADI AB</string>
     <string name="bupati_appreciation_synergy_caption">Pemerintah Kabupaten Mukomuko • BPBD Kab. Mukomuko</string>
+
+    <!-- Jarvis Standby Auto-Capture WA & Izin NLS -->
+    <string name="jarvis_nls_service_label">Jarvis Standby Auto-Capture WA (SIPAGAR KITA)</string>
+    <string name="jarvis_nls_screen_title">Izin Akses Notifikasi &amp; Kebijakan Jarvis</string>
+    <string name="jarvis_preview_screen_title">Jarvis Standby • Preview Draf WA</string>
 </resources>

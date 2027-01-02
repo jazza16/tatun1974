@@ -20,6 +20,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -361,6 +362,9 @@ fun WeatherAppScreen(
     var targetReportIdFromNotif by remember { mutableStateOf<String?>(null) }
     var openEOfficeMailRequestId by remember { mutableStateOf(0) }
     var targetEOfficeMailIdFromNotif by remember { mutableStateOf<String?>(null) }
+    var openJarvisPreviewRequestId by remember { mutableStateOf(0) }
+    var openJarvisNlsSettingsRequestId by remember { mutableStateOf(0) }
+    var pendingJarvisSharedText by remember { mutableStateOf<String?>(null) }
     var pendingHotspotFollowUpDraft by remember {
         mutableStateOf<com.example.ui.components.HotspotFollowUpDraft?>(null)
     }
@@ -396,9 +400,27 @@ fun WeatherAppScreen(
         val openTteInbox = notifIntent.getBooleanExtra("EXTRA_OPEN_TTE_INBOX", false)
         val openTteRequestId = notifIntent.getStringExtra("EXTRA_OPEN_TTE_REQUEST_ID")?.takeIf { it.isNotBlank() }
         val openEOfficeMailId = notifIntent.getStringExtra("EXTRA_OPEN_EOFFICE_MAIL_ID")?.takeIf { it.isNotBlank() }
+        val openJarvisPreviewExtra = notifIntent.getBooleanExtra(
+            com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_PREVIEW,
+            false
+        )
+        val openJarvisNlsExtra = notifIntent.getBooleanExtra(
+            com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_NLS_SETTINGS,
+            false
+        )
+        val sharedPlainText = if (
+            notifIntent.action == Intent.ACTION_SEND &&
+            (notifIntent.type?.startsWith("text/") == true || notifIntent.type == "text/plain")
+        ) {
+            notifIntent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
         val navTab = when {
             openTteInbox || openTteRequestId != null || openEOfficeMailId != null ||
-                openRuangKerjaExtra || openTrcCommandExtra || openIcInstructionIdExtra != null || openPoskoLogisticsExtra -> 1
+                openRuangKerjaExtra || openTrcCommandExtra || openIcInstructionIdExtra != null ||
+                openPoskoLogisticsExtra || openJarvisPreviewExtra || openJarvisNlsExtra ||
+                sharedPlainText != null -> 1
             explicitNavTab >= 0 -> explicitNavTab
             !openReportId.isNullOrBlank() || openOfficerReports -> 1
             else -> -1
@@ -431,7 +453,49 @@ fun WeatherAppScreen(
             notifIntent.removeExtra("extra_open_report_id")
             notifIntent.removeExtra("extra_open_officer_reports")
         }
-        if (openTteInbox || openTteRequestId != null) {
+        if (sharedPlainText != null) {
+            notifIntent.action = null
+            notifIntent.removeExtra(Intent.EXTRA_TEXT)
+            val isSandboxOrDemo = com.example.training.SandboxTrainingManager.isSandboxModeActive() ||
+                com.example.data.local.OfficerAuthManager.isDemoSessionActive(context)
+            val policy = com.example.data.repository.WaCapturePolicyRepository(context).getCachedPolicy()
+            if (isSandboxOrDemo) {
+                Toast.makeText(
+                    context,
+                    "Jarvis Standby nonaktif saat Mode Demo / Sandbox.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else if (!policy.fallbackToShareIntent) {
+                Toast.makeText(
+                    context,
+                    "Fallback Share Intent dinonaktifkan oleh kebijakan wa_capture_policy.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                pendingJarvisSharedText = sharedPlainText
+                if (com.example.data.local.OfficerAuthManager(context).isOfficerLoggedIn()) {
+                    openRuangKerjaRequestId += 1
+                    openJarvisPreviewRequestId += 1
+                } else {
+                    officerLoginRequestId += 1
+                    Toast.makeText(
+                        context,
+                        "Login Petugas terlebih dahulu untuk meninjau draf WA di Jarvis Standby.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        } else if (openJarvisNlsExtra) {
+            openRuangKerjaRequestId += 1
+            openJarvisNlsSettingsRequestId += 1
+            notifIntent.removeExtra(com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_NLS_SETTINGS)
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
+        } else if (openJarvisPreviewExtra) {
+            openRuangKerjaRequestId += 1
+            openJarvisPreviewRequestId += 1
+            notifIntent.removeExtra(com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_PREVIEW)
+            notifIntent.removeExtra(com.example.util.DisasterTriageNotificationManager.EXTRA_OPEN_RUANG_KERJA)
+        } else if (openTteInbox || openTteRequestId != null) {
             targetTteRequestIdFromNotif = openTteRequestId
             openRuangKerjaRequestId += 1
             openTteInboxRequestId += 1
@@ -1182,6 +1246,9 @@ fun WeatherAppScreen(
                                     targetReportIdFromNotif = null
                                     openEOfficeMailRequestId = 0
                                     targetEOfficeMailIdFromNotif = null
+                                    openJarvisPreviewRequestId = 0
+                                    openJarvisNlsSettingsRequestId = 0
+                                    pendingJarvisSharedText = null
                                     savedWallpaperDismissed = false
                                     viewModel.showStartupWallpaper()
                                 },
@@ -1217,6 +1284,16 @@ fun WeatherAppScreen(
                                 onEOfficeMailRouteConsumed = {
                                     openEOfficeMailRequestId = 0
                                     targetEOfficeMailIdFromNotif = null
+                                },
+                                openJarvisPreviewRequestId = openJarvisPreviewRequestId,
+                                openJarvisNlsSettingsRequestId = openJarvisNlsSettingsRequestId,
+                                pendingJarvisSharedText = pendingJarvisSharedText,
+                                onJarvisRouteConsumed = {
+                                    openJarvisPreviewRequestId = 0
+                                    openJarvisNlsSettingsRequestId = 0
+                                },
+                                onJarvisSharedTextConsumed = {
+                                    pendingJarvisSharedText = null
                                 },
                                 capSyncResult = uiState.bmkgCapSyncResult,
                                 hydroAnomalySnapshot = uiState.hydroAnomalySnapshot,

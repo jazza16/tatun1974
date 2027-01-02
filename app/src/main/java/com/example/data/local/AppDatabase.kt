@@ -93,9 +93,10 @@ import com.example.data.fcm.FcmTokenEntity
         FieldDocDailyReportLinkEntity::class,
         PUSShiftsEntity::class,
         ShiftChecklistEntity::class,
-        FcmTokenEntity::class
+        FcmTokenEntity::class,
+        AiReportDraftEntity::class
     ],
-    version = 48,
+    version = 49,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -139,6 +140,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun fieldDocDao(): FieldDocDao
     abstract fun shiftDao(): ShiftDao
     abstract fun fcmTokenDao(): FcmTokenDao
+    abstract fun aiReportDraftDao(): AiReportDraftDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -1526,6 +1528,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_48_49 = object : Migration(48, 49) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_report_drafts` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `batchId` TEXT NOT NULL,
+                        `draftTitle` TEXT NOT NULL,
+                        `incidentType` TEXT NOT NULL,
+                        `groupName` TEXT NOT NULL,
+                        `rawTextHash` TEXT NOT NULL,
+                        `redactedRawText` TEXT NOT NULL,
+                        `parsedJson` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `linkedLaporanId` INTEGER,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_report_drafts_status` ON `ai_report_drafts` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_report_drafts_rawTextHash` ON `ai_report_drafts` (`rawTextHash`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_report_drafts_createdAt` ON `ai_report_drafts` (`createdAt`)")
+            }
+        }
+
         private fun addColumnIfNotExists(
             db: SupportSQLiteDatabase,
             tableName: String,
@@ -1755,7 +1784,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_44_45,
                     MIGRATION_45_46,
                     MIGRATION_46_47,
-                    MIGRATION_47_48
+                    MIGRATION_47_48,
+                    MIGRATION_48_49
                 )
                 .apply {
                     if (com.example.BuildConfig.DEBUG) {

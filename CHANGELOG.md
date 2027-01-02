@@ -6,11 +6,17 @@ Dokumen ini mencatat seluruh **penambahan fitur**, **fungsi baru**, **peningkata
 
 ---
 
-## [2.3.0] — "Pengosongan Data & Angka Dummy Bawaan Sistem" (31 Desember 2026 • Build 37)
+## [2.3.0] — "Pengosongan Data Dummy Bawaan & Integrasi Jarvis Standby Auto-Capture WA Resmi" (31 Desember 2026 • Build 37)
 
-### 🧹 Pengosongan Data Dummy Bawaan
+### 🤖 Jarvis Standby Auto-Capture Grup Resmi WhatsApp & Draf AI (Room v49)
+- **Listener Notifikasi WA Whitelist (`WhatsappReportNotificationListener`) & Kebijakan Dinamis (`WaCapturePolicyRepository`)**: Penangkapan otomatis notifikasi grup WhatsApp resmi (`com.whatsapp` / `com.whatsapp.w4b`) berbasis kebijakan Firestore `app_settings/wa_capture_policy` (bawaan aman `enabled = false`), opt-in PDP eksplisit per perangkat, filter `allowedGroups`/`allowedSenders`/`requiredKeywords`, pengabaian pesan media-only atau pesan terpotong dengan notifikasi lokal fallback, deduplikasi hash SHA-256, serta nonaktif otomatis pada Mode Demo/Sandbox.
+- **Ekstraksi AI Teredaksi PII (`SupabaseAiClient.ekstrakLaporanBencanaWa` & `AiRedactor`)**: Redaksi PII lokal sebelum dikirim ke Supabase Edge Function `ai-proxy` (`HttpURLConnection` + `org.json`, timeout 15s/30s, tanpa dependency Gradle baru & tanpa log isi mentah), mendukung pemisahan otomatis beberapa kejadian dalam satu pesan menjadi draf terpisah sesuai format resmi Perka BNPB.
+- **Antrean Draf Room (`ai_report_drafts`), Layar Izin NLS & Pratinjau Jarvis**: Menambahkan entity Room v49 berstatus awal `DRAFT_AI` (tanpa auto-save/auto-sync Firestore), layar pengelolaan izin `JarvisNlsPermissionScreen`, layar tinjau `JarvisDraftPreviewScreen` (panel teks teredaksi vs hasil ekstraksi, toggle koreksi singkatan, sorotan `warnings`/`uncertainFields`), jalur fallback **Share Intent (`ACTION_SEND text/plain`)**, serta tombol terapkan ke **Form Laporan Harian** (status `PENDING_RELAY` dan sinkron Firestore memakai `CleanSlateVersionStamp` `appVersionCode = 37`).
+
+### 🧹 Pengosongan Data Dummy Bawaan & Pemulihan QR TTE v2.3.0
 - **Penghapusan Auto-Seed & Angka Baseline Dummy**: Menghapus data contoh dan nilai baseline dummy pada `AppDatabase` (`onCreate`), `IncidentCommandRepository`, `IncidentSummaryRepository`, `PoskoLogisticsRepository` (15 Posko Induk tetap siaga dengan `0` jiwa; stok gudang, mutasi, & distribusi NIK kosong), `RehabilitationProgressPanel`, dan `ShelterFacilityPanel` sehingga aplikasi tampil bersih (**0**) tanpa data simulasi.
-- **Tanpa Clean Slate / Tanpa Force Update**: Hook `CleanSlateManager`, listener `CleanSlateEpochRepository`, `FORCE_UPDATE_REQUIRED`, serta Version Guard di `firestore.rules` & `storage.rules` dinonaktifkan agar sesi login petugas, pairing QR TTE, dan APK versi lama tidak terdampak.
+- **Pembaruan Standar Tanpa Reset Paksa**: Penghapusan pembersihan otomatis, listener epoch jarak jauh, penguncian versi wajib, serta pembatasan versi di `firestore.rules` & `storage.rules` agar sesi login petugas, pairing QR TTE, dan APK versi sebelumnya tetap berjalan normal.
+- **Kepatuhan Aturan & Stabilitas Dropdown QR TTE**: Deployment aturan live `firestore.rules` (lolos kompilasi <256 KB & 24/24 uji emulator) untuk mendukung metadata `appVersionCode`/`appVersionName` pada `signature_requests` dan `digital_signatures` (Petugas & Sesi Admin), serta stabilisasi pilihan dropdown penandatangan di `UniversalTteActionComponents.kt`.
 - **Data Master Tetap Utuh**: Direktori 34 ASN resmi BPBD Kabupaten Mukomuko, konfigurasi master QR TTE, dan 6 koleksi whitelist tetap dipertahankan.
 
 ---

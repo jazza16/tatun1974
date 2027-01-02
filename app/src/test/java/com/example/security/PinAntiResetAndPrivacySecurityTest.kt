@@ -252,8 +252,28 @@ class PinAntiResetAndPrivacySecurityTest {
         System.setOut(java.io.PrintStream(capturedBytes))
         try {
             AdminAccessSecurityManager.disableFirestoreForTesting = true
-            AdminAccessSecurityManager.overrideFirestorePinFetcherForTesting = {
-                FirestoreMasterPinLookup.Found(masterPin = "SECRET_MASTER_7492", sourceLabel = "TEST_SERVER")
+            AdminAccessSecurityManager.overrideSupabaseVerifierForTesting = { pin, nip, name, _, _ ->
+                if (pin == "SECRET_MASTER_7492") {
+                    AdminVerificationResult.Authorized(
+                        accessToken = AdminTemporaryAccessToken(
+                            token = "tmp_sb_redaction_test",
+                            issuedToNip = nip,
+                            issuedToName = name,
+                            scope = "KELOLA_PERSONIL_ADMIN",
+                            issuedAtMs = System.currentTimeMillis(),
+                            expiresAtMs = System.currentTimeMillis() + 600_000L,
+                            verificationSource = "SUPABASE_EDGE:verify-admin-pin"
+                        ),
+                        message = "OK"
+                    )
+                } else {
+                    AdminVerificationResult.Denied(
+                        message = "PIN Master Admin salah. Sisa percobaan: 4 kali.",
+                        httpCode = 401,
+                        canRetry = false,
+                        errorCode = "PIN_SALAH"
+                    )
+                }
             }
 
             // Wrong PIN attempt

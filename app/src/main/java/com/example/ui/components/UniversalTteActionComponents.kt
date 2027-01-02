@@ -274,7 +274,7 @@ fun UniversalTteActionBar(
     val documentRequests: List<SignatureRequestRecord> = remember(allRequests, spec.documentKey) {
         allRequests.filter { it.mailId.equals(spec.documentKey, ignoreCase = true) }
     }
-    val resolvedMultiSignatories = remember(spec, context) {
+    val resolvedMultiSignatories = remember(spec.documentKey, spec.category, spec.signatoryTargets, context) {
         TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
     }
     val isMultiSignatoryDoc = resolvedMultiSignatories.size >= 2
@@ -1511,21 +1511,24 @@ fun UniversalTteSubmissionDialog(
             .distinctBy { SignatureRequestRecord.normalizeNip(it.nip).ifBlank { it.fullName } }
     }
 
-    val multiSignatoryTargets = remember(spec, context) {
+    val multiSignatoryTargets = remember(spec.documentKey, spec.category, spec.signatoryTargets, context) {
         TteDocumentCategory.resolveDefaultSignatoryTargets(context, spec)
     }
     val isMultiSignatory = multiSignatoryTargets.size >= 2
 
-    fun resolveOfficerOptionForTarget(target: com.example.model.TteSignatoryTarget): EOfficeOfficerOption {
+    fun resolveOfficerOptionForTarget(
+        target: com.example.model.TteSignatoryTarget,
+        officers: List<EOfficeOfficerOption> = authorizedSignatories
+    ): EOfficeOfficerOption {
         val cleanTargetNip = SignatureRequestRecord.normalizeNip(target.nip)
         if (cleanTargetNip.isNotBlank()) {
-            authorizedSignatories.firstOrNull {
+            officers.firstOrNull {
                 SignatureRequestRecord.normalizeNip(it.nip).equals(cleanTargetNip, ignoreCase = true)
             }?.let { return it }
         }
         val cleanTargetCoreName = target.fullName.substringBefore(",").trim()
         if (cleanTargetCoreName.length >= 4) {
-            authorizedSignatories.firstOrNull {
+            officers.firstOrNull {
                 it.fullName.contains(cleanTargetCoreName, ignoreCase = true)
             }?.let { return it }
         }
@@ -1539,56 +1542,78 @@ fun UniversalTteSubmissionDialog(
         )
     }
 
-    var multiSlotSelections by remember(multiSignatoryTargets, authorizedSignatories) {
+    var manuallySelectedSlotKeys by remember(spec.documentKey) { mutableStateOf(emptySet<String>()) }
+    var multiSlotSelections by remember(spec.documentKey, multiSignatoryTargets) {
         mutableStateOf(
             multiSignatoryTargets.map { slot ->
                 slot to resolveOfficerOptionForTarget(slot)
             }
         )
     }
+    LaunchedEffect(authorizedSignatories, multiSignatoryTargets) {
+        if (multiSignatoryTargets.isEmpty()) return@LaunchedEffect
+        val currentMap = multiSlotSelections.associate { it.first.slotKey to it.second }
+        multiSlotSelections = multiSignatoryTargets.map { slot ->
+            val existing = currentMap[slot.slotKey]
+            val resolved = if (slot.slotKey in manuallySelectedSlotKeys && existing != null) {
+                existing
+            } else {
+                resolveOfficerOptionForTarget(slot, authorizedSignatories)
+            }
+            slot to resolved
+        }
+    }
     var expandedSlotKey by remember { mutableStateOf<String?>(null) }
 
-    val isDevDocInDialog = remember(spec) {
+    val isDevDocInDialog = remember(spec.documentKey, spec.category, spec.isDeveloperPersonalDocument) {
         spec.isDeveloperPersonalDocument ||
             TteDocumentCategory.isDeveloperDocumentKey(spec.documentKey, spec.category)
     }
-    val isFormRapidInDialog = remember(spec) {
+    val isFormRapidInDialog = remember(spec.documentKey, spec.category) {
         TteDocumentCategory.isFormRapidTrc(spec.documentKey, spec.category)
     }
 
-    var selectedSignatory by remember(authorizedSignatories, isDevDocInDialog, isFormRapidInDialog, spec.signatoryTargets) {
-        mutableStateOf(
-            when {
-                isDevDocInDialog -> {
-                    authorizedSignatories.firstOrNull {
-                        SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
-                            it.fullName.contains("HITATUN", ignoreCase = true) ||
-                            it.role.contains("Manajer", ignoreCase = true)
-                    } ?: authorizedSignatories.firstOrNull()
-                }
-                isFormRapidInDialog -> {
-                    val presetNip = SignatureRequestRecord.normalizeNip(
-                        spec.signatoryTargets.firstOrNull()?.nip.orEmpty()
-                    )
-                    (if (presetNip.isNotBlank()) {
-                        authorizedSignatories.firstOrNull {
-                            SignatureRequestRecord.normalizeNip(it.nip).equals(presetNip, ignoreCase = true)
-                        }
-                    } else null)
-                        ?: authorizedSignatories.firstOrNull {
-                            it.role.contains("TRC", ignoreCase = true)
-                        }
-                        ?: authorizedSignatories.firstOrNull()
-                }
-                else -> {
-                    authorizedSignatories.firstOrNull {
-                        it.role.contains("Pengawas", ignoreCase = true) ||
-                            it.role.contains("Kalak", ignoreCase = true) ||
-                            it.role.contains("Manajer", ignoreCase = true)
-                    } ?: authorizedSignatories.firstOrNull()
-                }
+    fun resolveDefaultSingleSignatory(officers: List<EOfficeOfficerOption>): EOfficeOfficerOption? {
+        return when {
+            isDevDocInDialog -> {
+                officers.firstOrNull {
+                    SignatureRequestRecord.normalizeNip(it.nip) == "197401282006041006" ||
+                        it.fullName.contains("HITATUN", ignoreCase = true) ||
+                        it.role.contains("Manajer", ignoreCase = true)
+                } ?: officers.firstOrNull()
             }
-        )
+            isFormRapidInDialog -> {
+                val presetNip = SignatureRequestRecord.normalizeNip(
+                    spec.signatoryTargets.firstOrNull()?.nip.orEmpty()
+                )
+                (if (presetNip.isNotBlank()) {
+                    officers.firstOrNull {
+                        SignatureRequestRecord.normalizeNip(it.nip).equals(presetNip, ignoreCase = true)
+                    }
+                } else null)
+                    ?: officers.firstOrNull {
+                        it.role.contains("TRC", ignoreCase = true)
+                    }
+                    ?: officers.firstOrNull()
+            }
+            else -> {
+                officers.firstOrNull {
+                    it.role.contains("Pengawas", ignoreCase = true) ||
+                        it.role.contains("Kalak", ignoreCase = true) ||
+                        it.role.contains("Manajer", ignoreCase = true)
+                } ?: officers.firstOrNull()
+            }
+        }
+    }
+
+    var hasUserPickedSingleSignatory by remember(spec.documentKey) { mutableStateOf(false) }
+    var selectedSignatory by remember(spec.documentKey, isDevDocInDialog, isFormRapidInDialog, spec.signatoryTargets) {
+        mutableStateOf(resolveDefaultSingleSignatory(authorizedSignatories))
+    }
+    LaunchedEffect(authorizedSignatories, isDevDocInDialog, isFormRapidInDialog, spec.signatoryTargets) {
+        if (!hasUserPickedSingleSignatory || selectedSignatory == null) {
+            selectedSignatory = resolveDefaultSingleSignatory(authorizedSignatories)
+        }
     }
     var dropdownExpanded by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -1887,6 +1912,7 @@ fun UniversalTteSubmissionDialog(
                                                 }
                                             },
                                             onClick = {
+                                                manuallySelectedSlotKeys = manuallySelectedSlotKeys + slotTarget.slotKey
                                                 multiSlotSelections = multiSlotSelections.map { pair ->
                                                     if (pair.first.slotKey == slotTarget.slotKey) {
                                                         pair.first to officer
@@ -1978,6 +2004,7 @@ fun UniversalTteSubmissionDialog(
                                         }
                                     },
                                     onClick = {
+                                        hasUserPickedSingleSignatory = true
                                         selectedSignatory = officer
                                         dropdownExpanded = false
                                     }

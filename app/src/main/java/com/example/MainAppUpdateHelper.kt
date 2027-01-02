@@ -70,8 +70,8 @@ fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
             "https://github.com/jazza16/tatun1974/releases/latest"
         ).trim().ifBlank { "https://github.com/jazza16/tatun1974/releases/latest" }
         val notes = json.optString("body", "").trim()
-        val isForceUpdate = notes.contains("[FORCE_UPDATE]", ignoreCase = true) ||
-            notes.contains("FORCE UPDATE", ignoreCase = true) ||
+        val hasExplicitForceTag = notes.contains("[FORCE_UPDATE]", ignoreCase = true)
+        val isForceUpdate = hasExplicitForceTag ||
             (com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_REQUIRED && (
                 com.example.util.AppVersionHelper.isVersionNewer(
                     currentVersion = BuildConfig.VERSION_NAME,
@@ -96,10 +96,17 @@ fun parseGitHubLatestReleaseJson(bodyStr: String): GitHubReleaseUpdate? {
 /**
  * Memeriksa apakah perangkat wajib memperbarui ke rilis Clean Slate (v2.3.0 / versionCode 37).
  */
-fun isForceUpdateRequiredForInstalledBuild(update: GitHubReleaseUpdate? = null): Boolean {
+fun isForceUpdateRequiredForInstalledBuild(
+    update: GitHubReleaseUpdate? = null,
+    currentVersion: String = BuildConfig.VERSION_NAME
+): Boolean {
     val belowMinForced = com.example.data.local.AppUpdatePreferences.FORCE_UPDATE_REQUIRED &&
         BuildConfig.VERSION_CODE < com.example.data.local.AppUpdatePreferences.MIN_SUPPORTED_VERSION_CODE
-    return belowMinForced || (update?.isForceUpdate == true)
+    val isRemoteNewer = update != null && com.example.util.AppVersionHelper.isVersionNewer(
+        currentVersion = currentVersion,
+        targetVersion = update.latestVersion
+    )
+    return belowMinForced || (isRemoteNewer && update.isForceUpdate)
 }
 
 /**
@@ -128,7 +135,7 @@ fun checkForAppUpdates(context: Context) {
                 currentVersion = currentVersion,
                 targetVersion = releaseUpdate.latestVersion
             )
-            val forceRequired = isForceUpdateRequiredForInstalledBuild(releaseUpdate)
+            val forceRequired = isForceUpdateRequiredForInstalledBuild(releaseUpdate, currentVersion)
 
             if (isUpdateAvailable || forceRequired) {
                 withContext(Dispatchers.Main) {
@@ -160,7 +167,8 @@ fun showUpdateDialog(
 ) {
     try {
         if (context is android.app.Activity && (context.isFinishing || context.isDestroyed)) return
-        val effectiveForce = forceUpdate || isForceUpdateRequiredForInstalledBuild(update)
+        val currentVersion = getInstalledAppVersion(context)
+        val effectiveForce = forceUpdate || isForceUpdateRequiredForInstalledBuild(update, currentVersion)
         val latestVer = update?.latestVersion?.takeIf { it.isNotBlank() }
             ?: com.example.data.local.AppUpdatePreferences.DEFAULT_LATEST_VERSION
         val htmlUrl = update?.htmlUrl?.takeIf { it.isNotBlank() }

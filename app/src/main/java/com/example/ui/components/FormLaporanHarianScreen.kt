@@ -162,6 +162,7 @@ fun FormLaporanHarianScreen(
     latestEarthquake: com.example.model.BmkgEarthquake? = null,
     onOpenEOfficeWorkspace: (() -> Unit)? = null,
     initialHotspotDraft: HotspotFollowUpDraft? = null,
+    initialJarvisPrefill: com.example.service.JarvisDailyReportPrefill? = null,
     modifier: Modifier = Modifier
 ) {
     val guardContext = LocalContext.current
@@ -229,45 +230,73 @@ fun FormLaporanHarianScreen(
         SimpleDateFormat("HH:mm 'WIB'", Locale.getDefault()).format(Date())
     }
 
-    // --- State Step 1: Data Kejadian (Default Bersih / Mode Kondusif, atau Autofill Tindak Lanjut Hotspot Sipongi BMKG) ---
-    val initialDistrictName = remember(currentDistrict, initialHotspotDraft) {
-        initialHotspotDraft?.primaryDistrictName?.ifBlank { null }
+    // --- State Step 1: Data Kejadian (Default Bersih / Mode Kondusif, Autofill Hotspot BMKG, atau Draf Jarvis Standby) ---
+    val initialDistrictName = remember(currentDistrict, initialHotspotDraft, initialJarvisPrefill) {
+        initialJarvisPrefill?.selectedKecamatans?.firstOrNull()?.ifBlank { null }
+            ?: initialHotspotDraft?.primaryDistrictName?.ifBlank { null }
             ?: currentDistrict.name.ifBlank { "Kota Mukomuko" }
     }
     val initialMatchedDistrict = remember(initialDistrictName) {
         MukomukoDistricts.list.firstOrNull { it.name.equals(initialDistrictName, ignoreCase = true) }
             ?: MukomukoDistricts.list.first()
     }
+    val hasActivePrefillDraft = initialHotspotDraft != null || initialJarvisPrefill != null
     var tanggalLaporan by remember { mutableStateOf(todayFormatted) }
-    var jenisBencana by remember(initialHotspotDraft?.requestId) {
+    var jenisBencana by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            initialHotspotDraft?.disasterTypeDailyForm ?: "Tidak Ada Bencana (Kondusif)"
+            initialJarvisPrefill?.jenisBencana?.ifBlank { null }
+                ?: initialHotspotDraft?.disasterTypeDailyForm
+                ?: "Tidak Ada Bencana (Kondusif)"
         )
     }
-    var lastNonKondusifDisasterType by remember(initialHotspotDraft?.requestId) {
+    var lastNonKondusifDisasterType by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            initialHotspotDraft?.disasterTypeDailyForm ?: "Banjir Luapan Sungai"
+            initialJarvisPrefill?.jenisBencana?.ifBlank { null }
+                ?: initialHotspotDraft?.disasterTypeDailyForm
+                ?: "Banjir Luapan Sungai"
         )
     }
     val isKondusifMode = jenisBencana.contains("Kondusif", ignoreCase = true) ||
         jenisBencana.contains("Tidak Ada", ignoreCase = true)
-    var tanggalKejadian by remember(initialHotspotDraft?.requestId) {
-        mutableStateOf(if (initialHotspotDraft != null) todayFormatted else "-")
+    var tanggalKejadian by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
+        mutableStateOf(
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.tanggalKejadian.ifBlank { todayFormatted }
+                initialHotspotDraft != null -> todayFormatted
+                else -> "-"
+            }
+        )
     }
-    var waktuKejadian by remember(initialHotspotDraft?.requestId) {
-        mutableStateOf(if (initialHotspotDraft != null) timeFormatted else "-")
+    var waktuKejadian by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
+        mutableStateOf(
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.waktuKejadian.ifBlank { timeFormatted }
+                initialHotspotDraft != null -> timeFormatted
+                else -> "-"
+            }
+        )
     }
-    var kedalaman by remember(initialHotspotDraft?.requestId) {
-        mutableStateOf(if (initialHotspotDraft != null) "" else "-")
+    var kedalaman by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
+        mutableStateOf(if (hasActivePrefillDraft) "" else "-")
     }
-    val initialSelectedDistricts = remember(initialHotspotDraft?.requestId, initialDistrictName) {
+    val initialSelectedDistricts = remember(
+        initialHotspotDraft?.requestId,
+        initialJarvisPrefill?.draftId,
+        initialDistrictName
+    ) {
+        val matchedFromJarvis = initialJarvisPrefill?.let { j ->
+            j.selectedKecamatans.takeIf { it.isNotEmpty() }
+                ?: MukomukoDistricts.extractMatchingDistricts(j.lokasi)
+                    .map { it.name }
+                    .takeIf { it.isNotEmpty() }
+        }
         val matchedFromDraft = MukomukoDistricts
             .extractMatchingDistricts(initialHotspotDraft?.dominantSubDistrictsText)
             .map { it.name }
             .takeIf { it.isNotEmpty() }
-        matchedFromDraft ?: listOf(initialDistrictName)
+        matchedFromJarvis ?: matchedFromDraft ?: listOf(initialDistrictName)
     }
-    var selectedKecamatans by remember(initialHotspotDraft?.requestId) {
+    var selectedKecamatans by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(initialSelectedDistricts)
     }
     val primarySelectedKecamatan = selectedKecamatans.firstOrNull().orEmpty().ifBlank { initialDistrictName }
@@ -289,26 +318,31 @@ fun FormLaporanHarianScreen(
         }
     }
 
-    val initialLokasiValue = if (initialHotspotDraft != null) {
-        "Kec. ${initialHotspotDraft.dominantSubDistrictsText}, Kab. Mukomuko"
-    } else {
-        formatSelectedDistrictsLokasi(initialSelectedDistricts, kondusifMode = true)
+    val initialLokasiValue = when {
+        initialJarvisPrefill != null -> initialJarvisPrefill.lokasi.ifBlank {
+            formatSelectedDistrictsLokasi(initialSelectedDistricts, kondusifMode = false)
+        }
+        initialHotspotDraft != null -> "Kec. ${initialHotspotDraft.dominantSubDistrictsText}, Kab. Mukomuko"
+        else -> formatSelectedDistrictsLokasi(initialSelectedDistricts, kondusifMode = true)
     }
-    var lokasi by remember(initialHotspotDraft?.requestId) {
+    var lokasi by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(initialLokasiValue)
     }
-    var lastAutoLokasi by remember(initialHotspotDraft?.requestId) {
+    var lastAutoLokasi by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(initialLokasiValue)
     }
-    val initialKoordinatValue = if (initialHotspotDraft != null) {
-        "${initialMatchedDistrict.latitude}, ${initialMatchedDistrict.longitude}"
-    } else {
-        "-"
+    val initialKoordinatValue = when {
+        initialJarvisPrefill != null && !(
+            initialJarvisPrefill.jenisBencana.contains("Kondusif", ignoreCase = true) ||
+                initialJarvisPrefill.jenisBencana.contains("Tidak Ada", ignoreCase = true)
+            ) -> "${initialMatchedDistrict.latitude}, ${initialMatchedDistrict.longitude}"
+        initialHotspotDraft != null -> "${initialMatchedDistrict.latitude}, ${initialMatchedDistrict.longitude}"
+        else -> "-"
     }
-    var koordinat by remember(initialHotspotDraft?.requestId) {
+    var koordinat by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(initialKoordinatValue)
     }
-    var lastAutoKoordinat by remember(initialHotspotDraft?.requestId) {
+    var lastAutoKoordinat by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(initialKoordinatValue)
     }
     var cuacaSaatKejadian by remember { mutableStateOf("Data cuaca tidak tersedia") }
@@ -369,59 +403,76 @@ fun FormLaporanHarianScreen(
     }
 
     // --- State Step 2: Dampak & Korban ---
-    var cakupanDampak by remember(initialHotspotDraft?.requestId) {
+    var cakupanDampak by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            initialHotspotDraft?.descriptionText
+            initialJarvisPrefill?.cakupanDampak?.ifBlank { null }
+                ?: initialHotspotDraft?.descriptionText
                 ?: "Seluruh 15 Kecamatan Kabupaten Mukomuko dalam keadaan aman dan terkendali"
         )
     }
-    var korbanLuka by remember { mutableIntStateOf(0) }
-    var korbanMeninggal by remember { mutableIntStateOf(0) }
-    var kerusakan by remember(initialHotspotDraft?.requestId) {
+    var korbanLuka by remember(initialJarvisPrefill?.draftId) {
+        mutableIntStateOf(initialJarvisPrefill?.korbanLuka ?: 0)
+    }
+    var korbanMeninggal by remember(initialJarvisPrefill?.draftId) {
+        mutableIntStateOf(initialJarvisPrefill?.korbanMeninggal ?: 0)
+    }
+    var kerusakan by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            if (initialHotspotDraft != null) "" else "Nihil kerusakan fasilitas maupun infrastruktur"
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.kerusakan.ifBlank { "-" }
+                initialHotspotDraft != null -> ""
+                else -> "Nihil kerusakan fasilitas maupun infrastruktur"
+            }
         )
     }
-    var penyebab by remember(initialHotspotDraft?.requestId) {
+    var penyebab by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            if (initialHotspotDraft != null) {
-                "Indikasi titik panas satelit BMKG / Sipongi pada kawasan rawan Karhutla"
-            } else {
-                "-"
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.penyebab.ifBlank { "-" }
+                initialHotspotDraft != null -> "Indikasi titik panas satelit BMKG / Sipongi pada kawasan rawan Karhutla"
+                else -> "-"
             }
         )
     }
 
     // --- State Step 3: Upaya & Kondisi + Bukti Tindak Lanjut TRC (Proof of Work) ---
-    var upayaDilakukan by remember(initialHotspotDraft?.requestId) {
+    var upayaDilakukan by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            if (initialHotspotDraft != null) {
-                "Pusdalops-PB menindaklanjuti rilis titik panas BMKG / Sipongi dan berkoordinasi dengan Tim TRC, Damkar, serta Camat ${initialHotspotDraft.primaryDistrictName} untuk verifikasi lapangan (ground check)."
-            } else {
-                "Pusdalops-PB BPBD Mukomuko melaksanakan pemantauan rutin cuaca, piket siaga 24 jam, dan komunikasi radio VHF seluruh kecamatan"
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.upayaDilakukan.ifBlank {
+                    "Pusdalops-PB BPBD Kab. Mukomuko menerima laporan dan melakukan tindak lanjut verifikasi."
+                }
+                initialHotspotDraft != null -> "Pusdalops-PB menindaklanjuti rilis titik panas BMKG / Sipongi dan berkoordinasi dengan Tim TRC, Damkar, serta Camat ${initialHotspotDraft.primaryDistrictName} untuk verifikasi lapangan (ground check)."
+                else -> "Pusdalops-PB BPBD Mukomuko melaksanakan pemantauan rutin cuaca, piket siaga 24 jam, dan komunikasi radio VHF seluruh kecamatan"
             }
         )
     }
-    var kondisiMutakhir by remember(initialHotspotDraft?.requestId) {
+    var kondisiMutakhir by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            if (initialHotspotDraft != null) {
-                "Dalam pemantauan aktif dan tindak lanjut verifikasi darat (${initialHotspotDraft.hotspotCount} titik panas di Kec. ${initialHotspotDraft.dominantSubDistrictsText})."
-            } else {
-                "Situasi wilayah Kabupaten Mukomuko terpantau aman, kondusif, dan terkendali"
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.kondisiMutakhir.ifBlank {
+                    "Dalam pemantauan Pusdalops-PB BPBD Kabupaten Mukomuko."
+                }
+                initialHotspotDraft != null -> "Dalam pemantauan aktif dan tindak lanjut verifikasi darat (${initialHotspotDraft.hotspotCount} titik panas di Kec. ${initialHotspotDraft.dominantSubDistrictsText})."
+                else -> "Situasi wilayah Kabupaten Mukomuko terpantau aman, kondusif, dan terkendali"
             }
         )
     }
-    var sumberInformasi by remember(initialHotspotDraft?.requestId) {
+    var sumberInformasi by remember(initialHotspotDraft?.requestId, initialJarvisPrefill?.draftId) {
         mutableStateOf(
-            if (initialHotspotDraft != null) {
-                "Rilis Resmi Hotspot BMKG / Sipongi (${initialHotspotDraft.bulletinCode})"
-            } else {
-                "Pantauan Pusdalops-PB BPBD Mukomuko & Stasiun BMKG"
+            when {
+                initialJarvisPrefill != null -> initialJarvisPrefill.sumberInformasi.ifBlank {
+                    "Grup WA Resmi BPBD"
+                }
+                initialHotspotDraft != null -> "Rilis Resmi Hotspot BMKG / Sipongi (${initialHotspotDraft.bulletinCode})"
+                else -> "Pantauan Pusdalops-PB BPBD Mukomuko & Stasiun BMKG"
             }
         )
     }
     var fotoBuktiTrcUri by remember { mutableStateOf("") }
-    var catatanTindakLanjutTrc by remember { mutableStateOf("") }
+    var catatanTindakLanjutTrc by remember(initialJarvisPrefill?.draftId) {
+        mutableStateOf(initialJarvisPrefill?.catatanTindakLanjutTrc.orEmpty())
+    }
 
     // --- State Step 4: Administrasi & Log Komunikasi ---
     val context = LocalContext.current
@@ -894,6 +945,7 @@ fun FormLaporanHarianScreen(
                                     }
 
                                     // Otomatis ajukan TTE 4 Kolom Pejabat sekaligus saat laporan harian disimpan oleh Operator Pusdalops atau Sesi Admin Audit (jika bukan mode latihan)
+                                    var tteAutoSubmitSucceeded = false
                                     if (!com.example.training.SandboxTrainingManager.isSandboxModeActive() && canRequestTte) {
                                         runCatching {
                                             val autoSpec = PdfGenerator.buildLaporanTteDraftSpec(
@@ -904,6 +956,22 @@ fun FormLaporanHarianScreen(
                                                 explicitDistrict = selectedKecamatanSummary
                                             )
                                             com.example.ui.components.autoSubmitTteSpecIfNeeded(context, autoSpec)
+                                        }.getOrNull()?.onSuccess {
+                                            tteAutoSubmitSucceeded = true
+                                        }
+                                    }
+
+                                    // Jika berasal dari draf Jarvis Standby: ubah status ke PENDING_RELAY dan sinkronkan memakai WithVersion (appVersionCode >= 37)
+                                    if (!com.example.training.SandboxTrainingManager.isSandboxModeActive() && initialJarvisPrefill != null) {
+                                        runCatching {
+                                            com.example.service.JarvisStandbyManager.markPendingRelayAndSyncWithVersion(
+                                                context = context,
+                                                database = database,
+                                                draftId = initialJarvisPrefill.draftId,
+                                                laporan = newLaporan.copy(id = insertedLaporanId),
+                                                selectedDistrictsSummary = selectedKecamatanSummary,
+                                                tteAutoSubmitSucceeded = tteAutoSubmitSucceeded
+                                            )
                                         }
                                     }
 
@@ -1131,6 +1199,44 @@ fun FormLaporanHarianScreen(
                                 )
                             }
                         )
+                    }
+                }
+
+                if (initialJarvisPrefill != null) {
+                    Surface(
+                        color = Color(0xFFFFFBEB),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("banner_jarvis_prefill_verification")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Draf Jarvis Standby: ${initialJarvisPrefill.draftTitle}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF92400E)
+                            )
+                            if (initialJarvisPrefill.uncertainFields.isNotEmpty()) {
+                                Text(
+                                    text = "Field perlu verifikasi: ${initialJarvisPrefill.uncertainFields.joinToString(", ")}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFB45309)
+                                )
+                            }
+                            if (initialJarvisPrefill.warnings.isNotEmpty()) {
+                                Text(
+                                    text = "Peringatan: ${initialJarvisPrefill.warnings.joinToString(" • ")}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF9A3412)
+                                )
+                            }
+                        }
                     }
                 }
 

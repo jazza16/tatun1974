@@ -11,18 +11,13 @@ import com.example.data.api.NetworkClient
 import com.example.data.local.AppDatabase
 import com.example.data.local.PersonnelAuditLogEntity
 import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.Source
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.util.UUID
 
 /**
  * Token akses sementara (Temporary Access Token) yang diterbitkan setelah verifikasi
@@ -38,7 +33,7 @@ data class AdminTemporaryAccessToken(
     val scope: String,
     val issuedAtMs: Long,
     val expiresAtMs: Long,
-    val verificationSource: String = "FIRESTORE_ADMIN_CONFIG"
+    val verificationSource: String = "SUPABASE_EDGE:verify-admin-pin"
 ) {
     fun isValid(nowMs: Long = System.currentTimeMillis()): Boolean {
         return token.isNotBlank() && nowMs < expiresAtMs
@@ -73,32 +68,14 @@ sealed class AdminVerificationResult {
 }
 
 /**
- * Hasil pembacaan dokumen Firestore `app_settings/admin_config` field `masterPin`.
- */
-sealed class FirestoreMasterPinLookup {
-    data class Found(val masterPin: String, val sourceLabel: String) : FirestoreMasterPinLookup()
-    data object DocumentMissing : FirestoreMasterPinLookup()
-    data object FieldEmpty : FirestoreMasterPinLookup()
-    data class DatabaseError(
-        val userMessage: String,
-        val detail: String,
-        val errorCode: String,
-        val canRetry: Boolean
-    ) : FirestoreMasterPinLookup()
-}
-
-/**
  * Manajer Keamanan Otorisasi Menu Sensitif ("Kelola Personil", Database Explorer, dll.).
  *
- * Alur Verifikasi:
- * 1. **Inisialisasi Awal**: Memastikan `FirebaseApp.initializeApp(context)` dan instance
- *    `FirebaseFirestore.getInstance(app, firestore_database_id)` siap sebelum verifikasi dipanggil.
- * 2. **Force Server Read (`Source.SERVER`)**: Membaca dokumen `app_settings/admin_config` field
- *    `masterPin` langsung dari server Firestore (bukan cache) agar selalu sinkron.
- * 3. **Error Handling Spesifik & Fallback Coba Lagi**: Menangkap `FirebaseFirestoreException`
- *    (`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `PERMISSION_DENIED`, dll.) dan memberikan pesan spesifik
- *    disertai sinyal `canRetry = true` agar UI menampilkan tombol **"Coba Lagi"**.
- * 4. **Temporary Access Token (TTL 5–15 menit)** + **Audit Log** (Room + Firestore).
+ * Alur Verifikasi (100% Server-Side, tanpa Blaze & tanpa pembacaan field PIN klien):
+ * 1. Memanggil Supabase Edge Function `verify-admin-pin` melalui [SupabaseAdminPinClient]
+ *    dengan `x-sipagar-secret` + Firebase ID Token pengguna (hash/salt & rate limit di server).
+ * 2. Opsional: `POST /api/verify-admin-pass` hanya bila `DOCUMENT_API_BASE_URL` disetel eksplisit.
+ * 3. Menerbitkan Temporary Access Token (TTL 5–15 menit, default 10 menit) di memori
+ *    dan mencatat jejak audit ke Room (`personnel_audit_logs`) + server (`admin_access_audit_logs`).
  */
 object AdminAccessSecurityManager {
 
@@ -109,7 +86,6 @@ object AdminAccessSecurityManager {
 
     const val FIRESTORE_COLLECTION_APP_SETTINGS = "app_settings"
     const val FIRESTORE_DOC_ADMIN_CONFIG = "admin_config"
-    const val FIRESTORE_FIELD_MASTER_PIN = "masterPin"
     const val FIRESTORE_ADMIN_CONFIG_PATH = "$FIRESTORE_COLLECTION_APP_SETTINGS/$FIRESTORE_DOC_ADMIN_CONFIG"
 
     const val MIN_TOKEN_TTL_SECONDS = 5 * 60L       // 5 menit
@@ -121,6 +97,8 @@ object AdminAccessSecurityManager {
     const val ACTION_TOKEN_REUSED = "ADMIN_ACCESS_TOKEN_REUSED"
     const val ACTION_RBAC_GRANTED = "ADMIN_ACCESS_RBAC_GRANTED"
     const val ACTION_TOKEN_REVOKED = "ADMIN_ACCESS_TOKEN_REVOKED"
+
+    private const val SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN = "verify-admin-pin"
 
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
@@ -134,7 +112,7 @@ object AdminAccessSecurityManager {
     var overrideBaseUrlForTesting: String? = null
 
     @Volatile
-    var overrideFirestorePinFetcherForTesting: (suspend () -> FirestoreMasterPinLookup)? = null
+    var overrideSupabaseVerifierForTesting: (suspend (String, String, String, String, String) -> AdminVerificationResult)? = null
 
     @Volatile
     var disableFirestoreForTesting: Boolean = false
@@ -146,7 +124,7 @@ object AdminAccessSecurityManager {
         activeToken = null
         overrideApiForTesting = null
         overrideBaseUrlForTesting = null
-        overrideFirestorePinFetcherForTesting = null
+        overrideSupabaseVerifierForTesting = null
         disableFirestoreForTesting = false
         clockProvider = { System.currentTimeMillis() }
     }
@@ -181,46 +159,6 @@ object AdminAccessSecurityManager {
         } catch (e: Exception) {
             Log.e(TAG, "Gagal inisialisasi Firebase/Firestore: ${e.message}", e)
             Result.failure(e)
-        }
-    }
-
-    /**
-     * Memetakan `FirebaseFirestoreException` ke pesan error spesifik & status `canRetry`.
-     */
-    fun mapFirestoreException(e: FirebaseFirestoreException): FirestoreMasterPinLookup.DatabaseError {
-        val codeName = e.code.name
-        val detail = "$codeName: ${e.localizedMessage ?: e.message ?: "Firestore error"}"
-        return when (e.code) {
-            FirebaseFirestoreException.Code.UNAVAILABLE -> FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Koneksi internet bermasalah atau server Firestore tidak terjangkau (UNAVAILABLE). Periksa jaringan Anda lalu ketuk Coba Lagi.",
-                detail = detail,
-                errorCode = codeName,
-                canRetry = true
-            )
-            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Koneksi ke server database habis waktu (DEADLINE_EXCEEDED). Periksa sinyal internet lalu ketuk Coba Lagi.",
-                detail = detail,
-                errorCode = codeName,
-                canRetry = true
-            )
-            FirebaseFirestoreException.Code.PERMISSION_DENIED -> FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Akses membaca '$FIRESTORE_ADMIN_CONFIG_PATH' ditolak oleh aturan keamanan database (PERMISSION_DENIED).",
-                detail = detail,
-                errorCode = codeName,
-                canRetry = false
-            )
-            FirebaseFirestoreException.Code.NOT_FOUND -> FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Database atau dokumen '$FIRESTORE_ADMIN_CONFIG_PATH' tidak ditemukan di server (NOT_FOUND).",
-                detail = detail,
-                errorCode = codeName,
-                canRetry = true
-            )
-            else -> FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Gagal terhubung ke database Firestore ($codeName). Periksa koneksi internet Anda lalu ketuk Coba Lagi.",
-                detail = detail,
-                errorCode = codeName,
-                canRetry = true
-            )
         }
     }
 
@@ -267,10 +205,10 @@ object AdminAccessSecurityManager {
     }
 
     /**
-     * Memverifikasi PIN/Sandi Master Admin:
-     * - Menggunakan `POST /api/verify-admin-pass` jika REST API dikonfigurasi.
-     * - Jika tidak, menginisialisasi Firebase/Firestore (Named DB), memaksa pembacaan dari server
-     *   (`Source.SERVER`) pada `app_settings/admin_config` -> `masterPin`, dan membandingkan teks asli.
+     * Memverifikasi PIN/Sandi Master Admin secara server-side:
+     * - Jalur opsional: `POST /api/verify-admin-pass` jika REST API dikonfigurasi eksplisit.
+     * - Jalur utama (100%): Supabase Edge Function `verify-admin-pin` via [SupabaseAdminPinClient]
+     *   tanpa pernah membaca field dokumen `app_settings/admin_config` di klien.
      */
     suspend fun verifyMasterPasswordAndIssueToken(
         context: Context,
@@ -316,8 +254,8 @@ object AdminAccessSecurityManager {
             )
         }
 
-        // Jalur 2: Verifikasi langsung terhadap Cloud Firestore `app_settings/admin_config` -> `masterPin` (Force Source.SERVER)
-        return@withContext verifyViaFirestoreAdminConfig(
+        // Jalur 2 (Utama - 100%): Verifikasi server-side via Supabase Edge Function `verify-admin-pin` (tanpa Blaze)
+        return@withContext verifyViaSupabaseEdge(
             context = context,
             inputPin = trimmedPassword,
             safeNip = safeNip,
@@ -327,7 +265,11 @@ object AdminAccessSecurityManager {
         )
     }
 
-    private suspend fun verifyViaFirestoreAdminConfig(
+    /**
+     * Memanggil Supabase Edge Function `verify-admin-pin` dengan `x-sipagar-secret` dan
+     * Firebase ID Token pengguna yang sedang login. Jalur utama tanpa Blaze/Cloud Functions.
+     */
+    private suspend fun verifyViaSupabaseEdge(
         context: Context,
         inputPin: String,
         safeNip: String,
@@ -335,74 +277,29 @@ object AdminAccessSecurityManager {
         safeRole: String,
         actionTitle: String
     ): AdminVerificationResult {
-        val debugPath = "$FIRESTORE_ADMIN_CONFIG_PATH (field: $FIRESTORE_FIELD_MASTER_PIN)"
-        logDebug("Path Firestore diakses : $debugPath (Force Source.SERVER)")
-        logDebug("Input PIN diterima     : [REDACTED, panjang=${inputPin.length}]")
+        val deviceSummary = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android Mobile" }
+        logDebug("Path verifikasi : Supabase Edge Function $SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN")
+        logDebug("Input PIN diterima : [REDACTED, panjang=${inputPin.length}]")
 
-        val lookupResult = fetchMasterPinFromFirestoreServer(context)
-
-        when (lookupResult) {
-            is FirestoreMasterPinLookup.Found -> {
-                val firestoreMasterPin = lookupResult.masterPin
-                logDebug("Status masterPin Firestore (${lookupResult.sourceLabel}) : Ditemukan [REDACTED]")
-                logDebug("Metode verifikasi : Perbandingan nilai server tanpa menulis ke log atau mengubah data Firestore")
-
-                val isPlaintextMatch = inputPin == firestoreMasterPin
-
-                if (isPlaintextMatch) {
-                    val now = clockProvider()
-                    val expiresAtMs = now + (DEFAULT_TOKEN_TTL_SECONDS * 1000L)
-                    val issuedToken = AdminTemporaryAccessToken(
-                        token = "tmp_fs_${UUID.randomUUID().toString().replace("-", "").take(16)}",
-                        issuedToNip = safeNip,
-                        issuedToName = safeName,
-                        scope = "KELOLA_PERSONIL_ADMIN",
-                        issuedAtMs = now,
-                        expiresAtMs = expiresAtMs,
-                        verificationSource = "FIRESTORE:$FIRESTORE_ADMIN_CONFIG_PATH"
-                    )
-                    activeToken = issuedToken
-
-                    logDebug("Hasil verifikasi : COCOK (BERHASIL) • Token sementara berlaku ${DEFAULT_TOKEN_TTL_SECONDS / 60} menit")
-                    recordAuditLog(
-                        context = context,
-                        officerNip = safeNip,
-                        officerName = safeName,
-                        officerRole = safeRole,
-                        actionCode = ACTION_GRANTED,
-                        actionTitle = actionTitle,
-                        success = true,
-                        detail = "Verifikasi Firestore SERVER ($FIRESTORE_ADMIN_CONFIG_PATH) berhasil • TTL ${DEFAULT_TOKEN_TTL_SECONDS / 60} mnt"
-                    )
-                    return AdminVerificationResult.Authorized(
-                        accessToken = issuedToken,
-                        message = "Verifikasi PIN Admin berhasil. Token sementara aktif ${DEFAULT_TOKEN_TTL_SECONDS / 60} menit."
-                    )
-                } else {
-                    activeToken = null
-                    logDebug("Hasil verifikasi : TIDAK COCOK (PIN SALAH)")
-                    recordAuditLog(
-                        context = context,
-                        officerNip = safeNip,
-                        officerName = safeName,
-                        officerRole = safeRole,
-                        actionCode = ACTION_DENIED,
-                        actionTitle = actionTitle,
-                        success = false,
-                        detail = "PIN salah saat verifikasi terhadap $FIRESTORE_ADMIN_CONFIG_PATH"
-                    )
-                    return AdminVerificationResult.Denied(
-                        message = "PIN salah. Pastikan PIN Master Admin sesuai dengan pengaturan database.",
-                        canRetry = false,
-                        errorCode = "INVALID_PIN"
-                    )
-                }
-            }
-
-            is FirestoreMasterPinLookup.DocumentMissing -> {
+        overrideSupabaseVerifierForTesting?.let { verifier ->
+            val testResult = verifier.invoke(inputPin, safeNip, safeName, safeRole, actionTitle)
+            if (testResult is AdminVerificationResult.Authorized) {
+                activeToken = testResult.accessToken
+                recordLocalRoomAuditLog(
+                    context = context,
+                    officerNip = safeNip,
+                    officerName = safeName,
+                    officerRole = safeRole,
+                    actionCode = ACTION_GRANTED,
+                    actionTitle = actionTitle,
+                    success = true,
+                    detail = "Verifikasi Supabase Edge ($SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN) berhasil",
+                    deviceSummary = deviceSummary
+                )
+            } else {
                 activeToken = null
-                logDebug("Nilai masterPin Firestore : <DOKUMEN TIDAK DITEMUKAN pada $FIRESTORE_ADMIN_CONFIG_PATH>")
-                recordAuditLog(
+                val denied = testResult as AdminVerificationResult.Denied
+                recordLocalRoomAuditLog(
                     context = context,
                     officerNip = safeNip,
                     officerName = safeName,
@@ -410,132 +307,108 @@ object AdminAccessSecurityManager {
                     actionCode = ACTION_DENIED,
                     actionTitle = actionTitle,
                     success = false,
-                    detail = "Dokumen $FIRESTORE_ADMIN_CONFIG_PATH tidak ditemukan di Firestore"
-                )
-                return AdminVerificationResult.Denied(
-                    message = "Gagal verifikasi: Dokumen '$FIRESTORE_ADMIN_CONFIG_PATH' tidak ditemukan di server Firestore.",
-                    canRetry = true,
-                    errorCode = "DOCUMENT_NOT_FOUND"
+                    detail = "Ditolak Supabase Edge ($SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN/${denied.errorCode ?: "ERR"}): ${denied.message}",
+                    deviceSummary = deviceSummary
                 )
             }
-
-            is FirestoreMasterPinLookup.FieldEmpty -> {
-                activeToken = null
-                logDebug("Nilai masterPin Firestore : <FIELD '$FIRESTORE_FIELD_MASTER_PIN' KOSONG / NULL>")
-                recordAuditLog(
-                    context = context,
-                    officerNip = safeNip,
-                    officerName = safeName,
-                    officerRole = safeRole,
-                    actionCode = ACTION_DENIED,
-                    actionTitle = actionTitle,
-                    success = false,
-                    detail = "Field '$FIRESTORE_FIELD_MASTER_PIN' kosong pada $FIRESTORE_ADMIN_CONFIG_PATH"
-                )
-                return AdminVerificationResult.Denied(
-                    message = "Gagal verifikasi: Field '$FIRESTORE_FIELD_MASTER_PIN' kosong atau belum diatur di '$FIRESTORE_ADMIN_CONFIG_PATH'.",
-                    canRetry = true,
-                    errorCode = "FIELD_EMPTY"
-                )
-            }
-
-            is FirestoreMasterPinLookup.DatabaseError -> {
-                activeToken = null
-                logDebug("Nilai masterPin Firestore : <ERROR ${lookupResult.errorCode}: ${lookupResult.detail}>")
-                recordAuditLog(
-                    context = context,
-                    officerNip = safeNip,
-                    officerName = safeName,
-                    officerRole = safeRole,
-                    actionCode = ACTION_DENIED,
-                    actionTitle = actionTitle,
-                    success = false,
-                    detail = "Error Firestore (${lookupResult.errorCode}): ${lookupResult.detail}"
-                )
-                return AdminVerificationResult.Denied(
-                    message = lookupResult.userMessage,
-                    canRetry = lookupResult.canRetry,
-                    errorCode = lookupResult.errorCode
-                )
-            }
+            return testResult
         }
+
+        val result = SupabaseAdminPinClient.verifyPin(
+            pin = inputPin,
+            deviceModel = deviceSummary,
+            officerNip = safeNip,
+            officerName = safeName,
+            officerRole = safeRole,
+            actionTitle = actionTitle
+        )
+
+        return result.fold(
+            onSuccess = { tokenRes ->
+                val now = clockProvider()
+                val clampedExpiresAt = tokenRes.expiresAtMs.takeIf { it > now }
+                    ?: (now + tokenRes.ttlSeconds.coerceIn(MIN_TOKEN_TTL_SECONDS, MAX_TOKEN_TTL_SECONDS) * 1000L)
+                val issuedToken = AdminTemporaryAccessToken(
+                    token = tokenRes.token,
+                    issuedToNip = safeNip,
+                    issuedToName = safeName,
+                    scope = "KELOLA_PERSONIL_ADMIN",
+                    issuedAtMs = now,
+                    expiresAtMs = clampedExpiresAt,
+                    verificationSource = "SUPABASE_EDGE:$SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN"
+                )
+                activeToken = issuedToken
+                val validMinutes = ((clampedExpiresAt - now) / 60_000L).coerceAtLeast(1L)
+                recordLocalRoomAuditLog(
+                    context = context,
+                    officerNip = safeNip,
+                    officerName = safeName,
+                    officerRole = safeRole,
+                    actionCode = ACTION_GRANTED,
+                    actionTitle = actionTitle,
+                    success = true,
+                    detail = "Verifikasi Supabase Edge ($SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN) berhasil • TTL ${validMinutes} mnt",
+                    deviceSummary = deviceSummary
+                )
+                AdminVerificationResult.Authorized(
+                    accessToken = issuedToken,
+                    message = "Verifikasi PIN Admin server berhasil. Token sementara aktif ${validMinutes} menit."
+                )
+            },
+            onFailure = { err ->
+                activeToken = null
+                val pinEx = err as? SupabaseAdminPinException
+                val errorMessage = err.message ?: "Verifikasi server gagal."
+                val canRetry = pinEx?.canRetry ?: true
+                recordLocalRoomAuditLog(
+                    context = context,
+                    officerNip = safeNip,
+                    officerName = safeName,
+                    officerRole = safeRole,
+                    actionCode = ACTION_DENIED,
+                    actionTitle = actionTitle,
+                    success = false,
+                    detail = "Ditolak Supabase Edge ($SUPABASE_EDGE_FN_VERIFY_ADMIN_PIN/${pinEx?.errorCode ?: "ERR"}): $errorMessage",
+                    deviceSummary = deviceSummary
+                )
+                AdminVerificationResult.Denied(
+                    message = errorMessage,
+                    httpCode = pinEx?.httpCode,
+                    canRetry = canRetry,
+                    errorCode = pinEx?.errorCode ?: "SUPABASE_VERIFY_ERROR"
+                )
+            }
+        )
     }
 
-    /**
-     * Memastikan Firebase + Firestore siap, mengaktifkan jaringan Firestore, lalu memaksa
-     * pembacaan dari server (`Source.SERVER`) pada `app_settings/admin_config`.
-     */
-    private suspend fun fetchMasterPinFromFirestoreServer(context: Context): FirestoreMasterPinLookup {
-        overrideFirestorePinFetcherForTesting?.let { return it.invoke() }
-
-        if (disableFirestoreForTesting) {
-            return FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Koneksi internet bermasalah atau Firestore dinonaktifkan pada mode pengujian.",
-                detail = "Firestore disabled in test mode",
-                errorCode = "UNAVAILABLE",
-                canRetry = true
-            )
-        }
-
-        val db = ensureFirestoreReady(context).getOrElse { initErr ->
-            return FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Layanan Firebase/Firestore belum siap. Ketuk Coba Lagi beberapa saat lagi.",
-                detail = initErr.localizedMessage ?: "Firebase init error",
-                errorCode = "FIREBASE_NOT_INITIALIZED",
-                canRetry = true
-            )
-        }
-
-        return try {
-            AppCheckHelper.fetchTokenSafely("AdminAccessSecurityManager")
-
-            try {
-                withTimeoutOrNull(2_500L) { db.enableNetwork().await() }
-            } catch (_: Exception) {
-                // Abaikan jika network sudah aktif
-            }
-
-            val docRef = db.collection(FIRESTORE_COLLECTION_APP_SETTINGS)
-                .document(FIRESTORE_DOC_ADMIN_CONFIG)
-
-            // Force Server Read (Source.SERVER) — memastikan data diambil langsung dari server, bukan cache
-            val snapshot = withTimeoutOrNull(API_TIMEOUT_MS) {
-                docRef.get(Source.SERVER).await()
-            } ?: return FirestoreMasterPinLookup.DatabaseError(
-                userMessage = "Koneksi internet bermasalah atau server Firestore lambat merespons (TIMEOUT). Periksa jaringan lalu ketuk Coba Lagi.",
-                detail = "Timeout ${API_TIMEOUT_MS}ms saat get(Source.SERVER) pada $FIRESTORE_ADMIN_CONFIG_PATH",
-                errorCode = "UNAVAILABLE",
-                canRetry = true
-            )
-
-            if (!snapshot.exists()) {
-                return FirestoreMasterPinLookup.DocumentMissing
-            }
-
-            val rawMasterPin = (snapshot.getString(FIRESTORE_FIELD_MASTER_PIN)
-                ?: snapshot.get(FIRESTORE_FIELD_MASTER_PIN)?.toString())
-                ?.trim()
-                .orEmpty()
-
-            if (rawMasterPin.isEmpty()) {
-                return FirestoreMasterPinLookup.FieldEmpty
-            }
-
-            FirestoreMasterPinLookup.Found(masterPin = rawMasterPin, sourceLabel = "Source.SERVER")
-        } catch (e: FirebaseFirestoreException) {
-            mapFirestoreException(e)
-        } catch (e: Exception) {
-            val fsCause = e.cause as? FirebaseFirestoreException
-            if (fsCause != null) {
-                mapFirestoreException(fsCause)
-            } else {
-                FirestoreMasterPinLookup.DatabaseError(
-                    userMessage = "Koneksi internet bermasalah saat menghubungi database Firestore. Periksa jaringan lalu ketuk Coba Lagi.",
-                    detail = e.localizedMessage ?: "Unknown Firestore error",
-                    errorCode = "UNAVAILABLE",
-                    canRetry = true
+    private suspend fun recordLocalRoomAuditLog(
+        context: Context,
+        officerNip: String,
+        officerName: String,
+        officerRole: String,
+        actionCode: String,
+        actionTitle: String,
+        success: Boolean,
+        detail: String,
+        deviceSummary: String
+    ) {
+        val now = clockProvider()
+        val statusLabel = if (success) "BERHASIL" else "GAGAL"
+        val auditDetail = "[$statusLabel] Menu: $actionTitle • $detail • Device: $deviceSummary"
+        try {
+            AppDatabase.getInstance(context).auditLogDao().insertAuditLog(
+                PersonnelAuditLogEntity(
+                    nip = officerNip,
+                    name = officerName,
+                    role = officerRole,
+                    shift = actionTitle,
+                    action = actionCode,
+                    timestamp = now,
+                    deviceInfo = auditDetail
                 )
-            }
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Gagal menyimpan audit log ke Room: ${e.message}")
         }
     }
 

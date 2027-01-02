@@ -145,7 +145,9 @@ internal fun OfficerCommandBarSection(
     onShowFourEyesSirenModule: () -> Unit,
     onOpenTrcCommand: (subTab: Int, instructionId: String?) -> Unit,
     onOpenKelolaPersonil: () -> Unit,
-    onOpenPengaturanSistem: () -> Unit
+    onOpenPengaturanSistem: () -> Unit,
+    onShowJarvisStandby: () -> Unit = {},
+    onShowJarvisNlsPermission: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -312,7 +314,9 @@ internal fun OfficerCommandBarSection(
                     onShowRegionalReplication = { showRegionalReplicationDialog = true },
                     onShowExecutiveSummary = { showExecutiveSummaryDialog = true },
                     onOpenKelolaPersonil = onOpenKelolaPersonil,
-                    onOpenPengaturanSistem = onOpenPengaturanSistem
+                    onOpenPengaturanSistem = onOpenPengaturanSistem,
+                    onShowJarvisStandby = onShowJarvisStandby,
+                    onShowJarvisNlsPermission = onShowJarvisNlsPermission
                 )
             } else {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1493,7 +1497,9 @@ private fun OfficerCommandBarActionsSection(
     onShowRegionalReplication: () -> Unit,
     onShowExecutiveSummary: () -> Unit,
     onOpenKelolaPersonil: () -> Unit,
-    onOpenPengaturanSistem: () -> Unit
+    onOpenPengaturanSistem: () -> Unit,
+    onShowJarvisStandby: () -> Unit = {},
+    onShowJarvisNlsPermission: () -> Unit = {}
 ) {
     val context = LocalContext.current
     Column(
@@ -1918,6 +1924,76 @@ private fun OfficerCommandBarActionsSection(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Justify
                 )
+            }
+        }
+
+        if (!isSandboxModeActive) {
+            val jarvisDb = remember(context) { com.example.data.local.AppDatabase.getInstance(context) }
+            val jarvisDraftCount by jarvisDb.aiReportDraftDao()
+                .observePendingDraftCount()
+                .collectAsStateWithLifecycle(initialValue = 0)
+            val isNlsActive = com.example.service.JarvisStandbyManager.isNlsServiceComponentActive(context)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onShowJarvisStandby,
+                    shape = RoundedCornerShape(9.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFF172554),
+                        contentColor = Color(0xFFDBEAFE)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (jarvisDraftCount > 0) Color(0xFFF59E0B) else Color(0xFF60A5FA).copy(alpha = 0.75f)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_open_jarvis_preview")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.TipsAndUpdates,
+                        contentDescription = "Buka Preview Jarvis Standby Auto-Capture WA",
+                        tint = if (jarvisDraftCount > 0) Color(0xFFFBBF24) else Color(0xFF93C5FD),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (jarvisDraftCount > 0) {
+                            "Jarvis Standby ($jarvisDraftCount Draf AI)"
+                        } else {
+                            "Jarvis Standby • Draf WA Resmi"
+                        },
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        lineHeight = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                IconButton(
+                    onClick = onShowJarvisNlsPermission,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            color = if (isNlsActive) Color(0xFF064E3B) else Color(0xFF1E293B),
+                            shape = RoundedCornerShape(9.dp)
+                        )
+                        .testTag("btn_open_jarvis_nls_settings")
+                ) {
+                    Icon(
+                        imageVector = if (isNlsActive) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                        contentDescription = "Pengaturan Izin Akses Notifikasi Jarvis Standby",
+                        tint = if (isNlsActive) Color(0xFF34D399) else Color(0xFFCBD5E1),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 

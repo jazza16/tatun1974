@@ -860,6 +860,10 @@ internal fun OfficerModuleOverlayDialogs(
     pendingAutoOpenTteRequestId: String?,
     pendingTteRequests: List<SignatureRequestRecord>,
     dismissedTtePopupSession: Boolean,
+    activeJarvisPrefill: com.example.service.JarvisDailyReportPrefill? = null,
+    showJarvisPreview: Boolean = false,
+    showJarvisNlsPermission: Boolean = false,
+    pendingJarvisSharedText: String? = null,
     coroutineScope: CoroutineScope,
     onOpenKrbRtrwTab: (() -> Unit)?,
     onDeleteReport: ((String) -> Unit)?,
@@ -886,7 +890,12 @@ internal fun OfficerModuleOverlayDialogs(
     onEOfficeMailConsumed: (() -> Unit)? = null,
     onCloseTteInbox: () -> Unit,
     onDismissTtePopup: () -> Unit,
-    onOpenTteInboxFromPopup: () -> Unit
+    onOpenTteInboxFromPopup: () -> Unit,
+    onJarvisSharedTextConsumed: () -> Unit = {},
+    onOpenJarvisNlsPermission: () -> Unit = {},
+    onApplyJarvisDraftToDailyForm: (com.example.service.JarvisDailyReportPrefill) -> Unit = {},
+    onCloseJarvisPreview: () -> Unit = {},
+    onCloseJarvisNlsPermission: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -1005,7 +1014,35 @@ internal fun OfficerModuleOverlayDialogs(
                 hydroAnomalySnapshot = hydroAnomalySnapshot,
                 tmaObservations = tmaObservations,
                 latestEarthquake = latestEarthquake,
-                onOpenEOfficeWorkspace = onOpenEOfficeFromForm
+                onOpenEOfficeWorkspace = onOpenEOfficeFromForm,
+                initialJarvisPrefill = activeJarvisPrefill
+            )
+        }
+    }
+
+    if (hasVerifiedOfficerSession && showJarvisPreview) {
+        Dialog(
+            onDismissRequest = onCloseJarvisPreview,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            JarvisDraftPreviewScreen(
+                database = database,
+                pendingSharedText = pendingJarvisSharedText,
+                onSharedTextConsumed = onJarvisSharedTextConsumed,
+                onOpenNlsPermissionScreen = onOpenJarvisNlsPermission,
+                onApplyDraftToDailyForm = onApplyJarvisDraftToDailyForm,
+                onClose = onCloseJarvisPreview
+            )
+        }
+    }
+
+    if (hasVerifiedOfficerSession && showJarvisNlsPermission) {
+        Dialog(
+            onDismissRequest = onCloseJarvisNlsPermission,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            JarvisNlsPermissionScreen(
+                onClose = onCloseJarvisNlsPermission
             )
         }
     }

@@ -145,6 +145,10 @@ internal class OfficerDashboardState(
     var pendingAutoOpenTteRequestId by mutableStateOf<String?>(null)
     var dismissedTtePopupSession by mutableStateOf(false)
     var showDownloadVolunteerArchiveDialog by mutableStateOf(false)
+    var showJarvisPreview by mutableStateOf(false)
+    var showJarvisNlsPermission by mutableStateOf(false)
+    var activeJarvisPrefill by mutableStateOf<com.example.service.JarvisDailyReportPrefill?>(null)
+    var pendingJarvisSharedText by mutableStateOf<String?>(null)
 
     // Sandbox, Integrity, Roster & Security state
     var showSandboxPanel by mutableStateOf(false)
@@ -302,6 +306,11 @@ internal fun OfficerDashboardSideEffects(
     openEOfficeMailRequestId: Int = 0,
     initialEOfficeMailId: String? = null,
     onEOfficeMailRouteConsumed: (() -> Unit)? = null,
+    openJarvisPreviewRequestId: Int = 0,
+    openJarvisNlsSettingsRequestId: Int = 0,
+    pendingJarvisSharedText: String? = null,
+    onJarvisRouteConsumed: (() -> Unit)? = null,
+    onJarvisSharedTextConsumed: (() -> Unit)? = null,
     onSyncReports: (((Int) -> Unit) -> Unit)?,
     onLogoutClick: () -> Unit
 ) {
@@ -461,6 +470,45 @@ internal fun OfficerDashboardSideEffects(
             state.searchQuery = resolvedReportId
             state.debouncedSearchQuery = resolvedReportId
             onReportRouteConsumed?.invoke()
+        }
+    }
+
+    LaunchedEffect(
+        hasVerifiedOfficerSession,
+        isDemoSessionActive,
+        openJarvisPreviewRequestId,
+        openJarvisNlsSettingsRequestId,
+        pendingJarvisSharedText
+    ) {
+        if (!hasVerifiedOfficerSession || isDemoSessionActive ||
+            com.example.training.SandboxTrainingManager.isSandboxModeActive()
+        ) {
+            return@LaunchedEffect
+        }
+        val intent = state.hostDashboardActivity?.intent
+        val hasHostJarvisPreview = intent?.getBooleanExtra(
+            com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_PREVIEW,
+            false
+        ) == true
+        val hasHostJarvisNls = intent?.getBooleanExtra(
+            com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_NLS_SETTINGS,
+            false
+        ) == true
+
+        if (!pendingJarvisSharedText.isNullOrBlank()) {
+            state.pendingJarvisSharedText = pendingJarvisSharedText
+            state.showJarvisPreview = true
+            onJarvisSharedTextConsumed?.invoke()
+        }
+
+        if (openJarvisNlsSettingsRequestId > 0 || hasHostJarvisNls) {
+            intent?.removeExtra(com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_NLS_SETTINGS)
+            state.showJarvisNlsPermission = true
+            onJarvisRouteConsumed?.invoke()
+        } else if (openJarvisPreviewRequestId > 0 || hasHostJarvisPreview) {
+            intent?.removeExtra(com.example.service.JarvisStandbyManager.EXTRA_OPEN_JARVIS_PREVIEW)
+            state.showJarvisPreview = true
+            onJarvisRouteConsumed?.invoke()
         }
     }
 
@@ -683,6 +731,10 @@ internal fun OfficerDashboardDialogsHost(
         pendingAutoOpenTteRequestId = state.pendingAutoOpenTteRequestId,
         pendingTteRequests = pendingTteRequests,
         dismissedTtePopupSession = state.dismissedTtePopupSession,
+        activeJarvisPrefill = state.activeJarvisPrefill,
+        showJarvisPreview = state.showJarvisPreview,
+        showJarvisNlsPermission = state.showJarvisNlsPermission,
+        pendingJarvisSharedText = state.pendingJarvisSharedText,
         coroutineScope = coroutineScope,
         onOpenKrbRtrwTab = onOpenKrbRtrwTab,
         onDeleteReport = onDeleteReport,
@@ -692,9 +744,13 @@ internal fun OfficerDashboardDialogsHost(
         onDismissDeleteReport = { state.reportPendingDeletion = null },
         onDismissHoax = { state.reportPendingHoax = null },
         onProcessingHoaxChange = { state.isProcessingHoaxAction = it },
-        onCloseFormLaporanHarian = { state.showFormLaporanHarian = false },
+        onCloseFormLaporanHarian = {
+            state.showFormLaporanHarian = false
+            state.activeJarvisPrefill = null
+        },
         onOpenEOfficeFromForm = {
             state.showFormLaporanHarian = false
+            state.activeJarvisPrefill = null
             state.showEOfficeModule = true
         },
         onCloseMonthlyDailyArchive = { state.showMonthlyDailyArchiveDialog = false },
@@ -733,7 +789,16 @@ internal fun OfficerDashboardDialogsHost(
         onOpenTteInboxFromPopup = {
             state.dismissedTtePopupSession = true
             state.showTteInboxModule = true
-        }
+        },
+        onJarvisSharedTextConsumed = { state.pendingJarvisSharedText = null },
+        onOpenJarvisNlsPermission = { state.showJarvisNlsPermission = true },
+        onApplyJarvisDraftToDailyForm = { prefill ->
+            state.activeJarvisPrefill = prefill
+            state.showJarvisPreview = false
+            state.showFormLaporanHarian = true
+        },
+        onCloseJarvisPreview = { state.showJarvisPreview = false },
+        onCloseJarvisNlsPermission = { state.showJarvisNlsPermission = false }
     )
 
     OfficerDashboardReportDialogs(

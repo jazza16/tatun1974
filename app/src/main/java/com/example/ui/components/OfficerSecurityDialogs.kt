@@ -48,7 +48,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,10 +72,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.auth.AuthManager
 import com.example.data.local.OfficerAuthManager
 import com.example.security.DeviceSecuritySession
 import com.example.security.OfficerLoginActivity
 import com.example.ui.theme.OrangePrimary
+import com.example.util.DisplayScaleLockHelper
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
 /**
@@ -659,16 +665,59 @@ fun AdminAuthDialog(
     var isPasswordVisible by remember { mutableStateOf(false) }
     var isVerifying by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorTitle by remember { mutableStateOf<String?>(null) }
+    var errorCode by remember { mutableStateOf<String?>(null) }
+    var errorHttpCode by remember { mutableStateOf<Int?>(null) }
     var isRetryableError by remember { mutableStateOf(false) }
+    var isFirebaseSignedIn by remember {
+        mutableStateOf(runCatching { FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false))
+    }
+    var firebaseUserEmail by remember {
+        mutableStateOf(runCatching { FirebaseAuth.getInstance().currentUser?.email }.getOrNull())
+    }
+    var isLinkingGoogle by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val auth = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+        val listener = FirebaseAuth.AuthStateListener { fa ->
+            isFirebaseSignedIn = fa.currentUser != null
+            firebaseUserEmail = fa.currentUser?.email
+        }
+        auth?.addAuthStateListener(listener)
+        onDispose { auth?.removeAuthStateListener(listener) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!isFirebaseSignedIn) {
+            val activity = DisplayScaleLockHelper.findActivity(context) ?: return@LaunchedEffect
+            val autoRes = AuthManager.getInstance(context).attemptAutoSignIn(activity)
+            autoRes.onSuccess { user ->
+                isFirebaseSignedIn = true
+                firebaseUserEmail = user.email
+            }
+        }
+    }
 
     val executeVerification: () -> Unit = {
         val trimmed = inputPassword.trim()
         if (trimmed.isEmpty()) {
+            errorTitle = "PIN Belum Diisi"
             errorMessage = "Masukkan PIN Master Admin terlebih dahulu."
+            errorCode = "EMPTY_PIN"
+            errorHttpCode = null
+            isRetryableError = false
+        } else if (!isFirebaseSignedIn) {
+            errorTitle = "Sesi Google/Firebase Belum Aktif"
+            errorMessage = "Hubungkan akun Google Petugas terlebih dahulu agar verifikasi server terautentikasi."
+            errorCode = "FIREBASE_AUTH_REQUIRED"
+            errorHttpCode = null
             isRetryableError = false
         } else {
             isVerifying = true
+            errorTitle = null
             errorMessage = null
+            errorCode = null
+            errorHttpCode = null
             isRetryableError = false
             coroutineScope.launch {
                 val result = com.example.security.AdminAccessSecurityManager.verifyMasterPasswordAndIssueToken(
@@ -686,6 +735,21 @@ fun AdminAuthDialog(
                         onAuthorized(result.accessToken)
                     }
                     is com.example.security.AdminVerificationResult.Denied -> {
+                        errorCode = result.errorCode
+                        errorHttpCode = result.httpCode
+                        errorTitle = when {
+                            result.httpCode == 401 && (result.errorCode == "PIN_SALAH" || result.errorCode.isNullOrBlank()) ->
+                                "PIN Salah (HTTP 401)"
+                            result.httpCode == 429 || result.errorCode == "TERLALU_BANYAK_PERCOBAAN" ->
+                                "Terkunci Sementara (HTTP 429)"
+                            result.errorCode == "FIREBASE_AUTH_REQUIRED" ||
+                                result.errorCode == "FIREBASE_ID_TOKEN_EMPTY" ||
+                                result.errorCode == "TOKEN_FIREBASE_TIDAK_VALID" ->
+                                "Sesi Google/Firebase Belum Aktif"
+                            result.errorCode == "UNAVAILABLE" || result.errorCode == "NETWORK_ERROR" ->
+                                "Gangguan Jaringan / Timeout"
+                            else -> "Verifikasi Ditolak"
+                        }
                         errorMessage = result.message
                         isRetryableError = result.canRetry
                     }
@@ -729,7 +793,7 @@ fun AdminAuthDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Akses ke \"$actionTitle\" diverifikasi langsung ke server Cloud Firestore (app_settings/admin_config). " +
+                    text = "Akses ke \"$actionTitle\" diverifikasi langsung di server (Supabase Edge Function verify-admin-pin). " +
                         "Jika PIN valid, Token Akses Sementara (10 menit) diterbitkan dan setiap percobaan dicatat di Audit Log.",
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -744,12 +808,115 @@ fun AdminAuthDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isFirebaseSignedIn) Color(0xFFECFDF5) else Color(0xFFFFFBEB),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isFirebaseSignedIn) Color(0xFF34D399) else Color(0xFFF59E0B)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (isFirebaseSignedIn) {
+                                "Sesi Google terhubung (${firebaseUserEmail ?: "Terautentikasi"})"
+                            } else {
+                                "Akun Google belum terhubung. Masuk Google diperlukan untuk otorisasi server."
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isFirebaseSignedIn) Color(0xFF065F46) else Color(0xFF92400E)
+                        )
+                        if (!isFirebaseSignedIn) {
+                            OutlinedButton(
+                                onClick = {
+                                    val activity = DisplayScaleLockHelper.findActivity(context)
+                                    if (activity == null) {
+                                        errorTitle = "Sesi Google/Firebase Belum Aktif"
+                                        errorMessage = "Konteks layar tidak mendukung Google Sign-In."
+                                        errorCode = "FIREBASE_AUTH_REQUIRED"
+                                        errorHttpCode = null
+                                        return@OutlinedButton
+                                    }
+                                    isLinkingGoogle = true
+                                    errorTitle = null
+                                    errorMessage = null
+                                    errorCode = null
+                                    errorHttpCode = null
+                                    coroutineScope.launch {
+                                        val res = AuthManager.getInstance(context).signInWithGoogle(activity)
+                                        isLinkingGoogle = false
+                                        res.onSuccess { user ->
+                                            isFirebaseSignedIn = true
+                                            firebaseUserEmail = user.email
+                                        }.onFailure { err ->
+                                            errorTitle = "Sesi Google/Firebase Belum Aktif"
+                                            errorMessage = err.localizedMessage ?: "Gagal masuk Google."
+                                            errorCode = "FIREBASE_AUTH_REQUIRED"
+                                            errorHttpCode = null
+                                        }
+                                    }
+                                },
+                                enabled = !isLinkingGoogle && !isVerifying,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_admin_pin_google_signin"),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = if (isLinkingGoogle) "Menghubungkan Google..." else "Hubungkan Google Petugas",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val activity = DisplayScaleLockHelper.findActivity(context) ?: return@TextButton
+                                    isLinkingGoogle = true
+                                    errorTitle = null
+                                    errorMessage = null
+                                    errorCode = null
+                                    errorHttpCode = null
+                                    coroutineScope.launch {
+                                        val res = AuthManager.getInstance(context).signInWithGoogleOAuthBrowser(activity)
+                                        isLinkingGoogle = false
+                                        res.onSuccess { user ->
+                                            isFirebaseSignedIn = true
+                                            firebaseUserEmail = user.email
+                                        }.onFailure { err ->
+                                            errorTitle = "Sesi Google/Firebase Belum Aktif"
+                                            errorMessage = err.localizedMessage ?: "Gagal masuk Google via Browser."
+                                            errorCode = "FIREBASE_AUTH_REQUIRED"
+                                            errorHttpCode = null
+                                        }
+                                    }
+                                },
+                                enabled = !isLinkingGoogle && !isVerifying,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_admin_pin_google_browser")
+                            ) {
+                                Text("Alternatif: Login Google via Browser", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = inputPassword,
                     onValueChange = {
                         inputPassword = it
+                        errorTitle = null
                         errorMessage = null
+                        errorCode = null
+                        errorHttpCode = null
                         isRetryableError = false
                     },
                     label = { Text("PIN Master Admin", fontSize = 11.sp) },
@@ -775,25 +942,42 @@ fun AdminAuthDialog(
                         .testTag("input_master_admin_pin")
                 )
                 if (!errorMessage.isNullOrBlank()) {
+                    val isAuthIssue = errorCode == "FIREBASE_AUTH_REQUIRED" ||
+                        errorCode == "FIREBASE_ID_TOKEN_EMPTY" ||
+                        errorCode == "TOKEN_FIREBASE_TIDAK_VALID"
+                    val isAmberCard = isRetryableError || isAuthIssue
+                    val cardBg = if (isAmberCard) Color(0xFFFFFBEB) else Color(0xFFFEF2F2)
+                    val cardBorder = if (isAmberCard) Color(0xFFF59E0B) else Color(0xFFFECACA)
+                    val cardFg = if (isAmberCard) Color(0xFF92400E) else Color(0xFFDC2626)
+                    val displayTitle = errorTitle ?: when {
+                        errorHttpCode == 401 -> "PIN Salah (HTTP 401)"
+                        errorHttpCode == 429 -> "Terkunci Sementara (HTTP 429)"
+                        isAuthIssue -> "Sesi Google/Firebase Belum Aktif"
+                        isRetryableError -> "Gangguan Jaringan / Timeout"
+                        else -> "Verifikasi Ditolak"
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isRetryableError) Color(0xFFFFFBEB) else Color(0xFFFEF2F2),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isRetryableError) Color(0xFFF59E0B) else Color(0xFFFECACA)
-                        ),
+                        color = cardBg,
+                        border = BorderStroke(1.dp, cardBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("card_admin_auth_error")
                     ) {
                         Column(
                             modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
+                                text = displayTitle,
+                                color = cardFg,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
                                 text = errorMessage.orEmpty(),
-                                color = if (isRetryableError) Color(0xFF92400E) else Color(0xFFDC2626),
+                                color = cardFg,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 lineHeight = 15.sp

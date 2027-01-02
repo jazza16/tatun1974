@@ -1860,9 +1860,16 @@ test("Preparedness education messages allow public citizen reads and enforce Pus
     unauth.collection("preparedness_education_messages").get()
   );
 
-  // 5. Officer can toggle isActive without modifying immutable author metadata
-  await assertSucceeds(
+  // 5. Unauthenticated update MUST fail; authenticated officer can toggle isActive without modifying immutable author metadata
+  await assertFails(
     unauth.collection("preparedness_education_messages").doc(msgId).set({
+      ...validMessage,
+      isActive: false,
+      updatedAt: now + 5000,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("preparedness_education_messages").doc(msgId).set({
       ...validMessage,
       isActive: false,
       updatedAt: now + 5000,
@@ -2728,6 +2735,286 @@ test("External cluster portal, multi-hop mesh relay, and DIBI export audit logs 
   await assertFails(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").update({ fileSizeBytes: 2048 }));
   await assertFails(alice.collection("dibi_export_audit_logs").doc("DIBI-TEST-01").delete());
 });
+
+// 18. Laporan Harian Pusdalops v2.3.0 Multi-Signatory QR TTE (Operator & Admin Audit + Digital Signatures with CleanSlateVersionStamp)
+test("Laporan Harian multi-signatory QR TTE submission (Officer & Admin Audit) and approval succeed with appVersionCode 37", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = Date.now();
+  const createdTs = new Date(now - 5000);
+  const slot1DocId = "880e8400-e29b-41d4-a716-446655440101";
+  const slot2DocId = "880e8400-e29b-41d4-a716-446655440102";
+  const adminSlotDocId = "880e8400-e29b-41d4-a716-446655440103";
+
+  const baseLaporanSlot1 = {
+    id: "TTE_REQ_LAP_SLOT1",
+    doc_id: slot1DocId,
+    doc_title: "Laporan Harian • Banjir (Kec. Kota Mukomuko) • TTD #1/2 (Operator Pusdalops-PB)",
+    pdf_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/draft_lap.pdf?alt=media",
+    requested_by: "200201252025211014",
+    target_signatory: "200201252025211014",
+    status: "PENDING",
+    timestamp: now,
+    mail_id: "LAPORAN_HARIAN_2026_12_29_KOTA_MUKOMUKO",
+    mail_type: "LAPORAN_HARIAN",
+    nomor_surat: "300.2.3/099/PUSDALOPS-MMK/XII/2026",
+    perihal: "Laporan Harian Pusdalops-PB Kejadian Banjir di Kec. Kota Mukomuko",
+    pengirim_tujuan: "Kepala Pelaksana BPBD & Pimpinan Daerah Kab. Mukomuko",
+    tanggal: "29 Desember 2026",
+    requested_by_name: "MUHAMMAD RIGAN JASWARI",
+    requested_by_role: "Operator Pusdalops-PB",
+    target_signatory_name: "MUHAMMAD RIGAN JASWARI",
+    target_signatory_jabatan: "Operator Pusdalops-PB [SLOT:OPERATOR]",
+    target_signatory_role: "Operator Pusdalops-PB",
+    signed_pdf_url: "",
+    verify_url: `https://sipagar-kita.web.app/verify/${slot1DocId}`,
+    rejection_reason: "",
+    auth_factor: "",
+    approved_at: 0,
+    rejected_at: 0,
+    created_at: createdTs,
+    appVersionCode: 37,
+    appVersionName: "2.3.0",
+  };
+
+  const baseLaporanSlot2 = {
+    ...baseLaporanSlot1,
+    id: "TTE_REQ_LAP_SLOT2",
+    doc_id: slot2DocId,
+    doc_title: "Laporan Harian • Banjir (Kec. Kota Mukomuko) • TTD #2/2 (Supervisor Pusdalops-PB BPBD Mukomuko)",
+    target_signatory: "198812242010102001",
+    timestamp: now + 1,
+    target_signatory_name: "DESTRI GANDALIA, S.STP, M.A.P",
+    target_signatory_jabatan: "Supervisor Pusdalops-PB BPBD Mukomuko [SLOT:SUPERVISOR]",
+    target_signatory_role: "Supervisor BPBD",
+    verify_url: `https://sipagar-kita.web.app/verify/${slot2DocId}`,
+  };
+
+  // Unauthenticated submission must fail
+  await assertFails(unauth.collection("signature_requests").doc("TTE_REQ_LAP_SLOT1").set(baseLaporanSlot1));
+
+  // Authenticated Operator submits 2-signatory Laporan Harian requests with v2.3.0 version stamp
+  await assertSucceeds(alice.collection("signature_requests").doc("TTE_REQ_LAP_SLOT1").set(baseLaporanSlot1));
+  await assertSucceeds(alice.collection("signature_requests").doc("TTE_REQ_LAP_SLOT2").set(baseLaporanSlot2));
+
+  // Authenticated Admin Audit submits Laporan Harian request with ADMIN_AUDIT & Administrator (Audit)
+  await assertSucceeds(
+    bob.collection("signature_requests").doc("TTE_REQ_LAP_ADMIN").set({
+      ...baseLaporanSlot2,
+      id: "TTE_REQ_LAP_ADMIN",
+      doc_id: adminSlotDocId,
+      requested_by: "ADMIN_AUDIT",
+      requested_by_name: "Administrator Pusdalops-PB",
+      requested_by_role: "Administrator (Audit)",
+      verify_url: `https://sipagar-kita.web.app/verify/${adminSlotDocId}`,
+      timestamp: now + 2,
+    })
+  );
+
+  // Operator registers digital_signatures with v2.3.0 version stamp & approves Slot 1 request
+  await assertSucceeds(
+    alice.collection("digital_signatures").doc(slot1DocId).set({
+      doc_id: slot1DocId,
+      nama_pejabat: "MUHAMMAD RIGAN JASWARI",
+      jabatan: "Operator Pusdalops-PB [SLOT:OPERATOR]",
+      tanggal_ttd: "01 Jan 2027, 21:56 WIB",
+      status: "VALID",
+      nip_pejabat: "200201252025211014",
+      nomor_surat: "300.2.3/099/PUSDALOPS-MMK/XII/2026",
+      jenis_dokumen: "Laporan Harian Pusdalops-PB",
+      perihal: "Laporan Harian Pusdalops-PB Kejadian Banjir di Kec. Kota Mukomuko",
+      mail_id: "LAPORAN_HARIAN_2026_12_29_KOTA_MUKOMUKO",
+      verify_url: `https://sipagar-kita.web.app/verify/${slot1DocId}`,
+      tte_level: "TTE Internal BPBD Kabupaten Mukomuko",
+      created_by: "MUHAMMAD RIGAN JASWARI (NIP. 200201252025211014)",
+      created_by_role: "Operator Pusdalops-PB",
+      created_at: createdTs,
+      appVersionCode: 37,
+      appVersionName: "2.3.0",
+    })
+  );
+
+  await assertSucceeds(
+    alice.collection("signature_requests").doc("TTE_REQ_LAP_SLOT1").set(
+      {
+        status: "APPROVED",
+        signed_pdf_url: "https://firebasestorage.googleapis.com/v0/b/sipagar.firebasestorage.app/o/signed_slot1.pdf?alt=media",
+        verify_url: `https://sipagar-kita.web.app/verify/${slot1DocId}`,
+        auth_factor: "BIOMETRIC",
+        approved_at: now + 5000,
+        timestamp: now + 5000,
+        appVersionCode: 37,
+        appVersionName: "2.3.0",
+      },
+      { merge: true }
+    )
+  );
+});
+
+// 25. Post-rollback audit: laporan_harian, audit_logs, wa_capture_policy, disabled clean_slate_epoch, write-once citizen surat relay
+test("Post-rollback audit rules: laporan_harian, audit_logs, wa_capture_policy, clean_slate_epoch, citizen surat relay", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = Date.now();
+
+  // Seed an admin officer doc for wa_capture_policy write verification
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("officers").doc(ALICE_UID).set({
+      ownerUid: ALICE_UID,
+      fullName: "Admin BPBD",
+      nip: "197401282006041006",
+      role: "Manajer Pusdalops-PB",
+    });
+  });
+
+  // A. laporan_harian: unauth denied, invalid schema denied, officer create/update ok, delete denied
+  const validLaporan = {
+    laporanId: 101,
+    aiDraftId: 7,
+    tanggalLaporan: "01 Januari 2027",
+    jenisBencana: "Banjir",
+    tanggalKejadian: "01 Januari 2027",
+    waktuKejadian: "08:00 WIB",
+    lokasi: "Koto Jaya",
+    kecamatan: "Kota Mukomuko",
+    koordinat: "-2.58, 101.12",
+    cakupanDampak: "10 KK terdampak",
+    korbanLuka: 0,
+    korbanMeninggal: 0,
+    kerusakan: "10 rumah terendam",
+    upayaDilakukan: "Asesmen cepat TRC",
+    kondisiMutakhir: "Air mulai surut",
+    sumberInformasi: "Laporan WA Grup Resmi",
+    operatorName: "Operator Pusdalops",
+    stationId: "POSKO_1",
+    updatedAt: now,
+    appVersionCode: 37,
+    appVersionName: "2.3.0",
+  };
+  await assertFails(unauth.collection("laporan_harian").doc("LAP_HARIAN_101_POSKO_1").set(validLaporan));
+  await assertFails(alice.collection("laporan_harian").doc("LAP_HARIAN_101_POSKO_1").set({ ...validLaporan, extraField: true }));
+  await assertSucceeds(alice.collection("laporan_harian").doc("LAP_HARIAN_101_POSKO_1").set(validLaporan, { merge: true }));
+  await assertSucceeds(alice.collection("laporan_harian").doc("LAP_HARIAN_101_POSKO_1").get());
+  await assertFails(alice.collection("laporan_harian").doc("LAP_HARIAN_101_POSKO_1").delete());
+
+  // B. audit_logs (SOP In-App): unauth denied, invalid action/source denied, append-only create ok, update/delete denied
+  const logId = "SOP_ACK_SOP_BANJIR_1700000000000_123";
+  const validSopLog = {
+    id: logId,
+    nip: "197401282006041006",
+    action: "SOP_ACK",
+    sopId: "SOP_BANJIR",
+    versi: "v2",
+    konteks: "ACK",
+    timestamp: now,
+    source: "SOP_IN_APP",
+    deviceModel: "Pixel 7",
+    appVersionCode: 37,
+    appVersionName: "2.3.0",
+  };
+  await assertFails(unauth.collection("audit_logs").doc(logId).set(validSopLog));
+  await assertFails(alice.collection("audit_logs").doc(logId).set({ ...validSopLog, action: "DELETE_ALL" }));
+  await assertFails(alice.collection("audit_logs").doc(logId).set({ ...validSopLog, source: "OTHER" }));
+  await assertSucceeds(alice.collection("audit_logs").doc(logId).set(validSopLog, { merge: true }));
+  await assertFails(alice.collection("audit_logs").doc(logId).update({ konteks: "TAMPER" }));
+  await assertFails(alice.collection("audit_logs").doc(logId).delete());
+
+  // C. app_settings/wa_capture_policy: unauth read denied, admin write ok, signed-in read ok
+  await assertFails(unauth.collection("app_settings").doc("wa_capture_policy").get());
+  await assertSucceeds(
+    alice.collection("app_settings").doc("wa_capture_policy").set({
+      enabled: false,
+      allowedPackages: ["com.whatsapp", "com.whatsapp.w4b"],
+      allowedGroups: ["SIPAGAR-LAPORAN-BENCANA"],
+    })
+  );
+  await assertSucceeds(alice.collection("app_settings").doc("wa_capture_policy").get());
+
+  // C2. app_settings/admin_config: unauth & non-admin denied, verified admin read/write ok;
+  // admin_pin_rate_limits & admin_access_tokens denied to all clients
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("officers").doc(BOB_UID).set({
+      ownerUid: BOB_UID,
+      fullName: "Operator Biasa",
+      nip: "199001012020011005",
+      role: "Operator Pusdalops",
+    });
+    await ctx.firestore().collection("app_settings").doc("admin_config").set({
+      pinHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      salt: "sipagar_salt_2027",
+      algorithm: "SHA-256",
+      updatedAt: now,
+    });
+  });
+  await assertFails(unauth.collection("app_settings").doc("admin_config").get());
+  await assertFails(bob.collection("app_settings").doc("admin_config").get());
+  await assertFails(
+    bob.collection("app_settings").doc("admin_config").set({ pinHash: "evil", updatedAt: now + 1 })
+  );
+  await assertSucceeds(alice.collection("app_settings").doc("admin_config").get());
+  await assertSucceeds(
+    alice.collection("app_settings").doc("admin_config").set({
+      pinHash: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      salt: "sipagar_salt_2027_v2",
+      algorithm: "SHA-256",
+      updatedAt: now + 2,
+    })
+  );
+  await assertFails(alice.collection("admin_pin_rate_limits").doc(ALICE_UID).get());
+  await assertFails(
+    alice.collection("admin_pin_rate_limits").doc(ALICE_UID).set({ failedCount: 0 })
+  );
+  await assertFails(alice.collection("admin_access_tokens").doc(ALICE_UID).get());
+  await assertFails(
+    alice.collection("admin_access_tokens").doc(ALICE_UID).set({ tokenHash: "forged" })
+  );
+
+  // D. app_settings/clean_slate_epoch: disabled post-rollback
+  await assertFails(alice.collection("app_settings").doc("clean_slate_epoch").get());
+  await assertFails(
+    alice.collection("app_settings").doc("clean_slate_epoch").set({ epoch: 2, updatedAt: now })
+  );
+
+  // E. citizen_disaster_reports: unauth write-once dokumenSurat relay succeeds when unset, overwrite denied
+  const repId = "LAP_SURAT_RELAY_001";
+  await assertSucceeds(
+    unauth.collection("citizen_disaster_reports").doc(repId).set({
+      id: repId,
+      authorUid: "citizen_public_device",
+      disasterType: "Banjir",
+      district: "Kota Mukomuko",
+      status: "Diproses",
+      timestamp: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    unauth.collection("citizen_disaster_reports").doc(repId).set(
+      {
+        dokumenSuratUrl: "https://firebasestorage.googleapis.com/v0/b/jazzakallah.firebasestorage.app/o/surat.pdf?alt=media",
+        dokumenSuratNama: "surat_banjir.pdf",
+        dokumenSuratSize: 20480,
+        dokumenSuratMime: "application/pdf",
+        updatedAt: now + 1000,
+        appVersionCode: 37,
+        appVersionName: "2.3.0",
+      },
+      { merge: true }
+    )
+  );
+  await assertFails(
+    unauth.collection("citizen_disaster_reports").doc(repId).set(
+      {
+        dokumenSuratUrl: "https://firebasestorage.googleapis.com/v0/b/evil.firebasestorage.app/o/fake.pdf?alt=media",
+        updatedAt: now + 2000,
+      },
+      { merge: true }
+    )
+  );
+});
+
 
 
 

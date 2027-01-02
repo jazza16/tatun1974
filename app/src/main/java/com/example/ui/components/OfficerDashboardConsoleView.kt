@@ -130,6 +130,9 @@ data class OfficerDashboardUiState(
     val initialReportId: String? = null,
     val openEOfficeMailRequestId: Int = 0,
     val initialEOfficeMailId: String? = null,
+    val openJarvisPreviewRequestId: Int = 0,
+    val openJarvisNlsSettingsRequestId: Int = 0,
+    val pendingJarvisSharedText: String? = null,
     val capSyncResult: BmkgNowcastingCapSyncResult? = null,
     val hydroAnomalySnapshot: HydrometeorologyAnomalySnapshot? = null,
     val tmaObservations: List<TmaObservationRecord> = emptyList(),
@@ -153,6 +156,8 @@ data class OfficerDashboardCallbacks(
     val onPoskoLogisticsRouteConsumed: (() -> Unit)? = null,
     val onReportRouteConsumed: (() -> Unit)? = null,
     val onEOfficeMailRouteConsumed: (() -> Unit)? = null,
+    val onJarvisRouteConsumed: (() -> Unit)? = null,
+    val onJarvisSharedTextConsumed: (() -> Unit)? = null,
     val onLoadMoreReports: (() -> Unit)? = null
 )
 
@@ -288,6 +293,11 @@ fun OfficerDashboardConsoleView(
         openEOfficeMailRequestId = uiState.openEOfficeMailRequestId,
         initialEOfficeMailId = uiState.initialEOfficeMailId,
         onEOfficeMailRouteConsumed = callbacks.onEOfficeMailRouteConsumed,
+        openJarvisPreviewRequestId = uiState.openJarvisPreviewRequestId,
+        openJarvisNlsSettingsRequestId = uiState.openJarvisNlsSettingsRequestId,
+        pendingJarvisSharedText = uiState.pendingJarvisSharedText,
+        onJarvisRouteConsumed = callbacks.onJarvisRouteConsumed,
+        onJarvisSharedTextConsumed = callbacks.onJarvisSharedTextConsumed,
         onSyncReports = callbacks.onSyncReports,
         onLogoutClick = callbacks.onLogoutClick
     )
@@ -700,7 +710,9 @@ private fun OfficerDashboardHeader(
                 onRequestProtected("Pengaturan Sistem & Keamanan Perangkat") {
                     state.dashboardSubTab = 3
                 }
-            }
+            },
+            onShowJarvisStandby = { state.showJarvisPreview = true },
+            onShowJarvisNlsPermission = { state.showJarvisNlsPermission = true }
         )
 
         if (isOfficerLoggedIn && (isSandboxModeActive || state.showSandboxPanel)) {

@@ -31,10 +31,12 @@ val LATEST_RELEASE_CHANGELOG = VersionChangelog(
     releaseDate = "31 Desember 2026",
     isCurrent = true,
     isLatest = true,
-    releaseName = "Rilis v2.3.0 (Build 37): Pengosongan Data & Angka Dummy Bawaan Sistem",
+    releaseName = "Rilis v2.3.0 (Build 37): Pengosongan Data Dummy & Jarvis Standby Auto-Capture WA Resmi",
     highlights = listOf(
+        "Jarvis Standby Auto-Capture Grup Resmi WhatsApp (Room v49): Menangkap notifikasi laporan bencana dari grup WhatsApp resmi whitelist (WhatsappReportNotificationListener + WaCapturePolicyRepository default aman enabled=false + opt-in PDP eksplisit, nonaktif saat Mode Demo/Sandbox) serta jalur Share Intent fallback untuk diproses ke Supabase ai-proxy (ekstrak_laporan_bencana_wa) setelah redaksi PII lokal (AiRedactor).",
+        "Pratinjau & Pemisahan Draf Laporan Harian Perka BNPB (JarvisDraftPreviewScreen): Menyimpan hasil ekstraksi sebagai draf lokal DRAFT_AI (ai_report_drafts) tanpa auto-sync Firestore, mendukung pemisahan beberapa kejadian menjadi draf terpisah, toggle koreksi singkatan, sorotan warnings/uncertainFields, serta pengisian langsung ke Form Laporan Harian ber-CleanSlateVersionStamp (appVersionCode = 37).",
         "Pengosongan Data & Angka Dummy Bawaan: Menghapus seluruh data contoh dan angka baseline bawaan pada AppDatabase, Posko & Logistik, Mandat IC, Ringkasan SSOT, Rehabilitasi Rumah, dan Fasilitas Shelter agar aplikasi mulai dalam kondisi bersih (0) tanpa menghapus sesi login petugas.",
-        "Stamping Metadata Versi Opsional (appVersionCode & appVersionName): Jalur tulis Firestore operasional & unggahan Storage menyertakan metadata versi aplikasi secara otomatis tanpa memblokir akses versi sebelumnya.",
+        "Stamping Metadata Versi & Kepatuhan QR TTE v2.3.0: Jalur tulis Firestore operasional menyertakan appVersionCode/appVersionName, aturan live firestore.rules telah disesuaikan untuk pengajuan & persetujuan QR TTE (Petugas & Admin), serta pilihan dropdown penandatangan kini stabil saat daftar pejabat diperbarui.",
         "Data Master & Konfigurasi Tetap Aman: Direktori 34 ASN resmi BPBD Kabupaten Mukomuko, konfigurasi master QR TTE, dan 6 koleksi whitelist tetap dipertahankan utuh."
     )
 )

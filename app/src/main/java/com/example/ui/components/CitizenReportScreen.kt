@@ -326,6 +326,11 @@ fun CitizenReportScreen(
     openEOfficeMailRequestId: Int = 0,
     initialEOfficeMailId: String? = null,
     onEOfficeMailRouteConsumed: (() -> Unit)? = null,
+    openJarvisPreviewRequestId: Int = 0,
+    openJarvisNlsSettingsRequestId: Int = 0,
+    pendingJarvisSharedText: String? = null,
+    onJarvisRouteConsumed: (() -> Unit)? = null,
+    onJarvisSharedTextConsumed: (() -> Unit)? = null,
     hasSpecialAssignment: Boolean = false,
     capSyncResult: com.example.data.api.BmkgNowcastingCapSyncResult? = null,
     hydroAnomalySnapshot: com.example.data.api.HydrometeorologyAnomalySnapshot? = null,
@@ -348,7 +353,14 @@ fun CitizenReportScreen(
     var isOfficerLoggedIn by remember { mutableStateOf(officerAuthManager.isOfficerLoggedIn()) }
     var selectedTab by rememberSaveable {
         mutableIntStateOf(
-            if ((initialOpenRuangKerja || openRuangKerjaRequestId > 0 || openTrcCommandRequestId > 0 || openPoskoLogisticsRequestId > 0) &&
+            if ((
+                    initialOpenRuangKerja ||
+                        openRuangKerjaRequestId > 0 ||
+                        openTrcCommandRequestId > 0 ||
+                        openPoskoLogisticsRequestId > 0 ||
+                        openJarvisPreviewRequestId > 0 ||
+                        openJarvisNlsSettingsRequestId > 0
+                    ) &&
                 officerAuthManager.isOfficerLoggedIn()
             ) TAB_RUANG_KERJA else TAB_FORMULIR
         )
@@ -553,8 +565,21 @@ fun CitizenReportScreen(
         }
     }
 
-    LaunchedEffect(openRuangKerjaRequestId, initialOpenRuangKerja, openTrcCommandRequestId, openPoskoLogisticsRequestId) {
-        if (openRuangKerjaRequestId > 0 || initialOpenRuangKerja || openTrcCommandRequestId > 0 || openPoskoLogisticsRequestId > 0) {
+    LaunchedEffect(
+        openRuangKerjaRequestId,
+        initialOpenRuangKerja,
+        openTrcCommandRequestId,
+        openPoskoLogisticsRequestId,
+        openJarvisPreviewRequestId,
+        openJarvisNlsSettingsRequestId
+    ) {
+        if (openRuangKerjaRequestId > 0 ||
+            initialOpenRuangKerja ||
+            openTrcCommandRequestId > 0 ||
+            openPoskoLogisticsRequestId > 0 ||
+            openJarvisPreviewRequestId > 0 ||
+            openJarvisNlsSettingsRequestId > 0
+        ) {
             val actualLoggedIn = officerAuthManager.isOfficerLoggedIn()
             if (actualLoggedIn) {
                 val resolvedNip = officerAuthManager.getOfficerBadgeId().trim()
@@ -3417,6 +3442,9 @@ fun CitizenReportScreen(
                                     initialReportId = initialReportId,
                                     openEOfficeMailRequestId = openEOfficeMailRequestId,
                                     initialEOfficeMailId = initialEOfficeMailId,
+                                    openJarvisPreviewRequestId = openJarvisPreviewRequestId,
+                                    openJarvisNlsSettingsRequestId = openJarvisNlsSettingsRequestId,
+                                    pendingJarvisSharedText = pendingJarvisSharedText,
                                     capSyncResult = capSyncResult,
                                     hydroAnomalySnapshot = hydroAnomalySnapshot,
                                     tmaObservations = tmaObservations,
@@ -3444,6 +3472,8 @@ fun CitizenReportScreen(
                                     onPoskoLogisticsRouteConsumed = onPoskoLogisticsRouteConsumed,
                                     onReportRouteConsumed = onReportRouteConsumed,
                                     onEOfficeMailRouteConsumed = onEOfficeMailRouteConsumed,
+                                    onJarvisRouteConsumed = onJarvisRouteConsumed,
+                                    onJarvisSharedTextConsumed = onJarvisSharedTextConsumed,
                                     onLoadMoreReports = onLoadMoreReports
                                 )
                             )

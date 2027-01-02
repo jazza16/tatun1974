@@ -505,12 +505,18 @@ isValidId(reportId)
                       )
                       // Action: Offline relay upload update for Lampiran Surat / Proposal & Archive Link fields
                       || (
-                        isSignedIn()
-                        && incoming().diff(existing()).affectedKeys().hasOnly([
+                        incoming().diff(existing()).affectedKeys().hasOnly([
                           'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
                           'archiveId', 'archivedAt', 'updatedAt',
                           'appVersionCode', 'appVersionName'
                         ])
+                        && (
+                          isSignedIn()
+                          || (
+                            !incoming().diff(existing()).affectedKeys().hasAny(['archiveId', 'archivedAt'])
+                            && (!('dokumenSuratUrl' in existing()) || existing().dokumenSuratUrl == null || existing().dokumenSuratUrl == '')
+                          )
+                        )
                         && (!('dokumenSuratUrl' in incoming()) || isSafeMediaUri(incoming().dokumenSuratUrl))
                         && (!('dokumenSuratNama' in incoming()) || incoming().dokumenSuratNama == null || (incoming().dokumenSuratNama is string && incoming().dokumenSuratNama.size() <= 160))
                         && (!('dokumenSuratSize' in incoming()) || incoming().dokumenSuratSize == null || (incoming().dokumenSuratSize is int && incoming().dokumenSuratSize >= 0 && incoming().dokumenSuratSize <= 5242880))
@@ -522,6 +528,10 @@ isValidId(reportId)
                       // Action: Full report sync update (preserving existing non-empty id, authorUid & timestamp)
                       || (
                         isValidCitizenDisasterReport(incoming())
+                        && (isSignedIn() || !incoming().diff(existing()).affectedKeys().hasAny([
+                             'dokumenSuratUrl', 'dokumenSuratNama', 'dokumenSuratSize', 'dokumenSuratMime',
+                             'archiveId', 'archivedAt'
+                           ]))
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                              'id', 'authorUid',
                              'disasterType', 'incidentTime', 'incidentLocation', 'district', 'village',
@@ -753,25 +763,7 @@ isValidId(reportId)
     match /device_security_sessions/{officerNip} {
       allow get: if isValidId(officerNip);
       allow list: if isSignedIn();
-      allow create: if isValidId(officerNip)
-                    && incoming().officerNip == officerNip
-                    && incoming().keys().hasAll(['sessionId', 'ownerUid', 'officerNip', 'accessGranted', 'timestamp'])
-                    && incoming().keys().hasOnly([
-                         'sessionId', 'ownerUid', 'nip', 'officerNip', 'officerName', 'officerRole',
-                         'integrityToken', 'tokenHash', 'tokenLength', 'tokenSource', 'classicNonce',
-                         'verdict', 'deviceVerdict', 'deviceId', 'deviceModel', 'deviceBrand',
-                         'deviceManufacturer', 'deviceHardware', 'deviceFingerprintHash', 'isEmulator',
-                         'osVersion', 'sdkInt', 'appVersion', 'loginMethod', 'loginStatus',
-                         'loginAction', 'loginCount', 'lastActivityDetail',
-                         'isVerified', 'accessGranted', 'adminVerified', 'adminVerifiedBy',
-                         'adminVerifiedAt', 'adminVerificationNote', 'targetModule', 'timestamp',
-                         'device_name', 'os_version', 'login_time', 'is_active',
-                         'appVersionCode', 'appVersionName'
-                       ])
-                    && isValidDeviceSecuritySession(incoming());
-      allow update: if (
-isValidId(officerNip)
-                    && (!('officerNip' in existing()) || incoming().officerNip == existing().officerNip)
+      allow create, update: if isValidId(officerNip)
                     && incoming().keys().hasAll(['sessionId', 'ownerUid', 'officerNip', 'accessGranted', 'timestamp'])
                     && incoming().keys().hasOnly([
                          'sessionId', 'ownerUid', 'nip', 'officerNip', 'officerName', 'officerRole',
@@ -787,13 +779,19 @@ isValidId(officerNip)
                        ])
                     && isValidDeviceSecuritySession(incoming())
                     && (
-                         isSignedIn()
-                         || !('ownerUid' in existing())
-                         || existing().ownerUid == incoming().ownerUid
-                         || existing().ownerUid == officerNip
-                         || existing().ownerUid == ('officer_nip_' + officerNip)
-                       )
-      );
+                         resource == null
+                         ? incoming().officerNip == officerNip
+                         : (
+                              (!('officerNip' in existing()) || incoming().officerNip == existing().officerNip)
+                              && (
+                                   isSignedIn()
+                                   || !('ownerUid' in existing())
+                                   || existing().ownerUid == incoming().ownerUid
+                                   || existing().ownerUid == officerNip
+                                   || existing().ownerUid == ('officer_nip_' + officerNip)
+                                 )
+                           )
+                       );
       allow delete: if isValidId(officerNip)
                     && (
                          (isSignedIn() && existing().ownerUid == request.auth.uid)
@@ -804,24 +802,7 @@ isValidId(officerNip)
     // 9b. Firestore-Backed Officer Sessions (Session Management replacing Play Integrity)
     match /officer_sessions/{sessionId} {
       allow get, list: if true;
-      allow create: if isValidId(sessionId)
-                    && incoming().keys().hasAll(['nip', 'device_name', 'os_version', 'login_time', 'is_active'])
-                    && incoming().keys().hasOnly([
-                         'sessionId', 'ownerUid', 'nip', 'officerNip', 'officerName', 'officerRole',
-                         'integrityToken', 'tokenHash', 'tokenLength', 'tokenSource', 'classicNonce',
-                         'verdict', 'deviceVerdict', 'deviceId', 'deviceModel', 'deviceBrand',
-                         'deviceManufacturer', 'deviceHardware', 'deviceFingerprintHash', 'isEmulator',
-                         'osVersion', 'sdkInt', 'appVersion', 'loginMethod', 'loginStatus',
-                         'loginAction', 'loginCount', 'lastActivityDetail',
-                         'isVerified', 'accessGranted', 'adminVerified', 'adminVerifiedBy',
-                         'adminVerifiedAt', 'adminVerificationNote', 'targetModule', 'timestamp',
-                         'device_name', 'os_version', 'login_time', 'is_active',
-                         'appVersionCode', 'appVersionName'
-                       ])
-                    && isValidOfficerSession(incoming());
-      allow update: if (
-isValidId(sessionId)
-                    && (!('nip' in existing()) || incoming().nip == existing().nip)
+      allow create, update: if isValidId(sessionId)
                     && incoming().keys().hasAll(['nip', 'device_name', 'os_version', 'login_time', 'is_active'])
                     && incoming().keys().hasOnly([
                          'sessionId', 'ownerUid', 'nip', 'officerNip', 'officerName', 'officerRole',
@@ -837,13 +818,18 @@ isValidId(sessionId)
                        ])
                     && isValidOfficerSession(incoming())
                     && (
-                         isSignedIn()
-                         || !('ownerUid' in existing())
-                         || existing().ownerUid == incoming().ownerUid
-                         || existing().ownerUid == existing().nip
-                         || existing().ownerUid == ('officer_nip_' + existing().nip)
-                       )
-      );
+                         resource == null
+                         || (
+                              (!('nip' in existing()) || incoming().nip == existing().nip)
+                              && (
+                                   isSignedIn()
+                                   || !('ownerUid' in existing())
+                                   || existing().ownerUid == incoming().ownerUid
+                                   || existing().ownerUid == existing().nip
+                                   || existing().ownerUid == ('officer_nip_' + existing().nip)
+                                 )
+                            )
+                       );
       allow delete: if isValidId(sessionId)
                     && (
                          isSignedIn()
@@ -927,13 +913,29 @@ isValidId(sessionId)
       );
     }
 
+    function isVerifiedAdminCaller() {
+      return isSignedIn() && (
+        (
+          hasOfficerDocByUid()
+          && get(/databases/$(database)/documents/officers/$(request.auth.uid)).data.get('isDeleted', false) != true
+          && isStrictEmergencyModeAdminRole(officerDocRoleByUid())
+        )
+        || ('role' in request.auth.token && isStrictEmergencyModeAdminRole(request.auth.token.role))
+      );
+    }
+
     // 11. Cloud Master Admin Configuration & Public Storage Endpoint / Dynamic Usage Guide Discovery
     match /app_settings/{docId} {
-      allow get: if (docId in ['admin_config', 'supabase_storage_config', 'document_settings', 'usage_guide'])
-                 || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode', 'clean_slate_epoch']);
+      allow get: if (docId in ['supabase_storage_config', 'document_settings', 'usage_guide'])
+                 || (docId == 'admin_config' && isVerifiedAdminCaller())
+                 || (isSignedIn() && docId in ['backup_schedule', 'emergency_mode', 'wa_capture_policy']);
       allow create, update: if isSignedIn()
                     && (
                       (
+                        docId == 'admin_config'
+                        && isVerifiedAdminCaller()
+                      )
+                      || (
                         docId == 'supabase_storage_config'
                         && incoming().keys().hasAll(['supabaseUrl', 'supabaseKey', 'bucketName', 'updatedAt'])
                         && incoming().keys().hasOnly(['supabaseUrl', 'supabaseKey', 'bucketName', 'updatedAt'])
@@ -974,13 +976,21 @@ isValidId(sessionId)
                         && isValidEmergencyMode(incoming())
                       )
                       || (
-                        docId == 'clean_slate_epoch'
+                        docId == 'wa_capture_policy'
                         && hasStrictEmergencyModeAdminAccess(incoming())
-                        && incoming().epoch is int
-                        && incoming().epoch > 0
+                        && incoming().enabled is bool
                       )
                     );
       allow list, delete: if false;
+    }
+
+    // 11b. Admin PIN Rate Limits & Issued Temporary Tokens (Server/Edge Service Account only)
+    match /admin_pin_rate_limits/{uid} {
+      allow read, write: if false;
+    }
+
+    match /admin_access_tokens/{uid} {
+      allow read, write: if false;
     }
 
     // 12. Admin Access Audit Logs (Append-only with schema validation, purgeable by signed-in admin)
@@ -1066,7 +1076,7 @@ isValidId(activityId)
 
     match /bpbd_volunteers/{volunteerId} {
       allow read: if true;
-      allow create: if isValidId(volunteerId)
+      allow create, update: if isValidId(volunteerId)
                     && incoming().nik == volunteerId
                     && incoming().keys().hasAll(['id', 'fullName', 'nik', 'phoneNumber', 'organization', 'skillsCsv', 'status'])
                     && incoming().keys().hasOnly([
@@ -1077,29 +1087,22 @@ isValidId(activityId)
                          'suratTugasNumber', 'suratTugasPdfPath', 'registeredAt', 'updatedAt',
                          'verifiedByOfficer', 'isSyncedToCloud', 'registeredDeviceId'
                        ])
-                    && isValidBpbdVolunteer(incoming());
-      allow update: if isValidId(volunteerId)
-                    && incoming().nik == volunteerId
-                    && incoming().nik == existing().nik
-                    && (!('registeredAt' in existing()) || incoming().registeredAt == existing().registeredAt)
+                    && isValidBpbdVolunteer(incoming())
                     && (
-                         !('registeredDeviceId' in existing())
-                         || existing().registeredDeviceId == ''
+                         resource == null
                          || (
-                              'registeredDeviceId' in incoming()
-                              && incoming().registeredDeviceId == existing().registeredDeviceId
+                              incoming().nik == existing().nik
+                              && (!('registeredAt' in existing()) || incoming().registeredAt == existing().registeredAt)
+                              && (
+                                   !('registeredDeviceId' in existing())
+                                   || existing().registeredDeviceId == ''
+                                   || (
+                                        'registeredDeviceId' in incoming()
+                                        && incoming().registeredDeviceId == existing().registeredDeviceId
+                                      )
+                                 )
                             )
-                       )
-                    && incoming().keys().hasAll(['id', 'fullName', 'nik', 'phoneNumber', 'organization', 'skillsCsv', 'status'])
-                    && incoming().keys().hasOnly([
-                         'nik', 'id', 'fullName', 'phoneNumber', 'organization', 'skillsCsv',
-                         'homeDistrict', 'assignedDistrict', 'assignedPoskoName', 'assignedShift',
-                         'status', 'isActive', 'needsAssistance', 'assistanceNote',
-                         'selfiePhotoUri', 'certificatePhotoUri', 'waktu_checkin', 'waktu_checkout',
-                         'suratTugasNumber', 'suratTugasPdfPath', 'registeredAt', 'updatedAt',
-                         'verifiedByOfficer', 'isSyncedToCloud', 'registeredDeviceId'
-                       ])
-                    && isValidBpbdVolunteer(incoming());
+                       );
       allow delete: if isSignedIn() && isValidId(volunteerId);
     }
 
@@ -1165,30 +1168,8 @@ isValidId(activityId)
 
     match /incident_commands/{commandId} {
       allow read: if true;
-      allow create: if isValidId(commandId)
+      allow create, update: if isValidId(commandId)
                     && incoming().id == commandId
-                    && incoming().keys().hasOnly([
-                         'id', 'incidentName', 'location', 'status',
-                         'icName', 'icTitleAgency', 'skNumber', 'skDate',
-                         'sectionOperationsOfficer', 'sectionPlanningOfficer',
-                         'sectionLogisticsOfficer', 'sectionAdminOfficer',
-                         'poskoUtamaName', 'poskoUtamaLocation', 'poskoLapanganSummary',
-                         'deputyCommander', 'commandStaffSafety', 'commandStaffHumas', 'commandStaffLiaison',
-                         'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
-                         'skSkpdbSource', 'uploadedSkSetdaUrl', 'uploadedSkSetdaFileName',
-                         'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
-                         'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt',
-                         'casualtiesSummary', 'volunteersSummary', 'logisticsSummary',
-                         'icInstructions',
-                         'updatedByName', 'updatedByNip', 'updatedByRole', 'updatedAt',
-                         'appVersionCode', 'appVersionName'
-                       ])
-                    && isValidIncidentCommand(incoming())
-                    && isAuthorizedIcEditorRole(incoming().updatedByRole);
-      allow update: if (
-isValidId(commandId)
-                    && incoming().id == commandId
-                    && incoming().id == existing().id
                     && incoming().keys().hasOnly([
                          'id', 'incidentName', 'location', 'status',
                          'icName', 'icTitleAgency', 'skNumber', 'skDate',
@@ -1207,18 +1188,22 @@ isValidId(commandId)
                        ])
                     && isValidIncidentCommand(incoming())
                     && (
-                         // Full edit (Status Bencana, IC, SK IC, SK Aktivasi SKPDB & Upload SK Resmi Setda) HANYA untuk Manajer, Pusdalops, IC, atau Tim SKPDB
-                         isAuthorizedIcEditorRole(incoming().updatedByRole)
-                         // Petugas operasional lain hanya boleh memperbarui seksi/papan status bila Status, IC, SK IC, SK SKPDB & lampiran SK Setda tidak diubah
-                         || !incoming().diff(existing()).affectedKeys().hasAny([
-                              'status', 'icName', 'icTitleAgency', 'skNumber', 'skDate',
-                              'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
-                              'skSkpdbSource', 'uploadedSkSetdaUrl', 'uploadedSkSetdaFileName',
-                              'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
-                              'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt'
-                            ])
-                       )
-      );
+                         resource == null
+                         ? isAuthorizedIcEditorRole(incoming().updatedByRole)
+                         : (
+                              incoming().id == existing().id
+                              && (
+                                   isAuthorizedIcEditorRole(incoming().updatedByRole)
+                                   || !incoming().diff(existing()).affectedKeys().hasAny([
+                                        'status', 'icName', 'icTitleAgency', 'skNumber', 'skDate',
+                                        'skSkpdbNumber', 'skpdbActivatedAt', 'skSkpdbActiveDurationDays',
+                                        'skSkpdbSource', 'uploadedSkSetdaUrl', 'uploadedSkSetdaFileName',
+                                        'uploadedSkSetdaMimeType', 'uploadedSkSetdaSizeBytes',
+                                        'uploadedSkSetdaUploadedBy', 'uploadedSkSetdaUploadedAt'
+                                      ])
+                                 )
+                            )
+                       );
       allow delete: if isSignedIn() && isValidId(commandId) && isAuthorizedIcEditorRole(existing().updatedByRole);
     }
 
@@ -1635,14 +1620,16 @@ isSignedIn()
     match /preparedness_education_messages/{msgId} {
       // Public citizen read: every citizen receives Cloud-synced preparedness education without login
       allow read: if true;
-      allow create: if isValidId(msgId)
+      allow create: if isSignedIn()
+                    && isValidId(msgId)
                     && incoming().id == msgId
                     && incoming().keys().hasOnly([
                          'id', 'title', 'body', 'category', 'actionTip', 'isActive',
                          'createdByName', 'createdByNip', 'createdByRole', 'createdAt', 'updatedAt'
                        ])
                     && isValidPreparednessEducationMessage(incoming());
-      allow update: if isValidId(msgId)
+      allow update: if isSignedIn()
+                    && isValidId(msgId)
                     && incoming().id == msgId
                     && incoming().id == existing().id
                     && incoming().keys().hasOnly([
@@ -1911,26 +1898,13 @@ isSignedIn()
 
     match /donations/{donationId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(donationId)
                     && incoming().donationId == donationId
-                    && incoming().keys().hasAll([
-                         'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
-                         'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
-                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus'
-                       ])
-                    && incoming().keys().hasOnly([
-                         'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
-                         'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
-                         'targetIncidentId', 'receiptNo', 'notes', 'syncStatus',
-                         'appVersionCode', 'appVersionName'
-                       ])
-                    && isValidDonation(incoming());
-      allow update: if isSignedIn()
-                    && isValidId(donationId)
-                    && incoming().donationId == donationId
-                    && incoming().donationId == existing().donationId
-                    && incoming().receiptNo == existing().receiptNo
+                    && (
+                         resource == null
+                         || (incoming().donationId == existing().donationId && incoming().receiptNo == existing().receiptNo)
+                       )
                     && incoming().keys().hasAll([
                          'donationId', 'donorName', 'donorOrg', 'type', 'amountOrQty',
                          'unit', 'receivedAt', 'receivedByNip', 'receivedByRole',
@@ -2309,10 +2283,10 @@ isSignedIn()
 
     match /vulnerable_evac_priorities/{recordId} {
       allow read: if isSignedIn();
-      allow create: if (
-isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(recordId)
                     && incoming().recordId == recordId
+                    && (resource == null || incoming().createdAt == existing().createdAt)
                     && incoming().pdpConsentConfirmed == true
                     && incoming().fullName is string && incoming().fullName.size() >= 2 && incoming().fullName.size() <= 120
                     && incoming().villageName is string && incoming().villageName.size() >= 2 && incoming().villageName.size() <= 120
@@ -2324,26 +2298,7 @@ isSignedIn()
                     && (!('latitude' in incoming()) || (incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90))
                     && (!('longitude' in incoming()) || (incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180))
                     && isOptRecordedByNip()
-                    && isVulnerableEvacOfficerRole(incoming().recordedByRole)
-      );
-      allow update: if (
-isSignedIn()
-                    && isValidId(recordId)
-                    && incoming().recordId == recordId
-                    && incoming().pdpConsentConfirmed == true
-                    && incoming().createdAt == existing().createdAt
-                    && incoming().fullName is string && incoming().fullName.size() >= 2 && incoming().fullName.size() <= 120
-                    && incoming().villageName is string && incoming().villageName.size() >= 2 && incoming().villageName.size() <= 120
-                    && incoming().addressDetail is string && incoming().addressDetail.size() >= 3 && incoming().addressDetail.size() <= 300
-                    && incoming().ageYears is int && incoming().ageYears >= 0 && incoming().ageYears <= 120
-                    && incoming().priorityScore is int && incoming().priorityScore >= 0 && incoming().priorityScore <= 100
-                    && incoming().priorityTierCode in ['P1_MERAH', 'P2_ORANYE', 'P3_KUNING']
-                    && incoming().evacStatusCode in ['SIAGA_PRA_BENCANA', 'DALAM_PENJEMPUTAN', 'TEREVAKUASI_AMAN', 'PERLU_BANTUAN_MEDIS']
-                    && (!('latitude' in incoming()) || (incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90))
-                    && (!('longitude' in incoming()) || (incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180))
-                    && isOptRecordedByNip()
-                    && isVulnerableEvacOfficerRole(incoming().recordedByRole)
-      );
+                    && isVulnerableEvacOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Audit trail & kepatuhan UU PDP No. 27/2022
     }
 
@@ -2358,35 +2313,23 @@ isSignedIn()
 
     match /jitupasna_damage_records/{damageId} {
       allow read: if isSignedIn();
-      allow create: if (
-isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(damageId)
                     && incoming().damageId == damageId
-                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
-                    && incoming().damageLevelCode in ['RUSAK_BERAT', 'RUSAK_SEDANG', 'RUSAK_RINGAN', 'HILANG_HANCUR']
-                    && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
-                    && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
-                    && incoming().volume is number && incoming().volume > 0 && incoming().volume <= 1000000
-                    && incoming().unitCostRupiah is int && incoming().unitCostRupiah > 0
-                    && incoming().damageValueRupiah is int && incoming().damageValueRupiah > 0
-                    && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
-                    && isOptRecordedByNip()
-                    && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole)
-      );
-      allow update: if (
-isSignedIn()
-                    && isValidId(damageId)
-                    && incoming().damageId == damageId
-                    && incoming().createdAt == existing().createdAt
                     && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
                     && incoming().damageLevelCode in ['RUSAK_BERAT', 'RUSAK_SEDANG', 'RUSAK_RINGAN', 'HILANG_HANCUR']
                     && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
                     && (
-                      incoming().statusCode == existing().statusCode
-                      || (existing().statusCode == 'TERDATA' && incoming().statusCode == 'TERVERIFIKASI_DALA')
-                      || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
-                    )
+                         resource == null
+                         || (
+                              incoming().createdAt == existing().createdAt
+                              && (
+                                incoming().statusCode == existing().statusCode
+                                || (existing().statusCode == 'TERDATA' && incoming().statusCode == 'TERVERIFIKASI_DALA')
+                                || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
+                              )
+                            )
+                       )
                     && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
                     && incoming().volume is number && incoming().volume > 0 && incoming().volume <= 1000000
                     && incoming().unitCostRupiah is int && incoming().unitCostRupiah > 0
@@ -2394,33 +2337,15 @@ isSignedIn()
                     && incoming().recoveryNeedRupiah is int && incoming().recoveryNeedRupiah >= 0
                     && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole)
-      );
+                    && isJitupasnaOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
     }
 
     match /jitupasna_loss_records/{lossId} {
       allow read: if isSignedIn();
-      allow create: if (
-isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(lossId)
                     && incoming().lossId == lossId
-                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
-                    && incoming().affectedUnitsOrHouseholds is int && incoming().affectedUnitsOrHouseholds >= 1 && incoming().affectedUnitsOrHouseholds <= 500000
-                    && incoming().durationDays is int && incoming().durationDays >= 1 && incoming().durationDays <= 3650
-                    && incoming().dailyLossRupiah is int && incoming().dailyLossRupiah >= 1
-                    && incoming().lossValueRupiah is int && incoming().lossValueRupiah > 0
-                    && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
-                    && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
-                    && isOptRecordedByNip()
-                    && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole)
-      );
-      allow update: if (
-isSignedIn()
-                    && isValidId(lossId)
-                    && incoming().lossId == lossId
-                    && incoming().createdAt == existing().createdAt
                     && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
                     && incoming().affectedUnitsOrHouseholds is int && incoming().affectedUnitsOrHouseholds >= 1 && incoming().affectedUnitsOrHouseholds <= 500000
                     && incoming().durationDays is int && incoming().durationDays >= 1 && incoming().durationDays <= 3650
@@ -2428,15 +2353,20 @@ isSignedIn()
                     && incoming().lossValueRupiah is int && incoming().lossValueRupiah > 0
                     && incoming().statusCode in ['TERDATA', 'TERVERIFIKASI_DALA', 'MASUK_R3P']
                     && (
-                      incoming().statusCode == existing().statusCode
-                      || (existing().statusCode == 'TERDATA' && incoming().statusCode == 'TERVERIFIKASI_DALA')
-                      || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
-                    )
+                         resource == null
+                         || (
+                              incoming().createdAt == existing().createdAt
+                              && (
+                                incoming().statusCode == existing().statusCode
+                                || (existing().statusCode == 'TERDATA' && incoming().statusCode == 'TERVERIFIKASI_DALA')
+                                || (existing().statusCode == 'TERVERIFIKASI_DALA' && incoming().statusCode == 'MASUK_R3P')
+                              )
+                            )
+                       )
                     && (incoming().statusCode == 'TERDATA' || (incoming().verifiedByName is string && incoming().verifiedByName.size() >= 2))
                     && isOptRecordedByNip()
                     && (!('verifiedByNip' in incoming()) || (incoming().verifiedByNip is string && incoming().verifiedByNip.size() <= 40))
-                    && isJitupasnaOfficerRole(incoming().recordedByRole)
-      );
+                    && isJitupasnaOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
     }
 
@@ -2451,36 +2381,24 @@ isSignedIn()
 
     match /r3p_program_items/{programId} {
       allow read: if isSignedIn();
-      allow create: if (
-isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(programId)
                     && incoming().programId == programId
-                    && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
-                    && incoming().fundingSourceCode in ['APBD_KAB', 'APBN_HIBAH_RR', 'KEMENTERIAN_LEMBAGA', 'CSR_MITRA', 'DANA_DESA_SWADAYA']
-                    && incoming().statusCode in ['USULAN_R3P', 'TERVALIDASI_BAPPEDA', 'PELAKSANAAN', 'SELESAI']
-                    && (incoming().statusCode == 'USULAN_R3P' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 2))
-                    && incoming().fiscalYear is int && incoming().fiscalYear >= 2024 && incoming().fiscalYear <= 2040
-                    && incoming().budgetPaguRupiah is int && incoming().budgetPaguRupiah > 0
-                    && incoming().realizationRupiah is int && incoming().realizationRupiah >= 0
-                    && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
-                    && isOptRecordedByNip()
-                    && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
-                    && isR3pHuntapOfficerRole(incoming().recordedByRole)
-      );
-      allow update: if (
-isSignedIn()
-                    && isValidId(programId)
-                    && incoming().programId == programId
-                    && incoming().createdAt == existing().createdAt
                     && incoming().sectorCode in ['PERMUKIMAN', 'INFRASTRUKTUR', 'EKONOMI_PRODUKTIF', 'SOSIAL', 'LINTAS_SEKTOR']
                     && incoming().fundingSourceCode in ['APBD_KAB', 'APBN_HIBAH_RR', 'KEMENTERIAN_LEMBAGA', 'CSR_MITRA', 'DANA_DESA_SWADAYA']
                     && incoming().statusCode in ['USULAN_R3P', 'TERVALIDASI_BAPPEDA', 'PELAKSANAAN', 'SELESAI']
                     && (
-                      incoming().statusCode == existing().statusCode
-                      || (existing().statusCode == 'USULAN_R3P' && incoming().statusCode == 'TERVALIDASI_BAPPEDA')
-                      || (existing().statusCode == 'TERVALIDASI_BAPPEDA' && incoming().statusCode == 'PELAKSANAAN')
-                      || (existing().statusCode == 'PELAKSANAAN' && incoming().statusCode == 'SELESAI')
-                    )
+                         resource == null
+                         || (
+                              incoming().createdAt == existing().createdAt
+                              && (
+                                incoming().statusCode == existing().statusCode
+                                || (existing().statusCode == 'USULAN_R3P' && incoming().statusCode == 'TERVALIDASI_BAPPEDA')
+                                || (existing().statusCode == 'TERVALIDASI_BAPPEDA' && incoming().statusCode == 'PELAKSANAAN')
+                                || (existing().statusCode == 'PELAKSANAAN' && incoming().statusCode == 'SELESAI')
+                              )
+                            )
+                       )
                     && (incoming().statusCode == 'USULAN_R3P' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 2))
                     && incoming().fiscalYear is int && incoming().fiscalYear >= 2024 && incoming().fiscalYear <= 2040
                     && incoming().budgetPaguRupiah is int && incoming().budgetPaguRupiah > 0
@@ -2488,30 +2406,16 @@ isSignedIn()
                     && incoming().physicalProgressPercent is int && incoming().physicalProgressPercent >= 0 && incoming().physicalProgressPercent <= 100
                     && isOptRecordedByNip()
                     && (!('approvedByNip' in incoming()) || (incoming().approvedByNip is string && incoming().approvedByNip.size() <= 40))
-                    && isR3pHuntapOfficerRole(incoming().recordedByRole)
-      );
+                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022) append-only
     }
 
     match /huntap_relocation_units/{huntapId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(huntapId)
                     && incoming().huntapId == huntapId
-                    && incoming().stageCode in ['LAHAN_CLEAR', 'PONDASI', 'BANGUNAN_STRUKTUR', 'UTILITAS_PSU', 'SERAH_TERIMA']
-                    && incoming().targetUnits is int && incoming().targetUnits >= 1 && incoming().targetUnits <= 10000
-                    && incoming().completedUnits is int && incoming().completedUnits >= 0 && incoming().completedUnits <= incoming().targetUnits
-                    && incoming().progressPercent is int && incoming().progressPercent >= 0 && incoming().progressPercent <= 100
-                    && incoming().isRelocationSafeKrb is bool
-                    && incoming().hasCleanWaterPsu is bool
-                    && incoming().hasElectricityAccess is bool
-                    && incoming().hasDisabilityRamp is bool
-                    && isOptRecordedByNip()
-                    && isR3pHuntapOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
-                    && isValidId(huntapId)
-                    && incoming().huntapId == huntapId
-                    && incoming().createdAt == existing().createdAt
+                    && (resource == null || incoming().createdAt == existing().createdAt)
                     && incoming().stageCode in ['LAHAN_CLEAR', 'PONDASI', 'BANGUNAN_STRUKTUR', 'UTILITAS_PSU', 'SERAH_TERIMA']
                     && incoming().targetUnits is int && incoming().targetUnits >= 1 && incoming().targetUnits <= 10000
                     && incoming().completedUnits is int && incoming().completedUnits >= 0 && incoming().completedUnits <= incoming().targetUnits
@@ -2536,25 +2440,10 @@ isSignedIn()
 
     match /ews_sensors/{sensorId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(sensorId)
                     && incoming().sensorId == sensorId
-                    && incoming().sensorTypeCode in ['WATER_LEVEL_AWLR', 'RAIN_GAUGE', 'ACCELEROMETER']
-                    && incoming().statusCode in ['NORMAL', 'WASPADA', 'SIAGA', 'AWAS']
-                    && incoming().currentValue is number && incoming().currentValue >= 0 && incoming().currentValue <= 50000
-                    && incoming().waspadaThreshold is number && incoming().waspadaThreshold > 0
-                    && incoming().siagaThreshold is number && incoming().siagaThreshold > incoming().waspadaThreshold
-                    && incoming().awasThreshold is number && incoming().awasThreshold > incoming().siagaThreshold
-                    && incoming().batteryPct is int && incoming().batteryPct >= 0 && incoming().batteryPct <= 100
-                    && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
-                    && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
-                    && incoming().isSimulation is bool
-                    && isOptRecordedByNip()
-                    && isEwsOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
-                    && isValidId(sensorId)
-                    && incoming().sensorId == sensorId
-                    && incoming().createdAt == existing().createdAt
+                    && (resource == null || incoming().createdAt == existing().createdAt)
                     && incoming().sensorTypeCode in ['WATER_LEVEL_AWLR', 'RAIN_GAUGE', 'ACCELEROMETER']
                     && incoming().statusCode in ['NORMAL', 'WASPADA', 'SIAGA', 'AWAS']
                     && incoming().currentValue is number && incoming().currentValue >= 0 && incoming().currentValue <= 50000
@@ -2596,51 +2485,26 @@ isSignedIn()
 
     match /road_block_reports/{blockId} {
       allow read: if isSignedIn();
-      allow create: if (
-isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(blockId)
                     && incoming().blockId == blockId
+                    && (resource == null || incoming().createdAt == existing().createdAt)
                     && incoming().obstacleTypeCode in ['FLOOD', 'LANDSLIDE', 'FALLEN_TREE', 'BRIDGE_COLLAPSE', 'DEBRIS_EARTHQUAKE', 'OTHER']
                     && incoming().statusCode in ['ACTIVE_BLOCKED', 'PARTIAL_PASSABLE', 'CLEARED']
                     && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
                     && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
                     && incoming().isSimulation is bool
                     && (!('reportedByNip' in incoming()) || (incoming().reportedByNip is string && incoming().reportedByNip.size() <= 40))
-                    && isRoutingOrSarOfficerRole(incoming().reportedByRole)
-      );
-      allow update: if (
-isSignedIn()
-                    && isValidId(blockId)
-                    && incoming().blockId == blockId
-                    && incoming().createdAt == existing().createdAt
-                    && incoming().obstacleTypeCode in ['FLOOD', 'LANDSLIDE', 'FALLEN_TREE', 'BRIDGE_COLLAPSE', 'DEBRIS_EARTHQUAKE', 'OTHER']
-                    && incoming().statusCode in ['ACTIVE_BLOCKED', 'PARTIAL_PASSABLE', 'CLEARED']
-                    && incoming().latitude is number && incoming().latitude >= -90 && incoming().latitude <= 90
-                    && incoming().longitude is number && incoming().longitude >= -180 && incoming().longitude <= 180
-                    && incoming().isSimulation is bool
-                    && (!('reportedByNip' in incoming()) || (incoming().reportedByNip is string && incoming().reportedByNip.size() <= 40))
-                    && isRoutingOrSarOfficerRole(incoming().reportedByRole)
-      );
+                    && isRoutingOrSarOfficerRole(incoming().reportedByRole);
       allow delete: if false; // Kode Arsip 300.2.8 (Permendagri 83/2022)
     }
 
     match /sar_search_grids/{gridId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(gridId)
                     && incoming().gridId == gridId
-                    && incoming().priorityCode in ['P1_KRITIS', 'P2_TINGGI', 'P3_SEDANG']
-                    && incoming().statusCode in ['PLANNED', 'SEARCHING', 'CLEARED_NEGATIVE', 'VICTIM_FOUND']
-                    && incoming().centerLat is number && incoming().centerLat >= -90 && incoming().centerLat <= 90
-                    && incoming().centerLon is number && incoming().centerLon >= -180 && incoming().centerLon <= 180
-                    && incoming().victimFoundCount is int && incoming().victimFoundCount >= 0 && incoming().victimFoundCount <= 10000
-                    && incoming().isSimulation is bool
-                    && isOptRecordedByNip()
-                    && isRoutingOrSarOfficerRole(incoming().recordedByRole);
-      allow update: if isSignedIn()
-                    && isValidId(gridId)
-                    && incoming().gridId == gridId
-                    && incoming().createdAt == existing().createdAt
+                    && (resource == null || incoming().createdAt == existing().createdAt)
                     && incoming().priorityCode in ['P1_KRITIS', 'P2_TINGGI', 'P3_SEDANG']
                     && incoming().statusCode in ['PLANNED', 'SEARCHING', 'CLEARED_NEGATIVE', 'VICTIM_FOUND']
                     && incoming().centerLat is number && incoming().centerLat >= -90 && incoming().centerLat <= 90
@@ -2663,38 +2527,29 @@ isSignedIn()
 
     match /external_cluster_accounts/{accountId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(accountId)
                     && incoming().accountId == accountId
                     && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
-                    && incoming().approvalStatus == 'PENDING'
-                    && incoming().isSimulation is bool;
-      allow update: if (
-isSignedIn()
-                    && isValidId(accountId)
-                    && incoming().accountId == accountId
-                    && incoming().createdAt == existing().createdAt
-                    && incoming().externalRoleCode in ['EKSTERNAL_OPD', 'EKSTERNAL_TNI_POLRI', 'EKSTERNAL_BASARNAS', 'EKSTERNAL_PMI']
-                    && incoming().approvalStatus in ['PENDING', 'APPROVED', 'REVOKED']
-                    && (incoming().approvalStatus == 'PENDING' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 1))
                     && incoming().isSimulation is bool
-      );
+                    && (
+                         resource == null
+                         ? incoming().approvalStatus == 'PENDING'
+                         : (
+                              incoming().createdAt == existing().createdAt
+                              && incoming().approvalStatus in ['PENDING', 'APPROVED', 'REVOKED']
+                              && (incoming().approvalStatus == 'PENDING' || (incoming().approvedByName is string && incoming().approvedByName.size() >= 1))
+                            )
+                       );
       allow delete: if false; // Audit trail akun eksternal
     }
 
     match /external_cluster_tasks/{taskId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create, update: if isSignedIn()
                     && isValidId(taskId)
                     && incoming().taskId == taskId
-                    && incoming().statusCode in ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED']
-                    && incoming().bkoPersonnelCount is int && incoming().bkoPersonnelCount >= 0 && incoming().bkoPersonnelCount <= 5000
-                    && incoming().isSimulation is bool
-                    && isExternalClusterParticipantRole(incoming().updatedByRole);
-      allow update: if isSignedIn()
-                    && isValidId(taskId)
-                    && incoming().taskId == taskId
-                    && incoming().createdAt == existing().createdAt
+                    && (resource == null || incoming().createdAt == existing().createdAt)
                     && incoming().statusCode in ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED']
                     && incoming().bkoPersonnelCount is int && incoming().bkoPersonnelCount >= 0 && incoming().bkoPersonnelCount <= 5000
                     && incoming().isSimulation is bool
@@ -3063,6 +2918,46 @@ canActAsBpbdOfficer()
       allow read: if canActAsBpbdOfficer();
       allow create, update: if canActAsBpbdOfficer() && isValidTrcAssetLog(incoming(), logId);
       allow delete: if hasBpbdAdminDeleteAccess();
+    }
+
+    // 46. Laporan Harian Pusdalops-PB (Jarvis Standby Relay & Operasional)
+    match /laporan_harian/{docId} {
+      allow read: if canActAsBpbdOfficer();
+      allow create, update: if canActAsBpbdOfficer()
+                            && isValidId(docId)
+                            && incoming().keys().hasAll(['laporanId', 'tanggalLaporan', 'jenisBencana', 'updatedAt'])
+                            && incoming().keys().hasOnly([
+                                 'laporanId', 'aiDraftId', 'tanggalLaporan', 'jenisBencana',
+                                 'tanggalKejadian', 'waktuKejadian', 'lokasi', 'kecamatan',
+                                 'koordinat', 'cakupanDampak', 'korbanLuka', 'korbanMeninggal',
+                                 'kerusakan', 'upayaDilakukan', 'kondisiMutakhir', 'sumberInformasi',
+                                 'operatorName', 'stationId', 'updatedAt', 'appVersionCode', 'appVersionName'
+                               ])
+                            && incoming().laporanId is int
+                            && incoming().updatedAt is int
+                            && incoming().jenisBencana is string && incoming().jenisBencana.size() <= 160
+                            && incoming().tanggalLaporan is string && incoming().tanggalLaporan.size() <= 80;
+      allow delete: if false;
+    }
+
+    // 47. SOP In-App Audit Logs (Append-Only)
+    match /audit_logs/{logId} {
+      allow read: if canActAsBpbdOfficer();
+      allow create: if isSignedIn()
+                    && isValidId(logId)
+                    && incoming().id == logId
+                    && incoming().keys().hasAll(['id', 'nip', 'action', 'sopId', 'versi', 'konteks', 'timestamp', 'source'])
+                    && incoming().keys().hasOnly([
+                         'id', 'nip', 'action', 'sopId', 'versi', 'konteks',
+                         'timestamp', 'source', 'deviceModel', 'nipKalaksa', 'mandatId',
+                         'appVersionCode', 'appVersionName'
+                       ])
+                    && incoming().action in ['SOP_OPEN', 'SOP_ACK', 'SOP_ACK_DELEGATED']
+                    && incoming().source == 'SOP_IN_APP'
+                    && incoming().timestamp is int
+                    && incoming().nip is string && incoming().nip.size() <= 64
+                    && incoming().sopId is string && incoming().sopId.size() <= 64;
+      allow update, delete: if false;
     }
   }
 }

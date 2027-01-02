@@ -533,8 +533,28 @@ class ExampleRobolectricTest {
 
     com.example.security.AdminAccessSecurityManager.resetForTesting()
     com.example.security.AdminAccessSecurityManager.disableFirestoreForTesting = true
-    com.example.security.AdminAccessSecurityManager.overrideFirestorePinFetcherForTesting = {
-      com.example.security.FirestoreMasterPinLookup.Found(masterPin = "994411", sourceLabel = "TEST_SERVER")
+    com.example.security.AdminAccessSecurityManager.overrideSupabaseVerifierForTesting = { pin, nip, name, _, _ ->
+      if (pin == "994411") {
+        com.example.security.AdminVerificationResult.Authorized(
+          accessToken = com.example.security.AdminTemporaryAccessToken(
+            token = "tmp_sb_robo_test",
+            issuedToNip = nip,
+            issuedToName = name,
+            scope = "KELOLA_PERSONIL_ADMIN",
+            issuedAtMs = System.currentTimeMillis(),
+            expiresAtMs = System.currentTimeMillis() + 600_000L,
+            verificationSource = "SUPABASE_EDGE:verify-admin-pin"
+          ),
+          message = "OK"
+        )
+      } else {
+        com.example.security.AdminVerificationResult.Denied(
+          message = "PIN Master Admin salah.",
+          httpCode = 401,
+          canRetry = false,
+          errorCode = "PIN_SALAH"
+        )
+      }
     }
 
     org.junit.Assert.assertFalse(officerAuth.isAdminPasswordConfigured())
